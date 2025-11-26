@@ -22,6 +22,7 @@
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
 #import <React/RCTBoxShadow.h>
+#import <React/RCTClipPathUtils.h>
 #import <React/RCTConicGradient.h>
 #import <React/RCTConversions.h>
 #import <React/RCTLinearGradient.h>
@@ -690,6 +691,11 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 
   // `boxShadow`
   if (oldViewProps.boxShadow != newViewProps.boxShadow) {
+    needsInvalidateLayer = YES;
+  }
+
+  // `clipPath`
+  if (oldViewProps.clipPath != newViewProps.clipPath) {
     needsInvalidateLayer = YES;
   }
 
@@ -1534,7 +1540,25 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   // clipping
   self.currentContainerView.layer.mask = nil;
-  if (self.currentContainerView.clipsToBounds) {
+
+  // Handle clip-path property
+  if (_props->clipPath.has_value()) {
+    CALayer *maskLayer = [RCTClipPathUtils createClipPathLayer:_props->clipPath.value()
+                                                  layoutMetrics:_layoutMetrics
+                                                      yogaStyle:_props->yogaStyle
+                                                         bounds:layer.bounds
+                                                    cornerRadii:RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii)];
+    if (maskLayer != nil) {
+      self.currentContainerView.layer.mask = maskLayer;
+
+      for (UIView *subview in self.currentContainerView.subviews) {
+        if ([subview isKindOfClass:[UIImageView class]]) {
+          subview.layer.mask = maskLayer;
+        }
+      }
+    }
+  } else if (self.currentContainerView.clipsToBounds) {
+    // Handle regular clipsToBounds clipping when no clip-path is specified
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     if (!clipToPaddingBox) {
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
