@@ -126,12 +126,16 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     }
   }
 
-  @OptIn(UnstableReactNativeAPI::class)
-  override fun onDraw(canvas: Canvas) {
-    BackgroundStyleApplicator.updatePaddingBoxClip(this, canvas, overflow != Overflow.VISIBLE)
+  override fun draw(canvas: Canvas) {
     canvas.withSave {
       BackgroundStyleApplicator.applyClipPathIfPresent(this@PreparedLayoutTextView, this)
       super.onDraw(canvas)
+    }
+  }
+
+  override fun onDraw(canvas: Canvas) {
+    if (overflow != Overflow.VISIBLE) {
+      BackgroundStyleApplicator.clipToPaddingBox(this, canvas)
     }
     canvas.translate(
         paddingLeft.toFloat(),
