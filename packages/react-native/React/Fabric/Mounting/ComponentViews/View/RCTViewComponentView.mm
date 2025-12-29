@@ -18,6 +18,7 @@
 
 #import <RCTSwiftUIWrapper/RCTSwiftUIContainerViewWrapper.h>
 #import <React/RCTAssert.h>
+#import "RCTMaskImageURLLoader.h"
 #import <React/RCTBackgroundImageURLLoader.h>
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
@@ -128,6 +129,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
+  RCTMaskImageURLLoader *_maskImageLoader;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -706,6 +708,13 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   _eventEmitter = std::static_pointer_cast<const ViewEventEmitter>(eventEmitter);
 }
 
+- (void)updateState:(const State::Shared &)state oldState:(const State::Shared &)oldState
+{
+  auto newViewState = std::static_pointer_cast<const ViewShadowNode::ConcreteState>(state);
+  auto oldViewState = oldState ? std::static_pointer_cast<const ViewShadowNode::ConcreteState>(oldState) : nullptr;
+  [_maskImageLoader updateStateWithNewState:newViewState oldState:oldViewState];
+}
+
 - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
            oldLayoutMetrics:(const LayoutMetrics &)oldLayoutMetrics
 {
@@ -908,6 +917,9 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   // moves any remaining subviews out and removes the container.
   _useCustomContainerView = NO;
   [self currentContainerView];
+
+  // Clean up background image observers
+  [_maskImageLoader reset];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1485,6 +1497,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
         itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
       } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
+        CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
+                                                                         itemIntrinsicSize:backgroundPositioningArea.size
+                                                                            backgroundSize:backgroundSize
+                                                                          backgroundRepeat:backgroundRepeat];
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
         itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
       } else if (urlImage != nil) {
@@ -1492,10 +1508,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       }
 
       if (itemLayer != nil) {
+        CGSize itemSize = itemLayer.frame.size;
         CALayer *backgroundImageLayer =
             [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
                                                            paintingArea:backgroundPaintingArea
-                                                               itemSize:backgroundImageSize
+                                                               itemSize:itemSize
                                                      backgroundPosition:backgroundPosition
                                                        backgroundRepeat:backgroundRepeat
                                                               itemLayer:itemLayer];
@@ -1650,6 +1667,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [backgroundImageLayer removeFromSuperlayer];
   }
   [_backgroundImageLayers removeAllObjects];
+}
+
+#pragma mark - RCTMaskImageURLLoaderDelegate
+
+- (void)maskImagesDidLoad
+{
+  [self invalidateLayer];
 }
 
 #pragma mark - Accessibility
