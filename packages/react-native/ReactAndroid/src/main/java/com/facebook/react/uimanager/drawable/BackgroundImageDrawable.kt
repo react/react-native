@@ -8,6 +8,7 @@
 package com.facebook.react.uimanager.drawable
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
@@ -507,5 +508,15 @@ internal class BackgroundImageDrawable(
         } + backgroundPositioningArea.top
 
     return translateX to translateY
+  }
+
+  private fun loadUrlImages(layers: List<BackgroundImageLayer>?) {
+    val uris = layers?.filterIsInstance<BackgroundImageLayer.URLImageLayer>()?.map { it.uri }
+    if (uris.isNullOrEmpty()) {
+      urlImageLoader.cancelAllRequests()
+      return
+    }
+
+    urlImageLoader.loadImages(uris) { invalidateSelf() }
   }
 }
