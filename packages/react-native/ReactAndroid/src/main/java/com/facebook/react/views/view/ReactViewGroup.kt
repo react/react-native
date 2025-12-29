@@ -1074,17 +1074,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
   override fun dispatchDraw(canvas: Canvas) {
     updatePaddingBoxClip(this, canvas, _overflow != Overflow.VISIBLE || getTag(R.id.filter) != null)
 
-    val clipPath = BackgroundStyleApplicator.getClipPath(this)
-    if (clipPath != null) {
-      canvas.save()
-      BackgroundStyleApplicator.applyClipPathIfPresent(this, canvas)
-    }
-
     super.dispatchDraw(canvas)
-
-    if (clipPath != null) {
-      canvas.restore()
-    }
   }
 
   override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
