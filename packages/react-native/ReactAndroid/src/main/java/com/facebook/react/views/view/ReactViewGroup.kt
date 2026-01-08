@@ -1075,7 +1075,6 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   override fun dispatchDraw(canvas: Canvas) {
     updatePaddingBoxClip(this, canvas, _overflow != Overflow.VISIBLE || getTag(R.id.filter) != null)
-
     super.dispatchDraw(canvas)
   }
 
