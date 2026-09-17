@@ -75,7 +75,8 @@ void ViewShadowNode::initialize() noexcept {
       !viewProps.accessibilityActions.empty() ||
       viewProps.onAccessibilityEscape || viewProps.onAccessibilityMagicTap ||
       viewProps.accessibilityShowsLargeContentViewer ||
-      viewProps.accessibilityIgnoresInvertColors;
+      viewProps.accessibilityIgnoresInvertColors ||
+      viewProps.clipPath != nullptr;
 
   bool formsView = formsStackingContext ||
       isColorMeaningful(viewProps.backgroundColor) || hasBorder() ||
@@ -102,7 +103,7 @@ void ViewShadowNode::initialize() noexcept {
     traits_.unset(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   }
 
-  if (viewProps.clipPath.has_value()) {
+  if (viewProps.clipPath != nullptr) {
     traits_.set(ShadowNodeTraits::Trait::NeedsComputedBoxModel);
   } else {
     traits_.unset(ShadowNodeTraits::Trait::NeedsComputedBoxModel);
