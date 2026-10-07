@@ -2867,6 +2867,91 @@ it('handles maintainVisibleContentPosition', async () => {
   expect(component).toMatchSnapshot();
 });
 
+// Trigger: Items prepended in the same render as a cells update that moves the
+// render window, e.g. when the app updates its data from a scroll event.
+// Expected: The prepend is handled as if it rendered on its own.
+it('handles a maintainVisibleContentPosition prepend batched with a cells update that moves the window', async () => {
+  const items = generateItems(20);
+  const ITEM_HEIGHT = 10;
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={1}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 0}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(items));
+  });
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: items.length * ITEM_HEIGHT},
+    });
+    performAllBatches();
+  });
+  const instance = component.getInstance();
+  expect(instance.state.cellsAroundViewport).toEqual({first: 0, last: 4});
+
+  // The cells update has to move the window, so it isn't skipped, and its
+  // updater runs with the new props.
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 50});
+    component.update(list([...generateItems(10, items.length), ...items]));
+  });
+
+  // Rows 5..9, now in the viewport, are at 15..19 after the prepend.
+  expect(instance.state.cellsAroundViewport).toEqual({first: 14, last: 19});
+  expect(instance.state.pendingScrollUpdateCount).toBe(1);
+  expect(instance.state.firstVisibleItemKey).toBe(20);
+});
+
+// Trigger: An equal-count change at the head (the key at minIndexForVisible
+// changes), followed by a prepend.
+// Expected: The prepend is handled, and the anchor key tracks the head.
+it('handles a maintainVisibleContentPosition prepend after an equal-count change at the head', async () => {
+  const items = generateItems(20);
+  const ITEM_HEIGHT = 10;
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={1}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 0}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(items));
+  });
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: items.length * ITEM_HEIGHT},
+    });
+    performAllBatches();
+  });
+  const instance = component.getInstance();
+
+  const shiftedItems = [...generateItems(19, 1), {key: 20}];
+  await act(() => {
+    component.update(list(shiftedItems));
+    performAllBatches();
+  });
+  await act(() => {
+    component.update(list([...generateItems(10, 100), ...shiftedItems]));
+  });
+
+  expect(instance.state.cellsAroundViewport).toEqual({first: 10, last: 14});
+  expect(instance.state.firstVisibleItemKey).toBe(100);
+});
+
 // Trigger: Item at anchor position removed from data array.
 // Expected: Anchor shifts to next visible item. MVCP captures new anchor's frame, computes delta, adjusts scroll.
 it('handles maintainVisibleContentPosition when anchor moves before minIndexForVisible', async () => {
