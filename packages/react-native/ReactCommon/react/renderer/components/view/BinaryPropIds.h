@@ -10,8 +10,10 @@
 #include <react/renderer/core/BinaryPropNames.h>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
+#include <unordered_map>
 
 namespace facebook::react {
 
@@ -236,9 +238,14 @@ enum class ViewPropId : int32_t {
   BorderVerticalColor = 206,
   BorderHorizontalStyle = 207,
   BorderVerticalStyle = 208,
+  BorderBlockWidth = 209,
+  BorderInlineWidth = 210,
+  BorderInlineColor = 211,
+  BorderInlineEndColor = 212,
+  BorderInlineStartColor = 213,
 };
 
-inline constexpr std::array<std::string_view, 208> viewPropNames{{
+inline constexpr std::array<std::string_view, 213> viewPropNames{{
     "elevation",
     "focusable",
     "needsOffscreenAlphaCompositing",
@@ -447,12 +454,116 @@ inline constexpr std::array<std::string_view, 208> viewPropNames{{
     "borderVerticalColor",
     "borderHorizontalStyle",
     "borderVerticalStyle",
+    "borderBlockWidth",
+    "borderInlineWidth",
+    "borderInlineColor",
+    "borderInlineEndColor",
+    "borderInlineStartColor",
 }};
+
+extern const std::array<std::string_view, 2> backgroundSizeValues;
+
+/*
+ * The operations of a transform record, an array of an Int operation followed
+ * by its value per operation.
+ */
+enum class TransformOperationId : int32_t {
+  TranslateX,
+  TranslateY,
+  TranslateZ,
+  ScaleX,
+  ScaleY,
+  ScaleZ,
+  RotateX,
+  RotateY,
+  RotateZ,
+  SkewX,
+  SkewY,
+  SkewZ,
+  Scale,
+  Perspective,
+  Matrix,
+};
 
 constexpr std::string_view propName(ViewPropId id)
 {
   return viewPropNames[static_cast<size_t>(id) - 1];
 }
+
+/*
+ * The structs of the View props. The read functions in
+ * BaseViewManagerBinaryProps.kt mirror these tables.
+ */
+enum class NativeDrawableField : int32_t { Attribute, Type, RippleRadius, Color, Alpha, Borderless };
+enum class PlatformColorField : int32_t { ResourcePaths, Fallback };
+
+enum class AccessibilityStateField : int32_t { Disabled, Selected, Busy, Expanded, Checked };
+
+enum class AccessibilityValueField : int32_t { Min, Max, Now, Text };
+
+enum class AccessibilityActionField : int32_t { Name, Label };
+
+enum class BoxShadowField : int32_t { OffsetX, OffsetY, BlurRadius, SpreadDistance, Color, Inset };
+
+/*
+ * A filter is a struct with one field: its function, in FilterType order.
+ */
+enum class FilterField : int32_t {
+  Blur,
+  Brightness,
+  Contrast,
+  Grayscale,
+  HueRotate,
+  Invert,
+  Opacity,
+  Saturate,
+  Sepia,
+  DropShadow
+};
+enum class DropShadowField : int32_t { OffsetX, OffsetY, StandardDeviation, Color };
+
+enum class BackgroundImageField : int32_t {
+  Type,
+  Direction,
+  ColorStops,
+  Shape,
+  Size,
+  Position,
+  From,
+  Uri,
+  IntrinsicWidth,
+  IntrinsicHeight
+};
+enum class GradientDirectionField : int32_t { Type, Value };
+enum class ColorStopField : int32_t { Color, Position };
+
+/*
+ * A background size is a keyword, or a struct whose fields are "auto" or a
+ * length.
+ */
+enum class BackgroundSizeField : int32_t { X, Y };
+
+enum class BackgroundRepeatField : int32_t { X, Y };
+
+/*
+ * The layouts of the structs, for their binaryStructDescriptor overloads.
+ */
+extern const BinaryStructDescriptor platformColorLayout;
+
+extern const BinaryStructDescriptor nativeDrawableLayout;
+extern const BinaryStructDescriptor accessibilityStateLayout;
+extern const BinaryStructDescriptor accessibilityValueLayout;
+extern const BinaryStructDescriptor accessibilityActionLayout;
+extern const BinaryStructDescriptor boxShadowLayout;
+extern const BinaryStructDescriptor dropShadowLayout;
+extern const BinaryStructDescriptor filterLayout;
+extern const BinaryStructDescriptor colorStopLayout;
+extern const BinaryStructDescriptor gradientDirectionLayout;
+extern const BinaryStructDescriptor radialDimensionsLayout;
+extern const BinaryStructDescriptor backgroundPositionLayout;
+extern const BinaryStructDescriptor backgroundImageLayout;
+extern const BinaryStructDescriptor backgroundSizeLayout;
+extern const BinaryStructDescriptor backgroundRepeatLayout;
 
 template <size_t N>
 constexpr std::string_view componentPropName(const std::array<std::string_view, N> &names, int32_t propId)
@@ -465,23 +576,16 @@ constexpr std::string_view componentPropName(const std::array<std::string_view, 
 }
 
 /*
- * The props a component sends, indexed by prop id.
+ * The props a component sends, for the binary record reader.
  */
-inline BinaryPropName viewPropName(int32_t propId)
-{
-  return {componentPropName(std::array<std::string_view, 0>{}, propId)};
-}
+std::optional<ViewPropId> viewPropId(std::string_view name);
+
+BinaryPropName viewPropName(int32_t propId);
 
 /*
  * The props of a component whose props BinaryPropsWriter writes, or nullptr
  * for the other components.
  */
-inline BinaryPropNames binaryPropNames(std::string_view componentName)
-{
-  if (componentName == "View") {
-    return viewPropName;
-  }
-  return nullptr;
-}
+BinaryPropNames binaryPropNames(std::string_view componentName);
 
 } // namespace facebook::react

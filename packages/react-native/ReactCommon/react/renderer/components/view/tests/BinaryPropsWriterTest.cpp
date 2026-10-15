@@ -8,10 +8,14 @@
 #include <gtest/gtest.h>
 #include <react/renderer/core/BinaryPropsDebug.h>
 
+#include <folly/json.h>
 #include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/components/view/DynamicPropsSink.h>
 #include <react/renderer/core/BinaryPropsWriter.h>
 #include <yoga/enums/Overflow.h>
+
+#include <fstream>
+#include <span>
 
 namespace facebook::react {
 
@@ -97,7 +101,12 @@ TEST(BinaryPropsWriterTest, structsDecodeToTheMapPayload) {
               "shadowOffset",
               folly::dynamic::object("width", 5.0)("height", 6.0))));
   EXPECT_TRUE(binaryPropsMatch(
-      writer.ints(), 0, ints.size(), expected, propWithGeometry));
+      writer.ints(),
+      0,
+      ints.size(),
+      expected,
+      propWithGeometry,
+      static_cast<int32_t>(ViewPropId::Transform)));
 }
 
 // A Raw record carries the length of its ints, so readers skip it, and the
@@ -128,17 +137,37 @@ TEST(BinaryPropsWriterTest, rawRecordsAreSkipped) {
   folly::dynamic withoutRaw =
       folly::dynamic::object("opacity", 0.5)("zIndex", 2);
   EXPECT_EQ(
-      decodeBinaryPropsForDebug(writer.ints(), 0, ints.size(), viewPropName),
+      decodeBinaryPropsForDebug(
+          writer.ints(),
+          0,
+          ints.size(),
+          viewPropName,
+          static_cast<int32_t>(ViewPropId::Transform)),
       withoutRaw);
   folly::dynamic withRaw = withoutRaw;
   withRaw["transform"] = folly::dynamic::array(1);
-  EXPECT_TRUE(
-      binaryPropsMatch(writer.ints(), 0, ints.size(), withRaw, viewPropName));
   EXPECT_TRUE(binaryPropsMatch(
-      writer.ints(), 0, ints.size(), withoutRaw, viewPropName));
+      writer.ints(),
+      0,
+      ints.size(),
+      withRaw,
+      viewPropName,
+      static_cast<int32_t>(ViewPropId::Transform)));
+  EXPECT_TRUE(binaryPropsMatch(
+      writer.ints(),
+      0,
+      ints.size(),
+      withoutRaw,
+      viewPropName,
+      static_cast<int32_t>(ViewPropId::Transform)));
   withRaw["zIndex"] = 3;
-  EXPECT_FALSE(
-      binaryPropsMatch(writer.ints(), 0, ints.size(), withRaw, viewPropName));
+  EXPECT_FALSE(binaryPropsMatch(
+      writer.ints(),
+      0,
+      ints.size(),
+      withRaw,
+      viewPropName,
+      static_cast<int32_t>(ViewPropId::Transform)));
 }
 
 // BinaryPropsTest.kt reads these ints: a component's own section holding
@@ -190,13 +219,132 @@ TEST(BinaryPropsWriterTest, recordsWithoutANameAreSkipped) {
 
   folly::dynamic viewProps = folly::dynamic::object("opacity", 0.5);
   EXPECT_EQ(
-      decodeBinaryPropsForDebug(writer.ints(), 0, ints.size(), viewPropName),
+      decodeBinaryPropsForDebug(
+          writer.ints(),
+          0,
+          ints.size(),
+          viewPropName,
+          static_cast<int32_t>(ViewPropId::Transform)),
       viewProps);
-  EXPECT_TRUE(
-      binaryPropsMatch(writer.ints(), 0, ints.size(), viewProps, viewPropName));
+  EXPECT_TRUE(binaryPropsMatch(
+      writer.ints(),
+      0,
+      ints.size(),
+      viewProps,
+      viewPropName,
+      static_cast<int32_t>(ViewPropId::Transform)));
   viewProps["opacity"] = 0.25;
-  EXPECT_FALSE(
-      binaryPropsMatch(writer.ints(), 0, ints.size(), viewProps, viewPropName));
+  EXPECT_FALSE(binaryPropsMatch(
+      writer.ints(),
+      0,
+      ints.size(),
+      viewProps,
+      viewPropName,
+      static_cast<int32_t>(ViewPropId::Transform)));
+}
+
+namespace {
+
+folly::dynamic toArray(std::span<const std::string_view> strings) {
+  folly::dynamic result = folly::dynamic::array();
+  for (auto string : strings) {
+    result.push_back(std::string(string));
+  }
+  return result;
+}
+
+// A layout is its kind, or an object with its kind and its enum values,
+// element, arms or fields.
+folly::dynamic toLayout(const BinaryValueDescriptor& value) {
+  switch (value.kind) {
+    case BinaryValueKind::Null:
+      return "null";
+    case BinaryValueKind::Bool:
+      return "bool";
+    case BinaryValueKind::Int32:
+      return "int32";
+    case BinaryValueKind::Float32:
+      return "float32";
+    case BinaryValueKind::Float64:
+      return "float64";
+    case BinaryValueKind::Percent:
+      return "percent";
+    case BinaryValueKind::String:
+      return "string";
+    case BinaryValueKind::Mixed:
+      return "mixed";
+    case BinaryValueKind::Enum: {
+      auto values = toArray(value.values);
+      for (auto number : value.numericValues) {
+        values.push_back(number);
+      }
+      return folly::dynamic::object("enum", std::move(values));
+    }
+    case BinaryValueKind::Array:
+      return folly::dynamic::object("array", toLayout(*value.element));
+    case BinaryValueKind::Union: {
+      folly::dynamic arms = folly::dynamic::array();
+      for (const auto& arm : value.arms) {
+        arms.push_back(toLayout(arm));
+      }
+      return folly::dynamic::object("union", std::move(arms));
+    }
+    case BinaryValueKind::Struct: {
+      folly::dynamic fields = folly::dynamic::array();
+      for (const auto& field : value.structure->fields) {
+        folly::dynamic entry = folly::dynamic::object(
+            "name", std::string(field.name))("value", toLayout(field.value));
+        if (field.optional) {
+          entry["optional"] = true;
+        }
+        fields.push_back(std::move(entry));
+      }
+      return folly::dynamic::object("struct", std::move(fields));
+    }
+  }
+  return nullptr;
+}
+
+} // namespace
+
+// BinaryPropsTest.kt checks BinaryPropIds.kt against the same file.
+TEST(BinaryPropsWriterTest, tablesMatchTheSharedFixture) {
+  auto path = std::string(__FILE__);
+  path.resize(path.find("/ReactCommon/"));
+  path +=
+      "/ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json";
+  std::ifstream input(path);
+  ASSERT_TRUE(input.good()) << path;
+  auto tables =
+      folly::parseJson(std::string{std::istreambuf_iterator<char>{input}, {}});
+
+  EXPECT_EQ(tables["transformOperations"], toArray(transformOperationNames));
+  for (const auto& [component, expected] : tables["enums"].items()) {
+    auto names = binaryPropNames(component.asString());
+    ASSERT_NE(names, nullptr) << component;
+    // Each component lists the props of its own ids: View 1-511, others 512+.
+    int32_t first = component == "View" ? 1 : 512;
+    folly::dynamic propNames = folly::dynamic::array();
+    folly::dynamic enums = folly::dynamic::object();
+    folly::dynamic structs = folly::dynamic::object();
+    for (int32_t id = first; id < first + 511; id++) {
+      auto prop = names(id);
+      if (!prop.name.empty())
+        propNames.push_back(std::string(prop.name));
+      if (!prop.values.empty()) {
+        enums[std::string(prop.name)] = toArray(prop.values);
+      }
+      if (prop.layout != nullptr) {
+        structs[std::string(prop.name)] = toLayout(*prop.layout);
+      }
+    }
+    EXPECT_EQ(propNames, tables["propNames"][component]) << component;
+    EXPECT_EQ(enums, expected) << component;
+    EXPECT_EQ(
+        structs,
+        tables["structs"].getDefault(component, folly::dynamic::object()))
+        << component;
+  }
 }
 
 TEST(BinaryPropsWriterTest, mixedIntegerOutsideInt32MatchesTheMapNumber) {
@@ -443,7 +591,7 @@ TEST(BinaryPropsWriterTest, compactFieldsPreserveNullEnumsPercentAndMixed) {
   writer.end(structure);
   auto decoded = decodeBinaryProp(ints.data(), 0, {"value", {}, &value});
   EXPECT_EQ(decoded["checked"].asString(), "mixed");
-  EXPECT_EQ(decoded["length"].asString(), "25.000000%");
+  EXPECT_EQ(decoded["length"].asString(), "25%");
   EXPECT_EQ(decoded["mixed"], mixed);
   EXPECT_EQ(decoded.count("absent"), 0);
   ints.back() = 2;
@@ -514,6 +662,123 @@ TEST(BinaryPropsWriterTest, compactRootArrayRequiresStructElements) {
   BinaryValueDescriptor nulls{BinaryValueKind::Array, nullptr, &binaryNull};
   std::array<int32_t, 2> body{{std::numeric_limits<int32_t>::max(), 0}};
   EXPECT_EQ(binaryBodySize(body, 0, nulls), 2);
+}
+
+TEST(BinaryPropsWriterTest, compactFixturesDecodeAcrossCppAndJava) {
+  auto path = std::string(BINARY_PROPS_TEST_FIXTURE_PATH);
+  path.replace(
+      path.rfind("binary-props-tables.json"),
+      std::string::npos,
+      "binary-props-compact.json");
+  std::ifstream input(path);
+  ASSERT_TRUE(input.good()) << path;
+  auto fixtures =
+      folly::parseJson(std::string{std::istreambuf_iterator<char>{input}, {}});
+  std::array<BinaryStructField, 2> pointLabelFields{
+      {{0, "x", binaryFloat32}, {1, "label", binaryString, true}}};
+  BinaryStructDescriptor pointLabel{pointLabelFields};
+  BinaryValueDescriptor pointLabelValue{BinaryValueKind::Struct, &pointLabel};
+  std::array<BinaryStructField, 4> doubleFields{
+      {{0, "d", binaryFloat64, true},
+       {1, "i", binaryInt32, true},
+       {2, "after", binaryString, true},
+       {3, "tail", binaryInt32, true}}};
+  BinaryStructDescriptor doubleLayout{doubleFields};
+  BinaryValueDescriptor doubleValue{BinaryValueKind::Struct, &doubleLayout};
+  std::array<BinaryStructField, 0> emptyFields{};
+  BinaryStructDescriptor empty{emptyFields};
+  BinaryValueDescriptor emptyValue{BinaryValueKind::Struct, &empty};
+  std::array<BinaryValueDescriptor, 2> nullableArms{{binaryNull, emptyValue}};
+  BinaryValueDescriptor nullable{
+      BinaryValueKind::Union, nullptr, nullptr, nullableArms};
+  BinaryValueDescriptor nullableArray{
+      BinaryValueKind::Array, nullptr, &nullable};
+  std::array<BinaryStructField, 1> mixedFields{{{0, "value", binaryMixed}}};
+  BinaryStructDescriptor mixed{mixedFields};
+  BinaryValueDescriptor mixedValue{BinaryValueKind::Struct, &mixed};
+  std::array<BinaryValueDescriptor, 2> dimensionArms{
+      {binaryFloat32, binaryPercent}};
+  BinaryValueDescriptor dimension{
+      BinaryValueKind::Union, nullptr, nullptr, dimensionArms};
+  std::array<BinaryStructField, 1> dimensionFields{{{0, "width", dimension}}};
+  BinaryStructDescriptor dimensionLayout{dimensionFields};
+  BinaryValueDescriptor dimensionValue{
+      BinaryValueKind::Struct, &dimensionLayout};
+  for (const auto& fixture : fixtures) {
+    SCOPED_TRACE(fixture["name"].asString());
+    std::vector<int32_t> ints;
+    for (const auto& word : fixture["ints"])
+      ints.push_back(static_cast<int32_t>(word.asInt()));
+    const BinaryValueDescriptor* layout = nullptr;
+    std::vector<std::string> names;
+    std::vector<BinaryStructField> fields;
+    BinaryStructDescriptor wide{};
+    BinaryValueDescriptor wideValue{BinaryValueKind::Struct, &wide};
+    auto kind = fixture["layout"].asString();
+    if (kind == "hitSlop")
+      layout = &edgeInsetsValue;
+    else if (kind == "accessibilityState")
+      layout =
+          viewPropName(static_cast<int32_t>(ViewPropId::AccessibilityState))
+              .layout;
+    else if (kind == "backgroundImage")
+      layout = viewPropName(static_cast<int32_t>(ViewPropId::BackgroundImage))
+                   .layout;
+    else if (kind == "accessibilityActions")
+      layout =
+          viewPropName(static_cast<int32_t>(ViewPropId::AccessibilityActions))
+              .layout;
+    else if (kind == "pointLabel")
+      layout = &pointLabelValue;
+    else if (kind == "doublePrefix")
+      layout = &doubleValue;
+    else if (kind == "nullableEmptyStructs")
+      layout = &nullableArray;
+    else if (kind == "mixed")
+      layout = &mixedValue;
+    else if (kind == "dimension")
+      layout = &dimensionValue;
+    else if (kind == "wide") {
+      auto count = fixture["fieldCount"].asInt();
+      names.reserve(count);
+      for (int32_t i = 0; i < count; ++i)
+        names.push_back("f" + std::to_string(i));
+      for (int32_t i = 0; i < count; ++i)
+        fields.push_back({i, names[i], binaryInt32, true});
+      wide.fields = fields;
+      layout = &wideValue;
+    }
+    ASSERT_NE(layout, nullptr);
+    if (kind == "dimension") {
+      std::vector<int32_t> written;
+      BinaryPropsWriter writer{written};
+      auto sink = writer.beginCompactStruct(512, dimensionLayout);
+      sink.set(
+          0,
+          binaryUnionArm(
+              static_cast<size_t>(ints[3]), std::bit_cast<float>(ints[4])));
+      writer.end(sink);
+      EXPECT_EQ(written, ints);
+    }
+    validateBinaryDescriptor(*layout);
+    EXPECT_EQ(binaryTokenSize(std::span<const int32_t>{ints}, 0), ints.size());
+    EXPECT_EQ(binaryBodySize(ints, 1, *layout), ints.size() - 1);
+    EXPECT_EQ(
+        decodeBinaryProp(ints.data(), 0, {"value", {}, layout}),
+        fixture["value"]);
+  }
+}
+
+TEST(
+    BinaryPropsWriterTest,
+    independentWritersCanExcludeBaseViewNamesFromPrivatePayloads) {
+  for (size_t i = 0; i < viewPropNames.size(); ++i) {
+    auto id = viewPropId(viewPropNames[i]);
+    ASSERT_TRUE(id.has_value());
+    EXPECT_EQ(viewPropNames[static_cast<size_t>(*id) - 1], viewPropNames[i]);
+  }
+  EXPECT_EQ(viewPropId("data"), std::nullopt);
+  EXPECT_EQ(viewPropId(""), std::nullopt);
 }
 
 } // namespace facebook::react

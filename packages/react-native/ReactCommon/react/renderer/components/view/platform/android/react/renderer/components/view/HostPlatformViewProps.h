@@ -22,6 +22,8 @@
 
 namespace facebook::react {
 
+class BinaryPropsWriter;
+
 class HostPlatformViewProps : public BaseViewProps {
  public:
   HostPlatformViewProps() = default;
@@ -63,6 +65,18 @@ class HostPlatformViewProps : public BaseViewProps {
 #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;
   folly::dynamic getDiffProps(const Props *prevProps) const override;
+
+  bool getBinaryDiffProps(BinaryPropsWriter &writer, const Props *prevProps) const override;
+
+  /*
+   * Writes the View records. A subclass that overrides getBinaryDiffProps
+   * calls this before writing its own records.
+   */
+  void writeViewBinaryDiffProps(BinaryPropsWriter &writer, const Props *prevProps) const;
+
+ private:
+  template <typename Sink>
+  void diffProps(Sink &sink, const HostPlatformViewProps &oldProps) const;
 #endif
 };
 

@@ -105,6 +105,39 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
   }
 
   /**
+   * Whether {@link #experimental_updatePropertiesFromBinary} can apply binary props (see
+   * BinaryProps) to views of this view manager. Views of other view managers get the props as a
+   * map.
+   */
+  @UnstableReactNativeAPI
+  public boolean experimental_supportsBinaryProps() {
+    return false;
+  }
+
+  /**
+   * Applies the binary props records in [start, end) of {@code buffer} (see BinaryProps) with the
+   * same setters and values as {@link #updateProperties}. Only called when {@link
+   * #experimental_supportsBinaryProps} returns true.
+   */
+  @UnstableReactNativeAPI
+  public void experimental_updatePropertiesFromBinary(
+      @NonNull T viewToUpdate, int[] buffer, int start, int end) {
+    throw new UnsupportedOperationException(getName() + " does not support binary props");
+  }
+
+  @UnstableReactNativeAPI
+  public void experimental_updatePropertiesFromBinary(
+      @NonNull T viewToUpdate, int[] buffer, int start, int end, ReadableMap overrides) {
+    ViewManagerDelegate<T> delegate = getOrCreateViewManagerDelegate();
+    Iterator<Map.Entry<String, Object>> iterator = overrides.getEntryIterator();
+    while (iterator.hasNext()) {
+      Map.Entry<String, Object> entry = iterator.next();
+      delegate.setProperty(viewToUpdate, entry.getKey(), entry.getValue());
+    }
+    experimental_updatePropertiesFromBinary(viewToUpdate, buffer, start, end);
+  }
+
+  /**
    * Override this method and return an instance of {@link ViewManagerDelegate} if the props of the
    * view managed by this view manager should be set via this delegate. The provided instance will
    * then get calls to {@link ViewManagerDelegate#setProperty(View, String, Object)} for every prop

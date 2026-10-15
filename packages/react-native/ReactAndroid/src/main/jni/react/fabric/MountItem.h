@@ -21,6 +21,8 @@ struct CppMountItem final {
 
   static CppMountItem CreateMountItem(const ShadowView &shadowView);
 
+  static CppMountItem CreateBinaryMountItem(const ShadowView &shadowView, size_t recordsStart, size_t recordsSize);
+
   static CppMountItem DeleteMountItem(const ShadowView &shadowView);
 
   static CppMountItem InsertMountItem(Tag parentTag, const ShadowView &shadowView, int index);
@@ -28,6 +30,12 @@ struct CppMountItem final {
   static CppMountItem RemoveMountItem(Tag parentTag, const ShadowView &shadowView, int index);
 
   static CppMountItem UpdatePropsMountItem(const ShadowView &oldShadowView, const ShadowView &newShadowView);
+
+  static CppMountItem UpdatePropsBinaryMountItem(
+      const ShadowView &oldShadowView,
+      const ShadowView &newShadowView,
+      size_t recordsStart,
+      size_t recordsSize);
 
   static CppMountItem UpdateStateMountItem(const ShadowView &shadowView);
 
@@ -56,7 +64,9 @@ struct CppMountItem final {
     UpdateLayout = 128,
     UpdateEventEmitter = 256,
     UpdatePadding = 512,
-    UpdateOverflowInset = 1024
+    UpdateOverflowInset = 1024,
+    UpdatePropsBinary = 2048,
+    CreateBinary = 4096
   };
 
 #pragma mark - Fields
@@ -70,6 +80,9 @@ struct CppMountItem final {
   const ShadowView &oldChildShadowView;
   const ShadowView &newChildShadowView;
   int index = {};
+  // Binary items: the span of their records in the transaction's records.
+  size_t recordsStart = {};
+  size_t recordsSize = {};
 };
 
 } // namespace facebook::react

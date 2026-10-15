@@ -199,6 +199,12 @@ jobs:
         env:
           CC: clang-18
           CXX: clang++-18
+      - name: Run Android binary animation C++ tests on the host
+        shell: bash
+        run: ./gradlew :private:react-native-fantom:testReactCommon -PfantomBinaryAnimations=true
+        env:
+          CC: clang-18
+          CXX: clang++-18
       - name: Upload test results
         if: ${{ always() }}
         uses: ./.github/actions/upload-artifact

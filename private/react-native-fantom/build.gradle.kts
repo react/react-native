@@ -59,7 +59,9 @@ val reactAndroidDownloadsDir =
     }
 
 val testerDir = File("$projectDir/tester")
-val testerBuildDir = File("$buildDir/tester")
+val binaryAnimationTests = providers.gradleProperty("fantomBinaryAnimations").orNull == "true"
+val testerBuildDir =
+    File(buildDir, if (binaryAnimationTests) "tester-binary-animations" else "tester")
 val testerBuildOutputFileTree =
     fileTree(testerBuildDir.toString())
         .include("**/*.cmake", "**/*.marks", "**/compiler_depends.ts", "**/Makefile", "**/link.txt")
@@ -340,6 +342,8 @@ val configureFantomTester by
           )
 
       cmdArgs.add("-DHERMES_V1_ENABLED=1")
+      cmdArgs.add("-DFANTOM_BINARY_ANIMATIONS=$binaryAnimationTests")
+      cmdArgs.add("-DJAVA_HOME=${System.getProperty("java.home")}")
 
       commandLine(cmdArgs)
       standardOutputFile.set(project.file("$buildDir/reports/configure-fantom_tester.log"))
@@ -395,7 +399,7 @@ val testReactCommon by
           "$testerBuildDir/react-common-tests",
           "--output-on-failure",
           "--output-junit",
-          "$reportsDir/react-common-tests.xml",
+          "$reportsDir/react-common-${if (binaryAnimationTests) "binary-animations" else "tests"}.xml",
           "-j",
           ndkBuildJobs,
       )

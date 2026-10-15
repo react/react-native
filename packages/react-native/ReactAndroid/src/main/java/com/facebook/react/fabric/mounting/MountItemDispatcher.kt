@@ -20,6 +20,7 @@ import com.facebook.react.bridge.RetryableMountingLayerException
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem
 import com.facebook.react.fabric.mounting.mountitems.MountItem
+import com.facebook.react.fabric.mounting.mountitems.PreAllocateViewsFromBinaryMountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.tracing.PerformanceTracer
 import com.facebook.systrace.Systrace
@@ -391,8 +392,18 @@ internal class MountItemDispatcher(
                 break
               }
 
-              // If list is empty, `poll` will return null, or var will never be set
-              val preMountItemToDispatch = preMountItems.poll() ?: break
+              // If list is empty, `peek` will return null, or var will never be set
+              val preMountItemToDispatch = preMountItems.peek() ?: break
+              if (
+                  preMountItemToDispatch is PreAllocateViewsFromBinaryMountItem &&
+                      !mountingManager.isWaitingForViewAttach(preMountItemToDispatch.getSurfaceId())
+              ) {
+                if (!preMountItemToDispatch.preallocateNextView(mountingManager)) {
+                  preMountItems.poll()
+                }
+                continue
+              }
+              preMountItems.poll()
               if (ReactNativeFeatureFlags.enableFabricLogs()) {
                 printMountItem(preMountItemToDispatch, "dispatchPreMountItems")
               }

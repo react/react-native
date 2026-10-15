@@ -261,5 +261,23 @@ inline constexpr BinaryValueDescriptor sizeValue{BinaryValueKind::Struct, &sizeL
  * Returns the prop with this id for a component, or an empty name for an
  * unknown id.
  */
+inline constexpr std::array<std::string_view, 15> transformOperationNames{{
+    "translateX",
+    "translateY",
+    "translateZ",
+    "scaleX",
+    "scaleY",
+    "scaleZ",
+    "rotateX",
+    "rotateY",
+    "rotateZ",
+    "skewX",
+    "skewY",
+    "skewZ",
+    "scale",
+    "perspective",
+    "matrix",
+}};
+
 using BinaryPropNames = BinaryPropName (*)(int32_t propId);
 } // namespace facebook::react

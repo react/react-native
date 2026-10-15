@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<889ae5be3704880bceabd687bb367c46>>
+ * @generated SignedSource<<751e342a4d9bee44135d5de0a91d2caa>>
  */
 
 /**
@@ -38,6 +38,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
+  private var enableBinaryPropsAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
@@ -265,6 +266,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableAsyncDiskCacheCheckInMultiSourceImageAndroid()
       accessedFeatureFlags.add("enableAsyncDiskCacheCheckInMultiSourceImageAndroid")
       enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enableBinaryPropsAndroid(): Boolean {
+    var cached = enableBinaryPropsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableBinaryPropsAndroid()
+      accessedFeatureFlags.add("enableBinaryPropsAndroid")
+      enableBinaryPropsAndroidCache = cached
     }
     return cached
   }

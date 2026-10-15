@@ -9,6 +9,7 @@
 
 #include <react/debug/react_native_assert.h>
 #include <react/renderer/core/BinaryPropNames.h>
+#include <react/renderer/debug/DebugStringConvertible.h>
 
 #include <algorithm>
 #include <bit>
@@ -165,7 +166,7 @@ folly::dynamic decodeCompactBody(
       return std::bit_cast<double>(bits);
     }
     case BinaryValueKind::Percent:
-      return std::to_string(std::bit_cast<float>(ints[position++])) + "%";
+      return toString(std::bit_cast<float>(ints[position++]), '%');
     case BinaryValueKind::String: {
       auto count = ints[position++];
       auto result = toUtf8(ints + position, count);
@@ -214,6 +215,31 @@ folly::dynamic decodeCompactBody(
   throw std::invalid_argument("Unknown compact binary kind");
 }
 
+// The single-key operation objects of updateTransformProps.
+folly::dynamic decodeTransform(const int32_t* ints, size_t position) {
+  folly::dynamic result = folly::dynamic::array();
+  auto end = position + binaryTokenSize(ints, position);
+  for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
+    auto name = transformOperationNames[ints[i + 1]];
+    i += 2;
+    result.push_back(
+        folly::dynamic::object(std::string(name), decodeToken(ints, i, {})));
+  }
+  return result;
+}
+
+folly::dynamic decodeRecord(
+    const int32_t* ints,
+    size_t position,
+    const BinaryPropName& prop,
+    int32_t transformPropId) {
+  if (tagAt(ints, position) == BinaryPropTag::Array &&
+      ints[position] >> 8 == transformPropId) {
+    return decodeTransform(ints, position);
+  }
+  return decodeToken(ints, position, prop);
+}
+
 } // namespace
 
 void appendCodePoints(std::vector<int32_t>& ints, std::string_view value) {
@@ -248,8 +274,9 @@ void appendCodePoints(std::vector<int32_t>& ints, std::string_view value) {
 folly::dynamic decodeBinaryProp(
     const int32_t* ints,
     size_t position,
-    const BinaryPropName& prop) {
-  return decodeToken(ints, position, prop);
+    const BinaryPropName& prop,
+    int32_t transformPropId) {
+  return decodeRecord(ints, position, prop, transformPropId);
 }
 
 size_t binaryTokenSize(const int32_t* ints, size_t position) {

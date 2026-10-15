@@ -23,6 +23,8 @@
 
 namespace facebook::react {
 
+class BinaryPropsWriter;
+
 /*
  * Represents the most generic props object.
  */
@@ -74,6 +76,18 @@ class Props : public virtual Sealable, public virtual DebugStringConvertible {
   virtual folly::dynamic getDiffProps(const Props *prevProps) const
   {
     return folly::dynamic::object();
+  }
+
+  /*
+   * Writes the props that differ from `prevProps` (all props when it is null)
+   * as binary records, the payload of getDiffProps, and returns true. Returns
+   * false when this view's props are sent as a map instead; the caller drops
+   * what was written. An override writes the View records first
+   * (HostPlatformViewProps::writeViewBinaryDiffProps).
+   */
+  virtual bool getBinaryDiffProps(BinaryPropsWriter & /*writer*/, const Props * /*prevProps*/) const
+  {
+    return false;
   }
 #endif
 

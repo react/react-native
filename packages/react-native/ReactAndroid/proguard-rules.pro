@@ -45,6 +45,11 @@
 -keepclassmembers,includedescriptorclasses class * { native <methods>; }
 -keepclassmembers class *  { @com.facebook.react.uimanager.annotations.ReactProp <methods>; }
 -keepclassmembers class *  { @com.facebook.react.uimanager.annotations.ReactPropGroup <methods>; }
+# IntBufferBatchMountItem.execute is compiled by the JIT during the first mounts;
+# inlining the binary props instructions into it makes it larger and later.
+-keepclassmembers,allowobfuscation class com.facebook.react.fabric.mounting.mountitems.IntBufferBatchMountItem {
+    long executeBinaryInstruction(...);
+}
 
 -dontwarn com.facebook.react.**
 -keep,includedescriptorclasses class com.facebook.react.bridge.** { *; }
