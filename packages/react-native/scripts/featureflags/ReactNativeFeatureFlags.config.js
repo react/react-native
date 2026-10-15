@@ -236,6 +236,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableBinaryPropsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-15',
+        description:
+          'Mount the props of View, Paragraph, Image and ScrollView as binary records in the mount transaction int buffer instead of one ReadableNativeMap per view, and preallocate those views in one call per drain. Setters run in the order the props are diffed instead of map order. Requires enablePropsUpdateReconciliationAndroid.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableBridgelessArchitecture: {
       defaultValue: true,
       metadata: {

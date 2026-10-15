@@ -655,12 +655,21 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     }
 
     sMatrixDecompositionContext.reset();
-    TransformHelper.processTransform(
-        transforms,
-        sTransformDecompositionArray,
-        PixelUtil.toDIPFromPixel(view.getWidth()),
-        PixelUtil.toDIPFromPixel(view.getHeight()),
-        transformOrigin);
+    if (BinaryProps.isTransformRecord(transforms)) {
+      TransformHelper.processTransformRecord(
+          transforms,
+          sTransformDecompositionArray,
+          PixelUtil.toDIPFromPixel(view.getWidth()),
+          PixelUtil.toDIPFromPixel(view.getHeight()),
+          transformOrigin);
+    } else {
+      TransformHelper.processTransform(
+          transforms,
+          sTransformDecompositionArray,
+          PixelUtil.toDIPFromPixel(view.getWidth()),
+          PixelUtil.toDIPFromPixel(view.getHeight()),
+          transformOrigin);
+    }
     MatrixMathHelper.decomposeMatrix(sTransformDecompositionArray, sMatrixDecompositionContext);
     view.setTranslationX(
         PixelUtil.toPixelFromDIP(

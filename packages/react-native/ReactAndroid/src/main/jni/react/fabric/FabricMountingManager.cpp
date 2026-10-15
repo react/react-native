@@ -6,6 +6,7 @@
  */
 
 #include "FabricMountingManager.h"
+#include <react/renderer/core/BinaryPropsDebug.h>
 
 #include "AnimatedPropBufferEncoder.h"
 #include "EventEmitterWrapper.h"
@@ -18,6 +19,8 @@
 #include <react/jni/ReadableNativeArray.h>
 #include <react/jni/ReadableNativeMap.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
 #include <react/renderer/core/DynamicPropsUtilities.h>
 #include <react/renderer/core/conversions.h>
 #include <react/renderer/mounting/MountingTransaction.h>
@@ -26,6 +29,10 @@
 
 #include <fbjni/fbjni.h>
 #include <glog/logging.h>
+
+#ifdef REACT_NATIVE_DEBUG
+#include <folly/json.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -160,6 +167,8 @@ inline int getIntBufferSizeForType(CppMountItem::Type mountItemType) {
   switch (mountItemType) {
     case CppMountItem::Type::Create:
       return 2; // tag, isLayoutable
+    case CppMountItem::Type::CreateBinary:
+      return 3; // tag, isLayoutable, number of record ints (then the records)
     case CppMountItem::Type::Insert:
     case CppMountItem::Type::Remove:
       return 3; // tag, parentTag, index
@@ -168,6 +177,8 @@ inline int getIntBufferSizeForType(CppMountItem::Type mountItemType) {
     case CppMountItem::Type::UpdateState:
     case CppMountItem::Type::UpdateEventEmitter:
       return 1; // tag
+    case CppMountItem::Type::UpdatePropsBinary:
+      return 2; // tag, number of record ints (then the records)
     case CppMountItem::Type::UpdatePadding:
       return 5; // tag, top, left, bottom, right
     case CppMountItem::Type::UpdateLayout:
@@ -184,12 +195,15 @@ inline int getObjectBufferSizeForType(CppMountItem::Type mountItemType) {
   switch (mountItemType) {
     case CppMountItem::Type::Create:
       return 4; // component name, props, state, event emitter
+    case CppMountItem::Type::CreateBinary:
+      return 3; // component name, state, event emitter
     case CppMountItem::Type::UpdateProps:
       return 1; // props object
     case CppMountItem::Type::UpdateState:
       return 1; // state object
     case CppMountItem::Type::UpdateEventEmitter:
       return 1; // event emitter object
+    case CppMountItem::Type::UpdatePropsBinary:
     case CppMountItem::Type::UpdatePadding:
     case CppMountItem::Type::UpdateLayout:
     case CppMountItem::Type::UpdateOverflowInset:
@@ -224,6 +238,7 @@ inline std::pair<int, int> computeBufferSizes(
     std::vector<CppMountItem>& cppCommonMountItems,
     std::vector<CppMountItem>& cppDeleteMountItems,
     std::vector<CppMountItem>& cppUpdatePropsMountItems,
+    std::vector<CppMountItem>& cppUpdatePropsBinaryMountItems,
     std::vector<CppMountItem>& cppUpdateStateMountItems,
     std::vector<CppMountItem>& cppUpdatePaddingMountItems,
     std::vector<CppMountItem>& cppUpdateLayoutMountItems,
@@ -255,6 +270,11 @@ inline std::pair<int, int> computeBufferSizes(
   updateBufferSizes(
       CppMountItem::Type::UpdateProps,
       cppUpdatePropsMountItems.size(),
+      batchMountItemIntsSize,
+      batchMountItemObjectsSize);
+  updateBufferSizes(
+      CppMountItem::Type::UpdatePropsBinary,
+      cppUpdatePropsBinaryMountItems.size(),
       batchMountItemIntsSize,
       batchMountItemObjectsSize);
   updateBufferSizes(
@@ -292,17 +312,21 @@ inline std::pair<int, int> computeBufferSizes(
 }
 
 // TODO: this method will be removed when binding for components are code-gen
-jni::local_ref<jstring> getPlatformComponentName(const ShadowView& shadowView) {
+const char* platformComponentName(const ShadowView& shadowView) {
   constexpr static std::string_view scrollViewComponentName = "ScrollView";
 
   if (scrollViewComponentName == shadowView.componentName) {
     const auto& newViewProps =
         static_cast<const ScrollViewProps&>(*shadowView.props);
     if (newViewProps.getProbablyMoreHorizontalThanVertical_DEPRECATED()) {
-      return jni::make_jstring("AndroidHorizontalScrollView");
+      return "AndroidHorizontalScrollView";
     }
   }
-  return jni::make_jstring(shadowView.componentName);
+  return shadowView.componentName;
+}
+
+jni::local_ref<jstring> getPlatformComponentName(const ShadowView& shadowView) {
+  return jni::make_jstring(platformComponentName(shadowView));
 }
 
 inline float scale(Float value, Float pointScaleFactor) {
@@ -374,6 +398,45 @@ jni::local_ref<jobject> getProps(
   return ReadableNativeMap::newObjectCxxArgs(newProps->rawProps);
 }
 
+bool binaryPropsEnabled() {
+  return ReactNativeFeatureFlags::enableBinaryPropsAndroid() &&
+      ReactNativeFeatureFlags::enablePropsUpdateReconciliationAndroid();
+}
+
+// Appends the records of `newShadowView`'s props against `oldProps`, or
+// returns false and leaves `ints` as it was when the view's props are sent as
+// a map.
+bool appendBinaryProps(
+    std::vector<jint>& ints,
+    const Props* oldProps,
+    const ShadowView& newShadowView) {
+  const auto& newProps = *newShadowView.props;
+  auto start = ints.size();
+  BinaryPropsWriter writer{ints};
+  if (!newProps.getBinaryDiffProps(writer, oldProps)) {
+    ints.resize(start);
+    return false;
+  }
+#ifdef REACT_NATIVE_DEBUG
+  auto names = binaryPropNames(newShadowView.componentName);
+  auto expected = newProps.getDiffProps(oldProps);
+  if (names != nullptr &&
+      !binaryPropsMatch(writer.ints(), start, ints.size(), expected, names)) {
+    folly::json::serialization_opts opts;
+    opts.allow_nan_inf = true;
+    LOG(ERROR) << "Binary props of " << newShadowView.componentName << " "
+               << folly::json::serialize(
+                      decodeBinaryPropsForDebug(
+                          writer.ints(), start, ints.size(), names),
+                      opts)
+               << " differ from the Props 2.0 payload "
+               << folly::json::serialize(expected, opts);
+    react_native_assert(false && "Binary props differ from getDiffProps");
+  }
+#endif
+  return true;
+}
+
 struct InstructionBuffer {
   InstructionBuffer(int intsSize, int objectsSize)
       : objects(jni::JArrayClass<jobject>::newArray(objectsSize)) {
@@ -384,6 +447,15 @@ struct InstructionBuffer {
   jni::local_ref<jni::JArrayClass<jobject>> objects;
 
   int objectsPosition = 0;
+
+  // Writes the number of record ints of a binary mount item, then its records.
+  inline void writeRecords(
+      const std::vector<jint>& records,
+      const CppMountItem& mountItem) {
+    ints.push_back(static_cast<jint>(mountItem.recordsSize));
+    auto start = records.begin() + mountItem.recordsStart;
+    ints.insert(ints.end(), start, start + mountItem.recordsSize);
+  }
 
   inline void writeInt(int value) {
     ints.push_back(value);
@@ -456,6 +528,32 @@ inline void writeCreateMountItem(
           javaEventEmitter.get()});
 }
 
+inline void writeCreateBinaryMountItem(
+    InstructionBuffer& buffer,
+    const std::vector<jint>& records,
+    const CppMountItem& mountItem) {
+  const auto& shadowView = mountItem.newChildShadowView;
+  int isLayoutable = shadowView.layoutMetrics != EmptyLayoutMetrics ? 1 : 0;
+  buffer.writeIntArray(std::array<int, 2>{shadowView.tag, isLayoutable});
+  buffer.writeRecords(records, mountItem);
+
+  auto componentName = getPlatformComponentName(shadowView);
+
+  jni::local_ref<StateWrapperImpl::JavaPart> javaStateWrapper = nullptr;
+  if (shadowView.state != nullptr) {
+    javaStateWrapper = StateWrapperImpl::newObjectCxxArgs(shadowView.state);
+  }
+
+  auto javaEventEmitter =
+      EventEmitterWrapper::newObjectCxxArgs(shadowView.eventEmitter);
+
+  buffer.writeObjectsArray(
+      std::array<jobject, 3>{
+          componentName.get(),
+          javaStateWrapper != nullptr ? javaStateWrapper.get() : nullptr,
+          javaEventEmitter.get()});
+}
+
 inline void writeDeleteMountItem(
     InstructionBuffer& buffer,
     const CppMountItem& mountItem) {
@@ -489,6 +587,14 @@ inline void writeUpdatePropsMountItem(
   buffer.writeObject(
       getProps(mountItem.oldChildShadowView, mountItem.newChildShadowView)
           .get());
+}
+
+inline void writeUpdatePropsBinaryMountItem(
+    InstructionBuffer& buffer,
+    const std::vector<jint>& records,
+    const CppMountItem& mountItem) {
+  buffer.writeInt(mountItem.newChildShadowView.tag);
+  buffer.writeRecords(records, mountItem);
 }
 
 inline void writeUpdateStateMountItem(
@@ -587,6 +693,93 @@ inline void writeUpdateOverflowInsetMountItem(
           overflowInsetBottom});
 }
 
+// The views one drain preallocates on one surface with binary props, sent to
+// Java in one call: per view its tag, isLayoutable, the index of its component
+// name, the number of record ints and the records.
+struct BinaryPreallocations {
+  SurfaceId surfaceId{};
+  std::vector<jint> ints;
+  std::vector<const char*> componentNames;
+  std::vector<State::Shared> states;
+};
+
+// Returns false when the view's props are sent as a map.
+bool addBinaryPreallocation(
+    BinaryPreallocations& preallocations,
+    const ShadowView& shadowView) {
+  auto& ints = preallocations.ints;
+  auto start = ints.size();
+  ints.insert(
+      ints.end(),
+      {shadowView.tag,
+       shadowView.layoutMetrics != EmptyLayoutMetrics ? 1 : 0,
+       0,
+       0});
+  if (!appendBinaryProps(ints, nullptr, shadowView)) {
+    ints.resize(start);
+    return false;
+  }
+  auto& names = preallocations.componentNames;
+  const char* componentName = platformComponentName(shadowView);
+  auto name = std::find_if(names.begin(), names.end(), [&](const char* other) {
+    return strcmp(other, componentName) == 0;
+  });
+  if (name == names.end()) {
+    name = names.insert(name, componentName);
+  }
+  ints[start + 2] = static_cast<jint>(name - names.begin());
+  ints[start + 3] = static_cast<jint>(ints.size() - start - 4);
+  // Paragraph only has a dummy state during view preallocation, see
+  // preallocateRegisteredView.
+  preallocations.states.push_back(
+      strcmp(shadowView.componentName, "Paragraph") == 0 ? nullptr
+                                                         : shadowView.state);
+  return true;
+}
+
+// Java gets the component names followed by one state per view.
+void preallocateViewsWithBinaryProps(
+    jni::alias_ref<JFabricUIManager::javaobject> javaUIManager,
+    BinaryPreallocations& preallocations) {
+  if (preallocations.states.empty()) {
+    return;
+  }
+  TraceSection section(
+      "FabricMountingManager::preallocateViewsWithBinaryProps");
+  const auto& names = preallocations.componentNames;
+  const auto& states = preallocations.states;
+  auto objects =
+      jni::JArrayClass<jobject>::newArray(names.size() + states.size());
+  for (size_t i = 0; i < names.size(); i++) {
+    objects->setElement(i, jni::make_jstring(names[i]).get());
+  }
+  for (size_t i = 0; i < states.size(); i++) {
+    if (states[i] != nullptr) {
+      objects->setElement(
+          names.size() + i,
+          StateWrapperImpl::newObjectCxxArgs(states[i]).get());
+    }
+  }
+  const auto& ints = preallocations.ints;
+  auto javaInts = jni::make_int_array(static_cast<jsize>(ints.size()));
+  javaInts->setRegion(0, static_cast<jsize>(ints.size()), ints.data());
+
+  static auto preallocate =
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<void(jint, jintArray, jni::jtypeArray<jobject>, jint)>(
+              "preallocateViewsWithBinaryProps");
+  preallocate(
+      javaUIManager,
+      preallocations.surfaceId,
+      javaInts.get(),
+      objects.get(),
+      static_cast<jint>(names.size()));
+
+  preallocations.ints.clear();
+  preallocations.componentNames.clear();
+  preallocations.states.clear();
+}
+
 } // namespace
 
 void FabricMountingManager::executeMount(
@@ -613,6 +806,9 @@ void FabricMountingManager::executeMount(
   std::vector<CppMountItem> cppCommonMountItems;
   std::vector<CppMountItem> cppDeleteMountItems;
   std::vector<CppMountItem> cppUpdatePropsMountItems;
+  std::vector<CppMountItem> cppUpdatePropsBinaryMountItems;
+  // The records of the binary mount items, written when the items are made.
+  std::vector<jint> binaryRecords;
   std::vector<CppMountItem> cppUpdateStateMountItems;
   std::vector<CppMountItem> cppUpdatePaddingMountItems;
   std::vector<CppMountItem> cppUpdateLayoutMountItems;
@@ -655,6 +851,46 @@ void FabricMountingManager::executeMount(
                  << " was stopped!";
     }
 
+    bool useBinaryProps = binaryPropsEnabled();
+    // Appends the view's records to binaryRecords and returns where they
+    // start, or nullopt when its props are sent as a map.
+    auto appendRecords =
+        [&](const ShadowView& oldShadowView,
+            const ShadowView& newShadowView) -> std::optional<size_t> {
+      auto start = binaryRecords.size();
+      if (useBinaryProps &&
+          appendBinaryProps(
+              binaryRecords, oldShadowView.props.get(), newShadowView)) {
+        return start;
+      }
+      return std::nullopt;
+    };
+    auto pushBinaryUpdatePropsMountItem = [&](const ShadowView& oldShadowView,
+                                              const ShadowView& newShadowView) {
+      auto start = appendRecords(oldShadowView, newShadowView);
+      if (!start) {
+        return false;
+      }
+      (maintainMutationOrder ? cppCommonMountItems
+                             : cppUpdatePropsBinaryMountItems)
+          .push_back(
+              CppMountItem::UpdatePropsBinaryMountItem(
+                  oldShadowView,
+                  newShadowView,
+                  *start,
+                  binaryRecords.size() - *start));
+      return true;
+    };
+    auto pushUpdatePropsMountItem = [&](const ShadowView& oldShadowView,
+                                        const ShadowView& newShadowView) {
+      if (!pushBinaryUpdatePropsMountItem(oldShadowView, newShadowView)) {
+        (maintainMutationOrder ? cppCommonMountItems : cppUpdatePropsMountItems)
+            .push_back(
+                CppMountItem::UpdatePropsMountItem(
+                    oldShadowView, newShadowView));
+      }
+    };
+
     for (const auto& mutation : mutations) {
       auto parentTag = mutation.parentTag;
       const auto& oldChildShadowView = mutation.oldChildShadowView;
@@ -673,8 +909,14 @@ void FabricMountingManager::executeMount(
                       .state = AllocatedViewState::Mounted});
 
           if (shouldCreateView) {
+            auto start = appendRecords(
+                CppMountItem::emptyShadowView(), newChildShadowView);
             cppCommonMountItems.push_back(
-                CppMountItem::CreateMountItem(newChildShadowView));
+                start ? CppMountItem::CreateBinaryMountItem(
+                            newChildShadowView,
+                            *start,
+                            binaryRecords.size() - *start)
+                      : CppMountItem::CreateMountItem(newChildShadowView));
             createdViews[newChildShadowView.tag] = CreatedView{
                 .state = newChildShadowView.state.get(),
                 .eventEmitter = newChildShadowView.eventEmitter.get()};
@@ -708,11 +950,7 @@ void FabricMountingManager::executeMount(
             }
 
             if (oldChildShadowView.props != newChildShadowView.props) {
-              (maintainMutationOrder ? cppCommonMountItems
-                                     : cppUpdatePropsMountItems)
-                  .push_back(
-                      CppMountItem::UpdatePropsMountItem(
-                          oldChildShadowView, newChildShadowView));
+              pushUpdatePropsMountItem(oldChildShadowView, newChildShadowView);
             }
             if (oldChildShadowView.state != newChildShadowView.state) {
               (maintainMutationOrder ? cppCommonMountItems
@@ -768,11 +1006,17 @@ void FabricMountingManager::executeMount(
 
           if (oldChildShadowView.eventEmitter !=
               newChildShadowView.eventEmitter) {
-            (maintainMutationOrder ? cppCommonMountItems
-                                   : cppUpdatePropsMountItems)
-                .push_back(
-                    CppMountItem::UpdateEventEmitterMountItem(
-                        mutation.newChildShadowView));
+            // In cppUpdatePropsMountItems it is written as an UpdateProps item
+            // with all props.
+            if (maintainMutationOrder ||
+                !pushBinaryUpdatePropsMountItem(
+                    CppMountItem::emptyShadowView(), newChildShadowView)) {
+              (maintainMutationOrder ? cppCommonMountItems
+                                     : cppUpdatePropsMountItems)
+                  .push_back(
+                      CppMountItem::UpdateEventEmitterMountItem(
+                          mutation.newChildShadowView));
+            }
           }
           break;
         }
@@ -800,12 +1044,8 @@ void FabricMountingManager::executeMount(
               }
               if (shouldCreateView ||
                   !shouldDiffInsertPropsAgainstPreallocatedProps()) {
-                (maintainMutationOrder ? cppCommonMountItems
-                                       : cppUpdatePropsMountItems)
-                    .push_back(
-                        CppMountItem::UpdatePropsMountItem(
-                            CppMountItem::emptyShadowView(),
-                            newChildShadowView));
+                pushUpdatePropsMountItem(
+                    CppMountItem::emptyShadowView(), newChildShadowView);
               } else if (auto& preallocatedProps =
                              allocatedView->second.preallocatedProps;
                          preallocatedProps != nullptr) {
@@ -815,11 +1055,8 @@ void FabricMountingManager::executeMount(
                   auto& preallocatedShadowView =
                       preallocatedShadowViews.emplace_back(newChildShadowView);
                   preallocatedShadowView.props = preallocatedProps;
-                  (maintainMutationOrder ? cppCommonMountItems
-                                         : cppUpdatePropsMountItems)
-                      .push_back(
-                          CppMountItem::UpdatePropsMountItem(
-                              preallocatedShadowView, newChildShadowView));
+                  pushUpdatePropsMountItem(
+                      preallocatedShadowView, newChildShadowView);
                 }
                 preallocatedProps = nullptr;
               }
@@ -827,12 +1064,8 @@ void FabricMountingManager::executeMount(
               if (shouldCreateView) {
                 LOG(ERROR) << "Emitting insert for unallocated view "
                            << newChildShadowView.tag;
-                (maintainMutationOrder ? cppCommonMountItems
-                                       : cppUpdatePropsMountItems)
-                    .push_back(
-                        CppMountItem::UpdatePropsMountItem(
-                            CppMountItem::emptyShadowView(),
-                            newChildShadowView));
+                pushUpdatePropsMountItem(
+                    CppMountItem::emptyShadowView(), newChildShadowView);
               }
             }
 
@@ -904,6 +1137,7 @@ void FabricMountingManager::executeMount(
       cppCommonMountItems,
       cppDeleteMountItems,
       cppUpdatePropsMountItems,
+      cppUpdatePropsBinaryMountItems,
       cppUpdateStateMountItems,
       cppUpdatePaddingMountItems,
       cppUpdateLayoutMountItems,
@@ -944,7 +1178,9 @@ void FabricMountingManager::executeMount(
 
   // Allocate the intBuffer and object array, now that we know exact sizes
   // necessary
-  InstructionBuffer buffer(batchMountItemIntsSize, batchMountItemObjectsSize);
+  InstructionBuffer buffer(
+      batchMountItemIntsSize + static_cast<int>(binaryRecords.size()),
+      batchMountItemObjectsSize);
 
   // Fill in arrays
   int prevMountItemType = -1;
@@ -972,6 +1208,9 @@ void FabricMountingManager::executeMount(
       case CppMountItem::Type::Create:
         writeCreateMountItem(buffer, mountItem);
         break;
+      case CppMountItem::Type::CreateBinary:
+        writeCreateBinaryMountItem(buffer, binaryRecords, mountItem);
+        break;
       case CppMountItem::Type::Delete:
         writeDeleteMountItem(buffer, mountItem);
         break;
@@ -983,6 +1222,9 @@ void FabricMountingManager::executeMount(
         break;
       case CppMountItem::Type::UpdateProps:
         writeUpdatePropsMountItem(buffer, mountItem);
+        break;
+      case CppMountItem::Type::UpdatePropsBinary:
+        writeUpdatePropsBinaryMountItem(buffer, binaryRecords, mountItem);
         break;
       case CppMountItem::Type::UpdateState:
         writeUpdateStateMountItem(buffer, mountItem);
@@ -1011,6 +1253,15 @@ void FabricMountingManager::executeMount(
         cppUpdatePropsMountItems.size());
     for (const auto& mountItem : cppUpdatePropsMountItems) {
       writeUpdatePropsMountItem(buffer, mountItem);
+    }
+  }
+  if (!cppUpdatePropsBinaryMountItems.empty()) {
+    writeMountItemPreamble(
+        buffer,
+        CppMountItem::Type::UpdatePropsBinary,
+        cppUpdatePropsBinaryMountItems.size());
+    for (const auto& mountItem : cppUpdatePropsBinaryMountItems) {
+      writeUpdatePropsBinaryMountItem(buffer, binaryRecords, mountItem);
     }
   }
   if (!cppUpdateStateMountItems.empty()) {
@@ -1076,7 +1327,7 @@ void FabricMountingManager::executeMount(
 
   // Copy the ints to Java in a single JNI call, rather than one per write
   react_native_assert(
-      static_cast<int>(buffer.ints.size()) == batchMountItemIntsSize);
+      buffer.ints.size() == batchMountItemIntsSize + binaryRecords.size());
   jintArray ints = env->NewIntArray(static_cast<jsize>(buffer.ints.size()));
   env->SetIntArrayRegion(
       ints, 0, static_cast<jsize>(buffer.ints.size()), buffer.ints.data());
@@ -1122,6 +1373,9 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
     std::lock_guard lock(preallocateMutex_);
     std::swap(queuedViews, preallocatedViewsQueue_);
   }
+  if (queuedViews.empty()) {
+    return;
+  }
 
   bool pullModel =
       ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid();
@@ -1159,9 +1413,21 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
     }
   }
 
+  bool useBinaryProps = binaryPropsEnabled();
+  BinaryPreallocations binaryPreallocations;
   for (const auto& shadowView : shadowViews) {
+    if (useBinaryProps) {
+      if (shadowView.surfaceId != binaryPreallocations.surfaceId) {
+        preallocateViewsWithBinaryProps(javaUIManager_, binaryPreallocations);
+        binaryPreallocations.surfaceId = shadowView.surfaceId;
+      }
+      if (addBinaryPreallocation(binaryPreallocations, shadowView)) {
+        continue;
+      }
+    }
     preallocateRegisteredView(shadowView);
   }
+  preallocateViewsWithBinaryProps(javaUIManager_, binaryPreallocations);
 }
 
 void FabricMountingManager::destroyUnmountedShadowNode(

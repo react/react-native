@@ -1,0 +1,579 @@
+{
+  "transformOperations": [
+    "translateX",
+    "translateY",
+    "translateZ",
+    "scaleX",
+    "scaleY",
+    "scaleZ",
+    "rotateX",
+    "rotateY",
+    "rotateZ",
+    "skewX",
+    "skewY",
+    "skewZ",
+    "scale",
+    "perspective",
+    "matrix"
+  ],
+  "enums": {
+    "View": {
+      "role": [
+        "alert",
+        "alertdialog",
+        "application",
+        "article",
+        "banner",
+        "button",
+        "cell",
+        "checkbox",
+        "columnheader",
+        "combobox",
+        "complementary",
+        "contentinfo",
+        "definition",
+        "dialog",
+        "directory",
+        "document",
+        "feed",
+        "figure",
+        "form",
+        "grid",
+        "group",
+        "heading",
+        "img",
+        "link",
+        "list",
+        "listitem",
+        "log",
+        "main",
+        "marquee",
+        "math",
+        "menu",
+        "menubar",
+        "menuitem",
+        "meter",
+        "navigation",
+        "none",
+        "note",
+        "option",
+        "presentation",
+        "progressbar",
+        "radio",
+        "radiogroup",
+        "region",
+        "row",
+        "rowgroup",
+        "rowheader",
+        "scrollbar",
+        "searchbox",
+        "separator",
+        "slider",
+        "spinbutton",
+        "status",
+        "summary",
+        "switch",
+        "tab",
+        "table",
+        "tablist",
+        "tabpanel",
+        "term",
+        "timer",
+        "toolbar",
+        "tooltip",
+        "tree",
+        "treegrid",
+        "treeitem"
+      ],
+      "outlineStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "backgroundSize": [
+        "cover",
+        "contain"
+      ],
+      "mixBlendMode": [
+        "normal",
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "color-dodge",
+        "color-burn",
+        "hard-light",
+        "soft-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity",
+        "plus-lighter"
+      ],
+      "pointerEvents": [
+        "auto",
+        "none",
+        "box-none",
+        "box-only"
+      ],
+      "overflow": [
+        "visible",
+        "hidden",
+        "scroll"
+      ],
+      "scroll": [
+        "visible",
+        "hidden",
+        "scroll"
+      ],
+      "backfaceVisibility": [
+        "auto",
+        "visible",
+        "hidden"
+      ],
+      "borderStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "accessibilityLiveRegion": [
+        "none",
+        "polite",
+        "assertive"
+      ],
+      "importantForAccessibility": [
+        "auto",
+        "yes",
+        "no",
+        "no-hide-descendants"
+      ]
+    }
+  },
+  "structs": {
+    "View": {
+      "boxShadow": [
+        "offsetX",
+        "offsetY",
+        "blurRadius",
+        "spreadDistance",
+        "color",
+        "inset"
+      ],
+      "filter": [
+        "blur",
+        "brightness",
+        "contrast",
+        "grayscale",
+        "hueRotate",
+        "invert",
+        "opacity",
+        "saturate",
+        "sepia",
+        {
+          "fields": [
+            "offsetX",
+            "offsetY",
+            "standardDeviation",
+            "color"
+          ],
+          "name": "dropShadow"
+        }
+      ],
+      "backgroundImage": [
+        {
+          "values": [
+            "linear-gradient",
+            "radial-gradient"
+          ],
+          "name": "type"
+        },
+        {
+          "fields": [
+            {
+              "values": [
+                "angle",
+                "keyword"
+              ],
+              "name": "type"
+            },
+            {
+              "values": [
+                "to top right",
+                "to bottom right",
+                "to top left",
+                "to bottom left"
+              ],
+              "name": "value"
+            }
+          ],
+          "name": "direction"
+        },
+        {
+          "name": "colorStops",
+          "fields": [
+            "color",
+            "position"
+          ]
+        },
+        {
+          "values": [
+            "circle",
+            "ellipse"
+          ],
+          "name": "shape"
+        },
+        {
+          "fields": [
+            "x",
+            "y"
+          ],
+          "values": [
+            "closest-side",
+            "farthest-side",
+            "closest-corner",
+            "farthest-corner"
+          ],
+          "name": "size"
+        },
+        {
+          "name": "position",
+          "fields": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ]
+        }
+      ],
+      "backgroundSize": [
+        {
+          "name": "x",
+          "values": [
+            "auto"
+          ]
+        },
+        {
+          "values": [
+            "auto"
+          ],
+          "name": "y"
+        }
+      ],
+      "backgroundPosition": [
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "backgroundRepeat": [
+        {
+          "values": [
+            "repeat",
+            "space",
+            "round",
+            "no-repeat"
+          ],
+          "name": "x"
+        },
+        {
+          "values": [
+            "repeat",
+            "space",
+            "round",
+            "no-repeat"
+          ],
+          "name": "y"
+        }
+      ],
+      "hitSlop": [
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "nativeBackgroundAndroid": [
+        "attribute",
+        {
+          "name": "type",
+          "values": [
+            "RippleAndroid",
+            "ThemeAttrAndroid"
+          ]
+        },
+        "rippleRadius",
+        {
+          "fields": [
+            "resource_paths",
+            "fallback"
+          ],
+          "name": "color"
+        },
+        "alpha",
+        "borderless"
+      ],
+      "nativeForegroundAndroid": [
+        "attribute",
+        {
+          "name": "type",
+          "values": [
+            "RippleAndroid",
+            "ThemeAttrAndroid"
+          ]
+        },
+        "rippleRadius",
+        {
+          "fields": [
+            "resource_paths",
+            "fallback"
+          ],
+          "name": "color"
+        },
+        "alpha",
+        "borderless"
+      ],
+      "accessibilityState": [
+        "disabled",
+        "selected",
+        "busy",
+        "expanded",
+        {
+          "values": [
+            "mixed",
+            "none"
+          ],
+          "name": "checked"
+        }
+      ],
+      "accessibilityValue": [
+        "min",
+        "max",
+        "now",
+        "text"
+      ],
+      "accessibilityActions": [
+        "name",
+        "label"
+      ]
+    }
+  },
+  "propNames": {
+    "View": [
+      "elevation",
+      "focusable",
+      "needsOffscreenAlphaCompositing",
+      "renderToHardwareTextureAndroid",
+      "screenReaderFocusable",
+      "accessibilityCollection",
+      "accessibilityCollectionItem",
+      "role",
+      "opacity",
+      "backgroundColor",
+      "outlineColor",
+      "outlineOffset",
+      "outlineStyle",
+      "outlineWidth",
+      "shadowColor",
+      "shadowOpacity",
+      "shadowRadius",
+      "shouldRasterize",
+      "collapsable",
+      "removeClippedSubviews",
+      "collapsableChildren",
+      "onLayout",
+      "zIndex",
+      "boxShadow",
+      "filter",
+      "backgroundImage",
+      "backgroundSize",
+      "backgroundPosition",
+      "backgroundRepeat",
+      "mixBlendMode",
+      "pointerEvents",
+      "hitSlop",
+      "nativeID",
+      "testID",
+      "accessible",
+      "overflow",
+      "scroll",
+      "backfaceVisibility",
+      "nativeBackgroundAndroid",
+      "nativeForegroundAndroid",
+      "onPointerEnter",
+      "onPointerEnterCapture",
+      "onPointerMove",
+      "onPointerMoveCapture",
+      "onPointerLeave",
+      "onPointerLeaveCapture",
+      "onPointerOver",
+      "onPointerOverCapture",
+      "onPointerOut",
+      "onPointerOutCapture",
+      "onClick",
+      "onClickCapture",
+      "onMoveShouldSetResponder",
+      "onMoveShouldSetResponderCapture",
+      "onStartShouldSetResponder",
+      "onStartShouldSetResponderCapture",
+      "onResponderGrant",
+      "onResponderReject",
+      "onResponderStart",
+      "onResponderEnd",
+      "onResponderRelease",
+      "onResponderMove",
+      "onResponderTerminate",
+      "onResponderTerminationRequest",
+      "onShouldBlockNativeResponder",
+      "onTouchStart",
+      "onTouchMove",
+      "onTouchEnd",
+      "onTouchCancel",
+      "borderWidth",
+      "borderTopWidth",
+      "borderLeftWidth",
+      "borderStartWidth",
+      "borderEndWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderStyle",
+      "borderColor",
+      "borderLeftColor",
+      "borderRightColor",
+      "borderTopColor",
+      "borderBottomColor",
+      "borderEndColor",
+      "borderStartColor",
+      "borderBlockColor",
+      "borderBlockEndColor",
+      "borderBlockStartColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderTopStartRadius",
+      "borderTopEndRadius",
+      "borderBottomStartRadius",
+      "borderBottomEndRadius",
+      "borderEndEndRadius",
+      "borderEndStartRadius",
+      "borderStartEndRadius",
+      "borderStartStartRadius",
+      "transform",
+      "transformOrigin",
+      "accessibilityState",
+      "accessibilityLabel",
+      "accessibilityLabelledBy",
+      "experimental_accessibilityOrder",
+      "accessibilityLiveRegion",
+      "accessibilityHint",
+      "accessibilityRole",
+      "accessibilityLanguage",
+      "accessibilityValue",
+      "accessibilityActions",
+      "accessibilityViewIsModal",
+      "accessibilityElementsHidden",
+      "accessibilityIgnoresInvertColors",
+      "onAccessibilityTap",
+      "onAccessibilityMagicTap",
+      "onAccessibilityEscape",
+      "onAccessibilityAction",
+      "importantForAccessibility",
+      "nextFocusDown",
+      "nextFocusForward",
+      "nextFocusLeft",
+      "nextFocusRight",
+      "nextFocusUp",
+      "experimental_onSafeAreaInsetsChange",
+      "shadowOffset",
+      "isolation",
+      "cursor",
+      "width",
+      "height",
+      "flex",
+      "alignContent",
+      "alignItems",
+      "alignSelf",
+      "aspectRatio",
+      "boxSizing",
+      "display",
+      "flexBasis",
+      "flexDirection",
+      "rowGap",
+      "columnGap",
+      "flexGrow",
+      "flexShrink",
+      "flexWrap",
+      "justifyContent",
+      "maxHeight",
+      "maxWidth",
+      "minHeight",
+      "minWidth",
+      "overflow",
+      "position",
+      "direction",
+      "borderCurve",
+      "borderTopLeftCurve",
+      "borderTopRightCurve",
+      "borderBottomRightCurve",
+      "borderBottomLeftCurve",
+      "borderTopStartCurve",
+      "borderTopEndCurve",
+      "borderBottomStartCurve",
+      "borderBottomEndCurve",
+      "borderEndEndCurve",
+      "borderEndStartCurve",
+      "borderStartEndCurve",
+      "borderStartStartCurve",
+      "borderLeftStyle",
+      "borderRightStyle",
+      "borderTopStyle",
+      "borderBottomStyle",
+      "borderEndStyle",
+      "borderStartStyle",
+      "borderBlockStyle",
+      "borderBlockEndStyle",
+      "borderBlockStartStyle",
+      "borderHorizontalWidth",
+      "borderVerticalWidth",
+      "marginLeft",
+      "marginTop",
+      "marginRight",
+      "marginBottom",
+      "marginStart",
+      "marginEnd",
+      "marginHorizontal",
+      "marginVertical",
+      "margin",
+      "paddingLeft",
+      "paddingTop",
+      "paddingRight",
+      "paddingBottom",
+      "paddingStart",
+      "paddingEnd",
+      "paddingHorizontal",
+      "paddingVertical",
+      "padding",
+      "left",
+      "top",
+      "right",
+      "bottom",
+      "start",
+      "end",
+      "insetInline",
+      "insetBlock",
+      "inset",
+      "borderHorizontalColor",
+      "borderVerticalColor",
+      "borderHorizontalStyle",
+      "borderVerticalStyle",
+      "borderBlockWidth",
+      "borderInlineWidth",
+      "borderInlineColor",
+      "borderInlineEndColor",
+      "borderInlineStartColor"
+    ]
+  }
+}

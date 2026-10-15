@@ -13,6 +13,11 @@ endif()
 
 project(fantom_tester)
 
+option(FANTOM_BINARY_ANIMATIONS "Build Android binary animation host tests" OFF)
+if(FANTOM_BINARY_ANIMATIONS)
+  include(react-common-tests/binary/Setup.cmake)
+endif()
+
 include_directories(${REACT_ANDROID_DIR}/hermes-engine/build/prefab-headers)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/")
@@ -29,7 +34,11 @@ set_target_properties(hermes-engine::hermesvm PROPERTIES
 add_third_party_subdir(boost)
 
 # Third-party downloaded targets
-add_third_party_subdir(boringssl)
+if(FANTOM_BINARY_ANIMATIONS)
+  find_package(OpenSSL REQUIRED)
+else()
+  add_third_party_subdir(boringssl)
+endif()
 add_react_third_party_ndk_subdir(glog)
 add_react_third_party_ndk_subdir(double-conversion)
 add_react_third_party_ndk_subdir(fast_float)
@@ -37,7 +46,11 @@ add_react_third_party_ndk_subdir(fmt)
 add_fantom_third_party_subdir(folly)
 add_fantom_third_party_subdir(gflags)
 add_fantom_third_party_subdir(nlohmann_json)
-add_fantom_third_party_subdir(skia)
+if(FANTOM_BINARY_ANIMATIONS)
+  add_library(fantom_skia INTERFACE)
+else()
+  add_fantom_third_party_subdir(skia)
+endif()
 
 # Marks everything added below as React Native's own build, to enable private
 # includes in Fantom.
@@ -264,3 +277,7 @@ target_compile_options(fantom_tester
     -std=c++20)
 
 add_subdirectory(react-common-tests)
+
+if(FANTOM_BINARY_ANIMATIONS)
+  include(react-common-tests/binary/Targets.cmake)
+endif()

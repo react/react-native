@@ -236,9 +236,14 @@ enum class ViewPropId : int32_t {
   BorderVerticalColor = 206,
   BorderHorizontalStyle = 207,
   BorderVerticalStyle = 208,
+  BorderBlockWidth = 209,
+  BorderInlineWidth = 210,
+  BorderInlineColor = 211,
+  BorderInlineEndColor = 212,
+  BorderInlineStartColor = 213,
 };
 
-inline constexpr std::array<std::string_view, 208> viewPropNames{{
+inline constexpr std::array<std::string_view, 213> viewPropNames{{
     "elevation",
     "focusable",
     "needsOffscreenAlphaCompositing",
@@ -447,10 +452,125 @@ inline constexpr std::array<std::string_view, 208> viewPropNames{{
     "borderVerticalColor",
     "borderHorizontalStyle",
     "borderVerticalStyle",
+    "borderBlockWidth",
+    "borderInlineWidth",
+    "borderInlineColor",
+    "borderInlineEndColor",
+    "borderInlineStartColor",
 }};
 
 
 
+
+/*
+ * The strings of the enum props, which BinaryPropsWriter::setEnum writes as
+ * the index of their string. BinaryPropIds.kt mirrors these tables.
+ */
+inline constexpr std::array<std::string_view, 65> roleValues{
+    {"alert",     "alertdialog",  "application", "article",       "banner",      "button",     "cell",
+     "checkbox",  "columnheader", "combobox",    "complementary", "contentinfo", "definition", "dialog",
+     "directory", "document",     "feed",        "figure",        "form",        "grid",       "group",
+     "heading",   "img",          "link",        "list",          "listitem",    "log",        "main",
+     "marquee",   "math",         "menu",        "menubar",       "menuitem",    "meter",      "navigation",
+     "none",      "note",         "option",      "presentation",  "progressbar", "radio",      "radiogroup",
+     "region",    "row",          "rowgroup",    "rowheader",     "scrollbar",   "searchbox",  "separator",
+     "slider",    "spinbutton",   "status",      "summary",       "switch",      "tab",        "table",
+     "tablist",   "tabpanel",     "term",        "timer",         "toolbar",     "tooltip",    "tree",
+     "treegrid",  "treeitem"}};
+inline constexpr std::array<std::string_view, 3> borderStyleValues{{"solid", "dotted", "dashed"}};
+inline constexpr std::array<std::string_view, 17> mixBlendModeValues{
+    {"normal",
+     "multiply",
+     "screen",
+     "overlay",
+     "darken",
+     "lighten",
+     "color-dodge",
+     "color-burn",
+     "hard-light",
+     "soft-light",
+     "difference",
+     "exclusion",
+     "hue",
+     "saturation",
+     "color",
+     "luminosity",
+     "plus-lighter"}};
+inline constexpr std::array<std::string_view, 4> pointerEventsValues{{"auto", "none", "box-none", "box-only"}};
+inline constexpr std::array<std::string_view, 3> overflowValues{{"visible", "hidden", "scroll"}};
+inline constexpr std::array<std::string_view, 3> backfaceVisibilityValues{{"auto", "visible", "hidden"}};
+inline constexpr std::array<std::string_view, 3> accessibilityLiveRegionValues{{"none", "polite", "assertive"}};
+inline constexpr std::array<std::string_view, 4> importantForAccessibilityValues{
+    {"auto", "yes", "no", "no-hide-descendants"}};
+inline constexpr std::array<std::string_view, 2> backgroundSizeValues{{"cover", "contain"}};
+
+constexpr std::span<const std::string_view> viewPropValues(int32_t propId)
+{
+  switch (static_cast<ViewPropId>(propId)) {
+    case ViewPropId::Role:
+      return roleValues;
+    case ViewPropId::OutlineStyle:
+    case ViewPropId::BorderStyle:
+      return borderStyleValues;
+    case ViewPropId::MixBlendMode:
+      return mixBlendModeValues;
+    case ViewPropId::PointerEvents:
+      return pointerEventsValues;
+    case ViewPropId::Overflow:
+    case ViewPropId::Scroll:
+      return overflowValues;
+    case ViewPropId::BackfaceVisibility:
+      return backfaceVisibilityValues;
+    case ViewPropId::AccessibilityLiveRegion:
+      return accessibilityLiveRegionValues;
+    case ViewPropId::ImportantForAccessibility:
+      return importantForAccessibilityValues;
+    case ViewPropId::BackgroundSize:
+      return backgroundSizeValues;
+    default:
+      return {};
+  }
+}
+
+/*
+ * The operations of a transform record, an array of an Int operation followed
+ * by its value per operation.
+ */
+enum class TransformOperationId : int32_t {
+  TranslateX,
+  TranslateY,
+  TranslateZ,
+  ScaleX,
+  ScaleY,
+  ScaleZ,
+  RotateX,
+  RotateY,
+  RotateZ,
+  SkewX,
+  SkewY,
+  SkewZ,
+  Scale,
+  Perspective,
+  Matrix,
+};
+
+inline constexpr std::array<std::string_view, 15> transformOperationNames{{
+    "translateX",
+    "translateY",
+    "translateZ",
+    "scaleX",
+    "scaleY",
+    "scaleZ",
+    "rotateX",
+    "rotateY",
+    "rotateZ",
+    "skewX",
+    "skewY",
+    "skewZ",
+    "scale",
+    "perspective",
+    "matrix",
+}};
 
 constexpr std::string_view propName(ViewPropId id)
 {
@@ -489,6 +609,188 @@ constexpr const BinaryPropName &binaryField(SizeField field)
   return sizeFields[static_cast<size_t>(field)];
 }
 
+/*
+ * The structs of the View props. The read functions in
+ * BaseViewManagerBinaryProps.kt mirror these tables.
+ */
+enum class NativeDrawableField : int32_t { Attribute, Type, RippleRadius, Color, Alpha, Borderless };
+enum class PlatformColorField : int32_t { ResourcePaths, Fallback };
+inline constexpr std::array<std::string_view, 2> nativeDrawableTypeValues{{"RippleAndroid", "ThemeAttrAndroid"}};
+inline constexpr std::array<BinaryPropName, 2> platformColorFields{{{"resource_paths"}, {"fallback"}}};
+inline constexpr std::array<BinaryPropName, 6> nativeDrawableFields{
+    {{"attribute"},
+     {"type", nativeDrawableTypeValues},
+     {"rippleRadius"},
+     {"color", {}, platformColorFields},
+     {"alpha"},
+     {"borderless"}}};
+constexpr const BinaryPropName &binaryField(NativeDrawableField field)
+{
+  return nativeDrawableFields[static_cast<size_t>(field)];
+}
+constexpr const BinaryPropName &binaryField(PlatformColorField field)
+{
+  return platformColorFields[static_cast<size_t>(field)];
+}
+
+enum class AccessibilityStateField : int32_t { Disabled, Selected, Busy, Expanded, Checked };
+inline constexpr std::array<std::string_view, 2> accessibilityCheckedValues{{"mixed", "none"}};
+inline constexpr std::array<BinaryPropName, 5> accessibilityStateFields{
+    {{"disabled"}, {"selected"}, {"busy"}, {"expanded"}, {"checked", accessibilityCheckedValues}}};
+constexpr const BinaryPropName &binaryField(AccessibilityStateField field)
+{
+  return accessibilityStateFields[static_cast<size_t>(field)];
+}
+
+enum class AccessibilityValueField : int32_t { Min, Max, Now, Text };
+inline constexpr std::array<BinaryPropName, 4> accessibilityValueFields{{{"min"}, {"max"}, {"now"}, {"text"}}};
+constexpr const BinaryPropName &binaryField(AccessibilityValueField field)
+{
+  return accessibilityValueFields[static_cast<size_t>(field)];
+}
+
+enum class AccessibilityActionField : int32_t { Name, Label };
+inline constexpr std::array<BinaryPropName, 2> accessibilityActionFields{{{"name"}, {"label"}}};
+constexpr const BinaryPropName &binaryField(AccessibilityActionField field)
+{
+  return accessibilityActionFields[static_cast<size_t>(field)];
+}
+
+enum class BoxShadowField : int32_t { OffsetX, OffsetY, BlurRadius, SpreadDistance, Color, Inset };
+inline constexpr std::array<BinaryPropName, 6> boxShadowFields{
+    {{"offsetX"}, {"offsetY"}, {"blurRadius"}, {"spreadDistance"}, {"color"}, {"inset"}}};
+constexpr const BinaryPropName &binaryField(BoxShadowField field)
+{
+  return boxShadowFields[static_cast<size_t>(field)];
+}
+
+/*
+ * A filter is a struct with one field: its function, in FilterType order.
+ */
+enum class FilterField : int32_t {
+  Blur,
+  Brightness,
+  Contrast,
+  Grayscale,
+  HueRotate,
+  Invert,
+  Opacity,
+  Saturate,
+  Sepia,
+  DropShadow
+};
+enum class DropShadowField : int32_t { OffsetX, OffsetY, StandardDeviation, Color };
+inline constexpr std::array<BinaryPropName, 4> dropShadowFields{
+    {{"offsetX"}, {"offsetY"}, {"standardDeviation"}, {"color"}}};
+inline constexpr std::array<BinaryPropName, 10> filterFields{
+    {{"blur"},
+     {"brightness"},
+     {"contrast"},
+     {"grayscale"},
+     {"hueRotate"},
+     {"invert"},
+     {"opacity"},
+     {"saturate"},
+     {"sepia"},
+     {"dropShadow", {}, dropShadowFields}}};
+constexpr const BinaryPropName &binaryField(DropShadowField field)
+{
+  return dropShadowFields[static_cast<size_t>(field)];
+}
+constexpr const BinaryPropName &binaryField(FilterField field)
+{
+  return filterFields[static_cast<size_t>(field)];
+}
+
+/*
+ * Linear and radial gradients share one struct. A radial size is a keyword or
+ * a Point struct, a radial position an EdgeInsets struct.
+ */
+enum class BackgroundImageField : int32_t { Type, Direction, ColorStops, Shape, Size, Position };
+enum class GradientDirectionField : int32_t { Type, Value };
+enum class ColorStopField : int32_t { Color, Position };
+inline constexpr std::array<std::string_view, 2> backgroundImageTypeValues{{"linear-gradient", "radial-gradient"}};
+inline constexpr std::array<std::string_view, 2> gradientDirectionTypeValues{{"angle", "keyword"}};
+inline constexpr std::array<std::string_view, 4> gradientKeywordValues{
+    {"to top right", "to bottom right", "to top left", "to bottom left"}};
+inline constexpr std::array<std::string_view, 2> radialGradientShapeValues{{"circle", "ellipse"}};
+inline constexpr std::array<std::string_view, 4> radialGradientSizeValues{
+    {"closest-side", "farthest-side", "closest-corner", "farthest-corner"}};
+inline constexpr std::array<BinaryPropName, 2> gradientDirectionFields{
+    {{"type", gradientDirectionTypeValues}, {"value", gradientKeywordValues}}};
+inline constexpr std::array<BinaryPropName, 2> colorStopFields{{{"color"}, {"position"}}};
+inline constexpr std::array<BinaryPropName, 6> backgroundImageFields{
+    {{"type", backgroundImageTypeValues},
+     {"direction", {}, gradientDirectionFields},
+     {"colorStops", {}, colorStopFields},
+     {"shape", radialGradientShapeValues},
+     {"size", radialGradientSizeValues, pointFields},
+     {"position", {}, edgeInsetsFields}}};
+constexpr const BinaryPropName &binaryField(BackgroundImageField field)
+{
+  return backgroundImageFields[static_cast<size_t>(field)];
+}
+constexpr const BinaryPropName &binaryField(GradientDirectionField field)
+{
+  return gradientDirectionFields[static_cast<size_t>(field)];
+}
+constexpr const BinaryPropName &binaryField(ColorStopField field)
+{
+  return colorStopFields[static_cast<size_t>(field)];
+}
+
+/*
+ * A background size is a keyword, or a struct whose fields are "auto" or a
+ * length.
+ */
+enum class BackgroundSizeField : int32_t { X, Y };
+inline constexpr std::array<std::string_view, 1> autoValues{{"auto"}};
+inline constexpr std::array<BinaryPropName, 2> backgroundSizeFields{{{"x", autoValues}, {"y", autoValues}}};
+constexpr const BinaryPropName &binaryField(BackgroundSizeField field)
+{
+  return backgroundSizeFields[static_cast<size_t>(field)];
+}
+
+enum class BackgroundRepeatField : int32_t { X, Y };
+inline constexpr std::array<std::string_view, 4> backgroundRepeatValues{{"repeat", "space", "round", "no-repeat"}};
+inline constexpr std::array<BinaryPropName, 2> backgroundRepeatFields{
+    {{"x", backgroundRepeatValues}, {"y", backgroundRepeatValues}}};
+constexpr const BinaryPropName &binaryField(BackgroundRepeatField field)
+{
+  return backgroundRepeatFields[static_cast<size_t>(field)];
+}
+
+constexpr BinaryPropFields viewPropFields(int32_t propId)
+{
+  switch (static_cast<ViewPropId>(propId)) {
+    case ViewPropId::HitSlop:
+      return edgeInsetsFields;
+    case ViewPropId::NativeBackgroundAndroid:
+    case ViewPropId::NativeForegroundAndroid:
+      return nativeDrawableFields;
+    case ViewPropId::AccessibilityState:
+      return accessibilityStateFields;
+    case ViewPropId::AccessibilityValue:
+      return accessibilityValueFields;
+    case ViewPropId::AccessibilityActions:
+      return accessibilityActionFields;
+    case ViewPropId::BoxShadow:
+      return boxShadowFields;
+    case ViewPropId::Filter:
+      return filterFields;
+    case ViewPropId::BackgroundImage:
+      return backgroundImageFields;
+    case ViewPropId::BackgroundSize:
+      return backgroundSizeFields;
+    case ViewPropId::BackgroundPosition:
+      return edgeInsetsFields;
+    case ViewPropId::BackgroundRepeat:
+      return backgroundRepeatFields;
+    default:
+      return {};
+  }
+}
+
 template <size_t N>
 constexpr std::string_view componentPropName(const std::array<std::string_view, N> &names, int32_t propId)
 {
@@ -504,7 +806,7 @@ constexpr std::string_view componentPropName(const std::array<std::string_view, 
  */
 inline BinaryPropName viewPropName(int32_t propId)
 {
-  return {componentPropName(std::array<std::string_view, 0>{}, propId)};
+  return {componentPropName(std::array<std::string_view, 0>{}, propId), viewPropValues(propId), viewPropFields(propId)};
 }
 
 /*

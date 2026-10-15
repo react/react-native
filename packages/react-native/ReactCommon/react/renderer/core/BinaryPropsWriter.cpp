@@ -104,6 +104,28 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
   return nullptr;
 }
 
+// The single-key operation objects of updateTransformProps.
+folly::dynamic decodeTransform(const int32_t* ints, size_t position) {
+  folly::dynamic result = folly::dynamic::array();
+  auto end = position + binaryTokenSize(ints, position);
+  for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
+    auto name = transformOperationNames[ints[i + 1]];
+    i += 2;
+    result.push_back(
+        folly::dynamic::object(std::string(name), decodeToken(ints, i, {})));
+  }
+  return result;
+}
+
+folly::dynamic
+decodeRecord(const int32_t* ints, size_t position, const BinaryPropName& prop) {
+  if (tagAt(ints, position) == BinaryPropTag::Array &&
+      ints[position] >> 8 == static_cast<int32_t>(ViewPropId::Transform)) {
+    return decodeTransform(ints, position);
+  }
+  return decodeToken(ints, position, prop);
+}
+
 } // namespace
 
 void appendCodePoints(std::vector<int32_t>& ints, std::string_view value) {
@@ -139,7 +161,7 @@ folly::dynamic decodeBinaryProp(
     const int32_t* ints,
     size_t position,
     const BinaryPropName& prop) {
-  return decodeToken(ints, position, prop);
+  return decodeRecord(ints, position, prop);
 }
 
 size_t binaryTokenSize(const int32_t* ints, size_t position) {

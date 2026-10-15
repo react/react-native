@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<efc3269aad4b903c9b26333e69742c53>>
+ * @generated SignedSource<<b0dfa3c80f29174733a065980f435b8d>>
  * @flow strict
  * @noformat
  */
@@ -65,6 +65,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAndroidTextMeasurementOptimizations: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
+  enableBinaryPropsAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
   enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean>,
@@ -287,6 +288,10 @@ export const enableAndroidTextMeasurementOptimizations: Getter<boolean> = create
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */
 export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean> = createNativeFlagGetter('enableAsyncDiskCacheCheckInMultiSourceImageAndroid', false);
+/**
+ * Mount the props of View, Paragraph, Image and ScrollView as binary records in the mount transaction int buffer instead of one ReadableNativeMap per view, and preallocate those views in one call per drain. Setters run in the order the props are diffed instead of map order. Requires enablePropsUpdateReconciliationAndroid.
+ */
+export const enableBinaryPropsAndroid: Getter<boolean> = createNativeFlagGetter('enableBinaryPropsAndroid', false);
 /**
  * Feature flag to enable the new bridgeless architecture.
  */

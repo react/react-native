@@ -1,0 +1,190 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+@file:Suppress("DEPRECATION")
+@file:OptIn(UnstableReactNativeAPI::class)
+
+package com.facebook.react.fabric
+
+import android.view.ViewGroup
+import com.facebook.react.ReactRootView
+import com.facebook.react.bridge.ReactTestHelper
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.mountitems.IntBufferBatchMountItem
+import com.facebook.react.fabric.mounting.mountitems.PreAllocateViewsFromBinaryMountItem
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryProps
+import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.ReactStylesDiffMap
+import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.ViewManager
+import com.facebook.react.uimanager.ViewManagerRegistry
+import com.facebook.react.views.view.ReactViewGroup
+import com.facebook.react.views.view.ReactViewManager
+import com.facebook.testutils.shadows.ShadowNativeLoader
+import com.facebook.testutils.shadows.ShadowNativeMap
+import com.facebook.testutils.shadows.ShadowReadableNativeArray
+import com.facebook.testutils.shadows.ShadowReadableNativeMap
+import com.facebook.testutils.shadows.ShadowSoLoader
+import com.facebook.testutils.shadows.ShadowWritableNativeArray
+import com.facebook.testutils.shadows.ShadowWritableNativeMap
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows =
+        [
+            ShadowSoLoader::class,
+            ShadowNativeLoader::class,
+            ShadowNativeMap::class,
+            ShadowWritableNativeMap::class,
+            ShadowReadableNativeMap::class,
+            ShadowWritableNativeArray::class,
+            ShadowReadableNativeArray::class,
+        ],
+)
+class BinaryPropsMountingTest {
+  private lateinit var context: ThemedReactContext
+  private val surfaceId = 1
+
+  @Before
+  fun setUp() {
+    ReactNativeFeatureFlagsForTests.setUp()
+    val reactContext = ReactTestHelper.createTestReactApplicationContext()
+    context = ThemedReactContext(reactContext, reactContext, null, -1)
+    DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(reactContext)
+  }
+
+  private fun startSurface(viewManager: ViewManager<*, *>): MountingManager {
+    val mountingManager = MountingManager(ViewManagerRegistry(listOf(viewManager)), {})
+    mountingManager.startSurface(surfaceId, context, ReactRootView(context))
+    return mountingManager
+  }
+
+  private fun opacity(value: Float) =
+      intArrayOf(BinaryPropIds.View.OPACITY shl 8 or BinaryProps.FLOAT, value.toRawBits())
+
+  @Test
+  fun missingViewSkipsComponentRecordsBeforeDecoding() {
+    val mountingManager = startSurface(ReactViewManager())
+    val surface = mountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+    val records = intArrayOf(512 shl 8 or BinaryProps.INT, 1)
+    surface.updatePropsFromBinary(42, records, 0, records.size)
+    assertThat(surface.getViewExists(42)).isFalse()
+  }
+
+  /** The records follow their instruction in the batch's int buffer, after their number of ints. */
+  @Test
+  fun batchContinuesAfterTheRecordsOfBinaryInstructions() {
+    val mountingManager = startSurface(ReactViewManager())
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 42, 1, 2) + opacity(0.4f)
+    val insert = intArrayOf(IntBufferBatchMountItem.INSTRUCTION_INSERT, 42, surfaceId, 0)
+    val updates =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_UPDATE_PROPS_BINARY or 1, 2, 42, 2) +
+            opacity(0.5f) +
+            intArrayOf(42, 2) +
+            opacity(0.7f)
+
+    IntBufferBatchMountItem(surfaceId, create + insert, arrayOf("RCTView", null, null), 1)
+        .execute(mountingManager)
+    val view = mountingManager.getSurfaceManagerEnforced(surfaceId, "test").getView(42)
+    val inserted = (view.parent as ViewGroup?) != null
+    IntBufferBatchMountItem(surfaceId, updates, arrayOf(), 2).execute(mountingManager)
+
+    assertThat(inserted).isTrue()
+    assertThat(view.alpha).isEqualTo(0.7f)
+  }
+
+  /** The pre-mount budget is checked between views, so a batch preallocates one view at a time. */
+  @Test
+  fun preallocationCreatesOneViewAtATimeFromItsRecords() {
+    val mountingManager = startSurface(ReactViewManager())
+    val views = intArrayOf(42, 1, 0, 2) + opacity(0.4f) + intArrayOf(43, 1, 0, 2) + opacity(0.6f)
+    val item = PreAllocateViewsFromBinaryMountItem(surfaceId, views, arrayOf("View", null, null), 1)
+    val surface = mountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+
+    val remaining = item.preallocateNextView(mountingManager)
+    val secondPreallocated = surface.getViewExists(43)
+    item.execute(mountingManager)
+
+    assertThat(remaining).isTrue()
+    assertThat(secondPreallocated).isFalse()
+    assertThat(surface.getView(42).alpha).isEqualTo(0.4f)
+    assertThat(surface.getView(43).alpha).isEqualTo(0.6f)
+  }
+
+  /** Subclasses may override updateProperties, so they get the records as a map. */
+  @Test
+  fun subclassedViewManagerGetsTheRecordsAsAMap() {
+    val manager = RecordingReactViewManager()
+    val mountingManager = startSurface(manager)
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 42, 1, 2) + opacity(0.4f)
+
+    IntBufferBatchMountItem(surfaceId, create, arrayOf("RCTView", null, null), 1)
+        .execute(mountingManager)
+
+    assertThat(manager.updatedKeys).containsExactly("opacity")
+    val view = mountingManager.getSurfaceManagerEnforced(surfaceId, "test").getView(42)
+    assertThat(view.alpha).isEqualTo(0.4f)
+  }
+
+  /** Managers without a binary switch get enum strings and single-key transform operations. */
+  @Test
+  fun recordsDecodeToTheMapPropsTwoSends() {
+    val records =
+        intArrayOf(
+            BinaryPropIds.View.POINTER_EVENTS shl 8 or BinaryProps.INT,
+            2,
+            BinaryPropIds.View.TRANSFORM shl 8 or BinaryProps.ARRAY,
+            4,
+            8,
+            BinaryProps.INT,
+            BinaryPropIds.TransformOperation.TRANSLATE_X,
+            BinaryProps.PERCENT,
+            50f.toRawBits(),
+            BinaryProps.INT,
+            BinaryPropIds.TransformOperation.SCALE,
+            BinaryProps.FLOAT,
+            2f.toRawBits(),
+        )
+
+    val props = BinaryProps.decode(records, 0, records.size, "RCTView")
+    assertThat(props.getString("pointerEvents")).isEqualTo("box-none")
+    val transform = checkNotNull(props.getArray("transform"))
+    assertThat(transform.size()).isEqualTo(2)
+    assertThat(transform.getMap(0)?.getString("translateX")).isEqualTo("50.0%")
+    assertThat(transform.getMap(1)?.getDouble("scale")).isEqualTo(2.0)
+  }
+
+  @Test
+  fun mapFallbackSkipsAComponentSection() {
+    val records =
+        opacity(0.5f) +
+            intArrayOf(BinaryPropIds.COMPONENT_SECTION shl 8 or BinaryProps.RAW, 2, 7, 8)
+
+    val props = BinaryProps.decode(records, 0, records.size, "RCTView")
+    assertThat(props.toHashMap()).isEqualTo(mapOf("opacity" to 0.5))
+  }
+
+  private class RecordingReactViewManager : ReactViewManager() {
+    val updatedKeys = mutableListOf<String>()
+
+    override fun updateProperties(viewToUpdate: ReactViewGroup, props: ReactStylesDiffMap) {
+      updatedKeys.addAll(props.toMap().keys)
+      super.updateProperties(viewToUpdate, props)
+    }
+  }
+}

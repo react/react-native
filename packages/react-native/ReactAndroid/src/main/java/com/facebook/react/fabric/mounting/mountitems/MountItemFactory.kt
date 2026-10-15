@@ -53,6 +53,15 @@ internal object MountItemFactory {
   ): MountItem =
       PreAllocateViewMountItem(surfaceId, reactTag, component, props, stateWrapper, isLayoutable)
 
+  /** @return a [MountItem] that will be used to preallocate views with binary props */
+  @JvmStatic
+  fun createPreAllocateViewsFromBinaryMountItem(
+      surfaceId: Int,
+      buffer: IntArray,
+      objects: Array<Any?>,
+      namesCount: Int,
+  ): MountItem = PreAllocateViewsFromBinaryMountItem(surfaceId, buffer, objects, namesCount)
+
   /** @return a [MountItem] that will be used to destroy views */
   @JvmStatic
   fun createDestroyViewMountItem(surfaceId: Int, reactTag: Int): MountItem =

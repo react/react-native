@@ -8,10 +8,14 @@
 #include <gtest/gtest.h>
 #include <react/renderer/core/BinaryPropsDebug.h>
 
+#include <folly/json.h>
 #include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/components/view/DynamicPropsSink.h>
 #include <react/renderer/core/BinaryPropsWriter.h>
 #include <yoga/enums/Overflow.h>
+
+#include <fstream>
+#include <span>
 
 namespace facebook::react {
 
@@ -201,6 +205,79 @@ TEST(BinaryPropsWriterTest, recordsWithoutANameAreSkipped) {
   viewProps["opacity"] = 0.25;
   EXPECT_FALSE(
       binaryPropsMatch(writer.ints(), 0, ints.size(), viewProps, viewPropName));
+}
+
+namespace {
+
+folly::dynamic toArray(std::span<const std::string_view> strings) {
+  folly::dynamic result = folly::dynamic::array();
+  for (auto string : strings) {
+    result.push_back(std::string(string));
+  }
+  return result;
+}
+
+// A field is its name, or an object with its name and its values or fields.
+folly::dynamic toFields(BinaryPropFields fields) {
+  folly::dynamic result = folly::dynamic::array();
+  for (const auto& field : fields) {
+    if (field.values.empty() && field.fields.empty()) {
+      result.push_back(std::string(field.name));
+      continue;
+    }
+    folly::dynamic entry =
+        folly::dynamic::object("name", std::string(field.name));
+    if (!field.values.empty()) {
+      entry["values"] = toArray(field.values);
+    }
+    if (!field.fields.empty()) {
+      entry["fields"] = toFields(field.fields);
+    }
+    result.push_back(std::move(entry));
+  }
+  return result;
+}
+
+} // namespace
+
+// BinaryPropsTest.kt checks BinaryPropIds.kt against the same file.
+TEST(BinaryPropsWriterTest, tablesMatchTheSharedFixture) {
+  auto path = std::string(__FILE__);
+  path.resize(path.find("/ReactCommon/"));
+  path +=
+      "/ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json";
+  std::ifstream input(path);
+  ASSERT_TRUE(input.good()) << path;
+  auto tables =
+      folly::parseJson(std::string{std::istreambuf_iterator<char>{input}, {}});
+
+  EXPECT_EQ(tables["transformOperations"], toArray(transformOperationNames));
+  for (const auto& [component, expected] : tables["enums"].items()) {
+    auto names = binaryPropNames(component.asString());
+    ASSERT_NE(names, nullptr) << component;
+    // Each component lists the props of its own ids: View 1-511, others 512+.
+    int32_t first = component == "View" ? 1 : 512;
+    folly::dynamic propNames = folly::dynamic::array();
+    folly::dynamic enums = folly::dynamic::object();
+    folly::dynamic structs = folly::dynamic::object();
+    for (int32_t id = first; id < first + 511; id++) {
+      auto prop = names(id);
+      if (!prop.name.empty())
+        propNames.push_back(std::string(prop.name));
+      if (!prop.values.empty()) {
+        enums[std::string(prop.name)] = toArray(prop.values);
+      }
+      if (!prop.fields.empty()) {
+        structs[std::string(prop.name)] = toFields(prop.fields);
+      }
+    }
+    EXPECT_EQ(propNames, tables["propNames"][component]) << component;
+    EXPECT_EQ(enums, expected) << component;
+    EXPECT_EQ(
+        structs,
+        tables["structs"].getDefault(component, folly::dynamic::object()))
+        << component;
+  }
 }
 
 } // namespace facebook::react

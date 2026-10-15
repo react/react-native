@@ -1,0 +1,74 @@
+{
+  "mainCommit": "ce56c6cdfe012acce0aa25d970f033f9586fc3a4",
+  "components": {
+    "View": {
+      "commits": [
+        {
+          "opacity": 0.25,
+          "nativeID": "golden",
+          "pointerEvents": "none",
+          "hitSlop": {
+            "left": 2,
+            "top": 1,
+            "right": 3,
+            "bottom": 4
+          }
+        },
+        {
+          "opacity": null,
+          "nativeID": null,
+          "pointerEvents": null,
+          "hitSlop": null
+        },
+        {
+          "opacity": 0.25,
+          "nativeID": "golden",
+          "pointerEvents": "none",
+          "hitSlop": {
+            "left": 2,
+            "top": 1,
+            "right": 3,
+            "bottom": 4
+          }
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "hitSlop": {
+            "right": 3,
+            "bottom": 4,
+            "left": 2,
+            "top": 1
+          },
+          "nativeID": "golden",
+          "opacity": 0.25,
+          "pointerEvents": "none"
+        },
+        {
+          "hitSlop": {
+            "right": 0,
+            "bottom": 0,
+            "left": 0,
+            "top": 0
+          },
+          "nativeID": "",
+          "opacity": 1,
+          "pointerEvents": "auto"
+        },
+        {
+          "nativeID": "golden",
+          "hitSlop": {
+            "right": 3,
+            "bottom": 4,
+            "top": 1,
+            "left": 2
+          },
+          "opacity": 0.25,
+          "pointerEvents": "none"
+        },
+        {}
+      ]
+    }
+  }
+}

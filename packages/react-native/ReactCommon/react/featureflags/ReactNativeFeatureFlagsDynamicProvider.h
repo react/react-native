@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c936bbf73a21cd34668645173f36c1fb>>
+ * @generated SignedSource<<520e22e7a7106225883c4725814a90d8>>
  */
 
 /**
@@ -198,6 +198,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
+  }
+
+  bool enableBinaryPropsAndroid() override {
+    auto value = values_["enableBinaryPropsAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableBinaryPropsAndroid();
   }
 
   bool enableBridgelessArchitecture() override {

@@ -88,13 +88,13 @@ struct DynamicPropsSink {
   template <typename T>
   static folly::dynamic toPayload(const T &value)
   {
-    if constexpr (requires(DynamicPropsSink &sink) { writeFields(sink, value); }) {
+    if constexpr (std::is_constructible_v<folly::dynamic, const T &>) {
+      return value;
+    } else if constexpr (requires(DynamicPropsSink &sink) { writeFields(sink, value); }) {
       folly::dynamic object = folly::dynamic::object();
       DynamicPropsSink sink{object};
       writeFields(sink, value);
       return object;
-    } else if constexpr (std::is_constructible_v<folly::dynamic, const T &>) {
-      return value;
     } else if constexpr (requires { value.toDynamic(); }) {
       return value.toDynamic();
     } else {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fefa483947602384bd254d00eec4d699>>
+ * @generated SignedSource<<bdbdfaef07951a55e0c5cec39c635a20>>
  */
 
 /**
@@ -92,6 +92,10 @@ bool ReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations() {
 
 bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid() {
   return getAccessor().enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
+}
+
+bool ReactNativeFeatureFlags::enableBinaryPropsAndroid() {
+  return getAccessor().enableBinaryPropsAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableBridgelessArchitecture() {

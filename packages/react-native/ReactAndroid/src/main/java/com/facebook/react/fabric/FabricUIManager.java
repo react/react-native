@@ -944,6 +944,17 @@ public class FabricUIManager
   @SuppressWarnings("unused")
   @AnyThread
   @ThreadConfined(ANY)
+  private void preallocateViewsWithBinaryProps(
+      int rootTag, int[] buffer, Object[] objects, int namesCount) {
+    mMountItemDispatcher.addPreAllocateMountItem(
+        MountItemFactory.createPreAllocateViewsFromBinaryMountItem(
+            rootTag, buffer, objects, namesCount));
+  }
+
+  @SuppressLint("NotInvokedPrivateMethod") // Called from C++ via JNI
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
   private void destroyUnmountedView(int surfaceId, int reactTag) {
     mMountItemDispatcher.addMountItem(
         MountItemFactory.createDestroyViewMountItem(surfaceId, reactTag));
