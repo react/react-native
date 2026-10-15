@@ -3132,6 +3132,11 @@ const char facebook::react::ViewComponentName[];
 const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
 constexpr facebook::react::Tag facebook::react::kNoTag;
+constexpr int32_t facebook::react::binaryComponentSectionId;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::pointFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::sizeFields;
+constexpr std::array<facebook::react::BinaryPropName, 4> facebook::react::edgeInsetsFields;
+constexpr std::array<std::string_view, 208> facebook::react::viewPropNames;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
 static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
@@ -3146,6 +3151,7 @@ using facebook::react::ActivityIndicatorViewShadowNode = facebook::react::Concre
 using facebook::react::ActivityIndicatorViewState = facebook::react::StateData;
 using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient, facebook::react::URLBackgroundImage>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
+using facebook::react::BinaryPropNames = facebook::react::BinaryPropName(*)(int32_t propId);
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
 using facebook::react::BorderRadii = facebook::react::RectangleCorners<facebook::react::CornerRadii>;
@@ -3214,6 +3220,8 @@ using facebook::react::ViewProps = facebook::react::HostPlatformViewProps;
 using facebook::react::ViewShadowNodeProps = facebook::react::ViewProps;
 using facebook::react::parsePlatformColorFn = facebook::react::SharedColor(*)(const facebook::react::ContextContainer&, int32_t, const facebook::react::RawValue&);
 template <typename T>
+concept facebook::react::BinaryStruct = requires(facebook::react::BinaryPropsWriter& writer, const T& value) { facebook::react::writeFields(writer, value); };
+template <typename T>
 concept facebook::react::DeclaresOwnSetProp = std::is_same_v<decltype(facebook::react::detail::memberFunctionClass(&T::setProp)), T>;
 template <typename T>
 concept facebook::react::HasIteratorSetterCtor = std::copy_constructible<T> && std::derived_from<T, facebook::react::Props> && HasSetProp<T>;
@@ -3234,13 +3242,20 @@ NSError* facebook::react::tryAndReturnError(const std::function<void()>& func);
 NSString* facebook::react::deriveSourceURL(NSURL* url);
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
+bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names);
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
 bool facebook::react::isZero(facebook::react::Float n);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::EdgeInsetsField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::PointField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::SizeField field);
+constexpr std::string_view facebook::react::propName(facebook::react::ViewPropId id);
 constexpr uint32_t facebook::react::fnv1aLowercase(std::string_view string);
 facebook::jsi::Value facebook::react::createPromiseAsJSIValue(facebook::jsi::Runtime& rt, facebook::react::PromiseSetupFunctionType&& func);
+facebook::react::BinaryPropName facebook::react::viewPropName(int32_t propId);
+facebook::react::BinaryPropNames facebook::react::binaryPropNames(std::string_view componentName);
 facebook::react::Color facebook::react::hostPlatformColorFromComponents(facebook::react::ColorComponents components);
 facebook::react::Color facebook::react::hostPlatformColorFromRGBA(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 facebook::react::ColorComponents facebook::react::colorComponentsFromColor(facebook::react::SharedColor color);
@@ -3269,8 +3284,11 @@ float facebook::react::blueFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::greenFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::redFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop);
+folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names);
 int facebook::react::toInt(const facebook::react::DisplayType& displayType);
 int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirection);
+size_t facebook::react::binaryTokenSize(const int32_t* ints, size_t position);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Float> facebook::react::optionalFloatFromYogaValue(const facebook::yoga::Style::Length& length, std::optional<facebook::react::Float> base = {});
@@ -3290,12 +3308,16 @@ std::string facebook::react::toString(double doubleValue, char suffix);
 std::string facebook::react::toString(facebook::react::AccessibilityLiveRegion accessibilityLiveRegion);
 std::string facebook::react::toString(facebook::react::PointerEventsMode value);
 std::unordered_map<std::string, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)>>& facebook::react::globalExportedCxxTurboModuleMap();
+template <BinaryStruct T>
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const T& value);
 template <Hashable T, Hashable... Args>
 std::size_t facebook::react::hash_combine(const T& v, const Args &... args);
 template <Hashable T, Hashable... Rest>
 void facebook::react::hash_combine(std::size_t& seed, const T& v, const Rest &... rest);
 template <Hashable... Ts>
 void facebook::react::hash_combine_optionals(std::size_t& seed, const std::optional<Ts> &... optionals);
+template <size_t N>
+constexpr std::string_view facebook::react::componentPropName(const std::array<std::string_view, N>& names, int32_t propId);
 template <typename CharTransformT = std::identity>
 constexpr uint32_t facebook::react::fnv1a(std::string_view string) noexcept;
 template <typename ComponentDescriptorT>
@@ -3304,6 +3326,16 @@ template <typename ComponentDescriptorT>
 facebook::react::ComponentDescriptorProvider facebook::react::concreteComponentDescriptorProvider();
 template <typename DestinationTimePointT, typename SourceTimePointT, typename DestnationClockT = typename DestinationTimePointT::clock, typename SourceClockT = typename SourceTimePointT::clock>
 DestinationTimePointT facebook::react::clockCast(SourceTimePointT timePoint);
+template <typename E>
+constexpr int32_t facebook::react::binaryEnumValue(E value);
+template <typename Field>
+constexpr std::string_view facebook::react::propName(Field field);
+template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::EdgeInsets& edgeInsets);
+template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::Point& point);
+template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::Size& size);
 template <typename T, typename P>
 RCTManagedPointer* facebook::react::managedPointer(P initializer);
 template <typename T, typename U = T>
@@ -3320,6 +3352,12 @@ template <typename T>
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& rawValue, std::vector<std::vector<T>>& result);
 template <typename T>
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& rawValue, T& result);
+template <typename T>
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const T& value);
+template <typename T>
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::optional<T>& value);
+template <typename T>
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::vector<T>& values);
 template <typename TManager>
 std::shared_ptr<TManager> facebook::react::getManagerByName(std::shared_ptr<const facebook::react::ContextContainer>& contextContainer, const char name[]);
 uint8_t facebook::react::alphaFromColor(facebook::react::SharedColor color) noexcept;
@@ -3327,6 +3365,7 @@ uint8_t facebook::react::blueFromColor(facebook::react::SharedColor color) noexc
 uint8_t facebook::react::greenFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexcept;
 void facebook::react::FBReactNativeSpec_registerComponentDescriptorsFromCodegen(std::shared_ptr<const facebook::react::ComponentDescriptorProviderRegistry> registry);
+void facebook::react::appendCodePoints(std::vector<int32_t>& ints, std::string_view value);
 void facebook::react::fromRawValue(const facebook::react::ContextContainer& contextContainer, int32_t surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, YGValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::AccessibilityAction& result);
@@ -3378,6 +3417,15 @@ void facebook::react::parseUnprocessedTransformOriginString(const std::string& v
 void facebook::react::registerCxxModuleToGlobalModuleMap(std::string name, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)> moduleProviderFunc);
 void facebook::react::setDefaultColorSpace(facebook::react::ColorSpace newColorSpace);
 void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, facebook::jsi::Runtime& runtime, const facebook::react::BaseTouch& touch);
+void facebook::react::writeDynamic(facebook::react::BinaryPropsWriter& writer, const folly::dynamic& value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, bool value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const char* value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::ValueUnit& value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::string& value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, double value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, float value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, int value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, std::nullptr_t);
 bool facebook::react::operator==(const facebook::react::LayoutConstraints& lhs, const facebook::react::LayoutConstraints& rhs);
 bool facebook::react::operator==(const facebook::react::LayoutContext& lhs, const facebook::react::LayoutContext& rhs);
 bool facebook::react::operator==(const facebook::react::Size& rhs, const facebook::react::Size& lhs) noexcept;
@@ -3535,6 +3583,48 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public std::vector<facebook::react::BoxShadow> boxShadow;
   public std::vector<facebook::react::FilterFunction> filter;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
+}
+
+class facebook::react::BinaryPropFields {
+  public constexpr BinaryPropFields() = default;
+  public constexpr bool empty() const;
+  public constexpr const facebook::react::BinaryPropName& operator[](size_t fieldId) const;
+  public constexpr const facebook::react::BinaryPropName* begin() const;
+  public constexpr const facebook::react::BinaryPropName* end() const;
+  template <size_t N>
+  public constexpr BinaryPropFields(const std::array<facebook::react::BinaryPropName, N>& fields);
+}
+
+class facebook::react::BinaryPropsWriter {
+  public BinaryPropsWriter(std::vector<int32_t>& ints);
+  public const std::vector<int32_t>& ints() const;
+  public size_t beginArray();
+  public size_t beginMap();
+  public size_t beginStruct();
+  public void boolean(bool value);
+  public void discard(const facebook::react::BinaryRawSection& section);
+  public void end(const facebook::react::BinaryRawSection& section);
+  public void end(size_t position);
+  public void integer(int32_t value);
+  public void null();
+  public void number(double value);
+  public void number(float value);
+  public void percent(float value);
+  public void string(std::string_view value);
+  template <typename Id, typename E>
+  public void setEnum(Id propId, E value);
+  template <typename Id, typename E>
+  public void setEnum(Id propId, const std::optional<E>& value);
+  template <typename Id, typename T>
+  public void set(Id propId, const T& value);
+  template <typename Id>
+  public facebook::react::BinaryRawSection beginRaw(Id propId);
+  template <typename Id>
+  public void setPercent(Id propId, float value);
+}
+
+class facebook::react::BinaryRawSection {
+  public std::vector<int32_t>& ints() const;
 }
 
 class facebook::react::CallInvoker {
@@ -4866,6 +4956,20 @@ enum facebook::react::BackgroundSizeKeyword {
   Cover,
 }
 
+enum facebook::react::BinaryPropTag : int32_t {
+  Array,
+  Bool,
+  Double,
+  Float,
+  Int,
+  Map,
+  Null,
+  Percent,
+  Raw,
+  String,
+  Struct,
+}
+
 enum facebook::react::BlendMode {
   Color,
   ColorBurn,
@@ -4952,6 +5056,13 @@ enum facebook::react::DisplayType {
   Flex,
   Grid,
   None,
+}
+
+enum facebook::react::EdgeInsetsField : int32_t {
+  Bottom,
+  Left,
+  Right,
+  Top,
 }
 
 enum facebook::react::EventPayloadType {
@@ -5042,6 +5153,11 @@ enum facebook::react::OutlineStyle : uint8_t {
   Dashed,
   Dotted,
   Solid,
+}
+
+enum facebook::react::PointField : int32_t {
+  X,
+  Y,
 }
 
 enum facebook::react::PointerEventsMode : uint8_t {
@@ -5152,6 +5268,11 @@ enum facebook::react::SchedulerPriority : int {
   UserBlockingPriority,
 }
 
+enum facebook::react::SizeField : int32_t {
+  Height,
+  Width,
+}
+
 enum facebook::react::TransformOperationType : uint8_t {
   Arbitrary,
   Identity,
@@ -5178,6 +5299,217 @@ enum facebook::react::UnitType {
   Percent,
   Point,
   Undefined,
+}
+
+enum facebook::react::ViewPropId : int32_t {
+  AccessibilityActions,
+  AccessibilityCollection,
+  AccessibilityCollectionItem,
+  AccessibilityElementsHidden,
+  AccessibilityHint,
+  AccessibilityIgnoresInvertColors,
+  AccessibilityLabel,
+  AccessibilityLabelledBy,
+  AccessibilityLanguage,
+  AccessibilityLiveRegion,
+  AccessibilityOrder,
+  AccessibilityRole,
+  AccessibilityState,
+  AccessibilityValue,
+  AccessibilityViewIsModal,
+  Accessible,
+  AlignContent,
+  AlignItems,
+  AlignSelf,
+  AspectRatio,
+  BackfaceVisibility,
+  BackgroundColor,
+  BackgroundImage,
+  BackgroundPosition,
+  BackgroundRepeat,
+  BackgroundSize,
+  BorderBlockColor,
+  BorderBlockEndColor,
+  BorderBlockEndStyle,
+  BorderBlockStartColor,
+  BorderBlockStartStyle,
+  BorderBlockStyle,
+  BorderBottomColor,
+  BorderBottomEndCurve,
+  BorderBottomEndRadius,
+  BorderBottomLeftCurve,
+  BorderBottomLeftRadius,
+  BorderBottomRightCurve,
+  BorderBottomRightRadius,
+  BorderBottomStartCurve,
+  BorderBottomStartRadius,
+  BorderBottomStyle,
+  BorderBottomWidth,
+  BorderColor,
+  BorderCurve,
+  BorderEndColor,
+  BorderEndEndCurve,
+  BorderEndEndRadius,
+  BorderEndStartCurve,
+  BorderEndStartRadius,
+  BorderEndStyle,
+  BorderEndWidth,
+  BorderHorizontalColor,
+  BorderHorizontalStyle,
+  BorderHorizontalWidth,
+  BorderLeftColor,
+  BorderLeftStyle,
+  BorderLeftWidth,
+  BorderRadius,
+  BorderRightColor,
+  BorderRightStyle,
+  BorderRightWidth,
+  BorderStartColor,
+  BorderStartEndCurve,
+  BorderStartEndRadius,
+  BorderStartStartCurve,
+  BorderStartStartRadius,
+  BorderStartStyle,
+  BorderStartWidth,
+  BorderStyle,
+  BorderTopColor,
+  BorderTopEndCurve,
+  BorderTopEndRadius,
+  BorderTopLeftCurve,
+  BorderTopLeftRadius,
+  BorderTopRightCurve,
+  BorderTopRightRadius,
+  BorderTopStartCurve,
+  BorderTopStartRadius,
+  BorderTopStyle,
+  BorderTopWidth,
+  BorderVerticalColor,
+  BorderVerticalStyle,
+  BorderVerticalWidth,
+  BorderWidth,
+  Bottom,
+  BoxShadow,
+  BoxSizing,
+  Collapsable,
+  CollapsableChildren,
+  ColumnGap,
+  Cursor,
+  Direction,
+  Display,
+  Elevation,
+  End,
+  Filter,
+  Flex,
+  FlexBasis,
+  FlexDirection,
+  FlexGrow,
+  FlexShrink,
+  FlexWrap,
+  Focusable,
+  Height,
+  HitSlop,
+  ImportantForAccessibility,
+  Inset,
+  InsetBlock,
+  InsetInline,
+  Isolation,
+  JustifyContent,
+  Left,
+  Margin,
+  MarginBottom,
+  MarginEnd,
+  MarginHorizontal,
+  MarginLeft,
+  MarginRight,
+  MarginStart,
+  MarginTop,
+  MarginVertical,
+  MaxHeight,
+  MaxWidth,
+  MinHeight,
+  MinWidth,
+  MixBlendMode,
+  NativeBackgroundAndroid,
+  NativeForegroundAndroid,
+  NativeId,
+  NeedsOffscreenAlphaCompositing,
+  NextFocusDown,
+  NextFocusForward,
+  NextFocusLeft,
+  NextFocusRight,
+  NextFocusUp,
+  OnAccessibilityAction,
+  OnAccessibilityEscape,
+  OnAccessibilityMagicTap,
+  OnAccessibilityTap,
+  OnClick,
+  OnClickCapture,
+  OnLayout,
+  OnMoveShouldSetResponder,
+  OnMoveShouldSetResponderCapture,
+  OnPointerEnter,
+  OnPointerEnterCapture,
+  OnPointerLeave,
+  OnPointerLeaveCapture,
+  OnPointerMove,
+  OnPointerMoveCapture,
+  OnPointerOut,
+  OnPointerOutCapture,
+  OnPointerOver,
+  OnPointerOverCapture,
+  OnResponderEnd,
+  OnResponderGrant,
+  OnResponderMove,
+  OnResponderReject,
+  OnResponderRelease,
+  OnResponderStart,
+  OnResponderTerminate,
+  OnResponderTerminationRequest,
+  OnSafeAreaInsetsChange,
+  OnShouldBlockNativeResponder,
+  OnStartShouldSetResponder,
+  OnStartShouldSetResponderCapture,
+  OnTouchCancel,
+  OnTouchEnd,
+  OnTouchMove,
+  OnTouchStart,
+  Opacity,
+  OutlineColor,
+  OutlineOffset,
+  OutlineStyle,
+  OutlineWidth,
+  Overflow,
+  Padding,
+  PaddingBottom,
+  PaddingEnd,
+  PaddingHorizontal,
+  PaddingLeft,
+  PaddingRight,
+  PaddingStart,
+  PaddingTop,
+  PaddingVertical,
+  PointerEvents,
+  PositionType,
+  RemoveClippedSubviews,
+  RenderToHardwareTextureAndroid,
+  Right,
+  Role,
+  RowGap,
+  ScreenReaderFocusable,
+  Scroll,
+  ShadowColor,
+  ShadowOffset,
+  ShadowOpacity,
+  ShadowRadius,
+  ShouldRasterize,
+  Start,
+  StyleOverflow,
+  TestId,
+  Top,
+  Transform,
+  TransformOrigin,
+  Width,
+  ZIndex,
 }
 
 struct facebook::react::AccessibilityAction {
@@ -5254,6 +5586,12 @@ struct facebook::react::BaseTouch::Comparator {
 
 struct facebook::react::BaseTouch::Hasher {
   public size_t operator()(const facebook::react::BaseTouch& touch) const;
+}
+
+struct facebook::react::BinaryPropName {
+  public facebook::react::BinaryPropFields fields;
+  public std::span<const std::string_view> values;
+  public std::string_view name;
 }
 
 struct facebook::react::BorderMetrics {
@@ -5370,6 +5708,18 @@ struct facebook::react::DynamicColor {
   public int32_t highContrastDarkColor;
   public int32_t highContrastLightColor;
   public int32_t lightColor;
+}
+
+struct facebook::react::DynamicPropsSink {
+  public folly::dynamic& result;
+  template <typename Id, typename E>
+  public void setEnum(Id propId, const E& value);
+  template <typename Id, typename E>
+  public void setEnum(Id propId, const std::optional<E>& value);
+  template <typename Id, typename T>
+  public void set(Id propId, const T& value);
+  template <typename Id>
+  public void setPercent(Id propId, float value);
 }
 
 struct facebook::react::EventPayload {
@@ -6959,6 +7309,10 @@ struct facebook::react::Bridging<std::shared_ptr<T>, std::enable_if_t<std::is_ba
 bool facebook::react::HostPlatformViewTraitsInitializer::formsStackingContext(const facebook::react::ViewProps& props);
 bool facebook::react::HostPlatformViewTraitsInitializer::formsView(const facebook::react::ViewProps& props);
 bool facebook::react::HostPlatformViewTraitsInitializer::isKeyboardFocusable(const facebook::react::ViewProps&);
+
+
+bool facebook::react::binaryPropsDebug::isPercent(const folly::dynamic& value);
+bool facebook::react::binaryPropsDebug::isSameValue(const folly::dynamic& a, const folly::dynamic& b);
 
 
 facebook::jsi::Value facebook::react::TurboModuleConvertUtils::convertObjCObjectToJSIValue(facebook::jsi::Runtime& runtime, id value);
