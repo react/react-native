@@ -124,8 +124,6 @@ inline std::string toString(const ScrollViewSnapToAlignment &value)
   }
 }
 
-#if RN_DEBUG_STRING_CONVERTIBLE
-
 inline std::string toString(const ScrollViewIndicatorStyle &value)
 {
   switch (value) {
@@ -163,6 +161,8 @@ inline std::string toString(const ContentInsetAdjustmentBehavior &value)
       return "always";
   }
 }
+
+#if RN_DEBUG_STRING_CONVERTIBLE
 
 inline std::string toString(const std::optional<ScrollViewMaintainVisibleContentPosition> &value)
 {

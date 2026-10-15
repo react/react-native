@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
+
 package com.facebook.react.views.image
 
 import android.graphics.Color
@@ -28,6 +30,8 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.fresco.ReactNetworkImageRequest
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryProps
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
@@ -425,6 +429,23 @@ class ReactImagePropertyTest {
         .isEmpty()
   }
 
+  @Test
+  fun testBinaryPropsLoadEventsMatchMapUpdatesAndResets() {
+    enableSkipUnhandledImageLoadEvents()
+    for (handlers in
+        listOf(
+            listOf("onLoad"),
+            listOf("onLoadStart", "onLoadEnd"),
+            listOf("onProgress", "onError"),
+        )) {
+      assertThat(loadEvents(handlers, binary = true)).isEqualTo(loadEvents(handlers))
+      for (removed in listOf(null, false)) {
+        assertThat(loadEvents(handlers, handlers, removed, binary = true))
+            .isEqualTo(loadEvents(handlers, handlers, removed))
+      }
+    }
+  }
+
   private fun enableSkipUnhandledImageLoadEvents() {
     // setup() already read flags, which locks them; start from a fresh accessor.
     ReactNativeFeatureFlagsForTests.setUp()
@@ -443,6 +464,7 @@ class ReactImagePropertyTest {
       handlers: List<String>,
       removedHandlers: List<String> = emptyList(),
       removedValue: Boolean? = null,
+      binary: Boolean = false,
   ): List<String> {
     val eventDispatcher = mock<EventDispatcher>()
     mockStatic(UIManagerHelper::class.java).use { uiManagerHelper ->
@@ -452,12 +474,22 @@ class ReactImagePropertyTest {
       val controllerBuilder = mock<PipelineDraweeControllerBuilder>(defaultAnswer = RETURNS_SELF)
       val viewManager = ReactImageManager(controllerBuilder)
       val view = viewManager.createViewInstance(themeContext)
-      // Through the prop setters, as JS sets them.
+      fun updateHandler(handler: String, value: Boolean?) {
+        if (binary) {
+          val id = BinaryPropIds.Image.NAMES.indexOf(handler) + 512
+          val records =
+              if (value == null) intArrayOf(id shl 8 or BinaryProps.NULL)
+              else intArrayOf(id shl 8 or BinaryProps.BOOL, if (value) 1 else 0)
+          viewManager.experimental_updatePropertiesFromBinary(view, records, 0, records.size)
+        } else {
+          viewManager.updateProperties(view, buildStyles(handler, value))
+        }
+      }
       for (handler in handlers) {
-        viewManager.updateProperties(view, buildStyles(handler, true))
+        updateHandler(handler, true)
       }
       for (handler in removedHandlers) {
-        viewManager.updateProperties(view, buildStyles(handler, removedValue))
+        updateHandler(handler, removedValue)
       }
       viewManager.setLoadHandlersRegistered(view, true)
       val sources = Arguments.createArray()

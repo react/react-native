@@ -15,6 +15,17 @@
           }
         },
         {
+          "opacity": 0.25,
+          "nativeID": "golden",
+          "pointerEvents": "none",
+          "hitSlop": {
+            "left": 2,
+            "top": 1,
+            "right": 3,
+            "bottom": 4
+          }
+        },
+        {
           "opacity": null,
           "nativeID": null,
           "pointerEvents": null,
@@ -35,37 +46,228 @@
       ],
       "expected": [
         {
+          "nativeID": "golden",
           "hitSlop": {
             "right": 3,
             "bottom": 4,
             "left": 2,
             "top": 1
           },
-          "nativeID": "golden",
-          "opacity": 0.25,
-          "pointerEvents": "none"
+          "pointerEvents": "none",
+          "opacity": 0.25
         },
+        {},
         {
           "hitSlop": {
-            "right": 0,
             "bottom": 0,
-            "left": 0,
-            "top": 0
+            "right": 0,
+            "top": 0,
+            "left": 0
           },
           "nativeID": "",
-          "opacity": 1,
-          "pointerEvents": "auto"
+          "pointerEvents": "auto",
+          "opacity": 1
         },
         {
-          "nativeID": "golden",
           "hitSlop": {
             "right": 3,
             "bottom": 4,
             "top": 1,
             "left": 2
           },
+          "nativeID": "golden",
           "opacity": 0.25,
           "pointerEvents": "none"
+        },
+        {}
+      ]
+    },
+    "Paragraph": {
+      "commits": [
+        {
+          "fontWeight": "700",
+          "textAlign": "right",
+          "numberOfLines": 3
+        },
+        {
+          "fontWeight": "700",
+          "textAlign": "right",
+          "numberOfLines": 3
+        },
+        {
+          "fontWeight": null,
+          "textAlign": null,
+          "numberOfLines": null
+        },
+        {
+          "fontWeight": "700",
+          "textAlign": "right",
+          "numberOfLines": 3
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "numberOfLines": 3,
+          "textAlign": "right",
+          "fontWeight": "700"
+        },
+        {},
+        {
+          "numberOfLines": 0,
+          "fontWeight": null,
+          "textAlign": null
+        },
+        {
+          "numberOfLines": 3,
+          "textAlign": "right",
+          "fontWeight": "700"
+        },
+        {}
+      ]
+    },
+    "Image": {
+      "commits": [
+        {
+          "blurRadius": 2,
+          "resizeMode": "contain",
+          "source": [
+            {
+              "uri": "https://example.com/golden.png"
+            }
+          ]
+        },
+        {
+          "blurRadius": 2,
+          "resizeMode": "contain",
+          "source": [
+            {
+              "uri": "https://example.com/golden.png"
+            }
+          ]
+        },
+        {
+          "blurRadius": null,
+          "resizeMode": null,
+          "source": null
+        },
+        {
+          "blurRadius": 2,
+          "resizeMode": "contain",
+          "source": [
+            {
+              "uri": "https://example.com/golden.png"
+            }
+          ]
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "blurRadius": 2,
+          "resizeMode": "contain",
+          "headers": {},
+          "source": [
+            {
+              "body": "",
+              "cache": "default",
+              "method": "",
+              "headers": {},
+              "height": 0,
+              "scale": 1,
+              "bundle": "",
+              "width": 0,
+              "type": "remote",
+              "uri": "https://example.com/golden.png"
+            }
+          ]
+        },
+        {},
+        {
+          "blurRadius": 0,
+          "source": [],
+          "resizeMode": "cover"
+        },
+        {
+          "resizeMode": "contain",
+          "blurRadius": 2,
+          "headers": {},
+          "source": [
+            {
+              "body": "",
+              "cache": "default",
+              "method": "",
+              "headers": {},
+              "bundle": "",
+              "height": 0,
+              "width": 0,
+              "scale": 1,
+              "uri": "https://example.com/golden.png",
+              "type": "remote"
+            }
+          ]
+        },
+        {}
+      ]
+    },
+    "ScrollView": {
+      "commits": [
+        {
+          "scrollEnabled": false,
+          "pagingEnabled": true,
+          "contentOffset": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        {
+          "scrollEnabled": false,
+          "pagingEnabled": true,
+          "contentOffset": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        {
+          "scrollEnabled": null,
+          "pagingEnabled": null,
+          "contentOffset": null
+        },
+        {
+          "scrollEnabled": false,
+          "pagingEnabled": true,
+          "contentOffset": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "contentOffset": {
+            "y": 2,
+            "x": 1
+          },
+          "pagingEnabled": true,
+          "scrollEnabled": false
+        },
+        {},
+        {
+          "contentOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "pagingEnabled": false,
+          "scrollEnabled": true
+        },
+        {
+          "contentOffset": {
+            "x": 1,
+            "y": 2
+          },
+          "pagingEnabled": true,
+          "scrollEnabled": false
         },
         {}
       ]

@@ -475,6 +475,49 @@ public object BinaryPropIds {
         arrayOf("none", "polite", "assertive")
     internal val IMPORTANT_FOR_ACCESSIBILITY_VALUES: Array<String> =
         arrayOf("auto", "yes", "no", "no-hide-descendants")
+    internal val ACCESSIBILITY_ROLE_VALUES: Array<String> =
+        arrayOf(
+            "none",
+            "button",
+            "dropdownlist",
+            "togglebutton",
+            "link",
+            "search",
+            "image",
+            "keyboardkey",
+            "text",
+            "adjustable",
+            "imagebutton",
+            "header",
+            "summary",
+            "alert",
+            "checkbox",
+            "combobox",
+            "menu",
+            "menubar",
+            "menuitem",
+            "progressbar",
+            "radio",
+            "radiogroup",
+            "scrollbar",
+            "spinbutton",
+            "switch",
+            "tab",
+            "tabbar",
+            "tablist",
+            "timer",
+            "list",
+            "toolbar",
+            "grid",
+            "pager",
+            "scrollview",
+            "horizontalscrollview",
+            "viewgroup",
+            "webview",
+            "drawerlayout",
+            "slidingdrawer",
+            "iconmenu",
+        )
 
     internal val BACKGROUND_SIZE_VALUES: Array<String> = arrayOf("cover", "contain")
 
@@ -492,6 +535,337 @@ public object BinaryPropIds {
           ACCESSIBILITY_LIVE_REGION -> ACCESSIBILITY_LIVE_REGION_VALUES
           IMPORTANT_FOR_ACCESSIBILITY -> IMPORTANT_FOR_ACCESSIBILITY_VALUES
           BACKGROUND_SIZE -> BACKGROUND_SIZE_VALUES
+          ACCESSIBILITY_ROLE -> ACCESSIBILITY_ROLE_VALUES
+          else -> null
+        }
+  }
+
+  /** Paragraph prop ids. */
+  internal object Paragraph {
+    const val COLOR: Int = 512
+    const val FONT_FAMILY: Int = 513
+    const val FONT_SIZE: Int = 514
+    const val FONT_SIZE_MULTIPLIER: Int = 515
+    const val FONT_WEIGHT: Int = 516
+    const val FONT_STYLE: Int = 517
+    const val FONT_VARIANT: Int = 518
+    const val FONT_VARIATION_SETTINGS: Int = 519
+    const val ALLOW_FONT_SCALING: Int = 520
+    const val MAX_FONT_SIZE_MULTIPLIER: Int = 521
+    const val DYNAMIC_TYPE_RAMP: Int = 522
+    const val LETTER_SPACING: Int = 523
+    const val TEXT_TRANSFORM: Int = 524
+    const val LINE_HEIGHT: Int = 525
+    const val TEXT_ALIGN: Int = 526
+    const val BASE_WRITING_DIRECTION: Int = 527
+    const val LINE_BREAK_STRATEGY_IOS: Int = 528
+    const val LINE_BREAK_MODE_IOS: Int = 529
+    const val TEXT_DECORATION_COLOR: Int = 530
+    const val TEXT_DECORATION_LINE: Int = 531
+    const val TEXT_DECORATION_STYLE: Int = 532
+    const val TEXT_SHADOW_OFFSET: Int = 533
+    const val TEXT_SHADOW_RADIUS: Int = 534
+    const val TEXT_SHADOW_COLOR: Int = 535
+    const val IS_HIGHLIGHTED: Int = 536
+    const val IS_PRESSABLE: Int = 537
+    const val NUMBER_OF_LINES: Int = 538
+    const val ELLIPSIZE_MODE: Int = 539
+    const val TEXT_BREAK_STRATEGY: Int = 540
+    const val ADJUSTS_FONT_SIZE_TO_FIT: Int = 541
+    const val MINIMUM_FONT_SCALE: Int = 542
+    const val MINIMUM_FONT_SIZE: Int = 543
+    const val INCLUDE_FONT_PADDING: Int = 544
+    const val ANDROID_HYPHENATION_FREQUENCY: Int = 545
+    const val TEXT_ALIGN_VERTICAL: Int = 546
+    const val SELECTABLE: Int = 547
+    const val ON_TEXT_LAYOUT: Int = 548
+    const val DISABLED: Int = 549
+    const val SELECTION_COLOR: Int = 550
+    const val DATA_DETECTOR_TYPE: Int = 551
+    const val LINE_BREAK: Int = 552
+    const val WORD_BREAK: Int = 553
+
+    @JvmField
+    val NAMES: Array<String> =
+        arrayOf(
+            "color",
+            "fontFamily",
+            "fontSize",
+            "fontSizeMultiplier",
+            "fontWeight",
+            "fontStyle",
+            "fontVariant",
+            "fontVariationSettings",
+            "allowFontScaling",
+            "maxFontSizeMultiplier",
+            "dynamicTypeRamp",
+            "letterSpacing",
+            "textTransform",
+            "lineHeight",
+            "textAlign",
+            "baseWritingDirection",
+            "lineBreakStrategyIOS",
+            "lineBreakModeIOS",
+            "textDecorationColor",
+            "textDecorationLine",
+            "textDecorationStyle",
+            "textShadowOffset",
+            "textShadowRadius",
+            "textShadowColor",
+            "isHighlighted",
+            "isPressable",
+            "numberOfLines",
+            "ellipsizeMode",
+            "textBreakStrategy",
+            "adjustsFontSizeToFit",
+            "minimumFontScale",
+            "minimumFontSize",
+            "includeFontPadding",
+            "android_hyphenationFrequency",
+            "textAlignVertical",
+            "selectable",
+            "onTextLayout",
+            "disabled",
+            "selectionColor",
+            "dataDetectorType",
+            "lineBreak",
+            "wordBreak",
+        )
+
+    val FONT_WEIGHT_VALUES: Array<String> =
+        arrayOf("100", "200", "300", "400", "500", "600", "700", "800", "900")
+    val FONT_STYLE_VALUES: Array<String> = arrayOf("normal", "italic", "oblique")
+    val DYNAMIC_TYPE_RAMP_VALUES: Array<String> =
+        arrayOf(
+            "caption2",
+            "caption1",
+            "footnote",
+            "subheadline",
+            "callout",
+            "body",
+            "headline",
+            "title3",
+            "title2",
+            "title1",
+            "largeTitle",
+        )
+    val TEXT_TRANSFORM_VALUES: Array<String> =
+        arrayOf("none", "uppercase", "lowercase", "capitalize", "unset")
+    val TEXT_ALIGN_VALUES: Array<String> =
+        arrayOf("auto", "left", "center", "right", "justified", "start", "end")
+    val BASE_WRITING_DIRECTION_VALUES: Array<String> = arrayOf("auto", "ltr", "rtl")
+    val LINE_BREAK_STRATEGY_VALUES: Array<String> =
+        arrayOf("none", "push-out", "hangul-word", "standard")
+    val LINE_BREAK_MODE_VALUES: Array<String> =
+        arrayOf("wordWrapping", "char", "clip", "head", "middle", "tail")
+    val TEXT_DECORATION_LINE_VALUES: Array<String> =
+        arrayOf("none", "underline", "strikethrough", "underline-strikethrough")
+    val TEXT_DECORATION_STYLE_VALUES: Array<String> =
+        arrayOf("solid", "double", "dotted", "dashed", "wavy")
+    val ELLIPSIZE_MODE_VALUES: Array<String> = arrayOf("clip", "head", "tail", "middle")
+    val TEXT_BREAK_STRATEGY_VALUES: Array<String> = arrayOf("simple", "highQuality", "balanced")
+    val HYPHENATION_FREQUENCY_VALUES: Array<String> = arrayOf("none", "normal", "full")
+    val LINE_BREAK_VALUES: Array<String> = arrayOf("auto", "loose", "normal", "strict")
+    val WORD_BREAK_VALUES: Array<String> = arrayOf("normal", "auto-phrase")
+    val TEXT_ALIGN_VERTICAL_VALUES: Array<String> = arrayOf("auto", "top", "bottom", "center")
+    val DATA_DETECTOR_TYPE_VALUES: Array<String> =
+        arrayOf("all", "email", "link", "none", "phoneNumber")
+
+    /** The strings of the enum props' Int values, mirroring `paragraphPropValues`. */
+    fun enumValues(id: Int): Array<String>? =
+        when (id) {
+          FONT_WEIGHT -> FONT_WEIGHT_VALUES
+          FONT_STYLE -> FONT_STYLE_VALUES
+          DYNAMIC_TYPE_RAMP -> DYNAMIC_TYPE_RAMP_VALUES
+          TEXT_TRANSFORM -> TEXT_TRANSFORM_VALUES
+          TEXT_ALIGN -> TEXT_ALIGN_VALUES
+          BASE_WRITING_DIRECTION -> BASE_WRITING_DIRECTION_VALUES
+          LINE_BREAK_STRATEGY_IOS -> LINE_BREAK_STRATEGY_VALUES
+          LINE_BREAK_MODE_IOS -> LINE_BREAK_MODE_VALUES
+          TEXT_DECORATION_LINE -> TEXT_DECORATION_LINE_VALUES
+          TEXT_DECORATION_STYLE -> TEXT_DECORATION_STYLE_VALUES
+          ELLIPSIZE_MODE -> ELLIPSIZE_MODE_VALUES
+          TEXT_BREAK_STRATEGY -> TEXT_BREAK_STRATEGY_VALUES
+          ANDROID_HYPHENATION_FREQUENCY -> HYPHENATION_FREQUENCY_VALUES
+          LINE_BREAK -> LINE_BREAK_VALUES
+          WORD_BREAK -> WORD_BREAK_VALUES
+          TEXT_ALIGN_VERTICAL -> TEXT_ALIGN_VERTICAL_VALUES
+          DATA_DETECTOR_TYPE -> DATA_DETECTOR_TYPE_VALUES
+          else -> null
+        }
+  }
+
+  /** Image prop ids. */
+  internal object Image {
+    const val SOURCE: Int = 512
+    const val HEADERS: Int = 513
+    const val DEFAULT_SOURCE: Int = 514
+    const val LOADING_INDICATOR_SRC: Int = 515
+    const val RESIZE_MODE: Int = 516
+    const val BLUR_RADIUS: Int = 517
+    const val CAP_INSETS: Int = 518
+    const val TINT_COLOR: Int = 519
+    const val INTERNAL_ANALYTIC_TAG: Int = 520
+    const val RESIZE_METHOD: Int = 521
+    const val RESIZE_MULTIPLIER: Int = 522
+    const val SHOULD_NOTIFY_LOAD_EVENTS: Int = 523
+    const val OVERLAY_COLOR: Int = 524
+    const val FADE_DURATION: Int = 525
+    const val PROGRESSIVE_RENDERING_ENABLED: Int = 526
+
+    const val ON_LOAD_START: Int = 527
+    const val ON_PROGRESS: Int = 528
+    const val ON_LOAD: Int = 529
+    const val ON_LOAD_END: Int = 530
+    const val ON_ERROR: Int = 531
+
+    @JvmField
+    val NAMES: Array<String> =
+        arrayOf(
+            "source",
+            "headers",
+            "defaultSource",
+            "loadingIndicatorSrc",
+            "resizeMode",
+            "blurRadius",
+            "capInsets",
+            "tintColor",
+            "internal_analyticTag",
+            "resizeMethod",
+            "resizeMultiplier",
+            "shouldNotifyLoadEvents",
+            "overlayColor",
+            "fadeDuration",
+            "progressiveRenderingEnabled",
+            "onLoadStart",
+            "onProgress",
+            "onLoad",
+            "onLoadEnd",
+            "onError",
+        )
+
+    val RESIZE_MODE_VALUES: Array<String> =
+        arrayOf("cover", "contain", "stretch", "center", "repeat", "none")
+
+    /** The strings of the enum props' Int values, mirroring `imagePropValues`. */
+    fun enumValues(id: Int): Array<String>? =
+        when (id) {
+          RESIZE_MODE -> RESIZE_MODE_VALUES
+          else -> null
+        }
+  }
+
+  /** ScrollView prop ids. */
+  internal object ScrollView {
+    const val ALWAYS_BOUNCE_HORIZONTAL: Int = 512
+    const val ALWAYS_BOUNCE_VERTICAL: Int = 513
+    const val BOUNCES: Int = 514
+    const val BOUNCES_ZOOM: Int = 515
+    const val CAN_CANCEL_CONTENT_TOUCHES: Int = 516
+    const val CENTER_CONTENT: Int = 517
+    const val AUTOMATICALLY_ADJUST_CONTENT_INSETS: Int = 518
+    const val AUTOMATICALLY_ADJUSTS_SCROLL_INDICATOR_INSETS: Int = 519
+    const val AUTOMATICALLY_ADJUST_KEYBOARD_INSETS: Int = 520
+    const val DECELERATION_RATE: Int = 521
+    const val END_DRAGGING_SENSITIVITY_MULTIPLIER: Int = 522
+    const val DIRECTIONAL_LOCK_ENABLED: Int = 523
+    const val INDICATOR_STYLE: Int = 524
+    const val KEYBOARD_DISMISS_MODE: Int = 525
+    const val MAINTAIN_VISIBLE_CONTENT_POSITION: Int = 526
+    const val MAXIMUM_ZOOM_SCALE: Int = 527
+    const val MINIMUM_ZOOM_SCALE: Int = 528
+    const val SCROLL_ENABLED: Int = 529
+    const val PAGING_ENABLED: Int = 530
+    const val PINCH_GESTURE_ENABLED: Int = 531
+    const val SCROLLS_TO_TOP: Int = 532
+    const val SHOWS_HORIZONTAL_SCROLL_INDICATOR: Int = 533
+    const val SHOWS_VERTICAL_SCROLL_INDICATOR: Int = 534
+    const val PERSISTENT_SCROLLBAR: Int = 535
+    const val HORIZONTAL: Int = 536
+    const val SCROLL_EVENT_THROTTLE: Int = 537
+    const val ZOOM_SCALE: Int = 538
+    const val CONTENT_INSET: Int = 539
+    const val CONTENT_OFFSET: Int = 540
+    const val SCROLL_INDICATOR_INSETS: Int = 541
+    const val SNAP_TO_INTERVAL: Int = 542
+    const val SNAP_TO_ALIGNMENT: Int = 543
+    const val DISABLE_INTERVAL_MOMENTUM: Int = 544
+    const val SNAP_TO_OFFSETS: Int = 545
+    const val SNAP_TO_START: Int = 546
+    const val SNAP_TO_END: Int = 547
+    const val CONTENT_INSET_ADJUSTMENT_BEHAVIOR: Int = 548
+    const val SCROLL_TO_OVERFLOW_ENABLED: Int = 549
+    const val IS_INVERTED_VIRTUALIZED_LIST: Int = 550
+    const val SEND_MOMENTUM_EVENTS: Int = 551
+    const val NESTED_SCROLL_ENABLED: Int = 552
+    const val FADING_EDGE_LENGTH: Int = 553
+    const val OVER_SCROLL_MODE: Int = 554
+    const val END_FILL_COLOR: Int = 555
+    const val SCROLLS_CHILD_TO_FOCUS: Int = 556
+
+    @JvmField
+    val NAMES: Array<String> =
+        arrayOf(
+            "alwaysBounceHorizontal",
+            "alwaysBounceVertical",
+            "bounces",
+            "bouncesZoom",
+            "canCancelContentTouches",
+            "centerContent",
+            "automaticallyAdjustContentInsets",
+            "automaticallyAdjustsScrollIndicatorInsets",
+            "automaticallyAdjustKeyboardInsets",
+            "decelerationRate",
+            "endDraggingSensitivityMultiplier",
+            "directionalLockEnabled",
+            "indicatorStyle",
+            "keyboardDismissMode",
+            "maintainVisibleContentPosition",
+            "maximumZoomScale",
+            "minimumZoomScale",
+            "scrollEnabled",
+            "pagingEnabled",
+            "pinchGestureEnabled",
+            "scrollsToTop",
+            "showsHorizontalScrollIndicator",
+            "showsVerticalScrollIndicator",
+            "persistentScrollbar",
+            "horizontal",
+            "scrollEventThrottle",
+            "zoomScale",
+            "contentInset",
+            "contentOffset",
+            "scrollIndicatorInsets",
+            "snapToInterval",
+            "snapToAlignment",
+            "disableIntervalMomentum",
+            "snapToOffsets",
+            "snapToStart",
+            "snapToEnd",
+            "contentInsetAdjustmentBehavior",
+            "scrollToOverflowEnabled",
+            "isInvertedVirtualizedList",
+            "sendMomentumEvents",
+            "nestedScrollEnabled",
+            "fadingEdgeLength",
+            "overScrollMode",
+            "endFillColor",
+            "scrollsChildToFocus",
+        )
+
+    val INDICATOR_STYLE_VALUES: Array<String> = arrayOf("default", "black", "white")
+    val KEYBOARD_DISMISS_MODE_VALUES: Array<String> = arrayOf("none", "on-drag", "interactive")
+    val SNAP_TO_ALIGNMENT_VALUES: Array<String> = arrayOf("start", "center", "end")
+    val CONTENT_INSET_ADJUSTMENT_BEHAVIOR_VALUES: Array<String> =
+        arrayOf("never", "automatic", "scrollableAxes", "always")
+
+    /** The strings of the enum props' Int values, mirroring `scrollViewPropValues`. */
+    fun enumValues(id: Int): Array<String>? =
+        when (id) {
+          INDICATOR_STYLE -> INDICATOR_STYLE_VALUES
+          KEYBOARD_DISMISS_MODE -> KEYBOARD_DISMISS_MODE_VALUES
+          SNAP_TO_ALIGNMENT -> SNAP_TO_ALIGNMENT_VALUES
+          CONTENT_INSET_ADJUSTMENT_BEHAVIOR -> CONTENT_INSET_ADJUSTMENT_BEHAVIOR_VALUES
           else -> null
         }
   }

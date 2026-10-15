@@ -12,6 +12,9 @@ package com.facebook.react.uimanager
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.views.image.readImageProp
+import com.facebook.react.views.scroll.readScrollViewProp
+import com.facebook.react.views.text.readParagraphProp
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.json.JSONArray
@@ -236,6 +239,27 @@ class BinaryPropsTest {
                   BinaryPropIds.View.NAMES,
                   BinaryPropIds.View::enumValues,
                   ::readViewProp,
+              ),
+          "Paragraph" to
+              Component(
+                  512,
+                  BinaryPropIds.Paragraph.NAMES,
+                  BinaryPropIds.Paragraph::enumValues,
+                  ::readParagraphProp,
+              ),
+          "Image" to
+              Component(
+                  512,
+                  BinaryPropIds.Image.NAMES,
+                  BinaryPropIds.Image::enumValues,
+                  ::readImageProp,
+              ),
+          "ScrollView" to
+              Component(
+                  512,
+                  BinaryPropIds.ScrollView.NAMES,
+                  BinaryPropIds.ScrollView::enumValues,
+                  ::readScrollViewProp,
               ),
       )
 

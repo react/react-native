@@ -8,6 +8,11 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/image/ImageProps.h>
 #include <react/renderer/components/image/conversions.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#include <react/renderer/core/graphicsConversions.h>
+#endif
 #include <react/renderer/core/propsConversions.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
 #include <react/renderer/graphics/Color.h>
@@ -175,15 +180,6 @@ void ImageProps::setProp(
 
 #ifdef RN_SERIALIZABLE_STATE
 
-static folly::dynamic convertEdgeInsets(const EdgeInsets& edgeInsets) {
-  folly::dynamic edgeInsetsResult = folly::dynamic::object();
-  edgeInsetsResult["left"] = edgeInsets.left;
-  edgeInsetsResult["top"] = edgeInsets.top;
-  edgeInsetsResult["right"] = edgeInsets.right;
-  edgeInsetsResult["bottom"] = edgeInsets.bottom;
-  return edgeInsetsResult;
-}
-
 // ImageSource::operator== compares only the request identity: type and URI.
 static bool hasSamePayload(const ImageSource& lhs, const ImageSource& rhs) {
   return std::tie(
@@ -212,142 +208,183 @@ ComponentName ImageProps::getDiffPropsImplementationTarget() const {
   return "Image";
 }
 
-folly::dynamic ImageProps::getDiffProps(const Props* prevProps) const {
+static const ImageProps* imagePropsOrDefaults(const Props* props) {
   static const auto defaultProps = ImageProps();
+  return props == nullptr ? &defaultProps
+                          : static_cast<const ImageProps*>(props);
+}
 
-  const ImageProps* oldProps = prevProps == nullptr
-      ? &defaultProps
-      : static_cast<const ImageProps*>(prevProps);
-
+folly::dynamic ImageProps::getDiffProps(const Props* prevProps) const {
+  const auto* oldProps = imagePropsOrDefaults(prevProps);
   folly::dynamic result = ViewProps::getDiffProps(oldProps);
+  DynamicPropsSink sink{result};
+  diffProps(sink, *oldProps);
+  return result;
+}
 
-  if (!std::ranges::equal(sources, oldProps->sources, hasSamePayload)) {
-    auto sourcesArray = folly::dynamic::array();
-    for (const auto& source : sources) {
-      sourcesArray.push_back(toDynamic(source));
-    }
+bool ImageProps::getBinaryDiffProps(
+    BinaryPropsWriter& writer,
+    const Props* prevProps) const {
+  const auto* oldProps = imagePropsOrDefaults(prevProps);
+  ViewProps::writeViewBinaryDiffProps(writer, oldProps);
+  diffProps(writer, *oldProps);
+  return true;
+}
+
+namespace {
+
+// The headers of the first source, which Image also sends as a prop.
+struct ImageSourceHeaders {
+  const std::vector<std::pair<std::string, std::string>>& headers;
+};
+
+} // namespace
+
+namespace {
+
+folly::dynamic toDynamic(const ImageSourceHeaders& sourceHeaders) {
+  folly::dynamic result = folly::dynamic::object();
+  for (const auto& [name, value] : sourceHeaders.headers) {
+    result[name] = value;
+  }
+  return result;
+}
+
+} // namespace
+
+namespace {
+
+void writeValue(
+    BinaryPropsWriter& writer,
+    const ImageSourceHeaders& sourceHeaders) {
+  auto map = writer.beginMap();
+  for (const auto& [name, value] : sourceHeaders.headers) {
+    writer.string(name);
+    writer.string(value);
+  }
+  writer.end(map);
+}
+
+} // namespace
+
+template <typename Sink>
+static void writeFields(Sink& sink, const ImageSource& source) {
+  sink.setEnum(ImageSourceField::Type, source.type);
+  sink.set(ImageSourceField::Uri, source.uri);
+  sink.set(ImageSourceField::Bundle, source.bundle);
+  sink.set(ImageSourceField::Scale, source.scale);
+  sink.set(ImageSourceField::Width, source.size.width);
+  sink.set(ImageSourceField::Height, source.size.height);
+  sink.set(ImageSourceField::Body, source.body);
+  sink.set(ImageSourceField::Method, source.method);
+  sink.setEnum(ImageSourceField::Cache, source.cache);
+  sink.set(ImageSourceField::Headers, ImageSourceHeaders{source.headers});
+}
+
+template <typename Sink>
+void ImageProps::diffProps(Sink& sink, const ImageProps& oldProps) const {
+  if (!std::ranges::equal(sources, oldProps.sources, hasSamePayload)) {
     // Matches Image.android.js, which sends the first source's headers.
     if (!sources.empty()) {
-      result["headers"] = sourcesArray[0]["headers"];
+      sink.set(ImagePropId::Headers, ImageSourceHeaders{sources[0].headers});
     }
-    result["source"] = sourcesArray;
+    sink.set(ImagePropId::Source, sources);
   }
 
-  if (defaultSource != oldProps->defaultSource) {
-    result["defaultSource"] = toDynamic(defaultSource);
+  if (defaultSource != oldProps.defaultSource) {
+    sink.set(ImagePropId::DefaultSource, defaultSource);
   }
 
-  if (loadingIndicatorSource != oldProps->loadingIndicatorSource) {
-    result["loadingIndicatorSrc"] = toDynamic(loadingIndicatorSource);
+  if (loadingIndicatorSource != oldProps.loadingIndicatorSource) {
+    sink.set(ImagePropId::LoadingIndicatorSrc, loadingIndicatorSource);
   }
 
-  if (resizeMode != oldProps->resizeMode) {
-    switch (resizeMode) {
-      case ImageResizeMode::Cover:
-        result["resizeMode"] = "cover";
-        break;
-      case ImageResizeMode::Contain:
-        result["resizeMode"] = "contain";
-        break;
-      case ImageResizeMode::Stretch:
-        result["resizeMode"] = "stretch";
-        break;
-      case ImageResizeMode::Center:
-        result["resizeMode"] = "center";
-        break;
-      case ImageResizeMode::Repeat:
-        result["resizeMode"] = "repeat";
-        break;
-      case ImageResizeMode::None:
-        result["resizeMode"] = "none";
-        break;
-    }
+  if (resizeMode != oldProps.resizeMode) {
+    sink.setEnum(ImagePropId::ResizeMode, resizeMode);
   }
 
-  if (blurRadius != oldProps->blurRadius) {
-    result["blurRadius"] = blurRadius;
+  if (blurRadius != oldProps.blurRadius) {
+    sink.set(ImagePropId::BlurRadius, blurRadius);
   }
 
-  if (capInsets != oldProps->capInsets) {
-    result["capInsets"] = convertEdgeInsets(capInsets);
+  if (capInsets != oldProps.capInsets) {
+    sink.set(ImagePropId::CapInsets, capInsets);
   }
 
   if (ReactNativeFeatureFlags::enableImageTransparentTintColor()) {
     // New: emit any defined tint (including transparent); emit null to clear on
     // unset.
-    if (tintColor != oldProps->tintColor) {
+    if (tintColor != oldProps.tintColor) {
       if (tintColor.has_value()) {
-        result["tintColor"] = *tintColor.value();
+        sink.set(ImagePropId::TintColor, *tintColor.value());
       } else {
-        result["tintColor"] = folly::dynamic(nullptr);
+        sink.set(ImagePropId::TintColor, nullptr);
       }
     }
   } else {
     // pre-`std::optional` behavior
     SharedColor tintColorValue = tintColor.value_or(SharedColor{});
-    SharedColor prevTintColorValue =
-        oldProps->tintColor.value_or(SharedColor{});
+    SharedColor prevTintColorValue = oldProps.tintColor.value_or(SharedColor{});
     if (tintColorValue != prevTintColorValue) {
-      result["tintColor"] = tintColorValue ? folly::dynamic(*tintColorValue)
-                                           : folly::dynamic(nullptr);
+      if (tintColorValue) {
+        sink.set(ImagePropId::TintColor, *tintColorValue);
+      } else {
+        sink.set(ImagePropId::TintColor, nullptr);
+      }
     }
   }
 
-  if (internal_analyticTag != oldProps->internal_analyticTag) {
-    result["internal_analyticTag"] = internal_analyticTag;
+  if (internal_analyticTag != oldProps.internal_analyticTag) {
+    sink.set(ImagePropId::InternalAnalyticTag, internal_analyticTag);
   }
 
-  if (resizeMethod != oldProps->resizeMethod) {
-    result["resizeMethod"] = resizeMethod;
+  if (resizeMethod != oldProps.resizeMethod) {
+    sink.set(ImagePropId::ResizeMethod, resizeMethod);
   }
 
-  if (resizeMultiplier != oldProps->resizeMultiplier) {
-    result["resizeMultiplier"] = resizeMultiplier;
+  if (resizeMultiplier != oldProps.resizeMultiplier) {
+    sink.set(ImagePropId::ResizeMultiplier, resizeMultiplier);
   }
 
-  if (shouldNotifyLoadEvents != oldProps->shouldNotifyLoadEvents) {
-    result["shouldNotifyLoadEvents"] = shouldNotifyLoadEvents;
+  if (shouldNotifyLoadEvents != oldProps.shouldNotifyLoadEvents) {
+    sink.set(ImagePropId::ShouldNotifyLoadEvents, shouldNotifyLoadEvents);
   }
 
 #ifdef ANDROID
-  if (onLoadStart != oldProps->onLoadStart) {
-    result["onLoadStart"] = onLoadStart;
+  if (onLoadStart != oldProps.onLoadStart) {
+    sink.set(ImagePropId::OnLoadStart, onLoadStart);
   }
 
-  if (onProgress != oldProps->onProgress) {
-    result["onProgress"] = onProgress;
+  if (onProgress != oldProps.onProgress) {
+    sink.set(ImagePropId::OnProgress, onProgress);
   }
 
-  if (onLoad != oldProps->onLoad) {
-    result["onLoad"] = onLoad;
+  if (onLoad != oldProps.onLoad) {
+    sink.set(ImagePropId::OnLoad, onLoad);
   }
 
-  if (onLoadEnd != oldProps->onLoadEnd) {
-    result["onLoadEnd"] = onLoadEnd;
+  if (onLoadEnd != oldProps.onLoadEnd) {
+    sink.set(ImagePropId::OnLoadEnd, onLoadEnd);
   }
 
-  if (onError != oldProps->onError) {
-    result["onError"] = onError;
+  if (onError != oldProps.onError) {
+    sink.set(ImagePropId::OnError, onError);
   }
+
 #endif
 
-  if (overlayColor != oldProps->overlayColor) {
-    result["overlayColor"] = *overlayColor;
+  if (overlayColor != oldProps.overlayColor) {
+    sink.set(ImagePropId::OverlayColor, *overlayColor);
   }
 
-  if (fadeDuration != oldProps->fadeDuration) {
-    result["fadeDuration"] =
-        fadeDuration.has_value() ? folly::dynamic(*fadeDuration) : nullptr;
+  if (fadeDuration != oldProps.fadeDuration) {
+    sink.set(ImagePropId::FadeDuration, fadeDuration);
   }
 
-  if (progressiveRenderingEnabled != oldProps->progressiveRenderingEnabled) {
-    result["progressiveRenderingEnabled"] =
-        progressiveRenderingEnabled.has_value()
-        ? folly::dynamic(*progressiveRenderingEnabled)
-        : nullptr;
+  if (progressiveRenderingEnabled != oldProps.progressiveRenderingEnabled) {
+    sink.set(
+        ImagePropId::ProgressiveRenderingEnabled, progressiveRenderingEnabled);
   }
-
-  return result;
 }
 
 #endif
@@ -380,23 +417,6 @@ SharedDebugStringConvertibleList ImageProps::getDebugProps() const {
           debugStringConvertibleItem(
               "tintColor", toString(tintColor), toString(imageProps.tintColor)),
       };
-}
-
-inline std::string toString(ImageResizeMode resizeMode) {
-  switch (resizeMode) {
-    case ImageResizeMode::Cover:
-      return "cover";
-    case ImageResizeMode::Contain:
-      return "contain";
-    case ImageResizeMode::Stretch:
-      return "stretch";
-    case ImageResizeMode::Center:
-      return "center";
-    case ImageResizeMode::Repeat:
-      return "repeat";
-    case ImageResizeMode::None:
-      return "none";
-  }
 }
 
 #endif
