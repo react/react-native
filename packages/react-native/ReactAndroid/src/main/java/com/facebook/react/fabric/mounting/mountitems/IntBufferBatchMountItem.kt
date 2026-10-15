@@ -14,6 +14,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.SurfaceMountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.systrace.Systrace
@@ -177,15 +178,62 @@ internal class IntBufferBatchMountItem(
             }
           }
           else -> {
-            throw IllegalArgumentException(
-                "Invalid type argument to IntBufferBatchMountItem: $type at index: $i",
-            )
+            val next = executeBinaryInstruction(surfaceMountingManager, type, i, j)
+            i = (next shr 32).toInt()
+            j = next.toInt()
           }
         }
       }
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
     }
     endMarkers()
+  }
+
+  /**
+   * Executes the binary props instruction at [intBuffer] index [start] and [objBuffer] index
+   * [objectStart], and returns the indices after it as `(i shl 32) or j`. Its records follow the
+   * instruction in [intBuffer], after their number of ints. Binary props instructions are executed
+   * here so that the JIT compiles [execute] as without them.
+   */
+  private fun executeBinaryInstruction(
+      surfaceMountingManager: SurfaceMountingManager,
+      type: Int,
+      start: Int,
+      objectStart: Int,
+  ): Long {
+    var i = start
+    var j = objectStart
+    when (type) {
+      INSTRUCTION_CREATE_BINARY -> {
+        val componentName = componentNames[intBuffer[i++]]
+        val reactTag = intBuffer[i++]
+        val isLayoutable = intBuffer[i++] == 1
+        val recordsEnd = i + 1 + intBuffer[i]
+        surfaceMountingManager.createViewFromBinary(
+            componentName,
+            reactTag,
+            intBuffer,
+            i + 1,
+            recordsEnd,
+            objBuffer[j++] as StateWrapper?,
+            objBuffer[j++] as EventEmitterWrapper?,
+            isLayoutable,
+        )
+        i = recordsEnd
+      }
+      INSTRUCTION_UPDATE_PROPS_BINARY -> {
+        val reactTag = intBuffer[i++]
+        val recordsEnd = i + 1 + intBuffer[i]
+        surfaceMountingManager.updatePropsFromBinary(reactTag, intBuffer, i + 1, recordsEnd)
+        i = recordsEnd
+      }
+      else -> {
+        throw IllegalArgumentException(
+            "Invalid type argument to IntBufferBatchMountItem: $type at index: $i",
+        )
+      }
+    }
+    return (i.toLong() shl 32) or j.toLong()
   }
 
   override fun getSurfaceId(): Int = surfaceId
@@ -218,6 +266,21 @@ internal class IntBufferBatchMountItem(
                       fabricComponentName,
                   ),
               )
+            }
+            INSTRUCTION_CREATE_BINARY -> {
+              val componentName = componentNames[intBuffer[i++]]
+              j += 2
+              s.append(
+                  String.format(
+                      Locale.ROOT,
+                      "CREATE BINARY [%d] - layoutable:%d - %s - %d record ints\n",
+                      intBuffer[i++],
+                      intBuffer[i++],
+                      componentName,
+                      intBuffer[i],
+                  ),
+              )
+              i += 1 + intBuffer[i]
             }
             INSTRUCTION_DELETE ->
                 s.append(String.format(Locale.ROOT, "DELETE [%d]\n", intBuffer[i++]))
@@ -254,6 +317,17 @@ internal class IntBufferBatchMountItem(
                       propsString,
                   ),
               )
+            }
+            INSTRUCTION_UPDATE_PROPS_BINARY -> {
+              s.append(
+                  String.format(
+                      Locale.ROOT,
+                      "UPDATE PROPS BINARY [%d]: %d record ints\n",
+                      intBuffer[i++],
+                      intBuffer[i],
+                  ),
+              )
+              i += 1 + intBuffer[i]
             }
             INSTRUCTION_UPDATE_STATE -> {
               val state: StateWrapper? = objBuffer[j++] as StateWrapper?
@@ -363,6 +437,8 @@ internal class IntBufferBatchMountItem(
     const val INSTRUCTION_UPDATE_EVENT_EMITTER: Int = 256
     const val INSTRUCTION_UPDATE_PADDING: Int = 512
     const val INSTRUCTION_UPDATE_OVERFLOW_INSET: Int = 1024
+    const val INSTRUCTION_UPDATE_PROPS_BINARY: Int = 2048
+    const val INSTRUCTION_CREATE_BINARY: Int = 4096
 
     private fun nameForInstructionString(type: Int): String =
         when (type) {
@@ -376,6 +452,8 @@ internal class IntBufferBatchMountItem(
           INSTRUCTION_UPDATE_PADDING -> "UPDATE_PADDING"
           INSTRUCTION_UPDATE_OVERFLOW_INSET -> "UPDATE_OVERFLOW_INSET"
           INSTRUCTION_UPDATE_EVENT_EMITTER -> "UPDATE_EVENT_EMITTER"
+          INSTRUCTION_CREATE_BINARY -> "CREATE_BINARY"
+          INSTRUCTION_UPDATE_PROPS_BINARY -> "UPDATE_PROPS_BINARY"
           else -> "UNKNOWN"
         }
   }

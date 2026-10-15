@@ -22,6 +22,19 @@ CppMountItem CppMountItem::CreateMountItem(const ShadowView& shadowView) {
       .newChildShadowView = shadowView,
       .index = -1};
 }
+CppMountItem CppMountItem::CreateBinaryMountItem(
+    const ShadowView& shadowView,
+    size_t recordsStart,
+    size_t recordsSize) {
+  return {
+      .type = CppMountItem::Type::CreateBinary,
+      .parentTag = {},
+      .oldChildShadowView = emptyShadowView(),
+      .newChildShadowView = shadowView,
+      .index = -1,
+      .recordsStart = recordsStart,
+      .recordsSize = recordsSize};
+}
 CppMountItem CppMountItem::DeleteMountItem(const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::Delete,
@@ -61,6 +74,20 @@ CppMountItem CppMountItem::UpdatePropsMountItem(
       .oldChildShadowView = oldShadowView,
       .newChildShadowView = newShadowView,
       .index = -1};
+}
+CppMountItem CppMountItem::UpdatePropsBinaryMountItem(
+    const ShadowView& oldShadowView,
+    const ShadowView& newShadowView,
+    size_t recordsStart,
+    size_t recordsSize) {
+  return {
+      .type = CppMountItem::Type::UpdatePropsBinary,
+      .parentTag = {},
+      .oldChildShadowView = oldShadowView,
+      .newChildShadowView = newShadowView,
+      .index = -1,
+      .recordsStart = recordsStart,
+      .recordsSize = recordsSize};
 }
 CppMountItem CppMountItem::UpdateStateMountItem(const ShadowView& shadowView) {
   return {

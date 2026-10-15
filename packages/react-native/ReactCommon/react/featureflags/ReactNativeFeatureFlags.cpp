@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f2343fcaf80c710f58480e00c4795739>>
+ * @generated SignedSource<<31b5ff15fea8a6103ec60cc990948213>>
  */
 
 /**
@@ -80,6 +80,10 @@ bool ReactNativeFeatureFlags::enableAliasedTextRoleInheritance() {
 
 bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid() {
   return getAccessor().enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
+}
+
+bool ReactNativeFeatureFlags::enableBinaryPropsAndroid() {
+  return getAccessor().enableBinaryPropsAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableBridgelessArchitecture() {

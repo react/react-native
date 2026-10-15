@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8a4d260cb5cc2fca94e8b3ed05aa66c8>>
+ * @generated SignedSource<<a74384cea9b4db75c7b7353accfebbe9>>
  */
 
 /**
@@ -82,6 +82,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
+    return false;
+  }
+
+  bool enableBinaryPropsAndroid() override {
     return false;
   }
 

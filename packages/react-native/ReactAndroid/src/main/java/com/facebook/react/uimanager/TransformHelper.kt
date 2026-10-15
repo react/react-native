@@ -14,6 +14,8 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.uimanager.BinaryPropIds.TransformOperation as Operation
 
 public object TransformHelper {
   init {
@@ -76,6 +78,30 @@ public object TransformHelper {
       viewHeight: Float,
       transformOrigin: ReadableArray?,
   ) {
+    processTransform(transforms, result, viewWidth, viewHeight, transformOrigin, null)
+  }
+
+  @JvmStatic
+  @JvmName("processTransformRecord")
+  internal fun processTransformRecord(
+      transforms: ReadableArray,
+      result: DoubleArray,
+      viewWidth: Float,
+      viewHeight: Float,
+      transformOrigin: ReadableArray?,
+  ) {
+    val record = transforms as BinaryReadableArray
+    processTransform(transforms, result, viewWidth, viewHeight, transformOrigin, record)
+  }
+
+  private fun processTransform(
+      transforms: ReadableArray,
+      result: DoubleArray,
+      viewWidth: Float,
+      viewHeight: Float,
+      transformOrigin: ReadableArray?,
+      record: BinaryReadableArray?,
+  ) {
     if (transforms is NativeArray && transformOrigin is NativeArray?) {
       nativeProcessTransform(transforms, result, viewWidth, viewHeight, transformOrigin)
       return
@@ -100,7 +126,24 @@ public object TransformHelper {
     // copy that directly. This is for Fabric LayoutAnimations support.
     // All of the stuff this Java helper does is already done in C++ in Fabric, so we
     // can just use that matrix directly.
-    if (transforms.size() == 16 && transforms.getType(0) == ReadableType.Number) {
+    if (record != null) {
+      val buffer = record.buffer
+      val end = BinaryProps.next(buffer, record.start)
+      var operation = record.start + 3
+      while (operation < end) {
+        val value = BinaryProps.next(buffer, operation)
+        processBinaryTransform(
+            buffer[operation + 1],
+            buffer,
+            value,
+            helperMatrix,
+            viewWidth,
+            viewHeight,
+        )
+        MatrixMathHelper.multiplyInto(result, result, helperMatrix)
+        operation = BinaryProps.next(buffer, value)
+      }
+    } else if (transforms.size() == 16 && transforms.getType(0) == ReadableType.Number) {
       MatrixMathHelper.resetIdentityMatrix(helperMatrix)
       for (i in 0 until transforms.size()) {
         helperMatrix[i] = transforms.getDouble(i)
@@ -188,6 +231,62 @@ public object TransformHelper {
       MatrixMathHelper.multiplyInto(result, result, helperMatrix)
     }
   }
+
+  /** Applies the binary transform [operation], whose value is the token at [value]. */
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun processBinaryTransform(
+      operation: Int,
+      buffer: IntArray,
+      value: Int,
+      matrix: DoubleArray,
+      viewWidth: Float,
+      viewHeight: Float,
+  ) {
+    MatrixMathHelper.resetIdentityMatrix(matrix)
+    when (operation) {
+      Operation.MATRIX -> {
+        var element = value + 3
+        for (i in 0 until 16) {
+          matrix[i] = BinaryProps.readDouble(buffer, element)
+          element = BinaryProps.next(buffer, element)
+        }
+      }
+      Operation.PERSPECTIVE ->
+          MatrixMathHelper.applyPerspective(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.ROTATE_X ->
+          MatrixMathHelper.applyRotateX(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.ROTATE_Y ->
+          MatrixMathHelper.applyRotateY(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.ROTATE_Z ->
+          MatrixMathHelper.applyRotateZ(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.SCALE -> {
+        val scale = BinaryProps.readDouble(buffer, value)
+        MatrixMathHelper.applyScaleX(matrix, scale)
+        MatrixMathHelper.applyScaleY(matrix, scale)
+      }
+      Operation.SCALE_X ->
+          MatrixMathHelper.applyScaleX(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.SCALE_Y ->
+          MatrixMathHelper.applyScaleY(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.SCALE_Z ->
+          MatrixMathHelper.applyScaleZ(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.TRANSLATE_X ->
+          MatrixMathHelper.applyTranslate2D(matrix, binaryTranslate(buffer, value, viewWidth), 0.0)
+      Operation.TRANSLATE_Y ->
+          MatrixMathHelper.applyTranslate2D(matrix, 0.0, binaryTranslate(buffer, value, viewHeight))
+      Operation.TRANSLATE_Z ->
+          MatrixMathHelper.applyTranslate3D(matrix, 0.0, 0.0, BinaryProps.readDouble(buffer, value))
+      Operation.SKEW_X -> MatrixMathHelper.applySkewX(matrix, BinaryProps.readDouble(buffer, value))
+      Operation.SKEW_Y -> MatrixMathHelper.applySkewY(matrix, BinaryProps.readDouble(buffer, value))
+      else ->
+          FLog.w(ReactConstants.TAG, "Unsupported transform type: ${Operation.NAMES[operation]}")
+    }
+  }
+
+  private fun binaryTranslate(buffer: IntArray, value: Int, dimension: Float): Double =
+      if (BinaryProps.tag(buffer, value) == BinaryProps.PERCENT)
+          Float.fromBits(buffer[value + 1]).toDouble() * dimension / 100.0
+      else BinaryProps.readDouble(buffer, value)
 
   internal fun parseTranslateValue(stringValue: String, dimension: Double): Double {
     return try {

@@ -76,10 +76,42 @@ const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
 constexpr facebook::react::Tag facebook::react::kNoTag;
 constexpr int32_t facebook::react::binaryComponentSectionId;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::accessibilityActionFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::backgroundRepeatFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::backgroundSizeFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::colorStopFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::gradientDirectionFields;
+constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::platformColorFields;
 constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::pointFields;
 constexpr std::array<facebook::react::BinaryPropName, 2> facebook::react::sizeFields;
+constexpr std::array<facebook::react::BinaryPropName, 4> facebook::react::accessibilityValueFields;
+constexpr std::array<facebook::react::BinaryPropName, 4> facebook::react::dropShadowFields;
 constexpr std::array<facebook::react::BinaryPropName, 4> facebook::react::edgeInsetsFields;
-constexpr std::array<std::string_view, 208> facebook::react::viewPropNames;
+constexpr std::array<facebook::react::BinaryPropName, 5> facebook::react::accessibilityStateFields;
+constexpr std::array<facebook::react::BinaryPropName, 6> facebook::react::boxShadowFields;
+constexpr std::array<facebook::react::BinaryPropName, 6> facebook::react::nativeDrawableFields;
+constexpr std::array<facebook::react::BinaryPropName, 10> facebook::react::backgroundImageFields;
+constexpr std::array<facebook::react::BinaryPropName, 10> facebook::react::filterFields;
+constexpr std::array<std::string_view, 1> facebook::react::autoValues;
+constexpr std::array<std::string_view, 2> facebook::react::accessibilityCheckedValues;
+constexpr std::array<std::string_view, 2> facebook::react::backgroundSizeValues;
+constexpr std::array<std::string_view, 2> facebook::react::gradientDirectionTypeValues;
+constexpr std::array<std::string_view, 2> facebook::react::nativeDrawableTypeValues;
+constexpr std::array<std::string_view, 2> facebook::react::radialGradientShapeValues;
+constexpr std::array<std::string_view, 3> facebook::react::accessibilityLiveRegionValues;
+constexpr std::array<std::string_view, 3> facebook::react::backfaceVisibilityValues;
+constexpr std::array<std::string_view, 3> facebook::react::borderStyleValues;
+constexpr std::array<std::string_view, 3> facebook::react::overflowValues;
+constexpr std::array<std::string_view, 4> facebook::react::backgroundImageTypeValues;
+constexpr std::array<std::string_view, 4> facebook::react::backgroundRepeatValues;
+constexpr std::array<std::string_view, 4> facebook::react::gradientKeywordValues;
+constexpr std::array<std::string_view, 4> facebook::react::importantForAccessibilityValues;
+constexpr std::array<std::string_view, 4> facebook::react::pointerEventsValues;
+constexpr std::array<std::string_view, 4> facebook::react::radialGradientSizeValues;
+constexpr std::array<std::string_view, 15> facebook::react::transformOperationNames;
+constexpr std::array<std::string_view, 17> facebook::react::mixBlendModeValues;
+constexpr std::array<std::string_view, 65> facebook::react::roleValues;
+constexpr std::array<std::string_view, 213> facebook::react::viewPropNames;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
 static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
@@ -164,14 +196,29 @@ Float facebook::react::floatFromYogaFloat(float value);
 Float facebook::react::floatFromYogaOptionalFloat(facebook::yoga::FloatOptional value);
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
-bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names);
+bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
 bool facebook::react::isZero(Float n);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::AccessibilityActionField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::AccessibilityStateField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::AccessibilityValueField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::BackgroundImageField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::BackgroundRepeatField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::BackgroundSizeField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::BoxShadowField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::ColorStopField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::DropShadowField field);
 constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::EdgeInsetsField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::FilterField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::GradientDirectionField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::NativeDrawableField field);
+constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::PlatformColorField field);
 constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::PointField field);
 constexpr const facebook::react::BinaryPropName& facebook::react::binaryField(facebook::react::SizeField field);
+constexpr facebook::react::BinaryPropFields facebook::react::viewPropFields(int32_t propId);
+constexpr std::span<const std::string_view> facebook::react::viewPropValues(int32_t propId);
 constexpr std::string_view facebook::react::propName(facebook::react::ViewPropId id);
 constexpr uint32_t facebook::react::fnv1aLowercase(std::string_view string);
 facebook::jsi::Value facebook::react::createPromiseAsJSIValue(facebook::jsi::Runtime& rt, facebook::react::PromiseSetupFunctionType&& func);
@@ -195,8 +242,8 @@ facebook::react::ValueUnit facebook::react::toValueUnit(const facebook::react::R
 facebook::yoga::FloatOptional facebook::react::convertAspectRatio(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value);
 facebook::yoga::FloatOptional facebook::react::yogaOptionalFloatFromFloat(Float value);
 float facebook::react::yogaFloatFromFloat(Float value);
-folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop);
-folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 int facebook::react::toInt(const facebook::react::DisplayType& displayType);
 int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirection);
 size_t facebook::react::binaryTokenSize(const int32_t* ints, size_t position);
@@ -1354,6 +1401,11 @@ class facebook::react::YogaStylableProps : public facebook::react::Props {
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
 
+enum facebook::react::AccessibilityActionField : int32_t {
+  Label,
+  Name,
+}
+
 enum facebook::react::AccessibilityLiveRegion : uint8_t {
   Assertive,
   None,
@@ -1403,6 +1455,14 @@ enum facebook::react::AccessibilityRole : uint8_t {
   Webview,
 }
 
+enum facebook::react::AccessibilityStateField : int32_t {
+  Busy,
+  Checked,
+  Disabled,
+  Expanded,
+  Selected,
+}
+
 enum facebook::react::AccessibilityTraits : uint32_t {
   Adjustable,
   AllowsDirectInteraction,
@@ -1425,10 +1485,35 @@ enum facebook::react::AccessibilityTraits : uint32_t {
   UpdatesFrequently,
 }
 
+enum facebook::react::AccessibilityValueField : int32_t {
+  Max,
+  Min,
+  Now,
+  Text,
+}
+
 enum facebook::react::BackfaceVisibility : uint8_t {
   Auto,
   Hidden,
   Visible,
+}
+
+enum facebook::react::BackgroundImageField : int32_t {
+  ColorStops,
+  Direction,
+  From,
+  IntrinsicHeight,
+  IntrinsicWidth,
+  Position,
+  Shape,
+  Size,
+  Type,
+  Uri,
+}
+
+enum facebook::react::BackgroundRepeatField : int32_t {
+  X,
+  Y,
 }
 
 enum facebook::react::BackgroundRepeatStyle {
@@ -1436,6 +1521,11 @@ enum facebook::react::BackgroundRepeatStyle {
   Repeat,
   Round,
   Space,
+}
+
+enum facebook::react::BackgroundSizeField : int32_t {
+  X,
+  Y,
 }
 
 enum facebook::react::BackgroundSizeKeyword {
@@ -1488,9 +1578,23 @@ enum facebook::react::BorderStyle : uint8_t {
   Solid,
 }
 
+enum facebook::react::BoxShadowField : int32_t {
+  BlurRadius,
+  Color,
+  Inset,
+  OffsetX,
+  OffsetY,
+  SpreadDistance,
+}
+
 enum facebook::react::ColorSpace {
   DisplayP3,
   sRGB,
+}
+
+enum facebook::react::ColorStopField : int32_t {
+  Color,
+  Position,
 }
 
 enum facebook::react::Cursor : uint8_t {
@@ -1545,6 +1649,13 @@ enum facebook::react::DisplayType {
   None,
 }
 
+enum facebook::react::DropShadowField : int32_t {
+  Color,
+  OffsetX,
+  OffsetY,
+  StandardDeviation,
+}
+
 enum facebook::react::EdgeInsetsField : int32_t {
   Bottom,
   Left,
@@ -1558,6 +1669,19 @@ enum facebook::react::EventPayloadType {
   ValueFactory,
 }
 
+enum facebook::react::FilterField : int32_t {
+  Blur,
+  Brightness,
+  Contrast,
+  DropShadow,
+  Grayscale,
+  HueRotate,
+  Invert,
+  Opacity,
+  Saturate,
+  Sepia,
+}
+
 enum facebook::react::FilterType {
   Blur,
   Brightness,
@@ -1569,6 +1693,11 @@ enum facebook::react::FilterType {
   Opacity,
   Saturate,
   Sepia,
+}
+
+enum facebook::react::GradientDirectionField : int32_t {
+  Type,
+  Value,
 }
 
 enum facebook::react::GradientDirectionType {
@@ -1615,10 +1744,24 @@ enum facebook::react::LayoutDirection {
   Undefined,
 }
 
+enum facebook::react::NativeDrawableField : int32_t {
+  Alpha,
+  Attribute,
+  Borderless,
+  Color,
+  RippleRadius,
+  Type,
+}
+
 enum facebook::react::OutlineStyle : uint8_t {
   Dashed,
   Dotted,
   Solid,
+}
+
+enum facebook::react::PlatformColorField : int32_t {
+  Fallback,
+  ResourcePaths,
 }
 
 enum facebook::react::PointField : int32_t {
@@ -1732,6 +1875,24 @@ enum facebook::react::SizeField : int32_t {
   Width,
 }
 
+enum facebook::react::TransformOperationId : int32_t {
+  Matrix,
+  Perspective,
+  RotateX,
+  RotateY,
+  RotateZ,
+  Scale,
+  ScaleX,
+  ScaleY,
+  ScaleZ,
+  SkewX,
+  SkewY,
+  SkewZ,
+  TranslateX,
+  TranslateY,
+  TranslateZ,
+}
+
 enum facebook::react::TransformOperationType : uint8_t {
   Arbitrary,
   Identity,
@@ -1793,6 +1954,7 @@ enum facebook::react::ViewPropId : int32_t {
   BorderBlockStartColor,
   BorderBlockStartStyle,
   BorderBlockStyle,
+  BorderBlockWidth,
   BorderBottomColor,
   BorderBottomEndCurve,
   BorderBottomEndRadius,
@@ -1816,6 +1978,10 @@ enum facebook::react::ViewPropId : int32_t {
   BorderHorizontalColor,
   BorderHorizontalStyle,
   BorderHorizontalWidth,
+  BorderInlineColor,
+  BorderInlineEndColor,
+  BorderInlineStartColor,
+  BorderInlineWidth,
   BorderLeftColor,
   BorderLeftStyle,
   BorderLeftWidth,

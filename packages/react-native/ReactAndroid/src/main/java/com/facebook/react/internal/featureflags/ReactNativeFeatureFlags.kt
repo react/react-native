@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0b6fca85c411c9ef68592c1296ccbc4d>>
+ * @generated SignedSource<<4995032b5f2b1fc248a75ea6642f798b>>
  */
 
 /**
@@ -113,6 +113,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean = accessor.enableAsyncDiskCacheCheckInMultiSourceImageAndroid()
+
+  /**
+   * Mount the props of View, Paragraph, Image and ScrollView as binary records in the mount transaction int buffer instead of one ReadableNativeMap per view, and preallocate those views in one call per drain. Setters run in the order the props are diffed instead of map order. Requires enablePropsUpdateReconciliationAndroid.
+   */
+  @JvmStatic
+  public fun enableBinaryPropsAndroid(): Boolean = accessor.enableBinaryPropsAndroid()
 
   /**
    * Feature flag to enable the new bridgeless architecture.

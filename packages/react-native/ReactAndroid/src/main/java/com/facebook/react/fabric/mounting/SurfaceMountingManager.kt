@@ -19,7 +19,9 @@ import androidx.collection.SparseArrayCompat
 import androidx.core.graphics.drawable.toDrawable
 import com.facebook.common.logging.FLog
 import com.facebook.infer.annotation.ThreadConfined
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.GuardedRunnable
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactNoCrashSoftException
 import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReadableArray
@@ -39,6 +41,8 @@ import com.facebook.react.fabric.mounting.MountingManager.MountItemExecutor
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.JSResponderHandler
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryProps
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.IllegalViewOperationException
 import com.facebook.react.uimanager.ReactOverflowViewWithInset
@@ -620,6 +624,173 @@ internal constructor(
     }
   }
 
+  /** [createView] for binary props, see [BinaryProps]. */
+  @UiThread
+  internal fun createViewFromBinary(
+      componentName: String,
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      stateWrapper: StateWrapper?,
+      eventEmitterWrapper: EventEmitterWrapper?,
+      isLayoutable: Boolean,
+  ) {
+    if (isStopped || getNullableViewState(reactTag)?.view != null) {
+      return
+    }
+    createViewFromBinaryUnsafe(
+        componentName,
+        reactTag,
+        buffer,
+        start,
+        end,
+        stateWrapper,
+        eventEmitterWrapper,
+        isLayoutable,
+    )
+  }
+
+  /**
+   * [createViewUnsafe] for binary props. Views whose view manager does not apply binary props get
+   * them decoded into a map.
+   */
+  @OptIn(UnstableReactNativeAPI::class)
+  @UiThread
+  private fun createViewFromBinaryUnsafe(
+      componentName: String,
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      stateWrapper: StateWrapper?,
+      eventEmitterWrapper: EventEmitterWrapper?,
+      isLayoutable: Boolean,
+  ) {
+    @Suppress("UNCHECKED_CAST")
+    val viewManager =
+        if (isLayoutable) viewManagerRegistry?.get(componentName) as ViewManager<View, *> else null
+    if (viewManager?.experimental_supportsBinaryProps() == false) {
+      createViewUnsafe(
+          componentName,
+          reactTag,
+          BinaryProps.decode(buffer, start, end, viewManager.name),
+          stateWrapper,
+          eventEmitterWrapper,
+          isLayoutable,
+      )
+      return
+    }
+
+    Systrace.beginSection(
+        Systrace.TRACE_TAG_REACT,
+        "SurfaceMountingManager::createViewFromBinaryUnsafe($componentName)",
+    )
+    try {
+      val viewState =
+          ViewState(reactTag).apply {
+            this.currentProps = BINARY_PROPS
+            this.stateWrapper = stateWrapper
+            this.eventEmitter = eventEmitterWrapper
+          }
+      registryLock.write { tagToViewState[reactTag] = viewState }
+
+      if (viewManager != null) {
+        val view =
+            viewManager.createView(reactTag, checkNotNull(context), null, null, jsResponderHandler)
+        viewManager.experimental_updatePropertiesFromBinary(view, buffer, start, end)
+        if (stateWrapper != null) {
+          viewManager.updateState(view, BINARY_PROPS, stateWrapper)?.let {
+            viewManager.updateExtraData(view, it)
+          }
+        }
+        viewState.view = view
+        viewState.viewManager = viewManager
+      }
+    } finally {
+      Systrace.endSection(Systrace.TRACE_TAG_REACT)
+    }
+  }
+
+  /**
+   * [updateProps] for binary props, see [BinaryProps]. Views whose view manager does not apply
+   * binary props get them decoded into a map.
+   */
+  @OptIn(UnstableReactNativeAPI::class)
+  @UiThread
+  internal fun updatePropsFromBinary(reactTag: Int, buffer: IntArray, start: Int, end: Int) {
+    if (isStopped) {
+      return
+    }
+    val viewState = getNullableViewState(reactTag)
+    if (viewState == null) {
+      ReactSoftExceptionLogger.logSoftException(
+          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
+          ReactNoCrashSoftException("Unable to find viewState for tag $reactTag for updateProps"),
+      )
+      return
+    }
+    val view = viewState.view ?: return
+    val viewManager = viewState.viewManager
+    if (viewManager == null || !viewManager.experimental_supportsBinaryProps()) {
+      updateProps(
+          reactTag,
+          BinaryProps.decode(buffer, start, end, viewManager?.name.orEmpty()),
+      )
+      return
+    }
+    viewState.currentProps = BINARY_PROPS
+    val overrides = tagToSynchronousMountProps[reactTag]
+    if (overrides != null) {
+      val (filtered, overridingProps) =
+          filterBinarySynchronousMountProps(buffer, start, end, overrides)
+      viewManager.experimental_updatePropertiesFromBinary(
+          view,
+          filtered,
+          0,
+          filtered.size,
+          Arguments.makeNativeMap(overridingProps),
+      )
+      return
+    }
+    viewManager.experimental_updatePropertiesFromBinary(
+        checkNotNull(viewState.view),
+        buffer,
+        start,
+        end,
+    )
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun filterBinarySynchronousMountProps(
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      overrides: Map<String, Any>,
+  ): Pair<IntArray, Map<String, Any>> {
+    val filtered = IntArray(end - start)
+    val overridingProps = mutableMapOf<String, Any>()
+    var output = 0
+    var i = start
+    while (i < end) {
+      val next = BinaryProps.next(buffer, i)
+      val name =
+          when (BinaryProps.propId(buffer, i)) {
+            BinaryPropIds.View.OPACITY -> PROP_OPACITY
+            BinaryPropIds.View.TRANSFORM -> PROP_TRANSFORM
+            else -> null
+          }
+      if (name == null || !overrides.containsKey(name)) {
+        buffer.copyInto(filtered, output, i, next)
+        output += next - i
+      } else {
+        overridingProps[name] = overrides.getValue(name)
+      }
+      i = next
+    }
+    return filtered.copyOf(output) to overridingProps
+  }
+
   public fun storeSynchronousMountPropsOverride(reactTag: Int, props: ReadableMap) {
     if (ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) {
       val propsMap = getAnimatedPropsMap(props)
@@ -1127,6 +1298,32 @@ internal constructor(
     createViewUnsafe(componentName, reactTag, props, stateWrapper, null, isLayoutable)
   }
 
+  @UiThread
+  internal fun preallocateViewFromBinary(
+      componentName: String,
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      stateWrapper: StateWrapper?,
+      isLayoutable: Boolean,
+  ) {
+    UiThreadUtil.assertOnUiThread()
+    if (isStopped || getNullableViewState(reactTag) != null) {
+      return
+    }
+    createViewFromBinaryUnsafe(
+        componentName,
+        reactTag,
+        buffer,
+        start,
+        end,
+        stateWrapper,
+        null,
+        isLayoutable,
+    )
+  }
+
   @AnyThread
   @ThreadConfined(ThreadConfined.ANY)
   internal fun getEventEmitter(reactTag: Int): EventEmitterWrapper? {
@@ -1243,6 +1440,7 @@ internal constructor(
       var viewManager: ViewManager<View, *>? = null,
       val isRoot: Boolean = false,
   ) {
+    /** [BINARY_PROPS] for views whose props were last applied as binary props. */
     var currentProps: ReactStylesDiffMap? = null
     var stateWrapper: StateWrapper? = null
     @Volatile var eventEmitter: EventEmitterWrapper? = null
@@ -1276,6 +1474,12 @@ internal constructor(
     private val SHOW_CHANGED_VIEW_HIERARCHIES = ReactBuildConfig.DEBUG && false
     private const val PROP_TRANSFORM = "transform"
     private const val PROP_OPACITY = "opacity"
+
+    /**
+     * The props map of views whose props were last applied as binary props. The view managers that
+     * apply binary props read no props in [ViewManager.updateState].
+     */
+    private val BINARY_PROPS = ReactStylesDiffMap(JavaOnlyMap())
 
     private fun logViewHierarchy(parent: ViewGroup, recurse: Boolean) {
       val parentTag = parent.id

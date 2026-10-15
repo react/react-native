@@ -66,6 +66,10 @@ configure_file(
   COPYONLY)
 
 get_target_property(react_common_tests_LIBS fantom_tester LINK_LIBRARIES)
+if(FANTOM_BINARY_ANIMATIONS)
+  list(FILTER react_common_tests_LIBS EXCLUDE REGEX "^(bridgeless|hermes_executor|hermes_inspector|react_nativemodule_|react_cxx_platform_|rrc_image$|rrc_native$|fantom_skia$)")
+  list(APPEND react_common_tests_LIBS react_nativemodule_core fbjni)
+endif()
 
 # Pre-existing failures in OSS, on macOS and Linux alike, excluded by gtest
 # name per test target.
@@ -81,6 +85,9 @@ set(jsinspector_modern_tests_EXCLUDED
 file(GLOB_RECURSE react_common_tests_SRC CONFIGURE_DEPENDS ${REACT_COMMON_DIR}/*.cpp)
 list(FILTER react_common_tests_SRC INCLUDE REGEX "/tests/|/yoga/test/")
 list(FILTER react_common_tests_SRC EXCLUDE REGEX "/benchmarks/")
+if(FANTOM_BINARY_ANIMATIONS)
+  list(FILTER react_common_tests_SRC INCLUDE REGEX "/react/renderer/(animated|animationbackend)/tests/")
+endif()
 
 set(react_common_tests_DIRS)
 foreach(source ${react_common_tests_SRC})
@@ -107,15 +114,21 @@ foreach(test_dir ${react_common_tests_DIRS})
       ${react_common_tests_INCLUDE_DIR}
       ${test_dir}
       ${test_dir}/..)
+  set(test_platform_libraries react_common_tests_textinput react_networking)
+  if(FANTOM_BINARY_ANIMATIONS)
+    set(test_platform_libraries)
+  endif()
   target_link_libraries(${test_target}
     PRIVATE
       ${react_common_tests_LIBS}
       react_common_tests_folly
-      react_common_tests_textinput
-      react_networking
+      ${test_platform_libraries}
       react_renderer_animations
       react_renderer_element
       GTest::gmock_main)
+  target_compile_definitions(${test_target} PRIVATE
+    PROPS_DIFF_GOLDENS_PATH="${REACT_COMMON_DIR}/react/test_utils/props-diff-main.json"
+    BINARY_PROPS_TEST_FIXTURE_PATH="${REACT_COMMON_DIR}/../ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json")
   target_compile_options(${test_target}
     PRIVATE
       -fexceptions
@@ -141,3 +154,9 @@ endforeach()
 
 add_custom_target(react_common_tests)
 add_dependencies(react_common_tests ${react_common_tests_TARGETS})
+
+if(FANTOM_BINARY_ANIMATIONS)
+  target_sources(react_renderer_animationbackend_tests PRIVATE
+    ${REACT_COMMON_DIR}/react/renderer/components/view/tests/MainPropsDiffTest.cpp
+    ${REACT_COMMON_DIR}/react/renderer/components/view/tests/ViewPropsDiffTest.cpp)
+endif()

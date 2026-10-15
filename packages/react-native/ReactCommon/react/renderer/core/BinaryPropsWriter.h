@@ -180,7 +180,8 @@ class BinaryPropsWriter {
   void writeTag(BinaryPropTag tag);
 };
 
-folly::dynamic decodeBinaryProp(const int32_t *ints, size_t position, const BinaryPropName &prop);
+folly::dynamic
+decodeBinaryProp(const int32_t *ints, size_t position, const BinaryPropName &prop, int32_t transformPropId = -1);
 
 /*
  * The number of ints of the token at `position`.

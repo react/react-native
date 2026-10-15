@@ -46,14 +46,18 @@ inline bool isSameValue(const folly::dynamic &a, const folly::dynamic &b)
 
 } // namespace binaryPropsDebug
 
-inline folly::dynamic
-decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, BinaryPropNames names)
+inline folly::dynamic decodeBinaryPropsForDebug(
+    std::span<const int32_t> ints,
+    size_t start,
+    size_t end,
+    BinaryPropNames names,
+    int32_t transformPropId = -1)
 {
   folly::dynamic result = folly::dynamic::object();
   for (auto i = start; i < end; i += binaryTokenSize(ints.data(), i)) {
     auto prop = names(ints[i] >> 8);
     if (static_cast<BinaryPropTag>(ints[i] & 0xff) != BinaryPropTag::Raw && !prop.name.empty()) {
-      result[std::string(prop.name)] = decodeBinaryProp(ints.data(), i, prop);
+      result[std::string(prop.name)] = decodeBinaryProp(ints.data(), i, prop, transformPropId);
     }
   }
   return result;
@@ -64,7 +68,8 @@ inline bool binaryPropsMatch(
     size_t start,
     size_t end,
     const folly::dynamic &props,
-    BinaryPropNames names)
+    BinaryPropNames names,
+    int32_t transformPropId = -1)
 {
   auto expected = props;
   for (auto i = start; i < end; i += binaryTokenSize(ints.data(), i)) {
@@ -72,7 +77,7 @@ inline bool binaryPropsMatch(
       expected.erase(std::string(names(ints[i] >> 8).name));
     }
   }
-  return binaryPropsDebug::isSameValue(decodeBinaryPropsForDebug(ints, start, end, names), expected);
+  return binaryPropsDebug::isSameValue(decodeBinaryPropsForDebug(ints, start, end, names, transformPropId), expected);
 }
 
 } // namespace facebook::react

@@ -7,7 +7,10 @@
 
 #include <gtest/gtest.h>
 
+#include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/components/view/ViewProps.h>
+#include <react/renderer/core/BinaryPropsDebug.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
 #include <react/test_utils/PropsPayloads.h>
 
 #ifdef RN_SERIALIZABLE_STATE
@@ -111,6 +114,32 @@ TEST(ViewPropsDiffTest, urlBackgroundImageKeepsIntrinsicSize) {
           dynamic::object("type", "url")("uri", "https://example.com/a.png"),
           dynamic::object("type", "url")("uri", "asset.png")(
               "intrinsicWidth", 100)("intrinsicHeight", 50)))}});
+}
+
+TEST(ViewPropsDiffTest, backgroundImageVariantsPreserveMapAndBinaryPayloads) {
+  ViewProps props;
+  props.backgroundImage = {
+      ConicGradient{.from = 45},
+      URLBackgroundImage{
+          .uri = "asset.png", .intrinsicWidth = 100, .intrinsicHeight = 50},
+      URLBackgroundImage{.uri = "https://example.com/a.png"}};
+  dynamic expected = dynamic::array();
+  for (const auto& image : props.backgroundImage) {
+    expected.push_back(toDynamic(image));
+  }
+  auto payload = props.getDiffProps(nullptr);
+  EXPECT_EQ(payload["backgroundImage"], expected);
+  std::vector<int32_t> records;
+  BinaryPropsWriter writer{records};
+  EXPECT_TRUE(props.getBinaryDiffProps(writer, nullptr));
+  EXPECT_EQ(
+      decodeBinaryPropsForDebug(
+          writer.ints(),
+          0,
+          records.size(),
+          viewPropName,
+          static_cast<int32_t>(ViewPropId::Transform))["backgroundImage"],
+      expected);
 }
 
 // BaseViewManager.setViewState replaces the whole state: an absent `selected`

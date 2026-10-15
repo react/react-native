@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(UnstableReactNativeAPI::class)
+
 package com.facebook.react.views.view
 
 import android.graphics.Rect
@@ -18,9 +20,21 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryPropIds.View as Id
+import com.facebook.react.uimanager.BinaryProps
+import com.facebook.react.uimanager.BinaryProps.readArray
+import com.facebook.react.uimanager.BinaryProps.readBoolean
+import com.facebook.react.uimanager.BinaryProps.readBoxedInt
+import com.facebook.react.uimanager.BinaryProps.readEnum
+import com.facebook.react.uimanager.BinaryProps.readFloat
+import com.facebook.react.uimanager.BinaryProps.readInt
+import com.facebook.react.uimanager.BinaryProps.readLengthPercentage
+import com.facebook.react.uimanager.BinaryProps.readStructArray
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PointerEvents
@@ -31,6 +45,15 @@ import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
+import com.facebook.react.uimanager.applyBinaryProps
+import com.facebook.react.uimanager.readBackgroundImage
+import com.facebook.react.uimanager.readBackgroundRepeat
+import com.facebook.react.uimanager.readBackgroundSize
+import com.facebook.react.uimanager.readEdgeInsets
+import com.facebook.react.uimanager.readNativeDrawable
+import com.facebook.react.uimanager.readStruct
+import com.facebook.react.uimanager.readViewProp
+import com.facebook.react.uimanager.setBaseViewPropFromBinary
 import com.facebook.react.uimanager.style.BackgroundImageLayer
 import com.facebook.react.uimanager.style.BackgroundPosition
 import com.facebook.react.uimanager.style.BackgroundRepeat
@@ -483,6 +506,105 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   ) {
     super.setTransformProperty(view, transforms, transformOrigin)
     view.setBackfaceVisibilityDependantOpacity()
+  }
+
+  /** Subclasses may override [updateProperties], so only this class itself reads binary props. */
+  @UnstableReactNativeAPI
+  override fun experimental_supportsBinaryProps(): Boolean =
+      javaClass == ReactViewManager::class.java
+
+  /**
+   * Applies the binary props records in [start, end) of [buffer] (see [BinaryProps]) through the
+   * same `@ReactProp` setters and values as [updateProperties]. Setters run in record order, not in
+   * map order.
+   */
+  @UnstableReactNativeAPI
+  override fun experimental_updatePropertiesFromBinary(
+      view: ReactViewGroup,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    applyBinaryProps(view, buffer, start, end, BinaryPropIds.View.NAMES, 1) { id, i ->
+      setViewPropFromBinary(view, id, buffer, i)
+    }
+    onAfterUpdateTransaction(view)
+  }
+
+  private fun setViewPropFromBinary(view: ReactViewGroup, id: Int, buffer: IntArray, i: Int) {
+    when (id) {
+      Id.FOCUSABLE -> setFocusable(view, readBoolean(buffer, i))
+      Id.NEEDS_OFFSCREEN_ALPHA_COMPOSITING ->
+          setNeedsOffscreenAlphaCompositing(view, readBoolean(buffer, i))
+      Id.COLLAPSABLE -> setCollapsable(view, readBoolean(buffer, i))
+      Id.REMOVE_CLIPPED_SUBVIEWS -> setRemoveClippedSubviews(view, readBoolean(buffer, i))
+      Id.COLLAPSABLE_CHILDREN -> setCollapsableChildren(view, readBoolean(buffer, i))
+      Id.BACKGROUND_IMAGE ->
+          setBackgroundImage(view, readStructArray(buffer, i, ::readBackgroundImage))
+      Id.BACKGROUND_SIZE -> setBackgroundSize(view, readBackgroundSize(buffer, i))
+      Id.BACKGROUND_POSITION ->
+          setBackgroundPosition(view, readStructArray(buffer, i, ::readEdgeInsets))
+      Id.BACKGROUND_REPEAT ->
+          setBackgroundRepeat(view, readStructArray(buffer, i, ::readBackgroundRepeat))
+      Id.POINTER_EVENTS -> setPointerEvents(view, readEnum(buffer, i, Id.POINTER_EVENTS_VALUES))
+      Id.HIT_SLOP -> setHitSlop(view, DynamicFromObject(readViewProp(buffer, i)))
+      Id.ACCESSIBLE -> setAccessible(view, readBoolean(buffer, i))
+      Id.OVERFLOW -> setOverflow(view, readEnum(buffer, i, Id.OVERFLOW_VALUES))
+      Id.BACKFACE_VISIBILITY ->
+          setBackfaceVisibility(view, readEnum(buffer, i, Id.BACKFACE_VISIBILITY_VALUES) as String)
+      Id.NATIVE_BACKGROUND_ANDROID ->
+          setNativeBackground(view, readStruct(buffer, i, ::readNativeDrawable))
+      Id.NATIVE_FOREGROUND_ANDROID ->
+          setNativeForeground(view, readStruct(buffer, i, ::readNativeDrawable))
+      Id.BORDER_WIDTH -> setBorderWidth(view, 0, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_LEFT_WIDTH -> setBorderWidth(view, 1, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_RIGHT_WIDTH -> setBorderWidth(view, 2, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_TOP_WIDTH -> setBorderWidth(view, 3, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_BOTTOM_WIDTH -> setBorderWidth(view, 4, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_START_WIDTH -> setBorderWidth(view, 5, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_END_WIDTH -> setBorderWidth(view, 6, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_BLOCK_WIDTH -> setBorderWidth(view, 7, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_INLINE_WIDTH -> setBorderWidth(view, 10, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_STYLE -> setBorderStyle(view, readEnum(buffer, i, Id.BORDER_STYLE_VALUES))
+      Id.BORDER_COLOR -> setBorderColor(view, 0, readBoxedInt(buffer, i))
+      Id.BORDER_LEFT_COLOR -> setBorderColor(view, 1, readBoxedInt(buffer, i))
+      Id.BORDER_RIGHT_COLOR -> setBorderColor(view, 2, readBoxedInt(buffer, i))
+      Id.BORDER_TOP_COLOR -> setBorderColor(view, 3, readBoxedInt(buffer, i))
+      Id.BORDER_BOTTOM_COLOR -> setBorderColor(view, 4, readBoxedInt(buffer, i))
+      Id.BORDER_START_COLOR -> setBorderColor(view, 5, readBoxedInt(buffer, i))
+      Id.BORDER_END_COLOR -> setBorderColor(view, 6, readBoxedInt(buffer, i))
+      Id.BORDER_BLOCK_COLOR -> setBorderColor(view, 7, readBoxedInt(buffer, i))
+      Id.BORDER_BLOCK_END_COLOR -> setBorderColor(view, 8, readBoxedInt(buffer, i))
+      Id.BORDER_BLOCK_START_COLOR -> setBorderColor(view, 9, readBoxedInt(buffer, i))
+      Id.BORDER_INLINE_COLOR -> setBorderColor(view, 10, readBoxedInt(buffer, i))
+      Id.BORDER_INLINE_END_COLOR -> setBorderColor(view, 11, readBoxedInt(buffer, i))
+      Id.BORDER_INLINE_START_COLOR -> setBorderColor(view, 12, readBoxedInt(buffer, i))
+      Id.BORDER_RADIUS,
+      Id.BORDER_TOP_LEFT_RADIUS,
+      Id.BORDER_TOP_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_LEFT_RADIUS,
+      Id.BORDER_TOP_START_RADIUS,
+      Id.BORDER_TOP_END_RADIUS,
+      Id.BORDER_BOTTOM_START_RADIUS,
+      Id.BORDER_BOTTOM_END_RADIUS,
+      Id.BORDER_END_END_RADIUS,
+      Id.BORDER_END_START_RADIUS,
+      Id.BORDER_START_END_RADIUS,
+      Id.BORDER_START_START_RADIUS ->
+          BackgroundStyleApplicator.setBorderRadius(
+              view,
+              BorderRadiusProp.entries[id - Id.BORDER_RADIUS],
+              readLengthPercentage(buffer, i),
+          )
+      Id.ACCESSIBILITY_ORDER -> setAccessibilityOrder(view, readArray(buffer, i))
+      Id.NEXT_FOCUS_DOWN -> nextFocusDown(view, readInt(buffer, i, View.NO_ID))
+      Id.NEXT_FOCUS_FORWARD -> nextFocusForward(view, readInt(buffer, i, View.NO_ID))
+      Id.NEXT_FOCUS_LEFT -> nextFocusLeft(view, readInt(buffer, i, View.NO_ID))
+      Id.NEXT_FOCUS_RIGHT -> nextFocusRight(view, readInt(buffer, i, View.NO_ID))
+      Id.NEXT_FOCUS_UP -> nextFocusUp(view, readInt(buffer, i, View.NO_ID))
+      else -> setBaseViewPropFromBinary(view, id, buffer, i)
+    }
   }
 
   override fun getName(): String = REACT_CLASS

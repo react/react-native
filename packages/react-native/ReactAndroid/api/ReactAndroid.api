@@ -3287,6 +3287,154 @@ public abstract class com/facebook/react/uimanager/BaseViewManagerDelegate : com
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
 }
 
+public final class com/facebook/react/uimanager/BinaryPropIds$View {
+	public static final field ACCESSIBILITY_ACTIONS I
+	public static final field ACCESSIBILITY_COLLECTION I
+	public static final field ACCESSIBILITY_COLLECTION_ITEM I
+	public static final field ACCESSIBILITY_ELEMENTS_HIDDEN I
+	public static final field ACCESSIBILITY_HINT I
+	public static final field ACCESSIBILITY_IGNORES_INVERT_COLORS I
+	public static final field ACCESSIBILITY_LABEL I
+	public static final field ACCESSIBILITY_LABELLED_BY I
+	public static final field ACCESSIBILITY_LANGUAGE I
+	public static final field ACCESSIBILITY_LIVE_REGION I
+	public static final field ACCESSIBILITY_ORDER I
+	public static final field ACCESSIBILITY_ROLE I
+	public static final field ACCESSIBILITY_STATE I
+	public static final field ACCESSIBILITY_VALUE I
+	public static final field ACCESSIBILITY_VIEW_IS_MODAL I
+	public static final field ACCESSIBLE I
+	public static final field BACKFACE_VISIBILITY I
+	public static final field BACKGROUND_COLOR I
+	public static final field BACKGROUND_IMAGE I
+	public static final field BACKGROUND_POSITION I
+	public static final field BACKGROUND_REPEAT I
+	public static final field BACKGROUND_SIZE I
+	public static final field BORDER_BLOCK_COLOR I
+	public static final field BORDER_BLOCK_END_COLOR I
+	public static final field BORDER_BLOCK_START_COLOR I
+	public static final field BORDER_BLOCK_WIDTH I
+	public static final field BORDER_BOTTOM_COLOR I
+	public static final field BORDER_BOTTOM_END_RADIUS I
+	public static final field BORDER_BOTTOM_LEFT_RADIUS I
+	public static final field BORDER_BOTTOM_RIGHT_RADIUS I
+	public static final field BORDER_BOTTOM_START_RADIUS I
+	public static final field BORDER_BOTTOM_WIDTH I
+	public static final field BORDER_COLOR I
+	public static final field BORDER_END_COLOR I
+	public static final field BORDER_END_END_RADIUS I
+	public static final field BORDER_END_START_RADIUS I
+	public static final field BORDER_END_WIDTH I
+	public static final field BORDER_INLINE_COLOR I
+	public static final field BORDER_INLINE_END_COLOR I
+	public static final field BORDER_INLINE_START_COLOR I
+	public static final field BORDER_INLINE_WIDTH I
+	public static final field BORDER_LEFT_COLOR I
+	public static final field BORDER_LEFT_WIDTH I
+	public static final field BORDER_RADIUS I
+	public static final field BORDER_RIGHT_COLOR I
+	public static final field BORDER_RIGHT_WIDTH I
+	public static final field BORDER_START_COLOR I
+	public static final field BORDER_START_END_RADIUS I
+	public static final field BORDER_START_START_RADIUS I
+	public static final field BORDER_START_WIDTH I
+	public static final field BORDER_STYLE I
+	public static final field BORDER_TOP_COLOR I
+	public static final field BORDER_TOP_END_RADIUS I
+	public static final field BORDER_TOP_LEFT_RADIUS I
+	public static final field BORDER_TOP_RIGHT_RADIUS I
+	public static final field BORDER_TOP_START_RADIUS I
+	public static final field BORDER_TOP_WIDTH I
+	public static final field BORDER_WIDTH I
+	public static final field BOX_SHADOW I
+	public static final field COLLAPSABLE I
+	public static final field COLLAPSABLE_CHILDREN I
+	public static final field ELEVATION I
+	public static final field FILTER I
+	public static final field FOCUSABLE I
+	public static final field HIT_SLOP I
+	public static final field IMPORTANT_FOR_ACCESSIBILITY I
+	public static final field INSTANCE Lcom/facebook/react/uimanager/BinaryPropIds$View;
+	public static final field MIX_BLEND_MODE I
+	public static final field NATIVE_BACKGROUND_ANDROID I
+	public static final field NATIVE_FOREGROUND_ANDROID I
+	public static final field NATIVE_ID I
+	public static final field NEEDS_OFFSCREEN_ALPHA_COMPOSITING I
+	public static final field NEXT_FOCUS_DOWN I
+	public static final field NEXT_FOCUS_FORWARD I
+	public static final field NEXT_FOCUS_LEFT I
+	public static final field NEXT_FOCUS_RIGHT I
+	public static final field NEXT_FOCUS_UP I
+	public static final field ON_ACCESSIBILITY_ACTION I
+	public static final field ON_ACCESSIBILITY_ESCAPE I
+	public static final field ON_ACCESSIBILITY_MAGIC_TAP I
+	public static final field ON_ACCESSIBILITY_TAP I
+	public static final field ON_CLICK I
+	public static final field ON_CLICK_CAPTURE I
+	public static final field ON_LAYOUT I
+	public static final field ON_MOVE_SHOULD_SET_RESPONDER I
+	public static final field ON_MOVE_SHOULD_SET_RESPONDER_CAPTURE I
+	public static final field ON_POINTER_ENTER I
+	public static final field ON_POINTER_ENTER_CAPTURE I
+	public static final field ON_POINTER_LEAVE I
+	public static final field ON_POINTER_LEAVE_CAPTURE I
+	public static final field ON_POINTER_MOVE I
+	public static final field ON_POINTER_MOVE_CAPTURE I
+	public static final field ON_POINTER_OUT I
+	public static final field ON_POINTER_OUT_CAPTURE I
+	public static final field ON_POINTER_OVER I
+	public static final field ON_POINTER_OVER_CAPTURE I
+	public static final field ON_RESPONDER_END I
+	public static final field ON_RESPONDER_GRANT I
+	public static final field ON_RESPONDER_MOVE I
+	public static final field ON_RESPONDER_REJECT I
+	public static final field ON_RESPONDER_RELEASE I
+	public static final field ON_RESPONDER_START I
+	public static final field ON_RESPONDER_TERMINATE I
+	public static final field ON_RESPONDER_TERMINATION_REQUEST I
+	public static final field ON_SAFE_AREA_INSETS_CHANGE I
+	public static final field ON_SHOULD_BLOCK_NATIVE_RESPONDER I
+	public static final field ON_START_SHOULD_SET_RESPONDER I
+	public static final field ON_START_SHOULD_SET_RESPONDER_CAPTURE I
+	public static final field ON_TOUCH_CANCEL I
+	public static final field ON_TOUCH_END I
+	public static final field ON_TOUCH_MOVE I
+	public static final field ON_TOUCH_START I
+	public static final field OPACITY I
+	public static final field OUTLINE_COLOR I
+	public static final field OUTLINE_OFFSET I
+	public static final field OUTLINE_STYLE I
+	public static final field OUTLINE_WIDTH I
+	public static final field OVERFLOW I
+	public static final field POINTER_EVENTS I
+	public static final field REMOVE_CLIPPED_SUBVIEWS I
+	public static final field RENDER_TO_HARDWARE_TEXTURE_ANDROID I
+	public static final field ROLE I
+	public static final field SCREEN_READER_FOCUSABLE I
+	public static final field SCROLL I
+	public static final field SHADOW_COLOR I
+	public static final field SHADOW_OPACITY I
+	public static final field SHADOW_RADIUS I
+	public static final field SHOULD_RASTERIZE I
+	public static final field TEST_ID I
+	public static final field TRANSFORM I
+	public static final field TRANSFORM_ORIGIN I
+	public static final field Z_INDEX I
+}
+
+public abstract interface class com/facebook/react/uimanager/BinaryPropReader$Action {
+	public abstract fun apply (ILcom/facebook/react/uimanager/BinaryPropReader;)V
+}
+
+public final class com/facebook/react/uimanager/BinaryPropReader$Companion {
+	public final fun forEach ([IIILcom/facebook/react/uimanager/BinaryPropReader$Action;)V
+	public final fun readCodePoints ([II)Ljava/lang/String;
+}
+
+public abstract interface class com/facebook/react/uimanager/BinaryPropReader$StructReader {
+	public abstract fun read (Lcom/facebook/react/uimanager/BinaryPropReader;)Lcom/facebook/react/bridge/ReadableMap;
+}
+
 public final class com/facebook/react/uimanager/DisplayMetricsHolder {
 	public static final field INSTANCE Lcom/facebook/react/uimanager/DisplayMetricsHolder;
 	public static final fun getScreenDisplayMetrics ()Landroid/util/DisplayMetrics;
