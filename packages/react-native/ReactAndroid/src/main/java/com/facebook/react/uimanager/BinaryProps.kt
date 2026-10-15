@@ -22,6 +22,9 @@ import com.facebook.react.bridge.UnexpectedNativeTypeException
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.build.ReactBuildConfig
+import com.facebook.react.views.image.readImageProp
+import com.facebook.react.views.scroll.readScrollViewProp
+import com.facebook.react.views.text.readParagraphProp
 import java.util.AbstractMap
 
 /**
@@ -248,9 +251,20 @@ internal object BinaryProps {
         check(!ReactBuildConfig.DEBUG || id == BinaryPropIds.COMPONENT_SECTION) {
           "Prop $id is a raw record, which only a view manager that applies binary props reads"
         }
+      } else if (id < 512) {
+        props[BinaryPropIds.View.NAMES[id - 1]] = decodeViewRecord(buffer, i)
       } else {
-        if (id < 512) {
-          props[BinaryPropIds.View.NAMES[id - 1]] = decodeViewRecord(buffer, i)
+        when (viewManagerName) {
+          "RCTText" ->
+              props[BinaryPropIds.Paragraph.NAMES[id - 512]] =
+                  toPlainValue(readParagraphProp(buffer, i))
+          "RCTImageView" ->
+              props[BinaryPropIds.Image.NAMES[id - 512]] = toPlainValue(readImageProp(buffer, i))
+          "RCTScrollView",
+          "AndroidHorizontalScrollView" ->
+              props[BinaryPropIds.ScrollView.NAMES[id - 512]] =
+                  toPlainValue(readScrollViewProp(buffer, i))
+          else -> error("Prop $id of $viewManagerName has no name")
         }
       }
       i = next(buffer, i)

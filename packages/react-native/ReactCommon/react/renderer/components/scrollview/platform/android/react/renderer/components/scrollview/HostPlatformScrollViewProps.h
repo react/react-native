@@ -48,6 +48,11 @@ class HostPlatformScrollViewProps : public BaseScrollViewProps {
 
   ComponentName getDiffPropsImplementationTarget() const override;
   folly::dynamic getDiffProps(const Props *prevProps) const override;
+  bool getBinaryDiffProps(BinaryPropsWriter &writer, const Props *prevProps) const override;
+
+ private:
+  template <typename Sink>
+  void diffProps(Sink &sink, const HostPlatformScrollViewProps &oldProps) const;
 };
 
 } // namespace facebook::react

@@ -8,6 +8,10 @@
 #include "BaseTextProps.h"
 
 #include <react/renderer/attributedstring/conversions.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
 #include <react/renderer/debug/DebugStringConvertibleItem.h>
@@ -359,203 +363,198 @@ SharedDebugStringConvertibleList BaseTextProps::getDebugProps() const {
 
 #ifdef RN_SERIALIZABLE_STATE
 
-static folly::dynamic toDynamic(const Size& size) {
-  folly::dynamic sizeResult = folly::dynamic::object();
-  sizeResult["width"] = size.width;
-  sizeResult["height"] = size.height;
-  return sizeResult;
+// The Int of fontWeight indexes "100" to "900".
+static int32_t binaryEnumValue(FontWeight fontWeight) {
+  return static_cast<int32_t>(fontWeight) / 100 - 1;
+}
+
+template <typename Sink>
+void BaseTextProps::diffTextAttributes(
+    Sink& sink,
+    const BaseTextProps& oldProps) const {
+  if (textAttributes.foregroundColor !=
+      oldProps.textAttributes.foregroundColor) {
+    sink.set(ParagraphPropId::Color, *textAttributes.foregroundColor);
+  }
+  if (textAttributes.fontFamily != oldProps.textAttributes.fontFamily) {
+    sink.set(ParagraphPropId::FontFamily, textAttributes.fontFamily);
+  }
+  if (!floatEquality(
+          textAttributes.fontSize, oldProps.textAttributes.fontSize)) {
+    sink.set(ParagraphPropId::FontSize, textAttributes.fontSize);
+  }
+  if (!floatEquality(
+          textAttributes.fontSizeMultiplier,
+          oldProps.textAttributes.fontSizeMultiplier)) {
+    sink.set(
+        ParagraphPropId::FontSizeMultiplier, textAttributes.fontSizeMultiplier);
+  }
+  if (textAttributes.fontWeight != oldProps.textAttributes.fontWeight) {
+    sink.setEnum(ParagraphPropId::FontWeight, textAttributes.fontWeight);
+  }
+  if (textAttributes.fontStyle != oldProps.textAttributes.fontStyle) {
+    sink.setEnum(ParagraphPropId::FontStyle, textAttributes.fontStyle);
+  }
+  if (textAttributes.fontVariant != oldProps.textAttributes.fontVariant) {
+    if (textAttributes.fontVariant.has_value()) {
+      sink.set(
+          ParagraphPropId::FontVariant,
+          toString(textAttributes.fontVariant.value()));
+    } else {
+      sink.set(ParagraphPropId::FontVariant, nullptr);
+    }
+  }
+  if (textAttributes.fontVariationSettings !=
+      oldProps.textAttributes.fontVariationSettings) {
+    if (textAttributes.fontVariationSettings.has_value()) {
+      sink.set(
+          ParagraphPropId::FontVariationSettings,
+          textAttributes.fontVariationSettings.value());
+    } else {
+      sink.set(ParagraphPropId::FontVariationSettings, nullptr);
+    }
+  }
+  if (textAttributes.allowFontScaling !=
+      oldProps.textAttributes.allowFontScaling) {
+    if (textAttributes.allowFontScaling.has_value()) {
+      sink.set(
+          ParagraphPropId::AllowFontScaling,
+          textAttributes.allowFontScaling.value());
+    } else {
+      sink.set(ParagraphPropId::AllowFontScaling, nullptr);
+    }
+  }
+  if (!floatEquality(
+          textAttributes.maxFontSizeMultiplier,
+          oldProps.textAttributes.maxFontSizeMultiplier)) {
+    sink.set(
+        ParagraphPropId::MaxFontSizeMultiplier,
+        textAttributes.maxFontSizeMultiplier);
+  }
+  if (textAttributes.dynamicTypeRamp !=
+      oldProps.textAttributes.dynamicTypeRamp) {
+    sink.setEnum(
+        ParagraphPropId::DynamicTypeRamp, textAttributes.dynamicTypeRamp);
+  }
+  if (!floatEquality(
+          textAttributes.letterSpacing,
+          oldProps.textAttributes.letterSpacing)) {
+    if (std::isnan(textAttributes.letterSpacing)) {
+      sink.set(ParagraphPropId::LetterSpacing, nullptr);
+    } else {
+      sink.set(ParagraphPropId::LetterSpacing, textAttributes.letterSpacing);
+    }
+  }
+  if (textAttributes.textTransform != oldProps.textAttributes.textTransform) {
+    sink.setEnum(ParagraphPropId::TextTransform, textAttributes.textTransform);
+  }
+  if (!floatEquality(
+          textAttributes.lineHeight, oldProps.textAttributes.lineHeight)) {
+    sink.set(ParagraphPropId::LineHeight, textAttributes.lineHeight);
+  }
+  if (textAttributes.alignment != oldProps.textAttributes.alignment) {
+    sink.setEnum(ParagraphPropId::TextAlign, textAttributes.alignment);
+  }
+  if (textAttributes.baseWritingDirection !=
+      oldProps.textAttributes.baseWritingDirection) {
+    sink.setEnum(
+        ParagraphPropId::BaseWritingDirection,
+        textAttributes.baseWritingDirection);
+  }
+  if (textAttributes.lineBreakStrategy !=
+      oldProps.textAttributes.lineBreakStrategy) {
+    sink.setEnum(
+        ParagraphPropId::LineBreakStrategyIOS,
+        textAttributes.lineBreakStrategy);
+  }
+  if (textAttributes.lineBreakMode != oldProps.textAttributes.lineBreakMode) {
+    sink.setEnum(
+        ParagraphPropId::LineBreakModeIOS, textAttributes.lineBreakMode);
+  }
+  if (textAttributes.textDecorationColor !=
+      oldProps.textAttributes.textDecorationColor) {
+    sink.set(
+        ParagraphPropId::TextDecorationColor,
+        *textAttributes.textDecorationColor);
+  }
+  if (textAttributes.textDecorationLineType !=
+      oldProps.textAttributes.textDecorationLineType) {
+    sink.setEnum(
+        ParagraphPropId::TextDecorationLine,
+        textAttributes.textDecorationLineType);
+  }
+  if (textAttributes.textDecorationStyle !=
+      oldProps.textAttributes.textDecorationStyle) {
+    sink.setEnum(
+        ParagraphPropId::TextDecorationStyle,
+        textAttributes.textDecorationStyle);
+  }
+  if (textAttributes.textShadowOffset !=
+      oldProps.textAttributes.textShadowOffset) {
+    if (textAttributes.textShadowOffset.has_value()) {
+      sink.set(
+          ParagraphPropId::TextShadowOffset,
+          textAttributes.textShadowOffset.value());
+    } else {
+      sink.set(ParagraphPropId::TextShadowOffset, nullptr);
+    }
+  }
+  if (!floatEquality(
+          textAttributes.textShadowRadius,
+          oldProps.textAttributes.textShadowRadius)) {
+    sink.set(
+        ParagraphPropId::TextShadowRadius, textAttributes.textShadowRadius);
+  }
+  if (textAttributes.textShadowColor !=
+      oldProps.textAttributes.textShadowColor) {
+    sink.set(ParagraphPropId::TextShadowColor, *textAttributes.textShadowColor);
+  }
+  if (textAttributes.isHighlighted != oldProps.textAttributes.isHighlighted) {
+    if (textAttributes.isHighlighted.has_value()) {
+      sink.set(
+          ParagraphPropId::IsHighlighted, textAttributes.isHighlighted.value());
+    } else {
+      sink.set(ParagraphPropId::IsHighlighted, nullptr);
+    }
+  }
+  if (textAttributes.isPressable != oldProps.textAttributes.isPressable) {
+    if (textAttributes.isPressable.has_value()) {
+      sink.set(
+          ParagraphPropId::IsPressable, textAttributes.isPressable.value());
+    } else {
+      sink.set(ParagraphPropId::IsPressable, nullptr);
+    }
+  }
+  if (textAttributes.accessibilityRole !=
+      oldProps.textAttributes.accessibilityRole) {
+    sink.setEnum(
+        ViewPropId::AccessibilityRole, textAttributes.accessibilityRole);
+  }
+  if (textAttributes.role != oldProps.textAttributes.role) {
+    sink.setEnum(ViewPropId::Role, textAttributes.role);
+  }
+  if (!floatEquality(textAttributes.opacity, oldProps.textAttributes.opacity)) {
+    sink.set(ViewPropId::Opacity, textAttributes.opacity);
+  }
+  if (textAttributes.backgroundColor !=
+      oldProps.textAttributes.backgroundColor) {
+    sink.set(ViewPropId::BackgroundColor, *textAttributes.backgroundColor);
+  }
 }
 
 void BaseTextProps::appendTextAttributesProps(
     folly::dynamic& result,
     const BaseTextProps* oldProps) const {
-  if (textAttributes.foregroundColor !=
-      oldProps->textAttributes.foregroundColor) {
-    result["color"] = *textAttributes.foregroundColor;
-  }
-
-  if (textAttributes.fontFamily != oldProps->textAttributes.fontFamily) {
-    result["fontFamily"] = textAttributes.fontFamily;
-  }
-
-  if (!floatEquality(
-          textAttributes.fontSize, oldProps->textAttributes.fontSize)) {
-    result["fontSize"] = textAttributes.fontSize;
-  }
-
-  if (!floatEquality(
-          textAttributes.fontSizeMultiplier,
-          oldProps->textAttributes.fontSizeMultiplier)) {
-    result["fontSizeMultiplier"] = textAttributes.fontSizeMultiplier;
-  }
-
-  if (textAttributes.fontWeight != oldProps->textAttributes.fontWeight) {
-    result["fontWeight"] = textAttributes.fontWeight.has_value()
-        ? toString(textAttributes.fontWeight.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.fontStyle != oldProps->textAttributes.fontStyle) {
-    result["fontStyle"] = textAttributes.fontStyle.has_value()
-        ? toString(textAttributes.fontStyle.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.fontVariant != oldProps->textAttributes.fontVariant) {
-    result["fontVariant"] = textAttributes.fontVariant.has_value()
-        ? toString(textAttributes.fontVariant.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.fontVariationSettings !=
-      oldProps->textAttributes.fontVariationSettings) {
-    result["fontVariationSettings"] =
-        textAttributes.fontVariationSettings.has_value()
-        ? folly::dynamic(*textAttributes.fontVariationSettings)
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.allowFontScaling !=
-      oldProps->textAttributes.allowFontScaling) {
-    result["allowFontScaling"] = textAttributes.allowFontScaling.has_value()
-        ? textAttributes.allowFontScaling.value()
-        : folly::dynamic(nullptr);
-  }
-
-  if (!floatEquality(
-          textAttributes.maxFontSizeMultiplier,
-          oldProps->textAttributes.maxFontSizeMultiplier)) {
-    result["maxFontSizeMultiplier"] = textAttributes.maxFontSizeMultiplier;
-  }
-
-  if (textAttributes.dynamicTypeRamp !=
-      oldProps->textAttributes.dynamicTypeRamp) {
-    result["dynamicTypeRamp"] = textAttributes.dynamicTypeRamp.has_value()
-        ? toString(textAttributes.dynamicTypeRamp.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (!floatEquality(
-          textAttributes.letterSpacing,
-          oldProps->textAttributes.letterSpacing)) {
-    result["letterSpacing"] = std::isnan(textAttributes.letterSpacing)
-        ? folly::dynamic(nullptr)
-        : textAttributes.letterSpacing;
-  }
-
-  if (textAttributes.textTransform != oldProps->textAttributes.textTransform) {
-    result["textTransform"] = textAttributes.textTransform.has_value()
-        ? toString(textAttributes.textTransform.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (!floatEquality(
-          textAttributes.lineHeight, oldProps->textAttributes.lineHeight)) {
-    result["lineHeight"] = textAttributes.lineHeight;
-  }
-
-  if (textAttributes.alignment != oldProps->textAttributes.alignment) {
-    result["textAlign"] = textAttributes.alignment.has_value()
-        ? toString(textAttributes.alignment.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.baseWritingDirection !=
-      oldProps->textAttributes.baseWritingDirection) {
-    result["baseWritingDirection"] =
-        textAttributes.baseWritingDirection.has_value()
-        ? toString(textAttributes.baseWritingDirection.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.lineBreakStrategy !=
-      oldProps->textAttributes.lineBreakStrategy) {
-    result["lineBreakStrategyIOS"] =
-        textAttributes.lineBreakStrategy.has_value()
-        ? toString(textAttributes.lineBreakStrategy.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.lineBreakMode != oldProps->textAttributes.lineBreakMode) {
-    result["lineBreakModeIOS"] = textAttributes.lineBreakMode.has_value()
-        ? toString(textAttributes.lineBreakMode.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.textDecorationColor !=
-      oldProps->textAttributes.textDecorationColor) {
-    result["textDecorationColor"] = *textAttributes.textDecorationColor;
-  }
-
-  if (textAttributes.textDecorationLineType !=
-      oldProps->textAttributes.textDecorationLineType) {
-    result["textDecorationLine"] =
-        textAttributes.textDecorationLineType.has_value()
-        ? toString(textAttributes.textDecorationLineType.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.textDecorationStyle !=
-      oldProps->textAttributes.textDecorationStyle) {
-    result["textDecorationStyle"] =
-        textAttributes.textDecorationStyle.has_value()
-        ? toString(textAttributes.textDecorationStyle.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.textShadowOffset !=
-      oldProps->textAttributes.textShadowOffset) {
-    result["textShadowOffset"] = textAttributes.textShadowOffset.has_value()
-        ? toDynamic(textAttributes.textShadowOffset.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (!floatEquality(
-          textAttributes.textShadowRadius,
-          oldProps->textAttributes.textShadowRadius)) {
-    result["textShadowRadius"] = textAttributes.textShadowRadius;
-  }
-
-  if (textAttributes.textShadowColor !=
-      oldProps->textAttributes.textShadowColor) {
-    result["textShadowColor"] = *textAttributes.textShadowColor;
-  }
-
-  if (textAttributes.isHighlighted != oldProps->textAttributes.isHighlighted) {
-    result["isHighlighted"] = textAttributes.isHighlighted.has_value()
-        ? textAttributes.isHighlighted.value()
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.isPressable != oldProps->textAttributes.isPressable) {
-    result["isPressable"] = textAttributes.isPressable.has_value()
-        ? textAttributes.isPressable.value()
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.accessibilityRole !=
-      oldProps->textAttributes.accessibilityRole) {
-    result["accessibilityRole"] = textAttributes.accessibilityRole.has_value()
-        ? toString(textAttributes.accessibilityRole.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (textAttributes.role != oldProps->textAttributes.role) {
-    result["role"] = textAttributes.role.has_value()
-        ? toString(textAttributes.role.value())
-        : folly::dynamic(nullptr);
-  }
-
-  if (!floatEquality(
-          textAttributes.opacity, oldProps->textAttributes.opacity)) {
-    result["opacity"] = textAttributes.opacity;
-  }
-
-  if (textAttributes.backgroundColor !=
-      oldProps->textAttributes.backgroundColor) {
-    result["backgroundColor"] = *textAttributes.backgroundColor;
-  }
+  DynamicPropsSink sink{result};
+  diffTextAttributes(sink, *oldProps);
 }
+
+template void BaseTextProps::diffTextAttributes(
+    DynamicPropsSink& sink,
+    const BaseTextProps& oldProps) const;
+template void BaseTextProps::diffTextAttributes(
+    BinaryPropsWriter& sink,
+    const BaseTextProps& oldProps) const;
 
 #endif
 } // namespace facebook::react

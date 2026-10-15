@@ -49,6 +49,11 @@ class HostPlatformParagraphProps : public BaseParagraphProps {
 #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;
   folly::dynamic getDiffProps(const Props *prevProps) const override;
+  bool getBinaryDiffProps(BinaryPropsWriter &writer, const Props *prevProps) const override;
+
+ private:
+  template <typename Sink>
+  void diffProps(Sink &sink, const HostPlatformParagraphProps &oldProps) const;
 #endif
 };
 

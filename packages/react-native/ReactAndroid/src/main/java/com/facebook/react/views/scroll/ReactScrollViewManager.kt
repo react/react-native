@@ -5,22 +5,40 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(UnstableReactNativeAPI::class)
+
 package com.facebook.react.views.scroll
 
 import android.graphics.Color
 import android.view.View
 import androidx.core.view.ViewCompat
 import com.facebook.react.bridge.Dynamic
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.RetryableMountingLayerException
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderRadius
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderStyle
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderWidth
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryPropIds.ScrollView
+import com.facebook.react.uimanager.BinaryPropIds.View as Id
+import com.facebook.react.uimanager.BinaryProps
+import com.facebook.react.uimanager.BinaryProps.forEachField
+import com.facebook.react.uimanager.BinaryProps.putValue
+import com.facebook.react.uimanager.BinaryProps.readArray
+import com.facebook.react.uimanager.BinaryProps.readBoolean
+import com.facebook.react.uimanager.BinaryProps.readBoxedInt
+import com.facebook.react.uimanager.BinaryProps.readDynamic
+import com.facebook.react.uimanager.BinaryProps.readEnum
+import com.facebook.react.uimanager.BinaryProps.readFloat
+import com.facebook.react.uimanager.BinaryProps.readInt
+import com.facebook.react.uimanager.BinaryProps.readString
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.PixelUtil.dpToPx
@@ -34,6 +52,12 @@ import com.facebook.react.uimanager.ViewGroupManager
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
+import com.facebook.react.uimanager.applyBinaryProps
+import com.facebook.react.uimanager.readEdgeInsets
+import com.facebook.react.uimanager.readEnumOrValue
+import com.facebook.react.uimanager.readPoint
+import com.facebook.react.uimanager.readStruct
+import com.facebook.react.uimanager.setBaseViewPropFromBinary
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle.Companion.fromString
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -76,6 +100,90 @@ constructor(private val fpsListener: FpsListener? = null) :
   }
 
   override fun getName(): String = REACT_CLASS
+
+  /** Subclasses may override [updateProperties], so only this class itself reads binary props. */
+  @UnstableReactNativeAPI
+  override fun experimental_supportsBinaryProps(): Boolean =
+      javaClass == ReactScrollViewManager::class.java
+
+  /**
+   * Applies the binary props records in [start, end) of [buffer] (see [BinaryProps]) through the
+   * same `@ReactProp` setters and values as [updateProperties].
+   */
+  @UnstableReactNativeAPI
+  override fun experimental_updatePropertiesFromBinary(
+      view: ReactScrollView,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    applyBinaryProps(view, buffer, start, end, BinaryPropIds.ScrollView.NAMES, 512) { id, i ->
+      setScrollViewPropFromBinary(view, id, buffer, i)
+    }
+    onAfterUpdateTransaction(view)
+  }
+
+  private fun setScrollViewPropFromBinary(
+      view: ReactScrollView,
+      id: Int,
+      buffer: IntArray,
+      i: Int,
+  ) {
+    when (id) {
+      Id.REMOVE_CLIPPED_SUBVIEWS -> setRemoveClippedSubviews(view, readBoolean(buffer, i))
+      Id.BORDER_RADIUS,
+      Id.BORDER_TOP_LEFT_RADIUS,
+      Id.BORDER_TOP_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_LEFT_RADIUS ->
+          setBorderRadius(view, id - Id.BORDER_RADIUS, readDynamic(buffer, i))
+      Id.BORDER_STYLE -> setBorderStyle(view, readEnum(buffer, i, Id.BORDER_STYLE_VALUES))
+      Id.BORDER_WIDTH -> setBorderWidth(view, 0, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_LEFT_WIDTH -> setBorderWidth(view, 1, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_RIGHT_WIDTH -> setBorderWidth(view, 2, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_TOP_WIDTH -> setBorderWidth(view, 3, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_BOTTOM_WIDTH -> setBorderWidth(view, 4, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_COLOR -> setBorderColor(view, 0, readBoxedInt(buffer, i))
+      Id.BORDER_LEFT_COLOR -> setBorderColor(view, 1, readBoxedInt(buffer, i))
+      Id.BORDER_RIGHT_COLOR -> setBorderColor(view, 2, readBoxedInt(buffer, i))
+      Id.BORDER_TOP_COLOR -> setBorderColor(view, 3, readBoxedInt(buffer, i))
+      Id.BORDER_BOTTOM_COLOR -> setBorderColor(view, 4, readBoxedInt(buffer, i))
+      Id.OVERFLOW -> setOverflow(view, readEnum(buffer, i, Id.OVERFLOW_VALUES))
+      Id.POINTER_EVENTS -> setPointerEvents(view, readEnum(buffer, i, Id.POINTER_EVENTS_VALUES))
+      ScrollView.SCROLL_ENABLED -> setScrollEnabled(view, readBoolean(buffer, i, true))
+      ScrollView.SHOWS_VERTICAL_SCROLL_INDICATOR ->
+          setShowsVerticalScrollIndicator(view, readBoolean(buffer, i, true))
+      ScrollView.DECELERATION_RATE -> setDecelerationRate(view, readFloat(buffer, i))
+      ScrollView.DISABLE_INTERVAL_MOMENTUM ->
+          setDisableIntervalMomentum(view, readBoolean(buffer, i))
+      ScrollView.SCROLLS_CHILD_TO_FOCUS ->
+          setScrollsChildToFocus(view, readBoolean(buffer, i, true))
+      ScrollView.SNAP_TO_INTERVAL -> setSnapToInterval(view, readFloat(buffer, i))
+      ScrollView.SNAP_TO_OFFSETS -> setSnapToOffsets(view, readArray(buffer, i))
+      ScrollView.SNAP_TO_ALIGNMENT ->
+          setSnapToAlignment(view, readEnum(buffer, i, ScrollView.SNAP_TO_ALIGNMENT_VALUES))
+      ScrollView.SNAP_TO_START -> setSnapToStart(view, readBoolean(buffer, i))
+      ScrollView.SNAP_TO_END -> setSnapToEnd(view, readBoolean(buffer, i))
+      ScrollView.SEND_MOMENTUM_EVENTS -> setSendMomentumEvents(view, readBoolean(buffer, i))
+      ScrollView.PAGING_ENABLED -> setPagingEnabled(view, readBoolean(buffer, i))
+      ScrollView.END_FILL_COLOR -> setBottomFillColor(view, readInt(buffer, i, Color.TRANSPARENT))
+      ScrollView.OVER_SCROLL_MODE -> setOverScrollMode(view, readString(buffer, i))
+      ScrollView.NESTED_SCROLL_ENABLED -> setNestedScrollEnabled(view, readBoolean(buffer, i))
+      ScrollView.PERSISTENT_SCROLLBAR -> setPersistentScrollbar(view, readBoolean(buffer, i))
+      ScrollView.FADING_EDGE_LENGTH -> setFadingEdgeLength(view, readDynamic(buffer, i))
+      ScrollView.CONTENT_OFFSET -> setContentOffset(view, readStruct(buffer, i, ::readPoint))
+      ScrollView.MAINTAIN_VISIBLE_CONTENT_POSITION ->
+          setMaintainVisibleContentPosition(
+              view,
+              readStruct(buffer, i, ::readMaintainVisibleContentPosition),
+          )
+      ScrollView.SCROLL_EVENT_THROTTLE -> setScrollEventThrottle(view, readInt(buffer, i, 0))
+      ScrollView.HORIZONTAL -> setHorizontal(view, readBoolean(buffer, i))
+      ScrollView.IS_INVERTED_VIRTUALIZED_LIST ->
+          setIsInvertedVirtualizedList(view, readBoolean(buffer, i))
+      else -> setBaseViewPropFromBinary(view, id, buffer, i)
+    }
+  }
 
   public override fun createViewInstance(context: ThemedReactContext): ReactScrollView =
       ReactScrollView(context, fpsListener)
@@ -466,4 +574,26 @@ constructor(private val fpsListener: FpsListener? = null) :
                 mapOf("registrationName" to "onMomentumScrollEnd"),
         )
   }
+}
+
+/** The value of the ScrollView record at [i] as the map path holds it. */
+internal fun readScrollViewProp(buffer: IntArray, i: Int): Any? =
+    when (val id = BinaryProps.propId(buffer, i)) {
+      ScrollView.CONTENT_OFFSET -> readStruct(buffer, i, ::readPoint)
+      ScrollView.CONTENT_INSET,
+      ScrollView.SCROLL_INDICATOR_INSETS -> readStruct(buffer, i, ::readEdgeInsets)
+      ScrollView.MAINTAIN_VISIBLE_CONTENT_POSITION ->
+          readStruct(buffer, i, ::readMaintainVisibleContentPosition)
+      else -> readEnumOrValue(buffer, i, ScrollView.enumValues(id))
+    }
+
+internal fun readMaintainVisibleContentPosition(buffer: IntArray, struct: Int): ReadableMap {
+  val map = JavaOnlyMap()
+  forEachField(buffer, struct) { field, i ->
+    when (field) {
+      0 -> putValue(map, "minIndexForVisible", buffer, i)
+      1 -> putValue(map, "autoscrollToTopThreshold", buffer, i)
+    }
+  }
+  return map
 }

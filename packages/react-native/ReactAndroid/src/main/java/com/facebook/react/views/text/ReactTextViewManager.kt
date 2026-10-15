@@ -27,6 +27,16 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.BaseViewManager
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryPropIds.Paragraph
+import com.facebook.react.uimanager.BinaryPropIds.View as Id
+import com.facebook.react.uimanager.BinaryProps
+import com.facebook.react.uimanager.BinaryProps.readBoolean
+import com.facebook.react.uimanager.BinaryProps.readBoxedInt
+import com.facebook.react.uimanager.BinaryProps.readEnum
+import com.facebook.react.uimanager.BinaryProps.readFloat
+import com.facebook.react.uimanager.BinaryProps.readInt
+import com.facebook.react.uimanager.BinaryProps.readLengthPercentage
 import com.facebook.react.uimanager.IViewManagerWithChildren
 import com.facebook.react.uimanager.LayoutShadowNode
 import com.facebook.react.uimanager.LengthPercentage
@@ -40,6 +50,11 @@ import com.facebook.react.uimanager.ViewDefaults
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
+import com.facebook.react.uimanager.applyBinaryProps
+import com.facebook.react.uimanager.readEnumOrValue
+import com.facebook.react.uimanager.readSize
+import com.facebook.react.uimanager.readStruct
+import com.facebook.react.uimanager.setBaseViewPropFromBinary
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle.Companion.fromString
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -81,6 +96,96 @@ public constructor(
   }
 
   override fun getName(): String = REACT_CLASS
+
+  /** Subclasses may override [updateProperties], so only this class itself reads binary props. */
+  @UnstableReactNativeAPI
+  override fun experimental_supportsBinaryProps(): Boolean =
+      javaClass == ReactTextViewManager::class.java
+
+  /**
+   * Applies the binary props records in [start, end) of [buffer] (see [BinaryProps]) through the
+   * same `@ReactProp` setters and values as [updateProperties]. Setters run in record order, not in
+   * map order.
+   */
+  @UnstableReactNativeAPI
+  override fun experimental_updatePropertiesFromBinary(
+      view: ReactTextView,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    applyBinaryProps(view, buffer, start, end, BinaryPropIds.Paragraph.NAMES, 512) { id, i ->
+      setTextPropFromBinary(view, id, buffer, i)
+    }
+    onAfterUpdateTransaction(view)
+  }
+
+  private fun setTextPropFromBinary(view: ReactTextView, id: Int, buffer: IntArray, i: Int) {
+    when (id) {
+      Id.OVERFLOW -> setOverflow(view, readEnum(buffer, i, Id.OVERFLOW_VALUES))
+      Id.ACCESSIBLE -> setAccessible(view, readBoolean(buffer, i))
+      Paragraph.NUMBER_OF_LINES ->
+          setNumberOfLines(view, readInt(buffer, i, ViewDefaults.NUMBER_OF_LINES))
+      Paragraph.ELLIPSIZE_MODE ->
+          setEllipsizeMode(view, readEnum(buffer, i, Paragraph.ELLIPSIZE_MODE_VALUES))
+      Paragraph.ADJUSTS_FONT_SIZE_TO_FIT -> setAdjustFontSizeToFit(view, readBoolean(buffer, i))
+      Paragraph.FONT_SIZE -> setFontSize(view, readFloat(buffer, i))
+      Paragraph.LETTER_SPACING -> setLetterSpacing(view, readFloat(buffer, i))
+      Paragraph.TEXT_ALIGN_VERTICAL ->
+          setTextAlignVertical(view, readEnum(buffer, i, Paragraph.TEXT_ALIGN_VERTICAL_VALUES))
+      Paragraph.SELECTABLE -> setSelectable(view, readBoolean(buffer, i))
+      Paragraph.SELECTION_COLOR -> setSelectionColor(view, readBoxedInt(buffer, i))
+      Paragraph.ANDROID_HYPHENATION_FREQUENCY ->
+          setAndroidHyphenationFrequency(
+              view,
+              readEnum(buffer, i, Paragraph.HYPHENATION_FREQUENCY_VALUES),
+          )
+      Paragraph.LINE_BREAK -> setLineBreak(view, readEnum(buffer, i, Paragraph.LINE_BREAK_VALUES))
+      Paragraph.WORD_BREAK -> setWordBreak(view, readEnum(buffer, i, Paragraph.WORD_BREAK_VALUES))
+      Id.BORDER_RADIUS,
+      Id.BORDER_TOP_LEFT_RADIUS,
+      Id.BORDER_TOP_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_LEFT_RADIUS ->
+          BackgroundStyleApplicator.setBorderRadius(
+              view,
+              BorderRadiusProp.entries[id - Id.BORDER_RADIUS],
+              readLengthPercentage(buffer, i),
+          )
+      Id.BORDER_STYLE -> setBorderStyle(view, readEnum(buffer, i, Id.BORDER_STYLE_VALUES))
+      Id.BORDER_WIDTH -> setBorderWidth(view, 0, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_LEFT_WIDTH -> setBorderWidth(view, 1, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_RIGHT_WIDTH -> setBorderWidth(view, 2, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_TOP_WIDTH -> setBorderWidth(view, 3, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_BOTTOM_WIDTH -> setBorderWidth(view, 4, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_START_WIDTH -> setBorderWidth(view, 5, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_END_WIDTH -> setBorderWidth(view, 6, readFloat(buffer, i, Float.NaN))
+      Id.BORDER_COLOR -> setBorderColor(view, 0, readBoxedInt(buffer, i))
+      Id.BORDER_LEFT_COLOR -> setBorderColor(view, 1, readBoxedInt(buffer, i))
+      Id.BORDER_RIGHT_COLOR -> setBorderColor(view, 2, readBoxedInt(buffer, i))
+      Id.BORDER_TOP_COLOR -> setBorderColor(view, 3, readBoxedInt(buffer, i))
+      Id.BORDER_BOTTOM_COLOR -> setBorderColor(view, 4, readBoxedInt(buffer, i))
+      Paragraph.INCLUDE_FONT_PADDING -> setIncludeFontPadding(view, readBoolean(buffer, i, true))
+      Paragraph.DISABLED -> setDisabled(view, readBoolean(buffer, i))
+      Paragraph.DATA_DETECTOR_TYPE ->
+          setDataDetectorType(view, readEnum(buffer, i, Paragraph.DATA_DETECTOR_TYPE_VALUES))
+      Paragraph.TEXT_ALIGN ->
+          setJustificationMode(view, readEnum(buffer, i, Paragraph.TEXT_ALIGN_VALUES))
+      else -> setBaseViewPropFromBinary(view, id, buffer, i)
+    }
+  }
+
+  /**
+   * The justification [updateState] reads from a map update's textAlign, which a binary update does
+   * not have, see [TextAttributeProps.getJustificationMode].
+   */
+  private fun setJustificationMode(view: ReactTextView, textAlign: String?) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      view.justificationMode =
+          if (textAlign == "justify") Layout.JUSTIFICATION_MODE_INTER_WORD
+          else Layout.JUSTIFICATION_MODE_NONE
+    }
+  }
 
   override fun updateViewAccessibility(view: ReactTextView) {
     ReactTextViewAccessibilityDelegate.setDelegate(
@@ -450,3 +555,11 @@ public constructor(
     public const val REACT_CLASS: String = "RCTText"
   }
 }
+
+/** The value of the Paragraph record at [i] as the map path holds it. */
+@OptIn(UnstableReactNativeAPI::class)
+internal fun readParagraphProp(buffer: IntArray, i: Int): Any? =
+    when (val id = BinaryProps.propId(buffer, i)) {
+      Paragraph.TEXT_SHADOW_OFFSET -> readStruct(buffer, i, ::readSize)
+      else -> readEnumOrValue(buffer, i, Paragraph.enumValues(id))
+    }

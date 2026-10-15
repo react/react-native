@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(UnstableReactNativeAPI::class)
+
 package com.facebook.react.views.image
 
 import android.graphics.Color
@@ -13,12 +15,31 @@ import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.controller.AbstractDraweeControllerBuilder
 import com.facebook.react.bridge.Dynamic
+import com.facebook.react.bridge.DynamicFromObject
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryPropIds.Image
+import com.facebook.react.uimanager.BinaryPropIds.View as Id
+import com.facebook.react.uimanager.BinaryProps
+import com.facebook.react.uimanager.BinaryProps.forEachField
+import com.facebook.react.uimanager.BinaryProps.putValue
+import com.facebook.react.uimanager.BinaryProps.readArray
+import com.facebook.react.uimanager.BinaryProps.readBoolean
+import com.facebook.react.uimanager.BinaryProps.readBoxedInt
+import com.facebook.react.uimanager.BinaryProps.readDynamic
+import com.facebook.react.uimanager.BinaryProps.readEnum
+import com.facebook.react.uimanager.BinaryProps.readFloat
+import com.facebook.react.uimanager.BinaryProps.readInt
+import com.facebook.react.uimanager.BinaryProps.readMap
+import com.facebook.react.uimanager.BinaryProps.readString
+import com.facebook.react.uimanager.BinaryProps.readStructArray
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.SimpleViewManager
@@ -26,6 +47,11 @@ import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
+import com.facebook.react.uimanager.applyBinaryProps
+import com.facebook.react.uimanager.readEdgeInsets
+import com.facebook.react.uimanager.readEnumOrValue
+import com.facebook.react.uimanager.readStruct
+import com.facebook.react.uimanager.setBaseViewPropFromBinary
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.views.image.ImageLoadEvent.Companion.eventNameForType
@@ -99,6 +125,59 @@ public constructor(
   }
 
   public override fun getName(): String = REACT_CLASS
+
+  /** Subclasses may override [updateProperties], so only this class itself reads binary props. */
+  @UnstableReactNativeAPI
+  override fun experimental_supportsBinaryProps(): Boolean =
+      javaClass == ReactImageManager::class.java
+
+  /**
+   * Applies the binary props records in [start, end) of [buffer] (see [BinaryProps]) through the
+   * same `@ReactProp` setters and values as [updateProperties].
+   */
+  @UnstableReactNativeAPI
+  override fun experimental_updatePropertiesFromBinary(
+      view: ReactImageView,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    applyBinaryProps(view, buffer, start, end, BinaryPropIds.Image.NAMES, 512) { id, i ->
+      setImagePropFromBinary(view, id, buffer, i)
+    }
+    onAfterUpdateTransaction(view)
+  }
+
+  private fun setImagePropFromBinary(view: ReactImageView, id: Int, buffer: IntArray, i: Int) {
+    when (id) {
+      Id.ACCESSIBLE -> setAccessible(view, readBoolean(buffer, i))
+      Id.BORDER_COLOR -> setBorderColor(view, readBoxedInt(buffer, i))
+      Id.BORDER_WIDTH -> setBorderWidth(view, readFloat(buffer, i))
+      Id.BORDER_RADIUS,
+      Id.BORDER_TOP_LEFT_RADIUS,
+      Id.BORDER_TOP_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_RIGHT_RADIUS,
+      Id.BORDER_BOTTOM_LEFT_RADIUS ->
+          setBorderRadius(view, id - Id.BORDER_RADIUS, readDynamic(buffer, i))
+      Image.SOURCE -> setSource(view, readStructArray(buffer, i, ::readImageSource))
+      Image.HEADERS -> setHeaders(view, readMap(buffer, i))
+      Image.DEFAULT_SOURCE -> setDefaultSource(view, DynamicFromObject(readImageProp(buffer, i)))
+      Image.LOADING_INDICATOR_SRC ->
+          setLoadingIndicatorSource(view, DynamicFromObject(readImageProp(buffer, i)))
+      Image.RESIZE_MODE -> setResizeMode(view, readEnum(buffer, i, Image.RESIZE_MODE_VALUES))
+      Image.BLUR_RADIUS -> setBlurRadius(view, readFloat(buffer, i))
+      Image.TINT_COLOR -> setTintColor(view, readBoxedInt(buffer, i))
+      Image.INTERNAL_ANALYTIC_TAG -> setInternal_AnalyticsTag(view, readString(buffer, i))
+      Image.RESIZE_METHOD -> setResizeMethod(view, readString(buffer, i))
+      Image.RESIZE_MULTIPLIER -> setResizeMultiplier(view, readFloat(buffer, i))
+      Image.SHOULD_NOTIFY_LOAD_EVENTS -> setLoadHandlersRegistered(view, readBoolean(buffer, i))
+      Image.OVERLAY_COLOR -> setOverlayColor(view, readBoxedInt(buffer, i))
+      Image.FADE_DURATION -> setFadeDuration(view, readInt(buffer, i, -1))
+      Image.PROGRESSIVE_RENDERING_ENABLED ->
+          setProgressiveRenderingEnabled(view, readBoolean(buffer, i))
+      else -> setBaseViewPropFromBinary(view, id, buffer, i)
+    }
+  }
 
   @ReactProp(name = "accessible")
   public fun setAccessible(view: ReactImageView, accessible: Boolean) {
@@ -298,4 +377,39 @@ public constructor(
     private const val ON_ERROR: String = "onError"
     private const val ON_LOAD_END: String = "onLoadEnd"
   }
+}
+
+/** The value of the Image record at [i] as the map path holds it. */
+internal fun readImageProp(buffer: IntArray, i: Int): Any? =
+    when (val id = BinaryProps.propId(buffer, i)) {
+      Image.SOURCE -> readStructArray(buffer, i, ::readImageSource)
+      Image.DEFAULT_SOURCE,
+      Image.LOADING_INDICATOR_SRC ->
+          if (BinaryProps.tag(buffer, i) == BinaryProps.STRUCT) readImageSource(buffer, i)
+          else BinaryProps.readValueCopy(buffer, i)
+      Image.CAP_INSETS -> readStruct(buffer, i, ::readEdgeInsets)
+      else -> readEnumOrValue(buffer, i, Image.enumValues(id))
+    }
+
+private val IMAGE_SOURCE_TYPE_VALUES = arrayOf("invalid", "remote", "local")
+private val IMAGE_SOURCE_CACHE_VALUES =
+    arrayOf("default", "reload", "force-cache", "only-if-cached")
+
+private fun readImageSource(buffer: IntArray, struct: Int): ReadableMap {
+  val map = JavaOnlyMap()
+  forEachField(buffer, struct) { field, i ->
+    when (field) {
+      0 -> map.putString("type", IMAGE_SOURCE_TYPE_VALUES[buffer[i + 1]])
+      1 -> putValue(map, "uri", buffer, i)
+      2 -> putValue(map, "bundle", buffer, i)
+      3 -> putValue(map, "scale", buffer, i)
+      4 -> putValue(map, "width", buffer, i)
+      5 -> putValue(map, "height", buffer, i)
+      6 -> putValue(map, "body", buffer, i)
+      7 -> putValue(map, "method", buffer, i)
+      8 -> map.putString("cache", IMAGE_SOURCE_CACHE_VALUES[buffer[i + 1]])
+      9 -> putValue(map, "headers", buffer, i)
+    }
+  }
+  return map
 }

@@ -7,7 +7,11 @@
 
 #include "HostPlatformScrollViewProps.h"
 
+#include <typeinfo>
+
 #include <react/renderer/components/scrollview/conversions.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
 
@@ -111,30 +115,18 @@ SharedDebugStringConvertibleList HostPlatformScrollViewProps::getDebugProps()
 }
 #endif
 
-static folly::dynamic convertScrollViewMaintainVisibleContentPosition(
+template <typename Sink>
+static void writeFields(
+    Sink& sink,
     const ScrollViewMaintainVisibleContentPosition& value) {
-  folly::dynamic result = folly::dynamic::object();
-  result["minIndexForVisible"] = value.minIndexForVisible;
+  sink.set(
+      MaintainVisibleContentPositionField::MinIndexForVisible,
+      value.minIndexForVisible);
   if (value.autoscrollToTopThreshold.has_value()) {
-    result["autoscrollToTopThreshold"] = value.autoscrollToTopThreshold.value();
+    sink.set(
+        MaintainVisibleContentPositionField::AutoscrollToTopThreshold,
+        *value.autoscrollToTopThreshold);
   }
-  return result;
-}
-
-static folly::dynamic convertEdgeInsets(const EdgeInsets& edgeInsets) {
-  folly::dynamic edgeInsetsResult = folly::dynamic::object();
-  edgeInsetsResult["left"] = edgeInsets.left;
-  edgeInsetsResult["top"] = edgeInsets.top;
-  edgeInsetsResult["right"] = edgeInsets.right;
-  edgeInsetsResult["bottom"] = edgeInsets.bottom;
-  return edgeInsetsResult;
-}
-
-static folly::dynamic convertPoint(const Point& point) {
-  folly::dynamic pointResult = folly::dynamic::object();
-  pointResult["y"] = point.y;
-  pointResult["x"] = point.x;
-  return pointResult;
 }
 
 ComponentName HostPlatformScrollViewProps::getDiffPropsImplementationTarget()
@@ -142,252 +134,243 @@ ComponentName HostPlatformScrollViewProps::getDiffPropsImplementationTarget()
   return "ScrollView";
 }
 
+static const HostPlatformScrollViewProps* scrollViewPropsOrDefaults(
+    const Props* props) {
+  static const auto defaultProps = HostPlatformScrollViewProps();
+  return props == nullptr
+      ? &defaultProps
+      : static_cast<const HostPlatformScrollViewProps*>(props);
+}
+
 folly::dynamic HostPlatformScrollViewProps::getDiffProps(
     const Props* prevProps) const {
-  static const auto defaultProps = HostPlatformScrollViewProps();
-  const HostPlatformScrollViewProps* oldProps = prevProps == nullptr
-      ? &defaultProps
-      : static_cast<const HostPlatformScrollViewProps*>(prevProps);
-
+  const auto* oldProps = scrollViewPropsOrDefaults(prevProps);
   folly::dynamic result = ViewProps::getDiffProps(oldProps);
+  DynamicPropsSink sink{result};
+  diffProps(sink, *oldProps);
+  return result;
+}
 
-  if (alwaysBounceHorizontal != oldProps->alwaysBounceHorizontal) {
-    result["alwaysBounceHorizontal"] = alwaysBounceHorizontal;
+bool HostPlatformScrollViewProps::getBinaryDiffProps(
+    BinaryPropsWriter& writer,
+    const Props* prevProps) const {
+  const auto* oldProps = scrollViewPropsOrDefaults(prevProps);
+  ViewProps::writeViewBinaryDiffProps(writer, oldProps);
+  diffProps(writer, *oldProps);
+  // A subclass that does not write its own records sends its props as a map.
+  return typeid(*this) == typeid(HostPlatformScrollViewProps);
+}
+
+template <typename Sink>
+void HostPlatformScrollViewProps::diffProps(
+    Sink& sink,
+    const HostPlatformScrollViewProps& oldProps) const {
+  if (alwaysBounceHorizontal != oldProps.alwaysBounceHorizontal) {
+    sink.set(ScrollViewPropId::AlwaysBounceHorizontal, alwaysBounceHorizontal);
   }
 
-  if (alwaysBounceVertical != oldProps->alwaysBounceVertical) {
-    result["alwaysBounceVertical"] = alwaysBounceVertical;
+  if (alwaysBounceVertical != oldProps.alwaysBounceVertical) {
+    sink.set(ScrollViewPropId::AlwaysBounceVertical, alwaysBounceVertical);
   }
 
-  if (bounces != oldProps->bounces) {
-    result["bounces"] = bounces;
+  if (bounces != oldProps.bounces) {
+    sink.set(ScrollViewPropId::Bounces, bounces);
   }
 
-  if (bouncesZoom != oldProps->bouncesZoom) {
-    result["bouncesZoom"] = bouncesZoom;
+  if (bouncesZoom != oldProps.bouncesZoom) {
+    sink.set(ScrollViewPropId::BouncesZoom, bouncesZoom);
   }
 
-  if (canCancelContentTouches != oldProps->canCancelContentTouches) {
-    result["canCancelContentTouches"] = canCancelContentTouches;
+  if (canCancelContentTouches != oldProps.canCancelContentTouches) {
+    sink.set(
+        ScrollViewPropId::CanCancelContentTouches, canCancelContentTouches);
   }
 
-  if (centerContent != oldProps->centerContent) {
-    result["centerContent"] = centerContent;
+  if (centerContent != oldProps.centerContent) {
+    sink.set(ScrollViewPropId::CenterContent, centerContent);
   }
 
   if (automaticallyAdjustContentInsets !=
-      oldProps->automaticallyAdjustContentInsets) {
-    result["automaticallyAdjustContentInsets"] =
-        automaticallyAdjustContentInsets;
+      oldProps.automaticallyAdjustContentInsets) {
+    sink.set(
+        ScrollViewPropId::AutomaticallyAdjustContentInsets,
+        automaticallyAdjustContentInsets);
   }
 
   if (automaticallyAdjustsScrollIndicatorInsets !=
-      oldProps->automaticallyAdjustsScrollIndicatorInsets) {
-    result["automaticallyAdjustsScrollIndicatorInsets"] =
-        automaticallyAdjustsScrollIndicatorInsets;
+      oldProps.automaticallyAdjustsScrollIndicatorInsets) {
+    sink.set(
+        ScrollViewPropId::AutomaticallyAdjustsScrollIndicatorInsets,
+        automaticallyAdjustsScrollIndicatorInsets);
   }
 
   if (automaticallyAdjustKeyboardInsets !=
-      oldProps->automaticallyAdjustKeyboardInsets) {
-    result["automaticallyAdjustKeyboardInsets"] =
-        automaticallyAdjustKeyboardInsets;
+      oldProps.automaticallyAdjustKeyboardInsets) {
+    sink.set(
+        ScrollViewPropId::AutomaticallyAdjustKeyboardInsets,
+        automaticallyAdjustKeyboardInsets);
   }
 
-  if (decelerationRate != oldProps->decelerationRate) {
-    result["decelerationRate"] = decelerationRate;
+  if (decelerationRate != oldProps.decelerationRate) {
+    sink.set(ScrollViewPropId::DecelerationRate, decelerationRate);
   }
 
   if (endDraggingSensitivityMultiplier !=
-      oldProps->endDraggingSensitivityMultiplier) {
-    result["endDraggingSensitivityMultiplier"] =
-        endDraggingSensitivityMultiplier;
+      oldProps.endDraggingSensitivityMultiplier) {
+    sink.set(
+        ScrollViewPropId::EndDraggingSensitivityMultiplier,
+        endDraggingSensitivityMultiplier);
   }
 
-  if (directionalLockEnabled != oldProps->directionalLockEnabled) {
-    result["directionalLockEnabled"] = directionalLockEnabled;
+  if (directionalLockEnabled != oldProps.directionalLockEnabled) {
+    sink.set(ScrollViewPropId::DirectionalLockEnabled, directionalLockEnabled);
   }
 
-  if (indicatorStyle != oldProps->indicatorStyle) {
-    switch (indicatorStyle) {
-      case ScrollViewIndicatorStyle::Default:
-        result["indicatorStyle"] = "default";
-        break;
-      case ScrollViewIndicatorStyle::Black:
-        result["indicatorStyle"] = "black";
-        break;
-      case ScrollViewIndicatorStyle::White:
-        result["indicatorStyle"] = "white";
-        break;
-    }
+  if (indicatorStyle != oldProps.indicatorStyle) {
+    sink.setEnum(ScrollViewPropId::IndicatorStyle, indicatorStyle);
   }
 
-  if (keyboardDismissMode != oldProps->keyboardDismissMode) {
-    switch (keyboardDismissMode) {
-      case ScrollViewKeyboardDismissMode::None:
-        result["keyboardDismissMode"] = "none";
-        break;
-      case ScrollViewKeyboardDismissMode::OnDrag:
-        result["keyboardDismissMode"] = "on-drag";
-        break;
-      case ScrollViewKeyboardDismissMode::Interactive:
-        result["keyboardDismissMode"] = "interactive";
-        break;
-    }
+  if (keyboardDismissMode != oldProps.keyboardDismissMode) {
+    sink.setEnum(ScrollViewPropId::KeyboardDismissMode, keyboardDismissMode);
   }
 
   if (maintainVisibleContentPosition !=
-      oldProps->maintainVisibleContentPosition) {
-    if (maintainVisibleContentPosition.has_value()) {
-      result["maintainVisibleContentPosition"] =
-          convertScrollViewMaintainVisibleContentPosition(
-              maintainVisibleContentPosition.value());
-    } else {
-      result["maintainVisibleContentPosition"] = folly::dynamic(nullptr);
-    }
+      oldProps.maintainVisibleContentPosition) {
+    sink.set(
+        ScrollViewPropId::MaintainVisibleContentPosition,
+        maintainVisibleContentPosition);
   }
 
-  if (maximumZoomScale != oldProps->maximumZoomScale) {
-    result["maximumZoomScale"] = maximumZoomScale;
+  if (maximumZoomScale != oldProps.maximumZoomScale) {
+    sink.set(ScrollViewPropId::MaximumZoomScale, maximumZoomScale);
   }
 
-  if (minimumZoomScale != oldProps->minimumZoomScale) {
-    result["minimumZoomScale"] = minimumZoomScale;
+  if (minimumZoomScale != oldProps.minimumZoomScale) {
+    sink.set(ScrollViewPropId::MinimumZoomScale, minimumZoomScale);
   }
 
-  if (scrollEnabled != oldProps->scrollEnabled) {
-    result["scrollEnabled"] = scrollEnabled;
+  if (scrollEnabled != oldProps.scrollEnabled) {
+    sink.set(ScrollViewPropId::ScrollEnabled, scrollEnabled);
   }
 
-  if (pagingEnabled != oldProps->pagingEnabled) {
-    result["pagingEnabled"] = pagingEnabled;
+  if (pagingEnabled != oldProps.pagingEnabled) {
+    sink.set(ScrollViewPropId::PagingEnabled, pagingEnabled);
   }
 
-  if (pinchGestureEnabled != oldProps->pinchGestureEnabled) {
-    result["pinchGestureEnabled"] = pinchGestureEnabled;
+  if (pinchGestureEnabled != oldProps.pinchGestureEnabled) {
+    sink.set(ScrollViewPropId::PinchGestureEnabled, pinchGestureEnabled);
   }
 
-  if (scrollsToTop != oldProps->scrollsToTop) {
-    result["scrollsToTop"] = scrollsToTop;
+  if (scrollsToTop != oldProps.scrollsToTop) {
+    sink.set(ScrollViewPropId::ScrollsToTop, scrollsToTop);
   }
 
   if (showsHorizontalScrollIndicator !=
-      oldProps->showsHorizontalScrollIndicator) {
-    result["showsHorizontalScrollIndicator"] = showsHorizontalScrollIndicator;
+      oldProps.showsHorizontalScrollIndicator) {
+    sink.set(
+        ScrollViewPropId::ShowsHorizontalScrollIndicator,
+        showsHorizontalScrollIndicator);
   }
 
-  if (showsVerticalScrollIndicator != oldProps->showsVerticalScrollIndicator) {
-    result["showsVerticalScrollIndicator"] = showsVerticalScrollIndicator;
+  if (showsVerticalScrollIndicator != oldProps.showsVerticalScrollIndicator) {
+    sink.set(
+        ScrollViewPropId::ShowsVerticalScrollIndicator,
+        showsVerticalScrollIndicator);
   }
 
-  if (persistentScrollbar != oldProps->persistentScrollbar) {
-    result["persistentScrollbar"] = persistentScrollbar;
+  if (persistentScrollbar != oldProps.persistentScrollbar) {
+    sink.set(ScrollViewPropId::PersistentScrollbar, persistentScrollbar);
   }
 
-  if (horizontal != oldProps->horizontal) {
-    result["horizontal"] = horizontal;
+  if (horizontal != oldProps.horizontal) {
+    sink.set(ScrollViewPropId::Horizontal, horizontal);
   }
 
-  if (scrollEventThrottle != oldProps->scrollEventThrottle) {
-    result["scrollEventThrottle"] = scrollEventThrottle;
+  if (scrollEventThrottle != oldProps.scrollEventThrottle) {
+    sink.set(ScrollViewPropId::ScrollEventThrottle, scrollEventThrottle);
   }
 
-  if (zoomScale != oldProps->zoomScale) {
-    result["zoomScale"] = zoomScale;
+  if (zoomScale != oldProps.zoomScale) {
+    sink.set(ScrollViewPropId::ZoomScale, zoomScale);
   }
 
-  if (contentInset != oldProps->contentInset) {
-    result["contentInset"] = convertEdgeInsets(contentInset);
+  if (contentInset != oldProps.contentInset) {
+    sink.set(ScrollViewPropId::ContentInset, contentInset);
   }
 
-  if (contentOffset != oldProps->contentOffset) {
-    result["contentOffset"] = convertPoint(contentOffset);
+  if (contentOffset != oldProps.contentOffset) {
+    sink.set(ScrollViewPropId::ContentOffset, contentOffset);
   }
 
-  if (scrollIndicatorInsets != oldProps->scrollIndicatorInsets) {
-    result["scrollIndicatorInsets"] = convertEdgeInsets(scrollIndicatorInsets);
+  if (scrollIndicatorInsets != oldProps.scrollIndicatorInsets) {
+    sink.set(ScrollViewPropId::ScrollIndicatorInsets, scrollIndicatorInsets);
   }
 
-  if (snapToInterval != oldProps->snapToInterval) {
-    result["snapToInterval"] = snapToInterval;
+  if (snapToInterval != oldProps.snapToInterval) {
+    sink.set(ScrollViewPropId::SnapToInterval, snapToInterval);
   }
 
-  if (snapToAlignment != oldProps->snapToAlignment) {
-    result["snapToAlignment"] = snapToAlignment.has_value()
-        ? toString(*snapToAlignment)
-        : folly::dynamic(nullptr);
+  if (snapToAlignment != oldProps.snapToAlignment) {
+    sink.setEnum(ScrollViewPropId::SnapToAlignment, snapToAlignment);
   }
 
-  if (disableIntervalMomentum != oldProps->disableIntervalMomentum) {
-    result["disableIntervalMomentum"] = disableIntervalMomentum;
+  if (disableIntervalMomentum != oldProps.disableIntervalMomentum) {
+    sink.set(
+        ScrollViewPropId::DisableIntervalMomentum, disableIntervalMomentum);
   }
 
-  if (snapToOffsets != oldProps->snapToOffsets) {
-    auto snapToOffsetsArray = folly::dynamic::array();
-    for (const auto& snapToOffset : snapToOffsets) {
-      snapToOffsetsArray.push_back(snapToOffset);
-    }
-    result["snapToOffsets"] = snapToOffsetsArray;
+  if (snapToOffsets != oldProps.snapToOffsets) {
+    sink.set(ScrollViewPropId::SnapToOffsets, snapToOffsets);
   }
 
-  if (snapToStart != oldProps->snapToStart) {
-    result["snapToStart"] = snapToStart;
+  if (snapToStart != oldProps.snapToStart) {
+    sink.set(ScrollViewPropId::SnapToStart, snapToStart);
   }
 
-  if (snapToEnd != oldProps->snapToEnd) {
-    result["snapToEnd"] = snapToEnd;
+  if (snapToEnd != oldProps.snapToEnd) {
+    sink.set(ScrollViewPropId::SnapToEnd, snapToEnd);
   }
 
   if (contentInsetAdjustmentBehavior !=
-      oldProps->contentInsetAdjustmentBehavior) {
-    switch (contentInsetAdjustmentBehavior) {
-      case ContentInsetAdjustmentBehavior::Never:
-        result["contentInsetAdjustmentBehavior"] = "never";
-        break;
-      case ContentInsetAdjustmentBehavior::Automatic:
-        result["contentInsetAdjustmentBehavior"] = "automatic";
-        break;
-      case ContentInsetAdjustmentBehavior::ScrollableAxes:
-        result["contentInsetAdjustmentBehavior"] = "scrollableAxes";
-        break;
-      case ContentInsetAdjustmentBehavior::Always:
-        result["contentInsetAdjustmentBehavior"] = "always";
-        break;
-    }
+      oldProps.contentInsetAdjustmentBehavior) {
+    sink.setEnum(
+        ScrollViewPropId::ContentInsetAdjustmentBehavior,
+        contentInsetAdjustmentBehavior);
   }
 
-  if (scrollToOverflowEnabled != oldProps->scrollToOverflowEnabled) {
-    result["scrollToOverflowEnabled"] = scrollToOverflowEnabled;
+  if (scrollToOverflowEnabled != oldProps.scrollToOverflowEnabled) {
+    sink.set(
+        ScrollViewPropId::ScrollToOverflowEnabled, scrollToOverflowEnabled);
   }
 
-  if (isInvertedVirtualizedList != oldProps->isInvertedVirtualizedList) {
-    result["isInvertedVirtualizedList"] = isInvertedVirtualizedList;
+  if (isInvertedVirtualizedList != oldProps.isInvertedVirtualizedList) {
+    sink.set(
+        ScrollViewPropId::IsInvertedVirtualizedList, isInvertedVirtualizedList);
   }
 
-  if (sendMomentumEvents != oldProps->sendMomentumEvents) {
-    result["sendMomentumEvents"] = sendMomentumEvents;
+  if (sendMomentumEvents != oldProps.sendMomentumEvents) {
+    sink.set(ScrollViewPropId::SendMomentumEvents, sendMomentumEvents);
   }
 
-  if (nestedScrollEnabled != oldProps->nestedScrollEnabled) {
-    result["nestedScrollEnabled"] = nestedScrollEnabled;
+  if (nestedScrollEnabled != oldProps.nestedScrollEnabled) {
+    sink.set(ScrollViewPropId::NestedScrollEnabled, nestedScrollEnabled);
   }
 
-  if (fadingEdgeLength != oldProps->fadingEdgeLength) {
-    result["fadingEdgeLength"] = fadingEdgeLength;
+  if (fadingEdgeLength != oldProps.fadingEdgeLength) {
+    sink.set(ScrollViewPropId::FadingEdgeLength, fadingEdgeLength);
   }
 
-  if (overScrollMode != oldProps->overScrollMode) {
-    result["overScrollMode"] = overScrollMode;
+  if (overScrollMode != oldProps.overScrollMode) {
+    sink.set(ScrollViewPropId::OverScrollMode, overScrollMode);
   }
 
-  if (endFillColor != oldProps->endFillColor) {
-    result["endFillColor"] = *endFillColor;
+  if (endFillColor != oldProps.endFillColor) {
+    sink.set(ScrollViewPropId::EndFillColor, *endFillColor);
   }
 
-  if (scrollsChildToFocus != oldProps->scrollsChildToFocus) {
-    result["scrollsChildToFocus"] = scrollsChildToFocus;
+  if (scrollsChildToFocus != oldProps.scrollsChildToFocus) {
+    sink.set(ScrollViewPropId::ScrollsChildToFocus, scrollsChildToFocus);
   }
-
-  return result;
 }
 
 } // namespace facebook::react
