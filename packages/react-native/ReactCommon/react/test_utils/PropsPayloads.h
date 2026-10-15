@@ -9,6 +9,11 @@
 
 #include <gtest/gtest.h>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/core/BinaryPropsDebug.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 #include <react/renderer/core/DynamicPropsUtilities.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/RawProps.h>
@@ -79,7 +84,8 @@ inline bool elementsContainFields(const folly::dynamic &actual, const folly::dyn
  * (`getDiffProps`) has the keys, nulls and values of the Props 1.5 payload
  * (accumulated raw props), apart from the commit's intended differences. The
  * elements of the arrays under `keysWithAddedFields` may carry fields that JS
- * does not send.
+ * does not send. The binary records of each commit (`getBinaryDiffProps`) must
+ * decode to exactly the Props 2.0 payload.
  */
 template <typename PropsT>
 void expectPayloadsMatchRawProps(
@@ -101,6 +107,17 @@ void expectPayloadsMatchRawProps(
     auto accumulatedRawProps = mergeDynamicProps(previousRawProps, commit.props, NullValueStrategy::Override);
 
     auto actual = props->getDiffProps(i == 0 ? nullptr : previous.get());
+
+    std::vector<int32_t> records;
+    BinaryPropsWriter writer{records};
+    props->getBinaryDiffProps(writer, i == 0 ? nullptr : previous.get());
+    auto names = binaryPropNames(props->getDiffPropsImplementationTarget());
+    EXPECT_TRUE(
+        binaryPropsMatch(writer.ints(), 0, records.size(), actual, names, static_cast<int32_t>(ViewPropId::Transform)))
+        << "commit " << i << " " << commit.props << "\n  binary:    "
+        << decodeBinaryPropsForDebug(
+               writer.ints(), 0, records.size(), names, static_cast<int32_t>(ViewPropId::Transform))
+        << "\n  Props 2.0: " << actual;
     auto expected = i == 0 ? accumulatedRawProps : diffDynamicProps(previousRawProps, accumulatedRawProps);
     for (const auto &[key, value] : commit.intendedDifferences.items()) {
       expected[key] = value;

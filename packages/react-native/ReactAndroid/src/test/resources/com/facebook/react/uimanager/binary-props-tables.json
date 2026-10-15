@@ -144,15 +144,484 @@
         "polite",
         "assertive"
       ],
+      "accessibilityRole": [
+        "none",
+        "button",
+        "dropdownlist",
+        "togglebutton",
+        "link",
+        "search",
+        "image",
+        "keyboardkey",
+        "text",
+        "adjustable",
+        "imagebutton",
+        "header",
+        "summary",
+        "alert",
+        "checkbox",
+        "combobox",
+        "menu",
+        "menubar",
+        "menuitem",
+        "progressbar",
+        "radio",
+        "radiogroup",
+        "scrollbar",
+        "spinbutton",
+        "switch",
+        "tab",
+        "tabbar",
+        "tablist",
+        "timer",
+        "list",
+        "toolbar",
+        "grid",
+        "pager",
+        "scrollview",
+        "horizontalscrollview",
+        "viewgroup",
+        "webview",
+        "drawerlayout",
+        "slidingdrawer",
+        "iconmenu"
+      ],
       "importantForAccessibility": [
         "auto",
         "yes",
         "no",
         "no-hide-descendants"
       ]
+    },
+    "Paragraph": {
+      "fontWeight": [
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
+      ],
+      "fontStyle": [
+        "normal",
+        "italic",
+        "oblique"
+      ],
+      "dynamicTypeRamp": [
+        "caption2",
+        "caption1",
+        "footnote",
+        "subheadline",
+        "callout",
+        "body",
+        "headline",
+        "title3",
+        "title2",
+        "title1",
+        "largeTitle"
+      ],
+      "textTransform": [
+        "none",
+        "uppercase",
+        "lowercase",
+        "capitalize",
+        "unset"
+      ],
+      "textAlign": [
+        "auto",
+        "left",
+        "center",
+        "right",
+        "justified",
+        "start",
+        "end"
+      ],
+      "baseWritingDirection": [
+        "auto",
+        "ltr",
+        "rtl"
+      ],
+      "lineBreakStrategyIOS": [
+        "none",
+        "push-out",
+        "hangul-word",
+        "standard"
+      ],
+      "lineBreakModeIOS": [
+        "wordWrapping",
+        "char",
+        "clip",
+        "head",
+        "middle",
+        "tail"
+      ],
+      "textDecorationLine": [
+        "none",
+        "underline",
+        "strikethrough",
+        "underline-strikethrough"
+      ],
+      "textDecorationStyle": [
+        "solid",
+        "double",
+        "dotted",
+        "dashed",
+        "wavy"
+      ],
+      "ellipsizeMode": [
+        "clip",
+        "head",
+        "tail",
+        "middle"
+      ],
+      "textBreakStrategy": [
+        "simple",
+        "highQuality",
+        "balanced"
+      ],
+      "android_hyphenationFrequency": [
+        "none",
+        "normal",
+        "full"
+      ],
+      "textAlignVertical": [
+        "auto",
+        "top",
+        "bottom",
+        "center"
+      ],
+      "dataDetectorType": [
+        "all",
+        "email",
+        "link",
+        "none",
+        "phoneNumber"
+      ],
+      "lineBreak": [
+        "auto",
+        "loose",
+        "normal",
+        "strict"
+      ],
+      "wordBreak": [
+        "normal",
+        "auto-phrase"
+      ]
+    },
+    "Image": {
+      "resizeMode": [
+        "cover",
+        "contain",
+        "stretch",
+        "center",
+        "repeat",
+        "none"
+      ]
+    },
+    "ScrollView": {
+      "indicatorStyle": [
+        "default",
+        "black",
+        "white"
+      ],
+      "keyboardDismissMode": [
+        "none",
+        "on-drag",
+        "interactive"
+      ],
+      "snapToAlignment": [
+        "start",
+        "center",
+        "end"
+      ],
+      "contentInsetAdjustmentBehavior": [
+        "never",
+        "automatic",
+        "scrollableAxes",
+        "always"
+      ]
     }
   },
   "structs": {
+    "ScrollView": {
+      "maintainVisibleContentPosition": {
+        "struct": [
+          {
+            "name": "minIndexForVisible",
+            "value": "int32"
+          },
+          {
+            "name": "autoscrollToTopThreshold",
+            "value": "int32",
+            "optional": true
+          }
+        ]
+      },
+      "contentInset": {
+        "struct": [
+          {
+            "name": "left",
+            "value": "float32"
+          },
+          {
+            "name": "top",
+            "value": "float32"
+          },
+          {
+            "name": "right",
+            "value": "float32"
+          },
+          {
+            "name": "bottom",
+            "value": "float32"
+          }
+        ]
+      },
+      "contentOffset": {
+        "struct": [
+          {
+            "name": "x",
+            "value": "float32"
+          },
+          {
+            "name": "y",
+            "value": "float32"
+          }
+        ]
+      },
+      "scrollIndicatorInsets": {
+        "struct": [
+          {
+            "name": "left",
+            "value": "float32"
+          },
+          {
+            "name": "top",
+            "value": "float32"
+          },
+          {
+            "name": "right",
+            "value": "float32"
+          },
+          {
+            "name": "bottom",
+            "value": "float32"
+          }
+        ]
+      }
+    },
+    "Image": {
+      "source": {
+        "array": {
+          "struct": [
+            {
+              "name": "type",
+              "value": {
+                "enum": [
+                  "invalid",
+                  "remote",
+                  "local"
+                ]
+              }
+            },
+            {
+              "name": "uri",
+              "value": "string"
+            },
+            {
+              "name": "bundle",
+              "value": "string"
+            },
+            {
+              "name": "scale",
+              "value": "float32"
+            },
+            {
+              "name": "width",
+              "value": "float32"
+            },
+            {
+              "name": "height",
+              "value": "float32"
+            },
+            {
+              "name": "body",
+              "value": "string"
+            },
+            {
+              "name": "method",
+              "value": "string"
+            },
+            {
+              "name": "cache",
+              "value": {
+                "enum": [
+                  "default",
+                  "reload",
+                  "force-cache",
+                  "only-if-cached"
+                ]
+              }
+            },
+            {
+              "name": "headers",
+              "value": "mixed"
+            }
+          ]
+        }
+      },
+      "defaultSource": {
+        "struct": [
+          {
+            "name": "type",
+            "value": {
+              "enum": [
+                "invalid",
+                "remote",
+                "local"
+              ]
+            }
+          },
+          {
+            "name": "uri",
+            "value": "string"
+          },
+          {
+            "name": "bundle",
+            "value": "string"
+          },
+          {
+            "name": "scale",
+            "value": "float32"
+          },
+          {
+            "name": "width",
+            "value": "float32"
+          },
+          {
+            "name": "height",
+            "value": "float32"
+          },
+          {
+            "name": "body",
+            "value": "string"
+          },
+          {
+            "name": "method",
+            "value": "string"
+          },
+          {
+            "name": "cache",
+            "value": {
+              "enum": [
+                "default",
+                "reload",
+                "force-cache",
+                "only-if-cached"
+              ]
+            }
+          },
+          {
+            "name": "headers",
+            "value": "mixed"
+          }
+        ]
+      },
+      "loadingIndicatorSrc": {
+        "struct": [
+          {
+            "name": "type",
+            "value": {
+              "enum": [
+                "invalid",
+                "remote",
+                "local"
+              ]
+            }
+          },
+          {
+            "name": "uri",
+            "value": "string"
+          },
+          {
+            "name": "bundle",
+            "value": "string"
+          },
+          {
+            "name": "scale",
+            "value": "float32"
+          },
+          {
+            "name": "width",
+            "value": "float32"
+          },
+          {
+            "name": "height",
+            "value": "float32"
+          },
+          {
+            "name": "body",
+            "value": "string"
+          },
+          {
+            "name": "method",
+            "value": "string"
+          },
+          {
+            "name": "cache",
+            "value": {
+              "enum": [
+                "default",
+                "reload",
+                "force-cache",
+                "only-if-cached"
+              ]
+            }
+          },
+          {
+            "name": "headers",
+            "value": "mixed"
+          }
+        ]
+      },
+      "capInsets": {
+        "struct": [
+          {
+            "name": "left",
+            "value": "float32"
+          },
+          {
+            "name": "top",
+            "value": "float32"
+          },
+          {
+            "name": "right",
+            "value": "float32"
+          },
+          {
+            "name": "bottom",
+            "value": "float32"
+          }
+        ]
+      }
+    },
+    "Paragraph": {
+      "textShadowOffset": {
+        "struct": [
+          {
+            "name": "width",
+            "value": "float32"
+          },
+          {
+            "name": "height",
+            "value": "float32"
+          }
+        ]
+      }
+    },
     "View": {
       "boxShadow": {
         "array": {
@@ -794,6 +1263,18 @@
             }
           ]
         }
+      },
+      "shadowOffset": {
+        "struct": [
+          {
+            "name": "width",
+            "value": "float32"
+          },
+          {
+            "name": "height",
+            "value": "float32"
+          }
+        ]
       }
     }
   },
@@ -1012,6 +1493,119 @@
       "borderInlineColor",
       "borderInlineEndColor",
       "borderInlineStartColor"
+    ],
+    "Paragraph": [
+      "color",
+      "fontFamily",
+      "fontSize",
+      "fontSizeMultiplier",
+      "fontWeight",
+      "fontStyle",
+      "fontVariant",
+      "fontVariationSettings",
+      "allowFontScaling",
+      "maxFontSizeMultiplier",
+      "dynamicTypeRamp",
+      "letterSpacing",
+      "textTransform",
+      "lineHeight",
+      "textAlign",
+      "baseWritingDirection",
+      "lineBreakStrategyIOS",
+      "lineBreakModeIOS",
+      "textDecorationColor",
+      "textDecorationLine",
+      "textDecorationStyle",
+      "textShadowOffset",
+      "textShadowRadius",
+      "textShadowColor",
+      "isHighlighted",
+      "isPressable",
+      "numberOfLines",
+      "ellipsizeMode",
+      "textBreakStrategy",
+      "adjustsFontSizeToFit",
+      "minimumFontScale",
+      "minimumFontSize",
+      "includeFontPadding",
+      "android_hyphenationFrequency",
+      "textAlignVertical",
+      "selectable",
+      "onTextLayout",
+      "disabled",
+      "selectionColor",
+      "dataDetectorType",
+      "lineBreak",
+      "wordBreak"
+    ],
+    "Image": [
+      "source",
+      "headers",
+      "defaultSource",
+      "loadingIndicatorSrc",
+      "resizeMode",
+      "blurRadius",
+      "capInsets",
+      "tintColor",
+      "internal_analyticTag",
+      "resizeMethod",
+      "resizeMultiplier",
+      "shouldNotifyLoadEvents",
+      "overlayColor",
+      "fadeDuration",
+      "progressiveRenderingEnabled",
+      "onLoadStart",
+      "onProgress",
+      "onLoad",
+      "onLoadEnd",
+      "onError"
+    ],
+    "ScrollView": [
+      "alwaysBounceHorizontal",
+      "alwaysBounceVertical",
+      "bounces",
+      "bouncesZoom",
+      "canCancelContentTouches",
+      "centerContent",
+      "automaticallyAdjustContentInsets",
+      "automaticallyAdjustsScrollIndicatorInsets",
+      "automaticallyAdjustKeyboardInsets",
+      "decelerationRate",
+      "endDraggingSensitivityMultiplier",
+      "directionalLockEnabled",
+      "indicatorStyle",
+      "keyboardDismissMode",
+      "maintainVisibleContentPosition",
+      "maximumZoomScale",
+      "minimumZoomScale",
+      "scrollEnabled",
+      "pagingEnabled",
+      "pinchGestureEnabled",
+      "scrollsToTop",
+      "showsHorizontalScrollIndicator",
+      "showsVerticalScrollIndicator",
+      "persistentScrollbar",
+      "horizontal",
+      "scrollEventThrottle",
+      "zoomScale",
+      "contentInset",
+      "contentOffset",
+      "scrollIndicatorInsets",
+      "snapToInterval",
+      "snapToAlignment",
+      "disableIntervalMomentum",
+      "snapToOffsets",
+      "snapToStart",
+      "snapToEnd",
+      "contentInsetAdjustmentBehavior",
+      "scrollToOverflowEnabled",
+      "isInvertedVirtualizedList",
+      "sendMomentumEvents",
+      "nestedScrollEnabled",
+      "fadingEdgeLength",
+      "overScrollMode",
+      "endFillColor",
+      "scrollsChildToFocus"
     ]
   }
 }

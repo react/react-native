@@ -3413,6 +3413,7 @@ public final class com/facebook/react/uimanager/BinaryPropIds$View {
 	public static final field SCREEN_READER_FOCUSABLE I
 	public static final field SCROLL I
 	public static final field SHADOW_COLOR I
+	public static final field SHADOW_OFFSET I
 	public static final field SHADOW_OPACITY I
 	public static final field SHADOW_RADIUS I
 	public static final field SHOULD_RASTERIZE I

@@ -7,9 +7,15 @@
 
 #include "HostPlatformParagraphProps.h"
 
+#include <typeinfo>
+
 #include <react/renderer/attributedstring/conversions.h>
 #include <react/renderer/attributedstring/primitives.h>
 #include <react/renderer/components/text/conversions.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
@@ -84,109 +90,122 @@ ComponentName HostPlatformParagraphProps::getDiffPropsImplementationTarget()
   return "Paragraph";
 }
 
-folly::dynamic HostPlatformParagraphProps::getDiffProps(
-    const Props* prevProps) const {
+static const HostPlatformParagraphProps* propsOrDefaults(const Props* props) {
   static const auto defaultProps = HostPlatformParagraphProps();
 
-  const HostPlatformParagraphProps* oldProps = prevProps == nullptr
+  return props == nullptr
       ? &defaultProps
-      : static_cast<const HostPlatformParagraphProps*>(prevProps);
+      : static_cast<const HostPlatformParagraphProps*>(props);
+}
+
+folly::dynamic HostPlatformParagraphProps::getDiffProps(
+    const Props* prevProps) const {
+  const auto* oldProps = propsOrDefaults(prevProps);
 
   folly::dynamic result = ViewProps::getDiffProps(oldProps);
 
-  BaseTextProps::appendTextAttributesProps(result, oldProps);
+  DynamicPropsSink sink{result};
+  diffProps(sink, *oldProps);
+  return result;
+}
+
+bool HostPlatformParagraphProps::getBinaryDiffProps(
+    BinaryPropsWriter& writer,
+    const Props* prevProps) const {
+  const auto* oldProps = propsOrDefaults(prevProps);
+
+  ViewProps::writeViewBinaryDiffProps(writer, oldProps);
+
+  diffProps(writer, *oldProps);
+  // A subclass that does not write its own records sends its props as a map.
+  return typeid(*this) == typeid(HostPlatformParagraphProps);
+}
+
+template <typename Sink>
+void HostPlatformParagraphProps::diffProps(
+    Sink& sink,
+    const HostPlatformParagraphProps& oldProps) const {
+  diffTextAttributes(sink, oldProps);
 
   if (paragraphAttributes.maximumNumberOfLines !=
-      oldProps->paragraphAttributes.maximumNumberOfLines) {
-    result["numberOfLines"] = paragraphAttributes.maximumNumberOfLines;
+      oldProps.paragraphAttributes.maximumNumberOfLines) {
+    sink.set(
+        ParagraphPropId::NumberOfLines,
+        paragraphAttributes.maximumNumberOfLines);
   }
-
   if (paragraphAttributes.ellipsizeMode !=
-      oldProps->paragraphAttributes.ellipsizeMode) {
-    result["ellipsizeMode"] = toString(paragraphAttributes.ellipsizeMode);
+      oldProps.paragraphAttributes.ellipsizeMode) {
+    sink.setEnum(
+        ParagraphPropId::EllipsizeMode, paragraphAttributes.ellipsizeMode);
   }
-
   if (paragraphAttributes.textBreakStrategy !=
-      oldProps->paragraphAttributes.textBreakStrategy) {
-    result["textBreakStrategy"] =
-        toString(paragraphAttributes.textBreakStrategy);
+      oldProps.paragraphAttributes.textBreakStrategy) {
+    sink.setEnum(
+        ParagraphPropId::TextBreakStrategy,
+        paragraphAttributes.textBreakStrategy);
   }
-
   if (paragraphAttributes.adjustsFontSizeToFit !=
-      oldProps->paragraphAttributes.adjustsFontSizeToFit) {
-    result["adjustsFontSizeToFit"] = paragraphAttributes.adjustsFontSizeToFit;
+      oldProps.paragraphAttributes.adjustsFontSizeToFit) {
+    sink.set(
+        ParagraphPropId::AdjustsFontSizeToFit,
+        paragraphAttributes.adjustsFontSizeToFit);
   }
-
   if (!floatEquality(
           paragraphAttributes.minimumFontScale,
-          oldProps->paragraphAttributes.minimumFontScale)) {
-    result["minimumFontScale"] = paragraphAttributes.minimumFontScale;
+          oldProps.paragraphAttributes.minimumFontScale)) {
+    sink.set(
+        ParagraphPropId::MinimumFontScale,
+        paragraphAttributes.minimumFontScale);
   }
-
   if (!floatEquality(
           paragraphAttributes.minimumFontSize,
-          oldProps->paragraphAttributes.minimumFontSize)) {
-    result["minimumFontSize"] = paragraphAttributes.minimumFontSize;
+          oldProps.paragraphAttributes.minimumFontSize)) {
+    sink.set(
+        ParagraphPropId::MinimumFontSize, paragraphAttributes.minimumFontSize);
   }
-
   if (paragraphAttributes.includeFontPadding !=
-      oldProps->paragraphAttributes.includeFontPadding) {
-    result["includeFontPadding"] = paragraphAttributes.includeFontPadding;
+      oldProps.paragraphAttributes.includeFontPadding) {
+    sink.set(
+        ParagraphPropId::IncludeFontPadding,
+        paragraphAttributes.includeFontPadding);
   }
-
   if (paragraphAttributes.android_hyphenationFrequency !=
-      oldProps->paragraphAttributes.android_hyphenationFrequency) {
-    result["android_hyphenationFrequency"] =
-        toString(paragraphAttributes.android_hyphenationFrequency);
+      oldProps.paragraphAttributes.android_hyphenationFrequency) {
+    sink.setEnum(
+        ParagraphPropId::AndroidHyphenationFrequency,
+        paragraphAttributes.android_hyphenationFrequency);
   }
-
-  if (paragraphAttributes.lineBreak !=
-      oldProps->paragraphAttributes.lineBreak) {
-    result["lineBreak"] = toString(paragraphAttributes.lineBreak);
+  if (paragraphAttributes.lineBreak != oldProps.paragraphAttributes.lineBreak) {
+    sink.setEnum(ParagraphPropId::LineBreak, paragraphAttributes.lineBreak);
   }
-
-  if (paragraphAttributes.wordBreak !=
-      oldProps->paragraphAttributes.wordBreak) {
-    result["wordBreak"] = toString(paragraphAttributes.wordBreak);
+  if (paragraphAttributes.wordBreak != oldProps.paragraphAttributes.wordBreak) {
+    sink.setEnum(ParagraphPropId::WordBreak, paragraphAttributes.wordBreak);
   }
-
   if (paragraphAttributes.textAlignVertical !=
-      oldProps->paragraphAttributes.textAlignVertical) {
-    result["textAlignVertical"] =
-        paragraphAttributes.textAlignVertical.has_value()
-        ? toString(paragraphAttributes.textAlignVertical.value())
-        : folly::dynamic(nullptr);
+      oldProps.paragraphAttributes.textAlignVertical) {
+    sink.setEnum(
+        ParagraphPropId::TextAlignVertical,
+        paragraphAttributes.textAlignVertical);
   }
-
-  if (isSelectable != oldProps->isSelectable) {
-    result["selectable"] = isSelectable;
+  if (isSelectable != oldProps.isSelectable) {
+    sink.set(ParagraphPropId::Selectable, isSelectable);
   }
-
-  if (onTextLayout != oldProps->onTextLayout) {
-    result["onTextLayout"] = onTextLayout;
+  if (onTextLayout != oldProps.onTextLayout) {
+    sink.set(ParagraphPropId::OnTextLayout, onTextLayout);
   }
-
-  if (disabled != oldProps->disabled) {
-    result["disabled"] = disabled;
+  if (disabled != oldProps.disabled) {
+    sink.set(ParagraphPropId::Disabled, disabled);
   }
-
-  if (selectionColor != oldProps->selectionColor) {
+  if (selectionColor != oldProps.selectionColor) {
     if (selectionColor.has_value()) {
-      result["selectionColor"] = *selectionColor.value();
+      sink.set(ParagraphPropId::SelectionColor, *selectionColor.value());
     } else {
-      result["selectionColor"] = folly::dynamic(nullptr);
+      sink.set(ParagraphPropId::SelectionColor, nullptr);
     }
   }
-
-  if (dataDetectorType != oldProps->dataDetectorType) {
-    if (dataDetectorType.has_value()) {
-      result["dataDetectorType"] = toString(dataDetectorType.value());
-    } else {
-      result["dataDetectorType"] = folly::dynamic(nullptr);
-    }
+  if (dataDetectorType != oldProps.dataDetectorType) {
+    sink.setEnum(ParagraphPropId::DataDetectorType, dataDetectorType);
   }
-
-  return result;
 }
 
 #endif

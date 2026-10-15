@@ -11,6 +11,9 @@ package com.facebook.react.uimanager
 
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.views.image.readImageProp
+import com.facebook.react.views.scroll.readScrollViewProp
+import com.facebook.react.views.text.readParagraphProp
 import org.assertj.core.api.Assertions.assertThat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +74,10 @@ class BinaryCompactFixtureTest {
                         )
                     )
                     .value
+            "point" -> CoreBinaryStructs.pointLayout.value
+            "size" -> CoreBinaryStructs.sizeLayout.value
+            "maintainVisible" -> CoreBinaryStructs.maintainVisibleContentPositionLayout.value
+            "imageSource" -> CoreBinaryStructs.imageSourceLayout.value
             "wide" ->
                 BinaryStructDescriptor(
                         *(0 until fixture.getInt("fieldCount"))
@@ -105,6 +112,14 @@ class BinaryCompactFixtureTest {
             .describedAs(fixture.getString("name") + " fallback")
             .isEqualTo(plain(value))
       }
+      val fallback =
+          when (fixture.optString("component")) {
+            "Image" -> readImageProp(source, 0)
+            "Paragraph" -> readParagraphProp(source, 0)
+            "ScrollView" -> readScrollViewProp(source, 0)
+            else -> null
+          }
+      if (fallback != null) assertThat(plain(fallback)).isEqualTo(plain(value))
       source.fill(0)
       assertThat(plain(value))
           .describedAs(fixture.getString("name") + " retained")

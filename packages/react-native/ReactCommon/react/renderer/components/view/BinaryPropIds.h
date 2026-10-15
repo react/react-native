@@ -245,6 +245,122 @@ enum class ViewPropId : int32_t {
   BorderInlineStartColor = 213,
 };
 
+enum class ParagraphPropId : int32_t {
+  Color = 512,
+  FontFamily = 513,
+  FontSize = 514,
+  FontSizeMultiplier = 515,
+  FontWeight = 516,
+  FontStyle = 517,
+  FontVariant = 518,
+  FontVariationSettings = 519,
+  AllowFontScaling = 520,
+  MaxFontSizeMultiplier = 521,
+  DynamicTypeRamp = 522,
+  LetterSpacing = 523,
+  TextTransform = 524,
+  LineHeight = 525,
+  TextAlign = 526,
+  BaseWritingDirection = 527,
+  LineBreakStrategyIOS = 528,
+  LineBreakModeIOS = 529,
+  TextDecorationColor = 530,
+  TextDecorationLine = 531,
+  TextDecorationStyle = 532,
+  TextShadowOffset = 533,
+  TextShadowRadius = 534,
+  TextShadowColor = 535,
+  IsHighlighted = 536,
+  IsPressable = 537,
+  NumberOfLines = 538,
+  EllipsizeMode = 539,
+  TextBreakStrategy = 540,
+  AdjustsFontSizeToFit = 541,
+  MinimumFontScale = 542,
+  MinimumFontSize = 543,
+  IncludeFontPadding = 544,
+  AndroidHyphenationFrequency = 545,
+  TextAlignVertical = 546,
+  Selectable = 547,
+  OnTextLayout = 548,
+  Disabled = 549,
+  SelectionColor = 550,
+  DataDetectorType = 551,
+  LineBreak = 552,
+  WordBreak = 553,
+};
+
+enum class ImagePropId : int32_t {
+  Source = 512,
+  Headers = 513,
+  DefaultSource = 514,
+  LoadingIndicatorSrc = 515,
+  ResizeMode = 516,
+  BlurRadius = 517,
+  CapInsets = 518,
+  TintColor = 519,
+  InternalAnalyticTag = 520,
+  ResizeMethod = 521,
+  ResizeMultiplier = 522,
+  ShouldNotifyLoadEvents = 523,
+  OverlayColor = 524,
+  FadeDuration = 525,
+  ProgressiveRenderingEnabled = 526,
+  OnLoadStart = 527,
+  OnProgress = 528,
+  OnLoad = 529,
+  OnLoadEnd = 530,
+  OnError = 531,
+};
+
+enum class ScrollViewPropId : int32_t {
+  AlwaysBounceHorizontal = 512,
+  AlwaysBounceVertical = 513,
+  Bounces = 514,
+  BouncesZoom = 515,
+  CanCancelContentTouches = 516,
+  CenterContent = 517,
+  AutomaticallyAdjustContentInsets = 518,
+  AutomaticallyAdjustsScrollIndicatorInsets = 519,
+  AutomaticallyAdjustKeyboardInsets = 520,
+  DecelerationRate = 521,
+  EndDraggingSensitivityMultiplier = 522,
+  DirectionalLockEnabled = 523,
+  IndicatorStyle = 524,
+  KeyboardDismissMode = 525,
+  MaintainVisibleContentPosition = 526,
+  MaximumZoomScale = 527,
+  MinimumZoomScale = 528,
+  ScrollEnabled = 529,
+  PagingEnabled = 530,
+  PinchGestureEnabled = 531,
+  ScrollsToTop = 532,
+  ShowsHorizontalScrollIndicator = 533,
+  ShowsVerticalScrollIndicator = 534,
+  PersistentScrollbar = 535,
+  Horizontal = 536,
+  ScrollEventThrottle = 537,
+  ZoomScale = 538,
+  ContentInset = 539,
+  ContentOffset = 540,
+  ScrollIndicatorInsets = 541,
+  SnapToInterval = 542,
+  SnapToAlignment = 543,
+  DisableIntervalMomentum = 544,
+  SnapToOffsets = 545,
+  SnapToStart = 546,
+  SnapToEnd = 547,
+  ContentInsetAdjustmentBehavior = 548,
+  ScrollToOverflowEnabled = 549,
+  IsInvertedVirtualizedList = 550,
+  SendMomentumEvents = 551,
+  NestedScrollEnabled = 552,
+  FadingEdgeLength = 553,
+  OverScrollMode = 554,
+  EndFillColor = 555,
+  ScrollsChildToFocus = 556,
+};
+
 inline constexpr std::array<std::string_view, 213> viewPropNames{{
     "elevation",
     "focusable",
@@ -461,6 +577,122 @@ inline constexpr std::array<std::string_view, 213> viewPropNames{{
     "borderInlineStartColor",
 }};
 
+inline constexpr std::array<std::string_view, 42> paragraphPropNames{{
+    "color",
+    "fontFamily",
+    "fontSize",
+    "fontSizeMultiplier",
+    "fontWeight",
+    "fontStyle",
+    "fontVariant",
+    "fontVariationSettings",
+    "allowFontScaling",
+    "maxFontSizeMultiplier",
+    "dynamicTypeRamp",
+    "letterSpacing",
+    "textTransform",
+    "lineHeight",
+    "textAlign",
+    "baseWritingDirection",
+    "lineBreakStrategyIOS",
+    "lineBreakModeIOS",
+    "textDecorationColor",
+    "textDecorationLine",
+    "textDecorationStyle",
+    "textShadowOffset",
+    "textShadowRadius",
+    "textShadowColor",
+    "isHighlighted",
+    "isPressable",
+    "numberOfLines",
+    "ellipsizeMode",
+    "textBreakStrategy",
+    "adjustsFontSizeToFit",
+    "minimumFontScale",
+    "minimumFontSize",
+    "includeFontPadding",
+    "android_hyphenationFrequency",
+    "textAlignVertical",
+    "selectable",
+    "onTextLayout",
+    "disabled",
+    "selectionColor",
+    "dataDetectorType",
+    "lineBreak",
+    "wordBreak",
+}};
+
+inline constexpr std::array<std::string_view, 20> imagePropNames{{
+    "source",
+    "headers",
+    "defaultSource",
+    "loadingIndicatorSrc",
+    "resizeMode",
+    "blurRadius",
+    "capInsets",
+    "tintColor",
+    "internal_analyticTag",
+    "resizeMethod",
+    "resizeMultiplier",
+    "shouldNotifyLoadEvents",
+    "overlayColor",
+    "fadeDuration",
+    "progressiveRenderingEnabled",
+    "onLoadStart",
+    "onProgress",
+    "onLoad",
+    "onLoadEnd",
+    "onError",
+}};
+
+inline constexpr std::array<std::string_view, 45> scrollViewPropNames{{
+    "alwaysBounceHorizontal",
+    "alwaysBounceVertical",
+    "bounces",
+    "bouncesZoom",
+    "canCancelContentTouches",
+    "centerContent",
+    "automaticallyAdjustContentInsets",
+    "automaticallyAdjustsScrollIndicatorInsets",
+    "automaticallyAdjustKeyboardInsets",
+    "decelerationRate",
+    "endDraggingSensitivityMultiplier",
+    "directionalLockEnabled",
+    "indicatorStyle",
+    "keyboardDismissMode",
+    "maintainVisibleContentPosition",
+    "maximumZoomScale",
+    "minimumZoomScale",
+    "scrollEnabled",
+    "pagingEnabled",
+    "pinchGestureEnabled",
+    "scrollsToTop",
+    "showsHorizontalScrollIndicator",
+    "showsVerticalScrollIndicator",
+    "persistentScrollbar",
+    "horizontal",
+    "scrollEventThrottle",
+    "zoomScale",
+    "contentInset",
+    "contentOffset",
+    "scrollIndicatorInsets",
+    "snapToInterval",
+    "snapToAlignment",
+    "disableIntervalMomentum",
+    "snapToOffsets",
+    "snapToStart",
+    "snapToEnd",
+    "contentInsetAdjustmentBehavior",
+    "scrollToOverflowEnabled",
+    "isInvertedVirtualizedList",
+    "sendMomentumEvents",
+    "nestedScrollEnabled",
+    "fadingEdgeLength",
+    "overScrollMode",
+    "endFillColor",
+    "scrollsChildToFocus",
+}};
+
 extern const std::array<std::string_view, 2> backgroundSizeValues;
 
 /*
@@ -564,6 +796,31 @@ extern const BinaryStructDescriptor backgroundPositionLayout;
 extern const BinaryStructDescriptor backgroundImageLayout;
 extern const BinaryStructDescriptor backgroundSizeLayout;
 extern const BinaryStructDescriptor backgroundRepeatLayout;
+
+constexpr std::string_view propName(ParagraphPropId id)
+{
+  return paragraphPropNames[static_cast<size_t>(id) - 512];
+}
+
+constexpr std::string_view propName(ImagePropId id)
+{
+  return imagePropNames[static_cast<size_t>(id) - 512];
+}
+
+constexpr std::string_view propName(ScrollViewPropId id)
+{
+  return scrollViewPropNames[static_cast<size_t>(id) - 512];
+}
+
+/*
+ * An image source. Its headers are a map.
+ */
+enum class ImageSourceField : int32_t { Type, Uri, Bundle, Scale, Width, Height, Body, Method, Cache, Headers };
+
+enum class MaintainVisibleContentPositionField : int32_t { MinIndexForVisible, AutoscrollToTopThreshold };
+
+extern const BinaryStructDescriptor imageSourceLayout;
+extern const BinaryStructDescriptor maintainVisibleContentPositionLayout;
 
 template <size_t N>
 constexpr std::string_view componentPropName(const std::array<std::string_view, N> &names, int32_t propId)

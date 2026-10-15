@@ -646,5 +646,85 @@
     "value": {
       "width": "-0%"
     }
+  },
+  {
+    "name": "core-content-offset",
+    "layout": "point",
+    "component": "ScrollView",
+    "ints": [
+      138251,
+      3,
+      3,
+      1088421888,
+      1093664768
+    ],
+    "value": {
+      "x": 7,
+      "y": 11
+    }
+  },
+  {
+    "name": "core-text-shadow-size",
+    "layout": "size",
+    "component": "Paragraph",
+    "ints": [
+      136459,
+      3,
+      3,
+      1088421888,
+      1093664768
+    ],
+    "value": {
+      "width": 7,
+      "height": 11
+    }
+  },
+  {
+    "name": "core-maintain-visible",
+    "layout": "maintainVisible",
+    "component": "ScrollView",
+    "ints": [
+      134667,
+      2,
+      1,
+      7
+    ],
+    "value": {
+      "minIndexForVisible": 7
+    }
+  },
+  {
+    "name": "core-image-source",
+    "layout": "imageSource",
+    "component": "Image",
+    "ints": [
+      131595,
+      13,
+      1023,
+      1,
+      0,
+      0,
+      1077936128,
+      0,
+      0,
+      0,
+      0,
+      0,
+      8,
+      0,
+      0
+    ],
+    "value": {
+      "type": "remote",
+      "uri": "",
+      "bundle": "",
+      "scale": 3,
+      "width": 0,
+      "height": 0,
+      "body": "",
+      "method": "",
+      "cache": "default",
+      "headers": {}
+    }
   }
 ]

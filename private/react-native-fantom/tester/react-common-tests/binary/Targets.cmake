@@ -6,10 +6,12 @@
 file(GLOB android_view_sources CONFIGURE_DEPENDS
   ${REACT_COMMON_DIR}/react/renderer/components/view/platform/android/react/renderer/components/view/*.cpp)
 target_sources(rrc_view PRIVATE ${android_view_sources})
+target_sources(rrc_text PRIVATE ${REACT_COMMON_DIR}/react/renderer/components/text/platform/android/react/renderer/components/text/HostPlatformParagraphProps.cpp)
+target_sources(rrc_scrollview PRIVATE ${REACT_COMMON_DIR}/react/renderer/components/scrollview/platform/android/react/renderer/components/scrollview/HostPlatformScrollViewProps.cpp)
 
 # Host text layout has no JNI state. Only the Android props/replay path is exercised.
 set(binary_color_header ${CMAKE_CURRENT_LIST_DIR}/Color.h)
-foreach(target react_renderer_attributedstring rrc_text rrc_view
+foreach(target react_renderer_attributedstring rrc_text rrc_scrollview rrc_view
     react_renderer_animationbackend_tests react_renderer_animated_tests)
   target_compile_options(${target} PRIVATE -include ${binary_color_header})
 endforeach()

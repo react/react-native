@@ -74,6 +74,23 @@ BinaryUnionArm<T> binaryUnionArm(size_t index, const T &value)
   return {index, value};
 }
 
+template <typename T>
+struct BinaryMixedValue {
+  const T &value;
+};
+
+template <typename T>
+BinaryMixedValue<T> binaryMixedValue(const T &value)
+{
+  return {value};
+}
+
+template <typename T>
+folly::dynamic toDynamic(const BinaryMixedValue<T> &value)
+{
+  return toDynamic(value.value);
+}
+
 /*
  * The ints of a Raw record, which the component writes directly. A second
  * BinaryPropsWriter over `ints()` writes records into the section; the outer
@@ -205,6 +222,14 @@ class BinaryPropsWriter {
     }
     ints_.push_back(static_cast<int32_t>(arm.index));
     writeCompactBody(descriptor.arms[arm.index], arm.value);
+  }
+
+  template <typename T>
+  void writeCompactBody(const BinaryValueDescriptor &descriptor, const BinaryMixedValue<T> &value)
+  {
+    if (descriptor.kind != BinaryValueKind::Mixed)
+      throw std::invalid_argument("Expected a Mixed binary body");
+    writeValue(*this, value.value);
   }
 
   template <typename T>
@@ -433,6 +458,12 @@ template <typename T>
 void writeValue(BinaryPropsWriter &writer, const T &value)
 {
   writeDynamic(writer, value);
+}
+
+template <typename T>
+void writeValue(BinaryPropsWriter &writer, const BinaryMixedValue<T> &value)
+{
+  writeValue(writer, value.value);
 }
 
 template <typename T>

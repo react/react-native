@@ -17,6 +17,9 @@ else()
 endif()
 add_compile_definitions(RN_SERIALIZABLE_STATE)
 include_directories(BEFORE
-  ${CMAKE_CURRENT_LIST_DIR}/include
+  ${REACT_COMMON_DIR}/react/renderer/components/text/platform/android
+  ${REACT_COMMON_DIR}/react/renderer/components/scrollview/platform/android
   ${REACT_COMMON_DIR}/react/renderer/components/view/platform/android
   ${REACT_COMMON_DIR}/react/renderer/graphics/platform/android)
+
+include_directories(BEFORE ${CMAKE_CURRENT_LIST_DIR}/include)

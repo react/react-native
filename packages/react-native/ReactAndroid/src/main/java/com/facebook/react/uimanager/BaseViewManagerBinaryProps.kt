@@ -141,7 +141,8 @@ internal fun <T : View> BaseViewManager<T, *>.setBaseViewPropFromBinary(
     Id.ACCESSIBILITY_LIVE_REGION ->
         setAccessibilityLiveRegion(view, readEnum(buffer, i, Id.ACCESSIBILITY_LIVE_REGION_VALUES))
     Id.ACCESSIBILITY_HINT -> setAccessibilityHint(view, readString(buffer, i))
-    Id.ACCESSIBILITY_ROLE -> setAccessibilityRole(view, readString(buffer, i))
+    Id.ACCESSIBILITY_ROLE ->
+        setAccessibilityRole(view, readEnum(buffer, i, Id.ACCESSIBILITY_ROLE_VALUES))
     Id.ACCESSIBILITY_VALUE ->
         setAccessibilityValue(
             view,
@@ -183,6 +184,7 @@ internal fun readViewProp(buffer: IntArray, i: Int): Any? =
       Id.BACKGROUND_POSITION ->
           readStructArray(buffer, i, ViewBinaryStructs.backgroundPositionLayout)
       Id.BACKGROUND_REPEAT -> readStructArray(buffer, i, ViewBinaryStructs.backgroundRepeatLayout)
+      Id.SHADOW_OFFSET -> readStruct(buffer, i, CoreBinaryStructs.sizeLayout)
       else -> readEnumOrValue(buffer, i, Id.enumValues(BinaryProps.propId(buffer, i)))
     }
 

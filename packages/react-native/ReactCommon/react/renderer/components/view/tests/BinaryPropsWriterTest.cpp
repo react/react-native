@@ -17,7 +17,269 @@
 #include <fstream>
 #include <span>
 
+#ifdef RN_SERIALIZABLE_STATE
+
+#include <react/renderer/components/image/ImageProps.h>
+#include <react/renderer/components/scrollview/ScrollViewProps.h>
+#include <react/renderer/components/text/ParagraphProps.h>
+#include <react/renderer/components/view/ViewProps.h>
+#include <react/renderer/core/PropsParserContext.h>
+#include <react/renderer/core/RawProps.h>
+#include <react/renderer/core/RawPropsParser.h>
+#include <react/utils/ContextContainer.h>
+
 namespace facebook::react {
+
+namespace {
+
+using folly::dynamic;
+
+const auto kRed = static_cast<int32_t>(0xFFFF0000);
+const auto kBlue = static_cast<int32_t>(0xFF0000FF);
+
+// Each commit's binary records decode to its Props 2.0 payload.
+template <typename PropsT>
+void expectRecordsEncodeTheDiffs(const std::vector<dynamic>& commits) {
+  ContextContainer contextContainer{};
+  PropsParserContext parserContext{-1, contextContainer};
+  auto previous = std::make_shared<const PropsT>();
+  for (size_t i = 0; i < commits.size(); i++) {
+    auto rawProps = RawProps(commits[i]);
+    auto parser = RawPropsParser();
+    parser.template prepare<PropsT>();
+    rawProps.parse(parser);
+    auto props =
+        std::make_shared<const PropsT>(parserContext, *previous, rawProps);
+    const Props* old = i == 0 ? nullptr : previous.get();
+    auto payload = props->getDiffProps(old);
+    std::vector<int32_t> records;
+    BinaryPropsWriter writer{records};
+    props->getBinaryDiffProps(writer, old);
+    auto names = binaryPropNames(props->getDiffPropsImplementationTarget());
+    EXPECT_TRUE(binaryPropsMatch(
+        writer.ints(),
+        0,
+        records.size(),
+        payload,
+        names,
+        static_cast<int32_t>(ViewPropId::Transform)))
+        << "commit " << i << "\n  binary:    "
+        << decodeBinaryPropsForDebug(
+               writer.ints(),
+               0,
+               records.size(),
+               names,
+               static_cast<int32_t>(ViewPropId::Transform))
+        << "\n  Props 2.0: " << payload;
+    previous = props;
+  }
+}
+
+} // namespace
+
+// A Props subclass that does not write its own records sends its props as a
+// map: the caller drops what the base class wrote.
+TEST(BinaryPropsWriterTest, subclassesWithoutTheirOwnRecordsTakeTheMapPath) {
+  struct LibraryProps : ViewProps {};
+  std::vector<int32_t> records;
+  BinaryPropsWriter writer{records};
+  EXPECT_TRUE(ViewProps{}.getBinaryDiffProps(writer, nullptr));
+  EXPECT_FALSE(LibraryProps{}.getBinaryDiffProps(writer, nullptr));
+  EXPECT_TRUE(ImageProps{}.getBinaryDiffProps(writer, nullptr));
+  EXPECT_TRUE(ParagraphProps{}.getBinaryDiffProps(writer, nullptr));
+  EXPECT_TRUE(ScrollViewProps{}.getBinaryDiffProps(writer, nullptr));
+}
+
+TEST(BinaryPropsWriterTest, mixedScrollPropChangesShapeAndResets) {
+  expectRecordsEncodeTheDiffs<ScrollViewProps>({
+      dynamic::object("fadingEdgeLength", 7),
+      dynamic::object(
+          "fadingEdgeLength", dynamic::object("start", 1)("end", 2)),
+      dynamic::object(
+          "fadingEdgeLength",
+          dynamic::array(1, nullptr, dynamic::object("nested", true))),
+      dynamic::object("fadingEdgeLength", "text"),
+      dynamic::object("fadingEdgeLength", nullptr),
+      dynamic::object(),
+  });
+}
+
+// The nested values that the Props 2.0 payload tests do not reach.
+TEST(BinaryPropsWriterTest, recordsEncodeTheNestedValuesOfEveryComponent) {
+  expectRecordsEncodeTheDiffs<ViewProps>({
+      dynamic::object(
+          "transform",
+          dynamic::array(
+              dynamic::object("translateX", "50%"),
+              dynamic::object("rotate", "45deg"),
+              dynamic::object("scaleX", 2),
+              dynamic::object("skewY", "10deg"),
+              dynamic::object("perspective", 100)))(
+          "transformOrigin", dynamic::array("10%", 5, 2))(
+          "nativeBackgroundAndroid",
+          dynamic::object("type", "RippleAndroid")("color", 0xff00ff00)(
+              "borderless", true)("rippleRadius", 10))(
+          "nativeForegroundAndroid",
+          dynamic::object("type", "ThemeAttrAndroid")(
+              "attribute", "selectableItemBackground"))(
+          "hitSlop",
+          dynamic::object("top", 1)("left", 2)("bottom", 3)("right", 4))(
+          "accessibilityActions",
+          dynamic::array(
+              dynamic::object("name", "activate"),
+              dynamic::object("name", "magic")("label", "Do it")))(
+          "accessibilityLabelledBy", dynamic::array("a", "b"))(
+          "experimental_accessibilityOrder", dynamic::array("c"))(
+          "accessibilityLabel", "za\u017c\u00f3\u0142\u0107 \U0001F600")(
+          "backgroundImage",
+          dynamic::array(
+              dynamic::object("type", "radial-gradient")("shape", "circle")(
+                  "size", "closest-side")(
+                  "position", dynamic::object("top", "10%")("left", 20))(
+                  "colorStops",
+                  dynamic::array(
+                      dynamic::object("color", kRed)("position", nullptr),
+                      dynamic::object("color", kBlue)("position", "40%"))),
+              dynamic::object("type", "linear-gradient")(
+                  "direction",
+                  dynamic::object("type", "keyword")("value", "to top right"))(
+                  "colorStops",
+                  dynamic::array(
+                      dynamic::object("color", kRed)("position", nullptr),
+                      dynamic::object("color", kBlue)("position", nullptr)))))(
+          "filter",
+          dynamic::array(
+              dynamic::object("brightness", 0.5),
+              dynamic::object(
+                  "dropShadow",
+                  dynamic::object("offsetX", 1)("offsetY", 2)(
+                      "standardDeviation", 3)("color", kRed))))(
+          "boxShadow",
+          dynamic::array(
+              dynamic::object("offsetX", 1)("offsetY", 2)("blurRadius", 3)(
+                  "spreadDistance", 4)("color", kRed)("inset", true))),
+      dynamic::object("transform", nullptr)("transformOrigin", nullptr)(
+          "nativeBackgroundAndroid", nullptr)("hitSlop", nullptr)(
+          "accessibilityActions", nullptr)("backgroundImage", nullptr),
+  });
+  expectRecordsEncodeTheDiffs<ParagraphProps>({
+      dynamic::object(
+          "textShadowOffset", dynamic::object("width", 1)("height", 2))(
+          "fontFamily", "serif")("fontVariant", dynamic::array("small-caps"))(
+          "textAlign", "justify")("fontWeight", "bold")("letterSpacing", 2),
+      dynamic::object("textShadowOffset", nullptr)("textAlign", nullptr)(
+          "letterSpacing", nullptr),
+  });
+  expectRecordsEncodeTheDiffs<ScrollViewProps>({
+      dynamic::object(
+          "maintainVisibleContentPosition",
+          dynamic::object("minIndexForVisible", 1)(
+              "autoscrollToTopThreshold", 10))(
+          "contentOffset", dynamic::object("x", 1)("y", 2))(
+          "contentInset",
+          dynamic::object("top", 1)("left", 2)("bottom", 3)("right", 4))(
+          "snapToOffsets", dynamic::array(1, 2.5))(
+          "fadingEdgeLength", dynamic::object("start", 1)("end", 2))(
+          "snapToAlignment", "center"),
+      dynamic::object("maintainVisibleContentPosition", nullptr)(
+          "fadingEdgeLength", 5)("snapToAlignment", nullptr),
+  });
+  expectRecordsEncodeTheDiffs<ImageProps>({
+      dynamic::object(
+          "source",
+          dynamic::array(
+              dynamic::object("uri", "https://a/b.png")("width", 1)(
+                  "height", 2)("scale", 2)(
+                  "headers", dynamic::object("X-A", "b"))))(
+          "defaultSource", dynamic::object("uri", "d.png"))(
+          "loadingIndicatorSrc", dynamic::object("uri", "l.png"))(
+          "capInsets",
+          dynamic::object("top", 1)("left", 2)("bottom", 3)("right", 4))(
+          "resizeMode", "contain"),
+      dynamic::object("source", dynamic::array())("defaultSource", nullptr),
+  });
+}
+
+} // namespace facebook::react
+
+#endif
+
+namespace facebook::react {
+
+namespace {
+
+folly::dynamic toArray(std::span<const std::string_view> strings) {
+  folly::dynamic result = folly::dynamic::array();
+  for (auto string : strings) {
+    result.push_back(std::string(string));
+  }
+  return result;
+}
+
+// A layout is its kind, or an object with its kind and its enum values,
+// element, arms or fields.
+folly::dynamic toLayout(const BinaryValueDescriptor& value) {
+  switch (value.kind) {
+    case BinaryValueKind::Null:
+      return "null";
+    case BinaryValueKind::Bool:
+      return "bool";
+    case BinaryValueKind::Int32:
+      return "int32";
+    case BinaryValueKind::Float32:
+      return "float32";
+    case BinaryValueKind::Float64:
+      return "float64";
+    case BinaryValueKind::Percent:
+      return "percent";
+    case BinaryValueKind::String:
+      return "string";
+    case BinaryValueKind::Mixed:
+      return "mixed";
+    case BinaryValueKind::Enum: {
+      auto values = toArray(value.values);
+      for (auto number : value.numericValues) {
+        values.push_back(number);
+      }
+      return folly::dynamic::object("enum", std::move(values));
+    }
+    case BinaryValueKind::Array:
+      return folly::dynamic::object("array", toLayout(*value.element));
+    case BinaryValueKind::Union: {
+      folly::dynamic arms = folly::dynamic::array();
+      for (const auto& arm : value.arms) {
+        arms.push_back(toLayout(arm));
+      }
+      return folly::dynamic::object("union", std::move(arms));
+    }
+    case BinaryValueKind::Struct: {
+      folly::dynamic fields = folly::dynamic::array();
+      for (const auto& field : value.structure->fields) {
+        folly::dynamic entry = folly::dynamic::object(
+            "name", std::string(field.name))("value", toLayout(field.value));
+        if (field.optional) {
+          entry["optional"] = true;
+        }
+        fields.push_back(std::move(entry));
+      }
+      return folly::dynamic::object("struct", std::move(fields));
+    }
+  }
+  return nullptr;
+}
+
+folly::dynamic sharedTables() {
+  auto path = std::string(__FILE__);
+  path.resize(path.find("/ReactCommon/"));
+  path +=
+      "/ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json";
+  std::ifstream input(path);
+  EXPECT_TRUE(input.good()) << path;
+  return folly::parseJson(
+      std::string{std::istreambuf_iterator<char>{input}, {}});
+}
+
+} // namespace
 
 // BinaryPropsTest.kt reads these ints: both pin the format.
 TEST(BinaryPropsWriterTest, writesTheTokenLayoutJavaReads) {
@@ -243,81 +505,9 @@ TEST(BinaryPropsWriterTest, recordsWithoutANameAreSkipped) {
       static_cast<int32_t>(ViewPropId::Transform)));
 }
 
-namespace {
-
-folly::dynamic toArray(std::span<const std::string_view> strings) {
-  folly::dynamic result = folly::dynamic::array();
-  for (auto string : strings) {
-    result.push_back(std::string(string));
-  }
-  return result;
-}
-
-// A layout is its kind, or an object with its kind and its enum values,
-// element, arms or fields.
-folly::dynamic toLayout(const BinaryValueDescriptor& value) {
-  switch (value.kind) {
-    case BinaryValueKind::Null:
-      return "null";
-    case BinaryValueKind::Bool:
-      return "bool";
-    case BinaryValueKind::Int32:
-      return "int32";
-    case BinaryValueKind::Float32:
-      return "float32";
-    case BinaryValueKind::Float64:
-      return "float64";
-    case BinaryValueKind::Percent:
-      return "percent";
-    case BinaryValueKind::String:
-      return "string";
-    case BinaryValueKind::Mixed:
-      return "mixed";
-    case BinaryValueKind::Enum: {
-      auto values = toArray(value.values);
-      for (auto number : value.numericValues) {
-        values.push_back(number);
-      }
-      return folly::dynamic::object("enum", std::move(values));
-    }
-    case BinaryValueKind::Array:
-      return folly::dynamic::object("array", toLayout(*value.element));
-    case BinaryValueKind::Union: {
-      folly::dynamic arms = folly::dynamic::array();
-      for (const auto& arm : value.arms) {
-        arms.push_back(toLayout(arm));
-      }
-      return folly::dynamic::object("union", std::move(arms));
-    }
-    case BinaryValueKind::Struct: {
-      folly::dynamic fields = folly::dynamic::array();
-      for (const auto& field : value.structure->fields) {
-        folly::dynamic entry = folly::dynamic::object(
-            "name", std::string(field.name))("value", toLayout(field.value));
-        if (field.optional) {
-          entry["optional"] = true;
-        }
-        fields.push_back(std::move(entry));
-      }
-      return folly::dynamic::object("struct", std::move(fields));
-    }
-  }
-  return nullptr;
-}
-
-} // namespace
-
 // BinaryPropsTest.kt checks BinaryPropIds.kt against the same file.
 TEST(BinaryPropsWriterTest, tablesMatchTheSharedFixture) {
-  auto path = std::string(__FILE__);
-  path.resize(path.find("/ReactCommon/"));
-  path +=
-      "/ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json";
-  std::ifstream input(path);
-  ASSERT_TRUE(input.good()) << path;
-  auto tables =
-      folly::parseJson(std::string{std::istreambuf_iterator<char>{input}, {}});
-
+  auto tables = sharedTables();
   EXPECT_EQ(tables["transformOperations"], toArray(transformOperationNames));
   for (const auto& [component, expected] : tables["enums"].items()) {
     auto names = binaryPropNames(component.asString());
@@ -360,6 +550,35 @@ TEST(BinaryPropsWriterTest, mixedIntegerOutsideInt32MatchesTheMapNumber) {
   EXPECT_FALSE(
       binaryPropsDebug::isSameValue(folly::dynamic(-0.0), folly::dynamic(0)));
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+
+// Every value of every enum prop decodes to the string Props 2.0 sends.
+TEST(BinaryPropsWriterTest, recordsEncodeEveryEnumValue) {
+  auto tables = sharedTables();
+  auto commits = [&](std::initializer_list<const char*> components) {
+    std::vector<dynamic> result;
+    for (auto component : components) {
+      auto structs = tables["structs"].getDefault(component, dynamic::object());
+      for (const auto& [prop, values] : tables["enums"][component].items()) {
+        // Enum values of a struct prop are not a value of the prop itself.
+        if (structs.count(prop) != 0) {
+          continue;
+        }
+        for (const auto& value : values) {
+          result.push_back(dynamic::object(prop, value));
+        }
+      }
+    }
+    return result;
+  };
+  expectRecordsEncodeTheDiffs<ViewProps>(commits({"View"}));
+  expectRecordsEncodeTheDiffs<ParagraphProps>(commits({"View", "Paragraph"}));
+  expectRecordsEncodeTheDiffs<ImageProps>(commits({"View", "Image"}));
+  expectRecordsEncodeTheDiffs<ScrollViewProps>(commits({"View", "ScrollView"}));
+}
+
+#endif
 
 TEST(BinaryPropsWriterTest, replacesCodePointsAboveUnicodeRange) {
   std::vector<int32_t> ints;
@@ -738,6 +957,19 @@ TEST(BinaryPropsWriterTest, compactFixturesDecodeAcrossCppAndJava) {
       layout = &mixedValue;
     else if (kind == "dimension")
       layout = &dimensionValue;
+    else if (kind == "point")
+      layout = &pointValue;
+    else if (kind == "size")
+      layout = &sizeValue;
+    else if (kind == "maintainVisible")
+      layout = binaryPropNames("ScrollView")(
+                   static_cast<int32_t>(
+                       ScrollViewPropId::MaintainVisibleContentPosition))
+                   .layout;
+    else if (kind == "imageSource")
+      layout = binaryPropNames("Image")(
+                   static_cast<int32_t>(ImagePropId::DefaultSource))
+                   .layout;
     else if (kind == "wide") {
       auto count = fixture["fieldCount"].asInt();
       names.reserve(count);

@@ -94,6 +94,8 @@ const facebook::react::BinaryStructDescriptor facebook::react::colorStopLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::dropShadowLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::filterLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::gradientDirectionLayout;
+const facebook::react::BinaryStructDescriptor facebook::react::imageSourceLayout;
+const facebook::react::BinaryStructDescriptor facebook::react::maintainVisibleContentPositionLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::nativeDrawableLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::platformColorLayout;
 const facebook::react::BinaryStructDescriptor facebook::react::radialDimensionsLayout;
@@ -123,6 +125,9 @@ constexpr std::array<facebook::react::BinaryStructField, 2> facebook::react::poi
 constexpr std::array<facebook::react::BinaryStructField, 2> facebook::react::sizeLayoutFields;
 constexpr std::array<facebook::react::BinaryStructField, 4> facebook::react::edgeInsetsLayoutFields;
 constexpr std::array<std::string_view, 15> facebook::react::transformOperationNames;
+constexpr std::array<std::string_view, 20> facebook::react::imagePropNames;
+constexpr std::array<std::string_view, 42> facebook::react::paragraphPropNames;
+constexpr std::array<std::string_view, 45> facebook::react::scrollViewPropNames;
 constexpr std::array<std::string_view, 213> facebook::react::viewPropNames;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
 static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
@@ -362,6 +367,9 @@ constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binary
 constexpr float facebook::react::canonicalize(float value, facebook::react::CSSAngleUnit unit);
 constexpr std::optional<facebook::react::CSSAngleUnit> facebook::react::parseCSSAngleUnit(std::string_view unit);
 constexpr std::optional<facebook::react::CSSLengthUnit> facebook::react::parseCSSLengthUnit(std::string_view unit);
+constexpr std::string_view facebook::react::propName(facebook::react::ImagePropId id);
+constexpr std::string_view facebook::react::propName(facebook::react::ParagraphPropId id);
+constexpr std::string_view facebook::react::propName(facebook::react::ScrollViewPropId id);
 constexpr std::string_view facebook::react::propName(facebook::react::ViewPropId id);
 constexpr uint32_t facebook::react::fnv1aLowercase(std::string_view string);
 facebook::jsi::Value facebook::react::createPromiseAsJSIValue(facebook::jsi::Runtime& rt, facebook::react::PromiseSetupFunctionType&& func);
@@ -416,6 +424,7 @@ std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::AttributedString::Range& range);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
+std::string facebook::react::toString(const facebook::react::ContentInsetAdjustmentBehavior& value);
 std::string facebook::react::toString(const facebook::react::DisplayType& displayType);
 std::string facebook::react::toString(const facebook::react::DynamicTypeRamp& dynamicTypeRamp);
 std::string facebook::react::toString(const facebook::react::EllipsizeMode& ellipsisMode);
@@ -432,6 +441,8 @@ std::string facebook::react::toString(const facebook::react::LineBreak& lineBrea
 std::string facebook::react::toString(const facebook::react::LineBreakMode& lineBreakMode);
 std::string facebook::react::toString(const facebook::react::LineBreakStrategy& lineBreakStrategy);
 std::string facebook::react::toString(const facebook::react::Role& role);
+std::string facebook::react::toString(const facebook::react::ScrollViewIndicatorStyle& value);
+std::string facebook::react::toString(const facebook::react::ScrollViewKeyboardDismissMode& value);
 std::string facebook::react::toString(const facebook::react::ScrollViewSnapToAlignment& value);
 std::string facebook::react::toString(const facebook::react::SharedColor& value);
 std::string facebook::react::toString(const facebook::react::TextAlignment& textAlignment);
@@ -496,7 +507,11 @@ bool facebook::react::exactFloatEquality(T a, T b);
 template <typename T>
 bool facebook::react::floatEquality(T a, T b, T epsilon = static_cast<T>(facebook::react::kDefaultEpsilon));
 template <typename T>
+facebook::react::BinaryMixedValue<T> facebook::react::binaryMixedValue(const T& value);
+template <typename T>
 facebook::react::BinaryUnionArm<T> facebook::react::binaryUnionArm(size_t index, const T& value);
+template <typename T>
+folly::dynamic facebook::react::toDynamic(const facebook::react::BinaryMixedValue<T>& value);
 template <typename T>
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& rawValue, T& result, T defaultValue);
 template <typename T>
@@ -509,6 +524,8 @@ template <typename T>
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& rawValue, T& result);
 template <typename T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const T& value);
+template <typename T>
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::BinaryMixedValue<T>& value);
 template <typename T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::optional<T>& value);
 template <typename T>
@@ -3779,6 +3796,29 @@ enum facebook::react::HyphenationFrequency {
   Normal,
 }
 
+enum facebook::react::ImagePropId : int32_t {
+  BlurRadius,
+  CapInsets,
+  DefaultSource,
+  FadeDuration,
+  Headers,
+  InternalAnalyticTag,
+  LoadingIndicatorSrc,
+  OnError,
+  OnLoad,
+  OnLoadEnd,
+  OnLoadStart,
+  OnProgress,
+  OverlayColor,
+  ProgressiveRenderingEnabled,
+  ResizeMethod,
+  ResizeMode,
+  ResizeMultiplier,
+  ShouldNotifyLoadEvents,
+  Source,
+  TintColor,
+}
+
 enum facebook::react::ImageResizeMode : int8_t {
   Center,
   Contain,
@@ -3786,6 +3826,19 @@ enum facebook::react::ImageResizeMode : int8_t {
   None,
   Repeat,
   Stretch,
+}
+
+enum facebook::react::ImageSourceField : int32_t {
+  Body,
+  Bundle,
+  Cache,
+  Headers,
+  Height,
+  Method,
+  Scale,
+  Type,
+  Uri,
+  Width,
 }
 
 enum facebook::react::ImportantForAccessibility : uint8_t {
@@ -3834,6 +3887,11 @@ enum facebook::react::LineBreakStrategy : uint8_t {
   Standard,
 }
 
+enum facebook::react::MaintainVisibleContentPositionField : int32_t {
+  AutoscrollToTopThreshold,
+  MinIndexForVisible,
+}
+
 enum facebook::react::NativeDrawableField : int32_t {
   Alpha,
   Attribute,
@@ -3852,6 +3910,51 @@ enum facebook::react::OutlineStyle : uint8_t {
   Dashed,
   Dotted,
   Solid,
+}
+
+enum facebook::react::ParagraphPropId : int32_t {
+  AdjustsFontSizeToFit,
+  AllowFontScaling,
+  AndroidHyphenationFrequency,
+  BaseWritingDirection,
+  Color,
+  DataDetectorType,
+  Disabled,
+  DynamicTypeRamp,
+  EllipsizeMode,
+  FontFamily,
+  FontSize,
+  FontSizeMultiplier,
+  FontStyle,
+  FontVariant,
+  FontVariationSettings,
+  FontWeight,
+  IncludeFontPadding,
+  IsHighlighted,
+  IsPressable,
+  LetterSpacing,
+  LineBreak,
+  LineBreakModeIOS,
+  LineBreakStrategyIOS,
+  LineHeight,
+  MaxFontSizeMultiplier,
+  MinimumFontScale,
+  MinimumFontSize,
+  NumberOfLines,
+  OnTextLayout,
+  Selectable,
+  SelectionColor,
+  TextAlign,
+  TextAlignVertical,
+  TextBreakStrategy,
+  TextDecorationColor,
+  TextDecorationLine,
+  TextDecorationStyle,
+  TextShadowColor,
+  TextShadowOffset,
+  TextShadowRadius,
+  TextTransform,
+  WordBreak,
 }
 
 enum facebook::react::PlatformColorField : int32_t {
@@ -4035,6 +4138,54 @@ enum facebook::react::ScrollViewKeyboardDismissMode {
   Interactive,
   None,
   OnDrag,
+}
+
+enum facebook::react::ScrollViewPropId : int32_t {
+  AlwaysBounceHorizontal,
+  AlwaysBounceVertical,
+  AutomaticallyAdjustContentInsets,
+  AutomaticallyAdjustKeyboardInsets,
+  AutomaticallyAdjustsScrollIndicatorInsets,
+  Bounces,
+  BouncesZoom,
+  CanCancelContentTouches,
+  CenterContent,
+  ContentInset,
+  ContentInsetAdjustmentBehavior,
+  ContentOffset,
+  DecelerationRate,
+  DirectionalLockEnabled,
+  DisableIntervalMomentum,
+  EndDraggingSensitivityMultiplier,
+  EndFillColor,
+  FadingEdgeLength,
+  Horizontal,
+  IndicatorStyle,
+  IsInvertedVirtualizedList,
+  KeyboardDismissMode,
+  MaintainVisibleContentPosition,
+  MaximumZoomScale,
+  MinimumZoomScale,
+  NestedScrollEnabled,
+  OverScrollMode,
+  PagingEnabled,
+  PersistentScrollbar,
+  PinchGestureEnabled,
+  ScrollEnabled,
+  ScrollEventThrottle,
+  ScrollIndicatorInsets,
+  ScrollToOverflowEnabled,
+  ScrollsChildToFocus,
+  ScrollsToTop,
+  SendMomentumEvents,
+  ShowsHorizontalScrollIndicator,
+  ShowsVerticalScrollIndicator,
+  SnapToAlignment,
+  SnapToEnd,
+  SnapToInterval,
+  SnapToOffsets,
+  SnapToStart,
+  ZoomScale,
 }
 
 enum facebook::react::ScrollViewSnapToAlignment {
@@ -5798,6 +5949,11 @@ struct facebook::react::AnimatedProp : public facebook::react::AnimatedPropBase 
   public AnimatedProp() = default;
   public AnimatedProp(facebook::react::PropName propName, const T& value);
   public T value;
+}
+
+template <typename T>
+struct facebook::react::BinaryMixedValue {
+  public const T& value;
 }
 
 template <typename T>

@@ -39,6 +39,13 @@ class BaseTextProps {
 
 #ifdef RN_SERIALIZABLE_STATE
   void appendTextAttributesProps(folly::dynamic &result, const BaseTextProps *prevProps) const;
+
+  /*
+   * Writes the text attributes that differ from `oldProps` into `sink`, a
+   * DynamicPropsSink or a BinaryPropsWriter.
+   */
+  template <typename Sink>
+  void diffTextAttributes(Sink &sink, const BaseTextProps &oldProps) const;
 #endif
 };
 

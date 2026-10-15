@@ -159,5 +159,7 @@ if(FANTOM_BINARY_ANIMATIONS)
   target_sources(react_renderer_animationbackend_tests PRIVATE
     ${REACT_COMMON_DIR}/react/renderer/components/view/tests/BinaryPropsWriterTest.cpp
     ${REACT_COMMON_DIR}/react/renderer/components/view/tests/MainPropsDiffTest.cpp
-    ${REACT_COMMON_DIR}/react/renderer/components/view/tests/ViewPropsDiffTest.cpp)
+    ${REACT_COMMON_DIR}/react/renderer/components/view/tests/ViewPropsDiffTest.cpp
+    ${REACT_COMMON_DIR}/react/renderer/components/image/ImageProps.cpp
+    ${REACT_COMMON_DIR}/react/renderer/components/image/conversions.cpp)
 endif()
