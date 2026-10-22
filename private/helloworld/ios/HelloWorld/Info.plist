@@ -49,6 +49,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>RCTSupportsRTL</key>
+	<false/>
 	<key>RCTUseAssetCatalog</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
