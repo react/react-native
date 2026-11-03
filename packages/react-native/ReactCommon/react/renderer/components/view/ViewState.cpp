@@ -9,8 +9,8 @@
 
 namespace facebook::react {
 
-const std::vector<BackgroundImageURLRequest>& ViewState::getBackgroundImageRequests()
-    const {
+const std::vector<BackgroundImageURLRequest>&
+ViewState::getBackgroundImageRequests() const {
   return backgroundImageRequests_;
 }
 
