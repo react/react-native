@@ -5,8 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import <UIKit/UIKit.h>
 #import <React/RCTImageResponseDelegate.h>
+#import <UIKit/UIKit.h>
 #import <react/renderer/components/view/ViewShadowNode.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -21,7 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, weak) id<RCTBackgroundImageURLLoaderDelegate> delegate;
 
-- (void)updateStateWithNewState:(facebook::react::ViewShadowNode::ConcreteState::Shared)state oldState:(facebook::react::ViewShadowNode::ConcreteState::Shared)oldState;
+- (void)updateStateWithNewState:(facebook::react::ViewShadowNode::ConcreteState::Shared)state
+                       oldState:(facebook::react::ViewShadowNode::ConcreteState::Shared)oldState;
 - (nullable UIImage *)loadedImageForUri:(NSString *)uri;
 - (void)reset;
 

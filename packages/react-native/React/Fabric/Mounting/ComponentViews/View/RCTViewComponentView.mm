@@ -1495,10 +1495,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
         itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
       } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
-        CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                         itemIntrinsicSize:backgroundPositioningArea.size
-                                                                            backgroundSize:backgroundSize
-                                                                          backgroundRepeat:backgroundRepeat];
+        CGSize backgroundImageSize =
+            [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
+                                                itemIntrinsicSize:backgroundPositioningArea.size
+                                                   backgroundSize:backgroundSize
+                                                 backgroundRepeat:backgroundRepeat];
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
         itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
       } else if (urlImage != nil) {

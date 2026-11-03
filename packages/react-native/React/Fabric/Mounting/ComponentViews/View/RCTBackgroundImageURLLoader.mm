@@ -7,8 +7,8 @@
 
 #import "RCTBackgroundImageURLLoader.h"
 
-#import <React/RCTLog.h>
 #import <React/RCTImageResponseObserverProxy.h>
+#import <React/RCTLog.h>
 #import <react/renderer/components/view/ViewState.h>
 
 #include <map>
@@ -36,19 +36,19 @@ using namespace facebook::react;
 - (void)updateStateWithNewState:(ViewShadowNode::ConcreteState::Shared)state
                        oldState:(ViewShadowNode::ConcreteState::Shared)oldState
 {
-  const auto* oldRequests = oldState ? &oldState->getData().getBackgroundImageRequests() : nullptr;
-  const auto* newRequests = state ? &state->getData().getBackgroundImageRequests() : nullptr;
+  const auto *oldRequests = oldState ? &oldState->getData().getBackgroundImageRequests() : nullptr;
+  const auto *newRequests = state ? &state->getData().getBackgroundImageRequests() : nullptr;
 
   if (oldRequests && newRequests && *oldRequests == *newRequests) {
     return;
   }
 
   if (oldRequests) {
-    for (const auto& request : *oldRequests) {
+    for (const auto &request : *oldRequests) {
       if (request.imageRequest) {
         auto it = _uriToObserver.find(request.imageSource.uri);
         if (it != _uriToObserver.end()) {
-          auto& observerCoordinator = request.imageRequest->getObserverCoordinator();
+          auto &observerCoordinator = request.imageRequest->getObserverCoordinator();
           observerCoordinator.removeObserver(it->second);
         }
       }
@@ -66,7 +66,7 @@ using namespace facebook::react;
         const std::string &uri = request.imageSource.uri;
         auto [it, inserted] = _uriToObserver.emplace(uri, std::make_shared<RCTImageResponseObserverProxy>(self));
         if (inserted) {
-          auto& observerCoordinator = request.imageRequest->getObserverCoordinator();
+          auto &observerCoordinator = request.imageRequest->getObserverCoordinator();
           observerCoordinator.addObserver(it->second);
         }
       }
@@ -87,7 +87,7 @@ using namespace facebook::react;
       if (request.imageRequest) {
         auto it = _uriToObserver.find(request.imageSource.uri);
         if (it != _uriToObserver.end()) {
-          auto& observerCoordinator = request.imageRequest->getObserverCoordinator();
+          auto &observerCoordinator = request.imageRequest->getObserverCoordinator();
           observerCoordinator.removeObserver(it->second);
         }
       }
@@ -104,7 +104,7 @@ using namespace facebook::react;
 
 - (void)didReceiveImage:(UIImage *)image metadata:(id)metadata fromObserver:(const void *)observer
 {
-  for (const auto& [uri, observerProxy] : _uriToObserver) {
+  for (const auto &[uri, observerProxy] : _uriToObserver) {
     if (observerProxy.get() == observer) {
       NSString *nsUri = [NSString stringWithUTF8String:uri.c_str()];
       _loadedImages[nsUri] = image;
@@ -126,7 +126,7 @@ using namespace facebook::react;
 
 - (void)didReceiveFailure:(NSError *)error fromObserver:(const void *)observer
 {
-  for (const auto& [uri, observerProxy] : _uriToObserver) {
+  for (const auto &[uri, observerProxy] : _uriToObserver) {
     if (observerProxy.get() == observer) {
       NSString *nsUri = [NSString stringWithUTF8String:uri.c_str()];
       RCTLogWarn(@"Failed to load background image: %@ - %@", nsUri, error);

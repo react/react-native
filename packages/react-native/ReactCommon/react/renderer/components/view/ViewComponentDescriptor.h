@@ -16,8 +16,7 @@ namespace facebook::react {
 
 class ImageManager;
 
-class ViewComponentDescriptor
-    : public ConcreteComponentDescriptor<ViewShadowNode> {
+class ViewComponentDescriptor : public ConcreteComponentDescriptor<ViewShadowNode> {
  public:
   ViewComponentDescriptor(const ComponentDescriptorParameters &parameters);
 

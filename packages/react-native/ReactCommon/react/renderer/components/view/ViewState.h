@@ -21,7 +21,8 @@ struct BackgroundImageURLRequest {
   ImageSource imageSource{};
   std::shared_ptr<ImageRequest> imageRequest{};
 
-  bool operator==(const BackgroundImageURLRequest& rhs) const {
+  bool operator==(const BackgroundImageURLRequest &rhs) const
+  {
     return imageSource == rhs.imageSource && imageRequest == rhs.imageRequest;
   }
 };
@@ -31,14 +32,17 @@ class ViewState final {
   ViewState() = default;
 
   explicit ViewState(std::vector<BackgroundImageURLRequest> backgroundImageRequests)
-      : backgroundImageRequests_(std::move(backgroundImageRequests)) {}
+      : backgroundImageRequests_(std::move(backgroundImageRequests))
+  {
+  }
 
-  const std::vector<BackgroundImageURLRequest>& getBackgroundImageRequests() const;
+  const std::vector<BackgroundImageURLRequest> &getBackgroundImageRequests() const;
 
 #ifdef RN_SERIALIZABLE_STATE
-  ViewState(const ViewState& previousState, folly::dynamic data) {}
+  ViewState(const ViewState &previousState, folly::dynamic data) {}
 
-  folly::dynamic getDynamic() const {
+  folly::dynamic getDynamic() const
+  {
     return {};
   }
 #endif
