@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e4e9e60627bba67a534f08561619366b>>
+ * @generated SignedSource<<fa1d0dae0a2191999e30e5bb437cd3eb>>
  */
 
 /**
@@ -203,6 +203,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableLayoutAnimationsOnIOS() override {
     return true;
+  }
+
+  bool enableLazyViewManagerConstantsAndroid() override {
+    return false;
   }
 
   bool enableModuleArgumentNSNullConversionIOS() override {
