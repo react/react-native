@@ -20,6 +20,8 @@
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
 #import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/components/view/TouchEventEmitter.h>
+#import <react/renderer/components/view/ViewProps.h>
+#import <react/renderer/components/view/ViewShadowNode.h>
 #import <react/renderer/core/EventBeat.h>
 #import <react/renderer/core/EventDispatcher.h>
 #import <react/renderer/core/EventListener.h>
@@ -36,6 +38,8 @@ using facebook::react::Props;
 using facebook::react::ScrollViewMaintainVisibleContentPosition;
 using facebook::react::ScrollViewProps;
 using facebook::react::ScrollViewShadowNode;
+using facebook::react::ViewProps;
+using facebook::react::ViewShadowNode;
 
 #if TARGET_OS_IOS
 
@@ -44,6 +48,16 @@ static Props::Shared makeScrollViewProps(bool automaticallyAdjustKeyboardInsets)
   auto props = std::make_shared<ScrollViewProps>();
   props->automaticallyAdjustKeyboardInsets = automaticallyAdjustKeyboardInsets;
   return props;
+}
+
+// A content view with `removeClippedSubviews` on, taller than the scroll views in these tests.
+static RCTViewComponentView *makeClippingContentView()
+{
+  RCTViewComponentView *contentView = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 2000)];
+  auto props = std::make_shared<ViewProps>();
+  props->removeClippedSubviews = true;
+  [contentView updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  return contentView;
 }
 
 namespace {
@@ -284,6 +298,7 @@ class TouchEventRecorder {
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification;
 - (void)_prepareForMaintainVisibleScrollPosition;
 - (void)_adjustForMaintainVisibleContentPosition;
+- (void)_remountChildren;
 @end
 
 @interface RCTInsetTestScrollView : RCTEnhancedScrollView
@@ -375,6 +390,57 @@ class TouchEventRecorder {
   [view _prepareForMaintainVisibleScrollPosition];
   [view _adjustForMaintainVisibleContentPosition];
   XCTAssertEqual(view.scrollView.contentOffset.y, -50);
+}
+
+- (void)testMaintainVisibleContentPositionWithRemoveClippedSubviewsOutsideWindow
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  auto props = std::make_shared<ScrollViewProps>();
+  props->maintainVisibleContentPosition = ScrollViewMaintainVisibleContentPosition{.minIndexForVisible = 0};
+  props->removeClippedSubviews = true;
+  [view updateProps:props oldProps:ScrollViewShadowNode::defaultSharedProps()];
+  RCTViewComponentView *contentView = makeClippingContentView();
+  [view mountChildComponentView:contentView index:0];
+
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  [contentView mountChildComponentView:(id)row index:0];
+  [view _remountChildren];
+
+  [view _prepareForMaintainVisibleScrollPosition];
+  row.frame = CGRectMake(0, 300, 100, 100);
+  [view _adjustForMaintainVisibleContentPosition];
+  XCTAssertEqual(view.scrollView.contentOffset.y, 300);
+}
+
+- (void)testClippedSubviewsAreUpdatedOnceBackInWindow
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:window.bounds];
+  RCTViewComponentView *contentView = makeClippingContentView();
+  [view mountChildComponentView:contentView index:0];
+  [window addSubview:view];
+  [window layoutIfNeeded];
+
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  [contentView mountChildComponentView:(id)row index:0];
+  [view _remountChildren];
+  XCTAssertEqual(row.superview, contentView);
+
+  // Another screen covers this one, a row is mounted and the first one moves out of view
+  [view removeFromSuperview];
+  UIView *newRow = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 100, 100)];
+  [contentView mountChildComponentView:(id)newRow index:1];
+  row.frame = CGRectMake(0, 1500, 100, 100);
+  [view _remountChildren];
+  XCTAssertNil(newRow.superview);
+
+  [window addSubview:view];
+  [window layoutIfNeeded];
+  XCTAssertEqual(newRow.superview, contentView);
+  XCTAssertNil(row.superview);
+
+  // Take the window out of its scene, where UIKit would keep laying it out
+  window.windowScene = nil;
 }
 
 - (void)testViewJSResponderDisablesScrollingAndIsNotCancelled
