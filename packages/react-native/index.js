@@ -37,7 +37,7 @@ module.exports = {
   /**
    * @deprecated Button is deprecated and will be removed in a future release.
    * Build your own button with Pressable instead.
-   * See https://reactnative.dev/docs/button
+   * See https://reactnative.dev/docs/pressable
    */
   // $FlowFixMe[unsafe-getters-setters]
   get Button() {
@@ -45,7 +45,7 @@ module.exports = {
       'button-deprecated',
       'Button is deprecated and will be removed in a future release. ' +
         'Build your own button with Pressable instead. ' +
-        'See https://reactnative.dev/docs/button',
+        'See https://reactnative.dev/docs/pressable',
     );
     return require('./Libraries/Components/Button').default;
   },
