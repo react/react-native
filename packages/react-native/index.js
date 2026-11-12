@@ -34,8 +34,19 @@ module.exports = {
     return require('./Libraries/Components/ActivityIndicator/ActivityIndicator')
       .default;
   },
+  /**
+   * @deprecated Button is deprecated and will be removed in a future release.
+   * Build your own button with Pressable instead.
+   * See https://reactnative.dev/docs/button
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get Button() {
+    warnOnce(
+      'button-deprecated',
+      'Button is deprecated and will be removed in a future release. ' +
+        'Build your own button with Pressable instead. ' +
+        'See https://reactnative.dev/docs/button',
+    );
     return require('./Libraries/Components/Button').default;
   },
   /**
