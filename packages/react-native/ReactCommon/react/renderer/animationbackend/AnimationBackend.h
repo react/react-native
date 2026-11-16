@@ -60,7 +60,14 @@ class AnimationBackend : public UIManagerAnimationBackend {
  private:
   using SurfaceUpdates = std::unordered_map<Tag, AnimationMutation>;
 
-  void commitUpdates(SurfaceId surfaceId, SurfaceUpdates &surfaceUpdates);
+  void commitUpdates(
+      SurfaceId surfaceId,
+      SurfaceUpdates &surfaceUpdates
+#ifdef RN_SERIALIZABLE_STATE
+      ,
+      const std::unordered_map<Tag, AnimationRecordMutation> *records = nullptr
+#endif
+  );
   void unpackMutations(
       AnimationMutations &mutations,
       std::unordered_map<SurfaceId, SurfaceUpdates> &surfaceUpdates,
@@ -69,6 +76,9 @@ class AnimationBackend : public UIManagerAnimationBackend {
       std::unordered_map<SurfaceId, SurfaceUpdates> &surfaceUpdates,
       const std::set<SurfaceId> &asyncFlushSurfaces);
   void applyMutations(std::vector<AnimationMutations> batches);
+#ifdef RN_SERIALIZABLE_STATE
+  void applyBinaryMutations(std::vector<AnimationMutations> &batches);
+#endif
   std::vector<CallbackWithId> callbacks;
   std::shared_ptr<AnimatedPropsRegistry> animatedPropsRegistry_;
   std::shared_ptr<AnimationChoreographer> animationChoreographer_;

@@ -882,6 +882,15 @@ void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedRecords(
+    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
+  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
+    mountingManager_->synchronouslyUpdateAnimatedRecords(records);
+  }
+}
+#endif
+
 void FabricUIManagerBinding::schedulerDidUpdateShadowTree(
     const std::unordered_map<Tag, folly::dynamic>& /*tagToProps*/) {
   // no-op

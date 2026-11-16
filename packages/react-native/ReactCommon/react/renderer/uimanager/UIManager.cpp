@@ -794,6 +794,15 @@ void UIManager::synchronouslyUpdateAnimatedProps(
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+void UIManager::synchronouslyUpdateAnimatedRecords(
+    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
+  if (delegate_ != nullptr) {
+    delegate_->uiManagerShouldSynchronouslyUpdateAnimatedRecords(records);
+  }
+}
+#endif
+
 #pragma mark ContextContainer
 
 std::shared_ptr<const ContextContainer> UIManager::getContextContainer() const {

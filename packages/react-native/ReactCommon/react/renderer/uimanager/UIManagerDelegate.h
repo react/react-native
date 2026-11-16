@@ -20,6 +20,9 @@
 #include <react/renderer/mounting/ShadowTree.h>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationRecordMutation;
+#endif
 
 struct AnimatedProps;
 
@@ -78,6 +81,14 @@ class UIManagerDelegate {
    */
   virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(
       const std::unordered_map<Tag, AnimatedProps> &updates) = 0;
+#ifdef RN_SERIALIZABLE_STATE
+  /*
+   * Synchronous update of binary props records. By default, decodes them and
+   * forwards them to `uiManagerShouldSynchronouslyUpdateAnimatedProps`.
+   */
+  virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
+      const std::unordered_map<Tag, AnimationRecordMutation> &records);
+#endif
 
   /*
    * Called after updateShadowTree is invoked.

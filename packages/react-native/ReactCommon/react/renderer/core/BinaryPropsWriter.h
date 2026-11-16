@@ -18,6 +18,7 @@
 #include <concepts>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -186,8 +187,12 @@ class BinaryPropsWriter {
   void writeTag(BinaryPropTag tag);
 };
 
-folly::dynamic decodeBinaryProp(
-    const int32_t *ints, size_t position, const BinaryPropName &prop);
+/*
+ * The value of the record at `position`, which `prop` describes, as raw props
+ * hold it: an enum's Int as its string, a struct as an object, and a
+ * transform as its operation objects.
+ */
+folly::dynamic decodeBinaryProp(const int32_t *ints, size_t position, const BinaryPropName &prop = {});
 
 /*
  * The number of ints of the token at `position`.

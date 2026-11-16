@@ -153,6 +153,88 @@ public object BinaryPropIds {
     public const val NEXT_FOCUS_RIGHT: Int = 124
     public const val NEXT_FOCUS_UP: Int = 125
     public const val ON_SAFE_AREA_INSETS_CHANGE: Int = 126
+    public const val SHADOW_OFFSET: Int = 127
+    public const val ISOLATION: Int = 128
+    public const val CURSOR: Int = 129
+    public const val WIDTH: Int = 130
+    public const val HEIGHT: Int = 131
+    public const val FLEX: Int = 132
+    public const val ALIGN_CONTENT: Int = 133
+    public const val ALIGN_ITEMS: Int = 134
+    public const val ALIGN_SELF: Int = 135
+    public const val ASPECT_RATIO: Int = 136
+    public const val BOX_SIZING: Int = 137
+    public const val DISPLAY: Int = 138
+    public const val FLEX_BASIS: Int = 139
+    public const val FLEX_DIRECTION: Int = 140
+    public const val ROW_GAP: Int = 141
+    public const val COLUMN_GAP: Int = 142
+    public const val FLEX_GROW: Int = 143
+    public const val FLEX_SHRINK: Int = 144
+    public const val FLEX_WRAP: Int = 145
+    public const val JUSTIFY_CONTENT: Int = 146
+    public const val MAX_HEIGHT: Int = 147
+    public const val MAX_WIDTH: Int = 148
+    public const val MIN_HEIGHT: Int = 149
+    public const val MIN_WIDTH: Int = 150
+    public const val STYLE_OVERFLOW: Int = 151
+    public const val POSITION_TYPE: Int = 152
+    public const val DIRECTION: Int = 153
+    public const val BORDER_CURVE: Int = 154
+    public const val BORDER_TOP_LEFT_CURVE: Int = 155
+    public const val BORDER_TOP_RIGHT_CURVE: Int = 156
+    public const val BORDER_BOTTOM_RIGHT_CURVE: Int = 157
+    public const val BORDER_BOTTOM_LEFT_CURVE: Int = 158
+    public const val BORDER_TOP_START_CURVE: Int = 159
+    public const val BORDER_TOP_END_CURVE: Int = 160
+    public const val BORDER_BOTTOM_START_CURVE: Int = 161
+    public const val BORDER_BOTTOM_END_CURVE: Int = 162
+    public const val BORDER_END_END_CURVE: Int = 163
+    public const val BORDER_END_START_CURVE: Int = 164
+    public const val BORDER_START_END_CURVE: Int = 165
+    public const val BORDER_START_START_CURVE: Int = 166
+    public const val BORDER_LEFT_STYLE: Int = 167
+    public const val BORDER_RIGHT_STYLE: Int = 168
+    public const val BORDER_TOP_STYLE: Int = 169
+    public const val BORDER_BOTTOM_STYLE: Int = 170
+    public const val BORDER_END_STYLE: Int = 171
+    public const val BORDER_START_STYLE: Int = 172
+    public const val BORDER_BLOCK_STYLE: Int = 173
+    public const val BORDER_BLOCK_END_STYLE: Int = 174
+    public const val BORDER_BLOCK_START_STYLE: Int = 175
+    public const val BORDER_HORIZONTAL_WIDTH: Int = 176
+    public const val BORDER_VERTICAL_WIDTH: Int = 177
+    public const val MARGIN_LEFT: Int = 178
+    public const val MARGIN_TOP: Int = 179
+    public const val MARGIN_RIGHT: Int = 180
+    public const val MARGIN_BOTTOM: Int = 181
+    public const val MARGIN_START: Int = 182
+    public const val MARGIN_END: Int = 183
+    public const val MARGIN_HORIZONTAL: Int = 184
+    public const val MARGIN_VERTICAL: Int = 185
+    public const val MARGIN: Int = 186
+    public const val PADDING_LEFT: Int = 187
+    public const val PADDING_TOP: Int = 188
+    public const val PADDING_RIGHT: Int = 189
+    public const val PADDING_BOTTOM: Int = 190
+    public const val PADDING_START: Int = 191
+    public const val PADDING_END: Int = 192
+    public const val PADDING_HORIZONTAL: Int = 193
+    public const val PADDING_VERTICAL: Int = 194
+    public const val PADDING: Int = 195
+    public const val LEFT: Int = 196
+    public const val TOP: Int = 197
+    public const val RIGHT: Int = 198
+    public const val BOTTOM: Int = 199
+    public const val START: Int = 200
+    public const val END: Int = 201
+    public const val INSET_INLINE: Int = 202
+    public const val INSET_BLOCK: Int = 203
+    public const val INSET: Int = 204
+    public const val BORDER_HORIZONTAL_COLOR: Int = 205
+    public const val BORDER_VERTICAL_COLOR: Int = 206
+    public const val BORDER_HORIZONTAL_STYLE: Int = 207
+    public const val BORDER_VERTICAL_STYLE: Int = 208
 
     public const val BORDER_BLOCK_WIDTH: Int = 209
     public const val BORDER_INLINE_WIDTH: Int = 210
@@ -518,6 +600,83 @@ public object BinaryPropIds {
             "slidingdrawer",
             "iconmenu",
         )
+    internal val ISOLATION_VALUES: Array<String> = arrayOf("auto", "isolate")
+    internal val CURSOR_VALUES: Array<String> =
+        arrayOf(
+            "auto",
+            "alias",
+            "all-scroll",
+            "cell",
+            "col-resize",
+            "context-menu",
+            "copy",
+            "crosshair",
+            "default",
+            "e-resize",
+            "ew-resize",
+            "grab",
+            "grabbing",
+            "help",
+            "move",
+            "ne-resize",
+            "nesw-resize",
+            "n-resize",
+            "ns-resize",
+            "nw-resize",
+            "nwse-resize",
+            "no-drop",
+            "none",
+            "not-allowed",
+            "pointer",
+            "progress",
+            "row-resize",
+            "s-resize",
+            "se-resize",
+            "sw-resize",
+            "text",
+            "url",
+            "w-resize",
+            "wait",
+            "zoom-in",
+            "zoom-out",
+        )
+    internal val ALIGN_VALUES: Array<String> =
+        arrayOf(
+            "auto",
+            "flex-start",
+            "center",
+            "flex-end",
+            "stretch",
+            "baseline",
+            "space-between",
+            "space-around",
+            "space-evenly",
+            "start",
+            "end",
+        )
+    internal val BOX_SIZING_VALUES: Array<String> = arrayOf("border-box", "content-box")
+    internal val DISPLAY_VALUES: Array<String> = arrayOf("flex", "none", "contents", "grid")
+    internal val FLEX_DIRECTION_VALUES: Array<String> =
+        arrayOf("column", "column-reverse", "row", "row-reverse")
+    internal val FLEX_WRAP_VALUES: Array<String> = arrayOf("nowrap", "wrap", "wrap-reverse")
+    internal val JUSTIFY_CONTENT_VALUES: Array<String> =
+        arrayOf(
+            "auto",
+            "flex-start",
+            "center",
+            "flex-end",
+            "space-between",
+            "space-around",
+            "space-evenly",
+            "stretch",
+            "start",
+            "end",
+        )
+    internal val POSITION_VALUES: Array<String> = arrayOf("static", "relative", "absolute")
+    internal val DIRECTION_VALUES: Array<String> = arrayOf("inherit", "ltr", "rtl")
+    internal val BORDER_CURVE_VALUES: Array<String> = arrayOf("circular", "continuous")
+    internal val YOGA_KEYWORD_VALUES: Array<String> =
+        arrayOf("auto", "max-content", "fit-content", "stretch")
 
     internal val BACKGROUND_SIZE_VALUES: Array<String> = arrayOf("cover", "contain")
 
@@ -526,16 +685,89 @@ public object BinaryPropIds {
         when (id) {
           ROLE -> ROLE_VALUES
           OUTLINE_STYLE,
-          BORDER_STYLE -> BORDER_STYLE_VALUES
+          BORDER_STYLE,
+          BORDER_LEFT_STYLE,
+          BORDER_RIGHT_STYLE,
+          BORDER_TOP_STYLE,
+          BORDER_BOTTOM_STYLE,
+          BORDER_END_STYLE,
+          BORDER_START_STYLE,
+          BORDER_BLOCK_STYLE,
+          BORDER_BLOCK_END_STYLE,
+          BORDER_BLOCK_START_STYLE,
+          BORDER_HORIZONTAL_STYLE,
+          BORDER_VERTICAL_STYLE -> BORDER_STYLE_VALUES
           MIX_BLEND_MODE -> MIX_BLEND_MODE_VALUES
           POINTER_EVENTS -> POINTER_EVENTS_VALUES
           OVERFLOW,
-          SCROLL -> OVERFLOW_VALUES
+          SCROLL,
+          STYLE_OVERFLOW -> OVERFLOW_VALUES
           BACKFACE_VISIBILITY -> BACKFACE_VISIBILITY_VALUES
           ACCESSIBILITY_LIVE_REGION -> ACCESSIBILITY_LIVE_REGION_VALUES
           IMPORTANT_FOR_ACCESSIBILITY -> IMPORTANT_FOR_ACCESSIBILITY_VALUES
           BACKGROUND_SIZE -> BACKGROUND_SIZE_VALUES
           ACCESSIBILITY_ROLE -> ACCESSIBILITY_ROLE_VALUES
+          ISOLATION -> ISOLATION_VALUES
+          CURSOR -> CURSOR_VALUES
+          ALIGN_CONTENT,
+          ALIGN_ITEMS,
+          ALIGN_SELF -> ALIGN_VALUES
+          BOX_SIZING -> BOX_SIZING_VALUES
+          DISPLAY -> DISPLAY_VALUES
+          FLEX_DIRECTION -> FLEX_DIRECTION_VALUES
+          FLEX_WRAP -> FLEX_WRAP_VALUES
+          JUSTIFY_CONTENT -> JUSTIFY_CONTENT_VALUES
+          POSITION_TYPE -> POSITION_VALUES
+          DIRECTION -> DIRECTION_VALUES
+          BORDER_CURVE,
+          BORDER_TOP_LEFT_CURVE,
+          BORDER_TOP_RIGHT_CURVE,
+          BORDER_BOTTOM_RIGHT_CURVE,
+          BORDER_BOTTOM_LEFT_CURVE,
+          BORDER_TOP_START_CURVE,
+          BORDER_TOP_END_CURVE,
+          BORDER_BOTTOM_START_CURVE,
+          BORDER_BOTTOM_END_CURVE,
+          BORDER_END_END_CURVE,
+          BORDER_END_START_CURVE,
+          BORDER_START_END_CURVE,
+          BORDER_START_START_CURVE -> BORDER_CURVE_VALUES
+          WIDTH,
+          HEIGHT,
+          MIN_WIDTH,
+          MIN_HEIGHT,
+          MAX_WIDTH,
+          MAX_HEIGHT,
+          FLEX_BASIS,
+          ROW_GAP,
+          COLUMN_GAP,
+          MARGIN,
+          MARGIN_LEFT,
+          MARGIN_TOP,
+          MARGIN_RIGHT,
+          MARGIN_BOTTOM,
+          MARGIN_START,
+          MARGIN_END,
+          MARGIN_HORIZONTAL,
+          MARGIN_VERTICAL,
+          PADDING,
+          PADDING_LEFT,
+          PADDING_TOP,
+          PADDING_RIGHT,
+          PADDING_BOTTOM,
+          PADDING_START,
+          PADDING_END,
+          PADDING_HORIZONTAL,
+          PADDING_VERTICAL,
+          LEFT,
+          TOP,
+          RIGHT,
+          BOTTOM,
+          START,
+          END,
+          INSET,
+          INSET_BLOCK,
+          INSET_INLINE -> YOGA_KEYWORD_VALUES
           else -> null
         }
   }

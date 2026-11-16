@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <cstring>
 #include "AnimatedProps.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include "BinaryAnimatedProps.h"
+#endif
 
 namespace facebook::react {
 
@@ -61,6 +64,21 @@ void AnimatedPropsRegistry::update(
     const std::vector<AnimationMutations>& batches) {
   auto lock = std::lock_guard(mutex_);
   for (const auto& mutations : batches) {
+#ifdef RN_SERIALIZABLE_STATE
+    for (const auto& mutation : mutations.records) {
+      auto contextIt = surfaceContexts_.find(mutation.family->getSurfaceId());
+      if (contextIt == surfaceContexts_.end()) {
+        continue;
+      }
+      auto& surfaceContext = contextIt->second;
+      surfaceContext.pendingFamilies.insert(mutation.family);
+      if (auto it = surfaceContext.pendingMap.find(mutation.tag);
+          it != surfaceContext.pendingMap.end() && it->second->rawProps)
+        removeRawAnimatedProps(*it->second->rawProps, mutation.records);
+      mergeBinaryAnimatedProps(
+          surfaceContext.pendingRecords[mutation.tag], mutation.records);
+    }
+#endif
     for (const auto& mutation : mutations.batch) {
       const auto& family = mutation.family;
       react_native_assert(family != nullptr);
@@ -79,6 +97,13 @@ void AnimatedPropsRegistry::update(
                  .first;
       }
       auto& snapshot = it->second;
+#ifdef RN_SERIALIZABLE_STATE
+      if (auto records = surfaceContext.pendingRecords.find(tag);
+          records != surfaceContext.pendingRecords.end() &&
+          animatedProps.rawProps)
+        removeBinaryAnimatedProps(
+            records->second, animatedProps.rawProps->toDynamic());
+#endif
       if (animatedProps.rawProps) {
         const auto& newRawProps = *animatedProps.rawProps;
         auto& currentRawProps = snapshot->rawProps;
@@ -113,6 +138,19 @@ void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
   surfaceContexts_.try_emplace(surfaceId);
 }
 
+namespace {
+std::shared_ptr<PropsSnapshot> copySnapshot(const PropsSnapshot& source) {
+  return std::make_shared<PropsSnapshot>(PropsSnapshot{
+      .props = source.props ? std::make_unique<BaseViewProps>(*source.props)
+                            : nullptr,
+      .propNames = source.propNames,
+      .rawProps = source.rawProps
+          ? std::make_unique<folly::dynamic>(*source.rawProps)
+          : nullptr,
+      .text = source.text});
+}
+} // namespace
+
 std::shared_ptr<const SurfaceSnapshot> AnimatedPropsRegistry::getMap(
     SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
@@ -120,30 +158,43 @@ std::shared_ptr<const SurfaceSnapshot> AnimatedPropsRegistry::getMap(
   if (it == surfaceContexts_.end()) {
     return nullptr;
   }
-  auto& [pendingMap, pendingFamilies, committed] = it->second;
-  if (pendingMap.empty()) {
-    return committed;
+  auto& context = it->second;
+  if (context.pendingMap.empty()
+#ifdef RN_SERIALIZABLE_STATE
+      && context.pendingRecords.empty()
+#endif
+  ) {
+    return context.committed;
   }
 
-  auto next = committed ? std::make_shared<SurfaceSnapshot>(*committed)
-                        : std::make_shared<SurfaceSnapshot>();
-  next->families.insert(pendingFamilies.begin(), pendingFamilies.end());
-  for (auto& [tag, pending] : pendingMap) {
+  auto next = context.committed
+      ? std::make_shared<SurfaceSnapshot>(*context.committed)
+      : std::make_shared<SurfaceSnapshot>();
+  next->families.insert(
+      context.pendingFamilies.begin(), context.pendingFamilies.end());
+#ifdef RN_SERIALIZABLE_STATE
+  for (auto& [tag, records] : context.pendingRecords) {
+    if (auto current = next->map.find(tag);
+        current != next->map.end() && current->second->rawProps) {
+      auto snapshot = copySnapshot(*current->second);
+      removeRawAnimatedProps(*snapshot->rawProps, records);
+      current->second = std::move(snapshot);
+    }
+    mergeBinaryAnimatedProps(next->records[tag], records);
+  }
+#endif
+  for (auto& [tag, pending] : context.pendingMap) {
+#ifdef RN_SERIALIZABLE_STATE
+    if (auto records = next->records.find(tag);
+        records != next->records.end() && pending->rawProps)
+      removeBinaryAnimatedProps(records->second, *pending->rawProps);
+#endif
     auto currentIt = next->map.find(tag);
     if (currentIt == next->map.end()) {
       next->map.emplace(tag, std::move(pending));
       continue;
     }
-    const auto& current = currentIt->second;
-    auto snapshot = std::make_shared<PropsSnapshot>(PropsSnapshot{
-        .props = current->props
-            ? std::make_unique<BaseViewProps>(*current->props)
-            : nullptr,
-        .propNames = current->propNames,
-        .rawProps = current->rawProps
-            ? std::make_unique<folly::dynamic>(*current->rawProps)
-            : nullptr,
-        .text = current->text});
+    auto snapshot = copySnapshot(*currentIt->second);
     if (pending->rawProps) {
       if (snapshot->rawProps) {
         mergeAnimatedRawProps(*snapshot->rawProps, *pending->rawProps);
@@ -165,10 +216,13 @@ std::shared_ptr<const SurfaceSnapshot> AnimatedPropsRegistry::getMap(
     }
     currentIt->second = std::move(snapshot);
   }
-  pendingMap.clear();
-  pendingFamilies.clear();
-  committed = std::move(next);
-  return committed;
+  context.pendingMap.clear();
+  context.pendingFamilies.clear();
+#ifdef RN_SERIALIZABLE_STATE
+  context.pendingRecords.clear();
+#endif
+  context.committed = std::move(next);
+  return context.committed;
 }
 
 void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {

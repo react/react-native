@@ -98,7 +98,10 @@ constexpr std::array<std::string_view, 1> facebook::react::autoValues;
 constexpr std::array<std::string_view, 2> facebook::react::accessibilityCheckedValues;
 constexpr std::array<std::string_view, 2> facebook::react::backgroundImageTypeValues;
 constexpr std::array<std::string_view, 2> facebook::react::backgroundSizeValues;
+constexpr std::array<std::string_view, 2> facebook::react::borderCurveValues;
+constexpr std::array<std::string_view, 2> facebook::react::boxSizingValues;
 constexpr std::array<std::string_view, 2> facebook::react::gradientDirectionTypeValues;
+constexpr std::array<std::string_view, 2> facebook::react::isolationValues;
 constexpr std::array<std::string_view, 2> facebook::react::nativeDrawableTypeValues;
 constexpr std::array<std::string_view, 2> facebook::react::radialGradientShapeValues;
 constexpr std::array<std::string_view, 2> facebook::react::wordBreakValues;
@@ -106,17 +109,22 @@ constexpr std::array<std::string_view, 3> facebook::react::accessibilityLiveRegi
 constexpr std::array<std::string_view, 3> facebook::react::backfaceVisibilityValues;
 constexpr std::array<std::string_view, 3> facebook::react::baseWritingDirectionValues;
 constexpr std::array<std::string_view, 3> facebook::react::borderStyleValues;
+constexpr std::array<std::string_view, 3> facebook::react::directionValues;
+constexpr std::array<std::string_view, 3> facebook::react::flexWrapValues;
 constexpr std::array<std::string_view, 3> facebook::react::fontStyleValues;
 constexpr std::array<std::string_view, 3> facebook::react::hyphenationFrequencyValues;
 constexpr std::array<std::string_view, 3> facebook::react::imageSourceTypeValues;
 constexpr std::array<std::string_view, 3> facebook::react::indicatorStyleValues;
 constexpr std::array<std::string_view, 3> facebook::react::keyboardDismissModeValues;
 constexpr std::array<std::string_view, 3> facebook::react::overflowValues;
+constexpr std::array<std::string_view, 3> facebook::react::positionValues;
 constexpr std::array<std::string_view, 3> facebook::react::snapToAlignmentValues;
 constexpr std::array<std::string_view, 3> facebook::react::textBreakStrategyValues;
 constexpr std::array<std::string_view, 4> facebook::react::backgroundRepeatValues;
 constexpr std::array<std::string_view, 4> facebook::react::contentInsetAdjustmentBehaviorValues;
+constexpr std::array<std::string_view, 4> facebook::react::displayValues;
 constexpr std::array<std::string_view, 4> facebook::react::ellipsizeModeValues;
+constexpr std::array<std::string_view, 4> facebook::react::flexDirectionValues;
 constexpr std::array<std::string_view, 4> facebook::react::gradientKeywordValues;
 constexpr std::array<std::string_view, 4> facebook::react::imageSourceCacheValues;
 constexpr std::array<std::string_view, 4> facebook::react::importantForAccessibilityValues;
@@ -126,6 +134,7 @@ constexpr std::array<std::string_view, 4> facebook::react::pointerEventsValues;
 constexpr std::array<std::string_view, 4> facebook::react::radialGradientSizeValues;
 constexpr std::array<std::string_view, 4> facebook::react::textAlignVerticalValues;
 constexpr std::array<std::string_view, 4> facebook::react::textDecorationLineValues;
+constexpr std::array<std::string_view, 4> facebook::react::yogaKeywordValues;
 constexpr std::array<std::string_view, 5> facebook::react::dataDetectorTypeValues;
 constexpr std::array<std::string_view, 5> facebook::react::textDecorationStyleValues;
 constexpr std::array<std::string_view, 5> facebook::react::textTransformValues;
@@ -133,10 +142,13 @@ constexpr std::array<std::string_view, 6> facebook::react::lineBreakModeValues;
 constexpr std::array<std::string_view, 6> facebook::react::resizeModeValues;
 constexpr std::array<std::string_view, 7> facebook::react::textAlignValues;
 constexpr std::array<std::string_view, 9> facebook::react::fontWeightValues;
+constexpr std::array<std::string_view, 10> facebook::react::justifyContentValues;
+constexpr std::array<std::string_view, 11> facebook::react::alignValues;
 constexpr std::array<std::string_view, 11> facebook::react::dynamicTypeRampValues;
 constexpr std::array<std::string_view, 15> facebook::react::imagePropNames;
 constexpr std::array<std::string_view, 15> facebook::react::transformOperationNames;
 constexpr std::array<std::string_view, 17> facebook::react::mixBlendModeValues;
+constexpr std::array<std::string_view, 36> facebook::react::cursorValues;
 constexpr std::array<std::string_view, 40> facebook::react::accessibilityRoleValues;
 constexpr std::array<std::string_view, 42> facebook::react::paragraphPropNames;
 constexpr std::array<std::string_view, 45> facebook::react::scrollViewPropNames;
@@ -286,7 +298,8 @@ facebook::react::ValueUnit facebook::react::toValueUnit(const facebook::react::R
 facebook::yoga::FloatOptional facebook::react::convertAspectRatio(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value);
 facebook::yoga::FloatOptional facebook::react::yogaOptionalFloatFromFloat(Float value);
 float facebook::react::yogaFloatFromFloat(Float value);
-folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop = {});
+folly::dynamic facebook::react::decodeBinaryPropForDebug(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names);
 int facebook::react::toInt(const facebook::react::DisplayType& displayType);
 int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirection);
@@ -2312,6 +2325,13 @@ enum facebook::react::ViewPropId : int32_t {
   TransformOrigin,
   Width,
   ZIndex,
+}
+
+enum facebook::react::YogaKeyword : int32_t {
+  Auto,
+  FitContent,
+  MaxContent,
+  Stretch,
 }
 
 struct facebook::react::AccessibilityAction {

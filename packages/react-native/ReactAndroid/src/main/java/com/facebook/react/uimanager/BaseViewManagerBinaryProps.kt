@@ -211,6 +211,7 @@ internal fun readViewProp(buffer: IntArray, i: Int): Any? =
       Id.BACKGROUND_SIZE -> readBackgroundSize(buffer, i)
       Id.BACKGROUND_POSITION -> readStructArray(buffer, i, ::readEdgeInsets)
       Id.BACKGROUND_REPEAT -> readStructArray(buffer, i, ::readBackgroundRepeat)
+      Id.SHADOW_OFFSET -> readStruct(buffer, i, ::readSize)
       else -> readEnumOrValue(buffer, i, Id.enumValues(BinaryProps.propId(buffer, i)))
     }
 

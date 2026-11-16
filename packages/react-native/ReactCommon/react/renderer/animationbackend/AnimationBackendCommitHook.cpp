@@ -8,6 +8,9 @@
 #include <react/renderer/animationbackend/AnimationBackendCommitHook.h>
 
 #include <utility>
+#ifdef RN_SERIALIZABLE_STATE
+#include "BinaryAnimatedProps.h"
+#endif
 
 namespace facebook::react {
 
@@ -35,24 +38,61 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
   }
   const auto& surfaceFamilies = committed->families;
   const auto& updates = committed->map;
+#ifdef RN_SERIALIZABLE_STATE
+  const auto& records = committed->records;
+#endif
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,
-          [&surfaceFamilies, &updates](
-              const ShadowNode& shadowNode,
-              const ShadowNodeFragment& fragment) {
+          [&surfaceFamilies,
+           &updates
+#ifdef RN_SERIALIZABLE_STATE
+           ,
+           &records
+#endif
+  ](const ShadowNode& shadowNode, const ShadowNodeFragment& fragment) {
+            static const PropsSnapshot emptySnapshot;
             auto newProps = ShadowNodeFragment::propsPlaceholder();
             auto children = fragment.children;
             std::shared_ptr<BaseViewProps> viewProps = nullptr;
-            if (auto updatesIter = updates.find(shadowNode.getTag());
-                updatesIter != updates.end() &&
+            auto updatesIter = updates.find(shadowNode.getTag());
+            const auto* snapshot = updatesIter == updates.end()
+                ? &emptySnapshot
+                : updatesIter->second.get();
+#ifdef RN_SERIALIZABLE_STATE
+            static const std::vector<int32_t> noRecords;
+            auto recordsIter = records.find(shadowNode.getTag());
+            const auto& viewRecords =
+                recordsIter == records.end() ? noRecords : recordsIter->second;
+#endif
+            if ((updatesIter != updates.end()
+#ifdef RN_SERIALIZABLE_STATE
+                 || !viewRecords.empty()
+#endif
+                     ) &&
                 surfaceFamilies.contains(shadowNode.getFamilyShared())) {
-              auto& snapshot = updatesIter->second;
-              if (!snapshot->propNames.empty() || snapshot->rawProps) {
+              if (!snapshot->propNames.empty() || snapshot->rawProps
+#ifdef RN_SERIALIZABLE_STATE
+                  || !viewRecords.empty()
+#endif
+              ) {
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
                     *shadowNode.getContextContainer()};
-                if (snapshot->rawProps) {
+#ifdef RN_SERIALIZABLE_STATE
+                if (!viewRecords.empty() &&
+                    !supportsBinaryAnimatedProps(*shadowNode.getProps())) {
+                  auto raw = snapshot->rawProps ? *snapshot->rawProps
+                                                : folly::dynamic::object();
+                  mergeAnimatedRawProps(
+                      raw, decodeBinaryAnimatedProps(viewRecords));
+                  newProps = shadowNode.getComponentDescriptor().cloneProps(
+                      propsParserContext,
+                      shadowNode.getProps(),
+                      RawProps(std::move(raw)));
+                } else
+#endif
+                    if (snapshot->rawProps) {
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext,
                       shadowNode.getProps(),
@@ -62,13 +102,21 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                       propsParserContext, shadowNode.getProps(), {});
                 }
                 viewProps = std::const_pointer_cast<BaseViewProps>(
-                    std::static_pointer_cast<const BaseViewProps>(newProps));
+                    std::dynamic_pointer_cast<const BaseViewProps>(newProps));
               }
 
-              for (const auto& propName : snapshot->propNames) {
-                updateProp(propName, *viewProps, *snapshot);
+              if (viewProps) {
+                for (const auto& propName : snapshot->propNames) {
+                  updateProp(propName, *viewProps, *snapshot);
+                }
               }
 
+#ifdef RN_SERIALIZABLE_STATE
+              if (viewProps && supportsBinaryAnimatedProps(*newProps) &&
+                  !viewRecords.empty()) {
+                applyBinaryAnimatedProps(*viewProps, viewRecords);
+              }
+#endif
               if (snapshot->text) {
                 children =
                     childrenWithText(shadowNode, fragment, *snapshot->text);

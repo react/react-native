@@ -6,8 +6,16 @@
  */
 
 #include <gtest/gtest.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
+#endif
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackend.h>
+#include <react/renderer/components/text/TextShadowNode.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/element/ComponentBuilder.h>
 #include <react/renderer/element/Element.h>
@@ -29,6 +37,11 @@ class TestAnimationChoreographer : public AnimationChoreographer {
 class RecordingUIManagerDelegate : public UIManagerDelegate {
  public:
   std::unordered_map<Tag, folly::dynamic> synchronousUpdates;
+  std::vector<OnSurfaceStartCallback> surfaceStartCallbacks;
+#ifdef RN_SERIALIZABLE_STATE
+  size_t synchronousBatchCount{0};
+  std::unordered_map<Tag, std::vector<int32_t>> binaryUpdates;
+#endif
 
   void uiManagerShouldSynchronouslyUpdateViewOnUIThread(
       Tag tag,
@@ -38,6 +51,15 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
 
   void uiManagerShouldSynchronouslyUpdateAnimatedProps(
       const std::unordered_map<Tag, AnimatedProps>& /*updates*/) override {}
+#ifdef RN_SERIALIZABLE_STATE
+  void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
+      const std::unordered_map<Tag, AnimationRecordMutation>& records)
+      override {
+    synchronousBatchCount++;
+    for (const auto& [tag, mutation] : records)
+      binaryUpdates[tag] = mutation.records;
+  }
+#endif
   void uiManagerDidFinishTransaction(
       std::shared_ptr<const MountingCoordinator> /*mountingCoordinator*/,
       bool /*mountSynchronously*/) override {}
@@ -64,7 +86,9 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
   void uiManagerDidFinishReactCommit(
       const ShadowTree& /*shadowTree*/) override {}
   void uiManagerShouldAddOnSurfaceStartCallback(
-      OnSurfaceStartCallback&& /*callback*/) override {}
+      OnSurfaceStartCallback&& callback) override {
+    surfaceStartCallbacks.push_back(std::move(callback));
+  }
   void uiManagerDidCaptureViewSnapshot(Tag /*tag*/, SurfaceId /*surfaceId*/)
       override {}
   void uiManagerDidSetViewSnapshot(
@@ -137,5 +161,94 @@ TEST_F(AnimationBackendTest, textOnlyMutationIsNotWrittenDirectly) {
 
   EXPECT_TRUE(delegate.synchronousUpdates.empty());
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+class BinaryBackendFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableBinaryPropsAndroid() override {
+    return true;
+  }
+  bool enablePropsUpdateReconciliationAndroid() override {
+    return true;
+  }
+};
+
+TEST_F(
+    AnimationBackendTest,
+    BinaryNestedTextUsesItsDescriptorOnCommitAndReplay) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  std::shared_ptr<TextShadowNode> text;
+  auto root = builder.build(
+      Element<RootShadowNode>().surfaceId(1).tag(1).children(
+          {Element<TextShadowNode>().surfaceId(1).tag(2).children(
+              {Element<TextShadowNode>().surfaceId(1).tag(3).reference(
+                  text)})}));
+  auto tree = std::make_unique<ShadowTree>(
+      1, LayoutConstraints{}, LayoutContext{}, *uiManager, *contextContainer);
+  auto* shadowTree = tree.get();
+  tree->commit([&](const RootShadowNode&) { return root; }, {});
+  uiManager->startSurface(
+      std::move(tree), "test", folly::dynamic::object(), DisplayMode::Visible);
+  for (const auto& callback : delegate.surfaceStartCallbacks)
+    callback(*shadowTree);
+  auto color = colorFromRGBA(12, 34, 56, 255);
+  backend->pushAnimationMutations([&](AnimationTimestamp) {
+    AnimatedPropsBuilder props;
+    props.setBackgroundColor(color);
+    AnimationMutations mutations;
+    props.addMutation(mutations, 3, text->getFamilyShared(), true);
+    return mutations;
+  });
+  auto currentProps = [&]() -> const TextProps& {
+    return static_cast<const TextProps&>(*shadowTree->getCurrentRevision()
+                                              .rootShadowNode->getChildren()
+                                              .front()
+                                              ->getChildren()
+                                              .front()
+                                              ->getProps());
+  };
+  EXPECT_EQ(currentProps().textAttributes.backgroundColor, color);
+  shadowTree->commit(
+      [&](const RootShadowNode&) {
+        return std::static_pointer_cast<RootShadowNode>(
+            root->ShadowNode::clone({}));
+      },
+      {.source = ShadowTreeCommitSource::React});
+  EXPECT_EQ(currentProps().textAttributes.backgroundColor, color);
+  uiManager->stopSurface(1);
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimationBackendTest, BinaryDirectAndCommittedViewsShareOneFrameBatch) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  auto second = builder.build(Element<ViewShadowNode>().surfaceId(2).tag(20));
+  backend->pushAnimationMutations([&](AnimationTimestamp) {
+    AnimatedPropsBuilder props;
+    props.setWidth(yoga::Style::SizeLength::points(100));
+    props.setOpacity(0.25f);
+    AnimationMutations mutations;
+    props.addMutation(mutations, 10, node->getFamilyShared(), true);
+    props.setOpacity(0.75f);
+    props.addMutation(mutations, 20, second->getFamilyShared());
+    props.setOpacity(0.5f);
+    props.addMutation(mutations, 10, node->getFamilyShared());
+    return mutations;
+  });
+  EXPECT_EQ(delegate.synchronousBatchCount, 1);
+  ASSERT_EQ(delegate.binaryUpdates.size(), 2);
+  BaseViewProps props;
+  applyBinaryAnimatedProps(props, delegate.binaryUpdates.at(10));
+  EXPECT_EQ(props.opacity, 0.5f);
+  EXPECT_EQ(
+      props.yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::Style::SizeLength::points(100));
+  applyBinaryAnimatedProps(props, delegate.binaryUpdates.at(20));
+  EXPECT_EQ(props.opacity, 0.75f);
+  EXPECT_TRUE(delegate.synchronousUpdates.empty());
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+#endif
 
 } // namespace facebook::react

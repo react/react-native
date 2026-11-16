@@ -24,9 +24,22 @@ struct AnimationMutation {
   bool hasLayoutUpdates{false};
 };
 
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationRecordMutation {
+  Tag tag;
+  std::shared_ptr<const ShadowNodeFamily> family;
+  std::vector<int32_t> records;
+  bool hasLayoutUpdates{false};
+};
+#endif
+
 struct AnimationMutations {
   std::vector<AnimationMutation> batch;
   std::set<SurfaceId> asyncFlushSurfaces;
+#ifdef RN_SERIALIZABLE_STATE
+  // Binary props records, applied before the map mutations of this batch.
+  std::vector<AnimationRecordMutation> records;
+#endif
 };
 
 } // namespace facebook::react

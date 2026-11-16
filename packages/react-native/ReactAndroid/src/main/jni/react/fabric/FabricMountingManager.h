@@ -19,6 +19,7 @@
 namespace facebook::react {
 
 struct AnimatedProps;
+struct AnimationRecordMutation;
 
 class MountingTransaction;
 
@@ -95,6 +96,8 @@ class FabricMountingManager final {
 
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 
+  void synchronouslyUpdateAnimatedRecords(const std::unordered_map<Tag, AnimationRecordMutation> &records);
+
   void captureViewSnapshot(Tag tag, SurfaceId surfaceId);
 
   void setViewSnapshot(Tag sourceTag, Tag targetTag, SurfaceId surfaceId);
@@ -105,6 +108,8 @@ class FabricMountingManager final {
 
  private:
   bool isOnMainThread();
+
+  void synchronouslyUpdateViewBinaryBatch(const std::vector<int32_t> &records, std::vector<folly::dynamic> fallback);
 
   void preallocateRegisteredView(const ShadowView &shadowView);
 

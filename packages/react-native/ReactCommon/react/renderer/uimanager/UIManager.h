@@ -34,6 +34,9 @@
 #include <vector>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationRecordMutation;
+#endif
 
 class LazyShadowTreeRevisionConsistencyManager;
 class LeakChecker;
@@ -94,6 +97,9 @@ class UIManager final : public ShadowTreeDelegate {
   void synchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props);
 
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
+#ifdef RN_SERIALIZABLE_STATE
+  void synchronouslyUpdateAnimatedRecords(const std::unordered_map<Tag, AnimationRecordMutation> &records);
+#endif
 
   /*
    * Provides access to a UIManagerBinding.

@@ -8,6 +8,9 @@
 #include "AnimationBackend.h"
 #include "AnimatedPropsRegistry.h"
 #include "AnimationBackendCommitHook.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include "BinaryAnimatedProps.h"
+#endif
 
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -47,12 +50,53 @@ static inline Props::Shared cloneProps(
   }
 
   auto viewProps = std::const_pointer_cast<BaseViewProps>(
-      std::static_pointer_cast<const BaseViewProps>(newProps));
-  for (auto& animatedProp : animatedProps.props) {
-    cloneProp(*viewProps, *animatedProp);
+      std::dynamic_pointer_cast<const BaseViewProps>(newProps));
+  if (viewProps) {
+    for (auto& animatedProp : animatedProps.props) {
+      cloneProp(*viewProps, *animatedProp);
+    }
   }
   return newProps;
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+static const std::vector<int32_t>& viewRecords(
+    const std::unordered_map<Tag, AnimationRecordMutation>* records,
+    Tag tag) {
+  static const std::vector<int32_t> none;
+  if (!records) {
+    return none;
+  }
+  auto it = records->find(tag);
+  return it == records->end() ? none : it->second.records;
+}
+
+static Props::Shared cloneProps(
+    AnimatedProps& animatedProps,
+    const std::vector<int32_t>& records,
+    const ShadowNode& shadowNode) {
+  if (records.empty()) {
+    return cloneProps(animatedProps, shadowNode);
+  }
+  PropsParserContext propsParserContext{
+      shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
+  if (!supportsBinaryAnimatedProps(*shadowNode.getProps())) {
+    auto raw = animationbackend::packAnimatedProps(animatedProps);
+    mergeAnimatedRawProps(raw, decodeBinaryAnimatedProps(records));
+    return shadowNode.getComponentDescriptor().cloneProps(
+        propsParserContext, shadowNode.getProps(), RawProps(std::move(raw)));
+  }
+  auto newProps = animatedProps.rawProps || !animatedProps.props.empty()
+      ? cloneProps(animatedProps, shadowNode)
+      : shadowNode.getComponentDescriptor().cloneProps(
+            propsParserContext, shadowNode.getProps(), {});
+  applyBinaryAnimatedProps(
+      *std::const_pointer_cast<BaseViewProps>(
+          std::static_pointer_cast<const BaseViewProps>(newProps)),
+      records);
+  return newProps;
+}
+#endif
 
 // Combines two mutations of the same view from one frame.
 static void mergeMutation(
@@ -163,6 +207,12 @@ void AnimationBackend::applySurfaceUpdates(
 
 void AnimationBackend::applyMutations(std::vector<AnimationMutations> batches) {
   animatedPropsRegistry_->update(batches);
+#ifdef RN_SERIALIZABLE_STATE
+  if (useBinaryAnimatedProps()) {
+    applyBinaryMutations(batches);
+    return;
+  }
+#endif
   std::unordered_map<SurfaceId, SurfaceUpdates> surfaceUpdates;
   std::set<SurfaceId> asyncFlushSurfaces;
   for (auto& mutations : batches) {
@@ -170,6 +220,84 @@ void AnimationBackend::applyMutations(std::vector<AnimationMutations> batches) {
   }
   applySurfaceUpdates(surfaceUpdates, asyncFlushSurfaces);
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+// A view with raw props keeps its whole update as raw props, so records meeting
+// raw props in one frame are decoded into them in arrival order.
+void AnimationBackend::applyBinaryMutations(
+    std::vector<AnimationMutations>& batches) {
+  std::unordered_map<SurfaceId, SurfaceUpdates> surfaceUpdates;
+  std::unordered_map<Tag, AnimationRecordMutation> records;
+  std::set<SurfaceId> asyncFlushSurfaces;
+  for (auto& mutations : batches) {
+    for (auto& mutation : mutations.records) {
+      auto& updates = surfaceUpdates[mutation.family->getSurfaceId()];
+      if (auto it = updates.find(mutation.tag);
+          it != updates.end() && it->second.props.rawProps) {
+        auto raw = it->second.props.rawProps->toDynamic();
+        mergeAnimatedRawProps(raw, decodeBinaryAnimatedProps(mutation.records));
+        it->second.props.rawProps = std::make_unique<RawProps>(std::move(raw));
+        it->second.hasLayoutUpdates |= mutation.hasLayoutUpdates;
+        continue;
+      }
+      auto [it, inserted] =
+          records.try_emplace(mutation.tag, std::move(mutation));
+      if (!inserted) {
+        mergeBinaryAnimatedProps(it->second.records, mutation.records);
+        it->second.hasLayoutUpdates |= mutation.hasLayoutUpdates;
+      }
+    }
+    for (auto& mutation : mutations.batch) {
+      auto it = records.find(mutation.tag);
+      if (it == records.end() || !mutation.props.rawProps) {
+        continue;
+      }
+      auto raw = decodeBinaryAnimatedProps(it->second.records);
+      mergeAnimatedRawProps(raw, mutation.props.rawProps->toDynamic());
+      mutation.props.rawProps = std::make_unique<RawProps>(std::move(raw));
+      mutation.hasLayoutUpdates |= it->second.hasLayoutUpdates;
+      records.erase(it);
+    }
+    unpackMutations(mutations, surfaceUpdates, asyncFlushSurfaces);
+  }
+
+  std::unordered_map<Tag, AnimatedProps> direct;
+  for (auto& [surfaceId, updates] : surfaceUpdates) {
+    for (auto& [tag, mutation] : updates) {
+      direct.emplace(tag, std::move(mutation.props));
+    }
+  }
+  // Branching commits consume RawProps, so direct writes precede the commits.
+  if (auto uiManager = uiManager_.lock(); uiManager && !records.empty()) {
+    uiManager->synchronouslyUpdateAnimatedRecords(records);
+  }
+  if (!direct.empty()) {
+    synchronouslyUpdateProps(direct);
+  }
+  for (auto& [surfaceId, updates] : surfaceUpdates) {
+    std::erase_if(updates, [&](const auto& entry) {
+      return !entry.second.hasLayoutUpdates && !direct.at(entry.first).text;
+    });
+    for (auto& [tag, mutation] : updates) {
+      mutation.props = std::move(direct.at(tag));
+    }
+  }
+  for (const auto& [tag, mutation] : records) {
+    if (mutation.hasLayoutUpdates) {
+      surfaceUpdates[mutation.family->getSurfaceId()].try_emplace(
+          tag,
+          AnimationMutation{
+              .tag = tag, .family = mutation.family, .hasLayoutUpdates = true});
+    }
+  }
+  for (auto& [surfaceId, updates] : surfaceUpdates) {
+    if (!updates.empty()) {
+      commitUpdates(surfaceId, updates, &records);
+    }
+  }
+  requestAsyncFlushForSurfaces(asyncFlushSurfaces);
+}
+#endif
 
 void AnimationBackend::onAnimationFrame(AnimationTimestamp timestamp) {
   std::vector<CallbackWithId> callbacksCopy;
@@ -235,7 +363,12 @@ void AnimationBackend::pushAnimationMutations(const Callback& callback) {
 
 void AnimationBackend::commitUpdates(
     SurfaceId surfaceId,
-    SurfaceUpdates& surfaceUpdates) {
+    SurfaceUpdates& surfaceUpdates
+#ifdef RN_SERIALIZABLE_STATE
+    ,
+    const std::unordered_map<Tag, AnimationRecordMutation>* records
+#endif
+) {
   auto uiManager = uiManager_.lock();
   if (!uiManager) {
     return;
@@ -247,16 +380,13 @@ void AnimationBackend::commitUpdates(
   }
 
   uiManager->getShadowTreeRegistry().visit(
-      surfaceId,
-      [&surfaceFamilies, &surfaceUpdates](const ShadowTree& shadowTree) {
+      surfaceId, [&](const ShadowTree& shadowTree) {
         shadowTree.commit(
-            [&surfaceFamilies,
-             &surfaceUpdates](const RootShadowNode& oldRootShadowNode) {
+            [&](const RootShadowNode& oldRootShadowNode) {
               return std::static_pointer_cast<RootShadowNode>(
                   oldRootShadowNode.cloneMultiple(
                       surfaceFamilies,
-                      [&surfaceFamilies, &surfaceUpdates](
-                          const ShadowNode& shadowNode,
+                      [&](const ShadowNode& shadowNode,
                           const ShadowNodeFragment& fragment) {
                         auto newProps = ShadowNodeFragment::propsPlaceholder();
                         auto children = fragment.children;
@@ -264,7 +394,14 @@ void AnimationBackend::commitUpdates(
                                 shadowNode.getFamilyShared())) {
                           auto& animatedProps =
                               surfaceUpdates.at(shadowNode.getTag()).props;
+#ifdef RN_SERIALIZABLE_STATE
+                          newProps = cloneProps(
+                              animatedProps,
+                              viewRecords(records, shadowNode.getTag()),
+                              shadowNode);
+#else
                           newProps = cloneProps(animatedProps, shadowNode);
+#endif
                           if (animatedProps.text) {
                             children = childrenWithText(
                                 shadowNode, fragment, *animatedProps.text);
@@ -282,7 +419,11 @@ void AnimationBackend::commitUpdates(
 
 void AnimationBackend::synchronouslyUpdateProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
-  if (ReactNativeFeatureFlags::optimizedAnimatedPropUpdates()) {
+  if (
+#ifdef RN_SERIALIZABLE_STATE
+      useBinaryAnimatedProps() ||
+#endif
+      ReactNativeFeatureFlags::optimizedAnimatedPropUpdates()) {
     if (auto uiManager = uiManager_.lock()) {
       uiManager->synchronouslyUpdateAnimatedProps(updates);
     }

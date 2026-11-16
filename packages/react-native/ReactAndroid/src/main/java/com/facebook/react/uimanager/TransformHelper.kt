@@ -187,6 +187,14 @@ public object TransformHelper {
           }
           "scaleX" -> MatrixMathHelper.applyScaleX(helperMatrix, transform.getDouble(transformType))
           "scaleY" -> MatrixMathHelper.applyScaleY(helperMatrix, transform.getDouble(transformType))
+          "scaleZ" -> MatrixMathHelper.applyScaleZ(helperMatrix, transform.getDouble(transformType))
+          "translateZ" ->
+              MatrixMathHelper.applyTranslate3D(
+                  helperMatrix,
+                  0.0,
+                  0.0,
+                  transform.getDouble(transformType),
+              )
           "translate" -> {
             val value = transform.getArray(transformType)!!
             val x =

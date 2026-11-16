@@ -28,16 +28,25 @@ struct PropsSnapshot {
 };
 
 using SnapshotMap = std::unordered_map<Tag, std::shared_ptr<const PropsSnapshot>>;
+#ifdef RN_SERIALIZABLE_STATE
+using RecordsMap = std::unordered_map<Tag, std::vector<int32_t>>;
+#endif
 
 struct SurfaceSnapshot {
   std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> families;
   SnapshotMap map;
+#ifdef RN_SERIALIZABLE_STATE
+  RecordsMap records;
+#endif
 };
 
 struct SurfaceContext {
   std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>> pendingMap;
   std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> pendingFamilies;
   std::shared_ptr<const SurfaceSnapshot> committed;
+#ifdef RN_SERIALIZABLE_STATE
+  RecordsMap pendingRecords;
+#endif
 };
 
 /*
