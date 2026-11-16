@@ -12,6 +12,9 @@
 #include "StyleAnimatedNode.h"
 
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
 #include <react/renderer/animated/internal/NativeAnimatedAllowlist.h>
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
 #include <react/renderer/animated/nodes/ObjectAnimatedNode.h>
@@ -39,7 +42,19 @@ StyleAnimatedNode::StyleAnimatedNode(
     Tag tag,
     const folly::dynamic& config,
     NativeAnimatedNodesManager& manager)
-    : AnimatedNode(tag, config, manager, AnimatedNodeType::Style) {}
+    : AnimatedNode(tag, config, manager, AnimatedNodeType::Style) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (manager.useSharedAnimatedBackend() && useBinaryAnimatedProps()) {
+    binaryPropNodes_ = binaryAnimatedPropNodes(getConfig()["style"]);
+  }
+#endif
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+bool StyleAnimatedNode::collectBinaryProps(std::vector<int32_t>& records) {
+  return collectBinaryAnimatedProps(binaryPropNodes_, *manager_, records, true);
+}
+#endif
 
 void StyleAnimatedNode::collectViewUpdates(folly::dynamic& props) {
   const auto& style = getConfig()["style"];

@@ -15,6 +15,10 @@
 
 #include "AnimatedNode.h"
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+
 namespace facebook::react {
 
 struct TransformConfig {
@@ -29,5 +33,16 @@ class TransformAnimatedNode final : public AnimatedNode {
   TransformAnimatedNode(Tag tag, const folly::dynamic &config, NativeAnimatedNodesManager &manager);
 
   void collectViewUpdates(folly::dynamic &props);
+#ifdef RN_SERIALIZABLE_STATE
+  bool collectBinaryProps(std::vector<int32_t> &records);
+
+ private:
+  struct BinaryTransform {
+    TransformOperationId operation;
+    Tag nodeTag;
+    double value;
+  };
+  std::vector<BinaryTransform> binaryTransforms_;
+#endif
 };
 } // namespace facebook::react

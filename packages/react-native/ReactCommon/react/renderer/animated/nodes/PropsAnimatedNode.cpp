@@ -50,6 +50,11 @@ PropsAnimatedNode::PropsAnimatedNode(
     NativeAnimatedNodesManager& manager)
     : AnimatedNode(tag, config, manager, AnimatedNodeType::Props),
       props_(folly::dynamic::object()) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (manager.useSharedAnimatedBackend() && useBinaryAnimatedProps()) {
+    binaryPropNodes_ = binaryAnimatedPropNodes(getConfig()["props"]);
+  }
+#endif
   if (auto it = getConfig().find("rootTag"); it != getConfig().items().end()) {
     connectedRootTag_ = static_cast<Tag>(it->second.asInt());
   }
@@ -98,6 +103,21 @@ void PropsAnimatedNode::restoreDefaultValues() {
 }
 
 void PropsAnimatedNode::collectPropsLocked() {
+#ifdef RN_SERIALIZABLE_STATE
+  if (manager_->useSharedAnimatedBackend() && useBinaryAnimatedProps()) {
+    std::vector<int32_t> records;
+    records.reserve(records_.size());
+    if (collectBinaryAnimatedProps(
+            binaryPropNodes_, *manager_, records, false)) {
+      records_ = std::move(records);
+      layoutStyleUpdated_ = false;
+      return;
+    }
+  }
+  if (!records_.empty())
+    props_ = decodeBinaryAnimatedProps(records_);
+  records_.clear();
+#endif
   // TODO: T190192206 consolidate shared update logic between
   // Props/StyleAnimatedNode
   const auto& configProps = getConfig()["props"];
@@ -178,6 +198,13 @@ void PropsAnimatedNode::update(bool forceFabricCommit) {
   std::lock_guard<std::mutex> lock(propsMutex_);
   collectPropsLocked();
 
+#ifdef RN_SERIALIZABLE_STATE
+  if (!records_.empty()) {
+    manager_->scheduleBinaryPropsCommit(
+        connectedViewTag_, records_, forceFabricCommit, shadowNodeFamily_);
+    return;
+  }
+#endif
   if (manager_->useSharedAnimatedBackend()) {
     manager_->schedulePropsCommit(
         connectedViewTag_,

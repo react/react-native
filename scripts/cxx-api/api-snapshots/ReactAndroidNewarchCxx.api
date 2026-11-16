@@ -571,6 +571,7 @@ JSI_EXPORT std::shared_ptr<facebook::react::TurboModule> facebook::react::FBReac
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
 bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names);
+bool facebook::react::collectBinaryAnimatedProps(const std::vector<facebook::react::BinaryAnimatedPropNode>& nodes, facebook::react::NativeAnimatedNodesManager& manager, std::vector<int32_t>& records, bool style);
 bool facebook::react::encodeBinaryAnimatedProps(std::vector<int32_t>& records, const folly::dynamic& props);
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
@@ -693,6 +694,7 @@ std::string facebook::react::toString(facebook::react::AccessibilityLiveRegion a
 std::string facebook::react::toString(facebook::react::PointerEventsMode value);
 std::unique_ptr<const facebook::react::JSBigString> facebook::react::loadScriptFromAssets(AAssetManager* assetManager, const std::string& assetName);
 std::unordered_map<std::string, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)>>& facebook::react::globalExportedCxxTurboModuleMap();
+std::vector<facebook::react::BinaryAnimatedPropNode> facebook::react::binaryAnimatedPropNodes(const folly::dynamic& config);
 template <BinaryStruct T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const T& value);
 template <Hashable T, Hashable... Args>
@@ -3965,6 +3967,11 @@ struct facebook::react::BaseTouch::Comparator {
 
 struct facebook::react::BaseTouch::Hasher {
   public size_t operator()(const facebook::react::BaseTouch& touch) const;
+}
+
+struct facebook::react::BinaryAnimatedPropNode {
+  public facebook::react::Tag nodeTag;
+  public int32_t propId;
 }
 
 struct facebook::react::BinaryPropName {

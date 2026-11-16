@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <react/renderer/animated/internal/BinaryAnimatedNodeProps.h>
 #include "AnimatedNode.h"
 
 #include <folly/dynamic.h>
@@ -23,12 +24,19 @@ class StyleAnimatedNode final : public AnimatedNode {
   StyleAnimatedNode(Tag tag, const folly::dynamic &config, NativeAnimatedNodesManager &manager);
   void collectViewUpdates(folly::dynamic &props);
 
+#ifdef RN_SERIALIZABLE_STATE
+  bool collectBinaryProps(std::vector<int32_t> &records);
+#endif
+
   bool isLayoutStyleUpdated() const noexcept
   {
     return layoutStyleUpdated_;
   }
 
  private:
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<BinaryAnimatedPropNode> binaryPropNodes_;
+#endif
   bool layoutStyleUpdated_{};
 };
 } // namespace facebook::react

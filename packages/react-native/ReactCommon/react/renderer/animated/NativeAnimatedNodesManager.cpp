@@ -990,6 +990,15 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
         ? updateViewPropsForBackend_[viewTag]
         : updateViewPropsDirectForBackend_[viewTag];
     current.first = std::move(shadowNodeFamily);
+#ifdef RN_SERIALIZABLE_STATE
+    if (!layoutStyleUpdated && !binaryUpdatesForBackend_.empty()) {
+      if (auto it = binaryUpdatesForBackend_.find(viewTag);
+          it != binaryUpdatesForBackend_.end()) {
+        current.second = decodeBinaryAnimatedProps(it->second.second);
+        binaryUpdatesForBackend_.erase(it);
+      }
+    }
+#endif
     mergeObjects(current.second, props);
     return;
   }
@@ -1016,9 +1025,48 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+void NativeAnimatedNodesManager::scheduleBinaryPropsCommit(
+    Tag tag,
+    const std::vector<int32_t>& records,
+    bool forceFabricCommit,
+    ShadowNodeFamily::Weak family) {
+  if (forceFabricCommit)
+    shouldRequestAsyncFlush_.insert(tag);
+  if (auto it = updateViewPropsDirectForBackend_.find(tag);
+      it != updateViewPropsDirectForBackend_.end()) {
+    it->second.first = std::move(family);
+    mergeObjects(it->second.second, decodeBinaryAnimatedProps(records));
+    return;
+  }
+  auto [it, inserted] =
+      binaryUpdatesForBackend_.try_emplace(tag, family, records);
+  if (!inserted) {
+    it->second.first = std::move(family);
+    mergeBinaryAnimatedProps(it->second.second, records);
+  }
+}
+#endif
+
+#ifdef RN_SERIALIZABLE_STATE
+void NativeAnimatedNodesManager::insertBinaryMutations(
+    AnimationMutations& mutations) {
+  for (auto& [tag, update] : binaryUpdatesForBackend_) {
+    if (auto family = update.first.lock()) {
+      if (shouldRequestAsyncFlush_.contains(tag))
+        mutations.asyncFlushSurfaces.insert(family->getSurfaceId());
+      mutations.records.push_back(
+          {.tag = tag,
+           .family = std::move(family),
+           .records = std::move(update.second)});
+    }
+  }
+  binaryUpdatesForBackend_.clear();
+}
+#endif
+
 void NativeAnimatedNodesManager::insertMutations(
-    std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>>&
-        updates,
+    BackendUpdates& updates,
     AnimationMutations& mutations,
     AnimatedPropsBuilder& propsBuilder,
     bool hasLayoutUpdates) {
@@ -1026,7 +1074,13 @@ void NativeAnimatedNodesManager::insertMutations(
     auto weakFamily = update.first;
 
     if (auto family = weakFamily.lock()) {
-      propsBuilder.storeDynamic(update.second);
+      auto& dynamic = update.second;
+#ifdef RN_SERIALIZABLE_STATE
+      if (useBinaryAnimatedProps())
+        propsBuilder.rawProps = std::make_unique<RawProps>(std::move(dynamic));
+      else
+#endif
+        propsBuilder.storeDynamic(dynamic);
       if (shouldRequestAsyncFlush_.contains(tag)) {
         mutations.asyncFlushSurfaces.insert(family->getSurfaceId());
       }
@@ -1075,6 +1129,9 @@ AnimationMutations NativeAnimatedNodesManager::onAnimationFrameForBackend(
     }
   }
 
+#ifdef RN_SERIALIZABLE_STATE
+  insertBinaryMutations(mutations);
+#endif
   insertMutations(updateViewPropsDirectForBackend_, mutations, propsBuilder);
   insertMutations(updateViewPropsForBackend_, mutations, propsBuilder, true);
 
@@ -1119,7 +1176,11 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
     mutations =
         onAnimationFrameForBackend(propsBuilder, timestamp, stepAnimations);
 
-    if (mutations.batch.empty()) {
+    if (mutations.batch.empty()
+#ifdef RN_SERIALIZABLE_STATE
+        && mutations.records.empty()
+#endif
+    ) {
       // The last animation tick didn't result in any changes to the UI.
       // It is safe to assume any event animation that was in progress has
       // completed.
@@ -1142,6 +1203,9 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
 
       isEventAnimationInProgress_ = false;
 
+#ifdef RN_SERIALIZABLE_STATE
+      insertBinaryMutations(mutations);
+#endif
       insertMutations(
           updateViewPropsDirectForBackend_, mutations, propsBuilder);
 

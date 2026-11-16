@@ -13,8 +13,15 @@
 
 #include <react/debug/react_native_assert.h>
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
+#include <react/renderer/animated/internal/primitives.h>
 #include <react/renderer/animated/nodes/ValueAnimatedNode.h>
+#include <algorithm>
 #include <utility>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -30,7 +37,69 @@ TransformAnimatedNode::TransformAnimatedNode(
     Tag tag,
     const folly::dynamic& config,
     NativeAnimatedNodesManager& manager)
-    : AnimatedNode(tag, config, manager, AnimatedNodeType::Transform) {}
+    : AnimatedNode(tag, config, manager, AnimatedNodeType::Transform) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (!manager.useSharedAnimatedBackend() || !useBinaryAnimatedProps())
+    return;
+  static constexpr std::pair<std::string_view, TransformOperationId>
+      operations[] = {
+          {"perspective", TransformOperationId::Perspective},
+          {"rotate", TransformOperationId::RotateZ},
+          {"rotateX", TransformOperationId::RotateX},
+          {"rotateY", TransformOperationId::RotateY},
+          {"rotateZ", TransformOperationId::RotateZ},
+          {"scale", TransformOperationId::Scale},
+          {"scaleX", TransformOperationId::ScaleX},
+          {"scaleY", TransformOperationId::ScaleY},
+          {"translateX", TransformOperationId::TranslateX},
+          {"translateY", TransformOperationId::TranslateY},
+          {"skewX", TransformOperationId::SkewX},
+          {"skewY", TransformOperationId::SkewY},
+      };
+  for (const auto& transform : getConfig()[sTransformsName]) {
+    const auto& property = transform[sPropertyName].asString();
+    const auto* operation = std::ranges::find_if(
+        operations, [&](const auto& entry) { return entry.first == property; });
+    const auto isAnimated = transform[sTypeName].asString() == sAnimatedName;
+    const auto& value =
+        isAnimated ? transform[sNodeTagName] : transform[sValueName];
+    if (operation == std::end(operations) ||
+        (!isAnimated && !value.isNumber())) {
+      binaryTransforms_.clear();
+      return;
+    }
+    binaryTransforms_.push_back(
+        {operation->second,
+         isAnimated ? static_cast<Tag>(value.asInt())
+                    : animated::undefinedAnimatedNodeIdentifier,
+         isAnimated ? 0 : value.asDouble()});
+  }
+#endif
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+bool TransformAnimatedNode::collectBinaryProps(std::vector<int32_t>& records) {
+  if (binaryTransforms_.empty())
+    return false;
+  BinaryPropsWriter writer{records};
+  auto array = writer.beginArray();
+  records[array] |= static_cast<int32_t>(ViewPropId::Transform) << 8;
+  for (const auto& transform : binaryTransforms_) {
+    double value = transform.value;
+    if (transform.nodeTag != animated::undefinedAnimatedNodeIdentifier) {
+      auto node =
+          manager_->getAnimatedNode<ValueAnimatedNode>(transform.nodeTag);
+      if (!node)
+        continue;
+      value = node->getValue();
+    }
+    writer.integer(static_cast<int32_t>(transform.operation));
+    writer.number(value);
+  }
+  writer.end(array);
+  return true;
+}
+#endif
 
 void TransformAnimatedNode::collectViewUpdates(folly::dynamic& props) {
   folly::dynamic transforms = folly::dynamic::array();

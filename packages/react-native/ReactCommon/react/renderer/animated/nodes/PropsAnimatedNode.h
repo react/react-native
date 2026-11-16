@@ -13,11 +13,15 @@
 
 #pragma once
 
+#include <react/renderer/animated/internal/BinaryAnimatedNodeProps.h>
 #include "AnimatedNode.h"
 
 #include <React/RendererCore.h>
 #include <react/renderer/animated/internal/primitives.h>
 #include <mutex>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
 
 namespace facebook::react {
 class PropsAnimatedNode final : public AnimatedNode {
@@ -45,6 +49,10 @@ class PropsAnimatedNode final : public AnimatedNode {
   folly::dynamic props()
   {
     std::lock_guard<std::mutex> lock(propsMutex_);
+#ifdef RN_SERIALIZABLE_STATE
+    if (!records_.empty())
+      return decodeBinaryAnimatedProps(records_);
+#endif
     return props_;
   }
 
@@ -57,6 +65,10 @@ class PropsAnimatedNode final : public AnimatedNode {
   void update(bool forceFabricCommit);
 
  private:
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<BinaryAnimatedPropNode> binaryPropNodes_;
+  std::vector<int32_t> records_;
+#endif
   // Caller must hold propsMutex_.
   void collectPropsLocked();
 
