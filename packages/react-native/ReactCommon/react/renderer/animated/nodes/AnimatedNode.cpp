@@ -21,7 +21,7 @@ AnimatedNode::AnimatedNode(
     folly::dynamic config,
     NativeAnimatedNodesManager& manager,
     AnimatedNodeType type)
-    : tag_(tag), manager_(&manager), type_(type), config_(std::move(config)) {}
+    : tag_(tag), type_(type), manager_(&manager), config_(std::move(config)) {}
 
 void AnimatedNode::addChild(const Tag animatedNodeTag) {
   children_.insert(animatedNodeTag);

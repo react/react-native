@@ -11,6 +11,11 @@
 
 #include "PropsAnimatedNode.h"
 
+#include <react/renderer/animated/internal/BinaryAnimatedNodeProps.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
+
 #include <react/debug/react_native_assert.h>
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
@@ -19,6 +24,24 @@
 #include <react/renderer/animated/nodes/ValueAnimatedNode.h>
 
 namespace facebook::react {
+
+struct PropsAnimatedNode::BinaryProps {
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<BinaryAnimatedPropNode> propNodes;
+  std::vector<int32_t> records;
+#endif
+};
+
+PropsAnimatedNode::~PropsAnimatedNode() = default;
+
+folly::dynamic PropsAnimatedNode::props() {
+  std::lock_guard<std::mutex> lock(propsMutex_);
+#ifdef RN_SERIALIZABLE_STATE
+  if (binaryProps_ && !binaryProps_->records.empty())
+    return decodeBinaryAnimatedProps(binaryProps_->records);
+#endif
+  return props_;
+}
 
 namespace {
 
@@ -50,6 +73,12 @@ PropsAnimatedNode::PropsAnimatedNode(
     NativeAnimatedNodesManager& manager)
     : AnimatedNode(tag, config, manager, AnimatedNodeType::Props),
       props_(folly::dynamic::object()) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (manager.useSharedAnimatedBackend() && useBinaryAnimatedProps()) {
+    binaryProps_ = std::make_unique<BinaryProps>();
+    binaryProps_->propNodes = binaryAnimatedPropNodes(getConfig()["props"]);
+  }
+#endif
   if (auto it = getConfig().find("rootTag"); it != getConfig().items().end()) {
     connectedRootTag_ = static_cast<Tag>(it->second.asInt());
   }
@@ -98,6 +127,21 @@ void PropsAnimatedNode::restoreDefaultValues() {
 }
 
 void PropsAnimatedNode::collectPropsLocked() {
+#ifdef RN_SERIALIZABLE_STATE
+  if (binaryProps_) {
+    std::vector<int32_t> records;
+    records.reserve(binaryProps_->records.size());
+    if (collectBinaryAnimatedProps(
+            binaryProps_->propNodes, *manager_, records, false)) {
+      binaryProps_->records = std::move(records);
+      layoutStyleUpdated_ = false;
+      return;
+    }
+    if (!binaryProps_->records.empty())
+      props_ = decodeBinaryAnimatedProps(binaryProps_->records);
+    binaryProps_->records.clear();
+  }
+#endif
   // TODO: T190192206 consolidate shared update logic between
   // Props/StyleAnimatedNode
   const auto& configProps = getConfig()["props"];
@@ -178,6 +222,16 @@ void PropsAnimatedNode::update(bool forceFabricCommit) {
   std::lock_guard<std::mutex> lock(propsMutex_);
   collectPropsLocked();
 
+#ifdef RN_SERIALIZABLE_STATE
+  if (binaryProps_ && !binaryProps_->records.empty()) {
+    manager_->scheduleBinaryPropsCommit(
+        connectedViewTag_,
+        binaryProps_->records,
+        forceFabricCommit,
+        shadowNodeFamily_);
+    return;
+  }
+#endif
   if (manager_->useSharedAnimatedBackend()) {
     manager_->schedulePropsCommit(
         connectedViewTag_,

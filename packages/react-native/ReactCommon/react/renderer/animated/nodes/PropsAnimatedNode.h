@@ -15,6 +15,9 @@
 
 #include "AnimatedNode.h"
 
+#include <memory>
+#include <vector>
+
 #include <React/RendererCore.h>
 #include <react/renderer/animated/internal/primitives.h>
 #include <mutex>
@@ -23,6 +26,7 @@ namespace facebook::react {
 class PropsAnimatedNode final : public AnimatedNode {
  public:
   PropsAnimatedNode(Tag tag, const folly::dynamic &config, NativeAnimatedNodesManager &manager);
+  ~PropsAnimatedNode() override;
 
   // Only called when `useSharedAnimatedBackend`==true
   void connectToShadowNodeFamily(ShadowNodeFamily::Weak shadowNodeFamily);
@@ -42,11 +46,7 @@ class PropsAnimatedNode final : public AnimatedNode {
     return connectedRootTag_;
   }
 
-  folly::dynamic props()
-  {
-    std::lock_guard<std::mutex> lock(propsMutex_);
-    return props_;
-  }
+  folly::dynamic props();
 
   // Recompute props_ from the connected nodes WITHOUT scheduling a view
   // commit, so getManagedProps() is live at connect with no commit side effect.
@@ -57,6 +57,8 @@ class PropsAnimatedNode final : public AnimatedNode {
   void update(bool forceFabricCommit);
 
  private:
+  struct BinaryProps;
+  std::unique_ptr<BinaryProps> binaryProps_;
   // Caller must hold propsMutex_.
   void collectPropsLocked();
 

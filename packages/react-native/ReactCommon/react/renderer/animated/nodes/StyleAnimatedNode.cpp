@@ -11,7 +11,15 @@
 
 #include "StyleAnimatedNode.h"
 
+#include <react/renderer/animated/internal/BinaryAnimatedNodeProps.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
+
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
 #include <react/renderer/animated/internal/NativeAnimatedAllowlist.h>
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
 #include <react/renderer/animated/nodes/ObjectAnimatedNode.h>
@@ -19,6 +27,14 @@
 #include <react/renderer/animated/nodes/ValueAnimatedNode.h>
 
 namespace facebook::react {
+
+struct StyleAnimatedNode::BinaryProps {
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<BinaryAnimatedPropNode> propNodes;
+#endif
+};
+
+StyleAnimatedNode::~StyleAnimatedNode() = default;
 
 namespace {
 
@@ -39,7 +55,22 @@ StyleAnimatedNode::StyleAnimatedNode(
     Tag tag,
     const folly::dynamic& config,
     NativeAnimatedNodesManager& manager)
-    : AnimatedNode(tag, config, manager, AnimatedNodeType::Style) {}
+    : AnimatedNode(tag, config, manager, AnimatedNodeType::Style) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (manager.useSharedAnimatedBackend() && useBinaryAnimatedProps()) {
+    binaryProps_ = std::make_unique<BinaryProps>();
+    binaryProps_->propNodes = binaryAnimatedPropNodes(getConfig()["style"]);
+  }
+#endif
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+bool StyleAnimatedNode::collectBinaryProps(std::vector<int32_t>& records) {
+  return binaryProps_ &&
+      collectBinaryAnimatedProps(
+             binaryProps_->propNodes, *manager_, records, true);
+}
+#endif
 
 void StyleAnimatedNode::collectViewUpdates(folly::dynamic& props) {
   const auto& style = getConfig()["style"];

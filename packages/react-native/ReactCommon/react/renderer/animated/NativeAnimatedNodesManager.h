@@ -128,8 +128,17 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   void setAnimatedNodeOffset(Tag tag, double offset);
 
+  using BackendUpdates = std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>>;
+#ifdef RN_SERIALIZABLE_STATE
+  void scheduleBinaryPropsCommit(
+      Tag viewTag,
+      const std::vector<int32_t> &records,
+      bool forceFabricCommit,
+      ShadowNodeFamily::Weak family);
+#endif
+
   void insertMutations(
-      std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> &updates,
+      BackendUpdates &updates,
       AnimationMutations &mutations,
       AnimatedPropsBuilder &propsBuilder,
       bool hasLayoutUpdates = false);
@@ -284,8 +293,12 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   std::unordered_map<Tag, folly::dynamic> updateViewProps_{};
   std::unordered_map<Tag, folly::dynamic> updateViewPropsDirect_{};
-  std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsForBackend_{};
-  std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsDirectForBackend_{};
+  BackendUpdates updateViewPropsForBackend_{};
+  BackendUpdates updateViewPropsDirectForBackend_{};
+#ifdef RN_SERIALIZABLE_STATE
+  void insertBinaryMutations(AnimationMutations &mutations);
+  std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, std::vector<int32_t>>> binaryUpdatesForBackend_;
+#endif
   std::unordered_set<Tag> shouldRequestAsyncFlush_{};
   /*
    * Sometimes a view is not longer connected to a PropsAnimatedNode, but
