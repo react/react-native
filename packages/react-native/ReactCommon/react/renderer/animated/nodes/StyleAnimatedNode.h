@@ -15,13 +15,21 @@
 
 #include "AnimatedNode.h"
 
+#include <memory>
+#include <vector>
+
 #include <folly/dynamic.h>
 
 namespace facebook::react {
 class StyleAnimatedNode final : public AnimatedNode {
  public:
   StyleAnimatedNode(Tag tag, const folly::dynamic &config, NativeAnimatedNodesManager &manager);
+  ~StyleAnimatedNode() override;
   void collectViewUpdates(folly::dynamic &props);
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool collectBinaryProps(std::vector<int32_t> &records);
+#endif
 
   bool isLayoutStyleUpdated() const noexcept
   {
@@ -29,6 +37,8 @@ class StyleAnimatedNode final : public AnimatedNode {
   }
 
  private:
+  struct BinaryProps;
+  std::unique_ptr<BinaryProps> binaryProps_;
   bool layoutStyleUpdated_{};
 };
 } // namespace facebook::react

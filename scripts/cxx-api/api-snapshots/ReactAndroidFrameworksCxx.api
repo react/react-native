@@ -786,6 +786,7 @@ bool facebook::react::areAttributedStringsEquivalentLayoutWise(const facebook::r
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
 bool facebook::react::areTextAttributesEquivalentLayoutWise(const facebook::react::TextAttributes& lhs, const facebook::react::TextAttributes& rhs);
 bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
+bool facebook::react::collectBinaryAnimatedProps(const std::vector<facebook::react::BinaryAnimatedPropNode>& nodes, facebook::react::NativeAnimatedNodesManager& manager, std::vector<int32_t>& records, bool style);
 bool facebook::react::encodeBinaryAnimatedProps(std::vector<int32_t>& records, const folly::dynamic& props);
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
@@ -959,6 +960,7 @@ std::string facebook::react::toString(facebook::react::AccessibilityLiveRegion a
 std::string facebook::react::toString(facebook::react::PointerEventsMode value);
 std::unique_ptr<const facebook::react::JSBigString> facebook::react::loadScriptFromAssets(AAssetManager* assetManager, const std::string& assetName);
 std::unordered_map<std::string, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)>>& facebook::react::globalExportedCxxTurboModuleMap();
+std::vector<facebook::react::BinaryAnimatedPropNode> facebook::react::binaryAnimatedPropNodes(const folly::dynamic& config);
 template <BinaryStruct T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const T& value);
 template <CSSKeywordSet KeywordT>
@@ -3108,6 +3110,7 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public folly::dynamic getManagedProps(facebook::react::Tag tag) const noexcept;
   public std::optional<double> getValue(facebook::react::Tag tag) noexcept;
   public std::shared_ptr<facebook::react::EventEmitterListener> getEventEmitterListener() noexcept;
+  public using BackendUpdates = std::unordered_map<facebook::react::Tag, std::pair<facebook::react::ShadowNodeFamily::Weak, folly::dynamic>>;
   public using DirectManipulationCallback = std::function<void(facebook::react::Tag, const folly::dynamic&)>;
   public using FabricCommitCallback = std::function<void(std::unordered_map<facebook::react::Tag, folly::dynamic>&)>;
   public using FrameRateListenerCallback = std::function<void(bool)>;
@@ -3126,12 +3129,13 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public void extractAnimatedNodeOffsetOp(facebook::react::Tag tag);
   public void flattenAnimatedNodeOffset(facebook::react::Tag tag);
   public void flushAnimatedNodesCreatedAsync() noexcept;
-  public void insertMutations(std::unordered_map<facebook::react::Tag, std::pair<facebook::react::ShadowNodeFamily::Weak, folly::dynamic>>& updates, facebook::react::AnimationMutations& mutations, facebook::react::AnimatedPropsBuilder& propsBuilder, bool hasLayoutUpdates = false);
+  public void insertMutations(facebook::react::NativeAnimatedNodesManager::BackendUpdates& updates, facebook::react::AnimationMutations& mutations, facebook::react::AnimatedPropsBuilder& propsBuilder, bool hasLayoutUpdates = false);
   public void onManagedPropsRemoved(facebook::react::Tag tag) noexcept;
   public void onRender();
   public void removeAnimatedEventFromView(facebook::react::Tag viewTag, const std::string& eventName, facebook::react::Tag animatedValueTag) noexcept;
   public void resolvePlatformColor(facebook::react::SurfaceId surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result) const;
   public void restoreDefaultValues(facebook::react::Tag tag) noexcept;
+  public void scheduleBinaryPropsCommit(facebook::react::Tag viewTag, const std::vector<int32_t>& records, bool forceFabricCommit, facebook::react::ShadowNodeFamily::Weak family);
   public void scheduleOnUI(facebook::react::UiTask&& task);
   public void schedulePropsCommit(facebook::react::Tag viewTag, const folly::dynamic& props, bool layoutStyleUpdated, bool forceFabricCommit, facebook::react::ShadowNodeFamily::Weak shadowNodeFamily = {}) noexcept;
   public void setAnimatedNodeOffset(facebook::react::Tag tag, double offset);
@@ -6641,6 +6645,11 @@ struct facebook::react::BaseTouch::Comparator {
 
 struct facebook::react::BaseTouch::Hasher {
   public size_t operator()(const facebook::react::BaseTouch& touch) const;
+}
+
+struct facebook::react::BinaryAnimatedPropNode {
+  public facebook::react::Tag nodeTag;
+  public int32_t propId;
 }
 
 struct facebook::react::BinaryPropName {

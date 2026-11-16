@@ -103,8 +103,8 @@ class AnimatedNode {
  protected:
   AnimatedNode *getChildNode(Tag tag);
   Tag tag_{0};
-  NativeAnimatedNodesManager *manager_;
   AnimatedNodeType type_;
+  NativeAnimatedNodesManager *manager_;
   std::unordered_set<Tag> children_{};
 
  private:

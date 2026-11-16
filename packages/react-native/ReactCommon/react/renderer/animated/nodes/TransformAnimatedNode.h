@@ -15,6 +15,9 @@
 
 #include "AnimatedNode.h"
 
+#include <memory>
+#include <vector>
+
 namespace facebook::react {
 
 struct TransformConfig {
@@ -27,7 +30,16 @@ struct TransformConfig {
 class TransformAnimatedNode final : public AnimatedNode {
  public:
   TransformAnimatedNode(Tag tag, const folly::dynamic &config, NativeAnimatedNodesManager &manager);
+  ~TransformAnimatedNode() override;
 
   void collectViewUpdates(folly::dynamic &props);
+#ifdef RN_SERIALIZABLE_STATE
+  bool collectBinaryProps(std::vector<int32_t> &records);
+
+#endif
+
+ private:
+  struct BinaryProps;
+  std::unique_ptr<BinaryProps> binaryProps_;
 };
 } // namespace facebook::react
