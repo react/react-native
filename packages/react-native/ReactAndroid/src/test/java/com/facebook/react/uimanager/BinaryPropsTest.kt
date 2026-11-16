@@ -10,6 +10,7 @@
 package com.facebook.react.uimanager
 
 import com.facebook.react.bridge.JavaOnlyMap
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.views.image.readImageProp
@@ -326,4 +327,95 @@ class BinaryPropsTest {
   private fun strings(array: JSONArray): List<String> = List(array.length()) { array.getString(it) }
 
   private fun keys(json: JSONObject): Set<String> = json.keys().asSequence().toSet()
+
+  @Test
+  fun retainedBinaryArraysCompareValuesWithoutMaterializingCollections() {
+    val floats =
+        intArrayOf(
+            BinaryProps.ARRAY,
+            2,
+            4,
+            BinaryProps.FLOAT,
+            0.5f.toRawBits(),
+            BinaryProps.FLOAT,
+            (-0.0f).toRawBits(),
+        )
+    val doubles =
+        intArrayOf(
+            BinaryProps.ARRAY,
+            2,
+            6,
+            BinaryProps.DOUBLE,
+            0x3fe00000,
+            0,
+            BinaryProps.DOUBLE,
+            Int.MIN_VALUE,
+            0,
+        )
+    val a = BinaryProps.readArray(floats, 0)!!
+    val b = BinaryProps.readArray(doubles, 0)!!
+    assertThat(a == b).isTrue()
+    assertThat(a.hashCode()).isEqualTo(b.hashCode())
+    doubles[7] = 0
+    val different = BinaryProps.readArray(doubles, 0)!!
+    assertThat(a == different).isFalse()
+    assertThat(b.toArrayList()[1]).isEqualTo(-0.0)
+  }
+
+  @Test
+  fun retainedTransformArraysCompareNestedValues() {
+    fun transform(scale: Float): ReadableArray =
+        BinaryProps.readArray(
+            intArrayOf(
+                BinaryProps.ARRAY,
+                2,
+                4,
+                BinaryProps.INT,
+                BinaryPropIds.TransformOperation.SCALE,
+                BinaryProps.FLOAT,
+                scale.toRawBits(),
+            ),
+            0,
+        )!!
+    val initial = transform(2f)
+    assertThat(initial == transform(2f)).isTrue()
+    assertThat(initial == transform(3f)).isFalse()
+  }
+
+  @Test
+  fun retainedArraysKeepMapEqualityIndependentOfEntryOrder() {
+    val x = intArrayOf(BinaryProps.STRING, 1, 'x'.code, BinaryProps.FLOAT, 2f.toRawBits())
+    val y = intArrayOf(BinaryProps.STRING, 1, 'y'.code, BinaryProps.FLOAT, 3f.toRawBits())
+    val prefix = intArrayOf(BinaryProps.ARRAY, 1, 13, BinaryProps.MAP, 2, 10)
+    val a = BinaryProps.readArray(prefix + x + y, 0)!!
+    val b = BinaryProps.readArray(prefix + y + x, 0)!!
+    assertThat(a == b).isTrue()
+    assertThat(a.hashCode()).isEqualTo(b.hashCode())
+  }
+
+  /** Retained struct arrays are maps of their fields, which compare by value. */
+  @Test
+  fun retainedStructArraysCompareTheirFields() {
+    fun shadow(offsetY: Float): ReadableArray =
+        BinaryProps.readStructArray(
+            intArrayOf(
+                BinaryProps.ARRAY,
+                1,
+                7,
+                BinaryProps.STRUCT,
+                2,
+                4,
+                0 shl 8 or BinaryProps.FLOAT,
+                1f.toRawBits(),
+                1 shl 8 or BinaryProps.FLOAT,
+                offsetY.toRawBits(),
+            ),
+            0,
+            ::readBoxShadow,
+        )!!
+    assertThat(shadow(2f) == shadow(2f)).isTrue()
+    assertThat(shadow(2f) == shadow(3f)).isFalse()
+    assertThat(shadow(2f).getMap(0)?.toHashMap())
+        .isEqualTo(hashMapOf("offsetX" to 1.0, "offsetY" to 2.0))
+  }
 }

@@ -24,9 +24,17 @@ struct AnimationMutation {
   bool hasLayoutUpdates{false};
 };
 
+struct AnimationRecordMutation {
+  Tag tag;
+  std::shared_ptr<const ShadowNodeFamily> family;
+  std::vector<int32_t> records;
+  bool hasLayoutUpdates{false};
+};
+
 struct AnimationMutations {
   std::vector<AnimationMutation> batch;
   std::set<SurfaceId> asyncFlushSurfaces;
+  std::vector<AnimationRecordMutation> records;
 };
 
 } // namespace facebook::react

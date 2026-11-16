@@ -1030,13 +1030,7 @@ void NativeAnimatedNodesManager::insertMutations(
       if (shouldRequestAsyncFlush_.contains(tag)) {
         mutations.asyncFlushSurfaces.insert(family->getSurfaceId());
       }
-      mutations.batch.push_back(
-          AnimationMutation{
-              .tag = tag,
-              .family = family,
-              .props = propsBuilder.get(),
-              .hasLayoutUpdates = hasLayoutUpdates,
-          });
+      propsBuilder.addMutation(mutations, tag, family, hasLayoutUpdates);
     }
   }
 }

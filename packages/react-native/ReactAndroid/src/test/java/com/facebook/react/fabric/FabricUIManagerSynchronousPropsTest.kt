@@ -6,6 +6,7 @@
  */
 
 @file:Suppress("DEPRECATION")
+@file:OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
 
 package com.facebook.react.fabric
 
@@ -19,6 +20,8 @@ import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.SurfaceMountingManager
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryProps
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
@@ -108,6 +111,74 @@ class FabricUIManagerSynchronousPropsTest {
         doubleArrayOf(opacity),
         arrayOf<Any?>(),
     )
+  }
+
+  private fun opacityRecords(value: Float): IntArray =
+      intArrayOf(tag, 2, BinaryPropIds.View.OPACITY shl 8 or BinaryProps.FLOAT, value.toRawBits())
+
+  private fun updateViewBinaryBatch(records: IntArray, rawProps: Array<Any?> = emptyArray()) {
+    val method =
+        FabricUIManager::class
+            .java
+            .getDeclaredMethod(
+                "synchronouslyUpdateViewBinaryBatch",
+                IntArray::class.java,
+                Array<Any>::class.java,
+            )
+    method.isAccessible = true
+    method.invoke(underTest, records, rawProps)
+  }
+
+  @Test
+  fun queuedBinaryUpdate_doesNotOverwriteNewerBinaryUpdate() {
+    updateViewBinaryBatch(opacityRecords(0.3f))
+    val smm = mountView()
+    updateViewBinaryBatch(opacityRecords(0.6f))
+    dispatcher.tryDispatchMountItems()
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 1.0))
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+  }
+
+  @Test
+  fun queuedBinaryUpdate_mergesWithNewerMapUpdate() {
+    updateViewBinaryBatch(opacityRecords(0.3f))
+    val smm = mountView()
+    underTest.synchronouslyUpdateViewOnUIThread(tag, JavaOnlyMap.of("opacity", 0.6))
+    dispatcher.tryDispatchMountItems()
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+  }
+
+  @Test
+  fun queuedBinaryUpdate_mergesWithNewerRawFallback() {
+    updateViewBinaryBatch(opacityRecords(0.3f))
+    val smm = mountView()
+    updateViewBinaryBatch(intArrayOf(tag, -1), arrayOf(JavaOnlyMap.of("opacity", 0.6)))
+    dispatcher.tryDispatchMountItems()
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+  }
+
+  @Test
+  fun queuedBinaryUpdates_keepOtherKeysAndNullResets() {
+    updateViewBinaryBatch(
+        intArrayOf(tag, -1),
+        arrayOf(
+            JavaOnlyMap.of(
+                "opacity",
+                0.3,
+                "transform",
+                JavaOnlyArray.of(JavaOnlyMap.of("scale", 2.0)),
+            )
+        ),
+    )
+    updateViewBinaryBatch(intArrayOf(tag, 1, BinaryPropIds.View.OPACITY shl 8 or BinaryProps.NULL))
+    val smm = mountView()
+    dispatcher.tryDispatchMountItems()
+    val view = smm.getView(tag)
+    assertThat(view.alpha).isEqualTo(1f)
+    assertThat(view.scaleX).isEqualTo(2f)
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.5))
+    assertThat(view.alpha).isEqualTo(0.5f)
   }
 
   @Test

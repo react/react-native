@@ -739,6 +739,50 @@ inline constexpr std::array<std::string_view, 40> accessibilityRoleValues{
      "timer",       "list",      "toolbar",      "grid",          "pager",    "scrollview",  "horizontalscrollview",
      "viewgroup",   "webview",   "drawerlayout", "slidingdrawer", "iconmenu"}};
 inline constexpr std::array<std::string_view, 2> backgroundSizeValues{{"cover", "contain"}};
+inline constexpr std::array<std::string_view, 2> isolationValues{{"auto", "isolate"}};
+inline constexpr std::array<std::string_view, 36> cursorValues{
+    {"auto",        "alias",    "all-scroll", "cell",      "col-resize",  "context-menu", "copy", "crosshair",
+     "default",     "e-resize", "ew-resize",  "grab",      "grabbing",    "help",         "move", "ne-resize",
+     "nesw-resize", "n-resize", "ns-resize",  "nw-resize", "nwse-resize", "no-drop",      "none", "not-allowed",
+     "pointer",     "progress", "row-resize", "s-resize",  "se-resize",   "sw-resize",    "text", "url",
+     "w-resize",    "wait",     "zoom-in",    "zoom-out"}};
+inline constexpr std::array<std::string_view, 11> alignValues{
+    {"auto",
+     "flex-start",
+     "center",
+     "flex-end",
+     "stretch",
+     "baseline",
+     "space-between",
+     "space-around",
+     "space-evenly",
+     "start",
+     "end"}};
+inline constexpr std::array<std::string_view, 2> boxSizingValues{{"border-box", "content-box"}};
+inline constexpr std::array<std::string_view, 4> displayValues{{"flex", "none", "contents", "grid"}};
+inline constexpr std::array<std::string_view, 4> flexDirectionValues{
+    {"column", "column-reverse", "row", "row-reverse"}};
+inline constexpr std::array<std::string_view, 3> flexWrapValues{{"nowrap", "wrap", "wrap-reverse"}};
+inline constexpr std::array<std::string_view, 10> justifyContentValues{
+    {"auto",
+     "flex-start",
+     "center",
+     "flex-end",
+     "space-between",
+     "space-around",
+     "space-evenly",
+     "stretch",
+     "start",
+     "end"}};
+inline constexpr std::array<std::string_view, 3> positionValues{{"static", "relative", "absolute"}};
+inline constexpr std::array<std::string_view, 3> directionValues{{"inherit", "ltr", "rtl"}};
+inline constexpr std::array<std::string_view, 2> borderCurveValues{{"circular", "continuous"}};
+
+/*
+ * The keywords of a Yoga length, which is otherwise a Float, a Percent or null.
+ */
+enum class YogaKeyword : int32_t { Auto, MaxContent, FitContent, Stretch };
+inline constexpr std::array<std::string_view, 4> yogaKeywordValues{{"auto", "max-content", "fit-content", "stretch"}};
 
 constexpr std::span<const std::string_view> viewPropValues(int32_t propId)
 {
@@ -747,6 +791,17 @@ constexpr std::span<const std::string_view> viewPropValues(int32_t propId)
       return roleValues;
     case ViewPropId::OutlineStyle:
     case ViewPropId::BorderStyle:
+    case ViewPropId::BorderLeftStyle:
+    case ViewPropId::BorderRightStyle:
+    case ViewPropId::BorderTopStyle:
+    case ViewPropId::BorderBottomStyle:
+    case ViewPropId::BorderEndStyle:
+    case ViewPropId::BorderStartStyle:
+    case ViewPropId::BorderBlockStyle:
+    case ViewPropId::BorderBlockEndStyle:
+    case ViewPropId::BorderBlockStartStyle:
+    case ViewPropId::BorderHorizontalStyle:
+    case ViewPropId::BorderVerticalStyle:
       return borderStyleValues;
     case ViewPropId::MixBlendMode:
       return mixBlendModeValues;
@@ -754,6 +809,7 @@ constexpr std::span<const std::string_view> viewPropValues(int32_t propId)
       return pointerEventsValues;
     case ViewPropId::Overflow:
     case ViewPropId::Scroll:
+    case ViewPropId::StyleOverflow:
       return overflowValues;
     case ViewPropId::BackfaceVisibility:
       return backfaceVisibilityValues;
@@ -765,6 +821,79 @@ constexpr std::span<const std::string_view> viewPropValues(int32_t propId)
       return backgroundSizeValues;
     case ViewPropId::AccessibilityRole:
       return accessibilityRoleValues;
+    case ViewPropId::Isolation:
+      return isolationValues;
+    case ViewPropId::Cursor:
+      return cursorValues;
+    case ViewPropId::AlignContent:
+    case ViewPropId::AlignItems:
+    case ViewPropId::AlignSelf:
+      return alignValues;
+    case ViewPropId::BoxSizing:
+      return boxSizingValues;
+    case ViewPropId::Display:
+      return displayValues;
+    case ViewPropId::FlexDirection:
+      return flexDirectionValues;
+    case ViewPropId::FlexWrap:
+      return flexWrapValues;
+    case ViewPropId::JustifyContent:
+      return justifyContentValues;
+    case ViewPropId::PositionType:
+      return positionValues;
+    case ViewPropId::Direction:
+      return directionValues;
+    case ViewPropId::BorderCurve:
+    case ViewPropId::BorderTopLeftCurve:
+    case ViewPropId::BorderTopRightCurve:
+    case ViewPropId::BorderBottomRightCurve:
+    case ViewPropId::BorderBottomLeftCurve:
+    case ViewPropId::BorderTopStartCurve:
+    case ViewPropId::BorderTopEndCurve:
+    case ViewPropId::BorderBottomStartCurve:
+    case ViewPropId::BorderBottomEndCurve:
+    case ViewPropId::BorderEndEndCurve:
+    case ViewPropId::BorderEndStartCurve:
+    case ViewPropId::BorderStartEndCurve:
+    case ViewPropId::BorderStartStartCurve:
+      return borderCurveValues;
+    case ViewPropId::Width:
+    case ViewPropId::Height:
+    case ViewPropId::MinWidth:
+    case ViewPropId::MinHeight:
+    case ViewPropId::MaxWidth:
+    case ViewPropId::MaxHeight:
+    case ViewPropId::FlexBasis:
+    case ViewPropId::RowGap:
+    case ViewPropId::ColumnGap:
+    case ViewPropId::Margin:
+    case ViewPropId::MarginLeft:
+    case ViewPropId::MarginTop:
+    case ViewPropId::MarginRight:
+    case ViewPropId::MarginBottom:
+    case ViewPropId::MarginStart:
+    case ViewPropId::MarginEnd:
+    case ViewPropId::MarginHorizontal:
+    case ViewPropId::MarginVertical:
+    case ViewPropId::Padding:
+    case ViewPropId::PaddingLeft:
+    case ViewPropId::PaddingTop:
+    case ViewPropId::PaddingRight:
+    case ViewPropId::PaddingBottom:
+    case ViewPropId::PaddingStart:
+    case ViewPropId::PaddingEnd:
+    case ViewPropId::PaddingHorizontal:
+    case ViewPropId::PaddingVertical:
+    case ViewPropId::Left:
+    case ViewPropId::Top:
+    case ViewPropId::Right:
+    case ViewPropId::Bottom:
+    case ViewPropId::Start:
+    case ViewPropId::End:
+    case ViewPropId::Inset:
+    case ViewPropId::InsetBlock:
+    case ViewPropId::InsetInline:
+      return yogaKeywordValues;
     default:
       return {};
   }
@@ -1090,6 +1219,8 @@ constexpr BinaryPropFields viewPropFields(int32_t propId)
   switch (static_cast<ViewPropId>(propId)) {
     case ViewPropId::HitSlop:
       return edgeInsetsFields;
+    case ViewPropId::ShadowOffset:
+      return sizeFields;
     case ViewPropId::NativeBackgroundAndroid:
     case ViewPropId::NativeForegroundAndroid:
       return nativeDrawableFields;

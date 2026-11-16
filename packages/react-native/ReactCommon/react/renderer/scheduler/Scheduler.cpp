@@ -385,6 +385,15 @@ void Scheduler::uiManagerShouldSynchronouslyUpdateAnimatedProps(
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+void Scheduler::uiManagerShouldSynchronouslyUpdateAnimatedRecords(
+    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
+  if (delegate_ != nullptr) {
+    delegate_->schedulerShouldSynchronouslyUpdateAnimatedRecords(records);
+  }
+}
+#endif
+
 void Scheduler::uiManagerDidUpdateShadowTree(
     const std::unordered_map<Tag, folly::dynamic>& tagToProps) {
   if (delegate_ != nullptr) {

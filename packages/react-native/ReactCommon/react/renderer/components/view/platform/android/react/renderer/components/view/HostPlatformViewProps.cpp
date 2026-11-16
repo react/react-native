@@ -6,6 +6,7 @@
  */
 
 #include "HostPlatformViewProps.h"
+#include "ViewPropsBinaryConversions.h"
 
 #include <algorithm>
 #include <typeinfo>
@@ -180,12 +181,6 @@ static const char* toString(BackfaceVisibility backfaceVisibility) {
 
 namespace {
 
-// The transform as Props 2.0 sends it: an array of single-key operation
-// objects, see updateTransformProps.
-struct TransformOperations {
-  const Transform& transform;
-};
-
 // accessibilityState sends an empty object when it is unset.
 struct AccessibilityStatePayload {
   const std::optional<AccessibilityState>& state;
@@ -296,8 +291,6 @@ static void writeFields(Sink& sink, const AccessibilityAction& action) {
   }
 }
 
-namespace {
-
 folly::dynamic toDynamic(const TransformOperations& operations) {
   folly::dynamic result = folly::dynamic::array();
   for (const auto& operation : operations.transform.operations) {
@@ -305,8 +298,6 @@ folly::dynamic toDynamic(const TransformOperations& operations) {
   }
   return result;
 }
-
-} // namespace
 
 static void writeTransformOperationValue(
     BinaryPropsWriter& writer,
@@ -339,8 +330,6 @@ static void writeTransformAxes(
 }
 
 // The binary counterpart of updateTransformProps.
-namespace {
-
 void writeValue(
     BinaryPropsWriter& writer,
     const TransformOperations& operations) {
@@ -408,9 +397,7 @@ void writeValue(
   writer.end(array);
 }
 
-} // namespace
-
-static void writeValue(
+void writeValue(
     BinaryPropsWriter& writer,
     const TransformOrigin& transformOrigin) {
   auto array = writer.beginArray();
@@ -421,7 +408,7 @@ static void writeValue(
 }
 
 template <typename Sink>
-static void writeFields(Sink& sink, const BoxShadow& boxShadow) {
+void writeFields(Sink& sink, const BoxShadow& boxShadow) {
   sink.set(BoxShadowField::OffsetX, boxShadow.offsetX);
   sink.set(BoxShadowField::OffsetY, boxShadow.offsetY);
   sink.set(BoxShadowField::BlurRadius, boxShadow.blurRadius);
@@ -443,7 +430,7 @@ static void writeFields(Sink& sink, const DropShadowParams& dropShadow) {
 }
 
 template <typename Sink>
-static void writeFields(Sink& sink, const FilterFunction& filterFunction) {
+void writeFields(Sink& sink, const FilterFunction& filterFunction) {
   auto field = static_cast<FilterField>(filterFunction.type);
   if (const auto* amount = std::get_if<Float>(&filterFunction.parameters)) {
     sink.set(field, *amount);
@@ -451,6 +438,13 @@ static void writeFields(Sink& sink, const FilterFunction& filterFunction) {
     sink.set(field, std::get<DropShadowParams>(filterFunction.parameters));
   }
 }
+
+template void writeFields(
+    BinaryPropsWriter& writer,
+    const BoxShadow& boxShadow);
+template void writeFields(
+    BinaryPropsWriter& writer,
+    const FilterFunction& filterFunction);
 
 template <typename Sink>
 static void writeFields(Sink& sink, const ColorStop& colorStop) {

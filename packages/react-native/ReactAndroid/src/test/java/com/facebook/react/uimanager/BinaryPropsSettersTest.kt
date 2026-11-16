@@ -12,6 +12,7 @@ package com.facebook.react.uimanager
 import android.text.Layout
 import android.view.View
 import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.react.ReactRootView
 import com.facebook.react.bridge.Dynamic
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
@@ -21,6 +22,10 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.mountitems.BinaryAnimatedPropsMountItem
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.touch.JSResponderHandler
 import com.facebook.react.uimanager.annotations.ReactProp
@@ -47,6 +52,7 @@ import com.facebook.testutils.shadows.ShadowReadableNativeMap
 import com.facebook.testutils.shadows.ShadowSoLoader
 import com.facebook.testutils.shadows.ShadowWritableNativeArray
 import com.facebook.testutils.shadows.ShadowWritableNativeMap
+import java.lang.management.ManagementFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -58,6 +64,8 @@ import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 /**
  * Every view manager that applies binary props calls, for every prop id C++ sends and every kind of
@@ -82,6 +90,11 @@ class BinaryPropsSettersTest {
   @Before
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun overrideBySynchronousMountPropsAtMountingAndroid(): Boolean = false
+        }
+    )
     val reactContext = ReactTestHelper.createTestReactApplicationContext()
     context = ThemedReactContext(reactContext, reactContext, null, -1)
     DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(reactContext)
@@ -671,6 +684,262 @@ class BinaryPropsSettersTest {
     assertThat(view.justificationMode).isEqualTo(Layout.JUSTIFICATION_MODE_NONE)
   }
 
+  @Test
+  fun cppOnlyIdsAreIgnoredByJavaSwitches() {
+    for (component in components) {
+      val baseline = applyBinary(component, intArrayOf())
+      for (id in BinaryPropIds.View.SHADOW_OFFSET until BinaryPropIds.View.BORDER_BLOCK_WIDTH) {
+        assertThat(applyBinary(component, intArrayOf(id shl 8 or BinaryProps.NULL)))
+            .describedAs("${component.manager().name} C++ id $id")
+            .isEqualTo(baseline)
+      }
+    }
+  }
+
+  @Test
+  fun animatedBatchCallsTheSameSettersAsTheMapPath() {
+    val records =
+        intArrayOf(
+            BinaryPropIds.View.OPACITY shl 8 or BinaryProps.FLOAT,
+            0.4f.toRawBits(),
+            BinaryPropIds.View.BACKGROUND_COLOR shl 8 or BinaryProps.INT,
+            0xff123456.toInt(),
+            BinaryPropIds.View.BORDER_RADIUS shl 8 or BinaryProps.PERCENT,
+            25f.toRawBits(),
+        )
+    val expected =
+        JavaOnlyMap.of(
+            "opacity",
+            0.4f.toDouble(),
+            "backgroundColor",
+            0xff123456.toInt().toDouble(),
+            "borderRadius",
+            "25.0%",
+        )
+    for (component in components) {
+      val manager = spy(component.manager())
+      val mounting = MountingManager(ViewManagerRegistry(listOf(manager)), {})
+      mounting.startSurface(1, context, ReactRootView(context))
+      val surface = mounting.getSurfaceManagerEnforced(1, "test")
+      surface.createView(manager.name, 42, JavaOnlyMap(), null, null, true)
+      val view = surface.getView(42)
+      val actual =
+          outcome(manager, view) {
+            BinaryAnimatedPropsMountItem(
+                    intArrayOf(42, records.size) + records,
+                    emptyArray(),
+                    mock(),
+                )
+                .execute(mounting)
+          }
+      val map = applyMap(component, expected)
+      assertThat(actual.copy(calls = actual.calls.sorted()))
+          .describedAs(manager.name)
+          .isEqualTo(map.copy(calls = map.calls.sorted()))
+    }
+  }
+
+  @Test
+  fun transformsKeepSetterArgumentsMatricesAndLayoutResolution() {
+    val matrix =
+        JavaOnlyArray.from(List(16) { if (it % 5 == 0) 1.0 else if (it == 12) 12.0 else 0.0 })
+    val transforms =
+        listOf(
+            JavaOnlyArray.of(
+                JavaOnlyMap.of("perspective", 400.0),
+                JavaOnlyMap.of("rotateX", 0.2),
+                JavaOnlyMap.of("rotateY", 0.2),
+                JavaOnlyMap.of("rotateZ", 0.3),
+                JavaOnlyMap.of("scale", 1.2),
+                JavaOnlyMap.of("scaleX", 0.8),
+                JavaOnlyMap.of("scaleY", 1.1),
+                JavaOnlyMap.of("skewX", 0.05),
+                JavaOnlyMap.of("skewY", 0.1),
+                JavaOnlyMap.of("translateX", "25.0%"),
+                JavaOnlyMap.of("translateY", "10.0%"),
+                JavaOnlyMap.of("translateZ", 2.0),
+                JavaOnlyMap.of("translateX", "15.0%"),
+                JavaOnlyMap.of("translateY", 7.0),
+            ),
+            JavaOnlyArray.of(
+                JavaOnlyMap.of("translateX", 12.0),
+                JavaOnlyMap.of("translateY", 14.0),
+            ),
+            JavaOnlyArray.of(JavaOnlyMap.of("matrix", matrix)),
+            JavaOnlyArray(),
+            null,
+        )
+    for (component in components) {
+      val mapManager = spy(component.manager())
+      val binaryManager = spy(component.manager())
+      val mapView = mapManager.createView(1, context, null, null, JSResponderHandler())
+      val binaryView = binaryManager.createView(2, context, null, null, JSResponderHandler())
+      val origin = JavaOnlyArray.of("25%", "75%", 3.0)
+      for (transform in transforms) {
+        val records = transformToken(transform)
+        records[0] = records[0] or (BinaryPropIds.View.TRANSFORM shl 8)
+        mapManager.updateProperties(
+            mapView,
+            ReactStylesDiffMap(JavaOnlyMap.of("transformOrigin", origin)),
+        )
+        binaryManager.updateProperties(
+            binaryView,
+            ReactStylesDiffMap(JavaOnlyMap.of("transformOrigin", origin)),
+        )
+        val map =
+            outcome(mapManager, mapView) {
+              mapManager.updateProperties(
+                  mapView,
+                  ReactStylesDiffMap(JavaOnlyMap.of("transform", transform)),
+              )
+            }
+        val binary =
+            outcome(binaryManager, binaryView) {
+              binaryManager.experimental_updatePropertiesFromBinary(
+                  binaryView,
+                  records,
+                  0,
+                  records.size,
+              )
+            }
+        assertThat(binary).describedAs(mapManager.name).isEqualTo(map)
+        assertThat(transformResult(binaryView)).isEqualTo(transformResult(mapView))
+        assertThat(resolvedTransform(binaryView.getTag(com.facebook.react.R.id.transform)))
+            .isEqualTo(resolvedTransform(transform))
+        records.fill(0)
+        for (size in listOf(100, 200, 100)) {
+          mapView.layout(0, 0, size, size * 2)
+          binaryView.layout(0, 0, size, size * 2)
+          assertThat(transformResult(binaryView))
+              .describedAs("${mapManager.name} layout $size")
+              .isEqualTo(transformResult(mapView))
+        }
+      }
+    }
+  }
+
+  @Test
+  fun binaryAndMapTransformsPreserveZOperationsInTheMatrix() {
+    val transforms =
+        JavaOnlyArray.of(
+            JavaOnlyMap.of("translateZ", 50.0),
+            JavaOnlyMap.of("scaleZ", 2.0),
+            JavaOnlyMap.of("rotateY", 0.5),
+            JavaOnlyMap.of("perspective", 400.0),
+        )
+    val records = transformToken(transforms)
+    val binary = BinaryProps.readArray(records, 0)!!
+    val actual = DoubleArray(16)
+    val map = DoubleArray(16)
+    TransformHelper.processTransformRecord(binary, actual, 100f, 200f, null)
+    TransformHelper.processTransform(transforms, map, 100f, 200f, null)
+    val expected = DoubleArray(16)
+    val operation = DoubleArray(16)
+    MatrixMathHelper.resetIdentityMatrix(expected)
+    MatrixMathHelper.applyTranslate3D(expected, 0.0, 0.0, 50.0)
+    MatrixMathHelper.resetIdentityMatrix(operation)
+    MatrixMathHelper.applyScaleZ(operation, 2.0)
+    MatrixMathHelper.multiplyInto(expected, expected, operation)
+    MatrixMathHelper.resetIdentityMatrix(operation)
+    MatrixMathHelper.applyRotateY(operation, 0.5)
+    MatrixMathHelper.multiplyInto(expected, expected, operation)
+    MatrixMathHelper.resetIdentityMatrix(operation)
+    MatrixMathHelper.applyPerspective(operation, 400.0)
+    MatrixMathHelper.multiplyInto(expected, expected, operation)
+    assertThat(actual).isEqualTo(expected)
+    assertThat(map).isEqualTo(expected)
+  }
+
+  @Test
+  @Config(shadows = [NoBinaryArrayMaterialization::class])
+  fun setTransformComparesRetainedBinaryArraysWithoutMaterializingCollections() {
+    val manager = ReactViewManager()
+    val view = manager.createView(1, context, null, null, JSResponderHandler())
+    fun transform(scale: Double): ReadableArray =
+        BinaryProps.readArray(
+            transformToken(JavaOnlyArray.of(JavaOnlyMap.of("scaleX", scale))),
+            0,
+        )!!
+    val initial = transform(2.0)
+    manager.setTransform(view, initial)
+    view.setTag(com.facebook.react.R.id.invalidate_transform, false)
+    manager.setTransform(view, transform(2.0))
+    assertThat(view.getTag(com.facebook.react.R.id.transform)).isSameAs(initial)
+    assertThat(view.getTag(com.facebook.react.R.id.invalidate_transform)).isEqualTo(false)
+    val changed = transform(3.0)
+    manager.setTransform(view, changed)
+    assertThat(view.getTag(com.facebook.react.R.id.transform)).isSameAs(changed)
+    assertThat(view.getTag(com.facebook.react.R.id.invalidate_transform)).isEqualTo(true)
+  }
+
+  @Implements(BinaryReadableArray::class)
+  class NoBinaryArrayMaterialization {
+    @Implementation
+    fun toArrayList(): ArrayList<Any?> = error("Binary transform comparison materialized an array")
+  }
+
+  private fun transformResult(view: View): List<Any?> =
+      listOf(
+          view.matrix.toShortString(),
+          view.rotation,
+          view.rotationX,
+          view.rotationY,
+          view.scaleX,
+          view.scaleY,
+          view.translationX,
+          view.translationY,
+          view.cameraDistance,
+          view.getTag(com.facebook.react.R.id.invalidate_transform),
+      )
+
+  /** The transform record C++ writes for [transforms]: an Int operation, then its value. */
+  private fun transformToken(transforms: ReadableArray?): IntArray {
+    if (transforms == null) {
+      return intArrayOf(BinaryProps.NULL)
+    }
+    val tokens =
+        (0 until transforms.size())
+            .flatMap { index ->
+              val (name, value) =
+                  checkNotNull(transforms.getMap(index)).toHashMap().entries.single()
+              (intArrayOf(BinaryProps.INT, BinaryPropIds.TransformOperation.NAMES.indexOf(name)) +
+                      transformValueToken(value))
+                  .toList()
+            }
+            .toIntArray()
+    return intArrayOf(BinaryProps.ARRAY, transforms.size() * 2, tokens.size) + tokens
+  }
+
+  private fun transformValueToken(value: Any?): IntArray =
+      when (value) {
+        is Number -> {
+          val bits = value.toDouble().toRawBits()
+          intArrayOf(BinaryProps.DOUBLE, (bits ushr 32).toInt(), bits.toInt())
+        }
+        is String -> intArrayOf(BinaryProps.PERCENT, value.removeSuffix("%").toFloat().toRawBits())
+        is ReadableArray -> transformValueToken(value.toArrayList())
+        is List<*> -> {
+          val tokens = value.flatMap { transformValueToken(it).toList() }.toIntArray()
+          intArrayOf(BinaryProps.ARRAY, value.size, tokens.size) + tokens
+        }
+        else -> error("Unsupported transform value $value")
+      }
+
+  /** Transforms compare by the matrix they resolve to: binary ones hold Int operations. */
+  private fun resolvedTransform(argument: Any?): Any? =
+      if (argument !is ReadableArray) normalize(argument)
+      else
+          runCatching {
+                DoubleArray(16)
+                    .also {
+                      if (BinaryProps.isTransformRecord(argument))
+                          TransformHelper.processTransformRecord(argument, it, 100f, 200f, null)
+                      else TransformHelper.processTransform(argument, it, 100f, 200f, null)
+                    }
+                    .toList()
+              }
+              .getOrDefault("invalid")
+
   private data class Outcome(val calls: List<String>, val radii: List<Any?>, val error: String?)
 
   private fun applyBinary(component: Component, records: IntArray): Outcome {
@@ -708,7 +977,14 @@ class BinaryPropsSettersTest {
                   it.method.name.startsWith("setBorderRadius")
             }
             .map { invocation ->
-              invocation.method.name + invocation.arguments.map(::normalize).toString()
+              invocation.method.name +
+                  invocation.arguments
+                      .mapIndexed { index, argument ->
+                        if (index == 1 && invocation.method.name in TRANSFORM_SETTERS)
+                            resolvedTransform(argument)
+                        else normalize(argument)
+                      }
+                      .toString()
             }
     val radii = BorderRadiusProp.entries.map { BackgroundStyleApplicator.getBorderRadius(view, it) }
     return Outcome(calls, radii, error)
@@ -717,8 +993,8 @@ class BinaryPropsSettersTest {
   private fun normalize(argument: Any?): Any? =
       when (argument) {
         is View -> "view"
-        is ReadableArray -> argument.toArrayList()
-        is ReadableMap -> argument.toHashMap()
+        is ReadableArray -> argument.toArrayList().map(::normalize)
+        is ReadableMap -> argument.toHashMap().mapValues { normalize(it.value) }
         is Dynamic ->
             when (argument.type) {
               ReadableType.Null -> "Dynamic:null"
@@ -731,13 +1007,59 @@ class BinaryPropsSettersTest {
         else -> argument
       }
 
+  @Test
+  fun retainedTransformsCompareAndResolveWithoutDecoding() {
+    val tokens =
+        intArrayOf(
+            BinaryProps.ARRAY,
+            4,
+            8,
+            BinaryProps.INT,
+            BinaryPropIds.TransformOperation.TRANSLATE_X,
+            BinaryProps.FLOAT,
+            10f.toRawBits(),
+            BinaryProps.INT,
+            BinaryPropIds.TransformOperation.SCALE,
+            BinaryProps.FLOAT,
+            0.5f.toRawBits(),
+        )
+    val retained = BinaryProps.readArray(tokens, 0)!!
+    val next = BinaryProps.readArray(tokens.copyOf(), 0)!!
+    val decoded = JavaOnlyArray.of(JavaOnlyMap.of("translateX", 10.0), JavaOnlyMap.of("scale", 0.5))
+    val matrix = DoubleArray(16)
+
+    assertThat(allocatedBytes { retained == next }).isLessThan(ALLOCATION_ITERATIONS.toLong())
+    assertThat(
+            allocatedBytes {
+              TransformHelper.processTransformRecord(retained, matrix, 0f, 0f, null)
+            }
+        )
+        .isLessThanOrEqualTo(
+            allocatedBytes { TransformHelper.processTransform(decoded, matrix, 0f, 0f, null) }
+        )
+  }
+
+  private fun allocatedBytes(block: () -> Unit): Long {
+    val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+    val thread = Thread.currentThread().id
+    repeat(ALLOCATION_ITERATIONS) { block() }
+    val before = threads.getThreadAllocatedBytes(thread)
+    repeat(ALLOCATION_ITERATIONS) { block() }
+    return threads.getThreadAllocatedBytes(thread) - before
+  }
+
   private companion object {
+    const val ALLOCATION_ITERATIONS = 10_000
+
+    val TRANSFORM_SETTERS = setOf("setTransform", "setTransformProperty")
+
     val NOT_SETTERS =
         setOf(
             "getName",
             "getDelegate",
             "onAfterUpdateTransaction",
             "getNativeProps",
+            "experimental_supportsBinaryProps",
             "setPropertyBinary",
         )
 

@@ -52,6 +52,33 @@ internal object BinaryProps {
   const val STRUCT: Int = 9
   const val RAW: Int = 10
 
+  fun equalTokens(left: IntArray, a: Int, right: IntArray, b: Int): Boolean {
+    val type = readType(left, a)
+    if (type != readType(right, b)) return false
+    return when (type) {
+      ReadableType.Null -> true
+      ReadableType.Boolean -> readBoolean(left, a) == readBoolean(right, b)
+      ReadableType.Number -> readDouble(left, a).compareTo(readDouble(right, b)) == 0
+      ReadableType.String -> readString(left, a) == readString(right, b)
+      ReadableType.Array,
+      ReadableType.Map -> {
+        if (tag(left, a) != tag(right, b) || left[a + 1] != right[b + 1]) return false
+        if (tag(left, a) == MAP && left[a + 1] > 1) {
+          return BinaryReadableMap(left, a).toHashMap() == BinaryReadableMap(right, b).toHashMap()
+        }
+        var i = a + 3
+        var j = b + 3
+        val end = next(left, a)
+        while (i < end) {
+          if (!equalTokens(left, i, right, j)) return false
+          i = next(left, i)
+          j = next(right, j)
+        }
+        true
+      }
+    }
+  }
+
   @JvmStatic fun propId(buffer: IntArray, i: Int): Int = buffer[i] ushr 8
 
   @JvmStatic fun tag(buffer: IntArray, i: Int): Int = buffer[i] and 0xff
@@ -420,7 +447,13 @@ internal class BinaryReadableArray(
   }
 
   override fun equals(other: Any?): Boolean =
-      other is ReadableArray && toArrayList() == other.toArrayList()
+      when {
+        this === other -> true
+        other is BinaryReadableArray ->
+            BinaryProps.equalTokens(buffer, start, other.buffer, other.start)
+        other is ReadableArray -> toArrayList() == other.toArrayList()
+        else -> false
+      }
 
   override fun hashCode(): Int = toArrayList().hashCode()
 

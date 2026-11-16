@@ -25,6 +25,9 @@ struct PropsSnapshot {
   std::unordered_set<PropName> propNames;
   std::unique_ptr<folly::dynamic> rawProps;
   std::optional<std::string> text;
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<int32_t> records;
+#endif
 };
 
 using FamilySet = std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>;

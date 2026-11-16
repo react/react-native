@@ -3304,6 +3304,10 @@ public final class com/facebook/react/uimanager/BinaryPropIds$View {
 	public static final field ACCESSIBILITY_VALUE I
 	public static final field ACCESSIBILITY_VIEW_IS_MODAL I
 	public static final field ACCESSIBLE I
+	public static final field ALIGN_CONTENT I
+	public static final field ALIGN_ITEMS I
+	public static final field ALIGN_SELF I
+	public static final field ASPECT_RATIO I
 	public static final field BACKFACE_VISIBILITY I
 	public static final field BACKGROUND_COLOR I
 	public static final field BACKGROUND_IMAGE I
@@ -3312,49 +3316,110 @@ public final class com/facebook/react/uimanager/BinaryPropIds$View {
 	public static final field BACKGROUND_SIZE I
 	public static final field BORDER_BLOCK_COLOR I
 	public static final field BORDER_BLOCK_END_COLOR I
+	public static final field BORDER_BLOCK_END_STYLE I
 	public static final field BORDER_BLOCK_START_COLOR I
+	public static final field BORDER_BLOCK_START_STYLE I
+	public static final field BORDER_BLOCK_STYLE I
 	public static final field BORDER_BLOCK_WIDTH I
 	public static final field BORDER_BOTTOM_COLOR I
+	public static final field BORDER_BOTTOM_END_CURVE I
 	public static final field BORDER_BOTTOM_END_RADIUS I
+	public static final field BORDER_BOTTOM_LEFT_CURVE I
 	public static final field BORDER_BOTTOM_LEFT_RADIUS I
+	public static final field BORDER_BOTTOM_RIGHT_CURVE I
 	public static final field BORDER_BOTTOM_RIGHT_RADIUS I
+	public static final field BORDER_BOTTOM_START_CURVE I
 	public static final field BORDER_BOTTOM_START_RADIUS I
+	public static final field BORDER_BOTTOM_STYLE I
 	public static final field BORDER_BOTTOM_WIDTH I
 	public static final field BORDER_COLOR I
+	public static final field BORDER_CURVE I
 	public static final field BORDER_END_COLOR I
+	public static final field BORDER_END_END_CURVE I
 	public static final field BORDER_END_END_RADIUS I
+	public static final field BORDER_END_START_CURVE I
 	public static final field BORDER_END_START_RADIUS I
+	public static final field BORDER_END_STYLE I
 	public static final field BORDER_END_WIDTH I
+	public static final field BORDER_HORIZONTAL_COLOR I
+	public static final field BORDER_HORIZONTAL_STYLE I
+	public static final field BORDER_HORIZONTAL_WIDTH I
 	public static final field BORDER_INLINE_COLOR I
 	public static final field BORDER_INLINE_END_COLOR I
 	public static final field BORDER_INLINE_START_COLOR I
 	public static final field BORDER_INLINE_WIDTH I
 	public static final field BORDER_LEFT_COLOR I
+	public static final field BORDER_LEFT_STYLE I
 	public static final field BORDER_LEFT_WIDTH I
 	public static final field BORDER_RADIUS I
 	public static final field BORDER_RIGHT_COLOR I
+	public static final field BORDER_RIGHT_STYLE I
 	public static final field BORDER_RIGHT_WIDTH I
 	public static final field BORDER_START_COLOR I
+	public static final field BORDER_START_END_CURVE I
 	public static final field BORDER_START_END_RADIUS I
+	public static final field BORDER_START_START_CURVE I
 	public static final field BORDER_START_START_RADIUS I
+	public static final field BORDER_START_STYLE I
 	public static final field BORDER_START_WIDTH I
 	public static final field BORDER_STYLE I
 	public static final field BORDER_TOP_COLOR I
+	public static final field BORDER_TOP_END_CURVE I
 	public static final field BORDER_TOP_END_RADIUS I
+	public static final field BORDER_TOP_LEFT_CURVE I
 	public static final field BORDER_TOP_LEFT_RADIUS I
+	public static final field BORDER_TOP_RIGHT_CURVE I
 	public static final field BORDER_TOP_RIGHT_RADIUS I
+	public static final field BORDER_TOP_START_CURVE I
 	public static final field BORDER_TOP_START_RADIUS I
+	public static final field BORDER_TOP_STYLE I
 	public static final field BORDER_TOP_WIDTH I
+	public static final field BORDER_VERTICAL_COLOR I
+	public static final field BORDER_VERTICAL_STYLE I
+	public static final field BORDER_VERTICAL_WIDTH I
 	public static final field BORDER_WIDTH I
+	public static final field BOTTOM I
 	public static final field BOX_SHADOW I
+	public static final field BOX_SIZING I
 	public static final field COLLAPSABLE I
 	public static final field COLLAPSABLE_CHILDREN I
+	public static final field COLUMN_GAP I
+	public static final field CURSOR I
+	public static final field DIRECTION I
+	public static final field DISPLAY I
 	public static final field ELEVATION I
+	public static final field END I
 	public static final field FILTER I
+	public static final field FLEX I
+	public static final field FLEX_BASIS I
+	public static final field FLEX_DIRECTION I
+	public static final field FLEX_GROW I
+	public static final field FLEX_SHRINK I
+	public static final field FLEX_WRAP I
 	public static final field FOCUSABLE I
+	public static final field HEIGHT I
 	public static final field HIT_SLOP I
 	public static final field IMPORTANT_FOR_ACCESSIBILITY I
+	public static final field INSET I
+	public static final field INSET_BLOCK I
+	public static final field INSET_INLINE I
 	public static final field INSTANCE Lcom/facebook/react/uimanager/BinaryPropIds$View;
+	public static final field ISOLATION I
+	public static final field JUSTIFY_CONTENT I
+	public static final field LEFT I
+	public static final field MARGIN I
+	public static final field MARGIN_BOTTOM I
+	public static final field MARGIN_END I
+	public static final field MARGIN_HORIZONTAL I
+	public static final field MARGIN_LEFT I
+	public static final field MARGIN_RIGHT I
+	public static final field MARGIN_START I
+	public static final field MARGIN_TOP I
+	public static final field MARGIN_VERTICAL I
+	public static final field MAX_HEIGHT I
+	public static final field MAX_WIDTH I
+	public static final field MIN_HEIGHT I
+	public static final field MIN_WIDTH I
 	public static final field MIX_BLEND_MODE I
 	public static final field NATIVE_BACKGROUND_ANDROID I
 	public static final field NATIVE_FOREGROUND_ANDROID I
@@ -3406,19 +3471,36 @@ public final class com/facebook/react/uimanager/BinaryPropIds$View {
 	public static final field OUTLINE_STYLE I
 	public static final field OUTLINE_WIDTH I
 	public static final field OVERFLOW I
+	public static final field PADDING I
+	public static final field PADDING_BOTTOM I
+	public static final field PADDING_END I
+	public static final field PADDING_HORIZONTAL I
+	public static final field PADDING_LEFT I
+	public static final field PADDING_RIGHT I
+	public static final field PADDING_START I
+	public static final field PADDING_TOP I
+	public static final field PADDING_VERTICAL I
 	public static final field POINTER_EVENTS I
+	public static final field POSITION_TYPE I
 	public static final field REMOVE_CLIPPED_SUBVIEWS I
 	public static final field RENDER_TO_HARDWARE_TEXTURE_ANDROID I
+	public static final field RIGHT I
 	public static final field ROLE I
+	public static final field ROW_GAP I
 	public static final field SCREEN_READER_FOCUSABLE I
 	public static final field SCROLL I
 	public static final field SHADOW_COLOR I
+	public static final field SHADOW_OFFSET I
 	public static final field SHADOW_OPACITY I
 	public static final field SHADOW_RADIUS I
 	public static final field SHOULD_RASTERIZE I
+	public static final field START I
+	public static final field STYLE_OVERFLOW I
 	public static final field TEST_ID I
+	public static final field TOP I
 	public static final field TRANSFORM I
 	public static final field TRANSFORM_ORIGIN I
+	public static final field WIDTH I
 	public static final field Z_INDEX I
 }
 

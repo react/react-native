@@ -15,6 +15,12 @@
 #include <span>
 
 namespace facebook::react {
+folly::dynamic decodeBinaryPropForDebug(
+    const int32_t *ints,
+    size_t position,
+    const BinaryPropName &prop,
+    int32_t transformPropId = -1);
+
 namespace binaryPropsDebug {
 inline bool isPercent(const folly::dynamic &value)
 {
@@ -57,7 +63,7 @@ inline folly::dynamic decodeBinaryPropsForDebug(
   for (auto i = start; i < end; i += binaryTokenSize(ints.data(), i)) {
     auto prop = names(ints[i] >> 8);
     if (static_cast<BinaryPropTag>(ints[i] & 0xff) != BinaryPropTag::Raw && !prop.name.empty()) {
-      result[std::string(prop.name)] = decodeBinaryProp(ints.data(), i, prop, transformPropId);
+      result[std::string(prop.name)] = decodeBinaryPropForDebug(ints.data(), i, prop, transformPropId);
     }
   }
   return result;

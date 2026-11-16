@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <charconv>
 
 namespace facebook::react {
 
@@ -64,9 +65,13 @@ BinaryPropTag tagAt(const int32_t* ints, size_t position) {
   return static_cast<BinaryPropTag>(ints[position] & 0xff);
 }
 
-// The value of the token at `position`, which `prop` describes.
-folly::dynamic
-decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
+// The value of the token at `position`, which `prop` describes. Raw props
+// keep the shortest percentage that reads back as the same float.
+folly::dynamic decodeToken(
+    const int32_t* ints,
+    size_t position,
+    const BinaryPropName& prop,
+    bool preservePercentPrecision) {
   const auto* payload = ints + position + 1;
   switch (tagAt(ints, position)) {
     case BinaryPropTag::Null:
@@ -84,15 +89,22 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       return std::bit_cast<double>(
           (static_cast<uint64_t>(static_cast<uint32_t>(payload[0])) << 32) |
           static_cast<uint32_t>(payload[1]));
-    case BinaryPropTag::Percent:
-      return std::to_string(std::bit_cast<float>(payload[0])) + "%";
+    case BinaryPropTag::Percent: {
+      auto value = std::bit_cast<float>(payload[0]);
+      if (!preservePercentPrecision) {
+        return std::to_string(value) + "%";
+      }
+      char buffer[64];
+      auto result = std::to_chars(std::begin(buffer), std::end(buffer), value);
+      return std::string(buffer, result.ptr) + "%";
+    }
     case BinaryPropTag::String:
       return toUtf8(payload + 1, payload[0]);
     case BinaryPropTag::Array: {
       folly::dynamic result = folly::dynamic::array();
       auto end = position + binaryTokenSize(ints, position);
       for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
-        result.push_back(decodeToken(ints, i, prop));
+        result.push_back(decodeToken(ints, i, prop, preservePercentPrecision));
       }
       return result;
     }
@@ -101,9 +113,10 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       auto end = position + binaryTokenSize(ints, position);
       auto i = position + 3;
       while (i < end) {
-        auto key = decodeToken(ints, i, {});
+        auto key = decodeToken(ints, i, {}, preservePercentPrecision);
         i += binaryTokenSize(ints, i);
-        result[std::move(key)] = decodeToken(ints, i, {});
+        result[std::move(key)] =
+            decodeToken(ints, i, {}, preservePercentPrecision);
         i += binaryTokenSize(ints, i);
       }
       return result;
@@ -113,7 +126,8 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       auto end = position + binaryTokenSize(ints, position);
       for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
         const auto& field = prop.fields[ints[i] >> 8];
-        result[std::string(field.name)] = decodeToken(ints, i, field);
+        result[std::string(field.name)] =
+            decodeToken(ints, i, field, preservePercentPrecision);
       }
       return result;
     }
@@ -125,14 +139,19 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
 }
 
 // The single-key operation objects of updateTransformProps.
-folly::dynamic decodeTransform(const int32_t* ints, size_t position) {
+folly::dynamic decodeTransform(
+    const int32_t* ints,
+    size_t position,
+    bool preservePercentPrecision) {
   folly::dynamic result = folly::dynamic::array();
   auto end = position + binaryTokenSize(ints, position);
   for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
     auto name = transformOperationNames[ints[i + 1]];
     i += 2;
     result.push_back(
-        folly::dynamic::object(std::string(name), decodeToken(ints, i, {})));
+        folly::dynamic::object(
+            std::string(name),
+            decodeToken(ints, i, {}, preservePercentPrecision)));
   }
   return result;
 }
@@ -141,12 +160,13 @@ folly::dynamic decodeRecord(
     const int32_t* ints,
     size_t position,
     const BinaryPropName& prop,
+    bool preservePercentPrecision,
     int32_t transformPropId) {
   if (tagAt(ints, position) == BinaryPropTag::Array &&
       ints[position] >> 8 == transformPropId) {
-    return decodeTransform(ints, position);
+    return decodeTransform(ints, position, preservePercentPrecision);
   }
-  return decodeToken(ints, position, prop);
+  return decodeToken(ints, position, prop, preservePercentPrecision);
 }
 
 } // namespace
@@ -180,12 +200,20 @@ void appendCodePoints(std::vector<int32_t>& ints, std::string_view value) {
   ints[countPosition] = static_cast<int32_t>(ints.size() - countPosition - 1);
 }
 
+folly::dynamic decodeBinaryPropForDebug(
+    const int32_t* ints,
+    size_t position,
+    const BinaryPropName& prop,
+    int32_t transformPropId) {
+  return decodeRecord(ints, position, prop, false, transformPropId);
+}
+
 folly::dynamic decodeBinaryProp(
     const int32_t* ints,
     size_t position,
     const BinaryPropName& prop,
     int32_t transformPropId) {
-  return decodeRecord(ints, position, prop, transformPropId);
+  return decodeRecord(ints, position, prop, true, transformPropId);
 }
 
 size_t binaryTokenSize(const int32_t* ints, size_t position) {

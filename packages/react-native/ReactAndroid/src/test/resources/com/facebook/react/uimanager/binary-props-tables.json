@@ -191,6 +191,453 @@
         "yes",
         "no",
         "no-hide-descendants"
+      ],
+      "alignContent": [
+        "auto",
+        "flex-start",
+        "center",
+        "flex-end",
+        "stretch",
+        "baseline",
+        "space-between",
+        "space-around",
+        "space-evenly",
+        "start",
+        "end"
+      ],
+      "alignItems": [
+        "auto",
+        "flex-start",
+        "center",
+        "flex-end",
+        "stretch",
+        "baseline",
+        "space-between",
+        "space-around",
+        "space-evenly",
+        "start",
+        "end"
+      ],
+      "alignSelf": [
+        "auto",
+        "flex-start",
+        "center",
+        "flex-end",
+        "stretch",
+        "baseline",
+        "space-between",
+        "space-around",
+        "space-evenly",
+        "start",
+        "end"
+      ],
+      "borderBlockEndStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderBlockStartStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderBlockStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderBottomEndCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderBottomLeftCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderBottomRightCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderBottomStartCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderBottomStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderEndEndCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderEndStartCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderEndStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderHorizontalStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderLeftStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderRightStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderStartEndCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderStartStartCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderStartStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderTopEndCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderTopLeftCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderTopRightCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderTopStartCurve": [
+        "circular",
+        "continuous"
+      ],
+      "borderTopStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "borderVerticalStyle": [
+        "solid",
+        "dotted",
+        "dashed"
+      ],
+      "bottom": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "boxSizing": [
+        "border-box",
+        "content-box"
+      ],
+      "columnGap": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "cursor": [
+        "auto",
+        "alias",
+        "all-scroll",
+        "cell",
+        "col-resize",
+        "context-menu",
+        "copy",
+        "crosshair",
+        "default",
+        "e-resize",
+        "ew-resize",
+        "grab",
+        "grabbing",
+        "help",
+        "move",
+        "ne-resize",
+        "nesw-resize",
+        "n-resize",
+        "ns-resize",
+        "nw-resize",
+        "nwse-resize",
+        "no-drop",
+        "none",
+        "not-allowed",
+        "pointer",
+        "progress",
+        "row-resize",
+        "s-resize",
+        "se-resize",
+        "sw-resize",
+        "text",
+        "url",
+        "w-resize",
+        "wait",
+        "zoom-in",
+        "zoom-out"
+      ],
+      "direction": [
+        "inherit",
+        "ltr",
+        "rtl"
+      ],
+      "display": [
+        "flex",
+        "none",
+        "contents",
+        "grid"
+      ],
+      "end": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "flexBasis": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "flexDirection": [
+        "column",
+        "column-reverse",
+        "row",
+        "row-reverse"
+      ],
+      "flexWrap": [
+        "nowrap",
+        "wrap",
+        "wrap-reverse"
+      ],
+      "height": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "inset": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "insetBlock": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "insetInline": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "isolation": [
+        "auto",
+        "isolate"
+      ],
+      "justifyContent": [
+        "auto",
+        "flex-start",
+        "center",
+        "flex-end",
+        "space-between",
+        "space-around",
+        "space-evenly",
+        "stretch",
+        "start",
+        "end"
+      ],
+      "left": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "margin": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginBottom": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginEnd": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginHorizontal": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginLeft": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginRight": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginStart": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginTop": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "marginVertical": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "maxHeight": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "maxWidth": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "minHeight": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "minWidth": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "padding": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingBottom": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingEnd": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingHorizontal": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingLeft": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingRight": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingStart": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingTop": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "paddingVertical": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "position": [
+        "static",
+        "relative",
+        "absolute"
+      ],
+      "right": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "rowGap": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "start": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "top": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
+      ],
+      "width": [
+        "auto",
+        "max-content",
+        "fit-content",
+        "stretch"
       ]
     },
     "Paragraph": {
@@ -555,6 +1002,10 @@
       "accessibilityActions": [
         "name",
         "label"
+      ],
+      "shadowOffset": [
+        "width",
+        "height"
       ]
     },
     "Paragraph": {

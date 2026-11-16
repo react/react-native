@@ -64,6 +64,7 @@ import com.facebook.react.fabric.mounting.PendingSynchronousProps;
 import com.facebook.react.fabric.mounting.SurfaceMountingManager;
 import com.facebook.react.fabric.mounting.mountitems.BatchMountItem;
 import com.facebook.react.fabric.mounting.mountitems.BatchedAnimatedPropsMountItem;
+import com.facebook.react.fabric.mounting.mountitems.BinaryAnimatedPropsMountItem;
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem;
 import com.facebook.react.fabric.mounting.mountitems.FabricNameComponentMapping;
 import com.facebook.react.fabric.mounting.mountitems.MountItem;
@@ -875,6 +876,21 @@ public class FabricUIManager
     new SynchronousMountItem(reactTag, mPendingSynchronousProps.takeMergedWith(reactTag, props))
         .execute(mMountingManager);
 
+    ReactMarker.logFabricMarker(
+        ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_END, null, commitNumber);
+  }
+
+  @SuppressLint("NotInvokedPrivateMethod")
+  @SuppressWarnings("unused")
+  @UiThread
+  @ThreadConfined(UI)
+  private void synchronouslyUpdateViewBinaryBatch(int[] records, Object[] rawProps) {
+    UiThreadUtil.assertOnUiThread();
+    int commitNumber = mCurrentSynchronousCommitNumber++;
+    ReactMarker.logFabricMarker(
+        ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_START, null, commitNumber);
+    new BinaryAnimatedPropsMountItem(records, rawProps, mPendingSynchronousProps)
+        .execute(mMountingManager);
     ReactMarker.logFabricMarker(
         ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_END, null, commitNumber);
   }
