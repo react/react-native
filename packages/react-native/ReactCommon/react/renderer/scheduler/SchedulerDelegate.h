@@ -17,6 +17,9 @@
 #include <react/renderer/mounting/ShadowView.h>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationRecordMutation;
+#endif
 
 struct AnimatedProps;
 
@@ -74,6 +77,14 @@ class SchedulerDelegate {
    * forwards each view to `schedulerShouldSynchronouslyUpdateViewOnUIThread`.
    */
   virtual void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
+#ifdef RN_SERIALIZABLE_STATE
+  /*
+   * Synchronous update of binary props records. By default, decodes each view
+   * and forwards it to `schedulerShouldSynchronouslyUpdateViewOnUIThread`.
+   */
+  virtual void schedulerShouldSynchronouslyUpdateAnimatedRecords(
+      const std::unordered_map<Tag, AnimationRecordMutation> &records);
+#endif
 
   virtual void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) = 0;
 

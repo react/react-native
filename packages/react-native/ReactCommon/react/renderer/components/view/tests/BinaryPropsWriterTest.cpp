@@ -996,7 +996,7 @@ TEST(BinaryPropsWriterTest, compactFixturesDecodeAcrossCppAndJava) {
     EXPECT_EQ(binaryTokenSize(std::span<const int32_t>{ints}, 0), ints.size());
     EXPECT_EQ(binaryBodySize(ints, 1, *layout), ints.size() - 1);
     EXPECT_EQ(
-        decodeBinaryProp(ints.data(), 0, {"value", {}, layout}),
+        decodeBinaryPropForDebug(ints.data(), 0, {"value", {}, layout}),
         fixture["value"]);
   }
 }

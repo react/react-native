@@ -289,6 +289,19 @@ internal class MountingManager(
   }
 
   @UiThread
+  internal fun updateAnimatedPropsFromBinarySynchronously(
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ): Boolean {
+    assertOnUiThread()
+    val surface = getSurfaceManagerForView(reactTag) ?: return false
+    surface.updateAnimatedPropsFromBinarySynchronously(reactTag, buffer, start, end)
+    return true
+  }
+
+  @UiThread
   fun updatePropsSynchronously(reactTag: Int, props: ReadableMap?) {
     assertOnUiThread()
     if (props == null) {

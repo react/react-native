@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <cstring>
 #include "AnimatedProps.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include "BinaryAnimatedProps.h"
+#endif
 
 namespace facebook::react {
 
@@ -61,6 +64,24 @@ void AnimatedPropsRegistry::update(
     const std::vector<AnimationMutations>& batches) {
   auto lock = std::lock_guard(mutex_);
   for (const auto& mutations : batches) {
+#ifdef RN_SERIALIZABLE_STATE
+    for (const auto& mutation : mutations.records) {
+      auto contextIt = surfaceContexts_.find(mutation.family->getSurfaceId());
+      if (contextIt == surfaceContexts_.end()) {
+        continue;
+      }
+      auto& context = contextIt->second;
+      context.pendingFamilies.insert(mutation.family);
+      auto& pending = context.pendingMap[mutation.tag];
+      if (!pending) {
+        pending = std::make_shared<PropsSnapshot>();
+      }
+      if (pending->rawProps) {
+        removeRawAnimatedProps(*pending->rawProps, mutation.records);
+      }
+      mergeBinaryAnimatedProps(pending->records, mutation.records);
+    }
+#endif
     for (const auto& mutation : mutations.batch) {
       const auto& family = mutation.family;
       react_native_assert(family != nullptr);
@@ -79,6 +100,12 @@ void AnimatedPropsRegistry::update(
                  .first;
       }
       auto& snapshot = it->second;
+#ifdef RN_SERIALIZABLE_STATE
+      if (animatedProps.rawProps && !snapshot->records.empty()) {
+        removeBinaryAnimatedProps(
+            snapshot->records, animatedProps.rawProps->toDynamic());
+      }
+#endif
       if (animatedProps.rawProps) {
         const auto& newRawProps = *animatedProps.rawProps;
         auto& currentRawProps = snapshot->rawProps;
@@ -140,6 +167,16 @@ AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
           merged->rawProps =
               std::make_unique<folly::dynamic>(*currentSnapshot->rawProps);
         }
+#ifdef RN_SERIALIZABLE_STATE
+        merged->records = currentSnapshot->records;
+        if (merged->rawProps) {
+          removeRawAnimatedProps(*merged->rawProps, propsSnapshot->records);
+        }
+        mergeBinaryAnimatedProps(merged->records, propsSnapshot->records);
+        if (propsSnapshot->rawProps) {
+          removeBinaryAnimatedProps(merged->records, *propsSnapshot->rawProps);
+        }
+#endif
         if (propsSnapshot->rawProps) {
           if (merged->rawProps) {
             mergeAnimatedRawProps(*merged->rawProps, *propsSnapshot->rawProps);

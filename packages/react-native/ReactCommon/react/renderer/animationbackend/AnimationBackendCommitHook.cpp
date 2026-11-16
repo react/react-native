@@ -8,6 +8,9 @@
 #include <react/renderer/animationbackend/AnimationBackendCommitHook.h>
 
 #include <utility>
+#ifdef RN_SERIALIZABLE_STATE
+#include "BinaryAnimatedProps.h"
+#endif
 
 namespace facebook::react {
 
@@ -29,12 +32,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
     return newRootShadowNode;
   }
 
-  const auto res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
-  if (!res.first || res.first->empty() || !res.second) {
+  auto committed = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
+  if (!committed.first || committed.first->empty() || !committed.second) {
     return newRootShadowNode;
   }
-  const auto& surfaceFamilies = *res.first;
-  const auto& updates = *res.second;
+  const auto& surfaceFamilies = *committed.first;
+  const auto& updates = *committed.second;
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,
@@ -48,11 +51,31 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                 updatesIter != updates.end() &&
                 surfaceFamilies.contains(shadowNode.getFamilyShared())) {
               const auto& snapshot = updatesIter->second;
-              if (!snapshot->propNames.empty() || snapshot->rawProps) {
+#ifdef RN_SERIALIZABLE_STATE
+              const auto& viewRecords = snapshot->records;
+#endif
+              if (!snapshot->propNames.empty() || snapshot->rawProps
+#ifdef RN_SERIALIZABLE_STATE
+                  || !viewRecords.empty()
+#endif
+              ) {
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
                     *shadowNode.getContextContainer()};
-                if (snapshot->rawProps) {
+#ifdef RN_SERIALIZABLE_STATE
+                if (!viewRecords.empty() &&
+                    !supportsBinaryAnimatedProps(*shadowNode.getProps())) {
+                  auto raw = snapshot->rawProps ? *snapshot->rawProps
+                                                : folly::dynamic::object();
+                  mergeAnimatedRawProps(
+                      raw, decodeBinaryAnimatedProps(viewRecords));
+                  newProps = shadowNode.getComponentDescriptor().cloneProps(
+                      propsParserContext,
+                      shadowNode.getProps(),
+                      RawProps(std::move(raw)));
+                } else
+#endif
+                    if (snapshot->rawProps) {
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext,
                       shadowNode.getProps(),
@@ -61,7 +84,11 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext, shadowNode.getProps(), {});
                 }
-                if (!snapshot->propNames.empty()) {
+                if (!snapshot->propNames.empty()
+#ifdef RN_SERIALIZABLE_STATE
+                    || !viewRecords.empty()
+#endif
+                ) {
                   viewProps = std::const_pointer_cast<BaseViewProps>(
                       std::dynamic_pointer_cast<const BaseViewProps>(newProps));
                 }
@@ -73,6 +100,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                 }
               }
 
+#ifdef RN_SERIALIZABLE_STATE
+              if (viewProps && supportsBinaryAnimatedProps(*newProps) &&
+                  !viewRecords.empty()) {
+                applyBinaryAnimatedProps(*viewProps, viewRecords);
+              }
+#endif
               if (snapshot->text) {
                 children =
                     childrenWithText(shadowNode, fragment, *snapshot->text);

@@ -27,6 +27,7 @@
 
 namespace facebook::react {
 
+struct AnimationRecordMutation;
 class ComponentFactory;
 class EventBeatManager;
 class FabricMountingManager;
@@ -118,6 +119,10 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
   void schedulerShouldSynchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props) override;
 
   void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates) override;
+#ifdef RN_SERIALIZABLE_STATE
+  void schedulerShouldSynchronouslyUpdateAnimatedRecords(
+      const std::unordered_map<Tag, AnimationRecordMutation> &records) override;
+#endif
 
   void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) override;
 

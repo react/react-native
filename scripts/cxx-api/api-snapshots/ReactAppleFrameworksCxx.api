@@ -3594,7 +3594,8 @@ float facebook::react::greenFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::redFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
 folly::dynamic facebook::react::convertIdToFollyDynamic(id json);
-folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop = {}, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryPropForDebug(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 folly::dynamic facebook::react::diffDynamicProps(const folly::dynamic& oldProps, const folly::dynamic& newProps);
 folly::dynamic facebook::react::mergeDynamicProps(const folly::dynamic& source, const folly::dynamic& patch, facebook::react::NullValueStrategy nullValueStrategy);
@@ -8377,6 +8378,13 @@ enum facebook::react::WritingDirection : uint8_t {
   RightToLeft,
 }
 
+enum facebook::react::YogaKeyword : int32_t {
+  Auto,
+  FitContent,
+  MaxContent,
+  Stretch,
+}
+
 struct facebook::react::AccessibilityAction {
   public std::optional<std::string> label;
   public std::string name;
@@ -8427,10 +8435,13 @@ struct facebook::react::AnimatedProps {
 }
 
 struct facebook::react::AnimatedPropsBuilder {
+  public bool recordsHaveLayoutUpdates;
   public facebook::react::AnimatedProps get();
   public std::optional<std::string> text;
   public std::unique_ptr<facebook::react::RawProps> rawProps;
+  public std::vector<int32_t> records;
   public std::vector<std::unique_ptr<facebook::react::AnimatedPropBase>> props;
+  public void addMutation(facebook::react::AnimationMutations& mutations, facebook::react::Tag tag, std::shared_ptr<const facebook::react::ShadowNodeFamily> family, bool hasLayoutUpdates = false);
   public void setAlignContent(facebook::yoga::Align value);
   public void setAlignItems(facebook::yoga::Align value);
   public void setAlignSelf(facebook::yoga::Align value);
@@ -8486,6 +8497,8 @@ struct facebook::react::AnimatedPropsBuilder {
   public void setZIndex(std::optional<int> value);
   public void storeDynamic(folly::dynamic& d);
   public void storeJSI(facebook::jsi::Runtime& runtime, facebook::jsi::Value& value);
+  template <typename T>
+  public void set(facebook::react::PropName name, const T& value);
 }
 
 struct facebook::react::AnimationConfig {
@@ -8520,6 +8533,14 @@ struct facebook::react::AnimationMutation {
 struct facebook::react::AnimationMutations {
   public std::set<facebook::react::SurfaceId> asyncFlushSurfaces;
   public std::vector<facebook::react::AnimationMutation> batch;
+  public std::vector<facebook::react::AnimationRecordMutation> records;
+}
+
+struct facebook::react::AnimationRecordMutation {
+  public bool hasLayoutUpdates;
+  public facebook::react::Tag tag;
+  public std::shared_ptr<const facebook::react::ShadowNodeFamily> family;
+  public std::vector<int32_t> records;
 }
 
 struct facebook::react::BackgroundPosition {

@@ -696,6 +696,11 @@ inline constexpr std::array<std::string_view, 45> scrollViewPropNames{{
 extern const std::array<std::string_view, 2> backgroundSizeValues;
 
 /*
+ * The keywords of a Yoga length, which is otherwise a Float, a Percent or null.
+ */
+enum class YogaKeyword : int32_t { Auto, MaxContent, FitContent, Stretch };
+
+/*
  * The operations of a transform record, an array of an Int operation followed
  * by its value per operation.
  */

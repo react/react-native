@@ -3326,7 +3326,8 @@ float facebook::react::blueFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::greenFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::redFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
-folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop = {}, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryPropForDebug(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 folly::dynamic facebook::react::toDynamic(const facebook::react::BinaryEnumSet& value);
 int facebook::react::toInt(const facebook::react::DisplayType& displayType);
@@ -5855,6 +5856,13 @@ enum facebook::react::ViewPropId : int32_t {
   TransformOrigin,
   Width,
   ZIndex,
+}
+
+enum facebook::react::YogaKeyword : int32_t {
+  Auto,
+  FitContent,
+  MaxContent,
+  Stretch,
 }
 
 struct facebook::react::AccessibilityAction {

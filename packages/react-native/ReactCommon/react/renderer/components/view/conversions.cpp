@@ -579,6 +579,18 @@ void parseProcessedTransform(
               .x = Zero,
               .y = valueY,
               .z = Zero});
+    } else if (operation == "translateZ") {
+      if (!parameters.hasType<Float>()) {
+        result = {};
+        return;
+      }
+
+      transformMatrix.operations.push_back(
+          TransformOperation{
+              .type = TransformOperationType::Translate,
+              .x = Zero,
+              .y = Zero,
+              .z = ValueUnit((Float)parameters, UnitType::Point)});
     } else if (operation == "skewX") {
       auto radians = toRadians(parameters);
       if (!radians.has_value()) {

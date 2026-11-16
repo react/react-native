@@ -540,13 +540,21 @@ JSI_EXPORT std::shared_ptr<facebook::react::TurboModule> facebook::react::FBReac
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
 bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t start, size_t end, const folly::dynamic& props, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
+bool facebook::react::encodeBinaryAnimatedProps(std::vector<int32_t>& records, const folly::dynamic& props);
+bool facebook::react::encodeBinaryAnimatedProps(std::vector<int32_t>& records, facebook::jsi::Runtime& runtime, const facebook::jsi::Object& props);
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
+bool facebook::react::isJavaAnimatedProp(int32_t id);
 bool facebook::react::isZero(facebook::react::Float n);
 bool facebook::react::readableValuesEqual(const folly::dynamic& left, const folly::dynamic& right);
+bool facebook::react::supportsBinaryAnimatedProps(const facebook::react::Props& props);
+bool facebook::react::useBinaryAnimatedProps();
+const std::unordered_map<std::string_view, facebook::react::ViewPropId>& facebook::react::binaryAnimatedPropIds();
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
+constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::BoxShadow>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::EdgeInsets>);
+constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::FilterFunction>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::ImageSource>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::Point>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::Size>);
@@ -593,7 +601,9 @@ float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
 folly::dynamic facebook::react::binaryComponentSchema(const facebook::react::ComponentDescriptorRegistry& registry, const std::string& componentName, const facebook::react::ContextContainer& contextContainer);
 folly::dynamic facebook::react::binaryPropSchema(const facebook::react::BinaryPropName& prop);
 folly::dynamic facebook::react::binaryValueSchema(const facebook::react::BinaryValueDescriptor& value);
-folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryAnimatedProps(const std::vector<int32_t>& records);
+folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop = {}, int32_t transformPropId = -1);
+folly::dynamic facebook::react::decodeBinaryPropForDebug(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 folly::dynamic facebook::react::toDynamic(const YGValue& dimension);
 folly::dynamic facebook::react::toDynamic(const facebook::react::BackgroundImage& backgroundImage);
@@ -605,6 +615,7 @@ folly::dynamic facebook::react::toDynamic(const facebook::react::FilterFunction&
 folly::dynamic facebook::react::toDynamic(const facebook::react::ImageSource& imageSource);
 folly::dynamic facebook::react::toDynamic(const facebook::react::Point& point);
 folly::dynamic facebook::react::toDynamic(const facebook::react::SharedColor& sharedColor);
+folly::dynamic facebook::react::toDynamic(const facebook::react::TransformOperations& operations);
 folly::dynamic facebook::react::toDynamic(const std::vector<bool>& arrayValue);
 folly::dynamic facebook::react::toDynamic(const std::vector<double>& arrayValue);
 folly::dynamic facebook::react::toDynamic(const std::vector<facebook::react::Float>& arrayValue);
@@ -664,7 +675,11 @@ DestinationTimePointT facebook::react::clockCast(SourceTimePointT timePoint);
 template <typename E>
 constexpr int32_t facebook::react::binaryEnumValue(E value);
 template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::BoxShadow& shadow);
+template <typename Sink>
 void facebook::react::writeFields(Sink& sink, const facebook::react::EdgeInsets& edgeInsets);
+template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::FilterFunction& filter);
 template <typename Sink>
 void facebook::react::writeFields(Sink& sink, const facebook::react::ImageSource& source);
 template <typename Sink>
@@ -701,6 +716,8 @@ template <typename T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::optional<T>& value);
 template <typename T>
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::vector<T>& values);
+template <typename T>
+void facebook::react::writeYogaValue(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, T value);
 template <typename TManager>
 std::shared_ptr<TManager> facebook::react::getManagerByName(std::shared_ptr<const facebook::react::ContextContainer>& contextContainer, const char name[]);
 uint8_t facebook::react::alphaFromColor(facebook::react::SharedColor color) noexcept;
@@ -710,6 +727,7 @@ uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexce
 void facebook::react::FBReactNativeSpec_registerComponentDescriptorsFromCodegen(std::shared_ptr<const facebook::react::ComponentDescriptorProviderRegistry> registry);
 void facebook::react::addDynamicToJArray(jni::alias_ref<jni::JArrayClass<jobject>> jarray, jint index, const folly::dynamic& dyn);
 void facebook::react::appendCodePoints(std::vector<int32_t>& ints, std::string_view value);
+void facebook::react::applyBinaryAnimatedProps(facebook::react::BaseViewProps& props, const std::vector<int32_t>& records);
 void facebook::react::ensureThreadDurationJNIEnvAttached();
 void facebook::react::fromRawValue(const facebook::react::ContextContainer& contextContainer, int32_t surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, YGValue& result);
@@ -758,18 +776,26 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, c
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, std::vector<facebook::react::BackgroundSize>& result);
 void facebook::react::fromRawValueShared(const facebook::react::ContextContainer& contextContainer, int32_t surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result, facebook::react::parsePlatformColorFn parsePlatformColor);
 void facebook::react::fromString(const std::string& string, facebook::react::AccessibilityTraits& result);
+void facebook::react::mergeBinaryAnimatedProps(std::vector<int32_t>& target, const std::vector<int32_t>& incoming);
 void facebook::react::parseUnprocessedTransformOriginString(const std::string& value, facebook::react::TransformOrigin& result);
 void facebook::react::reactAndroidLoggingHook(const std::string& message, unsigned int logLevel);
 void facebook::react::registerCxxModuleToGlobalModuleMap(std::string name, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)> moduleProviderFunc);
+void facebook::react::removeBinaryAnimatedProps(std::vector<int32_t>& records, const folly::dynamic& props);
+void facebook::react::removeRawAnimatedProps(folly::dynamic& props, const std::vector<int32_t>& records);
 void facebook::react::setDefaultColorSpace(facebook::react::ColorSpace newColorSpace);
 void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, facebook::jsi::Runtime& runtime, const facebook::react::BaseTouch& touch);
 void facebook::react::validateBinaryDescriptor(const facebook::react::BinaryValueDescriptor& descriptor);
+void facebook::react::writeColor(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, const std::optional<facebook::react::SharedColor>& value);
 void facebook::react::writeDynamic(facebook::react::BinaryPropsWriter& writer, const folly::dynamic& value);
+void facebook::react::writeRadius(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, const std::optional<facebook::react::ValueUnit>& value);
+void facebook::react::writeShadowColor(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, const facebook::react::SharedColor& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, bool value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const YGValue& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const char* value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::BinaryEnumSet& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::BinaryImageSourceHeaders& value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::TransformOperations& operations);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::TransformOrigin& origin);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::ValueUnit& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::string& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, double value);
@@ -784,6 +810,7 @@ void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, fac
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, float value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, int value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, std::nullptr_t);
+void facebook::react::writeYogaValue(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, facebook::yoga::FloatOptional value);
 bool facebook::react::operator==(const facebook::react::LayoutConstraints& lhs, const facebook::react::LayoutConstraints& rhs);
 bool facebook::react::operator==(const facebook::react::LayoutContext& lhs, const facebook::react::LayoutContext& rhs);
 bool facebook::react::operator==(const facebook::react::Size& rhs, const facebook::react::Size& lhs) noexcept;
@@ -1462,6 +1489,7 @@ class facebook::react::FabricMountingManager {
   public void setIsJSResponder(const facebook::react::ShadowView& shadowView, bool isJSResponder, bool blockNativeResponder);
   public void setViewSnapshot(facebook::react::Tag sourceTag, facebook::react::Tag targetTag, facebook::react::SurfaceId surfaceId);
   public void synchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
+  public void synchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
   public void synchronouslyUpdateViewOnUIThread(facebook::react::Tag viewTag, const folly::dynamic& props);
   public ~FabricMountingManager();
 }
@@ -3888,6 +3916,13 @@ enum facebook::react::VirtualViewPropId : int32_t {
   renderState,
 }
 
+enum facebook::react::YogaKeyword : int32_t {
+  Auto,
+  FitContent,
+  MaxContent,
+  Stretch,
+}
+
 struct facebook::react::AccessibilityAction {
   public std::optional<std::string> label;
   public std::string name;
@@ -4596,6 +4631,10 @@ struct facebook::react::TransformOperation {
   public facebook::react::ValueUnit x;
   public facebook::react::ValueUnit y;
   public facebook::react::ValueUnit z;
+}
+
+struct facebook::react::TransformOperations {
+  public const facebook::react::Transform& transform;
 }
 
 struct facebook::react::TransformOrigin {

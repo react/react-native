@@ -393,7 +393,7 @@ size_t binaryBodySize(std::span<const int32_t> ints, size_t position, const Bina
 void validateBinaryDescriptor(const BinaryValueDescriptor &descriptor);
 
 folly::dynamic
-decodeBinaryProp(const int32_t *ints, size_t position, const BinaryPropName &prop, int32_t transformPropId = -1);
+decodeBinaryProp(const int32_t *ints, size_t position, const BinaryPropName &prop = {}, int32_t transformPropId = -1);
 
 /*
  * The number of ints of the token at `position`.

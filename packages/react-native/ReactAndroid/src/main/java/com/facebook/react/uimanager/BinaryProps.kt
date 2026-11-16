@@ -51,6 +51,33 @@ internal object BinaryProps {
   const val COMPACT_STRUCT: Int = 11
   const val COMPACT_STRUCT_ARRAY: Int = 12
 
+  fun equalTokens(left: IntArray, a: Int, right: IntArray, b: Int): Boolean {
+    val type = readType(left, a)
+    if (type != readType(right, b)) return false
+    return when (type) {
+      ReadableType.Null -> true
+      ReadableType.Boolean -> readBoolean(left, a) == readBoolean(right, b)
+      ReadableType.Number -> readDouble(left, a).compareTo(readDouble(right, b)) == 0
+      ReadableType.String -> readString(left, a) == readString(right, b)
+      ReadableType.Array,
+      ReadableType.Map -> {
+        if (tag(left, a) != tag(right, b) || left[a + 1] != right[b + 1]) return false
+        if (tag(left, a) == MAP && left[a + 1] > 1) {
+          return BinaryReadableMap(left, a) == BinaryReadableMap(right, b)
+        }
+        var i = a + 3
+        var j = b + 3
+        val end = next(left, a)
+        while (i < end) {
+          if (!equalTokens(left, i, right, j)) return false
+          i = next(left, i)
+          j = next(right, j)
+        }
+        true
+      }
+    }
+  }
+
   @JvmStatic fun propId(buffer: IntArray, i: Int): Int = buffer[i] ushr 8
 
   @JvmStatic fun tag(buffer: IntArray, i: Int): Int = buffer[i] and 0xff

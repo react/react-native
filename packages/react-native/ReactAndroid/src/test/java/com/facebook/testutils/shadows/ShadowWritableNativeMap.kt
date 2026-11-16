@@ -7,6 +7,7 @@
 
 package com.facebook.testutils.shadows
 
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
@@ -39,7 +40,8 @@ class ShadowWritableNativeMap : ShadowReadableNativeMap(), WritableMap {
   @Implementation
   override fun putMap(key: String, value: ReadableMap?): Unit = backingMap.putMap(key, value)
 
-  @Implementation override fun merge(source: ReadableMap): Unit = backingMap.merge(source)
+  @Implementation
+  override fun merge(source: ReadableMap): Unit = backingMap.merge(JavaOnlyMap.deepClone(source))
 
   @Implementation override fun copy(): WritableMap = backingMap.copy()
 }

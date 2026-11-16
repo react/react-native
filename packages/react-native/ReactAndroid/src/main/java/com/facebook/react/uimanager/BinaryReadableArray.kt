@@ -90,7 +90,17 @@ internal class BinaryReadableArray(
     return result
   }
 
-  override fun equals(other: Any?): Boolean = ReadableValueEquality.arraysEqual(this, other)
+  override fun equals(other: Any?): Boolean =
+      when {
+        this === other -> true
+        other is BinaryReadableArray &&
+            tagged &&
+            other.tagged &&
+            element == null &&
+            other.element == null ->
+            BinaryProps.equalTokens(buffer, start, other.buffer, other.start)
+        else -> ReadableValueEquality.arraysEqual(this, other)
+      }
 
   override fun hashCode(): Int = ReadableValueEquality.arrayHash(this)
 

@@ -28,6 +28,9 @@
 #include <react/renderer/uimanager/UIManagerDelegate.h>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationRecordMutation;
+#endif
 
 class CdpMetricsReporter;
 class CdpPerfIssuesReporter;
@@ -97,6 +100,10 @@ class Scheduler final : public UIManagerDelegate {
       bool blockNativeResponder) override;
   void uiManagerShouldSynchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props) override;
   void uiManagerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates) override;
+#ifdef RN_SERIALIZABLE_STATE
+  void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
+      const std::unordered_map<Tag, AnimationRecordMutation> &records) override;
+#endif
   void uiManagerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) override;
   void uiManagerDidCaptureViewSnapshot(Tag tag, SurfaceId surfaceId) override;
   void uiManagerDidSetViewSnapshot(Tag sourceTag, Tag targetTag, SurfaceId surfaceId) override;

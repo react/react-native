@@ -124,6 +124,7 @@ internal constructor(
   // This is to make sure direct manipulation result will not be overridden by React update.
   @ThreadConfined(ThreadConfined.UI)
   private val tagToSynchronousMountProps = SparseArrayCompat<MutableMap<String, Any>>()
+  private val tagToBinarySynchronousMountProps = SparseArrayCompat<MutableMap<Int, IntArray>>()
 
   @AnyThread
   public fun attachRootView(rootView: View, themedReactContext: ThemedReactContext) {
@@ -290,6 +291,7 @@ internal constructor(
       context = null
       onViewAttachMountItems.clear()
       tagToSynchronousMountProps.clear()
+      tagToBinarySynchronousMountProps.clear()
       FLog.e(TAG, "Surface [$surfaceId] was stopped on SurfaceMountingManager.")
     }
 
@@ -728,13 +730,16 @@ internal constructor(
     }
   }
 
-  /**
-   * [updateProps] for binary props, see [BinaryProps]. Views whose view manager does not apply
-   * binary props get them decoded into a map.
-   */
+  /** [updateProps] for binary props, see [BinaryProps]. */
   @OptIn(UnstableReactNativeAPI::class)
   @UiThread
-  internal fun updatePropsFromBinary(reactTag: Int, buffer: IntArray, start: Int, end: Int) {
+  internal fun updatePropsFromBinary(
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      shouldSkipSynchronousMountPropsOverride: Boolean = false,
+  ) {
     if (isStopped) {
       return
     }
@@ -760,14 +765,36 @@ internal constructor(
               schemaCache = getBinaryPropSchemaCache(),
               loadSchema = ::getBinaryPropSchema,
           ),
+          shouldSkipSynchronousMountPropsOverride,
       )
       return
     }
     viewState.currentProps = BINARY_PROPS
-    val overrides = tagToSynchronousMountProps[reactTag]
-    if (overrides != null) {
+    val mapOverrides =
+        if (shouldSkipSynchronousMountPropsOverride) null else tagToSynchronousMountProps[reactTag]
+    val binaryOverrides =
+        if (shouldSkipSynchronousMountPropsOverride) null
+        else tagToBinarySynchronousMountProps[reactTag]
+    if (binaryOverrides != null) {
+      val merged = mergeBinarySynchronousMountProps(buffer, start, end, binaryOverrides)
+      if (mapOverrides == null) {
+        viewManager.experimental_updatePropertiesFromBinary(view, merged, 0, merged.size)
+      } else {
+        val (filtered, overridingProps) =
+            filterBinarySynchronousMountProps(merged, 0, merged.size, mapOverrides)
+        viewManager.experimental_updatePropertiesFromBinary(
+            view,
+            filtered,
+            0,
+            filtered.size,
+            Arguments.makeNativeMap(overridingProps),
+        )
+      }
+      return
+    }
+    if (mapOverrides != null) {
       val (filtered, overridingProps) =
-          filterBinarySynchronousMountProps(buffer, start, end, overrides)
+          filterBinarySynchronousMountProps(buffer, start, end, mapOverrides)
       viewManager.experimental_updatePropertiesFromBinary(
           view,
           filtered,
@@ -815,9 +842,13 @@ internal constructor(
     return filtered.copyOf(output) to overridingProps
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
   public fun storeSynchronousMountPropsOverride(reactTag: Int, props: ReadableMap) {
     if (ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) {
       val propsMap = getAnimatedPropsMap(props)
+      if (tagToBinarySynchronousMountProps.size() != 0) {
+        clearBinarySynchronousMountPropsOverride(reactTag, propsMap, props)
+      }
       val synchronousMountProps = tagToSynchronousMountProps[reactTag] ?: mutableMapOf()
       clearAnimatedNullPropsMapKeys(props, synchronousMountProps)
       synchronousMountProps.putAll(propsMap)
@@ -829,14 +860,142 @@ internal constructor(
     }
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun clearBinarySynchronousMountPropsOverride(
+      reactTag: Int,
+      propsMap: Map<String, Any>,
+      props: ReadableMap,
+  ) {
+    val binaryProps = tagToBinarySynchronousMountProps[reactTag] ?: return
+    if (
+        propsMap.containsKey(PROP_OPACITY) ||
+            (props.hasKey(PROP_OPACITY) && props.getType(PROP_OPACITY) == ReadableType.Null)
+    ) {
+      binaryProps.remove(BinaryPropIds.View.OPACITY)
+    }
+    if (
+        propsMap.containsKey(PROP_TRANSFORM) ||
+            (props.hasKey(PROP_TRANSFORM) && props.getType(PROP_TRANSFORM) == ReadableType.Null)
+    ) {
+      binaryProps.remove(BinaryPropIds.View.TRANSFORM)
+    }
+    if (binaryProps.isEmpty()) tagToBinarySynchronousMountProps.remove(reactTag)
+  }
+
   public fun updatePropsSynchronously(reactTag: Int, props: ReadableMap) {
     updateProps(reactTag, props, true)
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  @UiThread
+  internal fun updateAnimatedPropsFromBinarySynchronously(
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    if (isStopped) return
+    val manager = getNullableViewState(reactTag)?.viewManager
+    if (manager == null || !manager.experimental_supportsBinaryProps()) {
+      val props =
+          BinaryProps.decode(
+              buffer,
+              start,
+              end,
+              manager?.name.orEmpty(),
+              manager,
+              schemaCache = getBinaryPropSchemaCache(),
+              loadSchema = ::getBinaryPropSchema,
+          )
+      storeSynchronousMountPropsOverride(reactTag, props)
+      updatePropsSynchronously(reactTag, props)
+      return
+    }
+    storeBinarySynchronousMountPropsOverride(reactTag, buffer, start, end)
+    updatePropsFromBinary(reactTag, buffer, start, end, true)
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun storeBinarySynchronousMountPropsOverride(
+      reactTag: Int,
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+  ) {
+    if (!ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) return
+    val overrides = tagToBinarySynchronousMountProps[reactTag] ?: mutableMapOf()
+    val mapOverrides = tagToSynchronousMountProps[reactTag]
+    var i = start
+    while (i < end) {
+      val id = BinaryProps.propId(buffer, i)
+      val next = BinaryProps.next(buffer, i)
+      val name =
+          when (id) {
+            BinaryPropIds.View.OPACITY -> PROP_OPACITY
+            BinaryPropIds.View.TRANSFORM -> PROP_TRANSFORM
+            else -> null
+          }
+      if (name != null) {
+        mapOverrides?.remove(name)
+        if (BinaryProps.isNull(buffer, i)) overrides.remove(id)
+        else overrides[id] = buffer.copyOfRange(i, next)
+      }
+      i = next
+    }
+    if (mapOverrides?.isEmpty() == true) tagToSynchronousMountProps.remove(reactTag)
+    if (overrides.isEmpty()) tagToBinarySynchronousMountProps.remove(reactTag)
+    else tagToBinarySynchronousMountProps[reactTag] = overrides
+  }
+
+  private fun mergeBinarySynchronousMountProps(
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      overrides: Map<Int, IntArray>,
+  ): IntArray {
+    var size = 0
+    var i = start
+    while (i < end) {
+      val next = BinaryProps.next(buffer, i)
+      size += overrides[BinaryProps.propId(buffer, i)]?.size ?: (next - i)
+      i = next
+    }
+    val merged = IntArray(size)
+    var offset = 0
+    i = start
+    while (i < end) {
+      val next = BinaryProps.next(buffer, i)
+      val record = overrides[BinaryProps.propId(buffer, i)]
+      if (record != null) {
+        record.copyInto(merged, offset)
+        offset += record.size
+      } else {
+        buffer.copyInto(merged, offset, i, next)
+        offset += next - i
+      }
+      i = next
+    }
+    return merged
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun overrideBinarySynchronousMountProps(
+      props: WritableMap,
+      overrides: Map<Int, IntArray>,
+  ) {
+    for ((id, record) in overrides) {
+      val name = if (id == BinaryPropIds.View.OPACITY) PROP_OPACITY else PROP_TRANSFORM
+      if (props.hasKey(name)) {
+        props.merge(BinaryProps.decode(record, 0, record.size, ""))
+      }
+    }
   }
 
   public fun updateProps(reactTag: Int, props: ReadableMap) {
     updateProps(reactTag, props, false)
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
   @UiThread
   private fun updateProps(
       reactTag: Int,
@@ -856,22 +1015,28 @@ internal constructor(
       return
     }
 
-    if (
-        ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid() &&
-            !shouldSkipSynchronousMountPropsOverride &&
-            tagToSynchronousMountProps.containsKey(reactTag)
-    ) {
+    val shouldOverride =
+        !shouldSkipSynchronousMountPropsOverride &&
+            ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()
+    val mapOverrides = if (shouldOverride) tagToSynchronousMountProps[reactTag] else null
+    val binaryOverrides =
+        if (shouldOverride && tagToBinarySynchronousMountProps.size() != 0)
+            tagToBinarySynchronousMountProps[reactTag]
+        else null
+    if (mapOverrides != null || binaryOverrides != null) {
       val modifiedProps = WritableNativeMap()
       modifiedProps.merge(props)
-      val directPropsMap = checkNotNull(tagToSynchronousMountProps[reactTag])
-      overridePropsReadableMap(directPropsMap, modifiedProps)
+      if (mapOverrides != null) overridePropsReadableMap(mapOverrides, modifiedProps)
+      if (binaryOverrides != null)
+          overrideBinarySynchronousMountProps(modifiedProps, binaryOverrides)
       viewState.currentProps = ReactStylesDiffMap(modifiedProps)
     } else {
       viewState.currentProps = ReactStylesDiffMap(props)
     }
 
     val view: View = viewState.view ?: return
-    checkNotNull(viewState.viewManager).updateProperties(view, viewState.currentProps)
+    val manager = checkNotNull(viewState.viewManager)
+    manager.updateProperties(view, viewState.currentProps)
   }
 
   /**
@@ -1272,6 +1437,8 @@ internal constructor(
     ) {
       tagToSynchronousMountProps.remove(reactTag)
     }
+
+    tagToBinarySynchronousMountProps.remove(reactTag)
 
     val viewState = getNullableViewState(reactTag)
 

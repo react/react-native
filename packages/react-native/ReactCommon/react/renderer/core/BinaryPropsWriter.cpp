@@ -70,10 +70,14 @@ BinaryPropTag tagAt(const int32_t* ints, size_t position) {
 folly::dynamic decodeCompactBody(
     const int32_t* ints,
     size_t& position,
-    const BinaryValueDescriptor& descriptor);
+    const BinaryValueDescriptor& descriptor,
+    bool preservePercentPrecision);
 
-folly::dynamic
-decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
+folly::dynamic decodeToken(
+    const int32_t* ints,
+    size_t position,
+    const BinaryPropName& prop,
+    bool preservePercentPrecision) {
   const auto* payload = ints + position + 1;
   switch (tagAt(ints, position)) {
     case BinaryPropTag::Null:
@@ -103,6 +107,8 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
           static_cast<uint32_t>(payload[1]));
     case BinaryPropTag::Percent: {
       auto value = std::bit_cast<float>(payload[0]);
+      if (preservePercentPrecision)
+        return std::format("{}%", value);
       if (prop.layout) {
         if (prop.layout->kind == BinaryValueKind::Percent &&
             prop.layout->preservePercentPrecision)
@@ -124,7 +130,8 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       if (prop.layout && prop.layout->kind == BinaryValueKind::Array)
         element.layout = prop.layout->element;
       for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
-        result.push_back(decodeToken(ints, i, element));
+        result.push_back(
+            decodeToken(ints, i, element, preservePercentPrecision));
       }
       return result;
     }
@@ -133,9 +140,10 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       auto end = position + binaryTokenSize(ints, position);
       auto i = position + 3;
       while (i < end) {
-        auto key = decodeToken(ints, i, {});
+        auto key = decodeToken(ints, i, {}, preservePercentPrecision);
         i += binaryTokenSize(ints, i);
-        result[std::move(key)] = decodeToken(ints, i, {});
+        result[std::move(key)] =
+            decodeToken(ints, i, {}, preservePercentPrecision);
         i += binaryTokenSize(ints, i);
       }
       return result;
@@ -169,7 +177,7 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       auto size = binaryTokenSize(ints, position);
       binaryBodySize(std::span{ints, position + size}, position + 1, *layout);
       auto cursor = position + 1;
-      return decodeCompactBody(ints, cursor, *layout);
+      return decodeCompactBody(ints, cursor, *layout, preservePercentPrecision);
     }
     case BinaryPropTag::Raw:
       break;
@@ -181,7 +189,8 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
 folly::dynamic decodeCompactBody(
     const int32_t* ints,
     size_t& position,
-    const BinaryValueDescriptor& descriptor) {
+    const BinaryValueDescriptor& descriptor,
+    bool preservePercentPrecision) {
   switch (descriptor.kind) {
     case BinaryValueKind::Null:
       return nullptr;
@@ -200,8 +209,9 @@ folly::dynamic decodeCompactBody(
     }
     case BinaryValueKind::Percent: {
       auto value = std::bit_cast<float>(ints[position++]);
-      return descriptor.preservePercentPrecision ? std::format("{}%", value)
-                                                 : toString(value, '%');
+      return (preservePercentPrecision || descriptor.preservePercentPrecision)
+          ? std::format("{}%", value)
+          : toString(value, '%');
     }
     case BinaryValueKind::String: {
       auto count = ints[position++];
@@ -217,7 +227,8 @@ folly::dynamic decodeCompactBody(
     }
     case BinaryValueKind::Union: {
       auto arm = ints[position++];
-      return decodeCompactBody(ints, position, descriptor.arms[arm]);
+      return decodeCompactBody(
+          ints, position, descriptor.arms[arm], preservePercentPrecision);
     }
     case BinaryValueKind::Struct: {
       auto masks = ++position;
@@ -227,8 +238,8 @@ folly::dynamic decodeCompactBody(
         if ((static_cast<uint32_t>(ints[masks + i / 32]) &
              (uint32_t{1} << (i % 32))) != 0) {
           const auto& field = descriptor.structure->fields[i];
-          result[std::string(field.name)] =
-              decodeCompactBody(ints, position, field.value);
+          result[std::string(field.name)] = decodeCompactBody(
+              ints, position, field.value, preservePercentPrecision);
         }
       }
       return result;
@@ -238,12 +249,12 @@ folly::dynamic decodeCompactBody(
       position += 2;
       folly::dynamic result = folly::dynamic::array();
       for (int32_t i = 0; i < count; ++i)
-        result.push_back(
-            decodeCompactBody(ints, position, *descriptor.element));
+        result.push_back(decodeCompactBody(
+            ints, position, *descriptor.element, preservePercentPrecision));
       return result;
     }
     case BinaryValueKind::Mixed: {
-      auto result = decodeToken(ints, position, {});
+      auto result = decodeToken(ints, position, {}, preservePercentPrecision);
       position += binaryTokenSize(ints, position);
       return result;
     }
@@ -252,14 +263,19 @@ folly::dynamic decodeCompactBody(
 }
 
 // The single-key operation objects of updateTransformProps.
-folly::dynamic decodeTransform(const int32_t* ints, size_t position) {
+folly::dynamic decodeTransform(
+    const int32_t* ints,
+    size_t position,
+    bool preservePercentPrecision) {
   folly::dynamic result = folly::dynamic::array();
   auto end = position + binaryTokenSize(ints, position);
   for (auto i = position + 3; i < end; i += binaryTokenSize(ints, i)) {
     auto name = transformOperationNames[ints[i + 1]];
     i += 2;
     result.push_back(
-        folly::dynamic::object(std::string(name), decodeToken(ints, i, {})));
+        folly::dynamic::object(
+            std::string(name),
+            decodeToken(ints, i, {}, preservePercentPrecision)));
   }
   return result;
 }
@@ -268,12 +284,13 @@ folly::dynamic decodeRecord(
     const int32_t* ints,
     size_t position,
     const BinaryPropName& prop,
+    bool preservePercentPrecision,
     int32_t transformPropId) {
   if (tagAt(ints, position) == BinaryPropTag::Array &&
       ints[position] >> 8 == transformPropId) {
-    return decodeTransform(ints, position);
+    return decodeTransform(ints, position, preservePercentPrecision);
   }
-  return decodeToken(ints, position, prop);
+  return decodeToken(ints, position, prop, preservePercentPrecision);
 }
 
 } // namespace
@@ -307,12 +324,20 @@ void appendCodePoints(std::vector<int32_t>& ints, std::string_view value) {
   ints[countPosition] = static_cast<int32_t>(ints.size() - countPosition - 1);
 }
 
+folly::dynamic decodeBinaryPropForDebug(
+    const int32_t* ints,
+    size_t position,
+    const BinaryPropName& prop,
+    int32_t transformPropId) {
+  return decodeRecord(ints, position, prop, false, transformPropId);
+}
+
 folly::dynamic decodeBinaryProp(
     const int32_t* ints,
     size_t position,
     const BinaryPropName& prop,
     int32_t transformPropId) {
-  return decodeRecord(ints, position, prop, transformPropId);
+  return decodeRecord(ints, position, prop, true, transformPropId);
 }
 
 size_t binaryTokenSize(const int32_t* ints, size_t position) {
