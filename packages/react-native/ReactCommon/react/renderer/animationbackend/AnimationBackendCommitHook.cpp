@@ -29,13 +29,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
     return newRootShadowNode;
   }
 
-  const auto& res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
-  auto& surfaceFamilies = res.first;
-  auto& updates = res.second;
-
-  if (surfaceFamilies.empty()) {
+  auto committed = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
+  if (!committed) {
     return newRootShadowNode;
   }
+  const auto& surfaceFamilies = committed->families;
+  const auto& updates = committed->map;
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,

@@ -27,6 +27,7 @@ class AnimatedPropsRegistryTest : public ::testing::Test {
   std::shared_ptr<ViewShadowNode> node =
       builder.build(Element<ViewShadowNode>().surfaceId(1).tag(10));
   AnimatedPropsRegistry registry;
+  std::shared_ptr<const SurfaceSnapshot> snapshots;
 
   void SetUp() override {
     registry.initializeSurface(1);
@@ -52,8 +53,9 @@ class AnimatedPropsRegistryTest : public ::testing::Test {
     EXPECT_EQ(*snapshot().rawProps, expected);
   }
 
-  PropsSnapshot& snapshot() {
-    return *registry.getMap(1).second.at(10);
+  const PropsSnapshot& snapshot() {
+    snapshots = registry.getMap(1);
+    return *snapshots->map.at(10);
   }
 };
 
@@ -214,9 +216,100 @@ TEST_F(AnimatedPropsRegistryTest, jsiRawPropsAreConverted) {
 
 TEST_F(AnimatedPropsRegistryTest, stoppedSurfacesIgnoreUpdates) {
   registry.clearOnSurfaceStop(1);
+  EXPECT_TRUE(registry.getMap(1) == nullptr);
   updateRaw(folly::dynamic::object("opacity", 0.5));
   registry.initializeSurface(1);
-  EXPECT_TRUE(registry.getMap(1).second.empty());
+  EXPECT_TRUE(registry.getMap(1) == nullptr);
+}
+
+TEST_F(AnimatedPropsRegistryTest, unchangedReadsReuseSnapshot) {
+  updateRaw(folly::dynamic::object("opacity", 0.25));
+  auto committed = registry.getMap(1);
+  for (int retry = 0; retry < 3; retry++) {
+    EXPECT_EQ(registry.getMap(1), committed);
+  }
+}
+
+TEST_F(AnimatedPropsRegistryTest, promotionAndClearKeepOutstandingReaders) {
+  auto otherNode =
+      builder.build(Element<ViewShadowNode>().surfaceId(1).tag(11));
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25);
+  auto animated = props.get();
+  animated.rawProps =
+      std::make_unique<RawProps>(folly::dynamic::object("borderRadius", 4));
+  animated.text = "old";
+  update(std::move(animated));
+  std::vector<AnimationMutations> batches(1);
+  batches[0].batch.push_back(
+      {.tag = 11,
+       .family = otherNode->getFamilyShared(),
+       .props = props.get()});
+  registry.update(batches);
+  auto committed = registry.getMap(1);
+
+  props.setOpacity(0.75);
+  animated = props.get();
+  animated.rawProps =
+      std::make_unique<RawProps>(folly::dynamic::object("borderRadius", 8));
+  animated.text = "new";
+  update(std::move(animated));
+  auto next = registry.getMap(1);
+  EXPECT_NE(next, committed);
+  EXPECT_NE(next->map.at(10), committed->map.at(10));
+  EXPECT_EQ(next->map.at(11), committed->map.at(11));
+  registry.clear(1);
+
+  EXPECT_FLOAT_EQ(committed->map.at(10)->props->opacity, 0.25);
+  EXPECT_EQ((*committed->map.at(10)->rawProps)["borderRadius"], 4);
+  EXPECT_EQ(committed->map.at(10)->text, "old");
+  EXPECT_FLOAT_EQ(next->map.at(10)->props->opacity, 0.75);
+  EXPECT_EQ((*next->map.at(10)->rawProps)["borderRadius"], 8);
+  EXPECT_EQ(next->map.at(10)->text, "new");
+  EXPECT_TRUE(committed->families.contains(node->getFamilyShared()));
+  EXPECT_TRUE(committed->families.contains(otherNode->getFamilyShared()));
+  EXPECT_EQ(registry.getMap(1), nullptr);
+}
+
+TEST_F(
+    AnimatedPropsRegistryTest,
+    promotionKeepsFamilyIdentityForOutstandingReaders) {
+  updateRaw(folly::dynamic::object("opacity", 0.25));
+  auto committed = registry.getMap(1);
+  auto replacement =
+      builder.build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  std::vector<AnimationMutations> batches(1);
+  batches[0].batch.push_back(
+      {.tag = 10, .family = replacement->getFamilyShared(), .props = {}});
+  registry.update(batches);
+  auto next = registry.getMap(1);
+
+  EXPECT_TRUE(committed->families.contains(node->getFamilyShared()));
+  EXPECT_FALSE(committed->families.contains(replacement->getFamilyShared()));
+  EXPECT_TRUE(next->families.contains(node->getFamilyShared()));
+  EXPECT_TRUE(next->families.contains(replacement->getFamilyShared()));
+}
+
+TEST_F(AnimatedPropsRegistryTest, clearKeepsPendingUpdatesAndOwnedSnapshots) {
+  updateRaw(folly::dynamic::object("opacity", 0.25));
+  auto committed = registry.getMap(1);
+  updateRaw(folly::dynamic::object("borderRadius", 4));
+  registry.clear(1);
+
+  folly::dynamic expected = folly::dynamic::object("opacity", 0.25);
+  EXPECT_EQ(*committed->map.at(10)->rawProps, expected);
+  expectRawProps(folly::dynamic::object("borderRadius", 4));
+}
+
+TEST_F(AnimatedPropsRegistryTest, surfaceStopKeepsOwnedSnapshots) {
+  updateRaw(folly::dynamic::object("opacity", 0.25));
+  auto committed = registry.getMap(1);
+  registry.clearOnSurfaceStop(1);
+
+  EXPECT_TRUE(committed->families.contains(node->getFamilyShared()));
+  folly::dynamic expected = folly::dynamic::object("opacity", 0.25);
+  EXPECT_EQ(*committed->map.at(10)->rawProps, expected);
+  EXPECT_TRUE(registry.getMap(1) == nullptr);
 }
 
 TEST_F(AnimatedPropsRegistryTest, keepsLatestText) {
