@@ -880,7 +880,7 @@ float facebook::react::redFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
 folly::dynamic facebook::react::binaryComponentSchema(const facebook::react::ComponentDescriptorRegistry& registry, const std::string& componentName, const facebook::react::ContextContainer& contextContainer);
 folly::dynamic facebook::react::binaryPropSchema(const facebook::react::BinaryPropName& prop);
-folly::dynamic facebook::react::decodeBinaryAnimatedProps(const std::vector<int32_t>& records);
+folly::dynamic facebook::react::decodeBinaryAnimatedProps(std::span<const int32_t> records);
 folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop = {});
 folly::dynamic facebook::react::decodeBinaryPropForDebug(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names);
@@ -1041,7 +1041,7 @@ uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexce
 void facebook::react::FBReactNativeSpec_registerComponentDescriptorsFromCodegen(std::shared_ptr<const facebook::react::ComponentDescriptorProviderRegistry> registry);
 void facebook::react::addDynamicToJArray(jni::alias_ref<jni::JArrayClass<jobject>> jarray, jint index, const folly::dynamic& dyn);
 void facebook::react::appendCodePoints(std::vector<int32_t>& ints, std::string_view value);
-void facebook::react::applyBinaryAnimatedProps(facebook::react::BaseViewProps& props, const std::vector<int32_t>& records);
+void facebook::react::applyBinaryAnimatedProps(facebook::react::BaseViewProps& props, std::span<const int32_t> records);
 void facebook::react::bindNativeLogger(facebook::jsi::Runtime& runtime, facebook::react::Logger logger);
 void facebook::react::bindNativePerformanceNow(facebook::jsi::Runtime& runtime);
 void facebook::react::cloneProp(facebook::react::BaseViewProps& viewProps, const facebook::react::AnimatedPropBase& animatedProp);
@@ -1132,8 +1132,6 @@ void facebook::react::parseUnprocessedFontVariantString(const std::string& value
 void facebook::react::parseUnprocessedTransformOriginString(const std::string& value, facebook::react::TransformOrigin& result);
 void facebook::react::reactAndroidLoggingHook(const std::string& message, unsigned int logLevel);
 void facebook::react::registerCxxModuleToGlobalModuleMap(std::string name, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)> moduleProviderFunc);
-void facebook::react::removeBinaryAnimatedProps(std::vector<int32_t>& records, const folly::dynamic& props);
-void facebook::react::removeRawAnimatedProps(folly::dynamic& props, const std::vector<int32_t>& records);
 void facebook::react::setDefaultColorSpace(facebook::react::ColorSpace newColorSpace);
 void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, facebook::jsi::Runtime& runtime, const facebook::react::BaseTouch& touch);
 void facebook::react::writeColor(facebook::react::BinaryPropsWriter& writer, facebook::react::ViewPropId id, const std::optional<facebook::react::SharedColor>& value);
@@ -1494,6 +1492,26 @@ class facebook::react::AnimatedNode {
   public virtual ~AnimatedNode() = default;
   public void addChild(facebook::react::Tag tag);
   public void removeChild(facebook::react::Tag tag);
+}
+
+class facebook::react::AnimatedRecordStore {
+  public bool empty() const;
+  public bool writtenThisFrame(const facebook::react::AnimatedRecordSlot& slot) const;
+  public const facebook::react::AnimatedRecordSlot* find(int32_t tag) const;
+  public facebook::react::AnimatedRecordSlot* find(int32_t tag);
+  public size_t liveInts() const;
+  public size_t retainedBytes() const;
+  public std::span<const int32_t> records(const facebook::react::AnimatedRecordSlot& slot) const;
+  public std::vector<facebook::react::AnimatedRecordSlot> slots;
+  public std::vector<int32_t> ints;
+  public void compact();
+  public void finishFrame();
+  public void release();
+  public void remove(int32_t tag, int32_t propId);
+  public void removeView(int32_t tag);
+  public void reserve(size_t viewCount, size_t recordCount);
+  public void reset();
+  public void write(int32_t tag, const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family, std::span<const int32_t> records, bool hasLayoutUpdates = false);
 }
 
 class facebook::react::AnimationBackend : public facebook::react::UIManagerAnimationBackend {
@@ -6504,6 +6522,16 @@ struct facebook::react::AnimatedPropsBuilder {
   public void storeJSI(facebook::jsi::Runtime& runtime, facebook::jsi::Value& value);
   template <typename T>
   public void set(facebook::react::PropName name, const T& value);
+}
+
+struct facebook::react::AnimatedRecordSlot {
+  public bool hasLayoutUpdates;
+  public int32_t tag;
+  public std::shared_ptr<const facebook::react::ShadowNodeFamily> family;
+  public uint32_t capacity;
+  public uint32_t offset;
+  public uint32_t size;
+  public uint64_t frame;
 }
 
 struct facebook::react::AnimationConfig {

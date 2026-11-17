@@ -6,6 +6,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackendCommitHook.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -38,7 +40,39 @@ class ViewComponentDescriptorWithCallback : public ViewComponentDescriptor {
 
 } // namespace
 
-TEST(AnimationBackendCommitHookTest, updateDuringCloneDoesNotChangeSnapshot) {
+class SnapshotFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableBinaryPropsAndroid() override {
+    return true;
+  }
+  bool enablePropsUpdateReconciliationAndroid() override {
+    return true;
+  }
+};
+class AnimationBackendCommitHookTest
+    : public ::testing::TestWithParam<
+          std::tuple<bool, ShadowTreeCommitSource>> {
+ protected:
+  void SetUp() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (std::get<0>(GetParam()))
+      ReactNativeFeatureFlags::override(std::make_unique<SnapshotFlags>());
+  }
+  void TearDown() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+INSTANTIATE_TEST_SUITE_P(
+    Replay,
+    AnimationBackendCommitHookTest,
+    ::testing::Combine(
+        ::testing::Bool(),
+        ::testing::Values(
+            ShadowTreeCommitSource::React,
+            ShadowTreeCommitSource::ReactRevisionMerge,
+            ShadowTreeCommitSource::AnimationEndSync)));
+
+TEST_P(AnimationBackendCommitHookTest, updateDuringCloneDoesNotChangeSnapshot) {
   auto contextContainer = std::make_shared<ContextContainer>();
   auto builder = simpleComponentBuilder(contextContainer);
   auto root = builder.build(Element<RootShadowNode>().surfaceId(1).tag(1));
@@ -77,7 +111,6 @@ TEST(AnimationBackendCommitHookTest, updateDuringCloneDoesNotChangeSnapshot) {
   RootShadowNode::Unshared mergedRoot;
   descriptor.onCloneProps = [&] {
     update(0.75);
-    // Interleave a UI-thread merge while the JS-thread hook is cloning.
     mergedRoot = hook.shadowTreeWillCommit(
         shadowTree,
         root,
@@ -85,17 +118,28 @@ TEST(AnimationBackendCommitHookTest, updateDuringCloneDoesNotChangeSnapshot) {
         {.source = ShadowTreeCommitSource::ReactRevisionMerge});
   };
   auto committedRoot = hook.shadowTreeWillCommit(
-      shadowTree, root, root, {.source = ShadowTreeCommitSource::React});
+      shadowTree, root, root, {.source = std::get<1>(GetParam())});
 
   ASSERT_NE(mergedRoot, nullptr);
   EXPECT_FLOAT_EQ(opacity(*mergedRoot), 0.75);
   EXPECT_FLOAT_EQ(opacity(*committedRoot), 0.25);
 
   auto retriedRoot = hook.shadowTreeWillCommit(
-      shadowTree, root, root, {.source = ShadowTreeCommitSource::React});
+      shadowTree, root, root, {.source = std::get<1>(GetParam())});
   EXPECT_FLOAT_EQ(opacity(*retriedRoot), 0.75);
   registry->clear(1);
   EXPECT_TRUE(registry->getMap(1) == nullptr);
+  registry->clearOnSurfaceStop(1);
+  update(0.5);
+  EXPECT_EQ(
+      hook.shadowTreeWillCommit(
+          shadowTree,
+          root,
+          root,
+          {.source = ShadowTreeCommitSource::AnimationEndSync}),
+      root);
+  registry->initializeSurface(1);
+  EXPECT_EQ(registry->getMap(1), nullptr);
   uiManager.unregisterCommitHook(hook);
 }
 

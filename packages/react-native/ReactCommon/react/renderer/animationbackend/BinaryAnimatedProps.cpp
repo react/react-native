@@ -449,10 +449,28 @@ void writeViewProp(
   }
 }
 
+std::optional<double> readNumber(const int32_t* record) {
+  switch (static_cast<BinaryPropTag>(record[0] & 0xff)) {
+    case BinaryPropTag::Int:
+      return record[1];
+    case BinaryPropTag::Float:
+      return std::bit_cast<float>(record[1]);
+    case BinaryPropTag::Double:
+      return std::bit_cast<double>(
+          (static_cast<uint64_t>(static_cast<uint32_t>(record[1])) << 32) |
+          static_cast<uint32_t>(record[2]));
+    default:
+      return std::nullopt;
+  }
+}
 template <typename T>
 T readValue(const int32_t* record) {
   if constexpr (std::is_enum_v<T>) {
     return static_cast<T>(record[1]);
+  }
+  if constexpr (std::is_arithmetic_v<T>) {
+    if (auto number = readNumber(record))
+      return static_cast<T>(*number);
   }
   T value{};
   ContextContainer context;
@@ -469,9 +487,11 @@ SharedColor readValue<SharedColor>(const int32_t* record) {
 }
 template <>
 Float readValue<Float>(const int32_t* record) {
-  return static_cast<BinaryPropTag>(record[0] & 0xff) == BinaryPropTag::Null
-      ? 0
-      : static_cast<Float>(decodeBinaryProp(record, 0).asDouble());
+  if ((record[0] & 0xff) == static_cast<int32_t>(BinaryPropTag::Null))
+    return 0;
+  if (auto number = readNumber(record))
+    return static_cast<Float>(*number);
+  return static_cast<Float>(decodeBinaryProp(record, 0).asDouble());
 }
 template <>
 yoga::FloatOptional readValue<yoga::FloatOptional>(const int32_t* record) {
@@ -825,15 +845,16 @@ bool encodeBinaryAnimatedProps(
 
 void applyBinaryAnimatedProps(
     BaseViewProps& props,
-    const std::vector<int32_t>& records) {
+    std::span<const int32_t> records) {
   for (size_t i = 0; i < records.size();
        i += binaryTokenSize(records.data(), i)) {
     const auto* record = records.data() + i;
     std::vector<int32_t> reset;
     if ((record[0] & 0xff) == static_cast<int32_t>(BinaryPropTag::Null)) {
+      static const BaseViewProps defaultProps;
       BinaryPropsWriter writer{reset};
       writeViewProp(
-          writer, static_cast<ViewPropId>(record[0] >> 8), BaseViewProps{});
+          writer, static_cast<ViewPropId>(record[0] >> 8), defaultProps);
       record = reset.data();
     }
     switch (static_cast<ViewPropId>(record[0] >> 8)) {
@@ -1315,31 +1336,6 @@ void mergeBinaryAnimatedProps(
   }
 }
 
-void removeBinaryAnimatedProps(
-    std::vector<int32_t>& records,
-    const folly::dynamic& props) {
-  std::vector<int32_t> kept;
-  for (size_t i = 0; i < records.size();) {
-    auto end = i + binaryTokenSize(records.data(), i);
-    auto name = propName(static_cast<ViewPropId>(records[i] >> 8));
-    if (!props.count(std::string(name))) {
-      kept.insert(kept.end(), records.begin() + i, records.begin() + end);
-    }
-    i = end;
-  }
-  records = std::move(kept);
-}
-
-void removeRawAnimatedProps(
-    folly::dynamic& props,
-    const std::vector<int32_t>& records) {
-  for (size_t i = 0; i < records.size();
-       i += binaryTokenSize(records.data(), i)) {
-    props.erase(
-        std::string(propName(static_cast<ViewPropId>(records[i] >> 8))));
-  }
-}
-
 bool isJavaAnimatedProp(int32_t id) {
   switch (static_cast<ViewPropId>(id)) {
     case ViewPropId::Opacity:
@@ -1388,7 +1384,7 @@ bool isJavaAnimatedProp(int32_t id) {
   }
 }
 
-folly::dynamic decodeBinaryAnimatedProps(const std::vector<int32_t>& records) {
+folly::dynamic decodeBinaryAnimatedProps(std::span<const int32_t> records) {
   folly::dynamic result = folly::dynamic::object();
   for (size_t i = 0; i < records.size();
        i += binaryTokenSize(records.data(), i)) {

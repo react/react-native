@@ -10,6 +10,7 @@
 #ifdef RN_SERIALIZABLE_STATE
 #include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/core/BinaryPropsWriter.h>
+#include <span>
 #include <unordered_map>
 #include "AnimatedProps.h"
 
@@ -97,17 +98,11 @@ bool encodeBinaryAnimatedProps(
     const folly::dynamic& props);
 void applyBinaryAnimatedProps(
     BaseViewProps& props,
-    const std::vector<int32_t>& records);
+    std::span<const int32_t> records);
 void mergeBinaryAnimatedProps(
     std::vector<int32_t>& target,
     const std::vector<int32_t>& incoming);
-void removeBinaryAnimatedProps(
-    std::vector<int32_t>& records,
-    const folly::dynamic& props);
-void removeRawAnimatedProps(
-    folly::dynamic& props,
-    const std::vector<int32_t>& records);
 bool isJavaAnimatedProp(int32_t id);
-folly::dynamic decodeBinaryAnimatedProps(const std::vector<int32_t>& records);
+folly::dynamic decodeBinaryAnimatedProps(std::span<const int32_t> records);
 } // namespace facebook::react
 #endif
