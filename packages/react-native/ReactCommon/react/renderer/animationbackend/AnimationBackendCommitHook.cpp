@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <cxxreact/TraceSection.h>
 #include <react/renderer/animationbackend/AnimationBackendCommitHook.h>
 
 #include <utility>
@@ -21,54 +22,63 @@ AnimationBackendCommitHook::AnimationBackendCommitHook(
   uiManager.registerCommitHook(*this);
 }
 
-RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
-    const ShadowTree& shadowTree,
-    const RootShadowNode::Shared& oldRootShadowNode,
+static RootShadowNode::Unshared replayAnimatedProps(
     const RootShadowNode::Unshared& newRootShadowNode,
-    const ShadowTreeCommitOptions& commitOptions) noexcept {
-  if (commitOptions.source != ShadowTreeCommitSource::React &&
-      commitOptions.source != ShadowTreeCommitSource::AnimationEndSync &&
-      commitOptions.source != ShadowTreeCommitSource::ReactRevisionMerge) {
+    const std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>&
+        surfaceFamilies,
+    const SnapshotMap& updates
+#ifdef RN_SERIALIZABLE_STATE
+    ,
+    const AnimatedRecordStore* records
+#endif
+) {
+  if (surfaceFamilies.empty()) {
     return newRootShadowNode;
   }
-
-  auto committed = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
-  if (!committed.first || committed.first->empty() || !committed.second) {
-    return newRootShadowNode;
-  }
-  const auto& surfaceFamilies = *committed.first;
-  const auto& updates = *committed.second;
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,
-          [&surfaceFamilies, &updates](
-              const ShadowNode& shadowNode,
-              const ShadowNodeFragment& fragment) {
+          [&surfaceFamilies,
+           &updates
+#ifdef RN_SERIALIZABLE_STATE
+           ,
+           records
+#endif
+  ](const ShadowNode& shadowNode, const ShadowNodeFragment& fragment) {
             auto newProps = ShadowNodeFragment::propsPlaceholder();
             auto children = fragment.children;
             std::shared_ptr<BaseViewProps> viewProps = nullptr;
-            if (auto updatesIter = updates.find(shadowNode.getTag());
-                updatesIter != updates.end() &&
-                surfaceFamilies.contains(shadowNode.getFamilyShared())) {
-              const auto& snapshot = updatesIter->second;
+            auto updatesIter = updates.find(shadowNode.getTag());
+            static const PropsSnapshot emptySnapshot;
+            const auto* snapshot = updatesIter == updates.end()
+                ? &emptySnapshot
+                : updatesIter->second.get();
 #ifdef RN_SERIALIZABLE_STATE
-              const auto& viewRecords = snapshot->records;
+            auto slot = records ? records->find(shadowNode.getTag()) : nullptr;
+            auto values = slot && slot->family == shadowNode.getFamilyShared()
+                ? records->records(*slot)
+                : std::span<const int32_t>{};
 #endif
+            if (surfaceFamilies.contains(shadowNode.getFamilyShared()) &&
+                (updatesIter != updates.end()
+#ifdef RN_SERIALIZABLE_STATE
+                 || !values.empty()
+#endif
+                     )) {
               if (!snapshot->propNames.empty() || snapshot->rawProps
 #ifdef RN_SERIALIZABLE_STATE
-                  || !viewRecords.empty()
+                  || !values.empty()
 #endif
               ) {
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
                     *shadowNode.getContextContainer()};
 #ifdef RN_SERIALIZABLE_STATE
-                if (!viewRecords.empty() &&
+                if (!values.empty() &&
                     !supportsBinaryAnimatedProps(*shadowNode.getProps())) {
                   auto raw = snapshot->rawProps ? *snapshot->rawProps
                                                 : folly::dynamic::object();
-                  mergeAnimatedRawProps(
-                      raw, decodeBinaryAnimatedProps(viewRecords));
+                  mergeAnimatedRawProps(raw, decodeBinaryAnimatedProps(values));
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext,
                       shadowNode.getProps(),
@@ -86,7 +96,7 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                 }
                 if (!snapshot->propNames.empty()
 #ifdef RN_SERIALIZABLE_STATE
-                    || !viewRecords.empty()
+                    || !values.empty()
 #endif
                 ) {
                   viewProps = std::const_pointer_cast<BaseViewProps>(
@@ -102,8 +112,8 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
 
 #ifdef RN_SERIALIZABLE_STATE
               if (viewProps && supportsBinaryAnimatedProps(*newProps) &&
-                  !viewRecords.empty()) {
-                applyBinaryAnimatedProps(*viewProps, viewRecords);
+                  !values.empty()) {
+                applyBinaryAnimatedProps(*viewProps, values);
               }
 #endif
               if (snapshot->text) {
@@ -123,6 +133,43 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
   }
 
   return clonedRootShadowNode;
+}
+
+RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
+    const ShadowTree& shadowTree,
+    const RootShadowNode::Shared& oldRootShadowNode,
+    const RootShadowNode::Unshared& newRootShadowNode,
+    const ShadowTreeCommitOptions& commitOptions) noexcept {
+  if (commitOptions.source != ShadowTreeCommitSource::React &&
+      commitOptions.source != ShadowTreeCommitSource::AnimationEndSync &&
+      commitOptions.source != ShadowTreeCommitSource::ReactRevisionMerge)
+    return newRootShadowNode;
+#ifdef RN_SERIALIZABLE_STATE
+  if (useBinaryAnimatedProps()) {
+    auto replay =
+        animatedPropsRegistry_->snapshotForReplay(shadowTree.getSurfaceId());
+    if (!replay)
+      return newRootShadowNode;
+    TraceSection trace(
+        "AnimationBackendCommitHook::replay",
+        "viewCount",
+        replay->families.size());
+    return replayAnimatedProps(
+        newRootShadowNode, replay->families, replay->map, &replay->records);
+  }
+#endif
+  auto snapshot = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
+  if (!snapshot.first || !snapshot.second)
+    return newRootShadowNode;
+  return replayAnimatedProps(
+      newRootShadowNode,
+      *snapshot.first,
+      *snapshot.second
+#ifdef RN_SERIALIZABLE_STATE
+      ,
+      nullptr
+#endif
+  );
 }
 
 } // namespace facebook::react
