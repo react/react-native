@@ -21,9 +21,21 @@
 #include <react/renderer/element/testUtils.h>
 #include <fstream>
 #include <map>
+#include <random>
+#include <variant>
 
 namespace facebook::react {
 namespace {
+template <typename Records, typename Props>
+concept HasAnimatedPropRemovalHelpers =
+    requires(Records& records, Props& props) {
+      removeBinaryAnimatedProps(records, props);
+    } || requires(Records& records, Props& props) {
+      removeRawAnimatedProps(props, records);
+    };
+static_assert(
+    !HasAnimatedPropRemovalHelpers<std::vector<int32_t>, folly::dynamic>);
+
 class BinaryAnimationFlags : public ReactNativeFeatureFlagsDefaults {
  public:
   bool enableBinaryPropsAndroid() override {
@@ -761,43 +773,246 @@ TEST_F(
   AnimatedPropsBuilder props;
   props.setOpacity(0.25f);
   update(props);
-  registry.getMap(1);
+  registry.snapshotForReplay(1);
   props.setWidth(yoga::Style::SizeLength::percent(25));
   props.setOpacity(0.75f);
   update(props);
-  auto snapshot = registry.getMap(1);
-  const auto& records = snapshot.second->at(10)->records;
+  auto snapshot = registry.snapshotForReplay(1);
+  auto records = snapshot->records.records(*snapshot->records.find(10));
   BaseViewProps replay;
   applyBinaryAnimatedProps(replay, records);
   EXPECT_EQ(replay.opacity, 0.75f);
   EXPECT_EQ(
       replay.yogaStyle.dimension(yoga::Dimension::Width),
       yoga::Style::SizeLength::percent(25));
-  EXPECT_EQ(byId(records).size(), 2);
+  EXPECT_EQ(
+      byId(std::vector<int32_t>(records.begin(), records.end())).size(), 2);
   folly::dynamic raw =
       folly::dynamic::object("opacity", 0.5)("unsupported", true);
   props.storeDynamic(raw);
   update(props);
-  auto fallback = registry.getMap(1);
+  auto fallback = registry.snapshotForReplay(1);
   EXPECT_EQ(
-      byId(fallback.second->at(10)->records)
+      byId(
+          std::vector<int32_t>(
+              fallback->records.records(*fallback->records.find(10)).begin(),
+              fallback->records.records(*fallback->records.find(10)).end()))
           .count(static_cast<int32_t>(ViewPropId::Opacity)),
       0);
-  EXPECT_EQ((*fallback.second->at(10)->rawProps)["opacity"], 0.5);
+  EXPECT_EQ((*fallback->map.at(10)->rawProps)["opacity"], 0.5);
   props.setOpacity(0.9f);
   update(props);
-  auto latest = registry.getMap(1);
-  EXPECT_FALSE(latest.second->at(10)->rawProps->count("opacity"));
-  EXPECT_TRUE((*latest.second->at(10)->rawProps)["unsupported"].getBool());
-  applyBinaryAnimatedProps(replay, latest.second->at(10)->records);
+  auto latest = registry.snapshotForReplay(1);
+  EXPECT_FALSE(latest->map.at(10)->rawProps->count("opacity"));
+  EXPECT_TRUE((*latest->map.at(10)->rawProps)["unsupported"].getBool());
+  applyBinaryAnimatedProps(
+      replay, latest->records.records(*latest->records.find(10)));
   EXPECT_EQ(replay.opacity, 0.9f);
   registry.clear(1);
   registry.clearOnSurfaceStop(1);
   applyBinaryAnimatedProps(replay, records);
   EXPECT_EQ(replay.opacity, 0.75f);
-  EXPECT_TRUE(snapshot.first->contains(node->getFamilyShared()));
-  applyBinaryAnimatedProps(replay, latest.second->at(10)->records);
+  EXPECT_TRUE(snapshot->families.contains(node->getFamilyShared()));
+  applyBinaryAnimatedProps(
+      replay, latest->records.records(*latest->records.find(10)));
   EXPECT_EQ(replay.opacity, 0.9f);
+}
+
+TEST_F(
+    BinaryAnimatedPropsTest,
+    FlatStoreDeduplicatesRelocatesAndBoundsStorage) {
+  AnimatedRecordStore store;
+  auto node = simpleComponentBuilder(std::make_shared<ContextContainer>())
+                  .build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  std::vector<int32_t> records;
+  encodeBinaryAnimatedProps(records, folly::dynamic::object("opacity", 0.25));
+  auto duplicate = records;
+  records.insert(records.end(), duplicate.begin(), duplicate.end());
+  store.write(10, node->getFamilyShared(), records);
+  EXPECT_EQ(store.records(*store.find(10)).size(), records.size() / 2);
+  for (int size : {4, 128, 8, 1024, 2}) {
+    records.clear();
+    BinaryPropsWriter writer(records);
+    writer.set(
+        ViewPropId::Transform,
+        folly::dynamic::array(
+            folly::dynamic::object(
+                "matrix",
+                folly::dynamic::array_range(std::vector<double>(size, 1)))));
+    store.write(10, node->getFamilyShared(), records);
+    store.finishFrame();
+    EXPECT_LE(store.ints.capacity(), store.liveInts() * 2);
+  }
+  store.remove(10, static_cast<int32_t>(ViewPropId::Transform));
+  store.remove(10, static_cast<int32_t>(ViewPropId::Opacity));
+  EXPECT_TRUE(store.empty());
+  store.release();
+  EXPECT_EQ(store.retainedBytes(), 0);
+}
+
+TEST_F(BinaryAnimatedPropsTest, RemovingHistoricalViewsPrunesSlotsAndIndex) {
+  auto node = simpleComponentBuilder(std::make_shared<ContextContainer>())
+                  .build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  AnimatedRecordStore store;
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.5f);
+  auto values = build(props);
+  store.write(10, node->getFamilyShared(), values.records);
+  store.compact();
+  auto baselineBytes = store.retainedBytes();
+  for (int tag = 11; tag < 2011; ++tag) {
+    store.write(tag, node->getFamilyShared(), values.records);
+    if (tag % 2)
+      store.removeView(tag);
+    else
+      store.remove(tag, static_cast<int32_t>(ViewPropId::Opacity));
+    store.write(10, node->getFamilyShared(), values.records);
+    store.finishFrame();
+    ASSERT_EQ(store.slots.size(), 1);
+    ASSERT_EQ(store.find(tag), nullptr);
+    ASSERT_EQ(store.retainedBytes(), baselineBytes);
+  }
+}
+
+TEST_F(BinaryAnimatedPropsTest, WritesKeepCapacityUntilFinishFrame) {
+  auto node = simpleComponentBuilder(std::make_shared<ContextContainer>())
+                  .build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  AnimatedRecordStore frame, pending;
+  frame.reset();
+  for (int size = 4; size <= 40; ++size) {
+    for (int tag = 10; tag < 14; ++tag) {
+      std::vector<int32_t> values;
+      BinaryPropsWriter writer{values};
+      writer.set(ViewPropId::Transform, std::vector<float>(size, 1.0f));
+      frame.write(tag, node->getFamilyShared(), values, true);
+      pending.write(tag, node->getFamilyShared(), values);
+    }
+  }
+  auto frameBytes = frame.retainedBytes();
+  auto pendingBytes = pending.retainedBytes();
+  EXPECT_GT(frame.ints.capacity(), 2 * frame.liveInts());
+  frame.finishFrame();
+  pending.finishFrame();
+  EXPECT_LT(frame.retainedBytes(), frameBytes);
+  EXPECT_LT(pending.retainedBytes(), pendingBytes);
+  frameBytes = frame.retainedBytes();
+  pendingBytes = pending.retainedBytes();
+  frame.finishFrame();
+  pending.finishFrame();
+  EXPECT_EQ(frame.retainedBytes(), frameBytes);
+  EXPECT_EQ(pending.retainedBytes(), pendingBytes);
+  frame.remove(10, static_cast<int32_t>(ViewPropId::Transform));
+  pending.removeView(10);
+  EXPECT_EQ(frame.retainedBytes(), frameBytes);
+  EXPECT_EQ(pending.retainedBytes(), pendingBytes);
+  frame.finishFrame();
+  pending.finishFrame();
+  EXPECT_LE(frame.retainedBytes(), frameBytes);
+  EXPECT_LE(pending.retainedBytes(), pendingBytes);
+}
+
+TEST_F(BinaryAnimatedPropsTest, FrameNumberDropsStoppedViewsAndResetsLayout) {
+  AnimatedRecordStore store;
+  std::vector<int32_t> values;
+  BinaryPropsWriter{values}.set(ViewPropId::Opacity, 0.5f);
+  store.write(10, nullptr, values, true);
+  store.write(11, nullptr, values, true);
+  store.finishFrame();
+  store.reset();
+  EXPECT_EQ(store.find(10), nullptr);
+  store.write(10, nullptr, values);
+  EXPECT_FALSE(store.find(10)->hasLayoutUpdates);
+  store.finishFrame();
+  ASSERT_EQ(store.slots.size(), 1);
+  EXPECT_EQ(store.find(11), nullptr);
+  store.write(10, nullptr, values, true);
+  EXPECT_TRUE(store.find(10)->hasLayoutUpdates);
+  store.reset();
+  store.finishFrame();
+  EXPECT_TRUE(store.empty());
+  EXPECT_EQ(store.retainedBytes(), 0);
+}
+
+TEST_F(BinaryAnimatedPropsTest, IdleCompactionPreservesTypedRecords) {
+  auto node = simpleComponentBuilder(std::make_shared<ContextContainer>())
+                  .build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  for (bool drain : {false, true}) {
+    AnimatedPropsRegistry registry;
+    registry.initializeSurface(1);
+    std::vector<AnimationMutations> batches(1);
+    AnimatedPropsBuilder props;
+    auto width = yoga::Style::SizeLength::stretch(0.5f);
+    auto transform = Transform::Translate(3, 4, 5);
+    transform.operations.insert(
+        transform.operations.begin(),
+        Transform::DefaultTransformOperation(
+            TransformOperationType::Arbitrary));
+    props.setWidth(width);
+    props.setTransform(transform);
+    auto expected = props.records;
+    BaseViewProps before;
+    applyBinaryAnimatedProps(before, expected);
+    props.addMutation(batches[0], 10, node->getFamilyShared());
+    registry.update(batches);
+    if (drain)
+      registry.snapshotForReplay(1);
+    registry.advanceFrame(
+        std::chrono::steady_clock::now() + std::chrono::seconds(2));
+    auto replay = registry.snapshotForReplay(1);
+    ASSERT_NE(replay, nullptr);
+    EXPECT_TRUE(replay->map.empty());
+    auto records = replay->records.records(*replay->records.find(10));
+    EXPECT_EQ(std::vector<int32_t>(records.begin(), records.end()), expected);
+    BaseViewProps actual;
+    applyBinaryAnimatedProps(actual, records);
+    EXPECT_EQ(
+        actual.yogaStyle.dimension(yoga::Dimension::Width),
+        before.yogaStyle.dimension(yoga::Dimension::Width));
+    EXPECT_EQ(
+        actual.resolveTransform({}).matrix, before.resolveTransform({}).matrix);
+    EXPECT_EQ(replay->records.ints.capacity(), replay->records.liveInts());
+    registry.clear(1);
+    EXPECT_EQ(registry.snapshotForReplay(1), nullptr);
+    registry.clearOnSurfaceStop(1);
+    EXPECT_GT(replay->records.retainedBytes(), 0u);
+    replay.reset();
+    EXPECT_EQ(registry.snapshotForReplay(1), nullptr);
+  }
+}
+
+TEST_F(BinaryAnimatedPropsTest, NumericTransformsMatchRawParsing) {
+  for (auto name :
+       {"scale",
+        "scaleX",
+        "scaleY",
+        "scaleZ",
+        "translateX",
+        "translateY",
+        "translateZ",
+        "rotate",
+        "rotateX",
+        "rotateY",
+        "rotateZ",
+        "skewX",
+        "skewY",
+        "perspective"}) {
+    for (double number : {-2.5, 0.0, 0.5, 2.0}) {
+      auto raw = folly::dynamic::array(folly::dynamic::object(name, number));
+      BaseViewProps expected;
+      ContextContainer context;
+      fromRawValue(
+          PropsParserContext{0, context}, RawValue(raw), expected.transform);
+      AnimatedPropsBuilder builder;
+      builder.setTransform(expected.transform);
+      BaseViewProps actual;
+      applyBinaryAnimatedProps(actual, build(builder).records);
+      // The writer leaves out operations that keep their axes at the default.
+      EXPECT_EQ(
+          actual.resolveTransform({}).matrix,
+          expected.resolveTransform({}).matrix)
+          << name << "=" << number;
+    }
+  }
 }
 
 class BinaryFlagWithoutReconciliation : public BinaryAnimationFlags {

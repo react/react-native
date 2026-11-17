@@ -17,6 +17,28 @@
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+namespace {
+void reservePendingRecords(
+    AnimatedRecordStore& store,
+    SurfaceId surfaceId,
+    const std::vector<AnimationMutations>& batches) {
+  if (!store.empty())
+    return;
+  size_t views = 0;
+  size_t ints = 0;
+  for (const auto& mutations : batches)
+    for (const auto& mutation : mutations.records)
+      if (mutation.family->getSurfaceId() == surfaceId) {
+        ++views;
+        ints += mutation.records.size();
+      }
+  store.reserve(views, ints);
+}
+
+} // namespace
+#endif
+
 void mergeAnimatedRawProps(
     folly::dynamic& target,
     const folly::dynamic& source) {
@@ -63,23 +85,29 @@ childrenWithText(
 void AnimatedPropsRegistry::update(
     const std::vector<AnimationMutations>& batches) {
   auto lock = std::lock_guard(mutex_);
+#ifdef RN_SERIALIZABLE_STATE
+  const bool binary = useBinaryAnimatedProps();
+  auto now = binary ? std::chrono::steady_clock::now()
+                    : std::chrono::steady_clock::time_point{};
+  if (binary)
+    for (auto& [surfaceId, context] : surfaceContexts_)
+      reservePendingRecords(context.pendingRecords, surfaceId, batches);
+#endif
   for (const auto& mutations : batches) {
 #ifdef RN_SERIALIZABLE_STATE
-    for (const auto& mutation : mutations.records) {
-      auto contextIt = surfaceContexts_.find(mutation.family->getSurfaceId());
-      if (contextIt == surfaceContexts_.end()) {
-        continue;
+    if (binary) {
+      const AnimatedProps noProps;
+      for (const auto& mutation : mutations.records) {
+        auto contextIt = surfaceContexts_.find(mutation.family->getSurfaceId());
+        if (contextIt != surfaceContexts_.end())
+          updateRecords(
+              contextIt->second,
+              mutation.tag,
+              mutation.family,
+              noProps,
+              mutation.records,
+              now);
       }
-      auto& context = contextIt->second;
-      context.pendingFamilies.insert(mutation.family);
-      auto& pending = context.pendingMap[mutation.tag];
-      if (!pending) {
-        pending = std::make_shared<PropsSnapshot>();
-      }
-      if (pending->rawProps) {
-        removeRawAnimatedProps(*pending->rawProps, mutation.records);
-      }
-      mergeBinaryAnimatedProps(pending->records, mutation.records);
     }
 #endif
     for (const auto& mutation : mutations.batch) {
@@ -90,6 +118,13 @@ void AnimatedPropsRegistry::update(
         continue;
       }
       auto& surfaceContext = contextIt->second;
+#ifdef RN_SERIALIZABLE_STATE
+      if (binary) {
+        updateRecords(
+            surfaceContext, mutation.tag, family, mutation.props, {}, now);
+        continue;
+      }
+#endif
       auto& pendingMap = surfaceContext.pendingMap;
       surfaceContext.pendingFamilies.insert(family);
       const auto tag = mutation.tag;
@@ -100,12 +135,7 @@ void AnimatedPropsRegistry::update(
                  .first;
       }
       auto& snapshot = it->second;
-#ifdef RN_SERIALIZABLE_STATE
-      if (animatedProps.rawProps && !snapshot->records.empty()) {
-        removeBinaryAnimatedProps(
-            snapshot->records, animatedProps.rawProps->toDynamic());
-      }
-#endif
+
       if (animatedProps.rawProps) {
         const auto& newRawProps = *animatedProps.rawProps;
         auto& currentRawProps = snapshot->rawProps;
@@ -133,6 +163,13 @@ void AnimatedPropsRegistry::update(
       }
     }
   }
+#ifdef RN_SERIALIZABLE_STATE
+  if (binary) {
+    for (auto& [surfaceId, context] : surfaceContexts_) {
+      context.pendingRecords.finishFrame();
+    }
+  }
+#endif
 }
 
 void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
@@ -140,11 +177,46 @@ void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
   surfaceContexts_.try_emplace(surfaceId);
 }
 
+namespace {
+std::shared_ptr<PropsSnapshot> copySnapshot(const PropsSnapshot& source) {
+  auto copy = std::make_shared<PropsSnapshot>();
+  if (source.props)
+    copy->props = std::make_unique<BaseViewProps>(*source.props);
+  copy->propNames = source.propNames;
+  if (source.rawProps)
+    copy->rawProps = std::make_unique<folly::dynamic>(*source.rawProps);
+  copy->text = source.text;
+  return copy;
+}
+void mergeSnapshot(PropsSnapshot& target, PropsSnapshot& source) {
+  if (source.rawProps) {
+    if (target.rawProps)
+      mergeAnimatedRawProps(*target.rawProps, *source.rawProps);
+    else
+      target.rawProps = std::move(source.rawProps);
+  }
+  if (source.text)
+    target.text = std::move(source.text);
+  if (!target.props) {
+    target.props = std::move(source.props);
+    target.propNames = std::move(source.propNames);
+  } else {
+    for (auto name : source.propNames) {
+      target.propNames.insert(name);
+      updateProp(name, *target.props, source);
+    }
+  }
+}
+} // namespace
+
 std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>>
 AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
-  auto& [pendingMap, map, pendingFamilies, families] =
-      surfaceContexts_[surfaceId];
+  auto& context = surfaceContexts_[surfaceId];
+  auto& pendingMap = context.pendingMap;
+  auto& map = context.map;
+  auto& pendingFamilies = context.pendingFamilies;
+  auto& families = context.families;
 
   if (!pendingFamilies.empty()) {
     auto nextFamilies = families ? std::make_shared<FamilySet>(*families)
@@ -161,46 +233,8 @@ AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
       if (currentIt == nextMap->end()) {
         nextMap->insert_or_assign(tag, std::move(propsSnapshot));
       } else {
-        const auto& currentSnapshot = currentIt->second;
-        auto merged = std::make_shared<PropsSnapshot>();
-        if (currentSnapshot->rawProps) {
-          merged->rawProps =
-              std::make_unique<folly::dynamic>(*currentSnapshot->rawProps);
-        }
-#ifdef RN_SERIALIZABLE_STATE
-        merged->records = currentSnapshot->records;
-        if (merged->rawProps) {
-          removeRawAnimatedProps(*merged->rawProps, propsSnapshot->records);
-        }
-        mergeBinaryAnimatedProps(merged->records, propsSnapshot->records);
-        if (propsSnapshot->rawProps) {
-          removeBinaryAnimatedProps(merged->records, *propsSnapshot->rawProps);
-        }
-#endif
-        if (propsSnapshot->rawProps) {
-          if (merged->rawProps) {
-            mergeAnimatedRawProps(*merged->rawProps, *propsSnapshot->rawProps);
-          } else {
-            merged->rawProps = std::move(propsSnapshot->rawProps);
-          }
-        }
-        if (propsSnapshot->text) {
-          merged->text = std::move(propsSnapshot->text);
-        } else {
-          merged->text = currentSnapshot->text;
-        }
-        if (!currentSnapshot->props) {
-          merged->props = std::move(propsSnapshot->props);
-          merged->propNames = std::move(propsSnapshot->propNames);
-        } else {
-          merged->props =
-              std::make_unique<BaseViewProps>(*currentSnapshot->props);
-          merged->propNames = currentSnapshot->propNames;
-          for (auto& propName : propsSnapshot->propNames) {
-            merged->propNames.insert(propName);
-            updateProp(propName, *merged->props, *propsSnapshot);
-          }
-        }
+        auto merged = copySnapshot(*currentIt->second);
+        mergeSnapshot(*merged, *propsSnapshot);
         currentIt->second = std::move(merged);
       }
     }
@@ -218,6 +252,9 @@ void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {
     auto& surfaceContext = it->second;
     surfaceContext.families.reset();
     surfaceContext.map.reset();
+#ifdef RN_SERIALIZABLE_STATE
+    surfaceContext.committedRecords.reset();
+#endif
   }
 }
 
@@ -225,5 +262,192 @@ void AnimatedPropsRegistry::clearOnSurfaceStop(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
   surfaceContexts_.erase(surfaceId);
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+namespace {
+void removeRecordsForRaw(
+    AnimatedRecordStore& store,
+    Tag tag,
+    const folly::dynamic& raw) {
+  for (const auto& [name, value] : raw.items()) {
+    const auto& ids = binaryAnimatedPropIds();
+    auto it = ids.find(name.getString());
+    if (it != ids.end())
+      store.remove(tag, static_cast<int32_t>(it->second));
+  }
+}
+void removeRawForRecords(
+    folly::dynamic& raw,
+    std::span<const int32_t> records) {
+  for (size_t i = 0; i < records.size();
+       i += binaryTokenSize(records.data(), i)) {
+    auto name = viewPropName(records[i] >> 8).name;
+    raw.erase(folly::StringPiece(name.data(), name.size()));
+  }
+}
+} // namespace
+void AnimatedPropsRegistry::updateRecords(
+    SurfaceContext& context,
+    Tag tag,
+    const std::shared_ptr<const ShadowNodeFamily>& family,
+    const AnimatedProps& props,
+    std::span<const int32_t> records,
+    std::chrono::steady_clock::time_point now) {
+  context.idleDeadline = now + std::chrono::seconds(1);
+  if (auto slot = context.pendingRecords.find(tag);
+      slot && slot->family != family)
+    context.pendingRecords.removeView(tag);
+  auto cold = context.pendingMap.find(tag);
+  if (cold != context.pendingMap.end() &&
+      context.pendingMapFamilies.at(tag) != family) {
+    context.pendingMap.erase(cold);
+    cold = context.pendingMap.end();
+  }
+  if (!records.empty()) {
+    context.pendingRecords.write(tag, family, records);
+    if (cold != context.pendingMap.end() && cold->second->rawProps)
+      removeRawForRecords(*cold->second->rawProps, records);
+  }
+  if (!props.rawProps && !props.text && props.props.empty())
+    return;
+  if (cold == context.pendingMap.end()) {
+    cold = context.pendingMap.emplace(tag, std::make_shared<PropsSnapshot>())
+               .first;
+    context.pendingMapFamilies.insert_or_assign(tag, family);
+  }
+  auto& snapshot = *cold->second;
+  if (props.rawProps) {
+    auto raw = props.rawProps->toDynamic();
+    removeRecordsForRaw(context.pendingRecords, tag, raw);
+    if (snapshot.rawProps)
+      mergeAnimatedRawProps(*snapshot.rawProps, raw);
+    else
+      snapshot.rawProps = std::make_unique<folly::dynamic>(std::move(raw));
+  }
+  if (props.text)
+    snapshot.text = props.text;
+  if (!props.props.empty() && !snapshot.props)
+    snapshot.props = std::make_unique<BaseViewProps>();
+  for (const auto& prop : props.props) {
+    snapshot.propNames.insert(prop->propName);
+    cloneProp(*snapshot.props, *prop);
+  }
+}
+
+std::shared_ptr<const RecordSurfaceSnapshot>
+AnimatedPropsRegistry::snapshotForReplay(SurfaceId surfaceId) {
+  auto lock = std::lock_guard(mutex_);
+  auto it = surfaceContexts_.find(surfaceId);
+  if (it == surfaceContexts_.end())
+    return nullptr;
+  auto& context = it->second;
+  if (context.pendingMap.empty() && context.pendingRecords.empty())
+    return context.committedRecords;
+  context.pendingRecords.finishFrame();
+  std::shared_ptr<RecordSurfaceSnapshot> next;
+  if (context.committedRecords) {
+    next = context.committedRecords.use_count() == 1
+        ? std::move(context.committedRecords)
+        : std::make_shared<RecordSurfaceSnapshot>(*context.committedRecords);
+  }
+  if (!next)
+    next = std::make_shared<RecordSurfaceSnapshot>();
+  for (auto& [tag, pending] : context.pendingMap) {
+    if (auto old = next->records.find(tag);
+        old && old->family != context.pendingMapFamilies.at(tag))
+      next->records.removeView(tag);
+    if (pending->rawProps)
+      removeRecordsForRaw(next->records, tag, *pending->rawProps);
+  }
+  for (const auto& slot : context.pendingRecords.slots) {
+    if (!slot.size)
+      continue;
+    if (auto cold = next->map.find(slot.tag); cold != next->map.end()) {
+      if (next->mapFamilies.at(slot.tag) != slot.family) {
+        next->map.erase(cold);
+        next->mapFamilies.erase(slot.tag);
+      } else if (cold->second->rawProps) {
+        auto snapshot = copySnapshot(*cold->second);
+        removeRawForRecords(
+            *snapshot->rawProps, context.pendingRecords.records(slot));
+        cold->second = std::move(snapshot);
+      }
+    }
+  }
+  if (next->records.empty()) {
+    std::swap(context.pendingRecords, next->records);
+  } else {
+    for (const auto& slot : context.pendingRecords.slots)
+      if (slot.size)
+        next->records.write(
+            slot.tag, slot.family, context.pendingRecords.records(slot));
+  }
+  context.pendingRecords.release();
+  for (auto& [tag, pending] : context.pendingMap) {
+    const auto& family = context.pendingMapFamilies.at(tag);
+    auto current = next->map.find(tag);
+    if (current == next->map.end() || next->mapFamilies.at(tag) != family) {
+      next->map.insert_or_assign(tag, std::move(pending));
+      next->mapFamilies.insert_or_assign(tag, family);
+    } else {
+      auto snapshot = copySnapshot(*current->second);
+      mergeSnapshot(*snapshot, *pending);
+      current->second = std::move(snapshot);
+    }
+  }
+  context.pendingMap.clear();
+  context.pendingMapFamilies.clear();
+  next->records.finishFrame();
+  size_t familyCount = 0;
+  bool sameFamilies = true;
+  for (const auto& slot : next->records.slots) {
+    if (!slot.size)
+      continue;
+    ++familyCount;
+    sameFamilies &= next->families.contains(slot.family);
+  }
+  for (const auto& [tag, family] : next->mapFamilies) {
+    auto slot = next->records.find(tag);
+    if (!slot || slot->family != family)
+      ++familyCount;
+    sameFamilies &= next->families.contains(family);
+  }
+  if (!sameFamilies || next->families.size() != familyCount) {
+    FamilySet families;
+    families.reserve(familyCount);
+    for (const auto& slot : next->records.slots)
+      if (slot.size)
+        families.insert(slot.family);
+    for (const auto& [tag, family] : next->mapFamilies)
+      families.insert(family);
+    next->families = std::move(families);
+  }
+  context.committedRecords = std::move(next);
+  return context.committedRecords;
+}
+bool AnimatedPropsRegistry::advanceFrame(
+    std::chrono::steady_clock::time_point now) {
+  auto lock = std::lock_guard(mutex_);
+  bool retained = false;
+  for (auto& [surfaceId, context] : surfaceContexts_) {
+    if (context.idleDeadline == std::chrono::steady_clock::time_point{})
+      continue;
+    if (now < context.idleDeadline) {
+      retained = true;
+      continue;
+    }
+    context.idleDeadline = {};
+    context.pendingRecords.compact();
+    if (context.committedRecords && context.committedRecords.use_count() == 1) {
+      auto& snapshot = *context.committedRecords;
+      snapshot.records.compact();
+    }
+  }
+  return retained;
+}
+void AnimatedPropsRegistry::animationsStopped() {
+  advanceFrame(std::chrono::steady_clock::time_point::max());
+}
+#endif
 
 } // namespace facebook::react

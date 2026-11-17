@@ -15,7 +15,11 @@
 #include <folly/dynamic.h>
 #include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/UIManagerCommitHook.h>
+#include <chrono>
 #include "AnimatedProps.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include "AnimatedRecordStore.h"
+#endif
 #include "AnimationMutation.h"
 
 namespace facebook::react {
@@ -25,20 +29,34 @@ struct PropsSnapshot {
   std::unordered_set<PropName> propNames;
   std::unique_ptr<folly::dynamic> rawProps;
   std::optional<std::string> text;
-#ifdef RN_SERIALIZABLE_STATE
-  std::vector<int32_t> records;
-#endif
 };
 
 using FamilySet = std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>;
 using PendingSnapshotMap = std::unordered_map<Tag, std::shared_ptr<PropsSnapshot>>;
 using SnapshotMap = std::unordered_map<Tag, std::shared_ptr<const PropsSnapshot>>;
 
+#ifdef RN_SERIALIZABLE_STATE
+using MapFamilies = std::unordered_map<Tag, std::shared_ptr<const ShadowNodeFamily>>;
+
+struct RecordSurfaceSnapshot {
+  FamilySet families;
+  SnapshotMap map;
+  AnimatedRecordStore records;
+  MapFamilies mapFamilies;
+};
+#endif
+
 struct SurfaceContext {
   PendingSnapshotMap pendingMap;
   std::shared_ptr<const SnapshotMap> map;
   FamilySet pendingFamilies;
   std::shared_ptr<const FamilySet> families;
+#ifdef RN_SERIALIZABLE_STATE
+  AnimatedRecordStore pendingRecords;
+  MapFamilies pendingMapFamilies;
+  std::shared_ptr<RecordSurfaceSnapshot> committedRecords;
+  std::chrono::steady_clock::time_point idleDeadline{};
+#endif
 };
 
 /*
@@ -58,11 +76,25 @@ class AnimatedPropsRegistry {
  public:
   void update(const std::vector<AnimationMutations> &batches);
   void initializeSurface(SurfaceId surfaceId);
+#ifdef RN_SERIALIZABLE_STATE
+  std::shared_ptr<const RecordSurfaceSnapshot> snapshotForReplay(SurfaceId surfaceId);
+  bool advanceFrame(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+  void animationsStopped();
+#endif
   void clear(SurfaceId surfaceId);
   void clearOnSurfaceStop(SurfaceId surfaceId);
   std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>> getMap(SurfaceId surfaceId);
 
  private:
+#ifdef RN_SERIALIZABLE_STATE
+  void updateRecords(
+      SurfaceContext &context,
+      Tag tag,
+      const std::shared_ptr<const ShadowNodeFamily> &family,
+      const AnimatedProps &props,
+      std::span<const int32_t> records,
+      std::chrono::steady_clock::time_point now);
+#endif
   std::unordered_map<SurfaceId, SurfaceContext> surfaceContexts_;
   std::mutex mutex_;
 };
