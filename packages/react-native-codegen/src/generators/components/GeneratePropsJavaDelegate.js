@@ -19,6 +19,11 @@ import type {
 } from '../../CodegenSchema';
 
 const {
+  getBinaryProps,
+  isStructProp,
+  supportsBinaryProps,
+} = require('./BinaryPropsHelpers');
+const {
   getDelegateJavaClassName,
   getImports,
   getInterfaceJavaClassName,
@@ -155,6 +160,267 @@ function getJavaValueForProp(
   }
 }
 
+// The enum values arrays, struct field id constants and struct read functions
+// of a delegate, named after the prop and field names that lead to them.
+type BinaryDeclarations = {
+  values: Array<string>,
+  fieldIds: Array<string>,
+  readers: Array<string>,
+};
+
+function toConstantName(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+}
+
+// A class of public int constants, such as the prop ids of a component.
+function declareConstants(
+  name: string,
+  constants: ReadonlyArray<{name: string, value: number}>,
+): string {
+  return `public static final class ${name} {
+    ${constants.map(constant => `public static final int ${toConstantName(constant.name)} = ${constant.value};`).join('\n    ')}
+  }`;
+}
+
+function declareValues(
+  path: ReadonlyArray<string>,
+  options: ReadonlyArray<string>,
+  declarations: BinaryDeclarations,
+): string {
+  const name = `${path.map(toConstantName).join('_')}_VALUES`;
+  declarations.values.push(
+    `private static final String[] ${name} = {${options.map(option => `"${option}"`).join(', ')}};`,
+  );
+  return name;
+}
+
+// A struct's read function switches on the field ids, which are the
+// positions of the fields in the spec, and builds the map the setter takes.
+function declareStructReader(
+  path: ReadonlyArray<string>,
+  properties: ReadonlyArray<NamedShape<PropTypeAnnotation>>,
+  declarations: BinaryDeclarations,
+): string {
+  const structName = path.map(part => toSafeJavaString(part)).join('');
+  const name = `read${structName}`;
+  const fields = `${structName}StructField`;
+  declarations.fieldIds.push(
+    declareConstants(
+      fields,
+      properties.map((property, fieldId) => ({
+        name: property.name,
+        value: fieldId,
+      })),
+    ),
+  );
+  const cases = properties
+    .map(
+      property => `case ${fields}.${toConstantName(property.name)}:
+          ${getBinaryFieldPut(property, path.concat([property.name]), declarations)}
+          break;`,
+    )
+    .join('\n        ');
+  declarations.readers
+    .push(`private static ReadableMap ${name}(BinaryPropReader struct) {
+    JavaOnlyMap map = new JavaOnlyMap();
+    BinaryPropReader field = struct.fields();
+    while (field.next()) {
+      switch (field.getId()) {
+        ${cases}
+      }
+    }
+    return map;
+  }`);
+  return name;
+}
+
+// Puts the struct field the reader `field` stands on into `map` as the map
+// path holds it: what the C++ writeFields wrote, with an enum as its string.
+function getBinaryFieldPut(
+  property: NamedShape<PropTypeAnnotation>,
+  path: ReadonlyArray<string>,
+  declarations: BinaryDeclarations,
+): string {
+  const key = `"${property.name}"`;
+  const typeAnnotation = property.typeAnnotation;
+  switch (typeAnnotation.type) {
+    case 'BooleanTypeAnnotation':
+      return `map.putBoolean(${key}, field.readBoolean());`;
+    case 'StringTypeAnnotation':
+      return `map.putString(${key}, field.readString());`;
+    case 'Int32TypeAnnotation':
+    case 'Int32EnumTypeAnnotation':
+      return `map.putInt(${key}, field.readInt());`;
+    case 'DoubleTypeAnnotation':
+    case 'FloatTypeAnnotation':
+      return `map.putDouble(${key}, field.readDouble());`;
+    case 'StringEnumTypeAnnotation':
+      return `map.putString(${key}, ${declareValues(path, typeAnnotation.options, declarations)}[field.readInt()]);`;
+    case 'ObjectTypeAnnotation':
+      return `map.putMap(${key}, ${declareStructReader(path, typeAnnotation.properties, declarations)}(field));`;
+    case 'ArrayTypeAnnotation':
+      return `map.putArray(${key}, field.readArray());`;
+    case 'ReservedPropTypeAnnotation':
+      switch (typeAnnotation.name) {
+        case 'ColorPrimitive':
+          return `map.putInt(${key}, field.readInt());`;
+        case 'DimensionPrimitive':
+          return `field.putValue(map, ${key});`;
+        default:
+          return `map.putMap(${key}, field.readMap());`;
+      }
+    case 'MixedTypeAnnotation':
+      throw new Error('A struct with a Mixed field has no binary records');
+    default:
+      typeAnnotation.type as empty;
+      throw new Error('Received invalid typeAnnotation');
+  }
+}
+
+// The value of the record the reader stands on, as getJavaValueForProp gives
+// it for the map path.
+function getBinaryValueForProp(
+  prop: NamedShape<PropTypeAnnotation>,
+  className: string,
+  declarations: BinaryDeclarations,
+): string {
+  const typeAnnotation = prop.typeAnnotation;
+  switch (typeAnnotation.type) {
+    case 'BooleanTypeAnnotation':
+      return typeAnnotation.default === null
+        ? 'reader.isNull() ? null : reader.readBoolean()'
+        : `reader.readBoolean(${typeAnnotation.default.toString()})`;
+    case 'StringTypeAnnotation':
+      return typeAnnotation.default === null
+        ? 'reader.readString()'
+        : `reader.isNull() ? "${typeAnnotation.default}" : reader.readString()`;
+    case 'Int32TypeAnnotation':
+    case 'Int32EnumTypeAnnotation':
+      return `reader.readInt(${typeAnnotation.default})`;
+    case 'DoubleTypeAnnotation':
+      return prop.optional
+        ? `reader.readDouble(${typeAnnotation.default}d)`
+        : 'reader.readDouble(Double.NaN)';
+    case 'FloatTypeAnnotation':
+      if (typeAnnotation.default === null) {
+        return 'reader.isNull() ? null : reader.readFloat()';
+      }
+      return prop.optional
+        ? `reader.readFloat(${typeAnnotation.default}f)`
+        : 'reader.readFloat(Float.NaN)';
+    case 'ReservedPropTypeAnnotation':
+      switch (typeAnnotation.name) {
+        case 'ColorPrimitive':
+          return 'reader.isNull() ? null : reader.readInt()';
+        case 'DimensionPrimitive':
+          return 'DimensionPropConverter.getDimension(reader.readValue())';
+        default:
+          return 'reader.readMap()';
+      }
+    case 'ArrayTypeAnnotation':
+      return typeAnnotation.elementType.type === 'ObjectTypeAnnotation'
+        ? `reader.readArray(${className}::${declareStructReader([prop.name], typeAnnotation.elementType.properties, declarations)})`
+        : 'reader.readArray()';
+    case 'ObjectTypeAnnotation':
+      return `reader.isNull() ? null : ${declareStructReader([prop.name], typeAnnotation.properties, declarations)}(reader)`;
+    case 'StringEnumTypeAnnotation':
+      return `reader.isNull() ? null : ${declareValues([prop.name], typeAnnotation.options, declarations)}[reader.readInt()]`;
+    case 'MixedTypeAnnotation':
+      throw new Error('A Mixed prop has no binary records');
+    default:
+      typeAnnotation.type as empty;
+      throw new Error('Received invalid typeAnnotation');
+  }
+}
+
+// Struct and enum records need their read function or values for the map
+// fallback; other records read as plain values.
+function needsBinaryRead(prop: NamedShape<PropTypeAnnotation>): boolean {
+  return (
+    isStructProp(prop.typeAnnotation) ||
+    prop.typeAnnotation.type === 'StringEnumTypeAnnotation'
+  );
+}
+
+function generateBinaryMethods(
+  component: ComponentShape,
+  className: string,
+): string {
+  if (!supportsBinaryProps(component)) {
+    return '';
+  }
+  const declarations: BinaryDeclarations = {
+    values: [],
+    fieldIds: [],
+    readers: [],
+  };
+  const binaryProps = getBinaryProps(component).map(({prop, id}) => ({
+    prop,
+    id: `PropId.${toConstantName(prop.name)}`,
+    value: getBinaryValueForProp(prop, className, declarations),
+  }));
+  const propIds =
+    binaryProps.length > 0
+      ? [
+          declareConstants(
+            'PropId',
+            getBinaryProps(component).map(({prop, id}) => ({
+              name: prop.name,
+              value: id,
+            })),
+          ),
+        ]
+      : [];
+  const reads = binaryProps.filter(({prop}) => needsBinaryRead(prop));
+  return `${propIds
+    .concat(declarations.fieldIds)
+    .map(constants => `\n\n  ${constants}`)
+    .join('')}${declarations.values.map(values => `\n  ${values}`).join('')}
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      ${binaryProps.map(({prop, id}) => `case ${id}: return "${prop.name}";`).join('\n      ')}
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+${
+  reads.length > 0
+    ? `
+  @Override
+  public @Nullable Object readBinaryProp(BinaryPropReader reader) {
+    switch (reader.getId()) {
+      ${reads.map(({id, value}) => `case ${id}: return ${value};`).join('\n      ')}
+      default:
+        return super.readBinaryProp(reader);
+    }
+  }
+`
+    : ''
+}
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      ${binaryProps
+        .map(
+          ({prop, id, value}) => `case ${id}:
+        mViewManager.set${toSafeJavaString(prop.name)}(view, ${value});
+        break;`,
+        )
+        .join('\n      ')}
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+${declarations.readers.map(reader => `\n  ${reader}\n`).join('')}`;
+}
+
 function generatePropCasesString(
   component: ComponentShape,
   componentName: string,
@@ -273,6 +539,13 @@ function getDelegateImports(component: ComponentShape) {
   if (component.commands.length > 0) {
     imports.add('import com.facebook.react.bridge.ReadableArray;');
   }
+  if (supportsBinaryProps(component)) {
+    imports.add('import com.facebook.react.uimanager.BinaryPropReader;');
+    if (component.props.some(prop => isStructProp(prop.typeAnnotation))) {
+      imports.add('import com.facebook.react.bridge.JavaOnlyMap;');
+      imports.add('import com.facebook.react.bridge.ReadableMap;');
+    }
+  }
   imports.add('import androidx.annotation.Nullable;');
   imports.add('import com.facebook.react.uimanager.BaseViewManagerDelegate;');
   imports.add('import com.facebook.react.uimanager.BaseViewManager;');
@@ -347,7 +620,9 @@ module.exports = {
             packageName: normalizedPackageName,
             className,
             extendClasses: extendString,
-            methods: generateMethods(propsString, commandsString),
+            methods:
+              generateMethods(propsString, commandsString) +
+              generateBinaryMethods(component, className),
             interfaceClassName: interfaceClassName,
           });
 

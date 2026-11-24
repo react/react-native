@@ -162,3 +162,24 @@ if(FANTOM_BINARY_ANIMATIONS)
     ${REACT_COMMON_DIR}/react/renderer/components/image/ImageProps.cpp
     ${REACT_COMMON_DIR}/react/renderer/components/image/conversions.cpp)
 endif()
+
+if(FANTOM_BINARY_ANIMATIONS)
+  set(binary_codegen_dir ${CMAKE_CURRENT_BINARY_DIR}/binary-codegen)
+  execute_process(
+    COMMAND node ${REACT_COMMON_DIR}/../../react-native-codegen/scripts/generate-binary-props-test.js ${binary_codegen_dir}
+    COMMAND_ERROR_IS_FATAL ANY)
+  target_sources(react_renderer_animationbackend_tests PRIVATE
+    ${binary_codegen_dir}/react/renderer/components/binaryprops/Props.cpp
+    ${binary_codegen_dir}/react/renderer/components/binaryprops/Tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/BinaryPropsCodegenTest.cpp)
+  target_include_directories(react_renderer_animationbackend_tests PRIVATE
+    ${binary_codegen_dir}
+    ${REACT_COMMON_DIR}/react/renderer/components/image)
+  set_source_files_properties(
+    ${binary_codegen_dir}/react/renderer/components/binaryprops/Props.cpp
+    ${binary_codegen_dir}/react/renderer/components/binaryprops/Tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/BinaryPropsCodegenTest.cpp
+    PROPERTIES COMPILE_DEFINITIONS ANDROID)
+  target_compile_definitions(react_renderer_animationbackend_tests PRIVATE
+    BINARY_PROPS_TEST_FIXTURE_PATH="${REACT_COMMON_DIR}/../ReactAndroid/src/test/resources/com/facebook/react/uimanager/binary-props-tables.json")
+endif()

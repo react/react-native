@@ -150,6 +150,12 @@ class BinaryPropsWriter {
    */
   void discard(const BinaryRawSection &section);
 
+  /*
+   * Drops the records of these View props written since `start`: a component
+   * whose spec declares them again writes its own.
+   */
+  void removeProps(size_t start, std::span<const int32_t> propIds);
+
   void null();
   void boolean(bool value);
   void integer(int32_t value);

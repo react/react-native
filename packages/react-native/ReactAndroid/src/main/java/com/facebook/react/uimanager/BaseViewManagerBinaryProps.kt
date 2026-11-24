@@ -12,6 +12,7 @@ package com.facebook.react.uimanager
 import android.graphics.Color
 import android.view.View
 import com.facebook.common.logging.FLog
+import com.facebook.react.bridge.ColorPropConverter
 import com.facebook.react.bridge.JSApplicationIllegalArgumentException
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
@@ -76,8 +77,15 @@ internal fun <T : View> BaseViewManager<T, *>.setBaseViewPropFromBinary(
     id: Int,
     buffer: IntArray,
     i: Int,
+    useDelegateSetters: Boolean = false,
 ) {
   when (id) {
+    Id.BORDER_RADIUS -> setBorderRadius(view, readFloat(buffer, i, Float.NaN))
+    Id.BORDER_BOTTOM_LEFT_RADIUS -> setBorderBottomLeftRadius(view, readFloat(buffer, i, Float.NaN))
+    Id.BORDER_BOTTOM_RIGHT_RADIUS ->
+        setBorderBottomRightRadius(view, readFloat(buffer, i, Float.NaN))
+    Id.BORDER_TOP_LEFT_RADIUS -> setBorderTopLeftRadius(view, readFloat(buffer, i, Float.NaN))
+    Id.BORDER_TOP_RIGHT_RADIUS -> setBorderTopRightRadius(view, readFloat(buffer, i, Float.NaN))
     Id.ELEVATION -> setElevation(view, readFloat(buffer, i))
     Id.RENDER_TO_HARDWARE_TEXTURE_ANDROID ->
         setRenderToHardwareTexture(view, readBoolean(buffer, i))
@@ -86,12 +94,37 @@ internal fun <T : View> BaseViewManager<T, *>.setBaseViewPropFromBinary(
     Id.ACCESSIBILITY_COLLECTION_ITEM -> setAccessibilityCollectionItem(view, readMap(buffer, i))
     Id.ROLE -> setRole(view, readEnum(buffer, i, Id.ROLE_VALUES))
     Id.OPACITY -> setOpacity(view, readFloat(buffer, i, 1f))
-    Id.BACKGROUND_COLOR -> setBackgroundColor(view, readInt(buffer, i, Color.TRANSPARENT))
-    Id.OUTLINE_COLOR -> setOutlineColor(view, readBoxedInt(buffer, i))
+    Id.BACKGROUND_COLOR ->
+        setBackgroundColor(
+            view,
+            if (!useDelegateSetters) readInt(buffer, i, Color.TRANSPARENT)
+            else
+                ColorPropConverter.getColor(
+                    BinaryProps.readValue(buffer, i),
+                    view.context,
+                    Color.TRANSPARENT,
+                ),
+        )
+    Id.OUTLINE_COLOR ->
+        setOutlineColor(
+            view,
+            if (!useDelegateSetters) readBoxedInt(buffer, i)
+            else ColorPropConverter.getColor(BinaryProps.readValue(buffer, i), view.context),
+        )
     Id.OUTLINE_OFFSET -> setOutlineOffset(view, readFloat(buffer, i))
     Id.OUTLINE_STYLE -> setOutlineStyle(view, readEnum(buffer, i, Id.BORDER_STYLE_VALUES))
     Id.OUTLINE_WIDTH -> setOutlineWidth(view, readFloat(buffer, i))
-    Id.SHADOW_COLOR -> setShadowColor(view, readInt(buffer, i, Color.BLACK))
+    Id.SHADOW_COLOR ->
+        setShadowColor(
+            view,
+            if (!useDelegateSetters) readInt(buffer, i, Color.BLACK)
+            else
+                ColorPropConverter.getColor(
+                    BinaryProps.readValue(buffer, i),
+                    view.context,
+                    Color.BLACK,
+                ),
+        )
     Id.ON_SAFE_AREA_INSETS_CHANGE -> setOnSafeAreaInsetsChange(view, readBoolean(buffer, i))
     Id.Z_INDEX -> setZIndex(view, readFloat(buffer, i))
     Id.BOX_SHADOW -> setBoxShadow(view, readStructArray(buffer, i, ::readBoxShadow))
@@ -111,27 +144,6 @@ internal fun <T : View> BaseViewManager<T, *>.setBaseViewPropFromBinary(
     Id.ON_POINTER_OUT_CAPTURE -> setPointerOutCapture(view, readBoolean(buffer, i))
     Id.ON_CLICK -> setClick(view, readBoolean(buffer, i))
     Id.ON_CLICK_CAPTURE -> setClickCapture(view, readBoolean(buffer, i))
-    Id.ON_MOVE_SHOULD_SET_RESPONDER -> setMoveShouldSetResponder(view, readBoolean(buffer, i))
-    Id.ON_MOVE_SHOULD_SET_RESPONDER_CAPTURE ->
-        setMoveShouldSetResponderCapture(view, readBoolean(buffer, i))
-    Id.ON_START_SHOULD_SET_RESPONDER -> setStartShouldSetResponder(view, readBoolean(buffer, i))
-    Id.ON_START_SHOULD_SET_RESPONDER_CAPTURE ->
-        setStartShouldSetResponderCapture(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_GRANT -> setResponderGrant(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_REJECT -> setResponderReject(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_START -> setResponderStart(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_END -> setResponderEnd(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_RELEASE -> setResponderRelease(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_MOVE -> setResponderMove(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_TERMINATE -> setResponderTerminate(view, readBoolean(buffer, i))
-    Id.ON_RESPONDER_TERMINATION_REQUEST ->
-        setResponderTerminationRequest(view, readBoolean(buffer, i))
-    Id.ON_SHOULD_BLOCK_NATIVE_RESPONDER ->
-        setShouldBlockNativeResponder(view, readBoolean(buffer, i))
-    Id.ON_TOUCH_START -> setTouchStart(view, readBoolean(buffer, i))
-    Id.ON_TOUCH_MOVE -> setTouchMove(view, readBoolean(buffer, i))
-    Id.ON_TOUCH_END -> setTouchEnd(view, readBoolean(buffer, i))
-    Id.ON_TOUCH_CANCEL -> setTouchCancel(view, readBoolean(buffer, i))
     Id.TRANSFORM -> setTransform(view, readArray(buffer, i))
     Id.TRANSFORM_ORIGIN -> setTransformOrigin(view, readArray(buffer, i))
     Id.ACCESSIBILITY_STATE -> setViewState(view, readStruct(buffer, i, ::readAccessibilityState))
@@ -151,6 +163,31 @@ internal fun <T : View> BaseViewManager<T, *>.setBaseViewPropFromBinary(
             view,
             readEnum(buffer, i, Id.IMPORTANT_FOR_ACCESSIBILITY_VALUES),
         )
+  }
+  if (!useDelegateSetters) {
+    when (id) {
+      Id.ON_MOVE_SHOULD_SET_RESPONDER -> setMoveShouldSetResponder(view, readBoolean(buffer, i))
+      Id.ON_MOVE_SHOULD_SET_RESPONDER_CAPTURE ->
+          setMoveShouldSetResponderCapture(view, readBoolean(buffer, i))
+      Id.ON_START_SHOULD_SET_RESPONDER -> setStartShouldSetResponder(view, readBoolean(buffer, i))
+      Id.ON_START_SHOULD_SET_RESPONDER_CAPTURE ->
+          setStartShouldSetResponderCapture(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_GRANT -> setResponderGrant(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_REJECT -> setResponderReject(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_START -> setResponderStart(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_END -> setResponderEnd(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_RELEASE -> setResponderRelease(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_MOVE -> setResponderMove(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_TERMINATE -> setResponderTerminate(view, readBoolean(buffer, i))
+      Id.ON_RESPONDER_TERMINATION_REQUEST ->
+          setResponderTerminationRequest(view, readBoolean(buffer, i))
+      Id.ON_SHOULD_BLOCK_NATIVE_RESPONDER ->
+          setShouldBlockNativeResponder(view, readBoolean(buffer, i))
+      Id.ON_TOUCH_START -> setTouchStart(view, readBoolean(buffer, i))
+      Id.ON_TOUCH_MOVE -> setTouchMove(view, readBoolean(buffer, i))
+      Id.ON_TOUCH_END -> setTouchEnd(view, readBoolean(buffer, i))
+      Id.ON_TOUCH_CANCEL -> setTouchCancel(view, readBoolean(buffer, i))
+    }
   }
 }
 

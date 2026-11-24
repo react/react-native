@@ -5170,7 +5170,19 @@ public final class com/facebook/react/util/RNLog {
 
 public class com/facebook/react/viewmanagers/ActivityIndicatorViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
+	public fun readBinaryProp (Lcom/facebook/react/uimanager/BinaryPropReader;)Ljava/lang/Object;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/ActivityIndicatorViewManagerDelegate$PropId {
+	public static final field ANIMATING I
+	public static final field COLOR I
+	public static final field HIDES_WHEN_STOPPED I
+	public static final field SIZE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/ActivityIndicatorViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5182,8 +5194,22 @@ public abstract interface class com/facebook/react/viewmanagers/ActivityIndicato
 
 public class com/facebook/react/viewmanagers/AndroidDrawerLayoutManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
+	public fun readBinaryProp (Lcom/facebook/react/uimanager/BinaryPropReader;)Ljava/lang/Object;
 	public fun receiveCommand (Landroid/view/View;Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/AndroidDrawerLayoutManagerDelegate$PropId {
+	public static final field DRAWER_BACKGROUND_COLOR I
+	public static final field DRAWER_LOCK_MODE I
+	public static final field DRAWER_POSITION I
+	public static final field DRAWER_WIDTH I
+	public static final field KEYBOARD_DISMISS_MODE I
+	public static final field STATUS_BAR_BACKGROUND_COLOR I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/AndroidDrawerLayoutManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5199,7 +5225,15 @@ public abstract interface class com/facebook/react/viewmanagers/AndroidDrawerLay
 
 public class com/facebook/react/viewmanagers/AndroidHorizontalScrollContentViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/AndroidHorizontalScrollContentViewManagerDelegate$PropId {
+	public static final field REMOVE_CLIPPED_SUBVIEWS I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/AndroidHorizontalScrollContentViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5208,7 +5242,21 @@ public abstract interface class com/facebook/react/viewmanagers/AndroidHorizonta
 
 public class com/facebook/react/viewmanagers/AndroidProgressBarManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/AndroidProgressBarManagerDelegate$PropId {
+	public static final field ANIMATING I
+	public static final field COLOR I
+	public static final field INDETERMINATE I
+	public static final field PROGRESS I
+	public static final field STYLE_ATTR I
+	public static final field TEST_ID I
+	public static final field TYPE_ATTR I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/AndroidProgressBarManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5223,8 +5271,22 @@ public abstract interface class com/facebook/react/viewmanagers/AndroidProgressB
 
 public class com/facebook/react/viewmanagers/AndroidSwipeRefreshLayoutManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
+	public fun readBinaryProp (Lcom/facebook/react/uimanager/BinaryPropReader;)Ljava/lang/Object;
 	public fun receiveCommand (Landroid/view/View;Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/AndroidSwipeRefreshLayoutManagerDelegate$PropId {
+	public static final field COLORS I
+	public static final field ENABLED I
+	public static final field PROGRESS_BACKGROUND_COLOR I
+	public static final field PROGRESS_VIEW_OFFSET I
+	public static final field REFRESHING I
+	public static final field SIZE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/AndroidSwipeRefreshLayoutManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5239,8 +5301,24 @@ public abstract interface class com/facebook/react/viewmanagers/AndroidSwipeRefr
 
 public class com/facebook/react/viewmanagers/AndroidSwitchManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun receiveCommand (Landroid/view/View;Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/AndroidSwitchManagerDelegate$PropId {
+	public static final field DISABLED I
+	public static final field ENABLED I
+	public static final field ON I
+	public static final field THUMB_COLOR I
+	public static final field THUMB_TINT_COLOR I
+	public static final field TRACK_COLOR_FOR_FALSE I
+	public static final field TRACK_COLOR_FOR_TRUE I
+	public static final field TRACK_TINT_COLOR I
+	public static final field VALUE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/AndroidSwitchManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5258,8 +5336,11 @@ public abstract interface class com/facebook/react/viewmanagers/AndroidSwitchMan
 
 public class com/facebook/react/viewmanagers/DebuggingOverlayManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun receiveCommand (Landroid/view/View;Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
 }
 
 public abstract interface class com/facebook/react/viewmanagers/DebuggingOverlayManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5270,7 +5351,25 @@ public abstract interface class com/facebook/react/viewmanagers/DebuggingOverlay
 
 public class com/facebook/react/viewmanagers/ModalHostViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
+	public fun readBinaryProp (Lcom/facebook/react/uimanager/BinaryPropReader;)Ljava/lang/Object;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/ModalHostViewManagerDelegate$PropId {
+	public static final field ALLOW_SWIPE_DISMISSAL I
+	public static final field ANIMATION_TYPE I
+	public static final field HARDWARE_ACCELERATED I
+	public static final field IDENTIFIER I
+	public static final field NAVIGATION_BAR_TRANSLUCENT I
+	public static final field PRESENTATION_STYLE I
+	public static final field STATUS_BAR_TRANSLUCENT I
+	public static final field SUPPORTED_ORIENTATIONS I
+	public static final field TRANSPARENT I
+	public static final field VISIBLE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/ModalHostViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5288,7 +5387,16 @@ public abstract interface class com/facebook/react/viewmanagers/ModalHostViewMan
 
 public class com/facebook/react/viewmanagers/SafeAreaViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
+	public fun readBinaryProp (Lcom/facebook/react/uimanager/BinaryPropReader;)Ljava/lang/Object;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/SafeAreaViewManagerDelegate$PropId {
+	public static final field POINTER_EVENTS I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/SafeAreaViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5297,7 +5405,15 @@ public abstract interface class com/facebook/react/viewmanagers/SafeAreaViewMana
 
 public class com/facebook/react/viewmanagers/UnimplementedNativeViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/UnimplementedNativeViewManagerDelegate$PropId {
+	public static final field NAME I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/UnimplementedNativeViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5306,7 +5422,17 @@ public abstract interface class com/facebook/react/viewmanagers/UnimplementedNat
 
 public class com/facebook/react/viewmanagers/VirtualViewExperimentalManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/VirtualViewExperimentalManagerDelegate$PropId {
+	public static final field INITIAL_HIDDEN I
+	public static final field REMOVE_CLIPPED_SUBVIEWS I
+	public static final field RENDER_STATE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/VirtualViewExperimentalManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
@@ -5317,7 +5443,17 @@ public abstract interface class com/facebook/react/viewmanagers/VirtualViewExper
 
 public class com/facebook/react/viewmanagers/VirtualViewManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
 	public fun <init> (Lcom/facebook/react/uimanager/BaseViewManager;)V
+	public fun getBinaryPropName (I)Ljava/lang/String;
 	public fun setProperty (Landroid/view/View;Ljava/lang/String;Ljava/lang/Object;)V
+	public fun setPropertyBinary (Landroid/view/View;ILcom/facebook/react/uimanager/BinaryPropReader;)V
+	public fun supportsBinaryProps ()Z
+}
+
+public final class com/facebook/react/viewmanagers/VirtualViewManagerDelegate$PropId {
+	public static final field INITIAL_HIDDEN I
+	public static final field REMOVE_CLIPPED_SUBVIEWS I
+	public static final field RENDER_STATE I
+	public fun <init> ()V
 }
 
 public abstract interface class com/facebook/react/viewmanagers/VirtualViewManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {

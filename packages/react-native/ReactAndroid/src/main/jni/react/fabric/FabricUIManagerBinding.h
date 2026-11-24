@@ -48,6 +48,8 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
   std::shared_ptr<Scheduler> getScheduler();
 
  private:
+  jni::local_ref<jstring> getBinaryPropSchema(jni::alias_ref<jstring> componentName);
+
   void setConstraints(
       jint surfaceId,
       jfloat minWidth,

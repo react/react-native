@@ -401,9 +401,15 @@ bool appendBinaryProps(
   }
 #ifdef REACT_NATIVE_DEBUG
   auto names = binaryPropNames(newShadowView.componentName);
+  if (names == nullptr) {
+    names = newProps.getBinaryPropNames();
+  }
+  if (names == nullptr) {
+    // Hand-written Props: the View records are checked, the others left out.
+    names = viewPropName;
+  }
   auto expected = newProps.getDiffProps(oldProps);
-  if (names != nullptr &&
-      !binaryPropsMatch(
+  if (!binaryPropsMatch(
           writer.ints(),
           start,
           ints.size(),

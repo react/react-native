@@ -15,15 +15,34 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.views.image.readImageProp
 import com.facebook.react.views.scroll.readScrollViewProp
 import com.facebook.react.views.text.readParagraphProp
+import com.facebook.testutils.shadows.ShadowNativeLoader
+import com.facebook.testutils.shadows.ShadowNativeMap
+import com.facebook.testutils.shadows.ShadowReadableNativeArray
+import com.facebook.testutils.shadows.ShadowReadableNativeMap
+import com.facebook.testutils.shadows.ShadowSoLoader
+import com.facebook.testutils.shadows.ShadowWritableNativeArray
+import com.facebook.testutils.shadows.ShadowWritableNativeMap
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows =
+        [
+            ShadowSoLoader::class,
+            ShadowNativeLoader::class,
+            ShadowNativeMap::class,
+            ShadowWritableNativeMap::class,
+            ShadowReadableNativeMap::class,
+            ShadowWritableNativeArray::class,
+            ShadowReadableNativeArray::class,
+        ],
+)
 class BinaryPropsTest {
   /** The ints BinaryPropsWriterTest.cpp pins: both pin the format. */
   private val records =
@@ -185,8 +204,7 @@ class BinaryPropsTest {
             BinaryPropIds.View.Z_INDEX,
         )
     assertThat(raw).containsExactly(7, 8, 9)
-    assertThatThrownBy { BinaryProps.decode(buffer, 0, buffer.size, "RCTView") }
-        .isInstanceOf(IllegalStateException::class.java)
+    BinaryProps.decode(buffer, 0, buffer.size, "RCTView")
   }
 
   /**

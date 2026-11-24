@@ -15,6 +15,7 @@ import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.react.bridge.Dynamic
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
+import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
@@ -22,13 +23,23 @@ import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.touch.JSResponderHandler
+import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.style.BorderRadiusProp
+import com.facebook.react.viewmanagers.BinaryPropsFixtureManagerDelegate
+import com.facebook.react.viewmanagers.BinaryPropsOptionalFixtureManagerDelegate
+import com.facebook.react.viewmanagers.BinaryPropsOptionalFixtureManagerInterface
+import com.facebook.react.viewmanagers.BinaryPropsOptionalObjectFixtureManagerDelegate
+import com.facebook.react.views.drawer.ReactDrawerLayoutManager
 import com.facebook.react.views.image.ReactImageManager
+import com.facebook.react.views.safeareaview.ReactSafeAreaViewManager
 import com.facebook.react.views.scroll.ReactHorizontalScrollViewManager
 import com.facebook.react.views.scroll.ReactScrollViewManager
+import com.facebook.react.views.swiperefresh.SwipeRefreshLayoutManager
+import com.facebook.react.views.switchview.ReactSwitchManager
 import com.facebook.react.views.text.PreparedLayoutTextViewManager
 import com.facebook.react.views.text.ReactTextViewManager
 import com.facebook.react.views.view.ReactViewManager
+import com.facebook.react.views.virtual.view.ReactVirtualViewManager
 import com.facebook.testutils.shadows.ShadowNativeLoader
 import com.facebook.testutils.shadows.ShadowNativeMap
 import com.facebook.testutils.shadows.ShadowReadableNativeArray
@@ -42,7 +53,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mockingDetails
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -78,6 +91,189 @@ class BinaryPropsSettersTest {
   @After
   fun tearDown() {
     Fresco.shutDown()
+  }
+
+  open class FallbackManager(private val component: String) : SimpleViewManager<View>() {
+    val calls = HashMap<String, Any?>()
+
+    override fun getName(): String = component
+
+    override fun createViewInstance(context: ThemedReactContext): View = View(context)
+
+    @ReactProp(name = "count")
+    fun setCount(view: View, value: Double) {
+      calls["count"] = value
+    }
+
+    @ReactProp(name = "mode")
+    fun setMode(view: View, value: String?) {
+      calls["mode"] = value
+    }
+
+    @ReactProp(name = "point")
+    fun setPoint(view: View, value: ReadableMap?) {
+      calls["point"] = value?.toHashMap()
+    }
+
+    @ReactProp(name = "details")
+    fun setDetails(view: View, value: ReadableMap?) {
+      calls["details"] = value?.toHashMap()
+    }
+  }
+
+  private val fallbackSchema =
+      """
+      {
+        "515":{"name":"count","values":[],"fields":[]},
+        "517":{"name":"mode","values":["first","second"],"fields":[]},
+        "521":{"name":"point","values":[],"fields":[]},
+        "525":{"name":"details","values":[],"fields":[
+          {"name":"label","values":[],"fields":[]},
+          {"name":"amount","values":[],"fields":[]},
+          {"name":"size","values":["small","large"],"fields":[]}
+        ]}
+      }
+      """
+          .trimIndent()
+
+  @Test
+  fun missingHookSignatureDependencyFallsBackToMaps() {
+    assertThat(BinaryPropsMissingHookManager().experimental_supportsBinaryProps()).isTrue()
+    val name = BinaryPropsMissingHookManager::class.java.name
+    val parent = checkNotNull(javaClass.classLoader)
+    val loader =
+        object : ClassLoader(parent) {
+          override fun loadClass(className: String, resolve: Boolean): Class<*> {
+            if (className == "$name\$Dependency") throw ClassNotFoundException(className)
+            if (className != name && !className.startsWith("$name\$"))
+                return super.loadClass(className, resolve)
+            findLoadedClass(className)?.let {
+              return it
+            }
+            val bytes =
+                checkNotNull(parent.getResourceAsStream(className.replace('.', '/') + ".class"))
+                    .use { it.readBytes() }
+            return defineClass(className, bytes, 0, bytes.size)
+          }
+        }
+    val manager = loader.loadClass(name).getDeclaredConstructor().newInstance() as ViewManager<*, *>
+    assertThat(manager.experimental_supportsBinaryProps()).isFalse()
+    assertThat(manager.experimental_supportsBinaryProps()).isFalse()
+  }
+
+  @Test
+  fun missingDelegateNamesUseCachedCppSchema() {
+    checkFallback(FallbackManager("AnnotatedFallbackFixture"))
+  }
+
+  @Test
+  fun olderDelegateUsesCppSchema() {
+    checkFallback(
+        object : FallbackManager("OlderDelegateFallbackFixture") {
+          override fun getDelegate(): ViewManagerDelegate<View> = BinaryPropsLegacyDelegate(this)
+        }
+    )
+  }
+
+  @Test
+  fun generatedNamesDoNotFetchCppSchema() {
+    val manager = BinaryPropsFixtureManager()
+    val record = intArrayOf((517 shl 8) or BinaryProps.INT, 1)
+    val props =
+        BinaryProps.decode(record, 0, record.size, manager.name, manager) {
+          error("Generated delegate must supply its names")
+        }
+    assertThat(props.toHashMap()).isEqualTo(hashMapOf("mode" to "second"))
+  }
+
+  @Test
+  fun schemaCachesBelongToTheirRegistryAndRetryUnavailableLoads() {
+    val records = intArrayOf((515 shl 8) or BinaryProps.INT, 7)
+    val first = BinaryPropSchemaCache()
+    val second = BinaryPropSchemaCache()
+    fun decode(cache: BinaryPropSchemaCache, load: (String) -> String?) =
+        BinaryProps.decode(records, 0, records.size, "SameName", null, cache, load).toHashMap()
+    assertThat(decode(first) { null }).isEmpty()
+    assertThat(decode(first) { fallbackSchema }).containsEntry("count", 7.0)
+    assertThat(decode(second) { fallbackSchema.replace("count", "other") })
+        .containsEntry("other", 7.0)
+    first.clear()
+    assertThat(decode(first) { error("unavailable") }).isEmpty()
+    assertThat(decode(first) { fallbackSchema }).containsEntry("count", 7.0)
+  }
+
+  private fun checkFallback(manager: FallbackManager) {
+    val view = View(context)
+    val expected =
+        JavaOnlyMap.of(
+            "count",
+            7.0,
+            "mode",
+            "second",
+            "details",
+            JavaOnlyMap.of("amount", 3.0, "size", "large"),
+            "point",
+            JavaOnlyMap.of("x", 2.0, "y", 3.0),
+        )
+    manager.updateProperties(view, ReactStylesDiffMap(expected))
+    val calls = HashMap(manager.calls)
+    manager.calls.clear()
+    val records =
+        intArrayOf(
+            (515 shl 8) or BinaryProps.INT,
+            7,
+            (517 shl 8) or BinaryProps.INT,
+            1,
+            (525 shl 8) or BinaryProps.STRUCT,
+            2,
+            4,
+            (1 shl 8) or BinaryProps.INT,
+            3,
+            (2 shl 8) or BinaryProps.INT,
+            1,
+            (521 shl 8) or BinaryProps.MAP,
+            2,
+            10,
+            BinaryProps.STRING,
+            1,
+            'x'.code,
+            BinaryProps.FLOAT,
+            2f.toBits(),
+            BinaryProps.STRING,
+            1,
+            'y'.code,
+            BinaryProps.FLOAT,
+            3f.toBits(),
+            (999 shl 8) or BinaryProps.INT,
+            10,
+        )
+    var loads = 0
+    val errors = ArrayList<String?>()
+    val listener =
+        ReactSoftExceptionLogger.ReactSoftExceptionListener { category, error ->
+          if (category == "BinaryProps") errors.add(error.message)
+        }
+    ReactSoftExceptionLogger.addListener(listener)
+    val cache = BinaryPropSchemaCache()
+    try {
+      repeat(2) {
+        val decoded =
+            BinaryProps.decode(records, 0, records.size, manager.name, manager, cache) {
+              loads++
+              fallbackSchema
+            }
+        manager.updateProperties(view, ReactStylesDiffMap(decoded))
+        assertThat(manager.calls).isEqualTo(calls)
+      }
+    } finally {
+      ReactSoftExceptionLogger.removeListener(listener)
+    }
+    assertThat(errors).containsExactly("Skipping ${manager.name} prop 999")
+    assertThat(loads).isEqualTo(1)
+    val invalidEnum =
+        intArrayOf((517 shl 8) or BinaryProps.INT, 99, (515 shl 8) or BinaryProps.INT, 8)
+    val decoded = BinaryProps.decode(invalidEnum, 0, invalidEnum.size, manager.name, manager, cache)
+    assertThat(decoded.toHashMap()).isEqualTo(hashMapOf("count" to 8.0))
   }
 
   /** [fixture] names the component's tables in binary-props-tables.json. */
@@ -123,6 +319,250 @@ class BinaryPropsSettersTest {
               BinaryPropIds.ScrollView::enumValues,
           ),
       )
+
+  @Test
+  fun stateHooksRequireExplicitOptInForTheDirectPath() {
+    assertThat(ReactSafeAreaViewManager().experimental_supportsBinaryProps()).isFalse()
+    assertThat(
+            object : FixtureManager("OptInStateHook") {
+                  override fun updateState(
+                      view: View,
+                      props: ReactStylesDiffMap,
+                      stateWrapper: com.facebook.react.uimanager.StateWrapper,
+                  ): Any? = null
+
+                  override fun experimental_supportsBinaryProps() = true
+                }
+                .experimental_supportsBinaryProps()
+        )
+        .isTrue()
+  }
+
+  @Test
+  fun updatePropertiesOverrideKeepsTheMapPath() {
+    val manager =
+        object : FixtureManager("MapHook") {
+          override fun getDelegate(): ViewManagerDelegate<View> =
+              mock<ViewManagerDelegate<View>>().also {
+                whenever(it.supportsBinaryProps()).thenReturn(true)
+              }
+
+          override fun updateProperties(view: View, props: ReactStylesDiffMap) =
+              super.updateProperties(view, props)
+        }
+    assertThat(manager.experimental_supportsBinaryProps()).isFalse()
+  }
+
+  @Test
+  @Suppress("UNCHECKED_CAST")
+  fun generatedDelegatesCallTheSameSettersForEveryIdAndValueKind() {
+    val factories =
+        listOf<() -> ViewManager<*, *>>(
+            { ReactSwitchManager() },
+            { SwipeRefreshLayoutManager() },
+            { ReactDrawerLayoutManager() },
+            { ReactSafeAreaViewManager() },
+            { ReactVirtualViewManager() },
+            { BinaryPropsFixtureManager() },
+            { BinaryPropsOptionalFixtureManager() },
+            { BinaryPropsOptionalObjectFixtureManager() },
+        )
+    for (factory in factories) {
+      val manager = factory()
+      val getDelegate = manager.javaClass.getDeclaredMethod("getDelegate")
+      getDelegate.isAccessible = true
+      val delegateClass = getDelegate.invoke(manager).javaClass
+      // The manager's own delegate calls the manager, which the spy does not record.
+      fun applySetter(apply: (ViewManagerDelegate<View>, View) -> Unit): Outcome {
+        val spied = spy(factory()) as ViewManager<View, *>
+        val view = spied.createView(1, context, null, null, JSResponderHandler())
+        val delegate =
+            delegateClass.constructors.single().newInstance(spied) as ViewManagerDelegate<View>
+        return outcome(spied, view) { apply(delegate, view) }
+      }
+      val componentIds =
+          generateSequence(512) { it + 1 }
+              .takeWhile { manager.getBinaryPropName(it) != null }
+              .toList()
+      val componentNames = componentIds.map { manager.getBinaryPropName(it) }.toSet()
+      val ids =
+          (1..BinaryPropIds.View.NAMES.size).filterNot {
+            manager.getBinaryPropName(it) in componentNames
+          } + componentIds
+      for (id in ids) {
+        val name = checkNotNull(manager.getBinaryPropName(id))
+        val samples =
+            if (id < 512) samples(components.first(), id, name)
+            else codegenSamples(manager, id, name)
+        for ((token, value) in samples) {
+          val record = intArrayOf(id shl 8 or token[0]) + token.drop(1)
+          val binary = applySetter { delegate, view ->
+            BinaryPropReader.forEach(record, 0, record.size) { propId, reader ->
+              delegate.setPropertyBinary(view, propId, reader)
+            }
+          }
+          val map = applySetter { delegate, view -> delegate.setProperty(view, name, value) }
+          val description = "${manager.name} $name ${token.toList()}"
+          assertThat(binary.calls).describedAs(description).isEqualTo(map.calls)
+          assertThat(binary.error != null).describedAs(description).isEqualTo(map.error != null)
+          if (id >= 512 && map.error == null) {
+            assertThat(BinaryPropsStructSamples.plain(readBinaryProp(manager, record)))
+                .describedAs("map fallback of $description")
+                .isEqualTo(BinaryPropsStructSamples.plain(value))
+          }
+        }
+      }
+    }
+  }
+
+  /** A manager that reads its own section and passes the other records to the delegate. */
+  private class SectionManager :
+      FixtureManager("BinaryPropsOptionalFixture"),
+      BinaryPropsOptionalFixtureManagerInterface<View> {
+    val calls = mutableListOf<String>()
+
+    override fun getDelegate(): ViewManagerDelegate<View> =
+        BinaryPropsOptionalFixtureManagerDelegate(this)
+
+    override fun setPropertyBinary(view: View, propId: Int, reader: BinaryPropReader) {
+      if (propId == BinaryPropIds.COMPONENT_SECTION) {
+        calls.add("section ${reader.rawSize}")
+      } else {
+        super.setPropertyBinary(view, propId, reader)
+      }
+    }
+
+    override fun setLabel(view: View, value: String?) {
+      calls.add("label $value")
+    }
+
+    override fun setRatio(view: View, value: Float?) = Unit
+
+    override fun setShape(view: View, value: ReadableMap?) = Unit
+  }
+
+  @Test
+  fun setPropertyBinaryReadsAComponentSectionAndPassesTheOtherRecordsOn() {
+    val manager = SectionManager()
+    val view = manager.createView(1, context, null, null, JSResponderHandler())
+    val records =
+        intArrayOf(
+            BinaryPropIds.View.OPACITY shl 8 or BinaryProps.FLOAT,
+            0.5f.toRawBits(),
+            BinaryPropsOptionalFixtureManagerDelegate.PropId.LABEL shl 8 or BinaryProps.STRING,
+            1,
+            'a'.code,
+            BinaryPropIds.COMPONENT_SECTION shl 8 or BinaryProps.RAW,
+            2,
+            7,
+            8,
+        )
+
+    manager.experimental_updatePropertiesFromBinary(view, records, 0, records.size)
+
+    assertThat(manager.calls).containsExactly("label a", "section 2")
+    assertThat(view.alpha).isEqualTo(0.5f)
+  }
+
+  @Test
+  fun generatedDelegatesSkipAComponentSection() {
+    val manager = spy(BinaryPropsFixtureManager())
+    val view = manager.createView(1, context, null, null, JSResponderHandler())
+    val delegate = BinaryPropsFixtureManagerDelegate(manager)
+    val section = intArrayOf(BinaryPropIds.COMPONENT_SECTION shl 8 or BinaryProps.RAW, 2, 7, 8)
+
+    val outcome =
+        outcome(manager, view) {
+          BinaryPropReader.forEach(section, 0, section.size) { propId, reader ->
+            delegate.setPropertyBinary(view, propId, reader)
+          }
+        }
+
+    assertThat(outcome.calls).isEmpty()
+    assertThat(outcome.error).isNull()
+    assertThat(manager.getBinaryPropName(BinaryPropIds.COMPONENT_SECTION)).isNull()
+  }
+
+  /** The generated prop id constants name the props the delegate reads with them. */
+  @Test
+  fun generatedPropIdConstantsMatchTheDelegate() {
+    val delegates =
+        listOf(
+            BinaryPropsFixtureManager() to BinaryPropsFixtureManagerDelegate.PropId::class.java,
+            BinaryPropsOptionalFixtureManager() to
+                BinaryPropsOptionalFixtureManagerDelegate.PropId::class.java,
+            BinaryPropsOptionalObjectFixtureManager() to
+                BinaryPropsOptionalObjectFixtureManagerDelegate.PropId::class.java,
+        )
+    for ((manager, ids) in delegates) {
+      val names =
+          BinaryPropsStructSamples.tables.getJSONObject("propNames").getJSONArray(manager.name)
+      for (index in 0 until names.length()) {
+        assertThat(manager.getBinaryPropName(512 + index)).isEqualTo(names.getString(index))
+      }
+      assertThat(manager.getBinaryPropName(512 + names.length())).isNull()
+      for (field in ids.fields) {
+        val name = checkNotNull(manager.getBinaryPropName(field.getInt(null)))
+        assertThat(name.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").uppercase())
+            .isEqualTo(field.name)
+      }
+    }
+    assertThat(BinaryPropsFixtureManagerDelegate.DetailsOriginStructField.X).isEqualTo(0)
+  }
+
+  private fun readBinaryProp(manager: ViewManager<*, *>, record: IntArray): Any? {
+    var value: Any? = null
+    BinaryPropReader.forEach(record, 0, record.size) { _, reader ->
+      value = manager.readBinaryProp(reader)
+    }
+    return value
+  }
+
+  /**
+   * The generic samples, an enum prop's values, and for the fixture specs a struct sample whose
+   * fields binary-props-tables.json lists. Enum values of other specs come from the map fallback.
+   */
+  private fun codegenSamples(
+      manager: ViewManager<*, *>,
+      id: Int,
+      name: String,
+  ): List<Pair<IntArray, Any?>> {
+    val fixture =
+        BinaryPropsStructSamples.tables.getJSONObject("codegen").optJSONObject(manager.name)
+    val values =
+        fixture?.getJSONObject("enums")?.optJSONArray(name)?.let { values ->
+          List(values.length()) { values.getString(it) }
+        }
+            ?: generateSequence(0) { it + 1 }
+                .map {
+                  runCatching {
+                    readBinaryProp(manager, intArrayOf(id shl 8 or BinaryProps.INT, it))
+                  }
+                }
+                .takeWhile { it.getOrNull() is String }
+                .map { it.getOrThrow() as String }
+                .toList()
+    // C++ writes a generated enum prop as its Int or null,
+    val enums =
+        if (values.isEmpty()) SAMPLES
+        else
+            listOf(intArrayOf(BinaryProps.NULL) to null) +
+                values.mapIndexed { index, value -> intArrayOf(BinaryProps.INT, index) to value }
+    // and a struct prop as its Struct record, an array of them or null.
+    val structs = CODEGEN_STRUCTS[manager.name to name] ?: return enums
+    val fields = fixture?.getJSONObject("structs")?.getJSONArray(name)
+    val fieldNames =
+        List(fields?.length() ?: 0) {
+          fields?.optJSONObject(it)?.getString("name") ?: fields?.getString(it)
+        }
+    val full = structs.first().second
+    assertThat(
+            (if (full is ReadableArray) full.getMap(0) else full as ReadableMap)?.toHashMap()?.keys
+        )
+        .describedAs("${manager.name} $name fields")
+        .containsExactlyInAnyOrderElementsOf(fieldNames)
+    return listOf(intArrayOf(BinaryProps.NULL) to null) + structs
+  }
 
   @Test
   fun everyIdCallsTheSettersReflectionCalls() {
@@ -292,7 +732,71 @@ class BinaryPropsSettersTest {
       }
 
   private companion object {
-    val NOT_SETTERS = setOf("getName", "getDelegate", "onAfterUpdateTransaction", "getNativeProps")
+    val NOT_SETTERS =
+        setOf(
+            "getName",
+            "getDelegate",
+            "onAfterUpdateTransaction",
+            "getNativeProps",
+            "setPropertyBinary",
+        )
+
+    private fun field(id: Int, token: IntArray): IntArray =
+        intArrayOf(id shl 8 or token[0]) + token.drop(1)
+
+    private fun struct(vararg fields: IntArray): IntArray {
+      val ints = fields.flatMap { it.toList() }
+      return intArrayOf(BinaryProps.STRUCT, fields.size, ints.size) + ints
+    }
+
+    private fun string(value: String): IntArray =
+        intArrayOf(BinaryProps.STRING, value.length) + value.map { it.code }
+
+    private fun float(value: Float): IntArray = intArrayOf(BinaryProps.FLOAT, value.toRawBits())
+
+    /**
+     * Struct records of the fixture specs, the first with every field set, each field of its spec
+     * type, and the values the map path carries for them.
+     */
+    val CODEGEN_STRUCTS: Map<Pair<String, String>, List<Pair<IntArray, Any?>>> =
+        mapOf(
+            ("BinaryPropsFixture" to "details") to
+                listOf(
+                    struct(
+                        field(0, string("a")),
+                        field(1, float(2f)),
+                        field(2, intArrayOf(BinaryProps.INT, 1)),
+                        field(3, struct(field(0, float(4f)))),
+                    ) to
+                        JavaOnlyMap.of(
+                            "label",
+                            "a",
+                            "amount",
+                            2.0,
+                            "size",
+                            "large",
+                            "origin",
+                            JavaOnlyMap.of("x", 4.0),
+                        ),
+                    struct() to JavaOnlyMap(),
+                ),
+            ("BinaryPropsFixture" to "items") to
+                listOf(
+                    struct(field(0, string("b")), field(1, float(3f))).let {
+                      intArrayOf(BinaryProps.ARRAY, 1, it.size) + it
+                    } to JavaOnlyArray.of(JavaOnlyMap.of("label", "b", "amount", 3.0)),
+                ),
+            ("BinaryPropsOptionalFixture" to "shape") to
+                listOf(struct(field(0, float(5f))) to JavaOnlyMap.of("width", 5.0)),
+            ("BinaryPropsOptionalObjectFixture" to "config") to
+                listOf(
+                    struct(
+                        field(0, string("c")),
+                        field(1, float(6f)),
+                        field(2, intArrayOf(BinaryProps.INT, 7)),
+                    ) to JavaOnlyMap.of("name", "c", "scale", 6.0, "count", 7.0),
+                ),
+        )
 
     /** A binary value token and the value the map path carries for it. */
     val SAMPLES: List<Pair<IntArray, Any?>> =

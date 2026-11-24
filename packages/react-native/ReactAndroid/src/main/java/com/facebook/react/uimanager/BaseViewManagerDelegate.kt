@@ -14,6 +14,7 @@ import com.facebook.react.bridge.Dynamic
 import com.facebook.react.bridge.DynamicFromObject
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.yoga.YogaConstants
 
 /**
@@ -26,6 +27,19 @@ public abstract class BaseViewManagerDelegate<
     U : BaseViewManager<T, out LayoutShadowNode>,
 >(@Suppress("NoHungarianNotation") @JvmField protected val mViewManager: U) :
     ViewManagerDelegate<T> {
+  @UnstableReactNativeAPI
+  override fun getBinaryPropName(propId: Int): String? =
+      BinaryPropIds.View.NAMES.getOrNull(propId - 1)
+
+  @UnstableReactNativeAPI
+  override fun readBinaryProp(reader: BinaryPropReader): Any? =
+      if (reader.id < 512) readViewProp(reader.buffer, reader.index) else reader.readValue()
+
+  @UnstableReactNativeAPI
+  override fun setPropertyBinary(view: T, propId: Int, reader: BinaryPropReader) {
+    mViewManager.setBaseViewPropFromBinary(view, propId, reader.buffer, reader.index, true)
+  }
+
   @Suppress("ACCIDENTAL_OVERRIDE", "DEPRECATION")
   public override fun setProperty(view: T, propName: String, value: Any?) {
     when (propName) {
