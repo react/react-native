@@ -110,7 +110,7 @@ jobs:
     needs: [prebuild_apple_dependencies]
 
   test_ios_rntester_ruby_3_2_0:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: [prebuild_apple_dependencies, prebuild_react_native_core]
     if: ${{ needs.prebuild_react_native_core.result == 'success' }}
     steps:
@@ -123,7 +123,7 @@ jobs:
           flavor: Debug
 
   test_ios_rntester_dynamic_frameworks:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: check_code_changes
     if: |
       needs.check_code_changes.outputs.any_code_change == 'true' &&
@@ -143,7 +143,7 @@ jobs:
           run-unit-tests: false # tests for dynamic frameworks are already run in the test_ios_rntester job; this is to just a test build from source (no prebuilds)
 
   test_ios_rntester:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: [prebuild_apple_dependencies, prebuild_react_native_core]
     if: ${{ needs.prebuild_react_native_core.result == 'success' }}
     continue-on-error: true
@@ -529,7 +529,7 @@ jobs:
           compression-level: 0
 
   test_ios_helloworld_with_ruby_3_2_0:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: [prebuild_apple_dependencies, prebuild_react_native_core]
     if: ${{ needs.prebuild_react_native_core.result == 'success' }}
     env:
@@ -544,7 +544,7 @@ jobs:
           flavor: Debug
 
   test_ios_helloworld:
-    runs-on: macos-15
+    runs-on: xcode-27
     needs: [prebuild_apple_dependencies, prebuild_react_native_core]
     if: ${{ needs.prebuild_react_native_core.result == 'success' }}
     strategy:
