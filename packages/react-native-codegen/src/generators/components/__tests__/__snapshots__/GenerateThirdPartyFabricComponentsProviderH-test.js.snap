@@ -25,6 +25,10 @@ Class<RCTComponentViewProtocol> RCTThirdPartyFabricComponentsProvider(const char
 #if RCT_NEW_ARCH_ENABLED
 #ifndef RCT_DYNAMIC_FRAMEWORKS
 
+Class<RCTComponentViewProtocol> BinaryPropsFixtureCls(void) __attribute__((used)); // BINARY_PROP_TYPES
+Class<RCTComponentViewProtocol> BinaryPropsOptionalFixtureCls(void) __attribute__((used)); // BINARY_PROP_TYPES
+Class<RCTComponentViewProtocol> BinaryPropsOptionalObjectFixtureCls(void) __attribute__((used)); // BINARY_PROP_TYPES
+Class<RCTComponentViewProtocol> ShadowedViewCls(void) __attribute__((used)); // SHADOWED_VIEW_PROPS
 Class<RCTComponentViewProtocol> NoPropsNoEventsComponentCls(void) __attribute__((used)); // NO_PROPS_NO_EVENTS
 Class<RCTComponentViewProtocol> InterfaceOnlyComponentCls(void) __attribute__((used)); // INTERFACE_ONLY
 Class<RCTComponentViewProtocol> BooleanPropNativeComponentCls(void) __attribute__((used)); // BOOLEAN_PROP

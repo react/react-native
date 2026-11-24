@@ -93,6 +93,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -113,6 +114,41 @@ public class BooleanPropNativeComponentViewManagerDelegate<T extends View, U ext
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int DISABLED = 512;
+    public static final int DISABLED_NULLABLE = 513;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.DISABLED: return \\"disabled\\";
+      case PropId.DISABLED_NULLABLE: return \\"disabledNullable\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.DISABLED:
+        mViewManager.setDisabled(view, reader.readBoolean(false));
+        break;
+      case PropId.DISABLED_NULLABLE:
+        mViewManager.setDisabledNullable(view, reader.isNull() ? null : reader.readBoolean());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -136,6 +172,7 @@ import androidx.annotation.Nullable;
 import com.facebook.react.bridge.ColorPropConverter;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -153,6 +190,36 @@ public class ColorPropNativeComponentViewManagerDelegate<T extends View, U exten
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int TINT_COLOR = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.TINT_COLOR: return \\"tintColor\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.TINT_COLOR:
+        mViewManager.setTintColor(view, reader.isNull() ? null : reader.readInt());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -176,6 +243,7 @@ import androidx.annotation.Nullable;
 import com.facebook.react.bridge.DimensionPropConverter;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -193,6 +261,36 @@ public class DimensionPropNativeComponentViewManagerDelegate<T extends View, U e
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int MARGIN_BACK = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.MARGIN_BACK: return \\"marginBack\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.MARGIN_BACK:
+        mViewManager.setMarginBack(view, DimensionPropConverter.getDimension(reader.readValue()));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -215,6 +313,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -226,6 +325,30 @@ public class EdgeInsetsPropNativeComponentViewManagerDelegate<T extends View, U 
   public void setProperty(T view, String propName, @Nullable Object value) {
     super.setProperty(view, propName, value);
   }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -248,6 +371,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -268,6 +392,51 @@ public class EnumPropNativeComponentViewManagerDelegate<T extends View, U extend
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int ALIGNMENT = 512;
+    public static final int INTERVALS = 513;
+  }
+  private static final String[] ALIGNMENT_VALUES = {\\"top\\", \\"center\\", \\"bottom-right\\"};
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.ALIGNMENT: return \\"alignment\\";
+      case PropId.INTERVALS: return \\"intervals\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public @Nullable Object readBinaryProp(BinaryPropReader reader) {
+    switch (reader.getId()) {
+      case PropId.ALIGNMENT: return reader.isNull() ? null : ALIGNMENT_VALUES[reader.readInt()];
+      default:
+        return super.readBinaryProp(reader);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.ALIGNMENT:
+        mViewManager.setAlignment(view, reader.isNull() ? null : ALIGNMENT_VALUES[reader.readInt()]);
+        break;
+      case PropId.INTERVALS:
+        mViewManager.setIntervals(view, reader.readInt(0));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -290,6 +459,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -307,6 +477,36 @@ public class EventNestedObjectPropsNativeComponentViewManagerDelegate<T extends 
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int DISABLED = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.DISABLED: return \\"disabled\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.DISABLED:
+        mViewManager.setDisabled(view, reader.readBoolean(false));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -329,6 +529,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -346,6 +547,36 @@ public class EventPropsNativeComponentViewManagerDelegate<T extends View, U exte
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int DISABLED = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.DISABLED: return \\"disabled\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.DISABLED:
+        mViewManager.setDisabled(view, reader.readBoolean(false));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -368,6 +599,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -403,6 +635,66 @@ public class FloatPropsNativeComponentViewManagerDelegate<T extends View, U exte
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int BLUR_RADIUS = 512;
+    public static final int BLUR_RADIUS2 = 513;
+    public static final int BLUR_RADIUS3 = 514;
+    public static final int BLUR_RADIUS4 = 515;
+    public static final int BLUR_RADIUS5 = 516;
+    public static final int BLUR_RADIUS6 = 517;
+    public static final int BLUR_RADIUS_NULLABLE = 518;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.BLUR_RADIUS: return \\"blurRadius\\";
+      case PropId.BLUR_RADIUS2: return \\"blurRadius2\\";
+      case PropId.BLUR_RADIUS3: return \\"blurRadius3\\";
+      case PropId.BLUR_RADIUS4: return \\"blurRadius4\\";
+      case PropId.BLUR_RADIUS5: return \\"blurRadius5\\";
+      case PropId.BLUR_RADIUS6: return \\"blurRadius6\\";
+      case PropId.BLUR_RADIUS_NULLABLE: return \\"blurRadiusNullable\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.BLUR_RADIUS:
+        mViewManager.setBlurRadius(view, reader.readFloat(Float.NaN));
+        break;
+      case PropId.BLUR_RADIUS2:
+        mViewManager.setBlurRadius2(view, reader.readFloat(0.001f));
+        break;
+      case PropId.BLUR_RADIUS3:
+        mViewManager.setBlurRadius3(view, reader.readFloat(2.1f));
+        break;
+      case PropId.BLUR_RADIUS4:
+        mViewManager.setBlurRadius4(view, reader.readFloat(0f));
+        break;
+      case PropId.BLUR_RADIUS5:
+        mViewManager.setBlurRadius5(view, reader.readFloat(1f));
+        break;
+      case PropId.BLUR_RADIUS6:
+        mViewManager.setBlurRadius6(view, reader.readFloat(0f));
+        break;
+      case PropId.BLUR_RADIUS_NULLABLE:
+        mViewManager.setBlurRadiusNullable(view, reader.isNull() ? null : reader.readFloat());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -426,6 +718,7 @@ import androidx.annotation.Nullable;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -443,6 +736,36 @@ public class ImagePropNativeComponentViewManagerDelegate<T extends View, U exten
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int THUMB_IMAGE = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.THUMB_IMAGE: return \\"thumbImage\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.THUMB_IMAGE:
+        mViewManager.setThumbImage(view, reader.readMap());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -465,6 +788,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -488,6 +812,46 @@ public class IntegerPropNativeComponentViewManagerDelegate<T extends View, U ext
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int PROGRESS1 = 512;
+    public static final int PROGRESS2 = 513;
+    public static final int PROGRESS3 = 514;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.PROGRESS1: return \\"progress1\\";
+      case PropId.PROGRESS2: return \\"progress2\\";
+      case PropId.PROGRESS3: return \\"progress3\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.PROGRESS1:
+        mViewManager.setProgress1(view, reader.readInt(0));
+        break;
+      case PropId.PROGRESS2:
+        mViewManager.setProgress2(view, reader.readInt(-1));
+        break;
+      case PropId.PROGRESS3:
+        mViewManager.setProgress3(view, reader.readInt(10));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -510,6 +874,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -527,6 +892,36 @@ public class InterfaceOnlyNativeComponentViewManagerDelegate<T extends View, U e
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int TITLE = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.TITLE: return \\"title\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.TITLE:
+        mViewManager.setTitle(view, reader.isNull() ? \\"\\" : reader.readString());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -591,6 +986,7 @@ import com.facebook.react.bridge.ColorPropConverter;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -617,6 +1013,51 @@ public class MultiNativePropNativeComponentViewManagerDelegate<T extends View, U
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int THUMB_IMAGE = 512;
+    public static final int COLOR = 513;
+    public static final int THUMB_TINT_COLOR = 514;
+    public static final int POINT = 515;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.THUMB_IMAGE: return \\"thumbImage\\";
+      case PropId.COLOR: return \\"color\\";
+      case PropId.THUMB_TINT_COLOR: return \\"thumbTintColor\\";
+      case PropId.POINT: return \\"point\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.THUMB_IMAGE:
+        mViewManager.setThumbImage(view, reader.readMap());
+        break;
+      case PropId.COLOR:
+        mViewManager.setColor(view, reader.isNull() ? null : reader.readInt());
+        break;
+      case PropId.THUMB_TINT_COLOR:
+        mViewManager.setThumbTintColor(view, reader.isNull() ? null : reader.readInt());
+        break;
+      case PropId.POINT:
+        mViewManager.setPoint(view, reader.readMap());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -639,6 +1080,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -650,6 +1092,30 @@ public class NoPropsNoEventsNativeComponentViewManagerDelegate<T extends View, U
   public void setProperty(T view, String propName, @Nullable Object value) {
     super.setProperty(view, propName, value);
   }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -670,9 +1136,11 @@ package com.facebook.react.viewmanagers;
 
 import android.view.View;
 import androidx.annotation.Nullable;
+import com.facebook.react.bridge.JavaOnlyMap;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -696,6 +1164,137 @@ public class ObjectPropsNativeComponentManagerDelegate<T extends View, U extends
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int OBJECT_PROP = 512;
+    public static final int OBJECT_ARRAY_PROP = 513;
+    public static final int OBJECT_PRIMITIVE_REQUIRED_PROP = 514;
+  }
+
+  public static final class ObjectPropStructField {
+    public static final int STRING_PROP = 0;
+    public static final int BOOLEAN_PROP = 1;
+    public static final int FLOAT_PROP = 2;
+    public static final int INT_PROP = 3;
+    public static final int STRING_ENUM_PROP = 4;
+    public static final int INT_ENUM_PROP = 5;
+  }
+
+  public static final class ObjectArrayPropStructField {
+    public static final int ARRAY = 0;
+  }
+
+  public static final class ObjectPrimitiveRequiredPropStructField {
+    public static final int IMAGE = 0;
+    public static final int COLOR = 1;
+    public static final int POINT = 2;
+  }
+  private static final String[] OBJECT_PROP_STRING_ENUM_PROP_VALUES = {\\"small\\", \\"large\\"};
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.OBJECT_PROP: return \\"objectProp\\";
+      case PropId.OBJECT_ARRAY_PROP: return \\"objectArrayProp\\";
+      case PropId.OBJECT_PRIMITIVE_REQUIRED_PROP: return \\"objectPrimitiveRequiredProp\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public @Nullable Object readBinaryProp(BinaryPropReader reader) {
+    switch (reader.getId()) {
+      case PropId.OBJECT_PROP: return reader.isNull() ? null : readObjectProp(reader);
+      case PropId.OBJECT_ARRAY_PROP: return reader.isNull() ? null : readObjectArrayProp(reader);
+      case PropId.OBJECT_PRIMITIVE_REQUIRED_PROP: return reader.isNull() ? null : readObjectPrimitiveRequiredProp(reader);
+      default:
+        return super.readBinaryProp(reader);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.OBJECT_PROP:
+        mViewManager.setObjectProp(view, reader.isNull() ? null : readObjectProp(reader));
+        break;
+      case PropId.OBJECT_ARRAY_PROP:
+        mViewManager.setObjectArrayProp(view, reader.isNull() ? null : readObjectArrayProp(reader));
+        break;
+      case PropId.OBJECT_PRIMITIVE_REQUIRED_PROP:
+        mViewManager.setObjectPrimitiveRequiredProp(view, reader.isNull() ? null : readObjectPrimitiveRequiredProp(reader));
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
+  private static ReadableMap readObjectProp(BinaryPropReader struct) {
+    JavaOnlyMap map = new JavaOnlyMap();
+    BinaryPropReader field = struct.fields();
+    while (field.next()) {
+      switch (field.getId()) {
+        case ObjectPropStructField.STRING_PROP:
+          map.putString(\\"stringProp\\", field.readString());
+          break;
+        case ObjectPropStructField.BOOLEAN_PROP:
+          map.putBoolean(\\"booleanProp\\", field.readBoolean());
+          break;
+        case ObjectPropStructField.FLOAT_PROP:
+          map.putDouble(\\"floatProp\\", field.readDouble());
+          break;
+        case ObjectPropStructField.INT_PROP:
+          map.putInt(\\"intProp\\", field.readInt());
+          break;
+        case ObjectPropStructField.STRING_ENUM_PROP:
+          map.putString(\\"stringEnumProp\\", OBJECT_PROP_STRING_ENUM_PROP_VALUES[field.readInt()]);
+          break;
+        case ObjectPropStructField.INT_ENUM_PROP:
+          map.putInt(\\"intEnumProp\\", field.readInt());
+          break;
+      }
+    }
+    return map;
+  }
+
+  private static ReadableMap readObjectArrayProp(BinaryPropReader struct) {
+    JavaOnlyMap map = new JavaOnlyMap();
+    BinaryPropReader field = struct.fields();
+    while (field.next()) {
+      switch (field.getId()) {
+        case ObjectArrayPropStructField.ARRAY:
+          map.putArray(\\"array\\", field.readArray());
+          break;
+      }
+    }
+    return map;
+  }
+
+  private static ReadableMap readObjectPrimitiveRequiredProp(BinaryPropReader struct) {
+    JavaOnlyMap map = new JavaOnlyMap();
+    BinaryPropReader field = struct.fields();
+    while (field.next()) {
+      switch (field.getId()) {
+        case ObjectPrimitiveRequiredPropStructField.IMAGE:
+          map.putMap(\\"image\\", field.readMap());
+          break;
+        case ObjectPrimitiveRequiredPropStructField.COLOR:
+          map.putInt(\\"color\\", field.readInt());
+          break;
+        case ObjectPrimitiveRequiredPropStructField.POINT:
+          map.putMap(\\"point\\", field.readMap());
+          break;
+      }
+    }
+    return map;
+  }
+
 }
 ",
 }
@@ -719,6 +1318,7 @@ import androidx.annotation.Nullable;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -736,6 +1336,36 @@ public class PointPropNativeComponentViewManagerDelegate<T extends View, U exten
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int START_POINT = 512;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.START_POINT: return \\"startPoint\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.START_POINT:
+        mViewManager.setStartPoint(view, reader.readMap());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }
@@ -758,6 +1388,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import com.facebook.react.uimanager.BaseViewManager;
 import com.facebook.react.uimanager.BaseViewManagerDelegate;
+import com.facebook.react.uimanager.BinaryPropReader;
 import com.facebook.react.uimanager.LayoutShadowNode;
 
 @SuppressWarnings(\\"deprecation\\")
@@ -778,6 +1409,41 @@ public class StringPropNativeComponentViewManagerDelegate<T extends View, U exte
         super.setProperty(view, propName, value);
     }
   }
+
+  public static final class PropId {
+    public static final int PLACEHOLDER = 512;
+    public static final int DEFAULT_VALUE = 513;
+  }
+
+  @Override
+  public boolean supportsBinaryProps() {
+    return true;
+  }
+
+  @Override
+  public @Nullable String getBinaryPropName(int propId) {
+    switch (propId) {
+      case PropId.PLACEHOLDER: return \\"placeholder\\";
+      case PropId.DEFAULT_VALUE: return \\"defaultValue\\";
+      default:
+        return super.getBinaryPropName(propId);
+    }
+  }
+
+  @Override
+  public void setPropertyBinary(T view, int propId, BinaryPropReader reader) {
+    switch (propId) {
+      case PropId.PLACEHOLDER:
+        mViewManager.setPlaceholder(view, reader.isNull() ? \\"\\" : reader.readString());
+        break;
+      case PropId.DEFAULT_VALUE:
+        mViewManager.setDefaultValue(view, reader.readString());
+        break;
+      default:
+        super.setPropertyBinary(view, propId, reader);
+    }
+  }
+
 }
 ",
 }

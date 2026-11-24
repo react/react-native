@@ -16,6 +16,7 @@
 
 #include <cxxreact/TraceSection.h>
 #include <fbjni/fbjni.h>
+#include <folly/json.h>
 #include <glog/logging.h>
 #include <jsi/JSIDynamic.h>
 #include <jsi/jsi.h>
@@ -29,6 +30,7 @@
 #include <react/renderer/scheduler/Scheduler.h>
 #include <react/renderer/scheduler/SchedulerDelegate.h>
 #include <react/renderer/scheduler/SchedulerToolbox.h>
+#include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/primitives.h>
 #include <react/utils/ContextContainer.h>
 #include <string_view>
@@ -45,6 +47,17 @@ std::shared_ptr<Scheduler> FabricUIManagerBinding::getScheduler() {
   // Need to return a copy of the shared_ptr to make sure this is safe if called
   // concurrently with uninstallFabricUIManager
   return scheduler_;
+}
+
+jni::local_ref<jstring> FabricUIManagerBinding::getBinaryPropSchema(
+    jni::alias_ref<jstring> componentName) {
+  auto scheduler = getScheduler();
+  if (!scheduler) {
+    return {};
+  }
+  return jni::make_jstring(
+      folly::toJson(scheduler->getUIManager()->getBinaryPropSchema(
+          componentName->toStdString())));
 }
 
 void FabricUIManagerBinding::setPixelDensity(float pointScaleFactor) {
@@ -916,6 +929,8 @@ void FabricUIManagerBinding::onAllAnimationsComplete() {
 void FabricUIManagerBinding::registerNatives() {
   registerHybrid({
       makeNativeMethod("initHybrid", FabricUIManagerBinding::initHybrid),
+      makeNativeMethod(
+          "getBinaryPropSchema", FabricUIManagerBinding::getBinaryPropSchema),
       makeNativeMethod(
           "installFabricUIManager",
           FabricUIManagerBinding::installFabricUIManager),

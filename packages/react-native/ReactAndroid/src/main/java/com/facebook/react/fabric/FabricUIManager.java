@@ -178,6 +178,8 @@ public class FabricUIManager
   }
 
   @Nullable private FabricUIManagerBinding mBinding;
+  private final com.facebook.react.uimanager.BinaryPropSchemaCache mBinaryPropSchemaCache =
+      new com.facebook.react.uimanager.BinaryPropSchemaCache();
   private final ReactApplicationContext mReactApplicationContext;
   private final MountingManager mMountingManager;
   private final FabricEventDispatcher mEventDispatcher;
@@ -512,6 +514,7 @@ public class FabricUIManager
       mBinding.unregister();
     }
     mBinding = null;
+    mBinaryPropSchemaCache.clear();
 
     ViewManagerPropertyUpdater.clear();
   }
@@ -1125,7 +1128,17 @@ public class FabricUIManager
         new PrefetchResourcesMountItem(surfaceId, componentName, params));
   }
 
+  public com.facebook.react.uimanager.BinaryPropSchemaCache getBinaryPropSchemaCache() {
+    return mBinaryPropSchemaCache;
+  }
+
+  public @Nullable String getBinaryPropSchema(String componentName) {
+    FabricUIManagerBinding binding = mBinding;
+    return binding == null ? null : binding.getBinaryPropSchema(componentName);
+  }
+
   void setBinding(FabricUIManagerBinding binding) {
+    mBinaryPropSchemaCache.clear();
     mBinding = binding;
   }
 

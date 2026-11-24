@@ -35,6 +35,7 @@ import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.common.mapbuffer.MapBuffer
+import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.MountingManager.MountItemExecutor
 import com.facebook.react.fabric.mounting.mountitems.MountItem
@@ -50,8 +51,10 @@ import com.facebook.react.uimanager.RootView
 import com.facebook.react.uimanager.RootViewManager
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
+import com.facebook.react.uimanager.common.UIManagerType
 import com.facebook.react.uimanager.events.EventCategoryDef
 import com.facebook.systrace.Systrace
 import java.util.ArrayDeque
@@ -649,6 +652,19 @@ internal constructor(
     )
   }
 
+  private fun getBinaryPropSchemaCache(): com.facebook.react.uimanager.BinaryPropSchemaCache {
+    val reactContext = context
+    return (reactContext?.let { UIManagerHelper.getUIManager(it, UIManagerType.FABRIC) }
+            as? FabricUIManager)
+        ?.binaryPropSchemaCache ?: com.facebook.react.uimanager.BinaryPropSchemaCache()
+  }
+
+  private fun getBinaryPropSchema(componentName: String): String? {
+    val reactContext = context ?: return null
+    return (UIManagerHelper.getUIManager(reactContext, UIManagerType.FABRIC) as? FabricUIManager)
+        ?.getBinaryPropSchema(componentName)
+  }
+
   /**
    * [createViewUnsafe] for binary props. Views whose view manager does not apply binary props get
    * them decoded into a map.
@@ -672,7 +688,15 @@ internal constructor(
       createViewUnsafe(
           componentName,
           reactTag,
-          BinaryProps.decode(buffer, start, end, viewManager.name),
+          BinaryProps.decode(
+              buffer,
+              start,
+              end,
+              viewManager.name,
+              viewManager,
+              schemaCache = getBinaryPropSchemaCache(),
+              loadSchema = ::getBinaryPropSchema,
+          ),
           stateWrapper,
           eventEmitterWrapper,
           isLayoutable,
@@ -736,7 +760,15 @@ internal constructor(
     ) {
       updateProps(
           reactTag,
-          BinaryProps.decode(buffer, start, end, viewManager?.name.orEmpty()),
+          BinaryProps.decode(
+              buffer,
+              start,
+              end,
+              viewManager?.name.orEmpty(),
+              viewManager,
+              schemaCache = getBinaryPropSchemaCache(),
+              loadSchema = ::getBinaryPropSchema,
+          ),
       )
       return
     }

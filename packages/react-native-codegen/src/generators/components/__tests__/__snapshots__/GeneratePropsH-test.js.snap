@@ -20,6 +20,11 @@ Map {
 #include <React/View.h>
 #include <vector>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
 namespace facebook::react {
 
 enum class AllPropStringEnumProp { Option1 };
@@ -81,11 +86,7 @@ struct AllPropObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"array\\"] = ::facebook::react::toDynamic(array);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -103,6 +104,24 @@ static inline std::string toString(const AllPropObjectArrayPropStruct &value) {
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> AllPropObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropObjectArrayPropStructField field) {
+  return AllPropObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropObjectArrayPropStruct &value) {
+  sink.set(AllPropObjectArrayPropStructField::array, ::facebook::react::toDynamic(value.array));
+}
+
+inline folly::dynamic AllPropObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -123,19 +142,7 @@ struct AllPropObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"string\\"] = string;
-    result[\\"boolean\\"] = boolean;
-    result[\\"float\\"] = float;
-    result[\\"stringNoDefault\\"] = stringNoDefault;
-    result[\\"booleanNoDefault\\"] = booleanNoDefault;
-    result[\\"floatNoDefault\\"] = floatNoDefault;
-    result[\\"image\\"] = ::facebook::react::toDynamic(image);
-    result[\\"color\\"] = ::facebook::react::toDynamic(color);
-    result[\\"point\\"] = ::facebook::react::toDynamic(point);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -185,6 +192,32 @@ static inline std::string toString(const AllPropObjectPrimitiveRequiredPropStruc
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropObjectPrimitiveRequiredPropStructField : int32_t { string, boolean, float, stringNoDefault, booleanNoDefault, floatNoDefault, image, color, point };
+inline constexpr std::array<BinaryPropName, 9> AllPropObjectPrimitiveRequiredPropStructFields{{{\\"string\\"}, {\\"boolean\\"}, {\\"float\\"}, {\\"stringNoDefault\\"}, {\\"booleanNoDefault\\"}, {\\"floatNoDefault\\"}, {\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropObjectPrimitiveRequiredPropStructField field) {
+  return AllPropObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::string, value.string);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::boolean, value.boolean);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::float, value.float);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::stringNoDefault, value.stringNoDefault);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::booleanNoDefault, value.booleanNoDefault);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::floatNoDefault, value.floatNoDefault);
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(value.image));
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(*value.color));
+  sink.set(AllPropObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(value.point));
+}
+
+inline folly::dynamic AllPropObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -197,11 +230,7 @@ struct AllPropNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -219,6 +248,24 @@ static inline std::string toString(const AllPropNestedPropANestedPropBStruct &va
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> AllPropNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropNestedPropANestedPropBStructField field) {
+  return AllPropNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropNestedPropANestedPropBStruct &value) {
+  sink.set(AllPropNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic AllPropNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -231,11 +278,7 @@ struct AllPropNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -253,6 +296,24 @@ static inline std::string toString(const AllPropNestedPropAStruct &value) {
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> AllPropNestedPropAStructFields{{{\\"nestedPropB\\", {}, AllPropNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(AllPropNestedPropAStructField field) {
+  return AllPropNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropNestedPropAStruct &value) {
+  sink.set(AllPropNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic AllPropNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -265,11 +326,7 @@ struct AllPropNestedArrayAsPropertyArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -287,6 +344,24 @@ static inline std::string toString(const AllPropNestedArrayAsPropertyArrayPropSt
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropNestedArrayAsPropertyArrayPropStructField field) {
+  return AllPropNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(AllPropNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic AllPropNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -309,11 +384,7 @@ struct AllPropNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -331,10 +402,32 @@ static inline std::string toString(const AllPropNestedArrayAsPropertyStruct &val
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropNestedArrayAsPropertyStructField field) {
+  return AllPropNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropNestedArrayAsPropertyStruct &value) {
+  sink.set(AllPropNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic AllPropNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class AllPropPropId : int32_t { stringPropNoDefault = 512, booleanPropNoDefault = 513, floatPropNoDefault = 514, stringProp = 515, booleanProp = 516, floatProp = 517, intProp = 518, stringUserDefaultProp = 519, booleanUserDefaultProp = 520, floatUserDefaultProp = 521, intUserDefaultProp = 522, stringEnumProp = 523, intEnumProp = 524, objectArrayProp = 525, objectPrimitiveRequiredProp = 526, nestedPropA = 527, nestedArrayAsProperty = 528 };
+#endif
+
 class AllPropProps final : public ViewProps {
  public:
   AllPropProps() = default;
@@ -364,6 +457,10 @@ class AllPropProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -393,6 +490,11 @@ Map {
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -455,11 +557,7 @@ struct AllPropWithOptionalGenObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"array\\"] = ::facebook::react::toDynamic(array);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -477,6 +575,24 @@ static inline std::string toString(const AllPropWithOptionalGenObjectArrayPropSt
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalGenObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenObjectArrayPropStructField field) {
+  return AllPropWithOptionalGenObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenObjectArrayPropStruct &value) {
+  sink.set(AllPropWithOptionalGenObjectArrayPropStructField::array, ::facebook::react::toDynamic(value.array));
+}
+
+inline folly::dynamic AllPropWithOptionalGenObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -497,19 +613,7 @@ struct AllPropWithOptionalGenObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"string\\"] = string;
-    result[\\"boolean\\"] = boolean;
-    result[\\"float\\"] = float;
-    result[\\"stringNoDefault\\"] = stringNoDefault;
-    result[\\"booleanNoDefault\\"] = booleanNoDefault;
-    result[\\"floatNoDefault\\"] = floatNoDefault;
-    result[\\"image\\"] = ::facebook::react::toDynamic(image);
-    result[\\"color\\"] = ::facebook::react::toDynamic(color);
-    result[\\"point\\"] = ::facebook::react::toDynamic(point);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -559,6 +663,32 @@ static inline std::string toString(const AllPropWithOptionalGenObjectPrimitiveRe
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField : int32_t { string, boolean, float, stringNoDefault, booleanNoDefault, floatNoDefault, image, color, point };
+inline constexpr std::array<BinaryPropName, 9> AllPropWithOptionalGenObjectPrimitiveRequiredPropStructFields{{{\\"string\\"}, {\\"boolean\\"}, {\\"float\\"}, {\\"stringNoDefault\\"}, {\\"booleanNoDefault\\"}, {\\"floatNoDefault\\"}, {\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField field) {
+  return AllPropWithOptionalGenObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::string, value.string);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::boolean, value.boolean);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::float, value.float);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::stringNoDefault, value.stringNoDefault);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::booleanNoDefault, value.booleanNoDefault);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::floatNoDefault, value.floatNoDefault);
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(value.image));
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(*value.color));
+  sink.set(AllPropWithOptionalGenObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(value.point));
+}
+
+inline folly::dynamic AllPropWithOptionalGenObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -571,11 +701,7 @@ struct AllPropWithOptionalGenNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -593,6 +719,24 @@ static inline std::string toString(const AllPropWithOptionalGenNestedPropANested
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalGenNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenNestedPropANestedPropBStructField field) {
+  return AllPropWithOptionalGenNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenNestedPropANestedPropBStruct &value) {
+  sink.set(AllPropWithOptionalGenNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic AllPropWithOptionalGenNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -605,11 +749,7 @@ struct AllPropWithOptionalGenNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -627,6 +767,24 @@ static inline std::string toString(const AllPropWithOptionalGenNestedPropAStruct
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalGenNestedPropAStructFields{{{\\"nestedPropB\\", {}, AllPropWithOptionalGenNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenNestedPropAStructField field) {
+  return AllPropWithOptionalGenNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenNestedPropAStruct &value) {
+  sink.set(AllPropWithOptionalGenNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic AllPropWithOptionalGenNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -639,11 +797,7 @@ struct AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -661,6 +815,24 @@ static inline std::string toString(const AllPropWithOptionalGenNestedArrayAsProp
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStructField field) {
+  return AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -683,11 +855,7 @@ struct AllPropWithOptionalGenNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalGenNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -705,10 +873,32 @@ static inline std::string toString(const AllPropWithOptionalGenNestedArrayAsProp
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalGenNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalGenNestedArrayAsPropertyStructField field) {
+  return AllPropWithOptionalGenNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalGenNestedArrayAsPropertyStruct &value) {
+  sink.set(AllPropWithOptionalGenNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic AllPropWithOptionalGenNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalGenNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalGenPropId : int32_t { stringPropNoDefault = 512, booleanPropNoDefault = 513, floatPropNoDefault = 514, stringProp = 515, booleanProp = 516, floatProp = 517, intProp = 518, stringUserDefaultProp = 519, booleanUserDefaultProp = 520, floatUserDefaultProp = 521, intUserDefaultProp = 522, stringEnumProp = 523, intEnumProp = 524, objectArrayProp = 525, objectPrimitiveRequiredProp = 526, nestedPropA = 527, nestedArrayAsProperty = 528 };
+#endif
+
 class AllPropWithOptionalGenProps final : public ViewProps {
  public:
   AllPropWithOptionalGenProps() = default;
@@ -738,6 +928,10 @@ class AllPropWithOptionalGenProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -767,6 +961,11 @@ Map {
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -829,13 +1028,7 @@ struct AllPropWithOptionalObjectGenObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    if (array.has_value()) {
-      result[\\"array\\"] = ::facebook::react::toDynamic(array.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -853,6 +1046,26 @@ static inline std::string toString(const AllPropWithOptionalObjectGenObjectArray
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalObjectGenObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenObjectArrayPropStructField field) {
+  return AllPropWithOptionalObjectGenObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenObjectArrayPropStruct &value) {
+  if (value.array.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectArrayPropStructField::array, ::facebook::react::toDynamic(*value.array));
+  }
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -873,31 +1086,7 @@ struct AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"string\\"] = string;
-    result[\\"boolean\\"] = boolean;
-    result[\\"float\\"] = float;
-    if (stringNoDefault.has_value()) {
-      result[\\"stringNoDefault\\"] = stringNoDefault.value();
-    }
-    if (booleanNoDefault.has_value()) {
-      result[\\"booleanNoDefault\\"] = booleanNoDefault.value();
-    }
-    if (floatNoDefault.has_value()) {
-      result[\\"floatNoDefault\\"] = floatNoDefault.value();
-    }
-    if (image.has_value()) {
-      result[\\"image\\"] = ::facebook::react::toDynamic(image.value());
-    }
-    if (color.has_value()) {
-      result[\\"color\\"] = ::facebook::react::toDynamic(color.value());
-    }
-    if (point.has_value()) {
-      result[\\"point\\"] = ::facebook::react::toDynamic(point.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -947,6 +1136,44 @@ static inline std::string toString(const AllPropWithOptionalObjectGenObjectPrimi
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField : int32_t { string, boolean, float, stringNoDefault, booleanNoDefault, floatNoDefault, image, color, point };
+inline constexpr std::array<BinaryPropName, 9> AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructFields{{{\\"string\\"}, {\\"boolean\\"}, {\\"float\\"}, {\\"stringNoDefault\\"}, {\\"booleanNoDefault\\"}, {\\"floatNoDefault\\"}, {\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField field) {
+  return AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::string, value.string);
+  sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::boolean, value.boolean);
+  sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::float, value.float);
+  if (value.stringNoDefault.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::stringNoDefault, *value.stringNoDefault);
+  }
+  if (value.booleanNoDefault.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::booleanNoDefault, *value.booleanNoDefault);
+  }
+  if (value.floatNoDefault.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::floatNoDefault, *value.floatNoDefault);
+  }
+  if (value.image.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(*value.image));
+  }
+  if (value.color.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(**value.color));
+  }
+  if (value.point.has_value()) {
+    sink.set(AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(*value.point));
+  }
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -959,11 +1186,7 @@ struct AllPropWithOptionalObjectGenNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -981,6 +1204,24 @@ static inline std::string toString(const AllPropWithOptionalObjectGenNestedPropA
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalObjectGenNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenNestedPropANestedPropBStructField field) {
+  return AllPropWithOptionalObjectGenNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenNestedPropANestedPropBStruct &value) {
+  sink.set(AllPropWithOptionalObjectGenNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -993,11 +1234,7 @@ struct AllPropWithOptionalObjectGenNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1015,6 +1252,24 @@ static inline std::string toString(const AllPropWithOptionalObjectGenNestedPropA
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalObjectGenNestedPropAStructFields{{{\\"nestedPropB\\", {}, AllPropWithOptionalObjectGenNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenNestedPropAStructField field) {
+  return AllPropWithOptionalObjectGenNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenNestedPropAStruct &value) {
+  sink.set(AllPropWithOptionalObjectGenNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -1027,11 +1282,7 @@ struct AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1049,6 +1300,24 @@ static inline std::string toString(const AllPropWithOptionalObjectGenNestedArray
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStructField field) {
+  return AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -1071,11 +1340,7 @@ struct AllPropWithOptionalObjectGenNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const AllPropWithOptionalObjectGenNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1093,10 +1358,32 @@ static inline std::string toString(const AllPropWithOptionalObjectGenNestedArray
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> AllPropWithOptionalObjectGenNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(AllPropWithOptionalObjectGenNestedArrayAsPropertyStructField field) {
+  return AllPropWithOptionalObjectGenNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const AllPropWithOptionalObjectGenNestedArrayAsPropertyStruct &value) {
+  sink.set(AllPropWithOptionalObjectGenNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic AllPropWithOptionalObjectGenNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const AllPropWithOptionalObjectGenNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class AllPropWithOptionalObjectGenPropId : int32_t { stringPropNoDefault = 512, booleanPropNoDefault = 513, floatPropNoDefault = 514, stringProp = 515, booleanProp = 516, floatProp = 517, intProp = 518, stringUserDefaultProp = 519, booleanUserDefaultProp = 520, floatUserDefaultProp = 521, intUserDefaultProp = 522, stringEnumProp = 523, intEnumProp = 524, objectArrayProp = 525, objectPrimitiveRequiredProp = 526, nestedPropA = 527, nestedArrayAsProperty = 528 };
+#endif
+
 class AllPropWithOptionalObjectGenProps final : public ViewProps {
  public:
   AllPropWithOptionalObjectGenProps() = default;
@@ -1126,6 +1413,10 @@ class AllPropWithOptionalObjectGenProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1156,6 +1447,11 @@ Map {
 #include <cinttypes>
 #include <vector>
 #include <yoga/Yoga.h>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -1225,11 +1521,7 @@ struct ArrayPropsNativeComponentObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1247,6 +1539,24 @@ static inline std::string toString(const ArrayPropsNativeComponentObjectStruct &
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsNativeComponentObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsNativeComponentObjectStructField field) {
+  return ArrayPropsNativeComponentObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentObjectStruct &value) {
+  sink.set(ArrayPropsNativeComponentObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsNativeComponentObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentObjectStruct &value) {
   return value.toDynamic();
 }
@@ -1269,11 +1579,7 @@ struct ArrayPropsNativeComponentArrayObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentArrayObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1291,6 +1597,24 @@ static inline std::string toString(const ArrayPropsNativeComponentArrayObjectStr
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentArrayObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsNativeComponentArrayObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsNativeComponentArrayObjectStructField field) {
+  return ArrayPropsNativeComponentArrayObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentArrayObjectStruct &value) {
+  sink.set(ArrayPropsNativeComponentArrayObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsNativeComponentArrayObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentArrayObjectStruct &value) {
   return value.toDynamic();
 }
@@ -1313,11 +1637,7 @@ struct ArrayPropsNativeComponentArrayStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentArrayStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"object\\"] = ::facebook::react::toDynamic(object);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1335,6 +1655,24 @@ static inline std::string toString(const ArrayPropsNativeComponentArrayStruct &v
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentArrayStructField : int32_t { object };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsNativeComponentArrayStructFields{{{\\"object\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsNativeComponentArrayStructField field) {
+  return ArrayPropsNativeComponentArrayStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentArrayStruct &value) {
+  sink.set(ArrayPropsNativeComponentArrayStructField::object, ::facebook::react::toDynamic(value.object));
+}
+
+inline folly::dynamic ArrayPropsNativeComponentArrayStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentArrayStruct &value) {
   return value.toDynamic();
 }
@@ -1357,11 +1695,7 @@ struct ArrayPropsNativeComponentArrayOfArrayOfObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentArrayOfArrayOfObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1379,6 +1713,24 @@ static inline std::string toString(const ArrayPropsNativeComponentArrayOfArrayOf
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentArrayOfArrayOfObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsNativeComponentArrayOfArrayOfObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsNativeComponentArrayOfArrayOfObjectStructField field) {
+  return ArrayPropsNativeComponentArrayOfArrayOfObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentArrayOfArrayOfObjectStruct &value) {
+  sink.set(ArrayPropsNativeComponentArrayOfArrayOfObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsNativeComponentArrayOfArrayOfObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentArrayOfArrayOfObjectStruct &value) {
   return value.toDynamic();
 }
@@ -1452,6 +1804,11 @@ Map {
 #include <React/View.h>
 #include <vector>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
 namespace facebook::react {
 
 struct ArrayPropsNativeComponentNativePrimitivesStruct {
@@ -1463,13 +1820,7 @@ struct ArrayPropsNativeComponentNativePrimitivesStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentNativePrimitivesStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"colors\\"] = ::facebook::react::toDynamic(colors);
-    result[\\"srcs\\"] = ::facebook::react::toDynamic(srcs);
-    result[\\"points\\"] = ::facebook::react::toDynamic(points);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1495,6 +1846,26 @@ static inline std::string toString(const ArrayPropsNativeComponentNativePrimitiv
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentNativePrimitivesStructField : int32_t { colors, srcs, points };
+inline constexpr std::array<BinaryPropName, 3> ArrayPropsNativeComponentNativePrimitivesStructFields{{{\\"colors\\"}, {\\"srcs\\"}, {\\"points\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsNativeComponentNativePrimitivesStructField field) {
+  return ArrayPropsNativeComponentNativePrimitivesStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentNativePrimitivesStruct &value) {
+  sink.set(ArrayPropsNativeComponentNativePrimitivesStructField::colors, ::facebook::react::toDynamic(value.colors));
+  sink.set(ArrayPropsNativeComponentNativePrimitivesStructField::srcs, ::facebook::react::toDynamic(value.srcs));
+  sink.set(ArrayPropsNativeComponentNativePrimitivesStructField::points, ::facebook::react::toDynamic(value.points));
+}
+
+inline folly::dynamic ArrayPropsNativeComponentNativePrimitivesStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentNativePrimitivesStruct &value) {
   return value.toDynamic();
 }
@@ -1509,6 +1880,10 @@ static inline void fromRawValue(const PropsParserContext& context, const RawValu
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentPropId : int32_t { nativePrimitives = 512 };
+#endif
+
 class ArrayPropsNativeComponentProps final : public ViewProps {
  public:
   ArrayPropsNativeComponentProps() = default;
@@ -1522,6 +1897,10 @@ class ArrayPropsNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1552,6 +1931,11 @@ Map {
 #include <React/View.h>
 #include <vector>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
 namespace facebook::react {
 
 struct ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct {
@@ -1563,13 +1947,7 @@ struct ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"colors\\"] = ::facebook::react::toDynamic(colors);
-    result[\\"srcs\\"] = ::facebook::react::toDynamic(srcs);
-    result[\\"points\\"] = ::facebook::react::toDynamic(points);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1595,6 +1973,26 @@ static inline std::string toString(const ArrayPropsOptionalGenNativeComponentNat
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsOptionalGenNativeComponentNativePrimitivesStructField : int32_t { colors, srcs, points };
+inline constexpr std::array<BinaryPropName, 3> ArrayPropsOptionalGenNativeComponentNativePrimitivesStructFields{{{\\"colors\\"}, {\\"srcs\\"}, {\\"points\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsOptionalGenNativeComponentNativePrimitivesStructField field) {
+  return ArrayPropsOptionalGenNativeComponentNativePrimitivesStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct &value) {
+  sink.set(ArrayPropsOptionalGenNativeComponentNativePrimitivesStructField::colors, ::facebook::react::toDynamic(value.colors));
+  sink.set(ArrayPropsOptionalGenNativeComponentNativePrimitivesStructField::srcs, ::facebook::react::toDynamic(value.srcs));
+  sink.set(ArrayPropsOptionalGenNativeComponentNativePrimitivesStructField::points, ::facebook::react::toDynamic(value.points));
+}
+
+inline folly::dynamic ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsOptionalGenNativeComponentNativePrimitivesStruct &value) {
   return value.toDynamic();
 }
@@ -1609,6 +2007,10 @@ static inline void fromRawValue(const PropsParserContext& context, const RawValu
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsOptionalGenNativeComponentPropId : int32_t { nativePrimitives = 512 };
+#endif
+
 class ArrayPropsOptionalGenNativeComponentProps final : public ViewProps {
  public:
   ArrayPropsOptionalGenNativeComponentProps() = default;
@@ -1622,6 +2024,10 @@ class ArrayPropsOptionalGenNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1652,6 +2058,11 @@ Map {
 #include <React/View.h>
 #include <vector>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
 namespace facebook::react {
 
 struct ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct {
@@ -1663,19 +2074,7 @@ struct ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    if (colors.has_value()) {
-      result[\\"colors\\"] = ::facebook::react::toDynamic(colors.value());
-    }
-    if (srcs.has_value()) {
-      result[\\"srcs\\"] = ::facebook::react::toDynamic(srcs.value());
-    }
-    if (points.has_value()) {
-      result[\\"points\\"] = ::facebook::react::toDynamic(points.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1701,6 +2100,32 @@ static inline std::string toString(const ArrayPropsOptionalObjectGenNativeCompon
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructField : int32_t { colors, srcs, points };
+inline constexpr std::array<BinaryPropName, 3> ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructFields{{{\\"colors\\"}, {\\"srcs\\"}, {\\"points\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructField field) {
+  return ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct &value) {
+  if (value.colors.has_value()) {
+    sink.set(ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructField::colors, ::facebook::react::toDynamic(*value.colors));
+  }
+  if (value.srcs.has_value()) {
+    sink.set(ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructField::srcs, ::facebook::react::toDynamic(*value.srcs));
+  }
+  if (value.points.has_value()) {
+    sink.set(ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStructField::points, ::facebook::react::toDynamic(*value.points));
+  }
+}
+
+inline folly::dynamic ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct &value) {
   return value.toDynamic();
 }
@@ -1715,6 +2140,10 @@ static inline void fromRawValue(const PropsParserContext& context, const RawValu
   }
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsOptionalObjectGenNativeComponentPropId : int32_t { nativePrimitives = 512 };
+#endif
+
 class ArrayPropsOptionalObjectGenNativeComponentProps final : public ViewProps {
  public:
   ArrayPropsOptionalObjectGenNativeComponentProps() = default;
@@ -1728,6 +2157,10 @@ class ArrayPropsOptionalObjectGenNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1758,6 +2191,11 @@ Map {
 #include <cinttypes>
 #include <vector>
 #include <yoga/Yoga.h>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -1827,11 +2265,7 @@ struct ArrayPropsWithOptionalGenNativeComponentObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalGenNativeComponentObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1849,6 +2283,24 @@ static inline std::string toString(const ArrayPropsWithOptionalGenNativeComponen
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalGenNativeComponentObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalGenNativeComponentObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalGenNativeComponentObjectStructField field) {
+  return ArrayPropsWithOptionalGenNativeComponentObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalGenNativeComponentObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalGenNativeComponentObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalGenNativeComponentObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalGenNativeComponentObjectStruct &value) {
   return value.toDynamic();
 }
@@ -1871,11 +2323,7 @@ struct ArrayPropsWithOptionalGenNativeComponentArrayObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalGenNativeComponentArrayObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1893,6 +2341,24 @@ static inline std::string toString(const ArrayPropsWithOptionalGenNativeComponen
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalGenNativeComponentArrayObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalGenNativeComponentArrayObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalGenNativeComponentArrayObjectStructField field) {
+  return ArrayPropsWithOptionalGenNativeComponentArrayObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalGenNativeComponentArrayObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalGenNativeComponentArrayObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalGenNativeComponentArrayObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalGenNativeComponentArrayObjectStruct &value) {
   return value.toDynamic();
 }
@@ -1915,11 +2381,7 @@ struct ArrayPropsWithOptionalGenNativeComponentArrayStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalGenNativeComponentArrayStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"object\\"] = ::facebook::react::toDynamic(object);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1937,6 +2399,24 @@ static inline std::string toString(const ArrayPropsWithOptionalGenNativeComponen
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalGenNativeComponentArrayStructField : int32_t { object };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalGenNativeComponentArrayStructFields{{{\\"object\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalGenNativeComponentArrayStructField field) {
+  return ArrayPropsWithOptionalGenNativeComponentArrayStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalGenNativeComponentArrayStruct &value) {
+  sink.set(ArrayPropsWithOptionalGenNativeComponentArrayStructField::object, ::facebook::react::toDynamic(value.object));
+}
+
+inline folly::dynamic ArrayPropsWithOptionalGenNativeComponentArrayStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalGenNativeComponentArrayStruct &value) {
   return value.toDynamic();
 }
@@ -1959,11 +2439,7 @@ struct ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1981,6 +2457,24 @@ static inline std::string toString(const ArrayPropsWithOptionalGenNativeComponen
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStructField field) {
+  return ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalGenNativeComponentArrayOfArrayOfObjectStruct &value) {
   return value.toDynamic();
 }
@@ -2055,6 +2549,11 @@ Map {
 #include <vector>
 #include <yoga/Yoga.h>
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
 namespace facebook::react {
 
 using ArrayPropsWithOptionalObjectGenNativeComponentSizesMask = uint32_t;
@@ -2123,11 +2622,7 @@ struct ArrayPropsWithOptionalObjectGenNativeComponentObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalObjectGenNativeComponentObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -2145,6 +2640,24 @@ static inline std::string toString(const ArrayPropsWithOptionalObjectGenNativeCo
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalObjectGenNativeComponentObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalObjectGenNativeComponentObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalObjectGenNativeComponentObjectStructField field) {
+  return ArrayPropsWithOptionalObjectGenNativeComponentObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalObjectGenNativeComponentObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalObjectGenNativeComponentObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalObjectGenNativeComponentObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalObjectGenNativeComponentObjectStruct &value) {
   return value.toDynamic();
 }
@@ -2167,11 +2680,7 @@ struct ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -2189,6 +2698,24 @@ static inline std::string toString(const ArrayPropsWithOptionalObjectGenNativeCo
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStructField field) {
+  return ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalObjectGenNativeComponentArrayObjectStruct &value) {
   return value.toDynamic();
 }
@@ -2211,13 +2738,7 @@ struct ArrayPropsWithOptionalObjectGenNativeComponentArrayStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalObjectGenNativeComponentArrayStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    if (object.has_value()) {
-      result[\\"object\\"] = ::facebook::react::toDynamic(object.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -2235,6 +2756,26 @@ static inline std::string toString(const ArrayPropsWithOptionalObjectGenNativeCo
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalObjectGenNativeComponentArrayStructField : int32_t { object };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalObjectGenNativeComponentArrayStructFields{{{\\"object\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalObjectGenNativeComponentArrayStructField field) {
+  return ArrayPropsWithOptionalObjectGenNativeComponentArrayStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalObjectGenNativeComponentArrayStruct &value) {
+  if (value.object.has_value()) {
+    sink.set(ArrayPropsWithOptionalObjectGenNativeComponentArrayStructField::object, ::facebook::react::toDynamic(*value.object));
+  }
+}
+
+inline folly::dynamic ArrayPropsWithOptionalObjectGenNativeComponentArrayStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalObjectGenNativeComponentArrayStruct &value) {
   return value.toDynamic();
 }
@@ -2257,11 +2798,7 @@ struct ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStruct 
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -2279,6 +2816,24 @@ static inline std::string toString(const ArrayPropsWithOptionalObjectGenNativeCo
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStructField field) {
+  return ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStruct &value) {
+  sink.set(ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsWithOptionalObjectGenNativeComponentArrayOfArrayOfObjectStruct &value) {
   return value.toDynamic();
 }
@@ -2332,6 +2887,502 @@ class ArrayPropsWithOptionalObjectGenNativeComponentProps final : public ViewPro
 }
 `;
 
+exports[`GeneratePropsH can generate fixture BINARY_PROP_TYPES 1`] = `
+Map {
+  "Props.h" => "
+/**
+ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
+ *
+ * Do not edit this file as changes may cause incorrect behavior and will be lost
+ * once the code is regenerated.
+ *
+ * @generated by codegen project: GeneratePropsH.js
+ */
+#pragma once
+
+#include <React/Graphics.h>
+#include <React/ImageManager.h>
+#include <React/RendererCore.h>
+#include <React/View.h>
+#include <vector>
+#include <yoga/Yoga.h>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
+
+namespace facebook::react {
+
+enum class BinaryPropsFixtureMode { First, Second };
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureMode &result) {
+  auto string = (std::string)value;
+  if (string == \\"first\\") { result = BinaryPropsFixtureMode::First; return; }
+  if (string == \\"second\\") { result = BinaryPropsFixtureMode::Second; return; }
+  result = BinaryPropsFixtureMode::First;
+}
+
+static inline std::string toString(const BinaryPropsFixtureMode &value) {
+  switch (value) {
+    case BinaryPropsFixtureMode::First: return \\"first\\";
+    case BinaryPropsFixtureMode::Second: return \\"second\\";
+    default:
+      abort();
+  }
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureMode &value) {
+  return toString(value);
+}
+#endif
+enum class BinaryPropsFixtureLevel { Level0 = 0, Level2 = 2 };
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureLevel &result) {
+  assert(value.hasType<int>());
+  auto integerValue = (int)value;
+  switch (integerValue) {
+    case 0:
+      result = BinaryPropsFixtureLevel::Level0;
+      return;
+    case 2:
+      result = BinaryPropsFixtureLevel::Level2;
+      return;
+    default:
+      result = BinaryPropsFixtureLevel::Level0;
+  }
+}
+
+static inline std::string toString(const BinaryPropsFixtureLevel &value) {
+  switch (value) {
+    case BinaryPropsFixtureLevel::Level0: return \\"0\\";
+    case BinaryPropsFixtureLevel::Level2: return \\"2\\";
+    default:
+      abort();
+  }
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureLevel &value) {
+  switch (value) {
+    case BinaryPropsFixtureLevel::Level0: return 0;
+    case BinaryPropsFixtureLevel::Level2: return 2;
+    default:
+      abort();
+  }
+}
+#endif
+enum class BinaryPropsFixtureSize { Small, Large };
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureSize &result) {
+  auto string = (std::string)value;
+  if (string == \\"small\\") { result = BinaryPropsFixtureSize::Small; return; }
+  if (string == \\"large\\") { result = BinaryPropsFixtureSize::Large; return; }
+  result = BinaryPropsFixtureSize::Small;
+}
+
+static inline std::string toString(const BinaryPropsFixtureSize &value) {
+  switch (value) {
+    case BinaryPropsFixtureSize::Small: return \\"small\\";
+    case BinaryPropsFixtureSize::Large: return \\"large\\";
+    default:
+      abort();
+  }
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureSize &value) {
+  return toString(value);
+}
+#endif
+struct BinaryPropsFixtureDetailsOriginStruct {
+  Float x{0.0};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const BinaryPropsFixtureDetailsOriginStruct&) const = default;
+
+  folly::dynamic toDynamic() const;
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureDetailsOriginStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_x = map.find(\\"x\\");
+  if (tmp_x != map.end()) {
+    fromRawValue(context, tmp_x->second, result.x);
+  }
+}
+
+static inline std::string toString(const BinaryPropsFixtureDetailsOriginStruct &value) {
+  return \\"[Object BinaryPropsFixtureDetailsOriginStruct]\\";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsFixtureDetailsOriginStructField : int32_t { x };
+inline constexpr std::array<BinaryPropName, 1> BinaryPropsFixtureDetailsOriginStructFields{{{\\"x\\"}}};
+constexpr const BinaryPropName &binaryField(BinaryPropsFixtureDetailsOriginStructField field) {
+  return BinaryPropsFixtureDetailsOriginStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const BinaryPropsFixtureDetailsOriginStruct &value) {
+  sink.set(BinaryPropsFixtureDetailsOriginStructField::x, value.x);
+}
+
+inline folly::dynamic BinaryPropsFixtureDetailsOriginStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureDetailsOriginStruct &value) {
+  return value.toDynamic();
+}
+#endif
+
+struct BinaryPropsFixtureDetailsStruct {
+  std::string label{std::string{\\"\\"}};
+  double amount{0.0};
+  BinaryPropsFixtureSize size{BinaryPropsFixtureSize::Small};
+  BinaryPropsFixtureDetailsOriginStruct origin{};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const BinaryPropsFixtureDetailsStruct&) const = default;
+
+  folly::dynamic toDynamic() const;
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureDetailsStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_label = map.find(\\"label\\");
+  if (tmp_label != map.end()) {
+    fromRawValue(context, tmp_label->second, result.label);
+  }
+  auto tmp_amount = map.find(\\"amount\\");
+  if (tmp_amount != map.end()) {
+    fromRawValue(context, tmp_amount->second, result.amount);
+  }
+  auto tmp_size = map.find(\\"size\\");
+  if (tmp_size != map.end()) {
+    fromRawValue(context, tmp_size->second, result.size);
+  }
+  auto tmp_origin = map.find(\\"origin\\");
+  if (tmp_origin != map.end()) {
+    fromRawValue(context, tmp_origin->second, result.origin);
+  }
+}
+
+static inline std::string toString(const BinaryPropsFixtureDetailsStruct &value) {
+  return \\"[Object BinaryPropsFixtureDetailsStruct]\\";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsFixtureDetailsStructField : int32_t { label, amount, size, origin };
+inline constexpr std::array<std::string_view, 2> BinaryPropsFixtureDetailsStructSizeValues{{\\"small\\", \\"large\\"}};
+inline constexpr std::array<BinaryPropName, 4> BinaryPropsFixtureDetailsStructFields{{{\\"label\\"}, {\\"amount\\"}, {\\"size\\", BinaryPropsFixtureDetailsStructSizeValues}, {\\"origin\\", {}, BinaryPropsFixtureDetailsOriginStructFields}}};
+constexpr const BinaryPropName &binaryField(BinaryPropsFixtureDetailsStructField field) {
+  return BinaryPropsFixtureDetailsStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const BinaryPropsFixtureDetailsStruct &value) {
+  sink.set(BinaryPropsFixtureDetailsStructField::label, value.label);
+  sink.set(BinaryPropsFixtureDetailsStructField::amount, value.amount);
+  sink.setEnum(BinaryPropsFixtureDetailsStructField::size, value.size);
+  sink.set(BinaryPropsFixtureDetailsStructField::origin, value.origin);
+}
+
+inline folly::dynamic BinaryPropsFixtureDetailsStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureDetailsStruct &value) {
+  return value.toDynamic();
+}
+#endif
+
+struct BinaryPropsFixtureItemsStruct {
+  std::string label{std::string{\\"\\"}};
+  double amount{0.0};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const BinaryPropsFixtureItemsStruct&) const = default;
+
+  folly::dynamic toDynamic() const;
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsFixtureItemsStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_label = map.find(\\"label\\");
+  if (tmp_label != map.end()) {
+    fromRawValue(context, tmp_label->second, result.label);
+  }
+  auto tmp_amount = map.find(\\"amount\\");
+  if (tmp_amount != map.end()) {
+    fromRawValue(context, tmp_amount->second, result.amount);
+  }
+}
+
+static inline std::string toString(const BinaryPropsFixtureItemsStruct &value) {
+  return \\"[Object BinaryPropsFixtureItemsStruct]\\";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsFixtureItemsStructField : int32_t { label, amount };
+inline constexpr std::array<BinaryPropName, 2> BinaryPropsFixtureItemsStructFields{{{\\"label\\"}, {\\"amount\\"}}};
+constexpr const BinaryPropName &binaryField(BinaryPropsFixtureItemsStructField field) {
+  return BinaryPropsFixtureItemsStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const BinaryPropsFixtureItemsStruct &value) {
+  sink.set(BinaryPropsFixtureItemsStructField::label, value.label);
+  sink.set(BinaryPropsFixtureItemsStructField::amount, value.amount);
+}
+
+inline folly::dynamic BinaryPropsFixtureItemsStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
+static inline folly::dynamic toDynamic(const BinaryPropsFixtureItemsStruct &value) {
+  return value.toDynamic();
+}
+#endif
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, std::vector<BinaryPropsFixtureItemsStruct> &result) {
+  auto items = (std::vector<RawValue>)value;
+  for (const auto &item : items) {
+    BinaryPropsFixtureItemsStruct newItem;
+    fromRawValue(context, item, newItem);
+    result.emplace_back(newItem);
+  }
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsFixturePropId : int32_t { opacity = 512, title = 513, enabled = 514, count = 515, precision = 516, mode = 517, level = 518, tint = 519, source = 520, point = 521, insets = 522, dimension = 523, numbers = 524, details = 525, items = 526 };
+#endif
+
+class BinaryPropsFixtureProps final : public ViewProps {
+ public:
+  BinaryPropsFixtureProps() = default;
+  BinaryPropsFixtureProps(const PropsParserContext& context, const BinaryPropsFixtureProps &sourceProps, const RawProps &rawProps);
+
+#pragma mark - Props
+
+  Float opacity{1.0};
+  std::string title{std::string{\\"\\"}};
+  bool enabled{false};
+  int count{0};
+  double precision{0.0};
+  BinaryPropsFixtureMode mode{BinaryPropsFixtureMode::First};
+  BinaryPropsFixtureLevel level{BinaryPropsFixtureLevel::Level0};
+  SharedColor tint{};
+  ImageSource source{};
+  Point point{};
+  EdgeInsets insets{};
+  YGValue dimension{};
+  std::vector<int> numbers{};
+  BinaryPropsFixtureDetailsStruct details{};
+  std::vector<BinaryPropsFixtureItemsStruct> items{};
+
+  #ifdef RN_SERIALIZABLE_STATE
+  ComponentName getDiffPropsImplementationTarget() const override;
+
+  folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
+  #endif
+
+  
+};
+
+struct BinaryPropsOptionalFixtureShapeStruct {
+  Float width{0.0};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const BinaryPropsOptionalFixtureShapeStruct&) const = default;
+
+  folly::dynamic toDynamic() const;
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsOptionalFixtureShapeStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_width = map.find(\\"width\\");
+  if (tmp_width != map.end()) {
+    fromRawValue(context, tmp_width->second, result.width);
+  }
+}
+
+static inline std::string toString(const BinaryPropsOptionalFixtureShapeStruct &value) {
+  return \\"[Object BinaryPropsOptionalFixtureShapeStruct]\\";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsOptionalFixtureShapeStructField : int32_t { width };
+inline constexpr std::array<BinaryPropName, 1> BinaryPropsOptionalFixtureShapeStructFields{{{\\"width\\"}}};
+constexpr const BinaryPropName &binaryField(BinaryPropsOptionalFixtureShapeStructField field) {
+  return BinaryPropsOptionalFixtureShapeStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const BinaryPropsOptionalFixtureShapeStruct &value) {
+  sink.set(BinaryPropsOptionalFixtureShapeStructField::width, value.width);
+}
+
+inline folly::dynamic BinaryPropsOptionalFixtureShapeStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
+static inline folly::dynamic toDynamic(const BinaryPropsOptionalFixtureShapeStruct &value) {
+  return value.toDynamic();
+}
+#endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsOptionalFixturePropId : int32_t { label = 512, ratio = 513, shape = 514 };
+#endif
+
+class BinaryPropsOptionalFixtureProps final : public ViewProps {
+ public:
+  BinaryPropsOptionalFixtureProps() = default;
+  BinaryPropsOptionalFixtureProps(const PropsParserContext& context, const BinaryPropsOptionalFixtureProps &sourceProps, const RawProps &rawProps);
+
+#pragma mark - Props
+
+  std::optional<std::string> label{};
+  std::optional<Float> ratio{};
+  std::optional<BinaryPropsOptionalFixtureShapeStruct> shape{};
+
+  #ifdef RN_SERIALIZABLE_STATE
+  ComponentName getDiffPropsImplementationTarget() const override;
+
+  folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
+  #endif
+
+  
+};
+
+struct BinaryPropsOptionalObjectFixtureConfigStruct {
+  std::optional<std::string> name{};
+  std::optional<Float> scale{};
+  int count{1};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const BinaryPropsOptionalObjectFixtureConfigStruct&) const = default;
+
+  folly::dynamic toDynamic() const;
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, BinaryPropsOptionalObjectFixtureConfigStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_name = map.find(\\"name\\");
+  if (tmp_name != map.end()) {
+    fromRawValue(context, tmp_name->second, result.name);
+  }
+  auto tmp_scale = map.find(\\"scale\\");
+  if (tmp_scale != map.end()) {
+    fromRawValue(context, tmp_scale->second, result.scale);
+  }
+  auto tmp_count = map.find(\\"count\\");
+  if (tmp_count != map.end()) {
+    fromRawValue(context, tmp_count->second, result.count);
+  }
+}
+
+static inline std::string toString(const BinaryPropsOptionalObjectFixtureConfigStruct &value) {
+  return \\"[Object BinaryPropsOptionalObjectFixtureConfigStruct]\\";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsOptionalObjectFixtureConfigStructField : int32_t { name, scale, count };
+inline constexpr std::array<BinaryPropName, 3> BinaryPropsOptionalObjectFixtureConfigStructFields{{{\\"name\\"}, {\\"scale\\"}, {\\"count\\"}}};
+constexpr const BinaryPropName &binaryField(BinaryPropsOptionalObjectFixtureConfigStructField field) {
+  return BinaryPropsOptionalObjectFixtureConfigStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const BinaryPropsOptionalObjectFixtureConfigStruct &value) {
+  if (value.name.has_value()) {
+    sink.set(BinaryPropsOptionalObjectFixtureConfigStructField::name, *value.name);
+  }
+  if (value.scale.has_value()) {
+    sink.set(BinaryPropsOptionalObjectFixtureConfigStructField::scale, *value.scale);
+  }
+  sink.set(BinaryPropsOptionalObjectFixtureConfigStructField::count, value.count);
+}
+
+inline folly::dynamic BinaryPropsOptionalObjectFixtureConfigStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
+static inline folly::dynamic toDynamic(const BinaryPropsOptionalObjectFixtureConfigStruct &value) {
+  return value.toDynamic();
+}
+#endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class BinaryPropsOptionalObjectFixturePropId : int32_t { config = 512 };
+#endif
+
+class BinaryPropsOptionalObjectFixtureProps final : public ViewProps {
+ public:
+  BinaryPropsOptionalObjectFixtureProps() = default;
+  BinaryPropsOptionalObjectFixtureProps(const PropsParserContext& context, const BinaryPropsOptionalObjectFixtureProps &sourceProps, const RawProps &rawProps);
+
+#pragma mark - Props
+
+  std::optional<BinaryPropsOptionalObjectFixtureConfigStruct> config{};
+
+  #ifdef RN_SERIALIZABLE_STATE
+  ComponentName getDiffPropsImplementationTarget() const override;
+
+  folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
+  #endif
+
+  
+};
+
+} // namespace facebook::react
+",
+}
+`;
+
 exports[`GeneratePropsH can generate fixture BOOLEAN_PROP 1`] = `
 Map {
   "Props.h" => "
@@ -2350,6 +3401,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class BooleanPropNativeComponentPropId : int32_t { disabled = 512 };
+#endif
+
 class BooleanPropNativeComponentProps final : public ViewProps {
  public:
   BooleanPropNativeComponentProps() = default;
@@ -2363,6 +3418,10 @@ class BooleanPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2392,6 +3451,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ColorPropNativeComponentPropId : int32_t { tintColor = 512 };
+#endif
+
 class ColorPropNativeComponentProps final : public ViewProps {
  public:
   ColorPropNativeComponentProps() = default;
@@ -2405,6 +3468,10 @@ class ColorPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2446,6 +3513,10 @@ class CommandNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2474,6 +3545,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class CommandNativeComponentPropId : int32_t { accessibilityHint = 512 };
+#endif
+
 class CommandNativeComponentProps final : public ViewProps {
  public:
   CommandNativeComponentProps() = default;
@@ -2487,6 +3562,10 @@ class CommandNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2516,6 +3595,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class DimensionPropNativeComponentPropId : int32_t { marginBack = 512 };
+#endif
+
 class DimensionPropNativeComponentProps final : public ViewProps {
  public:
   DimensionPropNativeComponentProps() = default;
@@ -2529,6 +3612,10 @@ class DimensionPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2557,6 +3644,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class DoublePropNativeComponentPropId : int32_t { blurRadius = 512, blurRadius2 = 513, blurRadius3 = 514, blurRadius4 = 515, blurRadius5 = 516, blurRadius6 = 517 };
+#endif
+
 class DoublePropNativeComponentProps final : public ViewProps {
  public:
   DoublePropNativeComponentProps() = default;
@@ -2575,6 +3666,10 @@ class DoublePropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2603,6 +3698,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class EventsNestedObjectNativeComponentPropId : int32_t { disabled = 512 };
+#endif
+
 class EventsNestedObjectNativeComponentProps final : public ViewProps {
  public:
   EventsNestedObjectNativeComponentProps() = default;
@@ -2616,6 +3715,10 @@ class EventsNestedObjectNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2644,6 +3747,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class EventsNativeComponentPropId : int32_t { disabled = 512 };
+#endif
+
 class EventsNativeComponentProps final : public ViewProps {
  public:
   EventsNativeComponentProps() = default;
@@ -2657,6 +3764,10 @@ class EventsNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2698,6 +3809,10 @@ class InterfaceOnlyComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2739,6 +3854,10 @@ class ExcludedAndroidComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2780,6 +3899,10 @@ class ExcludedAndroidIosComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2821,10 +3944,18 @@ class ExcludedIosComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
 };
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiFileIncludedNativeComponentPropId : int32_t { disabled = 512 };
+#endif
 
 class MultiFileIncludedNativeComponentProps final : public ViewProps {
  public:
@@ -2839,6 +3970,10 @@ class MultiFileIncludedNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2867,6 +4002,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class FloatPropNativeComponentPropId : int32_t { blurRadius = 512, blurRadius2 = 513, blurRadius3 = 514, blurRadius4 = 515, blurRadius5 = 516, blurRadius6 = 517 };
+#endif
+
 class FloatPropNativeComponentProps final : public ViewProps {
  public:
   FloatPropNativeComponentProps() = default;
@@ -2885,6 +4024,10 @@ class FloatPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2914,6 +4057,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ImagePropNativeComponentPropId : int32_t { thumbImage = 512 };
+#endif
+
 class ImagePropNativeComponentProps final : public ViewProps {
  public:
   ImagePropNativeComponentProps() = default;
@@ -2927,6 +4074,10 @@ class ImagePropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -2956,6 +4107,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class InsetsPropNativeComponentPropId : int32_t { contentInset = 512 };
+#endif
+
 class InsetsPropNativeComponentProps final : public ViewProps {
  public:
   InsetsPropNativeComponentProps() = default;
@@ -2969,6 +4124,10 @@ class InsetsPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3039,6 +4198,10 @@ static inline folly::dynamic toDynamic(const Int32EnumPropsNativeComponentMaxInt
 }
 #endif
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class Int32EnumPropsNativeComponentPropId : int32_t { maxInterval = 512 };
+#endif
+
 class Int32EnumPropsNativeComponentProps final : public ViewProps {
  public:
   Int32EnumPropsNativeComponentProps() = default;
@@ -3052,6 +4215,10 @@ class Int32EnumPropsNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3080,6 +4247,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class IntegerPropNativeComponentPropId : int32_t { progress1 = 512, progress2 = 513, progress3 = 514 };
+#endif
+
 class IntegerPropNativeComponentProps final : public ViewProps {
  public:
   IntegerPropNativeComponentProps() = default;
@@ -3095,6 +4266,10 @@ class IntegerPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3123,6 +4298,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class InterfaceOnlyComponentPropId : int32_t { accessibilityHint = 512 };
+#endif
+
 class InterfaceOnlyComponentProps final : public ViewProps {
  public:
   InterfaceOnlyComponentProps() = default;
@@ -3136,6 +4315,10 @@ class InterfaceOnlyComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3207,6 +4390,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class ImageColorPropNativeComponentPropId : int32_t { thumbImage = 512, color = 513, thumbTintColor = 514, point = 515 };
+#endif
+
 class ImageColorPropNativeComponentProps final : public ViewProps {
  public:
   ImageColorPropNativeComponentProps() = default;
@@ -3223,6 +4410,10 @@ class ImageColorPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3264,6 +4455,10 @@ class NoPropsNoEventsComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3293,6 +4488,11 @@ Map {
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -3355,11 +4555,7 @@ struct ObjectPropsObjectPropObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"array\\"] = ::facebook::react::toDynamic(array);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3377,6 +4573,24 @@ static inline std::string toString(const ObjectPropsObjectPropObjectArrayPropStr
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsObjectPropObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropObjectArrayPropStructField field) {
+  return ObjectPropsObjectPropObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropObjectArrayPropStruct &value) {
+  sink.set(ObjectPropsObjectPropObjectArrayPropStructField::array, ::facebook::react::toDynamic(value.array));
+}
+
+inline folly::dynamic ObjectPropsObjectPropObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -3391,13 +4605,7 @@ struct ObjectPropsObjectPropObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"image\\"] = ::facebook::react::toDynamic(image);
-    result[\\"color\\"] = ::facebook::react::toDynamic(color);
-    result[\\"point\\"] = ::facebook::react::toDynamic(point);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3423,6 +4631,26 @@ static inline std::string toString(const ObjectPropsObjectPropObjectPrimitiveReq
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropObjectPrimitiveRequiredPropStructField : int32_t { image, color, point };
+inline constexpr std::array<BinaryPropName, 3> ObjectPropsObjectPropObjectPrimitiveRequiredPropStructFields{{{\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropObjectPrimitiveRequiredPropStructField field) {
+  return ObjectPropsObjectPropObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(ObjectPropsObjectPropObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(value.image));
+  sink.set(ObjectPropsObjectPropObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(*value.color));
+  sink.set(ObjectPropsObjectPropObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(value.point));
+}
+
+inline folly::dynamic ObjectPropsObjectPropObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -3435,11 +4663,7 @@ struct ObjectPropsObjectPropNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3457,6 +4681,24 @@ static inline std::string toString(const ObjectPropsObjectPropNestedPropANestedP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsObjectPropNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropNestedPropANestedPropBStructField field) {
+  return ObjectPropsObjectPropNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropNestedPropANestedPropBStruct &value) {
+  sink.set(ObjectPropsObjectPropNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic ObjectPropsObjectPropNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -3469,11 +4711,7 @@ struct ObjectPropsObjectPropNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3491,6 +4729,24 @@ static inline std::string toString(const ObjectPropsObjectPropNestedPropAStruct 
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsObjectPropNestedPropAStructFields{{{\\"nestedPropB\\", {}, ObjectPropsObjectPropNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropNestedPropAStructField field) {
+  return ObjectPropsObjectPropNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropNestedPropAStruct &value) {
+  sink.set(ObjectPropsObjectPropNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic ObjectPropsObjectPropNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -3503,11 +4759,7 @@ struct ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3525,6 +4777,24 @@ static inline std::string toString(const ObjectPropsObjectPropNestedArrayAsPrope
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStructField field) {
+  return ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -3547,11 +4817,7 @@ struct ObjectPropsObjectPropNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3569,6 +4835,24 @@ static inline std::string toString(const ObjectPropsObjectPropNestedArrayAsPrope
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsObjectPropNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropNestedArrayAsPropertyStructField field) {
+  return ObjectPropsObjectPropNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropNestedArrayAsPropertyStruct &value) {
+  sink.set(ObjectPropsObjectPropNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic ObjectPropsObjectPropNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
@@ -3594,24 +4878,7 @@ struct ObjectPropsObjectPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsObjectPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    result[\\"booleanProp\\"] = booleanProp;
-    result[\\"floatProp\\"] = floatProp;
-    result[\\"intProp\\"] = intProp;
-    result[\\"stringUserDefaultProp\\"] = stringUserDefaultProp;
-    result[\\"booleanUserDefaultProp\\"] = booleanUserDefaultProp;
-    result[\\"floatUserDefaultProp\\"] = floatUserDefaultProp;
-    result[\\"intUserDefaultProp\\"] = intUserDefaultProp;
-    result[\\"stringEnumProp\\"] = ::facebook::react::toDynamic(stringEnumProp);
-    result[\\"intEnumProp\\"] = ::facebook::react::toDynamic(intEnumProp);
-    result[\\"objectArrayProp\\"] = ::facebook::react::toDynamic(objectArrayProp);
-    result[\\"objectPrimitiveRequiredProp\\"] = ::facebook::react::toDynamic(objectPrimitiveRequiredProp);
-    result[\\"nestedPropA\\"] = ::facebook::react::toDynamic(nestedPropA);
-    result[\\"nestedArrayAsProperty\\"] = ::facebook::react::toDynamic(nestedArrayAsProperty);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3681,10 +4948,46 @@ static inline std::string toString(const ObjectPropsObjectPropStruct &value) {
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsObjectPropStructField : int32_t { stringProp, booleanProp, floatProp, intProp, stringUserDefaultProp, booleanUserDefaultProp, floatUserDefaultProp, intUserDefaultProp, stringEnumProp, intEnumProp, objectArrayProp, objectPrimitiveRequiredProp, nestedPropA, nestedArrayAsProperty };
+inline constexpr std::array<std::string_view, 1> ObjectPropsObjectPropStructStringEnumPropValues{{\\"option1\\"}};
+inline constexpr std::array<BinaryPropName, 14> ObjectPropsObjectPropStructFields{{{\\"stringProp\\"}, {\\"booleanProp\\"}, {\\"floatProp\\"}, {\\"intProp\\"}, {\\"stringUserDefaultProp\\"}, {\\"booleanUserDefaultProp\\"}, {\\"floatUserDefaultProp\\"}, {\\"intUserDefaultProp\\"}, {\\"stringEnumProp\\", ObjectPropsObjectPropStructStringEnumPropValues}, {\\"intEnumProp\\"}, {\\"objectArrayProp\\", {}, ObjectPropsObjectPropObjectArrayPropStructFields}, {\\"objectPrimitiveRequiredProp\\", {}, ObjectPropsObjectPropObjectPrimitiveRequiredPropStructFields}, {\\"nestedPropA\\", {}, ObjectPropsObjectPropNestedPropAStructFields}, {\\"nestedArrayAsProperty\\", {}, ObjectPropsObjectPropNestedArrayAsPropertyStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsObjectPropStructField field) {
+  return ObjectPropsObjectPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsObjectPropStruct &value) {
+  sink.set(ObjectPropsObjectPropStructField::stringProp, value.stringProp);
+  sink.set(ObjectPropsObjectPropStructField::booleanProp, value.booleanProp);
+  sink.set(ObjectPropsObjectPropStructField::floatProp, value.floatProp);
+  sink.set(ObjectPropsObjectPropStructField::intProp, value.intProp);
+  sink.set(ObjectPropsObjectPropStructField::stringUserDefaultProp, value.stringUserDefaultProp);
+  sink.set(ObjectPropsObjectPropStructField::booleanUserDefaultProp, value.booleanUserDefaultProp);
+  sink.set(ObjectPropsObjectPropStructField::floatUserDefaultProp, value.floatUserDefaultProp);
+  sink.set(ObjectPropsObjectPropStructField::intUserDefaultProp, value.intUserDefaultProp);
+  sink.setEnum(ObjectPropsObjectPropStructField::stringEnumProp, value.stringEnumProp);
+  sink.set(ObjectPropsObjectPropStructField::intEnumProp, ::facebook::react::toDynamic(value.intEnumProp));
+  sink.set(ObjectPropsObjectPropStructField::objectArrayProp, value.objectArrayProp);
+  sink.set(ObjectPropsObjectPropStructField::objectPrimitiveRequiredProp, value.objectPrimitiveRequiredProp);
+  sink.set(ObjectPropsObjectPropStructField::nestedPropA, value.nestedPropA);
+  sink.set(ObjectPropsObjectPropStructField::nestedArrayAsProperty, value.nestedArrayAsProperty);
+}
+
+inline folly::dynamic ObjectPropsObjectPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsObjectPropStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsPropId : int32_t { objectProp = 512 };
+#endif
+
 class ObjectPropsProps final : public ViewProps {
  public:
   ObjectPropsProps() = default;
@@ -3698,6 +5001,10 @@ class ObjectPropsProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -3727,6 +5034,11 @@ Map {
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -3789,11 +5101,7 @@ struct ObjectPropsWithOptionalGenObjectPropObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"array\\"] = ::facebook::react::toDynamic(array);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3811,6 +5119,24 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropObj
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropObjectArrayPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructField::array, ::facebook::react::toDynamic(value.array));
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -3825,13 +5151,7 @@ struct ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"image\\"] = ::facebook::react::toDynamic(image);
-    result[\\"color\\"] = ::facebook::react::toDynamic(color);
-    result[\\"point\\"] = ::facebook::react::toDynamic(point);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3857,6 +5177,26 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropObj
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructField : int32_t { image, color, point };
+inline constexpr std::array<BinaryPropName, 3> ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructFields{{{\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(value.image));
+  sink.set(ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(*value.color));
+  sink.set(ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(value.point));
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -3869,11 +5209,7 @@ struct ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3891,6 +5227,24 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropNes
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -3903,11 +5257,7 @@ struct ObjectPropsWithOptionalGenObjectPropNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3925,6 +5275,24 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropNes
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalGenObjectPropNestedPropAStructFields{{{\\"nestedPropB\\", {}, ObjectPropsWithOptionalGenObjectPropNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropNestedPropAStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropNestedPropAStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -3937,11 +5305,7 @@ struct ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStruct 
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -3959,6 +5323,24 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropNes
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -3981,11 +5363,7 @@ struct ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4003,6 +5381,24 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropNes
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
@@ -4028,24 +5424,7 @@ struct ObjectPropsWithOptionalGenObjectPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalGenObjectPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    result[\\"booleanProp\\"] = booleanProp;
-    result[\\"floatProp\\"] = floatProp;
-    result[\\"intProp\\"] = intProp;
-    result[\\"stringUserDefaultProp\\"] = stringUserDefaultProp;
-    result[\\"booleanUserDefaultProp\\"] = booleanUserDefaultProp;
-    result[\\"floatUserDefaultProp\\"] = floatUserDefaultProp;
-    result[\\"intUserDefaultProp\\"] = intUserDefaultProp;
-    result[\\"stringEnumProp\\"] = ::facebook::react::toDynamic(stringEnumProp);
-    result[\\"intEnumProp\\"] = ::facebook::react::toDynamic(intEnumProp);
-    result[\\"objectArrayProp\\"] = ::facebook::react::toDynamic(objectArrayProp);
-    result[\\"objectPrimitiveRequiredProp\\"] = ::facebook::react::toDynamic(objectPrimitiveRequiredProp);
-    result[\\"nestedPropA\\"] = ::facebook::react::toDynamic(nestedPropA);
-    result[\\"nestedArrayAsProperty\\"] = ::facebook::react::toDynamic(nestedArrayAsProperty);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4115,10 +5494,46 @@ static inline std::string toString(const ObjectPropsWithOptionalGenObjectPropStr
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenObjectPropStructField : int32_t { stringProp, booleanProp, floatProp, intProp, stringUserDefaultProp, booleanUserDefaultProp, floatUserDefaultProp, intUserDefaultProp, stringEnumProp, intEnumProp, objectArrayProp, objectPrimitiveRequiredProp, nestedPropA, nestedArrayAsProperty };
+inline constexpr std::array<std::string_view, 1> ObjectPropsWithOptionalGenObjectPropStructStringEnumPropValues{{\\"option1\\"}};
+inline constexpr std::array<BinaryPropName, 14> ObjectPropsWithOptionalGenObjectPropStructFields{{{\\"stringProp\\"}, {\\"booleanProp\\"}, {\\"floatProp\\"}, {\\"intProp\\"}, {\\"stringUserDefaultProp\\"}, {\\"booleanUserDefaultProp\\"}, {\\"floatUserDefaultProp\\"}, {\\"intUserDefaultProp\\"}, {\\"stringEnumProp\\", ObjectPropsWithOptionalGenObjectPropStructStringEnumPropValues}, {\\"intEnumProp\\"}, {\\"objectArrayProp\\", {}, ObjectPropsWithOptionalGenObjectPropObjectArrayPropStructFields}, {\\"objectPrimitiveRequiredProp\\", {}, ObjectPropsWithOptionalGenObjectPropObjectPrimitiveRequiredPropStructFields}, {\\"nestedPropA\\", {}, ObjectPropsWithOptionalGenObjectPropNestedPropAStructFields}, {\\"nestedArrayAsProperty\\", {}, ObjectPropsWithOptionalGenObjectPropNestedArrayAsPropertyStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalGenObjectPropStructField field) {
+  return ObjectPropsWithOptionalGenObjectPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalGenObjectPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::stringProp, value.stringProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::booleanProp, value.booleanProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::floatProp, value.floatProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::intProp, value.intProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::stringUserDefaultProp, value.stringUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::booleanUserDefaultProp, value.booleanUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::floatUserDefaultProp, value.floatUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::intUserDefaultProp, value.intUserDefaultProp);
+  sink.setEnum(ObjectPropsWithOptionalGenObjectPropStructField::stringEnumProp, value.stringEnumProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::intEnumProp, ::facebook::react::toDynamic(value.intEnumProp));
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::objectArrayProp, value.objectArrayProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::objectPrimitiveRequiredProp, value.objectPrimitiveRequiredProp);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::nestedPropA, value.nestedPropA);
+  sink.set(ObjectPropsWithOptionalGenObjectPropStructField::nestedArrayAsProperty, value.nestedArrayAsProperty);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalGenObjectPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalGenObjectPropStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalGenPropId : int32_t { objectProp = 512 };
+#endif
+
 class ObjectPropsWithOptionalGenProps final : public ViewProps {
  public:
   ObjectPropsWithOptionalGenProps() = default;
@@ -4132,6 +5547,10 @@ class ObjectPropsWithOptionalGenProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4161,6 +5580,11 @@ Map {
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -4223,13 +5647,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    if (array.has_value()) {
-      result[\\"array\\"] = ::facebook::react::toDynamic(array.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4247,6 +5665,26 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructField : int32_t { array };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructFields{{{\\"array\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStruct &value) {
+  if (value.array.has_value()) {
+    sink.set(ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructField::array, ::facebook::react::toDynamic(*value.array));
+  }
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -4261,19 +5699,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStru
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    if (image.has_value()) {
-      result[\\"image\\"] = ::facebook::react::toDynamic(image.value());
-    }
-    if (color.has_value()) {
-      result[\\"color\\"] = ::facebook::react::toDynamic(color.value());
-    }
-    if (point.has_value()) {
-      result[\\"point\\"] = ::facebook::react::toDynamic(point.value());
-    }
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4299,6 +5725,32 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructField : int32_t { image, color, point };
+inline constexpr std::array<BinaryPropName, 3> ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructFields{{{\\"image\\"}, {\\"color\\"}, {\\"point\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStruct &value) {
+  if (value.image.has_value()) {
+    sink.set(ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructField::image, ::facebook::react::toDynamic(*value.image));
+  }
+  if (value.color.has_value()) {
+    sink.set(ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(**value.color));
+  }
+  if (value.point.has_value()) {
+    sink.set(ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructField::point, ::facebook::react::toDynamic(*value.point));
+  }
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
@@ -4311,11 +5763,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropC\\"] = nestedPropC;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4333,6 +5781,24 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructField : int32_t { nestedPropC };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructFields{{{\\"nestedPropC\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStruct &value) {
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructField::nestedPropC, value.nestedPropC);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStruct &value) {
   return value.toDynamic();
 }
@@ -4345,11 +5811,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"nestedPropB\\"] = ::facebook::react::toDynamic(nestedPropB);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4367,6 +5829,24 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructField : int32_t { nestedPropB };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructFields{{{\\"nestedPropB\\", {}, ObjectPropsWithOptionalObjectGenObjectPropNestedPropANestedPropBStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStruct &value) {
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructField::nestedPropB, value.nestedPropB);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStruct &value) {
   return value.toDynamic();
 }
@@ -4379,11 +5859,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropS
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4401,6 +5877,24 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStructField : int32_t { stringProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStructFields{{{\\"stringProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStructField::stringProp, value.stringProp);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -4423,11 +5917,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"arrayProp\\"] = ::facebook::react::toDynamic(arrayProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4445,6 +5935,24 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructField : int32_t { arrayProp };
+inline constexpr std::array<BinaryPropName, 1> ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructFields{{{\\"arrayProp\\"}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStruct &value) {
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructField::arrayProp, ::facebook::react::toDynamic(value.arrayProp));
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStruct &value) {
   return value.toDynamic();
 }
@@ -4470,24 +5978,7 @@ struct ObjectPropsWithOptionalObjectGenObjectPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsWithOptionalObjectGenObjectPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    result[\\"booleanProp\\"] = booleanProp;
-    result[\\"floatProp\\"] = floatProp;
-    result[\\"intProp\\"] = intProp;
-    result[\\"stringUserDefaultProp\\"] = stringUserDefaultProp;
-    result[\\"booleanUserDefaultProp\\"] = booleanUserDefaultProp;
-    result[\\"floatUserDefaultProp\\"] = floatUserDefaultProp;
-    result[\\"intUserDefaultProp\\"] = intUserDefaultProp;
-    result[\\"stringEnumProp\\"] = ::facebook::react::toDynamic(stringEnumProp);
-    result[\\"intEnumProp\\"] = ::facebook::react::toDynamic(intEnumProp);
-    result[\\"objectArrayProp\\"] = ::facebook::react::toDynamic(objectArrayProp);
-    result[\\"objectPrimitiveRequiredProp\\"] = ::facebook::react::toDynamic(objectPrimitiveRequiredProp);
-    result[\\"nestedPropA\\"] = ::facebook::react::toDynamic(nestedPropA);
-    result[\\"nestedArrayAsProperty\\"] = ::facebook::react::toDynamic(nestedArrayAsProperty);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -4557,10 +6048,46 @@ static inline std::string toString(const ObjectPropsWithOptionalObjectGenObjectP
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenObjectPropStructField : int32_t { stringProp, booleanProp, floatProp, intProp, stringUserDefaultProp, booleanUserDefaultProp, floatUserDefaultProp, intUserDefaultProp, stringEnumProp, intEnumProp, objectArrayProp, objectPrimitiveRequiredProp, nestedPropA, nestedArrayAsProperty };
+inline constexpr std::array<std::string_view, 1> ObjectPropsWithOptionalObjectGenObjectPropStructStringEnumPropValues{{\\"option1\\"}};
+inline constexpr std::array<BinaryPropName, 14> ObjectPropsWithOptionalObjectGenObjectPropStructFields{{{\\"stringProp\\"}, {\\"booleanProp\\"}, {\\"floatProp\\"}, {\\"intProp\\"}, {\\"stringUserDefaultProp\\"}, {\\"booleanUserDefaultProp\\"}, {\\"floatUserDefaultProp\\"}, {\\"intUserDefaultProp\\"}, {\\"stringEnumProp\\", ObjectPropsWithOptionalObjectGenObjectPropStructStringEnumPropValues}, {\\"intEnumProp\\"}, {\\"objectArrayProp\\", {}, ObjectPropsWithOptionalObjectGenObjectPropObjectArrayPropStructFields}, {\\"objectPrimitiveRequiredProp\\", {}, ObjectPropsWithOptionalObjectGenObjectPropObjectPrimitiveRequiredPropStructFields}, {\\"nestedPropA\\", {}, ObjectPropsWithOptionalObjectGenObjectPropNestedPropAStructFields}, {\\"nestedArrayAsProperty\\", {}, ObjectPropsWithOptionalObjectGenObjectPropNestedArrayAsPropertyStructFields}}};
+constexpr const BinaryPropName &binaryField(ObjectPropsWithOptionalObjectGenObjectPropStructField field) {
+  return ObjectPropsWithOptionalObjectGenObjectPropStructFields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsWithOptionalObjectGenObjectPropStruct &value) {
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::stringProp, value.stringProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::booleanProp, value.booleanProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::floatProp, value.floatProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::intProp, value.intProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::stringUserDefaultProp, value.stringUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::booleanUserDefaultProp, value.booleanUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::floatUserDefaultProp, value.floatUserDefaultProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::intUserDefaultProp, value.intUserDefaultProp);
+  sink.setEnum(ObjectPropsWithOptionalObjectGenObjectPropStructField::stringEnumProp, value.stringEnumProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::intEnumProp, ::facebook::react::toDynamic(value.intEnumProp));
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::objectArrayProp, value.objectArrayProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::objectPrimitiveRequiredProp, value.objectPrimitiveRequiredProp);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::nestedPropA, value.nestedPropA);
+  sink.set(ObjectPropsWithOptionalObjectGenObjectPropStructField::nestedArrayAsProperty, value.nestedArrayAsProperty);
+}
+
+inline folly::dynamic ObjectPropsWithOptionalObjectGenObjectPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsWithOptionalObjectGenObjectPropStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsWithOptionalObjectGenPropId : int32_t { objectProp = 512 };
+#endif
+
 class ObjectPropsWithOptionalObjectGenProps final : public ViewProps {
  public:
   ObjectPropsWithOptionalObjectGenProps() = default;
@@ -4574,6 +6101,10 @@ class ObjectPropsWithOptionalObjectGenProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4603,6 +6134,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class PointPropNativeComponentPropId : int32_t { startPoint = 512 };
+#endif
+
 class PointPropNativeComponentProps final : public ViewProps {
  public:
   PointPropNativeComponentProps() = default;
@@ -4616,6 +6151,60 @@ class PointPropNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
+  #endif
+
+  
+};
+
+} // namespace facebook::react
+",
+}
+`;
+
+exports[`GeneratePropsH can generate fixture SHADOWED_VIEW_PROPS 1`] = `
+Map {
+  "Props.h" => "
+/**
+ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
+ *
+ * Do not edit this file as changes may cause incorrect behavior and will be lost
+ * once the code is regenerated.
+ *
+ * @generated by codegen project: GeneratePropsH.js
+ */
+#pragma once
+
+#include <React/RendererCore.h>
+#include <React/View.h>
+
+namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class ShadowedViewPropId : int32_t { opacity = 512, nativeID = 513 };
+#endif
+
+class ShadowedViewProps final : public ViewProps {
+ public:
+  ShadowedViewProps() = default;
+  ShadowedViewProps(const PropsParserContext& context, const ShadowedViewProps &sourceProps, const RawProps &rawProps);
+
+#pragma mark - Props
+
+  Float opacity{1.0};
+  std::string nativeID{std::string{\\"\\"}};
+
+  #ifdef RN_SERIALIZABLE_STATE
+  ComponentName getDiffPropsImplementationTarget() const override;
+
+  folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4670,6 +6259,10 @@ static inline folly::dynamic toDynamic(const StringEnumPropsNativeComponentAlign
 }
 #endif
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class StringEnumPropsNativeComponentPropId : int32_t { alignment = 512 };
+#endif
+
 class StringEnumPropsNativeComponentProps final : public ViewProps {
  public:
   StringEnumPropsNativeComponentProps() = default;
@@ -4683,6 +6276,10 @@ class StringEnumPropsNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4711,6 +6308,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class StringPropComponentPropId : int32_t { accessibilityHint = 512, accessibilityRole = 513 };
+#endif
+
 class StringPropComponentProps final : public ViewProps {
  public:
   StringPropComponentProps() = default;
@@ -4725,6 +6326,10 @@ class StringPropComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4753,6 +6358,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiFile1NativeComponentPropId : int32_t { disabled = 512 };
+#endif
+
 class MultiFile1NativeComponentProps final : public ViewProps {
  public:
   MultiFile1NativeComponentProps() = default;
@@ -4766,10 +6375,18 @@ class MultiFile1NativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
 };
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiFile2NativeComponentPropId : int32_t { disabled = 512 };
+#endif
 
 class MultiFile2NativeComponentProps final : public ViewProps {
  public:
@@ -4784,6 +6401,10 @@ class MultiFile2NativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -4812,6 +6433,10 @@ Map {
 
 namespace facebook::react {
 
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiComponent1NativeComponentPropId : int32_t { disabled = 512 };
+#endif
+
 class MultiComponent1NativeComponentProps final : public ViewProps {
  public:
   MultiComponent1NativeComponentProps() = default;
@@ -4825,10 +6450,18 @@ class MultiComponent1NativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
 };
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiComponent2NativeComponentPropId : int32_t { disabled = 512 };
+#endif
 
 class MultiComponent2NativeComponentProps final : public ViewProps {
  public:
@@ -4843,6 +6476,10 @@ class MultiComponent2NativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   

@@ -18,6 +18,7 @@ import type {
 } from '../../CodegenSchema';
 
 const {getEnumName, toSafeCppString} = require('../Utils');
+const {getBinaryProps, supportsBinaryProps} = require('./BinaryPropsHelpers');
 const {
   getLocalImports,
   getNativeTypeFromAnnotation,
@@ -67,6 +68,8 @@ const ClassTemplate = ({
   props,
   extendClasses,
   includeGetDebugPropsImplementation,
+  binaryProps,
+  propIds,
 }: {
   enums: string,
   structs: string,
@@ -74,6 +77,8 @@ const ClassTemplate = ({
   props: string,
   extendClasses: string,
   includeGetDebugPropsImplementation: boolean,
+  binaryProps: boolean,
+  propIds: string,
 }) => {
   const getDebugPropsString = `#if RN_DEBUG_STRING_CONVERTIBLE
   SharedDebugStringConvertibleList getDebugProps() const override;
@@ -82,7 +87,7 @@ const ClassTemplate = ({
   return `
 ${enums}
 ${structs}
-class ${className} final${extendClasses} {
+${propIds}class ${className} final${extendClasses} {
  public:
   ${className}() = default;
   ${className}(const PropsParserContext& context, const ${className} &sourceProps, const RawProps &rawProps);
@@ -94,7 +99,15 @@ class ${className} final${extendClasses} {
   #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;
 
-  folly::dynamic getDiffProps(const Props* prevProps) const override;
+  folly::dynamic getDiffProps(const Props* prevProps) const override;${
+    binaryProps
+      ? `
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif`
+      : ''
+  }
   #endif
 
   ${includeGetDebugPropsImplementation ? getDebugPropsString : ''}
@@ -189,12 +202,20 @@ const StructTemplate = ({
   structName,
   fields,
   fromCases,
-  toDynamicCases,
+  fieldIds,
+  fieldValues,
+  fieldEntries,
+  fieldCount,
+  writeFieldsCases,
 }: {
   structName: string,
   fields: string,
   fromCases: string,
-  toDynamicCases: string,
+  fieldIds: string,
+  fieldValues: string,
+  fieldEntries: string,
+  fieldCount: number,
+  writeFieldsCases: string,
 }) =>
   `struct ${structName} {
   ${fields}
@@ -203,11 +224,7 @@ const StructTemplate = ({
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ${structName}&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    ${toDynamicCases}
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -222,6 +239,24 @@ static inline std::string toString(const ${structName} &value) {
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ${structName}Field : int32_t { ${fieldIds} };
+${fieldValues}inline constexpr std::array<BinaryPropName, ${fieldCount}> ${structName}Fields{{${fieldEntries}}};
+constexpr const BinaryPropName &binaryField(${structName}Field field) {
+  return ${structName}Fields[static_cast<size_t>(field)];
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ${structName} &value) {
+  ${writeFieldsCases}
+}
+
+inline folly::dynamic ${structName}::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ${structName} &value) {
   return value.toDynamic();
 }
@@ -727,6 +762,24 @@ function generateStructs(
   return structs;
 }
 
+// The binary props ids of the component's props: 512 and up, in spec order.
+function generatePropIds(
+  componentName: string,
+  component: ComponentShape,
+): string {
+  if (!supportsBinaryProps(component) || component.props.length === 0) {
+    return '';
+  }
+  const ids = getBinaryProps(component)
+    .map(({prop, id}) => `${prop.name} = ${id}`)
+    .join(', ');
+  return `#ifdef RN_SERIALIZABLE_STATE
+enum class ${componentName}PropId : int32_t { ${ids} };
+#endif
+
+`;
+}
+
 function generateStruct(
   structs: StructsMap,
   componentName: string,
@@ -799,9 +852,38 @@ function generateStruct(
     })
     .join('\n  ');
 
-  const toDynamicCases = properties
+  // The fields in spec order, which is their field id order.
+  const valuesName = (name: string) =>
+    `${structName}${toSafeCppString(name)}Values`;
+  const fieldValues = properties
+    .map(({name, typeAnnotation}) =>
+      typeAnnotation.type === 'StringEnumTypeAnnotation'
+        ? `inline constexpr std::array<std::string_view, ${typeAnnotation.options.length}> ${valuesName(name)}{{${typeAnnotation.options.map(option => `"${option}"`).join(', ')}}};\n`
+        : '',
+    )
+    .join('');
+  const fieldEntries = properties
+    .map(({name, typeAnnotation}) => {
+      switch (typeAnnotation.type) {
+        case 'StringEnumTypeAnnotation':
+          return `{"${name}", ${valuesName(name)}}`;
+        case 'ObjectTypeAnnotation':
+          return `{"${name}", {}, ${generateStructName(componentName, nameParts.concat([name]))}Fields}`;
+        default:
+          return `{"${name}"}`;
+      }
+    })
+    .join(', ');
+  const writeFieldsCases = properties
     .map((property: NamedShape<PropTypeAnnotation>) => {
       const name = property.name;
+      const isOptional =
+        property.optional &&
+        property.typeAnnotation.default == null &&
+        generateOptionalObjectProperties;
+      const value = isOptional ? `*value.${name}` : `value.${name}`;
+      const field = `${structName}Field::${name}`;
+      let write;
       switch (property.typeAnnotation.type) {
         case 'BooleanTypeAnnotation':
         case 'StringTypeAnnotation':
@@ -809,32 +891,28 @@ function generateStruct(
         case 'DoubleTypeAnnotation':
         case 'FloatTypeAnnotation':
         case 'MixedTypeAnnotation':
-          if (
-            property.optional &&
-            property.typeAnnotation.default == null &&
-            generateOptionalObjectProperties
-          ) {
-            return `if (${name}.has_value()) {
-      result["${name}"] = ${name}.value();
-    }`;
-          } else {
-            return `result["${name}"] = ${name};`;
-          }
+        case 'ObjectTypeAnnotation':
+          write = `sink.set(${field}, ${value});`;
+          break;
+        case 'StringEnumTypeAnnotation':
+          write = `sink.setEnum(${field}, ${value});`;
+          break;
+        case 'ReservedPropTypeAnnotation':
+          write =
+            property.typeAnnotation.name === 'ColorPrimitive'
+              ? `sink.set(${field}, static_cast<int32_t>(*${value}));`
+              : `sink.set(${field}, ::facebook::react::toDynamic(${value}));`;
+          break;
         default:
-          if (
-            property.optional &&
-            property.typeAnnotation.default == null &&
-            generateOptionalObjectProperties
-          ) {
-            return `if (${name}.has_value()) {
-      result["${name}"] = ::facebook::react::toDynamic(${name}.value());
-    }`;
-          } else {
-            return `result["${name}"] = ::facebook::react::toDynamic(${name});`;
-          }
+          write = `sink.set(${field}, ::facebook::react::toDynamic(${value}));`;
       }
+      return isOptional
+        ? `if (value.${name}.has_value()) {
+    ${write}
+  }`
+        : write;
     })
-    .join('\n    ');
+    .join('\n  ');
 
   structs.set(
     structName,
@@ -842,7 +920,11 @@ function generateStruct(
       structName,
       fields,
       fromCases,
-      toDynamicCases,
+      fieldIds: properties.map(({name}) => name).join(', '),
+      fieldValues,
+      fieldEntries,
+      fieldCount: properties.length,
+      writeFieldsCases,
     }),
   );
 }
@@ -859,6 +941,7 @@ module.exports = {
     const fileName = 'Props.h';
 
     const allImports: Set<string> = new Set();
+    let hasStructs = false;
 
     const componentClasses = Object.keys(schema.modules)
       .map(moduleName => {
@@ -882,6 +965,7 @@ module.exports = {
               componentName,
               component,
             );
+            hasStructs = hasStructs || structString !== '';
             const enumString = generateEnumString(componentName, component);
             const propsString = generatePropsString(
               componentName,
@@ -903,6 +987,8 @@ module.exports = {
               extendClasses: extendString,
               props: propsString,
               includeGetDebugPropsImplementation,
+              binaryProps: supportsBinaryProps(component),
+              propIds: generatePropIds(componentName, component),
             });
 
             return replacedTemplate;
@@ -912,9 +998,17 @@ module.exports = {
       .filter(Boolean)
       .join('\n\n');
 
+    const structImports = hasStructs
+      ? `
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif`
+      : '';
     const replacedTemplate = FileTemplate({
       componentClasses,
-      imports: Array.from(allImports).sort().join('\n'),
+      imports: Array.from(allImports).sort().join('\n') + structImports,
     });
 
     return new Map([[fileName, replacedTemplate]]);

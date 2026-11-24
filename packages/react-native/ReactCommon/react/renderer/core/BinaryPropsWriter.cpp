@@ -15,6 +15,26 @@
 
 namespace facebook::react {
 
+void BinaryPropsWriter::removeProps(
+    size_t start,
+    std::span<const ViewPropId> propIds) {
+  auto output = start;
+  auto end = ints_.size();
+  for (auto input = start; input < end;) {
+    auto size = binaryTokenSize(ints_.data(), input);
+    auto propId = static_cast<ViewPropId>(ints_[input] >> 8);
+    if (std::find(propIds.begin(), propIds.end(), propId) == propIds.end()) {
+      std::move(
+          ints_.begin() + input,
+          ints_.begin() + input + size,
+          ints_.begin() + output);
+      output += size;
+    }
+    input += size;
+  }
+  ints_.resize(output);
+}
+
 namespace {
 
 std::string toUtf8(const int32_t* codePoints, size_t count) {

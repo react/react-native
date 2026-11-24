@@ -179,6 +179,73 @@ class BinaryPropsMountingTest {
     assertThat(props.toHashMap()).isEqualTo(mapOf("opacity" to 0.5))
   }
 
+  @Test
+  fun stateHookReceivesPropsOnCreateAndLaterStateUpdates() {
+    val manager = PropsReadingManager()
+    val mountingManager = startSurface(manager)
+    val surface = mountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+    val state = org.mockito.kotlin.mock<com.facebook.react.uimanager.StateWrapper>()
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 42, 1, 2) + opacity(0.5f)
+    IntBufferBatchMountItem(surfaceId, create, arrayOf("RCTView", state, null), 1)
+        .execute(mountingManager)
+    surface.updateState(42, state)
+    surface.createView(
+        "RCTView",
+        43,
+        com.facebook.react.bridge.JavaOnlyMap.of("opacity", 0.5),
+        state,
+        null,
+        true,
+    )
+    surface.updateState(43, state)
+    assertThat(manager.values).containsExactly(0.5, 0.5, 0.5, 0.5)
+    assertThat(manager.experimental_supportsBinaryProps()).isFalse()
+  }
+
+  @Test
+  fun explicitlyOptedInStateHookUsesTheDirectPath() {
+    val manager =
+        object : ReactViewManager() {
+          var updates = 0
+
+          override fun experimental_supportsBinaryProps() = true
+
+          override fun updateState(
+              view: ReactViewGroup,
+              props: ReactStylesDiffMap,
+              stateWrapper: com.facebook.react.uimanager.StateWrapper,
+          ): Any? {
+            assertThat(props.toMap()).isEmpty()
+            updates++
+            return null
+          }
+        }
+    val mountingManager = startSurface(manager)
+    val state = org.mockito.kotlin.mock<com.facebook.react.uimanager.StateWrapper>()
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 42, 1, 2) + opacity(0.5f)
+    IntBufferBatchMountItem(surfaceId, create, arrayOf("RCTView", state, null), 1)
+        .execute(mountingManager)
+    val surface = mountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+    surface.updateState(42, state)
+    assertThat(surface.getView(42).alpha).isEqualTo(0.5f)
+    assertThat(manager.updates).isEqualTo(2)
+  }
+
+  private class PropsReadingManager : ReactViewManager() {
+    val values = mutableListOf<Double>()
+
+    override fun updateState(
+        view: ReactViewGroup,
+        props: ReactStylesDiffMap,
+        stateWrapper: com.facebook.react.uimanager.StateWrapper,
+    ): Any? {
+      values.add(props.getDouble("opacity", -1.0))
+      return null
+    }
+  }
+
   private class RecordingReactViewManager : ReactViewManager() {
     val updatedKeys = mutableListOf<String>()
 

@@ -172,6 +172,7 @@ template <typename MergedTypeT, typename... RestT>
 using facebook::react::CSSVariantWithTypes = typename facebook::react::detail::merge_variant<MergedTypeT, RestT...>::type;
 template <typename... TArgs>
 using facebook::react::EventListenerT = std::function<bool(TArgs...)>;
+typedef facebook::react::BinaryPropName(*)(int32_t propId) facebook::react::BinaryPropNames;
 typedef std::function<void(double)> facebook::react::ValueListenerCallback;
 using facebook::react::ActivePointerRegistry = std::unordered_map<facebook::react::PointerIdentifier, facebook::react::ActivePointer>;
 using facebook::react::AnimationEndCallback = facebook::react::AsyncCallback<facebook::react::EndResult>;
@@ -179,7 +180,6 @@ using facebook::react::AnimationTimestamp = std::chrono::duration<double, std::m
 using facebook::react::BackgroundExecutor = std::function<void(std::function<void()>&& callback)>;
 using facebook::react::BackgroundImage = std::variant<facebook::react::LinearGradient, facebook::react::RadialGradient>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
-using facebook::react::BinaryPropNames = facebook::react::BinaryPropName(*)(int32_t propId);
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
 using facebook::react::BorderRadii = facebook::react::RectangleCorners<facebook::react::CornerRadii>;
@@ -520,6 +520,8 @@ template <Hashable... Ts>
 void facebook::react::hash_combine_optionals(std::size_t& seed, const std::optional<Ts> &... optionals);
 template <size_t N>
 constexpr std::string_view facebook::react::componentPropName(const std::array<std::string_view, N>& names, int32_t propId);
+template <size_t N>
+facebook::react::ViewPropIds<N> facebook::react::viewPropIds(const std::array<std::string_view, N>& names);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::parseCSSColorFunction(std::string_view colorFunction, facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -1056,6 +1058,7 @@ class facebook::react::BinaryPropsWriter {
   public void number(double value);
   public void number(float value);
   public void percent(float value);
+  public void removeProps(size_t start, std::span<const facebook::react::ViewPropId> propIds);
   public void string(std::string_view value);
   template <typename Id, typename E>
   public void setEnum(Id propId, E value);
@@ -5720,6 +5723,13 @@ struct facebook::react::TemplateStringLiteral {
   public constexpr TemplateStringLiteral(const char(&str)[N]);
   public constexpr operator std::string_view() const;
   public std::array<char, N> value;
+}
+
+template <size_t N>
+struct facebook::react::ViewPropIds {
+  public constexpr std::span<const facebook::react::ViewPropId> span() const;
+  public size_t size;
+  public std::array<facebook::react::ViewPropId, N> ids;
 }
 
 template <typename CSSDataTypeT>

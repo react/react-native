@@ -24,6 +24,14 @@ Class<RCTComponentViewProtocol> RCTThirdPartyFabricComponentsProvider(const char
     #if RCT_NEW_ARCH_ENABLED
     #ifndef RCT_DYNAMIC_FRAMEWORKS
 
+    {\\"BinaryPropsFixture\\", BinaryPropsFixtureCls}, // BINARY_PROP_TYPES
+
+    {\\"BinaryPropsOptionalFixture\\", BinaryPropsOptionalFixtureCls}, // BINARY_PROP_TYPES
+
+    {\\"BinaryPropsOptionalObjectFixture\\", BinaryPropsOptionalObjectFixtureCls}, // BINARY_PROP_TYPES
+
+    {\\"ShadowedView\\", ShadowedViewCls}, // SHADOWED_VIEW_PROPS
+
     {\\"NoPropsNoEventsComponent\\", NoPropsNoEventsComponentCls}, // NO_PROPS_NO_EVENTS
 
     {\\"InterfaceOnlyComponent\\", InterfaceOnlyComponentCls}, // INTERFACE_ONLY

@@ -107,10 +107,30 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
   /**
    * Whether {@link #experimental_updatePropertiesFromBinary} can apply binary props (see
    * BinaryProps) to views of this view manager. Views of other view managers get the props as a
-   * map.
+   * map. Managers overriding map-dependent hooks, including updateState, default to the map path.
+   * Override this method to return true only when those hooks do not need the props map.
    */
   @UnstableReactNativeAPI
   public boolean experimental_supportsBinaryProps() {
+    return getOrCreateViewManagerDelegate().supportsBinaryProps()
+        && !sMapDependentHooks.computeIfAbsent(getClass(), ViewManager::hasMapDependentHooks);
+  }
+
+  private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Boolean>
+      sMapDependentHooks = new java.util.concurrent.ConcurrentHashMap<>();
+
+  private static boolean hasMapDependentHooks(Class<?> managerClass) {
+    for (Class<?> type = managerClass; type != ViewManager.class; type = type.getSuperclass()) {
+      for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
+        String name = method.getName();
+        if (name.equals("updateState")
+            || name.equals("updateProperties")
+            || (name.equals("createViewInstance") && method.getParameterCount() == 4)
+            || name.equals("createView")) {
+          return true;
+        }
+      }
+    }
     return false;
   }
 
@@ -122,7 +142,44 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
   @UnstableReactNativeAPI
   public void experimental_updatePropertiesFromBinary(
       @NonNull T viewToUpdate, int[] buffer, int start, int end) {
-    throw new UnsupportedOperationException(getName() + " does not support binary props");
+    BinaryPropReader.forEach(
+        buffer, start, end, (propId, reader) -> setPropertyBinary(viewToUpdate, propId, reader));
+    onAfterUpdateTransaction(viewToUpdate);
+  }
+
+  /**
+   * Applies the binary props record {@code reader} stands on; {@link
+   * #experimental_updatePropertiesFromBinary} calls it for each record. Override it to read some
+   * records, such as a component's own section ({@link BinaryPropIds#COMPONENT_SECTION}), and pass
+   * the others to {@code super}, which applies them through the delegate.
+   */
+  @UnstableReactNativeAPI
+  public void setPropertyBinary(@NonNull T view, int propId, BinaryPropReader reader) {
+    getOrCreateViewManagerDelegate().setPropertyBinary(view, propId, reader);
+  }
+
+  /** The name of the prop with this binary props id, for the map fallback. */
+  @UnstableReactNativeAPI
+  public @Nullable String getBinaryPropName(int propId) {
+    return getOrCreateViewManagerDelegate().getBinaryPropName(propId);
+  }
+
+  String getBinaryPropFallbackReason(int propId) {
+    ViewManagerDelegate<T> delegate = getOrCreateViewManagerDelegate();
+    if (delegate instanceof ViewManagerPropertyUpdater.GenericViewManagerDelegate) {
+      return "manager does not use " + getName() + "ManagerDelegate";
+    }
+    return "delegate "
+        + delegate.getClass().getName()
+        + " has no name for binary prop "
+        + propId
+        + " (possibly checked-in output from older codegen)";
+  }
+
+  /** The value of the record {@code reader} stands on as the map path holds it. */
+  @UnstableReactNativeAPI
+  public @Nullable Object readBinaryProp(BinaryPropReader reader) {
+    return getOrCreateViewManagerDelegate().readBinaryProp(reader);
   }
 
   /**

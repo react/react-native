@@ -560,12 +560,12 @@
     "Image": {
       "source": [
         {
+          "name": "type",
           "values": [
             "invalid",
             "remote",
             "local"
-          ],
-          "name": "type"
+          ]
         },
         "uri",
         "bundle",
@@ -575,24 +575,24 @@
         "body",
         "method",
         {
+          "name": "cache",
           "values": [
             "default",
             "reload",
             "force-cache",
             "only-if-cached"
-          ],
-          "name": "cache"
+          ]
         },
         "headers"
       ],
       "defaultSource": [
         {
+          "name": "type",
           "values": [
             "invalid",
             "remote",
             "local"
-          ],
-          "name": "type"
+          ]
         },
         "uri",
         "bundle",
@@ -602,24 +602,24 @@
         "body",
         "method",
         {
+          "name": "cache",
           "values": [
             "default",
             "reload",
             "force-cache",
             "only-if-cached"
-          ],
-          "name": "cache"
+          ]
         },
         "headers"
       ],
       "loadingIndicatorSrc": [
         {
+          "name": "type",
           "values": [
             "invalid",
             "remote",
             "local"
-          ],
-          "name": "type"
+          ]
         },
         "uri",
         "bundle",
@@ -667,6 +667,57 @@
         "right",
         "bottom"
       ]
+    }
+  },
+  "codegen": {
+    "BinaryPropsFixture": {
+      "enums": {
+        "mode": [
+          "first",
+          "second"
+        ]
+      },
+      "structs": {
+        "details": [
+          "label",
+          "amount",
+          {
+            "name": "size",
+            "values": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "name": "origin",
+            "fields": [
+              "x"
+            ]
+          }
+        ],
+        "items": [
+          "label",
+          "amount"
+        ]
+      }
+    },
+    "BinaryPropsOptionalFixture": {
+      "enums": {},
+      "structs": {
+        "shape": [
+          "width"
+        ]
+      }
+    },
+    "BinaryPropsOptionalObjectFixture": {
+      "enums": {},
+      "structs": {
+        "config": [
+          "name",
+          "scale",
+          "count"
+        ]
+      }
     }
   },
   "propNames": {
@@ -992,6 +1043,31 @@
       "overScrollMode",
       "endFillColor",
       "scrollsChildToFocus"
+    ],
+    "BinaryPropsFixture": [
+      "opacity",
+      "title",
+      "enabled",
+      "count",
+      "precision",
+      "mode",
+      "level",
+      "tint",
+      "source",
+      "point",
+      "insets",
+      "dimension",
+      "numbers",
+      "details",
+      "items"
+    ],
+    "BinaryPropsOptionalFixture": [
+      "label",
+      "ratio",
+      "shape"
+    ],
+    "BinaryPropsOptionalObjectFixture": [
+      "config"
     ]
   }
 }

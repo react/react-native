@@ -11,6 +11,7 @@ import android.view.View
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.WritableMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 
 /**
@@ -97,6 +98,14 @@ internal constructor(
 
   /** A copy of a map, which the setter may keep. */
   public fun readMap(): ReadableMap? = BinaryProps.readMap(buffer, index)
+
+  /** A plain value as the map path holds it: numbers are doubles, arrays and maps are copies. */
+  public fun readValue(): Any? = BinaryProps.readValueCopy(buffer, index)
+
+  /** Puts a plain value into [map] as the map path holds it, such as a dimension field. */
+  public fun putValue(map: WritableMap, key: String) {
+    BinaryProps.putValue(map, key, buffer, index)
+  }
 
   /**
    * Applies the record through the `@ReactProp` setters of [BaseViewManager], as reflection would;

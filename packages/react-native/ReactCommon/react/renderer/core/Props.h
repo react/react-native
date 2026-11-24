@@ -25,6 +25,9 @@ namespace facebook::react {
 
 class BinaryPropsWriter;
 
+struct BinaryPropName;
+using BinaryPropNames = BinaryPropName (*)(int32_t propId);
+
 /*
  * Represents the most generic props object.
  */
@@ -70,6 +73,13 @@ class Props : public virtual Sealable, public virtual DebugStringConvertible {
       const Props &sourceProps,
       const RawProps &rawProps,
       [[maybe_unused]] const std::function<bool(const std::string &)> &filterObjectKeys = nullptr);
+
+#ifdef ANDROID
+  virtual BinaryPropNames getBinaryPropNames() const
+  {
+    return nullptr;
+  }
+#endif
 
   virtual ComponentName getDiffPropsImplementationTarget() const;
 

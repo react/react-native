@@ -1260,6 +1260,34 @@ inline BinaryPropName scrollViewPropName(int32_t propId)
 }
 
 /*
+ * The View props among a component's prop names, found at compile time.
+ */
+template <size_t N>
+struct ViewPropIds {
+  std::array<ViewPropId, N> ids{};
+  size_t size{};
+
+  constexpr std::span<const ViewPropId> span() const
+  {
+    return {ids.data(), size};
+  }
+};
+
+template <size_t N>
+consteval ViewPropIds<N> viewPropIds(const std::array<std::string_view, N> &names)
+{
+  ViewPropIds<N> result;
+  for (auto name : names) {
+    for (size_t i = 0; i < viewPropNames.size(); i++) {
+      if (viewPropNames[i] == name) {
+        result.ids[result.size++] = static_cast<ViewPropId>(i + 1);
+      }
+    }
+  }
+  return result;
+}
+
+/*
  * The props of a component whose props BinaryPropsWriter writes, or nullptr
  * for the other components.
  */
