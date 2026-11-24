@@ -42,6 +42,7 @@ import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.JSResponderHandler
 import com.facebook.react.uimanager.BinaryPropIds
+import com.facebook.react.uimanager.BinaryPropSchemaCache
 import com.facebook.react.uimanager.BinaryProps
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.IllegalViewOperationException
@@ -78,6 +79,8 @@ internal constructor(
     rootViewManager: RootViewManager,
     mountItemExecutor: MountItemExecutor,
     reactContext: ThemedReactContext,
+    private val binaryPropSchemaCache: BinaryPropSchemaCache,
+    private val loadBinaryPropSchema: (String) -> String?,
 ) {
   @Volatile
   public var isStopped: Boolean = false
@@ -651,6 +654,11 @@ internal constructor(
     )
   }
 
+  private fun getBinaryPropSchemaCache(): BinaryPropSchemaCache = binaryPropSchemaCache
+
+  private fun getBinaryPropSchema(componentName: String): String? =
+      loadBinaryPropSchema(componentName)
+
   /**
    * [createViewUnsafe] for binary props. Views whose view manager does not apply binary props get
    * them decoded into a map.
@@ -674,7 +682,15 @@ internal constructor(
       createViewUnsafe(
           componentName,
           reactTag,
-          BinaryProps.decode(buffer, start, end, viewManager.name),
+          BinaryProps.decode(
+              buffer,
+              start,
+              end,
+              viewManager.name,
+              viewManager,
+              schemaCache = getBinaryPropSchemaCache(),
+              loadSchema = ::getBinaryPropSchema,
+          ),
           stateWrapper,
           eventEmitterWrapper,
           isLayoutable,
@@ -735,7 +751,15 @@ internal constructor(
     if (viewManager == null || !viewManager.experimental_supportsBinaryProps()) {
       updateProps(
           reactTag,
-          BinaryProps.decode(buffer, start, end, viewManager?.name.orEmpty()),
+          BinaryProps.decode(
+              buffer,
+              start,
+              end,
+              viewManager?.name.orEmpty(),
+              viewManager,
+              schemaCache = getBinaryPropSchemaCache(),
+              loadSchema = ::getBinaryPropSchema,
+          ),
       )
       return
     }

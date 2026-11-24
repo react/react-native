@@ -60,7 +60,10 @@ const RESERVED_TYPES: Readonly<
   ImageSourcePrimitive: {
     cpp: {
       typeName: 'ImageSource',
-      localIncludes: ['#include <React/ImageManager.h>'],
+      localIncludes: [
+        '#include <React/ImageManager.h>',
+        '#ifdef RN_SERIALIZABLE_STATE\n#include <react/renderer/imagemanager/BinaryImageSource.h>\n#endif',
+      ],
       conversionIncludes: ['#include <React/Image.h>'],
     },
     java: {
@@ -107,6 +110,7 @@ const RESERVED_TYPES: Readonly<
       typeName: 'YGValue',
       localIncludes: [
         '#include <yoga/Yoga.h>',
+        '#ifdef RN_SERIALIZABLE_STATE\n#include <react/renderer/core/BinaryYogaValue.h>\n#endif',
         '#include <React/RendererCore.h>',
       ],
       conversionIncludes: ['#include <React/View.h>'],

@@ -9,6 +9,7 @@ package com.facebook.react.uimanager
 
 import android.view.View
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 
 /**
  * This is an interface that must be implemented by classes that wish to take over the
@@ -18,6 +19,19 @@ import com.facebook.react.bridge.ReadableArray
  * @param <T> the type of the view supported by this delegate </T>
  */
 public interface ViewManagerDelegate<T : View> {
+  @UnstableReactNativeAPI public fun supportsBinaryProps(): Boolean = false
+
+  /** The name of the prop with this binary props id, for the map fallback. */
+  @UnstableReactNativeAPI public fun getBinaryPropName(propId: Int): String? = null
+
+  /** The value of the record [reader] stands on as the map path holds it. */
+  @UnstableReactNativeAPI
+  public fun readBinaryProp(reader: BinaryPropReader): Any? = reader.readValue()
+
+  @UnstableReactNativeAPI
+  public fun setPropertyBinary(view: T, propId: Int, reader: BinaryPropReader) {
+    throw UnsupportedOperationException("Delegate does not support binary props")
+  }
 
   /**
    * Sets a property on a view managed by this view manager.

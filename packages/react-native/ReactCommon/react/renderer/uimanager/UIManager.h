@@ -49,6 +49,10 @@ class UIManager final : public ShadowTreeDelegate {
 
   ~UIManager() override;
 
+#ifdef ANDROID
+  folly::dynamic getBinaryPropSchema(const std::string &componentName) const;
+#endif
+
   void setComponentDescriptorRegistry(const SharedComponentDescriptorRegistry &componentDescriptorRegistry);
 
   /*

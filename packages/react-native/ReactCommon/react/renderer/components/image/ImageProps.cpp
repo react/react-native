@@ -12,6 +12,7 @@
 #include <react/renderer/components/view/DynamicPropsSink.h>
 #include <react/renderer/core/BinaryPropsWriter.h>
 #include <react/renderer/core/graphicsConversions.h>
+#include <react/renderer/imagemanager/BinaryImageSource.h>
 #endif
 #include <react/renderer/core/propsConversions.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
@@ -231,69 +232,13 @@ bool ImageProps::getBinaryDiffProps(
   return true;
 }
 
-namespace {
-
-// The headers of the first source, which Image also sends as a prop.
-struct ImageSourceHeaders {
-  const std::vector<std::pair<std::string, std::string>>& headers;
-};
-
-} // namespace
-
-namespace {
-
-folly::dynamic toDynamic(const ImageSourceHeaders& sourceHeaders) {
-  folly::dynamic result = folly::dynamic::object();
-  for (const auto& [name, value] : sourceHeaders.headers) {
-    result[name] = value;
-  }
-  return result;
-}
-
-} // namespace
-
-namespace {
-
-void writeValue(
-    BinaryPropsWriter& writer,
-    const ImageSourceHeaders& sourceHeaders) {
-  auto map = writer.beginMap();
-  for (const auto& [name, value] : sourceHeaders.headers) {
-    writer.string(name);
-    writer.string(value);
-  }
-  writer.end(map);
-}
-
-} // namespace
-
-static constexpr const BinaryStructDescriptor& binaryStructDescriptor(
-    std::type_identity<ImageSource>) {
-  return imageSourceLayout;
-}
-
-template <typename Sink>
-static void writeFields(Sink& sink, const ImageSource& source) {
-  sink.setEnum(ImageSourceField::Type, source.type);
-  sink.set(ImageSourceField::Uri, source.uri);
-  sink.set(ImageSourceField::Bundle, source.bundle);
-  sink.set(ImageSourceField::Scale, source.scale);
-  sink.set(ImageSourceField::Width, source.size.width);
-  sink.set(ImageSourceField::Height, source.size.height);
-  sink.set(ImageSourceField::Body, source.body);
-  sink.set(ImageSourceField::Method, source.method);
-  sink.setEnum(ImageSourceField::Cache, source.cache);
-  sink.set(
-      ImageSourceField::Headers,
-      binaryMixedValue(ImageSourceHeaders{source.headers}));
-}
-
 template <typename Sink>
 void ImageProps::diffProps(Sink& sink, const ImageProps& oldProps) const {
   if (!std::ranges::equal(sources, oldProps.sources, hasSamePayload)) {
     // Matches Image.android.js, which sends the first source's headers.
     if (!sources.empty()) {
-      sink.set(ImagePropId::Headers, ImageSourceHeaders{sources[0].headers});
+      sink.set(
+          ImagePropId::Headers, BinaryImageSourceHeaders{sources[0].headers});
     }
     sink.set(ImagePropId::Source, sources);
   }

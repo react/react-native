@@ -271,6 +271,99 @@
         },
         {}
       ]
+    },
+    "BinaryPropsFixture": {
+      "commits": [
+        {
+          "title": "golden",
+          "count": 7,
+          "mode": "second",
+          "details": {
+            "label": "golden",
+            "amount": 2.5,
+            "size": "large",
+            "origin": {
+              "x": 4
+            }
+          }
+        },
+        {
+          "title": "golden",
+          "count": 7,
+          "mode": "second",
+          "details": {
+            "label": "golden",
+            "amount": 2.5,
+            "size": "large",
+            "origin": {
+              "x": 4
+            }
+          }
+        },
+        {
+          "title": null,
+          "count": null,
+          "mode": null,
+          "details": null
+        },
+        {
+          "title": "golden",
+          "count": 7,
+          "mode": "second",
+          "details": {
+            "label": "golden",
+            "amount": 2.5,
+            "size": "large",
+            "origin": {
+              "x": 4
+            }
+          }
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "details": {
+            "origin": {
+              "x": 4
+            },
+            "size": "large",
+            "amount": 2.5,
+            "label": "golden"
+          },
+          "mode": "second",
+          "count": 7,
+          "title": "golden"
+        },
+        {},
+        {
+          "details": {
+            "origin": {
+              "x": 0
+            },
+            "size": "small",
+            "amount": 0,
+            "label": ""
+          },
+          "mode": "first",
+          "count": 0,
+          "title": ""
+        },
+        {
+          "details": {
+            "size": "large",
+            "origin": {
+              "x": 4
+            },
+            "amount": 2.5,
+            "label": "golden"
+          },
+          "mode": "second",
+          "count": 7,
+          "title": "golden"
+        },
+        {}
+      ]
     }
   }
 }

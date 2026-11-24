@@ -10,8 +10,10 @@ Implement `Props::getBinaryDiffProps` in C++ and explicitly override
 `ViewManager.experimental_supportsBinaryProps()` to return true. A delegate-less
 manager can implement `experimental_setPropFromBinary` for independent setters.
 `BinaryPropReader.applyBaseProp(manager, view)` invokes ordinary base View
-setters. Component ids start at 512; 0 identifies a component-owned Raw section.
-Unknown records can be skipped using their outer lengths.
+setters. Direct component ids must be dense starting at 512: the C++ schema
+loader stops at the first missing name. Raw id 0 is separate from this
+enumeration. Component id 600 alone does not register fallback metadata. Unknown
+records can be skipped using their outer lengths.
 
 A wrapper that applies custom props, refreshes state-derived props, then applies
 base props must override the outer `experimental_updatePropertiesFromBinary`

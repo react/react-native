@@ -15,6 +15,7 @@ private constructor(
     internal val kind: Kind,
     internal val structure: BinaryStructDescriptor? = null,
     internal val element: BinaryValueDescriptor? = null,
+    internal val preservePercentPrecision: Boolean = false,
     arms: List<BinaryValueDescriptor> = emptyList(),
     values: List<Any> = emptyList(),
 ) {
@@ -65,6 +66,9 @@ private constructor(
     @JvmField public val INT32: BinaryValueDescriptor = BinaryValueDescriptor(Kind.INT32)
     @JvmField public val FLOAT32: BinaryValueDescriptor = BinaryValueDescriptor(Kind.FLOAT32)
     @JvmField public val FLOAT64: BinaryValueDescriptor = BinaryValueDescriptor(Kind.FLOAT64)
+    @JvmField
+    public val PERCENT_EXACT: BinaryValueDescriptor =
+        BinaryValueDescriptor(Kind.PERCENT, preservePercentPrecision = true)
     @JvmField public val PERCENT: BinaryValueDescriptor = BinaryValueDescriptor(Kind.PERCENT)
     @JvmField public val STRING: BinaryValueDescriptor = BinaryValueDescriptor(Kind.STRING)
     @JvmField public val MIXED: BinaryValueDescriptor = BinaryValueDescriptor(Kind.MIXED)

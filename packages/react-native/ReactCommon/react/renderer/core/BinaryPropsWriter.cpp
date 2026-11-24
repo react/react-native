@@ -13,8 +13,29 @@
 
 #include <algorithm>
 #include <bit>
+#include <format>
 
 namespace facebook::react {
+
+void BinaryPropsWriter::removeProps(
+    size_t start,
+    std::span<const int32_t> propIds) {
+  auto output = start;
+  auto end = ints_.size();
+  for (auto input = start; input < end;) {
+    auto size = binaryTokenSize(ints_.data(), input);
+    auto propId = ints_[input] >> 8;
+    if (std::find(propIds.begin(), propIds.end(), propId) == propIds.end()) {
+      std::move(
+          ints_.begin() + input,
+          ints_.begin() + input + size,
+          ints_.begin() + output);
+      output += size;
+    }
+    input += size;
+  }
+  ints_.resize(output);
+}
 
 namespace {
 
@@ -80,8 +101,20 @@ decodeToken(const int32_t* ints, size_t position, const BinaryPropName& prop) {
       return std::bit_cast<double>(
           (static_cast<uint64_t>(static_cast<uint32_t>(payload[0])) << 32) |
           static_cast<uint32_t>(payload[1]));
-    case BinaryPropTag::Percent:
-      return std::to_string(std::bit_cast<float>(payload[0])) + "%";
+    case BinaryPropTag::Percent: {
+      auto value = std::bit_cast<float>(payload[0]);
+      if (prop.layout) {
+        if (prop.layout->kind == BinaryValueKind::Percent &&
+            prop.layout->preservePercentPrecision)
+          return std::format("{}%", value);
+        if (prop.layout->kind == BinaryValueKind::Union)
+          for (const auto& arm : prop.layout->arms)
+            if (arm.kind == BinaryValueKind::Percent &&
+                arm.preservePercentPrecision)
+              return std::format("{}%", value);
+      }
+      return std::to_string(value) + "%";
+    }
     case BinaryPropTag::String:
       return toUtf8(payload + 1, payload[0]);
     case BinaryPropTag::Array: {
@@ -165,8 +198,11 @@ folly::dynamic decodeCompactBody(
       position += 2;
       return std::bit_cast<double>(bits);
     }
-    case BinaryValueKind::Percent:
-      return toString(std::bit_cast<float>(ints[position++]), '%');
+    case BinaryValueKind::Percent: {
+      auto value = std::bit_cast<float>(ints[position++]);
+      return descriptor.preservePercentPrecision ? std::format("{}%", value)
+                                                 : toString(value, '%');
+    }
     case BinaryValueKind::String: {
       auto count = ints[position++];
       auto result = toUtf8(ints + position, count);

@@ -9,10 +9,13 @@
 
 package com.facebook.react.uimanager
 
+import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Dynamic
 import com.facebook.react.bridge.DynamicFromObject
 import com.facebook.react.bridge.NoSuchKeyException
+import com.facebook.react.bridge.ReactNoCrashSoftException
+import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableMapKeySetIterator
@@ -25,6 +28,7 @@ import com.facebook.react.views.image.readImageProp
 import com.facebook.react.views.scroll.readScrollViewProp
 import com.facebook.react.views.text.readParagraphProp
 import java.util.AbstractMap
+import org.json.JSONObject
 
 /**
  * Reads the binary props records that C++ `BinaryPropsWriter` writes into a mount transaction's int
@@ -220,37 +224,108 @@ internal object BinaryProps {
   /**
    * The records in
    * [start, end) as the map Props 2.0 sends, for view managers that do not apply binary props. [viewManagerName]
-   * selects the names of the component-local ids.
+   * selects the core component of the ids from 512. Other components use [manager]'s generated
+   * names and readers, or the cached C++ schema from [loadSchema].
    */
-  fun decode(buffer: IntArray, start: Int, end: Int, viewManagerName: String): WritableMap {
+  fun decode(
+      buffer: IntArray,
+      start: Int,
+      end: Int,
+      viewManagerName: String,
+      manager: ViewManager<*, *>? = null,
+      schemaCache: BinaryPropSchemaCache = BinaryPropSchemaCache(),
+      loadSchema: (String) -> String? = { null },
+  ): WritableMap {
     val props = HashMap<String, Any?>()
-    var i = start
-    while (i < end) {
-      val id = propId(buffer, i)
-      if (tag(buffer, i) == RAW) {
-        check(!ReactBuildConfig.DEBUG || id == BinaryPropIds.COMPONENT_SECTION) {
-          "Prop $id is a raw record, which only a view manager that applies binary props reads"
-        }
-      } else if (id < 512) {
-        props[BinaryPropIds.View.NAMES[id - 1]] = decodeViewRecord(buffer, i)
-      } else {
-        when (viewManagerName) {
-          "RCTText" ->
-              props[BinaryPropIds.Paragraph.NAMES[id - 512]] =
-                  toPlainValue(readParagraphProp(buffer, i))
-          "RCTImageView" ->
-              props[BinaryPropIds.Image.NAMES[id - 512]] = toPlainValue(readImageProp(buffer, i))
-          "RCTScrollView",
-          "AndroidHorizontalScrollView" ->
-              props[BinaryPropIds.ScrollView.NAMES[id - 512]] =
-                  toPlainValue(readScrollViewProp(buffer, i))
-          else -> error("Prop $id of $viewManagerName has no name")
-        }
+    val reader = BinaryPropReader(buffer, start, end)
+    while (true) {
+      try {
+        if (!reader.next()) break
+        val next = next(buffer, reader.index)
+        require(next > reader.index && next <= end && next <= buffer.size)
+      } catch (error: Exception) {
+        schemaCache.reportUnreadableProp(
+            viewManagerName,
+            buffer.getOrNull(reader.index)?.ushr(8) ?: -1,
+            error,
+        )
+        break
       }
-      i = next(buffer, i)
+      val id = reader.id
+      val i = reader.index
+      try {
+        if (tag(buffer, i) == RAW) {
+          if (id != BinaryPropIds.COMPONENT_SECTION) {
+            throw IllegalArgumentException("Raw record has no map representation")
+          }
+          schemaCache.reportUnreadableProp(
+              viewManagerName,
+              id,
+              IllegalArgumentException(
+                  "Component Raw props require the matching Java binary opt-in"
+              ),
+          )
+        } else if (id < 512) {
+          val name = BinaryPropIds.View.NAMES.getOrNull(id - 1)
+          requireNotNull(name) { "Prop $id has no name" }
+          props[name] = decodeViewRecord(buffer, i)
+        } else {
+          val names =
+              when (viewManagerName) {
+                "RCTText" -> BinaryPropIds.Paragraph.NAMES
+                "RCTImageView" -> BinaryPropIds.Image.NAMES
+                "RCTScrollView",
+                "AndroidHorizontalScrollView" -> BinaryPropIds.ScrollView.NAMES
+                else -> null
+              }
+          val name = names?.getOrNull(id - 512) ?: manager?.getBinaryPropName(id)
+          if (name != null) {
+            props[name] =
+                when (viewManagerName) {
+                  "RCTText" -> toPlainValue(readParagraphProp(buffer, i))
+                  "RCTImageView" -> toPlainValue(readImageProp(buffer, i))
+                  "RCTScrollView",
+                  "AndroidHorizontalScrollView" -> toPlainValue(readScrollViewProp(buffer, i))
+                  else -> toPlainValue(manager?.readBinaryProp(reader))
+                }
+          } else {
+            val schema =
+                schemaCache.fallbackSchema(viewManagerName, manager, id, loadSchema).get(id)
+            requireNotNull(schema) { "Prop $id has no name" }
+            props[schema.json.getString("name")] =
+                if (schema.layout == null) readSchemaValue(buffer, i, schema.json)
+                else readTypedSchemaValue(buffer, i, schema.layout)
+          }
+        }
+      } catch (error: Exception) {
+        schemaCache.reportUnreadableProp(viewManagerName, id, error)
+      }
     }
     return Arguments.makeNativeMap(props)
   }
+
+  private fun readTypedSchemaValue(buffer: IntArray, i: Int, layout: BinaryValueDescriptor): Any? {
+    BinaryBody.validateTaggedValue(buffer, i, BinaryBody.tokenEnd(buffer, i, buffer.size), layout)
+    return toPlainValue(BinaryBody.value(buffer, i, layout, tagged = true))
+  }
+
+  private fun readSchemaValue(buffer: IntArray, i: Int, schema: JSONObject): Any? =
+      when (tag(buffer, i)) {
+        INT -> {
+          val values = schema.getJSONArray("values")
+          if (values.length() == 0) readDouble(buffer, i) else values.getString(buffer[i + 1])
+        }
+        ARRAY -> {
+          val list = ArrayList<Any?>()
+          var element = i + 3
+          repeat(buffer[i + 1]) {
+            list.add(readSchemaValue(buffer, element, schema))
+            element = next(buffer, element)
+          }
+          list
+        }
+        else -> toPlainValue(readValueCopy(buffer, i))
+      }
 
   private fun decodeViewRecord(buffer: IntArray, i: Int): Any? =
       if (propId(buffer, i) == BinaryPropIds.View.TRANSFORM && tag(buffer, i) == ARRAY) {
@@ -288,3 +363,58 @@ private fun toPlainValue(value: Any?): Any? =
       is ReadableMap -> value.toHashMap()
       else -> value
     }
+
+internal class BinaryPropMetadata(val json: JSONObject) {
+  val layout: BinaryValueDescriptor? = json.optJSONObject("layout")?.let(BinaryValueSchema::compile)
+}
+
+internal class BinaryPropSchemaCache {
+  internal fun reportUnreadableProp(component: String, id: Int, error: Exception) {
+    synchronized(reportedProps) {
+      if (reportedProps.getOrPut(component) { HashSet() }.add(id)) {
+        ReactSoftExceptionLogger.logSoftException(
+            "BinaryProps",
+            ReactNoCrashSoftException("Skipping $component prop $id", error),
+        )
+      }
+    }
+  }
+
+  private val reportedSchemas = HashSet<String>()
+  private val schemas = HashMap<String, Map<Int, BinaryPropMetadata>>()
+  private val reportedProps = HashMap<String, MutableSet<Int>>()
+
+  internal fun fallbackSchema(
+      name: String,
+      manager: ViewManager<*, *>?,
+      id: Int,
+      load: (String) -> String?,
+  ): Map<Int, BinaryPropMetadata> =
+      synchronized(schemas) {
+        schemas[name]?.let {
+          return it
+        }
+        if (ReactBuildConfig.DEBUG && reportedSchemas.add(name)) {
+          FLog.w(
+              "BinaryProps",
+              "$name uses the C++ binary props name table: ${manager?.getBinaryPropFallbackReason(id) ?: "manager is unavailable"}. " +
+                  "Regenerate codegen and return ${name}ManagerDelegate from getDelegate().",
+          )
+        }
+        val schema = JSONObject(requireNotNull(load(name)) { "Schema for $name is unavailable" })
+        val compiled =
+            schema.keys().asSequence().associate {
+              it.toInt() to BinaryPropMetadata(schema.getJSONObject(it))
+            }
+        schemas[name] = compiled
+        compiled
+      }
+
+  public fun clear() {
+    synchronized(schemas) {
+      schemas.clear()
+      reportedSchemas.clear()
+    }
+    synchronized(reportedProps) { reportedProps.clear() }
+  }
+}

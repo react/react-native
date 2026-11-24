@@ -13,6 +13,12 @@ Object {
  */
 #pragma once
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryYogaValue.h>
+#endif
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/imagemanager/BinaryImageSource.h>
+#endif
 #include <React/Graphics.h>
 #include <React/ImageManager.h>
 #include <React/RendererCore.h>
@@ -20,6 +26,14 @@ Object {
 #include <cinttypes>
 #include <vector>
 #include <yoga/Yoga.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -89,11 +103,7 @@ struct ArrayPropsNativeComponentViewObjectStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentViewObjectStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"prop\\"] = prop;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -111,6 +121,27 @@ static inline std::string toString(const ArrayPropsNativeComponentViewObjectStru
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentViewObjectStructField : int32_t { prop };
+
+inline constexpr std::array<BinaryStructField, 1> ArrayPropsNativeComponentViewObjectStructLayoutFields{{{0, \\"prop\\", binaryString, false}}};
+inline constexpr auto ArrayPropsNativeComponentViewObjectStructLayout = makeBinaryStructDescriptor<ArrayPropsNativeComponentViewObjectStructLayoutFields>();
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewObjectStructValue{BinaryValueKind::Struct, &ArrayPropsNativeComponentViewObjectStructLayout};
+constexpr const BinaryStructDescriptor &binaryStructDescriptor(std::type_identity<ArrayPropsNativeComponentViewObjectStruct>) {
+  return ArrayPropsNativeComponentViewObjectStructLayout;
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentViewObjectStruct &value) {
+  sink.set(ArrayPropsNativeComponentViewObjectStructField::prop, value.prop);
+}
+
+inline folly::dynamic ArrayPropsNativeComponentViewObjectStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result, &ArrayPropsNativeComponentViewObjectStructLayout};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentViewObjectStruct &value) {
   return value.toDynamic();
 }
@@ -134,12 +165,7 @@ struct ArrayPropsNativeComponentViewArrayOfObjectsStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ArrayPropsNativeComponentViewArrayOfObjectsStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"prop1\\"] = prop1;
-    result[\\"prop2\\"] = prop2;
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -161,6 +187,28 @@ static inline std::string toString(const ArrayPropsNativeComponentViewArrayOfObj
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentViewArrayOfObjectsStructField : int32_t { prop1, prop2 };
+
+inline constexpr std::array<BinaryStructField, 2> ArrayPropsNativeComponentViewArrayOfObjectsStructLayoutFields{{{0, \\"prop1\\", binaryFloat32, false}, {1, \\"prop2\\", binaryInt32, false}}};
+inline constexpr auto ArrayPropsNativeComponentViewArrayOfObjectsStructLayout = makeBinaryStructDescriptor<ArrayPropsNativeComponentViewArrayOfObjectsStructLayoutFields>();
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewArrayOfObjectsStructValue{BinaryValueKind::Struct, &ArrayPropsNativeComponentViewArrayOfObjectsStructLayout};
+constexpr const BinaryStructDescriptor &binaryStructDescriptor(std::type_identity<ArrayPropsNativeComponentViewArrayOfObjectsStruct>) {
+  return ArrayPropsNativeComponentViewArrayOfObjectsStructLayout;
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ArrayPropsNativeComponentViewArrayOfObjectsStruct &value) {
+  sink.set(ArrayPropsNativeComponentViewArrayOfObjectsStructField::prop1, value.prop1);
+  sink.set(ArrayPropsNativeComponentViewArrayOfObjectsStructField::prop2, value.prop2);
+}
+
+inline folly::dynamic ArrayPropsNativeComponentViewArrayOfObjectsStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result, &ArrayPropsNativeComponentViewArrayOfObjectsStructLayout};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ArrayPropsNativeComponentViewArrayOfObjectsStruct &value) {
   return value.toDynamic();
 }
@@ -174,6 +222,10 @@ static inline void fromRawValue(const PropsParserContext& context, const RawValu
     result.emplace_back(newItem);
   }
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class ArrayPropsNativeComponentViewPropId : int32_t { names = 512, disableds = 513, progress = 514, radii = 515, colors = 516, srcs = 517, points = 518, edgeInsets = 519, dimensions = 520, sizes = 521, object = 522, arrayOfObjects = 523, arrayOfMixed = 524 };
+#endif
 
 class ArrayPropsNativeComponentViewProps final : public ViewProps {
  public:
@@ -200,6 +252,10 @@ class ArrayPropsNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -225,8 +281,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class BooleanPropNativeComponentViewPropId : int32_t { disabled = 512, disabledNullable = 513 };
+#endif
 
 class BooleanPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -242,6 +305,10 @@ class BooleanPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -268,8 +335,15 @@ Object {
 #include <React/Graphics.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class ColorPropNativeComponentViewPropId : int32_t { tintColor = 512 };
+#endif
 
 class ColorPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -284,6 +358,10 @@ class ColorPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -307,11 +385,21 @@ Object {
  */
 #pragma once
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryYogaValue.h>
+#endif
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <yoga/Yoga.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class DimensionPropNativeComponentViewPropId : int32_t { marginBack = 512 };
+#endif
 
 class DimensionPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -326,6 +414,10 @@ class DimensionPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -351,6 +443,9 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -367,6 +462,10 @@ class EdgeInsetsPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -392,6 +491,9 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -416,6 +518,9 @@ static inline std::string toString(const EnumPropNativeComponentViewAlignment &v
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+inline void writeValue(BinaryPropsWriter &writer, EnumPropNativeComponentViewAlignment value) {
+  writer.integer(binaryEnumValue(value));
+}
 static inline folly::dynamic toDynamic(const EnumPropNativeComponentViewAlignment &value) {
   return toString(value);
 }
@@ -455,6 +560,18 @@ static inline std::string toString(const EnumPropNativeComponentViewIntervals &v
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+constexpr int32_t binaryEnumValue(EnumPropNativeComponentViewIntervals value) {
+  switch (value) {
+    case EnumPropNativeComponentViewIntervals::Intervals0: return 0;
+case EnumPropNativeComponentViewIntervals::Intervals15: return 1;
+case EnumPropNativeComponentViewIntervals::Intervals30: return 2;
+case EnumPropNativeComponentViewIntervals::Intervals60: return 3;
+    default: throw std::invalid_argument(\\"Invalid numeric binary enum\\");
+  }
+}
+inline void writeValue(BinaryPropsWriter &writer, EnumPropNativeComponentViewIntervals value) {
+  writer.integer(binaryEnumValue(value));
+}
 static inline folly::dynamic toDynamic(const EnumPropNativeComponentViewIntervals &value) {
   switch (value) {
     case EnumPropNativeComponentViewIntervals::Intervals0: return 0;
@@ -465,6 +582,10 @@ static inline folly::dynamic toDynamic(const EnumPropNativeComponentViewInterval
       abort();
   }
 }
+#endif
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class EnumPropNativeComponentViewPropId : int32_t { alignment = 512, intervals = 513 };
 #endif
 
 class EnumPropNativeComponentViewProps final : public ViewProps {
@@ -481,6 +602,10 @@ class EnumPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -506,8 +631,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class EventNestedObjectPropsNativeComponentViewPropId : int32_t { disabled = 512 };
+#endif
 
 class EventNestedObjectPropsNativeComponentViewProps final : public ViewProps {
  public:
@@ -522,6 +654,10 @@ class EventNestedObjectPropsNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -547,8 +683,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class EventPropsNativeComponentViewPropId : int32_t { disabled = 512 };
+#endif
 
 class EventPropsNativeComponentViewProps final : public ViewProps {
  public:
@@ -563,6 +706,10 @@ class EventPropsNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -588,8 +735,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class FloatPropsNativeComponentViewPropId : int32_t { blurRadius = 512, blurRadius2 = 513, blurRadius3 = 514, blurRadius4 = 515, blurRadius5 = 516, blurRadius6 = 517, blurRadiusNullable = 518 };
+#endif
 
 class FloatPropsNativeComponentViewProps final : public ViewProps {
  public:
@@ -610,6 +764,10 @@ class FloatPropsNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -633,11 +791,21 @@ Object {
  */
 #pragma once
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/imagemanager/BinaryImageSource.h>
+#endif
 #include <React/ImageManager.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class ImagePropNativeComponentViewPropId : int32_t { thumbImage = 512 };
+#endif
 
 class ImagePropNativeComponentViewProps final : public ViewProps {
  public:
@@ -652,6 +820,10 @@ class ImagePropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -677,8 +849,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class IntegerPropNativeComponentViewPropId : int32_t { progress1 = 512, progress2 = 513, progress3 = 514 };
+#endif
 
 class IntegerPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -695,6 +874,10 @@ class IntegerPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -720,8 +903,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class InterfaceOnlyNativeComponentViewPropId : int32_t { title = 512 };
+#endif
 
 class InterfaceOnlyNativeComponentViewProps final : public ViewProps {
  public:
@@ -736,6 +926,10 @@ class InterfaceOnlyNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -761,8 +955,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class MixedPropNativeComponentViewPropId : int32_t { mixedProp = 512 };
+#endif
 
 class MixedPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -777,6 +978,10 @@ class MixedPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -800,12 +1005,22 @@ Object {
  */
 #pragma once
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/imagemanager/BinaryImageSource.h>
+#endif
 #include <React/Graphics.h>
 #include <React/ImageManager.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class MultiNativePropNativeComponentViewPropId : int32_t { thumbImage = 512, color = 513, thumbTintColor = 514, point = 515 };
+#endif
 
 class MultiNativePropNativeComponentViewProps final : public ViewProps {
  public:
@@ -823,6 +1038,10 @@ class MultiNativePropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -848,6 +1067,9 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -864,6 +1086,10 @@ class NoPropsNoEventsNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -887,12 +1113,23 @@ Object {
  */
 #pragma once
 
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/imagemanager/BinaryImageSource.h>
+#endif
 #include <React/Graphics.h>
 #include <React/Image.h>
 #include <React/ImageManager.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
 #include <vector>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
+
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#include <react/renderer/components/view/DynamicPropsSink.h>
+#endif
 
 namespace facebook::react {
 
@@ -915,6 +1152,9 @@ static inline std::string toString(const ObjectPropsNativeComponentStringEnumPro
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+inline void writeValue(BinaryPropsWriter &writer, ObjectPropsNativeComponentStringEnumProp value) {
+  writer.integer(binaryEnumValue(value));
+}
 static inline folly::dynamic toDynamic(const ObjectPropsNativeComponentStringEnumProp &value) {
   return toString(value);
 }
@@ -946,6 +1186,16 @@ static inline std::string toString(const ObjectPropsNativeComponentIntEnumProp &
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+constexpr int32_t binaryEnumValue(ObjectPropsNativeComponentIntEnumProp value) {
+  switch (value) {
+    case ObjectPropsNativeComponentIntEnumProp::IntEnumProp0: return 0;
+case ObjectPropsNativeComponentIntEnumProp::IntEnumProp1: return 1;
+    default: throw std::invalid_argument(\\"Invalid numeric binary enum\\");
+  }
+}
+inline void writeValue(BinaryPropsWriter &writer, ObjectPropsNativeComponentIntEnumProp value) {
+  writer.integer(binaryEnumValue(value));
+}
 static inline folly::dynamic toDynamic(const ObjectPropsNativeComponentIntEnumProp &value) {
   switch (value) {
     case ObjectPropsNativeComponentIntEnumProp::IntEnumProp0: return 0;
@@ -967,16 +1217,7 @@ struct ObjectPropsNativeComponentObjectPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsNativeComponentObjectPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"stringProp\\"] = stringProp;
-    result[\\"booleanProp\\"] = booleanProp;
-    result[\\"floatProp\\"] = floatProp;
-    result[\\"intProp\\"] = intProp;
-    result[\\"stringEnumProp\\"] = ::facebook::react::toDynamic(stringEnumProp);
-    result[\\"intEnumProp\\"] = ::facebook::react::toDynamic(intEnumProp);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1014,6 +1255,35 @@ static inline std::string toString(const ObjectPropsNativeComponentObjectPropStr
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsNativeComponentObjectPropStructField : int32_t { stringProp, booleanProp, floatProp, intProp, stringEnumProp, intEnumProp };
+inline constexpr std::array<std::string_view, 2> ObjectPropsNativeComponentObjectPropStringEnumPropStructBinaryValueValues{{\\"small\\", \\"large\\"}};
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectPropStringEnumPropStructBinaryValue{BinaryValueKind::Enum, nullptr, nullptr, {}, ObjectPropsNativeComponentObjectPropStringEnumPropStructBinaryValueValues};
+inline constexpr std::array<double, 2> ObjectPropsNativeComponentObjectPropIntEnumPropStructBinaryValueValues{{0, 1}};
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectPropIntEnumPropStructBinaryValue{BinaryValueKind::Enum, nullptr, nullptr, {}, {}, ObjectPropsNativeComponentObjectPropIntEnumPropStructBinaryValueValues};
+inline constexpr std::array<BinaryStructField, 6> ObjectPropsNativeComponentObjectPropStructLayoutFields{{{0, \\"stringProp\\", binaryString, false}, {1, \\"booleanProp\\", binaryBool, false}, {2, \\"floatProp\\", binaryFloat32, false}, {3, \\"intProp\\", binaryInt32, false}, {4, \\"stringEnumProp\\", ObjectPropsNativeComponentObjectPropStringEnumPropStructBinaryValue, false}, {5, \\"intEnumProp\\", ObjectPropsNativeComponentObjectPropIntEnumPropStructBinaryValue, false}}};
+inline constexpr auto ObjectPropsNativeComponentObjectPropStructLayout = makeBinaryStructDescriptor<ObjectPropsNativeComponentObjectPropStructLayoutFields>();
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectPropStructValue{BinaryValueKind::Struct, &ObjectPropsNativeComponentObjectPropStructLayout};
+constexpr const BinaryStructDescriptor &binaryStructDescriptor(std::type_identity<ObjectPropsNativeComponentObjectPropStruct>) {
+  return ObjectPropsNativeComponentObjectPropStructLayout;
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsNativeComponentObjectPropStruct &value) {
+  sink.set(ObjectPropsNativeComponentObjectPropStructField::stringProp, value.stringProp);
+  sink.set(ObjectPropsNativeComponentObjectPropStructField::booleanProp, value.booleanProp);
+  sink.set(ObjectPropsNativeComponentObjectPropStructField::floatProp, value.floatProp);
+  sink.set(ObjectPropsNativeComponentObjectPropStructField::intProp, value.intProp);
+  sink.setEnum(ObjectPropsNativeComponentObjectPropStructField::stringEnumProp, value.stringEnumProp);
+  sink.set(ObjectPropsNativeComponentObjectPropStructField::intEnumProp, value.intEnumProp);
+}
+
+inline folly::dynamic ObjectPropsNativeComponentObjectPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result, &ObjectPropsNativeComponentObjectPropStructLayout};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsNativeComponentObjectPropStruct &value) {
   return value.toDynamic();
 }
@@ -1026,11 +1296,7 @@ struct ObjectPropsNativeComponentObjectArrayPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsNativeComponentObjectArrayPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"array\\"] = ::facebook::react::toDynamic(array);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1048,6 +1314,27 @@ static inline std::string toString(const ObjectPropsNativeComponentObjectArrayPr
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsNativeComponentObjectArrayPropStructField : int32_t { array };
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectArrayPropArrayStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryString};
+inline constexpr std::array<BinaryStructField, 1> ObjectPropsNativeComponentObjectArrayPropStructLayoutFields{{{0, \\"array\\", ObjectPropsNativeComponentObjectArrayPropArrayStructBinaryValue, false}}};
+inline constexpr auto ObjectPropsNativeComponentObjectArrayPropStructLayout = makeBinaryStructDescriptor<ObjectPropsNativeComponentObjectArrayPropStructLayoutFields>();
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectArrayPropStructValue{BinaryValueKind::Struct, &ObjectPropsNativeComponentObjectArrayPropStructLayout};
+constexpr const BinaryStructDescriptor &binaryStructDescriptor(std::type_identity<ObjectPropsNativeComponentObjectArrayPropStruct>) {
+  return ObjectPropsNativeComponentObjectArrayPropStructLayout;
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsNativeComponentObjectArrayPropStruct &value) {
+  sink.set(ObjectPropsNativeComponentObjectArrayPropStructField::array, value.array);
+}
+
+inline folly::dynamic ObjectPropsNativeComponentObjectArrayPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result, &ObjectPropsNativeComponentObjectArrayPropStructLayout};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsNativeComponentObjectArrayPropStruct &value) {
   return value.toDynamic();
 }
@@ -1062,13 +1349,7 @@ struct ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct {
 #ifdef RN_SERIALIZABLE_STATE
   bool operator==(const ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct&) const = default;
 
-  folly::dynamic toDynamic() const {
-    folly::dynamic result = folly::dynamic::object();
-    result[\\"image\\"] = ::facebook::react::toDynamic(image);
-    result[\\"color\\"] = ::facebook::react::toDynamic(color);
-    result[\\"point\\"] = ::facebook::react::toDynamic(point);
-    return result;
-  }
+  folly::dynamic toDynamic() const;
 #endif
 };
 
@@ -1094,10 +1375,37 @@ static inline std::string toString(const ObjectPropsNativeComponentObjectPrimiti
 }
 
 #ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructField : int32_t { image, color, point };
+
+inline constexpr std::array<BinaryStructField, 3> ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayoutFields{{{0, \\"image\\", imageSourceValue, false}, {1, \\"color\\", binaryInt32, false}, {2, \\"point\\", pointValue, false}}};
+inline constexpr auto ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayout = makeBinaryStructDescriptor<ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayoutFields>();
+inline constexpr BinaryValueDescriptor ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructValue{BinaryValueKind::Struct, &ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayout};
+constexpr const BinaryStructDescriptor &binaryStructDescriptor(std::type_identity<ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct>) {
+  return ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayout;
+}
+
+template <typename Sink>
+void writeFields(Sink &sink, const ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct &value) {
+  sink.set(ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructField::image, value.image);
+  sink.set(ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructField::color, static_cast<int32_t>(*value.color));
+  sink.set(ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructField::point, value.point);
+}
+
+inline folly::dynamic ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct::toDynamic() const {
+  folly::dynamic result = folly::dynamic::object();
+  DynamicPropsSink sink{result, &ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructLayout};
+  writeFields(sink, *this);
+  return result;
+}
+
 static inline folly::dynamic toDynamic(const ObjectPropsNativeComponentObjectPrimitiveRequiredPropStruct &value) {
   return value.toDynamic();
 }
 #endif
+#ifdef RN_SERIALIZABLE_STATE
+enum class ObjectPropsNativeComponentPropId : int32_t { objectProp = 512, objectArrayProp = 513, objectPrimitiveRequiredProp = 514 };
+#endif
+
 class ObjectPropsNativeComponentProps final : public ViewProps {
  public:
   ObjectPropsNativeComponentProps() = default;
@@ -1113,6 +1421,10 @@ class ObjectPropsNativeComponentProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1139,8 +1451,15 @@ Object {
 #include <React/Graphics.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class PointPropNativeComponentViewPropId : int32_t { startPoint = 512 };
+#endif
 
 class PointPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -1155,6 +1474,10 @@ class PointPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   
@@ -1180,8 +1503,15 @@ Object {
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
+
+#ifdef RN_SERIALIZABLE_STATE
+enum class StringPropNativeComponentViewPropId : int32_t { placeholder = 512, defaultValue = 513 };
+#endif
 
 class StringPropNativeComponentViewProps final : public ViewProps {
  public:
@@ -1197,6 +1527,10 @@ class StringPropNativeComponentViewProps final : public ViewProps {
   ComponentName getDiffPropsImplementationTarget() const override;
 
   folly::dynamic getDiffProps(const Props* prevProps) const override;
+  #ifdef ANDROID
+  bool getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const override;
+  BinaryPropNames getBinaryPropNames() const override;
+  #endif
   #endif
 
   

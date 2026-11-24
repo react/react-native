@@ -67,6 +67,7 @@ struct BinaryValueDescriptor {
   BinaryValueDescriptors arms{};
   std::span<const std::string_view> values{};
   std::span<const double> numericValues{};
+  bool preservePercentPrecision{};
 
   constexpr bool isCompactStructArray() const
   {
@@ -227,6 +228,7 @@ inline constexpr BinaryValueDescriptor binaryInt32{BinaryValueKind::Int32};
 inline constexpr BinaryValueDescriptor binaryFloat32{BinaryValueKind::Float32};
 inline constexpr BinaryValueDescriptor binaryFloat64{BinaryValueKind::Float64};
 inline constexpr BinaryValueDescriptor binaryPercent{BinaryValueKind::Percent};
+inline constexpr BinaryValueDescriptor binaryPercentExact{BinaryValueKind::Percent, nullptr, nullptr, {}, {}, {}, true};
 inline constexpr BinaryValueDescriptor binaryString{BinaryValueKind::String};
 inline constexpr BinaryValueDescriptor binaryMixed{BinaryValueKind::Mixed};
 

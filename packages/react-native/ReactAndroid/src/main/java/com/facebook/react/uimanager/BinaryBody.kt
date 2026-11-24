@@ -9,6 +9,7 @@
 
 package com.facebook.react.uimanager
 
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.UnexpectedNativeTypeException
 import com.facebook.react.uimanager.BinaryValueDescriptor.Kind
@@ -160,6 +161,7 @@ internal object BinaryBody {
           BinaryProps.COMPACT_STRUCT_ARRAY,
           BinaryProps.ARRAY -> Kind.ARRAY
           BinaryProps.INT -> Kind.ENUM
+          BinaryProps.PERCENT -> Kind.PERCENT
           else -> return descriptor
         }
     var selected: BinaryValueDescriptor? = null
@@ -184,11 +186,17 @@ internal object BinaryBody {
       val tag = BinaryProps.tag(buffer, start)
       if (
           tag == BinaryProps.INT ||
+              tag == BinaryProps.PERCENT ||
               tag == BinaryProps.COMPACT_STRUCT ||
               tag == BinaryProps.COMPACT_STRUCT_ARRAY
       ) {
         layout = taggedDescriptor(buffer, start, layout)
-        if (tag != BinaryProps.INT || layout.kind == Kind.ENUM) position++ else layout = null
+        if (
+            (tag == BinaryProps.INT && layout.kind != Kind.ENUM) ||
+                (tag == BinaryProps.PERCENT && layout.kind != Kind.PERCENT)
+        )
+            layout = null
+        else position++
       } else layout = null
     }
     while (layout?.kind == Kind.UNION) layout = layout.arms[buffer[position++]]
@@ -318,7 +326,8 @@ internal object BinaryBody {
       when (layout?.kind) {
         null -> BinaryProps.readString(buffer, position)
         Kind.STRING -> String(buffer, position + 1, buffer[position])
-        Kind.PERCENT -> BinaryPercent.format(Float.fromBits(buffer[position]))
+        Kind.PERCENT ->
+            BinaryPercent.format(Float.fromBits(buffer[position]), layout.preservePercentPrecision)
         Kind.ENUM -> layout.values[buffer[position]] as String
         else -> error("Invalid binary string descriptor")
       }
@@ -330,7 +339,7 @@ internal object BinaryBody {
       start: Int,
       descriptor: BinaryValueDescriptor?,
       tagged: Boolean = false,
-  ): BinaryReadableMap? {
+  ): ReadableMap? {
     if (type(buffer, start, descriptor, tagged) == ReadableType.Null) return null
     expect(buffer, start, descriptor, ReadableType.Map, tagged)
     if (tagged && BinaryProps.tag(buffer, start) == BinaryProps.MAP)

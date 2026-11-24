@@ -12,6 +12,8 @@
 
 import type {SchemaType} from '../../../CodegenSchema.js';
 
+const BINARY_PROP_TYPES: SchemaType = require('./binary-props-schema');
+
 const NO_PROPS_NO_EVENTS: SchemaType = {
   modules: {
     NoPropsNoEvents: {
@@ -3763,7 +3765,41 @@ const OBJECT_PROPS_WITH_OPTIONAL_OBJECT_GEN: SchemaType = {
   },
 };
 
+const SHADOWED_VIEW_PROPS: SchemaType = {
+  modules: {
+    ShadowedView: {
+      type: 'Component',
+      components: {
+        ShadowedView: {
+          extendsProps: [
+            {
+              type: 'ReactNativeBuiltInType',
+              knownTypeName: 'ReactNativeCoreViewProps',
+            },
+          ],
+          events: [],
+          commands: [],
+          props: [
+            {
+              name: 'opacity',
+              optional: true,
+              typeAnnotation: {type: 'FloatTypeAnnotation', default: 1},
+            },
+            {
+              name: 'nativeID',
+              optional: true,
+              typeAnnotation: {type: 'StringTypeAnnotation', default: ''},
+            },
+          ],
+        },
+      },
+    },
+  },
+};
+
 module.exports = {
+  BINARY_PROP_TYPES,
+  SHADOWED_VIEW_PROPS,
   NO_PROPS_NO_EVENTS,
   INTERFACE_ONLY,
   BOOLEAN_PROP,

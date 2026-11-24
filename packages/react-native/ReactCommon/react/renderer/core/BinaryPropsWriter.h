@@ -9,6 +9,7 @@
 
 #include <folly/dynamic.h>
 #include <react/renderer/core/BinaryPropNames.h>
+#include <react/renderer/graphics/Color.h>
 #include <react/renderer/graphics/Float.h>
 #include <react/renderer/graphics/Point.h>
 #include <react/renderer/graphics/RectangleEdges.h>
@@ -27,6 +28,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+struct YGValue;
 
 namespace facebook::react {
 
@@ -72,6 +75,29 @@ template <typename T>
 BinaryUnionArm<T> binaryUnionArm(size_t index, const T &value)
 {
   return {index, value};
+}
+
+struct BinaryEnumSet {
+  uint32_t mask;
+  std::span<const std::string_view> values;
+};
+
+inline BinaryEnumSet binaryEnumSet(uint32_t mask, std::span<const std::string_view> values)
+{
+  if (values.size() < 32 && (mask >> values.size()) != 0)
+    throw std::invalid_argument("Invalid binary enum set");
+  return {mask, values};
+}
+
+inline folly::dynamic toDynamic(const BinaryEnumSet &value)
+{
+  auto result = folly::dynamic::array();
+  auto mask = value.mask;
+  while (mask) {
+    result.push_back(std::string(value.values[std::countr_zero(mask)]));
+    mask &= mask - 1;
+  }
+  return result;
 }
 
 template <typename T>
@@ -214,6 +240,13 @@ class BinaryPropsWriter {
   template <typename T>
   void writeCompactBody(const BinaryValueDescriptor &descriptor, const T &value);
 
+  void writeCompactBody(const BinaryValueDescriptor &descriptor, const ::YGValue &value);
+
+  void writeCompactBody(const BinaryValueDescriptor &descriptor, const SharedColor &value)
+  {
+    writeCompactBody(descriptor, static_cast<int32_t>(*value));
+  }
+
   template <typename T>
   void writeCompactBody(const BinaryValueDescriptor &descriptor, const BinaryUnionArm<T> &arm)
   {
@@ -222,6 +255,24 @@ class BinaryPropsWriter {
     }
     ints_.push_back(static_cast<int32_t>(arm.index));
     writeCompactBody(descriptor.arms[arm.index], arm.value);
+  }
+
+  void writeCompactBody(const BinaryValueDescriptor &descriptor, const BinaryEnumSet &value)
+  {
+    if (descriptor.kind != BinaryValueKind::Array || !descriptor.element ||
+        descriptor.element->kind != BinaryValueKind::Enum)
+      throw std::invalid_argument("Expected a binary enum array");
+    auto count = static_cast<int32_t>(std::popcount(value.mask));
+    ints_.push_back(count);
+    ints_.push_back(count);
+    auto mask = value.mask;
+    while (mask) {
+      auto index = std::countr_zero(mask);
+      if (static_cast<size_t>(index) >= descriptor.element->values.size())
+        throw std::invalid_argument("Invalid binary enum set index");
+      ints_.push_back(index);
+      mask &= mask - 1;
+    }
   }
 
   template <typename T>
@@ -248,6 +299,12 @@ class BinaryPropsWriter {
    * Drops a Raw record that `beginRaw` started, with everything written since.
    */
   void discard(const BinaryRawSection &section);
+
+  /*
+   * Drops the records of these View props written since `start`: a component
+   * whose spec declares them again writes its own.
+   */
+  void removeProps(size_t start, std::span<const int32_t> propIds);
 
   void null();
   void boolean(bool value);
@@ -458,6 +515,24 @@ template <typename T>
 void writeValue(BinaryPropsWriter &writer, const T &value)
 {
   writeDynamic(writer, value);
+}
+
+template <typename T>
+  requires std::same_as<T, SharedColor>
+void writeValue(BinaryPropsWriter &writer, const T &value)
+{
+  writer.integer(static_cast<int32_t>(*value));
+}
+
+inline void writeValue(BinaryPropsWriter &writer, const BinaryEnumSet &value)
+{
+  auto array = writer.beginArray();
+  auto mask = value.mask;
+  while (mask) {
+    writer.integer(std::countr_zero(mask));
+    mask &= mask - 1;
+  }
+  writer.end(array);
 }
 
 template <typename T>

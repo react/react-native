@@ -1278,6 +1278,195 @@
       }
     }
   },
+  "codegen": {
+    "BinaryPropsFixture": {
+      "enums": {
+        "mode": [
+          "first",
+          "second"
+        ]
+      },
+      "structs": {
+        "source": {
+          "struct": [
+            {
+              "name": "type",
+              "value": {
+                "enum": [
+                  "invalid",
+                  "remote",
+                  "local"
+                ]
+              }
+            },
+            {
+              "name": "uri",
+              "value": "string"
+            },
+            {
+              "name": "bundle",
+              "value": "string"
+            },
+            {
+              "name": "scale",
+              "value": "float32"
+            },
+            {
+              "name": "width",
+              "value": "float32"
+            },
+            {
+              "name": "height",
+              "value": "float32"
+            },
+            {
+              "name": "body",
+              "value": "string"
+            },
+            {
+              "name": "method",
+              "value": "string"
+            },
+            {
+              "name": "cache",
+              "value": {
+                "enum": [
+                  "default",
+                  "reload",
+                  "force-cache",
+                  "only-if-cached"
+                ]
+              }
+            },
+            {
+              "name": "headers",
+              "value": "mixed"
+            }
+          ]
+        },
+        "point": {
+          "struct": [
+            {
+              "name": "x",
+              "value": "float32"
+            },
+            {
+              "name": "y",
+              "value": "float32"
+            }
+          ]
+        },
+        "insets": {
+          "struct": [
+            {
+              "name": "left",
+              "value": "float32"
+            },
+            {
+              "name": "top",
+              "value": "float32"
+            },
+            {
+              "name": "right",
+              "value": "float32"
+            },
+            {
+              "name": "bottom",
+              "value": "float32"
+            }
+          ]
+        },
+        "details": {
+          "struct": [
+            {
+              "name": "label",
+              "value": "string"
+            },
+            {
+              "name": "amount",
+              "value": "float64"
+            },
+            {
+              "name": "size",
+              "value": {
+                "enum": [
+                  "small",
+                  "large"
+                ]
+              }
+            },
+            {
+              "name": "origin",
+              "value": {
+                "struct": [
+                  {
+                    "name": "x",
+                    "value": "float32"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "items": {
+          "array": {
+            "struct": [
+              {
+                "name": "label",
+                "value": "string"
+              },
+              {
+                "name": "amount",
+                "value": "float64"
+              }
+            ]
+          }
+        }
+      },
+      "numericEnums": {
+        "level": [
+          0,
+          2
+        ]
+      }
+    },
+    "BinaryPropsOptionalFixture": {
+      "enums": {},
+      "structs": {
+        "shape": {
+          "struct": [
+            {
+              "name": "width",
+              "value": "float32"
+            }
+          ]
+        }
+      }
+    },
+    "BinaryPropsOptionalObjectFixture": {
+      "enums": {},
+      "structs": {
+        "config": {
+          "struct": [
+            {
+              "name": "name",
+              "value": "string",
+              "optional": true
+            },
+            {
+              "name": "scale",
+              "value": "float32",
+              "optional": true
+            },
+            {
+              "name": "count",
+              "value": "int32"
+            }
+          ]
+        }
+      }
+    }
+  },
   "propNames": {
     "View": [
       "elevation",
@@ -1606,6 +1795,33 @@
       "overScrollMode",
       "endFillColor",
       "scrollsChildToFocus"
+    ],
+    "BinaryPropsFixture": [
+      "opacity",
+      "title",
+      "enabled",
+      "count",
+      "precision",
+      "mode",
+      "level",
+      "tint",
+      "source",
+      "point",
+      "insets",
+      "dimension",
+      "numbers",
+      "details",
+      "items",
+      "payload"
+    ],
+    "BinaryPropsOptionalFixture": [
+      "label",
+      "ratio",
+      "shape",
+      "payload"
+    ],
+    "BinaryPropsOptionalObjectFixture": [
+      "config"
     ]
   }
 }

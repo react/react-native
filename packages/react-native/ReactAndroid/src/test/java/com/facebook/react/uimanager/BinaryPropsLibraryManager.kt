@@ -13,6 +13,7 @@ package com.facebook.react.uimanager
 import android.view.View
 import android.widget.FrameLayout
 import com.facebook.react.bridge.Dynamic
+import com.facebook.react.bridge.DynamicFromObject
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
@@ -163,8 +164,8 @@ internal class BinaryPropsLibraryManager(
           while (records.next()) if (records.id == 1)
               customMap(view, checkNotNull(records.readMap()))
         }
-        512 -> values(view).data = reader.readMap(point)
-        513 -> values(view).items = reader.readArray(point.value)
+        512 -> custom(view, "data", DynamicFromObject(reader.readMap(point)))
+        513 -> custom(view, "items", DynamicFromObject(reader.readArray(point.value)))
       }
     }
     if (overrides != null) customMap(view, overrides)
@@ -207,6 +208,24 @@ internal class BinaryPropsLibraryManager(
 
   internal companion object {
     val point =
-        BinaryStructDescriptor(BinaryStructDescriptor.Field(0, "x", BinaryValueDescriptor.INT32))
+        BinaryStructDescriptor(
+            BinaryStructDescriptor.Field(0, "x", BinaryValueDescriptor.INT32),
+            BinaryStructDescriptor.Field(
+                1,
+                "unit",
+                BinaryValueDescriptor.union(
+                    BinaryValueDescriptor.FLOAT32,
+                    BinaryValueDescriptor.PERCENT_EXACT,
+                    BinaryValueDescriptor.enumeration(
+                        "undefined",
+                        "auto",
+                        "max-content",
+                        "fit-content",
+                        "stretch",
+                    ),
+                ),
+                true,
+            ),
+        )
   }
 }

@@ -16,6 +16,12 @@ Object {
 #include <React/Image.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -39,6 +45,9 @@ ArrayPropsNativeComponentViewProps::ArrayPropsNativeComponentViewProps(
     arrayOfMixed(convertRawProp(context, rawProps, \\"arrayOfMixed\\", sourceProps.arrayOfMixed, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto ArrayPropsNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 13>{\\"names\\", \\"disableds\\", \\"progress\\", \\"radii\\", \\"colors\\", \\"srcs\\", \\"points\\", \\"edgeInsets\\", \\"dimensions\\", \\"sizes\\", \\"object\\", \\"arrayOfObjects\\", \\"arrayOfMixed\\"});
+
 ComponentName ArrayPropsNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"ArrayPropsNativeComponentView\\";
 }
@@ -53,6 +62,9 @@ folly::dynamic ArrayPropsNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : ArrayPropsNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (names != oldProps->names) {
     result[\\"names\\"] = toDynamic(names);
@@ -91,7 +103,7 @@ folly::dynamic ArrayPropsNativeComponentViewProps::getDiffProps(
   }
     
   if (sizes != oldProps->sizes) {
-    result[\\"sizes\\"] = toDynamic(sizes);
+    result[\\"sizes\\"] = toDynamic(binaryEnumSet(sizes, std::array<std::string_view, 2>{\\"small\\", \\"large\\"}));
   }
     
   if (object != oldProps->object) {
@@ -107,6 +119,111 @@ folly::dynamic ArrayPropsNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewNamesStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryString};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewDisabledsStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryBool};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewProgressStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryInt32};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewRadiiStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryFloat32};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewColorsStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryInt32};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewSrcsStructBinaryValue{BinaryValueKind::Array, nullptr, &imageSourceValue};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewPointsStructBinaryValue{BinaryValueKind::Array, nullptr, &pointValue};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewEdgeInsetsStructBinaryValue{BinaryValueKind::Array, nullptr, &edgeInsetsValue};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewDimensionsStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryYogaValueDescriptor};
+inline constexpr std::array<std::string_view, 2> ArrayPropsNativeComponentViewSizesStructBinaryValueElementValues{{\\"small\\", \\"large\\"}};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewSizesStructBinaryValueElement{BinaryValueKind::Enum, nullptr, nullptr, {}, ArrayPropsNativeComponentViewSizesStructBinaryValueElementValues};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewSizesStructBinaryValue{BinaryValueKind::Array, nullptr, &ArrayPropsNativeComponentViewSizesStructBinaryValueElement};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewObjectStructBinaryValue{BinaryValueKind::Array, nullptr, &ArrayPropsNativeComponentViewObjectStructValue};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewArrayOfObjectsStructBinaryValue{BinaryValueKind::Array, nullptr, &ArrayPropsNativeComponentViewArrayOfObjectsStructValue};
+inline constexpr BinaryValueDescriptor ArrayPropsNativeComponentViewArrayOfMixedStructBinaryValue{BinaryValueKind::Array, nullptr, &binaryMixed};
+#ifdef ANDROID
+bool ArrayPropsNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = ArrayPropsNativeComponentViewProps();
+  const ArrayPropsNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const ArrayPropsNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (ArrayPropsNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, ArrayPropsNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (names != oldProps->names) {
+    writer.set(ArrayPropsNativeComponentViewPropId::names, names);
+  }
+    
+  if (disableds != oldProps->disableds) {
+    writer.set(ArrayPropsNativeComponentViewPropId::disableds, disableds);
+  }
+    
+  if (progress != oldProps->progress) {
+    writer.set(ArrayPropsNativeComponentViewPropId::progress, progress);
+  }
+    
+  if (radii != oldProps->radii) {
+    writer.set(ArrayPropsNativeComponentViewPropId::radii, radii);
+  }
+    
+  if (colors != oldProps->colors) {
+    writer.set(ArrayPropsNativeComponentViewPropId::colors, colors);
+  }
+    
+  if (srcs != oldProps->srcs) {
+    writer.set(ArrayPropsNativeComponentViewPropId::srcs, srcs);
+  }
+    
+  if (points != oldProps->points) {
+    writer.set(ArrayPropsNativeComponentViewPropId::points, points);
+  }
+    
+  if (edgeInsets != oldProps->edgeInsets) {
+    writer.set(ArrayPropsNativeComponentViewPropId::edgeInsets, edgeInsets);
+  }
+    
+  if (dimensions != oldProps->dimensions) {
+    writer.set(ArrayPropsNativeComponentViewPropId::dimensions, dimensions);
+  }
+    
+  if (sizes != oldProps->sizes) {
+    writer.set(ArrayPropsNativeComponentViewPropId::sizes, binaryEnumSet(sizes, ArrayPropsNativeComponentViewSizesStructBinaryValue.element->values));
+  }
+    
+  if (object != oldProps->object) {
+    writer.set(ArrayPropsNativeComponentViewPropId::object, object);
+  }
+    
+  if (arrayOfObjects != oldProps->arrayOfObjects) {
+    writer.set(ArrayPropsNativeComponentViewPropId::arrayOfObjects, arrayOfObjects);
+  }
+    
+  if (arrayOfMixed != oldProps->arrayOfMixed) {
+    writer.set(ArrayPropsNativeComponentViewPropId::arrayOfMixed, arrayOfMixed);
+  }
+  return true;
+}
+
+BinaryPropNames ArrayPropsNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"names\\", {}, &ArrayPropsNativeComponentViewNamesStructBinaryValue};
+      case 513: return {\\"disableds\\", {}, &ArrayPropsNativeComponentViewDisabledsStructBinaryValue};
+      case 514: return {\\"progress\\", {}, &ArrayPropsNativeComponentViewProgressStructBinaryValue};
+      case 515: return {\\"radii\\", {}, &ArrayPropsNativeComponentViewRadiiStructBinaryValue};
+      case 516: return {\\"colors\\", {}, &ArrayPropsNativeComponentViewColorsStructBinaryValue};
+      case 517: return {\\"srcs\\", {}, &ArrayPropsNativeComponentViewSrcsStructBinaryValue};
+      case 518: return {\\"points\\", {}, &ArrayPropsNativeComponentViewPointsStructBinaryValue};
+      case 519: return {\\"edgeInsets\\", {}, &ArrayPropsNativeComponentViewEdgeInsetsStructBinaryValue};
+      case 520: return {\\"dimensions\\", {}, &ArrayPropsNativeComponentViewDimensionsStructBinaryValue};
+      case 521: return {\\"sizes\\", {}, &ArrayPropsNativeComponentViewSizesStructBinaryValue};
+      case 522: return {\\"object\\", {}, &ArrayPropsNativeComponentViewObjectStructBinaryValue};
+      case 523: return {\\"arrayOfObjects\\", {}, &ArrayPropsNativeComponentViewArrayOfObjectsStructBinaryValue};
+      case 524: return {\\"arrayOfMixed\\", {}, &ArrayPropsNativeComponentViewArrayOfMixedStructBinaryValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -128,6 +245,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -140,6 +263,9 @@ BooleanPropNativeComponentViewProps::BooleanPropNativeComponentViewProps(
     disabledNullable(convertRawProp(context, rawProps, \\"disabledNullable\\", sourceProps.disabledNullable, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto BooleanPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 2>{\\"disabled\\", \\"disabledNullable\\"});
+
 ComponentName BooleanPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"BooleanPropNativeComponentView\\";
 }
@@ -154,6 +280,9 @@ folly::dynamic BooleanPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : BooleanPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (disabled != oldProps->disabled) {
     result[\\"disabled\\"] = disabled;
@@ -164,6 +293,42 @@ folly::dynamic BooleanPropNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool BooleanPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = BooleanPropNativeComponentViewProps();
+  const BooleanPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const BooleanPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (BooleanPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, BooleanPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (disabled != oldProps->disabled) {
+    writer.set(BooleanPropNativeComponentViewPropId::disabled, disabled);
+  }
+    
+  if (disabledNullable != oldProps->disabledNullable) {
+    writer.set(BooleanPropNativeComponentViewPropId::disabledNullable, disabledNullable);
+  }
+  return true;
+}
+
+BinaryPropNames BooleanPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"disabled\\", {}, &binaryBool};
+      case 513: return {\\"disabledNullable\\", {}, &binaryBool};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -185,6 +350,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -196,6 +367,9 @@ ColorPropNativeComponentViewProps::ColorPropNativeComponentViewProps(
     tintColor(convertRawProp(context, rawProps, \\"tintColor\\", sourceProps.tintColor, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto ColorPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"tintColor\\"});
+
 ComponentName ColorPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"ColorPropNativeComponentView\\";
 }
@@ -210,12 +384,46 @@ folly::dynamic ColorPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : ColorPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (tintColor != oldProps->tintColor) {
     result[\\"tintColor\\"] = *tintColor;
   }
   return result;
 }
+
+#ifdef ANDROID
+bool ColorPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = ColorPropNativeComponentViewProps();
+  const ColorPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const ColorPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (ColorPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, ColorPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (tintColor != oldProps->tintColor) {
+    writer.set(ColorPropNativeComponentViewPropId::tintColor, *tintColor);
+  }
+  return true;
+}
+
+BinaryPropNames ColorPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"tintColor\\", {}, &binaryInt32};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -238,6 +446,12 @@ Object {
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
 #include <React/View.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -249,6 +463,9 @@ DimensionPropNativeComponentViewProps::DimensionPropNativeComponentViewProps(
     marginBack(convertRawProp(context, rawProps, \\"marginBack\\", sourceProps.marginBack, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto DimensionPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"marginBack\\"});
+
 ComponentName DimensionPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"DimensionPropNativeComponentView\\";
 }
@@ -263,12 +480,46 @@ folly::dynamic DimensionPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : DimensionPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (marginBack != oldProps->marginBack) {
     result[\\"marginBack\\"] = toDynamic(marginBack);
   }
   return result;
 }
+
+#ifdef ANDROID
+bool DimensionPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = DimensionPropNativeComponentViewProps();
+  const DimensionPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const DimensionPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (DimensionPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, DimensionPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (marginBack != oldProps->marginBack) {
+    writer.set(DimensionPropNativeComponentViewPropId::marginBack, marginBack);
+  }
+  return true;
+}
+
+BinaryPropNames DimensionPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"marginBack\\", {}, &binaryYogaValueDescriptor};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -290,6 +541,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -301,6 +558,9 @@ EdgeInsetsPropNativeComponentViewProps::EdgeInsetsPropNativeComponentViewProps(
      {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto EdgeInsetsPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 0>{});
+
 ComponentName EdgeInsetsPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"EdgeInsetsPropNativeComponentView\\";
 }
@@ -315,9 +575,40 @@ folly::dynamic EdgeInsetsPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : EdgeInsetsPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   return result;
 }
+
+#ifdef ANDROID
+bool EdgeInsetsPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = EdgeInsetsPropNativeComponentViewProps();
+  const EdgeInsetsPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const EdgeInsetsPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (EdgeInsetsPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, EdgeInsetsPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  return true;
+}
+
+BinaryPropNames EdgeInsetsPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -339,6 +630,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -351,6 +648,9 @@ EnumPropNativeComponentViewProps::EnumPropNativeComponentViewProps(
     intervals(convertRawProp(context, rawProps, \\"intervals\\", sourceProps.intervals, {EnumPropNativeComponentViewIntervals::Intervals0})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto EnumPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 2>{\\"alignment\\", \\"intervals\\"});
+
 ComponentName EnumPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"EnumPropNativeComponentView\\";
 }
@@ -365,6 +665,9 @@ folly::dynamic EnumPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : EnumPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (alignment != oldProps->alignment) {
     result[\\"alignment\\"] = toDynamic(alignment);
@@ -375,6 +678,45 @@ folly::dynamic EnumPropNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+inline constexpr std::array<std::string_view, 3> EnumPropNativeComponentViewAlignmentStructBinaryValueValues{{\\"top\\", \\"center\\", \\"bottom-right\\"}};
+inline constexpr BinaryValueDescriptor EnumPropNativeComponentViewAlignmentStructBinaryValue{BinaryValueKind::Enum, nullptr, nullptr, {}, EnumPropNativeComponentViewAlignmentStructBinaryValueValues};
+inline constexpr std::array<double, 4> EnumPropNativeComponentViewIntervalsStructBinaryValueValues{{0, 15, 30, 60}};
+inline constexpr BinaryValueDescriptor EnumPropNativeComponentViewIntervalsStructBinaryValue{BinaryValueKind::Enum, nullptr, nullptr, {}, {}, EnumPropNativeComponentViewIntervalsStructBinaryValueValues};
+#ifdef ANDROID
+bool EnumPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = EnumPropNativeComponentViewProps();
+  const EnumPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const EnumPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (EnumPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, EnumPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (alignment != oldProps->alignment) {
+    writer.setEnum(EnumPropNativeComponentViewPropId::alignment, alignment);
+  }
+    
+  if (intervals != oldProps->intervals) {
+    writer.setEnum(EnumPropNativeComponentViewPropId::intervals, intervals);
+  }
+  return true;
+}
+
+BinaryPropNames EnumPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"alignment\\", EnumPropNativeComponentViewAlignmentStructBinaryValue.values, &EnumPropNativeComponentViewAlignmentStructBinaryValue};
+      case 513: return {\\"intervals\\", {}, &EnumPropNativeComponentViewIntervalsStructBinaryValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -396,6 +738,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -407,6 +755,9 @@ EventNestedObjectPropsNativeComponentViewProps::EventNestedObjectPropsNativeComp
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto EventNestedObjectPropsNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"disabled\\"});
+
 ComponentName EventNestedObjectPropsNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"EventNestedObjectPropsNativeComponentView\\";
 }
@@ -421,12 +772,46 @@ folly::dynamic EventNestedObjectPropsNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : EventNestedObjectPropsNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (disabled != oldProps->disabled) {
     result[\\"disabled\\"] = disabled;
   }
   return result;
 }
+
+#ifdef ANDROID
+bool EventNestedObjectPropsNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = EventNestedObjectPropsNativeComponentViewProps();
+  const EventNestedObjectPropsNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const EventNestedObjectPropsNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (EventNestedObjectPropsNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, EventNestedObjectPropsNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (disabled != oldProps->disabled) {
+    writer.set(EventNestedObjectPropsNativeComponentViewPropId::disabled, disabled);
+  }
+  return true;
+}
+
+BinaryPropNames EventNestedObjectPropsNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"disabled\\", {}, &binaryBool};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -448,6 +833,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -459,6 +850,9 @@ EventPropsNativeComponentViewProps::EventPropsNativeComponentViewProps(
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto EventPropsNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"disabled\\"});
+
 ComponentName EventPropsNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"EventPropsNativeComponentView\\";
 }
@@ -473,12 +867,46 @@ folly::dynamic EventPropsNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : EventPropsNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (disabled != oldProps->disabled) {
     result[\\"disabled\\"] = disabled;
   }
   return result;
 }
+
+#ifdef ANDROID
+bool EventPropsNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = EventPropsNativeComponentViewProps();
+  const EventPropsNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const EventPropsNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (EventPropsNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, EventPropsNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (disabled != oldProps->disabled) {
+    writer.set(EventPropsNativeComponentViewPropId::disabled, disabled);
+  }
+  return true;
+}
+
+BinaryPropNames EventPropsNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"disabled\\", {}, &binaryBool};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -500,6 +928,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -517,6 +951,9 @@ FloatPropsNativeComponentViewProps::FloatPropsNativeComponentViewProps(
     blurRadiusNullable(convertRawProp(context, rawProps, \\"blurRadiusNullable\\", sourceProps.blurRadiusNullable, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto FloatPropsNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 7>{\\"blurRadius\\", \\"blurRadius2\\", \\"blurRadius3\\", \\"blurRadius4\\", \\"blurRadius5\\", \\"blurRadius6\\", \\"blurRadiusNullable\\"});
+
 ComponentName FloatPropsNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"FloatPropsNativeComponentView\\";
 }
@@ -531,6 +968,9 @@ folly::dynamic FloatPropsNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : FloatPropsNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if ((blurRadius != oldProps->blurRadius) && !(std::isnan(blurRadius) && std::isnan(oldProps->blurRadius))) {
     result[\\"blurRadius\\"] = blurRadius;
@@ -561,6 +1001,67 @@ folly::dynamic FloatPropsNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool FloatPropsNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = FloatPropsNativeComponentViewProps();
+  const FloatPropsNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const FloatPropsNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (FloatPropsNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, FloatPropsNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if ((blurRadius != oldProps->blurRadius) && !(std::isnan(blurRadius) && std::isnan(oldProps->blurRadius))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius, blurRadius);
+  }
+    
+  if ((blurRadius2 != oldProps->blurRadius2) && !(std::isnan(blurRadius2) && std::isnan(oldProps->blurRadius2))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius2, blurRadius2);
+  }
+    
+  if ((blurRadius3 != oldProps->blurRadius3) && !(std::isnan(blurRadius3) && std::isnan(oldProps->blurRadius3))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius3, blurRadius3);
+  }
+    
+  if ((blurRadius4 != oldProps->blurRadius4) && !(std::isnan(blurRadius4) && std::isnan(oldProps->blurRadius4))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius4, blurRadius4);
+  }
+    
+  if ((blurRadius5 != oldProps->blurRadius5) && !(std::isnan(blurRadius5) && std::isnan(oldProps->blurRadius5))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius5, blurRadius5);
+  }
+    
+  if ((blurRadius6 != oldProps->blurRadius6) && !(std::isnan(blurRadius6) && std::isnan(oldProps->blurRadius6))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadius6, blurRadius6);
+  }
+    
+  if ((blurRadiusNullable != oldProps->blurRadiusNullable) && !(std::isnan(blurRadiusNullable) && std::isnan(oldProps->blurRadiusNullable))) {
+    writer.set(FloatPropsNativeComponentViewPropId::blurRadiusNullable, blurRadiusNullable);
+  }
+  return true;
+}
+
+BinaryPropNames FloatPropsNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"blurRadius\\", {}, &binaryFloat32};
+      case 513: return {\\"blurRadius2\\", {}, &binaryFloat32};
+      case 514: return {\\"blurRadius3\\", {}, &binaryFloat32};
+      case 515: return {\\"blurRadius4\\", {}, &binaryFloat32};
+      case 516: return {\\"blurRadius5\\", {}, &binaryFloat32};
+      case 517: return {\\"blurRadius6\\", {}, &binaryFloat32};
+      case 518: return {\\"blurRadiusNullable\\", {}, &binaryFloat32};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -583,6 +1084,12 @@ Object {
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/Image.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -594,6 +1101,9 @@ ImagePropNativeComponentViewProps::ImagePropNativeComponentViewProps(
     thumbImage(convertRawProp(context, rawProps, \\"thumbImage\\", sourceProps.thumbImage, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto ImagePropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"thumbImage\\"});
+
 ComponentName ImagePropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"ImagePropNativeComponentView\\";
 }
@@ -608,12 +1118,46 @@ folly::dynamic ImagePropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : ImagePropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (thumbImage != oldProps->thumbImage) {
     result[\\"thumbImage\\"] = toDynamic(thumbImage);
   }
   return result;
 }
+
+#ifdef ANDROID
+bool ImagePropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = ImagePropNativeComponentViewProps();
+  const ImagePropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const ImagePropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (ImagePropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, ImagePropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (thumbImage != oldProps->thumbImage) {
+    writer.set(ImagePropNativeComponentViewPropId::thumbImage, thumbImage);
+  }
+  return true;
+}
+
+BinaryPropNames ImagePropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"thumbImage\\", {}, &imageSourceValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -635,6 +1179,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -648,6 +1198,9 @@ IntegerPropNativeComponentViewProps::IntegerPropNativeComponentViewProps(
     progress3(convertRawProp(context, rawProps, \\"progress3\\", sourceProps.progress3, {10})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto IntegerPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 3>{\\"progress1\\", \\"progress2\\", \\"progress3\\"});
+
 ComponentName IntegerPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"IntegerPropNativeComponentView\\";
 }
@@ -662,6 +1215,9 @@ folly::dynamic IntegerPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : IntegerPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (progress1 != oldProps->progress1) {
     result[\\"progress1\\"] = progress1;
@@ -676,6 +1232,47 @@ folly::dynamic IntegerPropNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool IntegerPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = IntegerPropNativeComponentViewProps();
+  const IntegerPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const IntegerPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (IntegerPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, IntegerPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (progress1 != oldProps->progress1) {
+    writer.set(IntegerPropNativeComponentViewPropId::progress1, progress1);
+  }
+    
+  if (progress2 != oldProps->progress2) {
+    writer.set(IntegerPropNativeComponentViewPropId::progress2, progress2);
+  }
+    
+  if (progress3 != oldProps->progress3) {
+    writer.set(IntegerPropNativeComponentViewPropId::progress3, progress3);
+  }
+  return true;
+}
+
+BinaryPropNames IntegerPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"progress1\\", {}, &binaryInt32};
+      case 513: return {\\"progress2\\", {}, &binaryInt32};
+      case 514: return {\\"progress3\\", {}, &binaryInt32};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -697,6 +1294,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -708,6 +1311,9 @@ InterfaceOnlyNativeComponentViewProps::InterfaceOnlyNativeComponentViewProps(
     title(convertRawProp(context, rawProps, \\"title\\", sourceProps.title, {std::string{\\"\\"}})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto InterfaceOnlyNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"title\\"});
+
 ComponentName InterfaceOnlyNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"InterfaceOnlyNativeComponentView\\";
 }
@@ -722,12 +1328,46 @@ folly::dynamic InterfaceOnlyNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : InterfaceOnlyNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (title != oldProps->title) {
     result[\\"title\\"] = title;
   }
   return result;
 }
+
+#ifdef ANDROID
+bool InterfaceOnlyNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = InterfaceOnlyNativeComponentViewProps();
+  const InterfaceOnlyNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const InterfaceOnlyNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (InterfaceOnlyNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, InterfaceOnlyNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (title != oldProps->title) {
+    writer.set(InterfaceOnlyNativeComponentViewPropId::title, title);
+  }
+  return true;
+}
+
+BinaryPropNames InterfaceOnlyNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"title\\", {}, &binaryString};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -750,6 +1390,12 @@ Object {
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
 #include <folly/dynamic.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -761,6 +1407,9 @@ MixedPropNativeComponentViewProps::MixedPropNativeComponentViewProps(
     mixedProp(convertRawProp(context, rawProps, \\"mixedProp\\", sourceProps.mixedProp, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto MixedPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"mixedProp\\"});
+
 ComponentName MixedPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"MixedPropNativeComponentView\\";
 }
@@ -775,12 +1424,46 @@ folly::dynamic MixedPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : MixedPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (mixedProp != oldProps->mixedProp) {
     result[\\"mixedProp\\"] = mixedProp;
   }
   return result;
 }
+
+#ifdef ANDROID
+bool MixedPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = MixedPropNativeComponentViewProps();
+  const MixedPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const MixedPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (MixedPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, MixedPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (mixedProp != oldProps->mixedProp) {
+    writer.set(MixedPropNativeComponentViewPropId::mixedProp, mixedProp);
+  }
+  return true;
+}
+
+BinaryPropNames MixedPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"mixedProp\\", {}, &binaryMixed};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -803,6 +1486,12 @@ Object {
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/Image.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -817,6 +1506,9 @@ MultiNativePropNativeComponentViewProps::MultiNativePropNativeComponentViewProps
     point(convertRawProp(context, rawProps, \\"point\\", sourceProps.point, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto MultiNativePropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 4>{\\"thumbImage\\", \\"color\\", \\"thumbTintColor\\", \\"point\\"});
+
 ComponentName MultiNativePropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"MultiNativePropNativeComponentView\\";
 }
@@ -831,6 +1523,9 @@ folly::dynamic MultiNativePropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : MultiNativePropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (thumbImage != oldProps->thumbImage) {
     result[\\"thumbImage\\"] = toDynamic(thumbImage);
@@ -849,6 +1544,52 @@ folly::dynamic MultiNativePropNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool MultiNativePropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = MultiNativePropNativeComponentViewProps();
+  const MultiNativePropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const MultiNativePropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (MultiNativePropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, MultiNativePropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (thumbImage != oldProps->thumbImage) {
+    writer.set(MultiNativePropNativeComponentViewPropId::thumbImage, thumbImage);
+  }
+    
+  if (color != oldProps->color) {
+    writer.set(MultiNativePropNativeComponentViewPropId::color, *color);
+  }
+    
+  if (thumbTintColor != oldProps->thumbTintColor) {
+    writer.set(MultiNativePropNativeComponentViewPropId::thumbTintColor, *thumbTintColor);
+  }
+    
+  if (point != oldProps->point) {
+    writer.set(MultiNativePropNativeComponentViewPropId::point, point);
+  }
+  return true;
+}
+
+BinaryPropNames MultiNativePropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"thumbImage\\", {}, &imageSourceValue};
+      case 513: return {\\"color\\", {}, &binaryInt32};
+      case 514: return {\\"thumbTintColor\\", {}, &binaryInt32};
+      case 515: return {\\"point\\", {}, &pointValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -870,6 +1611,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -881,6 +1628,9 @@ NoPropsNoEventsNativeComponentViewProps::NoPropsNoEventsNativeComponentViewProps
      {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto NoPropsNoEventsNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 0>{});
+
 ComponentName NoPropsNoEventsNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"NoPropsNoEventsNativeComponentView\\";
 }
@@ -895,9 +1645,40 @@ folly::dynamic NoPropsNoEventsNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : NoPropsNoEventsNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   return result;
 }
+
+#ifdef ANDROID
+bool NoPropsNoEventsNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = NoPropsNoEventsNativeComponentViewProps();
+  const NoPropsNoEventsNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const NoPropsNoEventsNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (NoPropsNoEventsNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, NoPropsNoEventsNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  return true;
+}
+
+BinaryPropNames NoPropsNoEventsNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -920,6 +1701,12 @@ Object {
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/Image.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -933,6 +1720,9 @@ ObjectPropsNativeComponentProps::ObjectPropsNativeComponentProps(
     objectPrimitiveRequiredProp(convertRawProp(context, rawProps, \\"objectPrimitiveRequiredProp\\", sourceProps.objectPrimitiveRequiredProp, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto ObjectPropsNativeComponentPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 3>{\\"objectProp\\", \\"objectArrayProp\\", \\"objectPrimitiveRequiredProp\\"});
+
 ComponentName ObjectPropsNativeComponentProps::getDiffPropsImplementationTarget() const {
   return \\"ObjectPropsNativeComponent\\";
 }
@@ -947,6 +1737,9 @@ folly::dynamic ObjectPropsNativeComponentProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : ObjectPropsNativeComponentPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (objectProp != oldProps->objectProp) {
     result[\\"objectProp\\"] = toDynamic(objectProp);
@@ -961,6 +1754,47 @@ folly::dynamic ObjectPropsNativeComponentProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool ObjectPropsNativeComponentProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = ObjectPropsNativeComponentProps();
+  const ObjectPropsNativeComponentProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const ObjectPropsNativeComponentProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (ObjectPropsNativeComponentPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, ObjectPropsNativeComponentPropsRedeclaredViewProps.span());
+  }
+  
+  if (objectProp != oldProps->objectProp) {
+    writer.set(ObjectPropsNativeComponentPropId::objectProp, objectProp);
+  }
+    
+  if (objectArrayProp != oldProps->objectArrayProp) {
+    writer.set(ObjectPropsNativeComponentPropId::objectArrayProp, objectArrayProp);
+  }
+    
+  if (objectPrimitiveRequiredProp != oldProps->objectPrimitiveRequiredProp) {
+    writer.set(ObjectPropsNativeComponentPropId::objectPrimitiveRequiredProp, objectPrimitiveRequiredProp);
+  }
+  return true;
+}
+
+BinaryPropNames ObjectPropsNativeComponentProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"objectProp\\", {}, &ObjectPropsNativeComponentObjectPropStructValue};
+      case 513: return {\\"objectArrayProp\\", {}, &ObjectPropsNativeComponentObjectArrayPropStructValue};
+      case 514: return {\\"objectPrimitiveRequiredProp\\", {}, &ObjectPropsNativeComponentObjectPrimitiveRequiredPropStructValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -982,6 +1816,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -993,6 +1833,9 @@ PointPropNativeComponentViewProps::PointPropNativeComponentViewProps(
     startPoint(convertRawProp(context, rawProps, \\"startPoint\\", sourceProps.startPoint, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto PointPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 1>{\\"startPoint\\"});
+
 ComponentName PointPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"PointPropNativeComponentView\\";
 }
@@ -1007,12 +1850,46 @@ folly::dynamic PointPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : PointPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (startPoint != oldProps->startPoint) {
     result[\\"startPoint\\"] = toDynamic(startPoint);
   }
   return result;
 }
+
+#ifdef ANDROID
+bool PointPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = PointPropNativeComponentViewProps();
+  const PointPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const PointPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (PointPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, PointPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (startPoint != oldProps->startPoint) {
+    writer.set(PointPropNativeComponentViewPropId::startPoint, startPoint);
+  }
+  return true;
+}
+
+BinaryPropNames PointPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"startPoint\\", {}, &pointValue};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react
@@ -1034,6 +1911,12 @@ Object {
 
 #include <react/renderer/components/RNCodegenModuleFixtures/Props.h>
 #include <React/RendererCore.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -1046,6 +1929,9 @@ StringPropNativeComponentViewProps::StringPropNativeComponentViewProps(
     defaultValue(convertRawProp(context, rawProps, \\"defaultValue\\", sourceProps.defaultValue, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto StringPropNativeComponentViewPropsRedeclaredViewProps = viewPropIds(std::array<std::string_view, 2>{\\"placeholder\\", \\"defaultValue\\"});
+
 ComponentName StringPropNativeComponentViewProps::getDiffPropsImplementationTarget() const {
   return \\"StringPropNativeComponentView\\";
 }
@@ -1060,6 +1946,9 @@ folly::dynamic StringPropNativeComponentViewProps::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : StringPropNativeComponentViewPropsRedeclaredViewProps.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   
   if (placeholder != oldProps->placeholder) {
     result[\\"placeholder\\"] = placeholder;
@@ -1070,6 +1959,42 @@ folly::dynamic StringPropNativeComponentViewProps::getDiffProps(
   }
   return result;
 }
+
+#ifdef ANDROID
+bool StringPropNativeComponentViewProps::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = StringPropNativeComponentViewProps();
+  const StringPropNativeComponentViewProps* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const StringPropNativeComponentViewProps*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (StringPropNativeComponentViewPropsRedeclaredViewProps.size > 0) {
+    writer.removeProps(start, StringPropNativeComponentViewPropsRedeclaredViewProps.span());
+  }
+  
+  if (placeholder != oldProps->placeholder) {
+    writer.set(StringPropNativeComponentViewPropId::placeholder, placeholder);
+  }
+    
+  if (defaultValue != oldProps->defaultValue) {
+    writer.set(StringPropNativeComponentViewPropId::defaultValue, defaultValue);
+  }
+  return true;
+}
+
+BinaryPropNames StringPropNativeComponentViewProps::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      case 512: return {\\"placeholder\\", {}, &binaryString};
+      case 513: return {\\"defaultValue\\", {}, &binaryString};
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif
 #endif
 
 } // namespace facebook::react

@@ -48,6 +48,10 @@ const FileTemplate = ({
 #include <React/RendererCore.h>
 #include <react/renderer/components/${libraryName}/Props.h>
 ${imports}
+#if defined(ANDROID) && defined(RN_SERIALIZABLE_STATE)
+#include <react/renderer/core/BinaryPropsWriter.h>
+#include <react/renderer/core/BinaryPropsDebug.h>
+#endif
 
 using namespace facebook::react;
 ${componentTests}
@@ -74,7 +78,15 @@ TEST(${componentName}_${testName}, etc) {
   PropsParserContext parserContext{-1, contextContainer};
 
   rawProps.parse(propParser);
-  ${componentName}(parserContext, sourceProps, rawProps);
+  ${componentName} props(parserContext, sourceProps, rawProps);
+#if defined(ANDROID) && defined(RN_SERIALIZABLE_STATE)
+  if (auto names = props.getBinaryPropNames()) {
+    std::vector<int32_t> records;
+    BinaryPropsWriter writer(records);
+    props.getBinaryDiffProps(writer, &sourceProps);
+    EXPECT_TRUE(binaryPropsMatch(writer.ints(), 0, records.size(), props.getDiffProps(&sourceProps), names));
+  }
+#endif
 }
 `;
 

@@ -26,6 +26,7 @@ import com.facebook.testutils.shadows.ShadowSoLoader
 import com.facebook.testutils.shadows.ShadowWritableNativeArray
 import com.facebook.testutils.shadows.ShadowWritableNativeMap
 import org.assertj.core.api.Assertions.assertThat
+import org.json.JSONArray
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +55,102 @@ class BinaryPropsLibraryManagerTest {
     val react = ReactTestHelper.createTestReactApplicationContext()
     context = ThemedReactContext(react, react, null, -1)
     DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(react)
+  }
+
+  @Test
+  fun generatedRichSetterRetainsCppStructArraysUnionsAndMixed() {
+    val fixtures =
+        JSONArray(
+            checkNotNull(javaClass.getResource("binary-props-generated-compact.json")).readText()
+        )
+    val fixture =
+        (0 until fixtures.length())
+            .map { fixtures.getJSONObject(it) }
+            .first { it.getString("component") == "BinaryPropsRichFixture" }
+    var current: ReadableMap? = null
+    var calls = 0
+    val manager =
+        object : BinaryPropsRichFixtureManager() {
+          override fun setConfig(view: android.view.View, value: ReadableMap?) {
+            current = value
+            calls++
+          }
+        }
+    val view =
+        manager.createView(1, context, null, null, com.facebook.react.touch.JSResponderHandler())
+    val words = fixture.getJSONArray("ints")
+    val source = IntArray(words.length()) { words.getInt(it) }
+    manager.experimental_updatePropertiesFromBinary(view, source, 0, source.size)
+    source.fill(0)
+    val retained = checkNotNull(current)
+    assertThat(calls).isEqualTo(1)
+    assertThat(retained.getArray("choices")?.toArrayList()).containsExactly("first", "second")
+    assertThat(retained.getArray("colors")?.getInt(0)).isEqualTo(-16776961)
+    assertThat(retained.getArray("offsets")?.getMap(0)?.getDouble("x")).isEqualTo(2.0)
+    assertThat(retained.getArray("dimensions")?.getString(1)).isEqualTo("0.03125%")
+    assertThat(retained.getArray("dimensions")?.getString(2)).isEqualTo("auto")
+    val nested = checkNotNull(retained.getArray("nested")?.getArray(0)?.getMap(0))
+    assertThat(nested.getString("label")).isEqualTo("nested")
+    assertThat(nested.getDouble("weight")).isEqualTo(0.0)
+    assertThat(nested.getMap("payload")?.getArray("a")?.getBoolean(0)).isTrue()
+    assertThat(nested.getMap("payload")?.getArray("a")?.isNull(1)).isTrue()
+    assertThat(retained.getMap("image")?.getMap("headers")?.getString("Accept"))
+        .isEqualTo("image/png")
+    assertThat(retained.getDouble("level")).isEqualTo(2.0)
+    val empty = intArrayOf(512 shl 8 or 11, 2, 64, 0)
+    manager.experimental_updatePropertiesFromBinary(view, empty, 0, empty.size)
+    assertThat(current?.hasKey("choices")).isFalse()
+    assertThat(current?.getDouble("level")).isEqualTo(0.0)
+    manager.experimental_updatePropertiesFromBinary(view, intArrayOf(512 shl 8), 0, 1)
+    assertThat(current).isNull()
+    assertThat(calls).isEqualTo(3)
+    assertThat(retained.getMap("image")?.getString("uri"))
+        .isEqualTo("https://example.com/image.png")
+  }
+
+  @Test
+  fun independentCppWriterMatchesTheOuterWrapperAndSchemaFallback() {
+    val fixtures =
+        JSONArray(
+            checkNotNull(javaClass.getResource("binary-props-generated-compact.json")).readText()
+        )
+    val fixture =
+        (0 until fixtures.length())
+            .map { fixtures.getJSONObject(it) }
+            .first { it.getString("component") == "NativeLibrary" }
+    val words = fixture.getJSONArray("ints")
+    val source = IntArray(words.length()) { words.getInt(it) }
+    for (group in listOf(false, true)) {
+      val manager = BinaryPropsLibraryManager(group)
+      val view = manager.createViewInstance(context)
+      val input = source.clone()
+      manager.experimental_updatePropertiesFromBinary(view, input, 0, input.size)
+      input.fill(0)
+      val values = manager.values(view)
+      assertThat(values.label).isEqualTo("cpp")
+      assertThat(values.data?.getInt("x")).isEqualTo(7)
+      assertThat(values.data?.getString("unit")).isEqualTo("0.03125%")
+      assertThat(values.items?.getMap(0)?.getString("unit")).isEqualTo("0.03125%")
+      assertThat(values.afterCount).isEqualTo(1)
+      assertThat(values.calls).contains("custom.data", "custom.items", "custom.label")
+      assertThat(values.composed).isEqualTo("cpp:null:7:null")
+    }
+    val manager = BinaryPropsLibraryManager(binary = false)
+    val view = manager.createViewInstance(context)
+    val fallback =
+        BinaryProps.decode(
+            source,
+            0,
+            source.size,
+            "NativeLibrary",
+            manager,
+            loadSchema = { fixture.getJSONObject("schema").toString() },
+        )
+    manager.updateProperties(view, ReactStylesDiffMap(fallback))
+    assertThat(manager.values(view).label).isNull()
+    assertThat(manager.values(view).data?.getString("unit")).isEqualTo("0.03125%")
+    assertThat(manager.values(view).mapCount).isEqualTo(1)
+    assertThat(manager.values(view).afterCount).isEqualTo(1)
   }
 
   @Test

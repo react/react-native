@@ -22,6 +22,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.touch.JSResponderHandler
+import com.facebook.react.uimanager.BinaryPropSchemaCache
 import com.facebook.react.uimanager.RootViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManagerRegistry
@@ -39,7 +40,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 internal class MountingManager(
     private val viewManagerRegistry: ViewManagerRegistry,
     private val mountItemExecutor: MountItemExecutor,
+    private val binaryPropSchemaCache: BinaryPropSchemaCache,
+    private val loadBinaryPropSchema: (String) -> String?,
 ) {
+  constructor(
+      viewManagerRegistry: ViewManagerRegistry,
+      mountItemExecutor: MountItemExecutor,
+  ) : this(viewManagerRegistry, mountItemExecutor, BinaryPropSchemaCache(), { null })
+
   private val surfaceIdToManager = ConcurrentHashMap<Int, SurfaceMountingManager>() // any thread
 
   private val stoppedSurfaceIds = CopyOnWriteArrayList<Int>()
@@ -72,6 +80,8 @@ internal class MountingManager(
             rootViewManager,
             mountItemExecutor,
             checkNotNull(reactContext),
+            binaryPropSchemaCache,
+            loadBinaryPropSchema,
         )
 
     // There could technically be a race condition here if addRootView is called twice from

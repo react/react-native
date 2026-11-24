@@ -70,6 +70,10 @@ internal object BinaryPropsStructSamples {
           "bool" -> intArrayOf(1) to true
           "int32" -> intArrayOf(number) to number.toDouble()
           "float32" -> intArrayOf(number.toFloat().toRawBits()) to number.toDouble()
+          "float64" ->
+              number.toDouble().toRawBits().let {
+                intArrayOf((it ushr 32).toInt(), it.toInt()) to number.toDouble()
+              }
           "percent" -> intArrayOf(number.toFloat().toRawBits()) to "$number%"
           "string" -> intArrayOf(1, 'a'.code + number) to (Char('a'.code + number)).toString()
           "mixed" ->

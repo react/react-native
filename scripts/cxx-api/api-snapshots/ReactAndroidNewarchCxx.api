@@ -403,8 +403,12 @@ constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryInt32;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryMixed;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryNull;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryPercent;
+constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryPercentExact;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryString;
+constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryYogaKeywordValue;
+constexpr facebook::react::BinaryValueDescriptor facebook::react::binaryYogaValueDescriptor;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::edgeInsetsValue;
+constexpr facebook::react::BinaryValueDescriptor facebook::react::imageSourceValue;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::pointValue;
 constexpr facebook::react::BinaryValueDescriptor facebook::react::sizeValue;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
@@ -413,6 +417,8 @@ constexpr int32_t facebook::react::binaryComponentSectionId;
 constexpr std::array<facebook::react::BinaryStructField, 2> facebook::react::pointLayoutFields;
 constexpr std::array<facebook::react::BinaryStructField, 2> facebook::react::sizeLayoutFields;
 constexpr std::array<facebook::react::BinaryStructField, 4> facebook::react::edgeInsetsLayoutFields;
+constexpr std::array<facebook::react::BinaryValueDescriptor, 3> facebook::react::binaryYogaArms;
+constexpr std::array<std::string_view, 5> facebook::react::binaryYogaKeywords;
 constexpr std::array<std::string_view, 15> facebook::react::transformOperationNames;
 constexpr std::array<std::string_view, 20> facebook::react::imagePropNames;
 constexpr std::array<std::string_view, 42> facebook::react::paragraphPropNames;
@@ -423,6 +429,7 @@ static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
 static constexpr auto facebook::react::kPropNameLengthHardCap;
 static constexpr facebook::react::RawPropsValueIndex facebook::react::kRawPropsValueIndexEmpty;
+typedef facebook::react::BinaryPropName(*)(int32_t propId) facebook::react::BinaryPropNames;
 using facebook::react::ActivityIndicatorViewComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::ActivityIndicatorViewShadowNode>;
 using facebook::react::ActivityIndicatorViewShadowNode = facebook::react::ConcreteViewShadowNode<facebook::react::ActivityIndicatorViewComponentName, facebook::react::ActivityIndicatorViewProps, facebook::react::ActivityIndicatorViewEventEmitter, facebook::react::ActivityIndicatorViewState>;
 using facebook::react::ActivityIndicatorViewState = facebook::react::StateData;
@@ -434,7 +441,6 @@ using facebook::react::AndroidSwipeRefreshLayoutShadowNode = facebook::react::Co
 using facebook::react::AndroidSwipeRefreshLayoutState = facebook::react::StateData;
 using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient, facebook::react::URLBackgroundImage>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
-using facebook::react::BinaryPropNames = facebook::react::BinaryPropName(*)(int32_t propId);
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
 using facebook::react::BorderRadii = facebook::react::RectangleCorners<facebook::react::CornerRadii>;
@@ -541,6 +547,7 @@ bool facebook::react::readableValuesEqual(const folly::dynamic& left, const foll
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::EdgeInsets>);
+constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::ImageSource>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::Point>);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::Size>);
 constexpr std::string_view facebook::react::propName(facebook::react::ImagePropId id);
@@ -550,8 +557,10 @@ constexpr std::string_view facebook::react::propName(facebook::react::ViewPropId
 constexpr uint32_t facebook::react::fnv1aLowercase(std::string_view string);
 facebook::jsi::Value facebook::react::createPromiseAsJSIValue(facebook::jsi::Runtime& rt, facebook::react::PromiseSetupFunctionType&& func);
 facebook::react::AnimatedPropsBuffer facebook::react::encodeAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
+facebook::react::BinaryEnumSet facebook::react::binaryEnumSet(uint32_t mask, std::span<const std::string_view> values);
 facebook::react::BinaryPropName facebook::react::viewPropName(int32_t propId);
 facebook::react::BinaryPropNames facebook::react::binaryPropNames(std::string_view componentName);
+facebook::react::BinaryYogaKeyword facebook::react::binaryYogaKeyword(YGUnit unit);
 facebook::react::Color facebook::react::hostPlatformColorFromComponents(facebook::react::ColorComponents components);
 facebook::react::Color facebook::react::hostPlatformColorFromRGBA(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 facebook::react::ColorComponents facebook::react::colorComponentsFromColor(facebook::react::SharedColor color);
@@ -581,10 +590,15 @@ float facebook::react::blueFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::greenFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::redFromHostPlatformColor(facebook::react::Color color);
 float facebook::react::yogaFloatFromFloat(facebook::react::Float value);
+folly::dynamic facebook::react::binaryComponentSchema(const facebook::react::ComponentDescriptorRegistry& registry, const std::string& componentName, const facebook::react::ContextContainer& contextContainer);
+folly::dynamic facebook::react::binaryPropSchema(const facebook::react::BinaryPropName& prop);
+folly::dynamic facebook::react::binaryValueSchema(const facebook::react::BinaryValueDescriptor& value);
 folly::dynamic facebook::react::decodeBinaryProp(const int32_t* ints, size_t position, const facebook::react::BinaryPropName& prop, int32_t transformPropId = -1);
 folly::dynamic facebook::react::decodeBinaryPropsForDebug(std::span<const int32_t> ints, size_t start, size_t end, facebook::react::BinaryPropNames names, int32_t transformPropId = -1);
 folly::dynamic facebook::react::toDynamic(const YGValue& dimension);
 folly::dynamic facebook::react::toDynamic(const facebook::react::BackgroundImage& backgroundImage);
+folly::dynamic facebook::react::toDynamic(const facebook::react::BinaryEnumSet& value);
+folly::dynamic facebook::react::toDynamic(const facebook::react::BinaryImageSourceHeaders& value);
 folly::dynamic facebook::react::toDynamic(const facebook::react::BoxShadow& boxShadow);
 folly::dynamic facebook::react::toDynamic(const facebook::react::EdgeInsets& edgeInsets);
 folly::dynamic facebook::react::toDynamic(const facebook::react::FilterFunction& filterFunction);
@@ -637,6 +651,8 @@ template <const auto& Fields>
 constexpr facebook::react::BinaryStructDescriptor facebook::react::makeBinaryStructDescriptor();
 template <size_t N>
 constexpr std::string_view facebook::react::componentPropName(const std::array<std::string_view, N>& names, int32_t propId);
+template <size_t N>
+facebook::react::ViewPropIds<N> facebook::react::viewPropIds(const std::array<std::string_view, N>& names);
 template <typename CharTransformT = std::identity>
 constexpr uint32_t facebook::react::fnv1a(std::string_view string) noexcept;
 template <typename ComponentDescriptorT>
@@ -649,6 +665,8 @@ template <typename E>
 constexpr int32_t facebook::react::binaryEnumValue(E value);
 template <typename Sink>
 void facebook::react::writeFields(Sink& sink, const facebook::react::EdgeInsets& edgeInsets);
+template <typename Sink>
+void facebook::react::writeFields(Sink& sink, const facebook::react::ImageSource& source);
 template <typename Sink>
 void facebook::react::writeFields(Sink& sink, const facebook::react::Point& point);
 template <typename Sink>
@@ -748,10 +766,21 @@ void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, fac
 void facebook::react::validateBinaryDescriptor(const facebook::react::BinaryValueDescriptor& descriptor);
 void facebook::react::writeDynamic(facebook::react::BinaryPropsWriter& writer, const folly::dynamic& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, bool value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const YGValue& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const char* value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::BinaryEnumSet& value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::BinaryImageSourceHeaders& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const facebook::react::ValueUnit& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, const std::string& value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, double value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::ActivityIndicatorViewSize value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::AndroidDrawerLayoutDrawerLockMode value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::AndroidDrawerLayoutDrawerPosition value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::AndroidDrawerLayoutKeyboardDismissMode value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::AndroidSwipeRefreshLayoutSize value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::ModalHostViewAnimationType value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::ModalHostViewPresentationStyle value);
+void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, facebook::react::SafeAreaViewPointerEvents value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, float value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, int value);
 void facebook::react::writeValue(facebook::react::BinaryPropsWriter& writer, std::nullptr_t);
@@ -825,6 +854,8 @@ class facebook::react::ActivityIndicatorViewProps : public facebook::react::Host
   public bool hidesWhenStopped;
   public facebook::react::ActivityIndicatorViewSize size;
   public facebook::react::SharedColor color;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -865,6 +896,8 @@ class facebook::react::AndroidDrawerLayoutProps : public facebook::react::HostPl
   public facebook::react::Float drawerWidth;
   public facebook::react::SharedColor drawerBackgroundColor;
   public facebook::react::SharedColor statusBarBackgroundColor;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -883,6 +916,8 @@ class facebook::react::AndroidHorizontalScrollContentViewProps : public facebook
   public AndroidHorizontalScrollContentViewProps() = default;
   public AndroidHorizontalScrollContentViewProps(const facebook::react::PropsParserContext& context, const facebook::react::AndroidHorizontalScrollContentViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool removeClippedSubviews;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -900,6 +935,8 @@ class facebook::react::AndroidProgressBarProps : public facebook::react::HostPla
   public std::string styleAttr;
   public std::string testID;
   public std::string typeAttr;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -920,6 +957,8 @@ class facebook::react::AndroidSwipeRefreshLayoutProps : public facebook::react::
   public facebook::react::Float progressViewOffset;
   public facebook::react::SharedColor progressBackgroundColor;
   public std::vector<facebook::react::SharedColor> colors;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -945,6 +984,8 @@ class facebook::react::AndroidSwitchProps : public facebook::react::HostPlatform
   public facebook::react::SharedColor trackColorForFalse;
   public facebook::react::SharedColor trackColorForTrue;
   public facebook::react::SharedColor trackTintColor;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -1049,6 +1090,7 @@ class facebook::react::BinaryPropsWriter {
   public void number(double value);
   public void number(float value);
   public void percent(float value);
+  public void removeProps(size_t start, std::span<const int32_t> propIds);
   public void string(std::string_view value);
   template <typename Id, typename E>
   public void setEnum(Id propId, E value);
@@ -1225,6 +1267,8 @@ class facebook::react::DebuggingOverlayEventEmitter : public facebook::react::Ba
 class facebook::react::DebuggingOverlayProps : public facebook::react::HostPlatformViewProps {
   public DebuggingOverlayProps() = default;
   public DebuggingOverlayProps(const facebook::react::PropsParserContext& context, const facebook::react::DebuggingOverlayProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2018,6 +2062,8 @@ class facebook::react::ModalHostViewProps : public facebook::react::HostPlatform
   public facebook::react::ModalHostViewPresentationStyle presentationStyle;
   public facebook::react::ModalHostViewSupportedOrientationsMask supportedOrientations;
   public int identifier;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2265,6 +2311,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public std::string nativeId;
   public using Shared = std::shared_ptr<const facebook::react::Props>;
   public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter&, const facebook::react::Props*) const;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const;
   public virtual ~Props() = default;
@@ -2287,6 +2334,8 @@ class facebook::react::PullToRefreshViewProps : public facebook::react::HostPlat
   public facebook::react::SharedColor tintColor;
   public facebook::react::SharedColor titleColor;
   public std::string title;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2364,6 +2413,8 @@ class facebook::react::SafeAreaViewProps : public facebook::react::HostPlatformV
   public SafeAreaViewProps() = default;
   public SafeAreaViewProps(const facebook::react::PropsParserContext& context, const facebook::react::SafeAreaViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public facebook::react::SafeAreaViewPointerEvents pointerEvents;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2569,6 +2620,8 @@ class facebook::react::SwitchProps : public facebook::react::HostPlatformViewPro
   public facebook::react::SharedColor tintColor;
   public facebook::react::SharedColor trackColorForFalse;
   public facebook::react::SharedColor trackColorForTrue;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2664,6 +2717,8 @@ class facebook::react::UnimplementedNativeViewProps : public facebook::react::Ho
   public UnimplementedNativeViewProps() = default;
   public UnimplementedNativeViewProps(const facebook::react::PropsParserContext& context, const facebook::react::UnimplementedNativeViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public std::string name;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2713,6 +2768,8 @@ class facebook::react::VirtualViewProps : public facebook::react::HostPlatformVi
   public bool removeClippedSubviews;
   public int renderState;
   public std::optional<bool> initialHidden;
+  public virtual bool getBinaryDiffProps(facebook::react::BinaryPropsWriter& writer, const facebook::react::Props* prevProps) const override;
+  public virtual facebook::react::BinaryPropNames getBinaryPropNames() const override;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
@@ -2861,6 +2918,13 @@ enum facebook::react::AccessibilityValueField : int32_t {
   Text,
 }
 
+enum facebook::react::ActivityIndicatorViewPropId : int32_t {
+  animating,
+  color,
+  hidesWhenStopped,
+  size,
+}
+
 enum facebook::react::ActivityIndicatorViewSize {
   Large,
   Small,
@@ -2882,9 +2946,53 @@ enum facebook::react::AndroidDrawerLayoutKeyboardDismissMode {
   OnDrag,
 }
 
+enum facebook::react::AndroidDrawerLayoutPropId : int32_t {
+  drawerBackgroundColor,
+  drawerLockMode,
+  drawerPosition,
+  drawerWidth,
+  keyboardDismissMode,
+  statusBarBackgroundColor,
+}
+
+enum facebook::react::AndroidHorizontalScrollContentViewPropId : int32_t {
+  removeClippedSubviews,
+}
+
+enum facebook::react::AndroidProgressBarPropId : int32_t {
+  animating,
+  color,
+  indeterminate,
+  progress,
+  styleAttr,
+  testID,
+  typeAttr,
+}
+
+enum facebook::react::AndroidSwipeRefreshLayoutPropId : int32_t {
+  colors,
+  enabled,
+  progressBackgroundColor,
+  progressViewOffset,
+  refreshing,
+  size,
+}
+
 enum facebook::react::AndroidSwipeRefreshLayoutSize {
   Default,
   Large,
+}
+
+enum facebook::react::AndroidSwitchPropId : int32_t {
+  disabled,
+  enabled,
+  on,
+  thumbColor,
+  thumbTintColor,
+  trackColorForFalse,
+  trackColorForTrue,
+  trackTintColor,
+  value,
 }
 
 enum facebook::react::BackfaceVisibility : uint8_t {
@@ -2956,6 +3064,14 @@ enum facebook::react::BinaryValueKind {
   String,
   Struct,
   Union,
+}
+
+enum facebook::react::BinaryYogaKeyword {
+  Auto,
+  FitContent,
+  MaxContent,
+  Stretch,
+  Undefined,
 }
 
 enum facebook::react::BlendMode {
@@ -3218,6 +3334,19 @@ enum facebook::react::ModalHostViewPresentationStyle {
   PageSheet,
 }
 
+enum facebook::react::ModalHostViewPropId : int32_t {
+  allowSwipeDismissal,
+  animationType,
+  hardwareAccelerated,
+  identifier,
+  navigationBarTranslucent,
+  presentationStyle,
+  statusBarTranslucent,
+  supportedOrientations,
+  transparent,
+  visible,
+}
+
 enum facebook::react::ModalHostViewSupportedOrientations : facebook::react::ModalHostViewSupportedOrientationsMask {
   Landscape,
   LandscapeLeft,
@@ -3309,6 +3438,14 @@ enum facebook::react::PositionType {
   Static,
 }
 
+enum facebook::react::PullToRefreshViewPropId : int32_t {
+  progressViewOffset,
+  refreshing,
+  tintColor,
+  title,
+  titleColor,
+}
+
 enum facebook::react::RadialGradientShape {
   Circle,
   Ellipse,
@@ -3396,6 +3533,10 @@ enum facebook::react::SafeAreaViewPointerEvents {
   None,
 }
 
+enum facebook::react::SafeAreaViewPropId : int32_t {
+  pointerEvents,
+}
+
 enum facebook::react::SchedulerPriority : int {
   IdlePriority,
   ImmediatePriority,
@@ -3457,6 +3598,17 @@ enum facebook::react::SizeField : int32_t {
   Width,
 }
 
+enum facebook::react::SwitchPropId : int32_t {
+  disabled,
+  onTintColor,
+  thumbColor,
+  thumbTintColor,
+  tintColor,
+  trackColorForFalse,
+  trackColorForTrue,
+  value,
+}
+
 enum facebook::react::TransformOperationId : int32_t {
   Matrix,
   Perspective,
@@ -3495,6 +3647,10 @@ enum facebook::react::TurboModuleMethodValueKind {
   PromiseKind,
   StringKind,
   VoidKind,
+}
+
+enum facebook::react::UnimplementedNativeViewPropId : int32_t {
+  name,
 }
 
 enum facebook::react::UnitType {
@@ -3719,6 +3875,12 @@ enum facebook::react::ViewPropId : int32_t {
   ZIndex,
 }
 
+enum facebook::react::VirtualViewPropId : int32_t {
+  initialHidden,
+  removeClippedSubviews,
+  renderState,
+}
+
 struct facebook::react::AccessibilityAction {
   public std::optional<std::string> label;
   public std::string name;
@@ -3801,6 +3963,15 @@ struct facebook::react::BaseTouch::Hasher {
   public size_t operator()(const facebook::react::BaseTouch& touch) const;
 }
 
+struct facebook::react::BinaryEnumSet {
+  public std::span<const std::string_view> values;
+  public uint32_t mask;
+}
+
+struct facebook::react::BinaryImageSourceHeaders {
+  public const std::vector<std::pair<std::string, std::string>>& headers;
+}
+
 struct facebook::react::BinaryPropName {
   public const facebook::react::BinaryValueDescriptor* layout;
   public std::span<const std::string_view> values;
@@ -3823,6 +3994,7 @@ struct facebook::react::BinaryStructField {
 }
 
 struct facebook::react::BinaryValueDescriptor {
+  public bool preservePercentPrecision;
   public const facebook::react::BinaryStructDescriptor* structure;
   public const facebook::react::BinaryValueDescriptor* element;
   public constexpr bool isCompactStructArray() const;
@@ -4591,6 +4763,13 @@ class facebook::react::ConcreteShadowNode : public BaseShadowNodeT {
 
 template <size_t N>
 struct facebook::react::Bridging<char[N]> : public facebook::react::Bridging<std::string_view> {
+}
+
+template <size_t N>
+struct facebook::react::ViewPropIds {
+  public constexpr std::span<const int32_t> span() const;
+  public size_t size;
+  public std::array<int32_t, N> ids;
 }
 
 template <typename DataT>

@@ -59,6 +59,8 @@ internal class FabricUIManagerBinding : HybridClassBase() {
 
   external fun getRelativeAncestorList(rootTag: Int, childTag: Int): IntArray
 
+  external fun getBinaryPropSchema(componentName: String): String?
+
   external fun stopSurface(surfaceId: Int)
 
   external fun stopSurfaceWithSurfaceHandler(surfaceHandler: SurfaceHandlerBinding)

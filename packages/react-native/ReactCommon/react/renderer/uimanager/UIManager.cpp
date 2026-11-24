@@ -6,6 +6,9 @@
  */
 
 #include "UIManager.h"
+#if defined(ANDROID) && defined(RN_SERIALIZABLE_STATE)
+#include <react/renderer/uimanager/BinaryPropSchema.h>
+#endif
 
 #include <cxxreact/JSExecutor.h>
 #include <cxxreact/TraceSection.h>
@@ -61,6 +64,18 @@ UIManager::~UIManager() {
   LOG(WARNING) << "UIManager::~UIManager() was called (address: " << this
                << ").";
 }
+
+#ifdef ANDROID
+folly::dynamic UIManager::getBinaryPropSchema(
+    const std::string& componentName) const {
+#ifdef RN_SERIALIZABLE_STATE
+  return binaryComponentSchema(
+      *componentDescriptorRegistry_, componentName, *contextContainer_);
+#else
+  return folly::dynamic::object();
+#endif
+}
+#endif
 
 std::shared_ptr<ShadowNode> UIManager::createNode(
     Tag tag,

@@ -629,9 +629,6 @@ constexpr std::array<BinaryStructField, 10> imageSourceLayoutFields{
      {9, "headers", binaryMixed}}};
 constexpr BinaryStructDescriptor imageSourceLayout =
     makeBinaryStructDescriptor<imageSourceLayoutFields>();
-constexpr BinaryValueDescriptor imageSourceValue{
-    BinaryValueKind::Struct,
-    &imageSourceLayout};
 constexpr BinaryValueDescriptor imageSourcesValue{
     BinaryValueKind::Array,
     nullptr,

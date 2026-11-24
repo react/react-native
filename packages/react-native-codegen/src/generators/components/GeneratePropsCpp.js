@@ -10,8 +10,19 @@
 
 'use strict';
 
-import type {ComponentShape, SchemaType} from '../../CodegenSchema';
+import type {
+  ComponentShape,
+  NamedShape,
+  PropTypeAnnotation,
+  SchemaType,
+} from '../../CodegenSchema';
 
+const {cppDescriptor} = require('./BinaryPropsDescriptors');
+const {
+  getBinaryProps,
+  supportsBinaryProp,
+  supportsBinaryProps,
+} = require('./BinaryPropsHelpers');
 const {
   IncludeTemplate,
   convertDefaultTypeToString,
@@ -43,6 +54,12 @@ const FileTemplate = ({
 
 ${IncludeTemplate({headerPrefix, file: 'Props.h'})}
 ${imports}
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/components/view/BinaryPropIds.h>
+#endif
+#ifdef ANDROID
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 
 namespace facebook::react {
 
@@ -73,16 +90,22 @@ ${className}::${className}(
 
 `.trim();
 
-function generatePropsDiffString(
-  className: string,
+function generatePropDiff(
   componentName: string,
   component: ComponentShape,
-  debugProps: string = '',
-  includeGetDebugPropsImplementation?: boolean = false,
-  generateOptionalProperties?: boolean = false,
-) {
-  const diffProps = component.props
+  generateOptionalProperties: boolean,
+  binary: boolean,
+): string {
+  return component.props
     .map(prop => {
+      if (binary && !supportsBinaryProp(prop.typeAnnotation)) {
+        return '';
+      }
+      const id = `${componentName}PropId::${prop.name}`;
+      const setProp = (value: string) =>
+        binary
+          ? `writer.set(${id}, ${value});`
+          : `result["${prop.name}"] = ${value};`;
       const typeAnnotation = prop.typeAnnotation;
       switch (typeAnnotation.type) {
         case 'StringTypeAnnotation':
@@ -97,15 +120,15 @@ function generatePropsDiffString(
             return `
   if (${prop.name} != oldProps->${prop.name}) {
     if (${prop.name}.has_value()) {
-      result["${prop.name}"] = ${prop.name}.value();
+      ${setProp(`${prop.name}.value()`)}
     } else {
-      result["${prop.name}"] = folly::dynamic(nullptr);
+      ${setProp(`folly::dynamic(nullptr)`)}
     }
   }`;
           } else {
             return `
   if (${prop.name} != oldProps->${prop.name}) {
-    result["${prop.name}"] = ${prop.name};
+    ${setProp(`${prop.name}`)}
   }`;
           }
         case 'DoubleTypeAnnotation':
@@ -119,22 +142,38 @@ function generatePropsDiffString(
   if ((${prop.name} != oldProps->${prop.name})) {
     if (${prop.name}.has_value()) {
       if (!oldProps->${prop.name}.has_value() || !(std::isnan(${prop.name}.value()) && std::isnan(oldProps->${prop.name}.value()))) {
-        result["${prop.name}"] = ${prop.name}.value();
+        ${setProp(`${prop.name}.value()`)}
       }
     } else {
-       result["${prop.name}"] = folly::dynamic(nullptr);
+       ${setProp(`folly::dynamic(nullptr)`)}
     }
   }`;
           } else {
             return `
   if ((${prop.name} != oldProps->${prop.name}) && !(std::isnan(${prop.name}) && std::isnan(oldProps->${prop.name}))) {
-    result["${prop.name}"] = ${prop.name};
+    ${setProp(`${prop.name}`)}
   }`;
           }
         case 'ArrayTypeAnnotation':
         case 'ObjectTypeAnnotation':
         case 'StringEnumTypeAnnotation':
-        case 'Int32EnumTypeAnnotation':
+        case 'Int32EnumTypeAnnotation': {
+          const setValue = (value: string) =>
+            !binary
+              ? typeAnnotation.type === 'ArrayTypeAnnotation' &&
+                typeAnnotation.elementType.type === 'StringEnumTypeAnnotation'
+                ? setProp(
+                    `toDynamic(binaryEnumSet(${value}, std::array<std::string_view, ${typeAnnotation.elementType.options.length}>{${typeAnnotation.elementType.options.map(option => JSON.stringify(option)).join(', ')}}))`,
+                  )
+                : setProp(`toDynamic(${value})`)
+              : typeAnnotation.type === 'StringEnumTypeAnnotation' ||
+                  typeAnnotation.type === 'Int32EnumTypeAnnotation'
+                ? `writer.setEnum(${id}, ${value});`
+                : typeAnnotation.type === 'ArrayTypeAnnotation' &&
+                    typeAnnotation.elementType.type ===
+                      'StringEnumTypeAnnotation'
+                  ? `writer.set(${id}, binaryEnumSet(${value}, ${componentName}${prop.name.replace(/^./, c => c.toUpperCase())}StructBinaryValue.element->values));`
+                  : `writer.set(${id}, ${value});`;
           if (
             prop.optional &&
             prop.typeAnnotation.default == null &&
@@ -143,17 +182,18 @@ function generatePropsDiffString(
             return `
   if (${prop.name} != oldProps->${prop.name}) {
     if (${prop.name}.has_value()) {
-      result["${prop.name}"] = toDynamic(${prop.name}.value());
+      ${setValue(`${prop.name}.value()`)}
     } else {
-      result["${prop.name}"] = folly::dynamic(nullptr);
+      ${setProp(`folly::dynamic(nullptr)`)}
      }
   }`;
           } else {
             return `
   if (${prop.name} != oldProps->${prop.name}) {
-    result["${prop.name}"] = toDynamic(${prop.name});
+    ${setValue(prop.name)}
   }`;
           }
+        }
         case 'ReservedPropTypeAnnotation':
           switch (typeAnnotation.name) {
             case 'ColorPrimitive':
@@ -165,15 +205,15 @@ function generatePropsDiffString(
                 return `
   if (${prop.name} != oldProps->${prop.name}) {
     if (${prop.name}.has_value()) {
-      result["${prop.name}"] = *${prop.name}.value();
+      ${setProp(`*${prop.name}.value()`)}
     } else {
-      result["${prop.name}"] = folly::dynamic(nullptr);
+      ${setProp(`folly::dynamic(nullptr)`)}
     }
   }`;
               } else {
                 return `
   if (${prop.name} != oldProps->${prop.name}) {
-    result["${prop.name}"] = *${prop.name};
+    ${setProp(`*${prop.name}`)}
   }`;
               }
             case 'ImageSourcePrimitive':
@@ -188,15 +228,15 @@ function generatePropsDiffString(
                 return `
   if (${prop.name} != oldProps->${prop.name}) {
     if (${prop.name}.has_value()) {
-      result["${prop.name}"] = toDynamic(${prop.name}.value());
+      ${setProp(binary ? `${prop.name}.value()` : `toDynamic(${prop.name}.value())`)}
     } else {
-      result["${prop.name}"] = folly::dynamic(nullptr);
+      ${setProp(`folly::dynamic(nullptr)`)}
     }
   }`;
               } else {
                 return `
   if (${prop.name} != oldProps->${prop.name}) {
-    result["${prop.name}"] = toDynamic(${prop.name});
+    ${setProp(binary ? prop.name : `toDynamic(${prop.name})`)}
   }`;
               }
             case 'ImageRequestPrimitive':
@@ -213,15 +253,104 @@ function generatePropsDiffString(
       }
     })
     .join('\n' + '    ');
+}
 
+// An enum prop also names the strings of its Int values.
+function generateBinaryPropName(
+  componentName: string,
+  {
+    prop,
+    id,
+  }: {
+    prop: NamedShape<PropTypeAnnotation>,
+    id: number,
+  },
+): string {
+  const declarations: Array<string> = [];
+  const layout = cppDescriptor(
+    prop.typeAnnotation,
+    componentName,
+    [prop.name],
+    declarations,
+  );
+  const values =
+    prop.typeAnnotation.type === 'StringEnumTypeAnnotation'
+      ? `${layout}.values`
+      : '{}';
+  return `case ${id}: return {"${prop.name}", ${values}, &${layout}};`;
+}
+
+function generatePropsDiffString(
+  className: string,
+  componentName: string,
+  component: ComponentShape,
+  debugProps: string = '',
+  includeGetDebugPropsImplementation?: boolean = false,
+  generateOptionalProperties?: boolean = false,
+) {
+  const diffProps = generatePropDiff(
+    componentName,
+    component,
+    generateOptionalProperties,
+    false,
+  );
+  const binaryDiffProps = generatePropDiff(
+    componentName,
+    component,
+    generateOptionalProperties,
+    true,
+  );
+  const binaryProps = getBinaryProps(component);
   const getDebugPropsString = `#if RN_DEBUG_STRING_CONVERTIBLE
 SharedDebugStringConvertibleList ${className}::getDebugProps() const {
   return ViewProps::getDebugProps()${debugProps && debugProps.length > 0 ? ` +\n\t\tSharedDebugStringConvertibleList{${debugProps}\n\t}` : ''};
 }
 #endif`;
 
+  const redeclared = `${className}RedeclaredViewProps`;
+  const binaryDeclarations: Array<string> = [];
+  for (const {prop} of binaryProps)
+    cppDescriptor(
+      prop.typeAnnotation,
+      componentName,
+      [prop.name],
+      binaryDeclarations,
+    );
+  const binaryMethods = `
+${binaryDeclarations.join('\n')}
+#ifdef ANDROID
+bool ${className}::getBinaryDiffProps(BinaryPropsWriter& writer, const Props* prevProps) const {
+  static const auto defaultProps = ${className}();
+  const ${className}* oldProps = prevProps == nullptr
+      ? &defaultProps
+      : static_cast<const ${className}*>(prevProps);
+  if (this == oldProps) {
+    return true;
+  }
+  auto start = writer.ints().size();
+  ViewProps::writeViewBinaryDiffProps(writer, prevProps);
+  if constexpr (${redeclared}.size > 0) {
+    writer.removeProps(start, ${redeclared}.span());
+  }
+  ${binaryDiffProps}
+  return true;
+}
+
+BinaryPropNames ${className}::getBinaryPropNames() const {
+  return +[](int32_t id) -> BinaryPropName {
+    switch (id) {
+      ${binaryProps.map(binaryProp => generateBinaryPropName(componentName, binaryProp)).join('\n      ')}
+      default: return viewPropName(id);
+    }
+  };
+}
+#endif`;
+
   return `
 #ifdef RN_SERIALIZABLE_STATE
+// The View props that the spec declares again.
+static constexpr auto ${redeclared} = viewPropIds(std::array<std::string_view, ${binaryProps.length}>{${binaryProps.map(({prop}) => `"${prop.name}"`).join(', ')}});
+
 ComponentName ${className}::getDiffPropsImplementationTarget() const {
   return "${componentName}";
 }
@@ -236,9 +365,12 @@ folly::dynamic ${className}::getDiffProps(
     return folly::dynamic::object();
   }
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
+  for (auto propId : ${redeclared}.span()) {
+    result.erase(std::string(propName(static_cast<ViewPropId>(propId))));
+  }
   ${diffProps}
   return result;
-}
+}${supportsBinaryProps(component) ? binaryMethods : ''}
 #endif
 ${includeGetDebugPropsImplementation ? getDebugPropsString : ''}
 `;

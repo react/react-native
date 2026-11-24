@@ -88,12 +88,22 @@ internal constructor(
   /** An owned lazy map, which the setter may keep. */
   public fun readMap(): ReadableMap? = BinaryProps.readMap(buffer, index)
 
+  /** A plain value as the map path holds it: numbers are doubles, arrays and maps are copies. */
+  public fun readValue(): Any? = BinaryProps.readValueCopy(buffer, index)
+
   /**
    * Applies the record through the `@ReactProp` setters of [BaseViewManager], as reflection would;
    * records of other props are skipped.
    */
   public fun <T : View> applyBaseProp(manager: BaseViewManager<T, *>, view: T) {
     manager.setBaseViewPropFromBinary(view, id, buffer, index)
+  }
+
+  public fun readValue(descriptor: BinaryValueDescriptor): Any? {
+    val next = BinaryBody.tokenEnd(buffer, index, end)
+    val owned = buffer.copyOfRange(index, next)
+    BinaryBody.validateTaggedValue(owned, 0, owned.size, descriptor)
+    return BinaryBody.value(owned, 0, descriptor, tagged = true)
   }
 
   /** Called with each record of an update. */

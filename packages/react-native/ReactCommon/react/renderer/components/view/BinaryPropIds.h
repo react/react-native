@@ -820,6 +820,8 @@ enum class ImageSourceField : int32_t { Type, Uri, Bundle, Scale, Width, Height,
 enum class MaintainVisibleContentPositionField : int32_t { MinIndexForVisible, AutoscrollToTopThreshold };
 
 extern const BinaryStructDescriptor imageSourceLayout;
+inline constexpr BinaryValueDescriptor imageSourceValue{BinaryValueKind::Struct, &imageSourceLayout};
+
 extern const BinaryStructDescriptor maintainVisibleContentPositionLayout;
 
 template <size_t N>
@@ -838,6 +840,34 @@ constexpr std::string_view componentPropName(const std::array<std::string_view, 
 std::optional<ViewPropId> viewPropId(std::string_view name);
 
 BinaryPropName viewPropName(int32_t propId);
+
+/*
+ * The View props among a component's prop names, found at compile time.
+ */
+template <size_t N>
+struct ViewPropIds {
+  std::array<int32_t, N> ids{};
+  size_t size{};
+
+  constexpr std::span<const int32_t> span() const
+  {
+    return {ids.data(), size};
+  }
+};
+
+template <size_t N>
+consteval ViewPropIds<N> viewPropIds(const std::array<std::string_view, N> &names)
+{
+  ViewPropIds<N> result;
+  for (auto name : names) {
+    for (size_t i = 0; i < viewPropNames.size(); i++) {
+      if (viewPropNames[i] == name) {
+        result.ids[result.size++] = static_cast<int32_t>(i + 1);
+      }
+    }
+  }
+  return result;
+}
 
 /*
  * The props of a component whose props BinaryPropsWriter writes, or nullptr
