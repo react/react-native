@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
+ * @generated SignedSource<<702afde48e557f63fd934b9b06b4c58b>>
  */
 
 /**
@@ -189,6 +189,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableBridgelessArchitecture();
+  }
+
+  bool enableConditionalStyleValues() override {
+    auto value = values_["enableConditionalStyleValues"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableConditionalStyleValues();
   }
 
   bool enableCppPropsIteratorSetter() override {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d7d3d71a9022be2e753263699b3e2ec0>>
+ * @generated SignedSource<<77fac85f4ad7b6ebe6df96ae3e090750>>
  */
 
 /**
@@ -54,6 +54,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean = false
 
   override fun enableBridgelessArchitecture(): Boolean = true
+
+  override fun enableConditionalStyleValues(): Boolean = false
 
   override fun enableCppPropsIteratorSetter(): Boolean = false
 

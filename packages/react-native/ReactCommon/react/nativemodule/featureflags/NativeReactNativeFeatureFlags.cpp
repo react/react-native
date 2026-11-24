@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<27553445e099bb9288920bd3bd233c25>>
+ * @generated SignedSource<<30dd36dd1f084d27b4fd0f6ad5584493>>
  */
 
 /**
@@ -122,6 +122,11 @@ bool NativeReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageA
 bool NativeReactNativeFeatureFlags::enableBridgelessArchitecture(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableBridgelessArchitecture();
+}
+
+bool NativeReactNativeFeatureFlags::enableConditionalStyleValues(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableConditionalStyleValues();
 }
 
 bool NativeReactNativeFeatureFlags::enableCppPropsIteratorSetter(
