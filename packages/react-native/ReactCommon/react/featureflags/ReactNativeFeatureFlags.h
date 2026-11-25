@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<a9e4355a4e00567b9bd0df618a328fda>>
  */
 
 /**
@@ -120,6 +120,11 @@ class ReactNativeFeatureFlags {
    * Enables various optimizations throughout the path of measuring text on Android.
    */
   RN_EXPORT static bool enableAndroidTextMeasurementOptimizations();
+
+  /**
+   * When enabled with the shared animated backend, layout reads from JS (measure, getBoundingClientRect, etc.) include the animated props that were applied to views but not committed to the shadow tree yet.
+   */
+  RN_EXPORT static bool enableAnimatedPropsInLayoutReads();
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.

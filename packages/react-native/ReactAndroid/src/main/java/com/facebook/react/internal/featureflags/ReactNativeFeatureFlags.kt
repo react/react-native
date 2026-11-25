@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a6a61e2cc2bf01a35ab5c3919462ad5>>
+ * @generated SignedSource<<898f1742589c8b5a676355c5989482ef>>
  */
 
 /**
@@ -125,6 +125,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAndroidTextMeasurementOptimizations(): Boolean = accessor.enableAndroidTextMeasurementOptimizations()
+
+  /**
+   * When enabled with the shared animated backend, layout reads from JS (measure, getBoundingClientRect, etc.) include the animated props that were applied to views but not committed to the shadow tree yet.
+   */
+  @JvmStatic
+  public fun enableAnimatedPropsInLayoutReads(): Boolean = accessor.enableAnimatedPropsInLayoutReads()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.

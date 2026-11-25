@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<581558c9591efde03b925773bbf05e66>>
+ * @generated SignedSource<<6cb524f0464ba899958b7dc156a9f433>>
  * @flow strict
  * @noformat
  */
@@ -65,6 +65,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
   enableAndroidTextMeasurementOptimizations: Getter<boolean>,
+  enableAnimatedPropsInLayoutReads: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
@@ -293,6 +294,10 @@ export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFla
  * Enables various optimizations throughout the path of measuring text on Android.
  */
 export const enableAndroidTextMeasurementOptimizations: Getter<boolean> = createNativeFlagGetter('enableAndroidTextMeasurementOptimizations', true);
+/**
+ * When enabled with the shared animated backend, layout reads from JS (measure, getBoundingClientRect, etc.) include the animated props that were applied to views but not committed to the shadow tree yet.
+ */
+export const enableAnimatedPropsInLayoutReads: Getter<boolean> = createNativeFlagGetter('enableAnimatedPropsInLayoutReads', false);
 /**
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */
