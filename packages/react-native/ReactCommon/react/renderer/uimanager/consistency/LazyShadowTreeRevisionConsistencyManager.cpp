@@ -7,13 +7,16 @@
 
 #include "LazyShadowTreeRevisionConsistencyManager.h"
 #include <glog/logging.h>
+#include <utility>
 
 namespace facebook::react {
 
 LazyShadowTreeRevisionConsistencyManager::
     LazyShadowTreeRevisionConsistencyManager(
-        ShadowTreeRegistry& shadowTreeRegistry)
-    : shadowTreeRegistry_(shadowTreeRegistry) {}
+        ShadowTreeRegistry& shadowTreeRegistry,
+        RevisionTransformer revisionTransformer)
+    : shadowTreeRegistry_(shadowTreeRegistry),
+      revisionTransformer_(std::move(revisionTransformer)) {}
 
 std::shared_ptr<const RootShadowNode>
 LazyShadowTreeRevisionConsistencyManager::updateCurrentRevision(
@@ -29,6 +32,10 @@ LazyShadowTreeRevisionConsistencyManager::updateCurrentRevision(
         reactRevision.value_or(shadowTree.getCurrentRevision()).rootShadowNode;
   });
 
+  if (rootShadowNode && revisionTransformer_) {
+    rootShadowNode = revisionTransformer_(rootShadowNode);
+  }
+
   std::unique_lock lock(capturedRootShadowNodesForConsistencyMutex_);
 
   // We don't need to store the revision if we haven't locked.
@@ -38,6 +45,12 @@ LazyShadowTreeRevisionConsistencyManager::updateCurrentRevision(
   }
 
   return rootShadowNode;
+}
+
+void LazyShadowTreeRevisionConsistencyManager::invalidateCurrentRevision(
+    SurfaceId surfaceId) {
+  std::unique_lock lock(capturedRootShadowNodesForConsistencyMutex_);
+  capturedRootShadowNodesForConsistency_.erase(surfaceId);
 }
 
 #pragma mark - ShadowTreeRevisionProvider

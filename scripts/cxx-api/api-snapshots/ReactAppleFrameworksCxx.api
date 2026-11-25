@@ -3858,6 +3858,7 @@ class facebook::react::AnimationBackend : public facebook::react::UIManagerAnima
   public using PauseCallback = std::function<void()>;
   public using ResumeCallback = std::function<void()>;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
+  public virtual std::shared_ptr<const facebook::react::RootShadowNode> getRootShadowNodeWithAnimatedProps(const std::shared_ptr<const facebook::react::RootShadowNode>& rootShadowNode) override;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) override;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) override;
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) override;
@@ -6394,6 +6395,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
 class facebook::react::UIManagerAnimationBackend {
   public using Callback = std::function<facebook::react::AnimationMutations(facebook::react::AnimationTimestamp)>;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
+  public virtual std::shared_ptr<const facebook::react::RootShadowNode> getRootShadowNodeWithAnimatedProps(const std::shared_ptr<const facebook::react::RootShadowNode>& rootShadowNode);
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) = 0;

@@ -85,6 +85,17 @@ for it to use RSNRU to propagate these updates to React. After the commit hook
 runs, we clear the registry. If the prop is not explicitly changed by the user
 in a render, it will remain unchanged by React on subsequent rerenders.
 
+Layout reads from JS (`measure`, `getBoundingClientRect`, etc.) have the same
+issue: they use the revision that React last committed, so they don't see the
+props that the backend only applied to views. A `Pressable` that is moved by a
+native-driven transform would be measured at its old position and cancel the
+press on the first move. With the `enableAnimatedPropsInLayoutReads` feature
+flag, the revision that JS reads also gets the values from the registry applied,
+in the same way as the commit hook does. These nodes are only used for reading
+and are never committed. They are created when JS reads the shadow tree (layout
+reads, but also DOM traversal like `parentNode`) rather than when React commits,
+so commits that are not followed by a read don't pay for them.
+
 Additionally, in the callback registered in `start`, one can return a list of
 surfaces that should perform a commit on the JS thread, to have the RSNRU
 propagate the updates to React. This was used by Animated before the backend was

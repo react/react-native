@@ -9,6 +9,7 @@
 #include "AnimatedPropsRegistry.h"
 #include "AnimationBackendCommitHook.h"
 
+#include <folly/ScopeGuard.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
@@ -358,6 +359,34 @@ void AnimationBackend::registerJSInvoker(
   if (!jsInvoker_) {
     jsInvoker_ = jsInvoker;
   }
+}
+
+std::shared_ptr<const RootShadowNode>
+AnimationBackend::getRootShadowNodeWithAnimatedProps(
+    const std::shared_ptr<const RootShadowNode>& rootShadowNode) {
+  const auto& [families, updates] =
+      animatedPropsRegistry_->getMap(rootShadowNode->getSurfaceId());
+  if (families.empty()) {
+    return rootShadowNode;
+  }
+
+  // Cloning a node also clones the children that other nodes own (see
+  // YogaLayoutableShadowNode::adoptYogaChild). These clones are never
+  // committed, so RSNRU must not point the references held by React at them.
+  auto useRuntimeShadowNodeReferenceUpdate =
+      ShadowNode::getUseRuntimeShadowNodeReferenceUpdateOnThread();
+  ShadowNode::setUseRuntimeShadowNodeReferenceUpdateOnThread(false);
+  SCOPE_EXIT {
+    ShadowNode::setUseRuntimeShadowNodeReferenceUpdateOnThread(
+        useRuntimeShadowNodeReferenceUpdate);
+  };
+
+  auto clonedRootShadowNode =
+      cloneWithAnimatedProps(*rootShadowNode, families, updates);
+  if (clonedRootShadowNode == nullptr) {
+    return rootShadowNode;
+  }
+  return clonedRootShadowNode;
 }
 
 } // namespace facebook::react
