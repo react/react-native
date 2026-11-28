@@ -8,6 +8,7 @@
 package com.facebook.react.tasks
 
 import com.facebook.react.tests.createTestTask
+import java.io.File
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -83,4 +84,43 @@ class GenerateEntryPointTaskTest {
                 .trimIndent(),
         )
   }
+
+  @Test
+  fun taskAction_withApplicationNamespace_readsBuildConfigFromIt() {
+    val task = createTaskForApp(configPackageName = "com.first.app")
+    task.applicationNamespace.set("com.second.app")
+
+    task.taskAction()
+
+    assertThat(generatedFile(task))
+        .contains("com.second.app.BuildConfig.IS_NEW_ARCHITECTURE_ENABLED")
+        .contains("com.second.app.BuildConfig.IS_EDGE_TO_EDGE_ENABLED")
+        .doesNotContain("com.first.app")
+  }
+
+  @Test
+  fun taskAction_withoutApplicationNamespace_readsBuildConfigFromTheConfigPackageName() {
+    val task = createTaskForApp(configPackageName = "com.first.app")
+
+    task.taskAction()
+
+    assertThat(generatedFile(task))
+        .contains("com.first.app.BuildConfig.IS_NEW_ARCHITECTURE_ENABLED")
+  }
+
+  private fun createTaskForApp(configPackageName: String): GenerateEntryPointTask {
+    val outputFolder = tempFolder.newFolder("build")
+    val inputFile =
+        tempFolder.newFile("config.json").apply {
+          writeText("""{"project":{"android":{"packageName":"$configPackageName"}}}""")
+        }
+    return createTestTask<GenerateEntryPointTask> { task ->
+      task.generatedOutputDirectory.set(outputFolder)
+      task.autolinkInputFile.set(inputFile)
+    }
+  }
+
+  private fun generatedFile(task: GenerateEntryPointTask): String =
+      File(task.generatedOutputDirectory.get().asFile, GenerateEntryPointTask.GENERATED_FILENAME)
+          .readText()
 }

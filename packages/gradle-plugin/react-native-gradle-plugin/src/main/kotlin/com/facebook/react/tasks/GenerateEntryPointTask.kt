@@ -12,7 +12,10 @@ import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 
@@ -23,6 +26,13 @@ abstract class GenerateEntryPointTask : DefaultTask() {
   }
 
   @get:InputFile abstract val autolinkInputFile: RegularFileProperty
+
+  /**
+   * The namespace of the application that the entry point is generated for, which is the package of
+   * its `BuildConfig` class. The autolinking config holds the package name of one application, so
+   * it is wrong for any other application in the build.
+   */
+  @get:Input @get:Optional abstract val applicationNamespace: Property<String>
 
   @get:OutputDirectory abstract val generatedOutputDirectory: DirectoryProperty
 
@@ -41,7 +51,8 @@ abstract class GenerateEntryPointTask : DefaultTask() {
             )
 
     val packageName =
-        model.project?.android?.packageName
+        applicationNamespace.orNull
+            ?: model.project?.android?.packageName
             ?: error(
                 "RNGP - Autolinking: Could not find project.android.packageName in react-native config output! Could not autolink packages without this field.",
             )
