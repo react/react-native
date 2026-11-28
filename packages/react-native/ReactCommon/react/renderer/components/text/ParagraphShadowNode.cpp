@@ -401,7 +401,11 @@ Float ParagraphShadowNode::baseline(
         TextLayoutManagerExtended(*textLayoutManager_)
             .measureLines(
                 attributedStringBox, content.paragraphAttributes, size);
-    return LineMeasurement::baseline(lines);
+    // Yoga expects the baseline from the border box; the ascender is measured
+    // from the top of the text content.
+    auto topInset = YGNodeLayoutGetBorder(&yogaNode_, YGEdgeTop) +
+        YGNodeLayoutGetPadding(&yogaNode_, YGEdgeTop);
+    return topInset + LineMeasurement::baseline(lines);
   } else {
     LOG(WARNING)
         << "Baseline alignment is not supported by the current platform";
