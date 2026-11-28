@@ -84,8 +84,18 @@ public object ReactAxOrderHelper {
       if (view.getTag(R.id.original_focusability) == null) {
         view.setTag(R.id.original_focusability, view.isFocusable)
       }
-      view.isFocusable = false
-    }
+      val originalFocusability =
+          view.getTag(R.id.original_focusability)
+
+        if (originalFocusability != null) {
+          view.setTag(
+            R.id.original_focusability,
+            newFocusable
+        )
+        } else {
+           view.isFocusable = newFocusable
+        }
+   }
 
     if (view is ViewGroup) {
       for (i in 0..<view.childCount) {
