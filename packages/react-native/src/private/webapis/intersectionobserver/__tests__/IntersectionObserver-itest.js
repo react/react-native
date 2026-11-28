@@ -439,6 +439,52 @@ describe('IntersectionObserver', () => {
       ).toEqual([0]);
     });
 
+    it('should freeze normalized thresholds without freezing caller arrays', () => {
+      const threshold = [1, 0, 0.5];
+      const rnRootThreshold = [0.5, 1, 0];
+      observer = new IntersectionObserver(() => {}, {
+        threshold,
+        rnRootThreshold,
+      });
+
+      for (const thresholds of [
+        observer.thresholds,
+        nullthrows(observer.rnRootThresholds),
+      ]) {
+        expect(Object.isFrozen(thresholds)).toBe(true);
+        let mutationError: unknown;
+        try {
+          Object.defineProperty(thresholds, '0', {value: 1});
+        } catch (error: unknown) {
+          mutationError = error;
+        }
+        expect(mutationError).toBeInstanceOf(TypeError);
+        expect(thresholds).toEqual([0, 0.5, 1]);
+      }
+
+      expect(Object.isFrozen(threshold)).toBe(false);
+      expect(Object.isFrozen(rnRootThreshold)).toBe(false);
+      threshold.reverse();
+      rnRootThreshold[0] = 0;
+      expect(observer.thresholds).toEqual([0, 0.5, 1]);
+      expect(observer.rnRootThresholds).toEqual([0, 0.5, 1]);
+    });
+
+    it('should freeze default, scalar, and empty normalized threshold arrays', () => {
+      const observers = [
+        new IntersectionObserver(() => {}),
+        new IntersectionObserver(() => {}, {threshold: []}),
+        new IntersectionObserver(() => {}, {threshold: 0.5}),
+        new IntersectionObserver(() => {}, {rnRootThreshold: 0.5}),
+      ];
+      for (const testObserver of observers) {
+        expect(Object.isFrozen(testObserver.thresholds)).toBe(true);
+        if (testObserver.rnRootThresholds != null) {
+          expect(Object.isFrozen(testObserver.rnRootThresholds)).toBe(true);
+        }
+      }
+    });
+
     it('should not throw if rnRootThreshold is null or undefined', () => {
       expect(() => {
         // $FlowExpectedError[incompatible-type]
@@ -5116,6 +5162,82 @@ describe('IntersectionObserver', () => {
         observer2.unobserve(node);
       });
     });
+  });
+
+  it('should keep entry ratios stable after later scrolling updates', () => {
+    const scrollRef = createRef<HostInstance>();
+    const targetRef = createRef<HostInstance>();
+    const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 200});
+    const callback = jest.fn();
+    Fantom.runTask(() => {
+      root.render(
+        <ScrollView ref={scrollRef}>
+          <View ref={targetRef} style={{width: 100, height: 100}} />
+          <View style={{width: 100, height: 1000}} />
+        </ScrollView>,
+      );
+    });
+    Fantom.runTask(() => {
+      observer = new IntersectionObserver(callback, {threshold: [0, 0.5, 1]});
+      observer.observe(nullthrows(targetRef.current));
+    });
+    const initialEntry = callback.mock.lastCall[0][0];
+    Fantom.scrollTo(nullthrows(scrollRef.current), {x: 0, y: 50});
+    const updatedEntry = callback.mock.lastCall[0][0];
+    expect(callback).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 2; i++) {
+      expect(initialEntry.intersectionRatio).toBe(1);
+      expect(initialEntry.rnRootIntersectionRatio).toBe(0.5);
+      expect(updatedEntry.intersectionRatio).toBe(0.5);
+      expect(updatedEntry.rnRootIntersectionRatio).toBe(0.25);
+    }
+    Fantom.runTask(() => observer.disconnect());
+    root.destroy();
+  });
+
+  it('should resolve explicit roots through the target ancestor path', () => {
+    const observationRootRef = createRef<HostInstance>();
+    const targetRef = createRef<HostInstance>();
+    const unrelatedRootRef = createRef<HostInstance>();
+    const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 100});
+    Fantom.runTask(() => {
+      root.render(
+        <>
+          <View ref={observationRootRef} style={{width: 100, height: 100}}>
+            <View>
+              <View>
+                <View ref={targetRef} style={{width: 20, height: 20}} />
+              </View>
+            </View>
+          </View>
+          <View
+            ref={unrelatedRootRef}
+            style={{position: 'absolute', width: 100, height: 100}}
+          />
+        </>,
+      );
+    });
+    const target = nullthrows(targetRef.current);
+    const observationRoot = nullthrows(observationRootRef.current);
+    const cases: ReadonlyArray<[HostInstance, number]> = [
+      [observationRoot, 1],
+      [nullthrows(unrelatedRootRef.current), 0],
+      [target, 0],
+    ];
+    for (const [candidateRoot, expectedRatio] of cases) {
+      const callback = jest.fn();
+      Fantom.runTask(() => {
+        observer = new IntersectionObserver(callback, {root: candidateRoot});
+        observer.observe(target);
+      });
+      expect(callback).toHaveBeenCalledTimes(1);
+      const entry = callback.mock.lastCall[0][0];
+      expect(entry.target).toBe(target);
+      expect(entry.intersectionRatio).toBe(expectedRatio);
+      expect(entry.isIntersecting).toBe(expectedRatio === 1);
+      Fantom.runTask(() => observer.disconnect());
+    }
+    root.destroy();
   });
 
   describe('disconnect', () => {

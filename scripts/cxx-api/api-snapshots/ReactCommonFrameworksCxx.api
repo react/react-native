@@ -110,14 +110,15 @@ using facebook::react::ActivePointerRegistry = std::unordered_map<facebook::reac
 using facebook::react::AnimationEndCallback = facebook::react::AsyncCallback<facebook::react::EndResult>;
 using facebook::react::AnimationTimestamp = std::chrono::duration<double, std::milli>;
 using facebook::react::BackgroundExecutor = std::function<void(std::function<void()>&& callback)>;
-using facebook::react::BackgroundImage = std::variant<facebook::react::LinearGradient, facebook::react::RadialGradient>;
+using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
 using facebook::react::BorderRadii = facebook::react::RectangleCorners<facebook::react::CornerRadii>;
 using facebook::react::BorderStyles = facebook::react::RectangleEdges<facebook::react::BorderStyle>;
 using facebook::react::BorderWidths = facebook::react::RectangleEdges<Float>;
-using facebook::react::CSSBackgroundImage = facebook::react::CSSCompoundDataType<facebook::react::CSSLinearGradientFunction, facebook::react::CSSRadialGradientFunction>;
+using facebook::react::CSSAngularPosition = std::variant<facebook::react::CSSAngle, facebook::react::CSSPercentage>;
+using facebook::react::CSSBackgroundImage = facebook::react::CSSCompoundDataType<facebook::react::CSSConicGradientFunction, facebook::react::CSSLinearGradientFunction, facebook::react::CSSRadialGradientFunction>;
 using facebook::react::CSSBackgroundImageList = facebook::react::CSSCommaSeparatedList<facebook::react::CSSBackgroundImage>;
 using facebook::react::CSSFilterFunction = facebook::react::CSSCompoundDataType<facebook::react::CSSBlurFilter, facebook::react::CSSBrightnessFilter, facebook::react::CSSContrastFilter, facebook::react::CSSDropShadowFilter, facebook::react::CSSGrayscaleFilter, facebook::react::CSSHueRotateFilter, facebook::react::CSSInvertFilter, facebook::react::CSSOpacityFilter, facebook::react::CSSSaturateFilter, facebook::react::CSSSepiaFilter>;
 using facebook::react::CSSFilterList = facebook::react::CSSWhitespaceSeparatedList<facebook::react::CSSFilterFunction>;
@@ -154,8 +155,6 @@ using facebook::react::EventPipe = std::function<void(facebook::jsi::Runtime& ru
 using facebook::react::EventPipeConclusion = std::function<void(facebook::jsi::Runtime& runtime)>;
 using facebook::react::EventTag = unsigned int;
 using facebook::react::GradientDirection = std::variant<Float, facebook::react::GradientKeyword>;
-using facebook::react::HostPlatformTouch = facebook::react::BaseTouch;
-using facebook::react::HostPlatformViewEventEmitter = facebook::react::BaseViewEventEmitter;
 using facebook::react::ImageSources = std::vector<facebook::react::ImageSource>;
 using facebook::react::LayoutConformanceComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::LayoutConformanceShadowNode>;
 using facebook::react::LineMeasureCache = facebook::react::SimpleThreadSafeCache<facebook::react::LineMeasureCacheKey, facebook::react::LinesMeasurements, facebook::react::kSimpleThreadSafeCacheSizeCap>;
@@ -206,14 +205,14 @@ using facebook::react::TextMeasureCache = facebook::react::SimpleThreadSafeCache
 using facebook::react::TimePointFunction = std::chrono::steady_clock::time_point(*)();
 using facebook::react::TimerHandle = int;
 using facebook::react::TimerManagerDelegate = facebook::react::PlatformTimerRegistry;
-using facebook::react::Touch = facebook::react::HostPlatformTouch;
+using facebook::react::Touch = HostPlatformTouch;
 using facebook::react::Touches = std::unordered_set<facebook::react::Touch, facebook::react::Touch::Hasher, facebook::react::Touch::Comparator>;
 using facebook::react::TraceSectionUnwrapped = facebook::react::DummyTraceSection;
 using facebook::react::TurboModuleProviderFunctionTypeWithRuntime = std::function<std::shared_ptr<facebook::react::TurboModule>(facebook::jsi::Runtime& runtime, const std::string& name)>;
 using facebook::react::UiTask = std::function<void()>;
 using facebook::react::ValueFactory = std::function<facebook::jsi::Value(facebook::jsi::Runtime& runtime)>;
-using facebook::react::ViewEventEmitter = facebook::react::HostPlatformViewEventEmitter;
-using facebook::react::ViewProps = facebook::react::HostPlatformViewProps;
+using facebook::react::ViewEventEmitter = HostPlatformViewEventEmitter;
+using facebook::react::ViewProps = HostPlatformViewProps;
 using facebook::react::ViewShadowNodeProps = facebook::react::ViewProps;
 using facebook::react::parsePlatformColorFn = facebook::react::SharedColor(*)(const facebook::react::ContextContainer&, int32_t, const facebook::react::RawValue&);
 template <typename GeneratorT, typename ValueT>
@@ -734,7 +733,7 @@ enum facebook::react::AttributedStringBox::Mode {
   Value,
 }
 
-class facebook::react::BaseParagraphProps : public facebook::react::HostPlatformViewProps, public facebook::react::BaseTextProps {
+class facebook::react::BaseParagraphProps : public facebook::react::ViewProps, public facebook::react::BaseTextProps {
   public BaseParagraphProps() = default;
   public BaseParagraphProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseParagraphProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool isSelectable;
@@ -743,7 +742,7 @@ class facebook::react::BaseParagraphProps : public facebook::react::HostPlatform
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
 
-class facebook::react::BaseScrollViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::BaseScrollViewProps : public facebook::react::ViewProps {
   public BaseScrollViewProps() = default;
   public BaseScrollViewProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseScrollViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public Float decelerationRate;
@@ -789,7 +788,7 @@ class facebook::react::BaseScrollViewProps : public facebook::react::HostPlatfor
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
 
-class facebook::react::BaseTextInputProps : public facebook::react::HostPlatformViewProps, public facebook::react::BaseTextProps {
+class facebook::react::BaseTextInputProps : public facebook::react::ViewProps, public facebook::react::BaseTextProps {
   public BaseTextInputProps() = default;
   public BaseTextInputProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseTextInputProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool autoFocus;
@@ -1237,13 +1236,6 @@ class facebook::react::HighResTimeStamp {
   public static facebook::react::HighResTimeStamp now() noexcept;
 }
 
-class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewProps {
-  public HostPlatformViewProps() = default;
-  public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps);
-  public bool focusable;
-  public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
-}
-
 class facebook::react::IAsyncEventEmitter {
   public IAsyncEventEmitter() noexcept = default;
   public IAsyncEventEmitter(const facebook::react::IAsyncEventEmitter&) = delete;
@@ -1265,7 +1257,7 @@ class facebook::react::ImageErrorInfo {
   public std::vector<std::pair<std::string, std::string>> httpResponseHeaders;
 }
 
-class facebook::react::ImageEventEmitter : public facebook::react::BaseViewEventEmitter {
+class facebook::react::ImageEventEmitter : public facebook::react::ViewEventEmitter {
   public void onError(const facebook::react::ImageErrorInfo& error) const;
   public void onLoad(const facebook::react::ImageSource& source) const;
   public void onLoadEnd() const;
@@ -1285,7 +1277,7 @@ class facebook::react::ImageManager {
   public virtual ~ImageManager();
 }
 
-class facebook::react::ImageProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::ImageProps : public facebook::react::ViewProps {
   public Float blurRadius;
   public Float resizeMultiplier;
   public ImageProps() = default;
@@ -1829,7 +1821,7 @@ class facebook::react::ParagraphComponentDescriptor : public facebook::react::Ba
   public ParagraphComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters);
 }
 
-class facebook::react::ParagraphEventEmitter : public facebook::react::BaseViewEventEmitter {
+class facebook::react::ParagraphEventEmitter : public facebook::react::ViewEventEmitter {
   public void onTextLayout(const facebook::react::LinesMeasurements& linesMeasurements) const;
 }
 
@@ -1987,7 +1979,7 @@ struct facebook::react::ReactInstance::JSRuntimeFlags {
   public const std::string runtimeDiagnosticFlags;
 }
 
-class facebook::react::RootProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::RootProps : public facebook::react::ViewProps {
   public RootProps() = default;
   public RootProps(const facebook::react::PropsParserContext& context, const facebook::react::RootProps& sourceProps, const facebook::react::LayoutConstraints& layoutConstraints, const facebook::react::LayoutContext& layoutContext);
   public RootProps(const facebook::react::PropsParserContext& context, const facebook::react::RootProps& sourceProps, const facebook::react::RawProps& rawProps);
@@ -2166,7 +2158,7 @@ class facebook::react::SchedulerDelegate {
   public virtual ~SchedulerDelegate() noexcept = default;
 }
 
-class facebook::react::ScrollViewEventEmitter : public facebook::react::BaseViewEventEmitter {
+class facebook::react::ScrollViewEventEmitter : public facebook::react::ViewEventEmitter {
   public using EndDragMetrics = facebook::react::ScrollEndDragEvent;
   public using Metrics = facebook::react::ScrollEvent;
   public void onMomentumScrollBegin(const facebook::react::ScrollEvent& scrollEvent) const;
@@ -2506,7 +2498,7 @@ class facebook::react::TextAttributes : public facebook::react::DebugStringConve
   public void apply(facebook::react::TextAttributes textAttributes);
 }
 
-class facebook::react::TextInputEventEmitter : public facebook::react::BaseViewEventEmitter {
+class facebook::react::TextInputEventEmitter : public facebook::react::ViewEventEmitter {
   public void onBlur(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
@@ -3114,6 +3106,10 @@ enum facebook::react::CSSGradientDirectionKeyword : std::underlying_type_t<faceb
   Top,
 }
 
+enum facebook::react::CSSGradientFromKeyword : std::underlying_type_t<facebook::react::CSSKeyword> {
+  From,
+}
+
 enum facebook::react::CSSGradientPositionKeyword : std::underlying_type_t<facebook::react::CSSKeyword> {
   Bottom,
   Center,
@@ -3154,6 +3150,7 @@ enum facebook::react::CSSKeyword : uint8_t {
   Flex,
   FlexEnd,
   FlexStart,
+  From,
   Grid,
   Groove,
   Hidden,
@@ -4154,6 +4151,25 @@ struct facebook::react::CSSColorStop {
   public std::optional<std::variant<facebook::react::CSSLength, facebook::react::CSSPercentage>> startPosition;
 }
 
+struct facebook::react::CSSConicColorHint {
+  public bool operator==(const facebook::react::CSSConicColorHint& rhs) const = default;
+  public facebook::react::CSSAngularPosition position;
+}
+
+struct facebook::react::CSSConicColorStop {
+  public bool operator==(const facebook::react::CSSConicColorStop& rhs) const = default;
+  public facebook::react::CSSColor color;
+  public std::optional<facebook::react::CSSAngularPosition> endPosition;
+  public std::optional<facebook::react::CSSAngularPosition> startPosition;
+}
+
+struct facebook::react::CSSConicGradientFunction {
+  public bool operator==(const facebook::react::CSSConicGradientFunction& rhs) const = default;
+  public facebook::react::CSSAngle from;
+  public facebook::react::CSSRadialGradientPosition position;
+  public std::vector<std::variant<facebook::react::CSSConicColorStop, facebook::react::CSSConicColorHint>> items;
+}
+
 struct facebook::react::CSSContrastFilter {
   public constexpr bool operator==(const facebook::react::CSSContrastFilter& rhs) const = default;
   public float amount;
@@ -4379,6 +4395,13 @@ struct facebook::react::ColorStop {
   public bool operator==(const facebook::react::ColorStop& other) const = default;
   public facebook::react::SharedColor color;
   public facebook::react::ValueUnit position;
+}
+
+struct facebook::react::ConicGradient {
+  public Float from;
+  public bool operator==(const facebook::react::ConicGradient& other) const = default;
+  public facebook::react::RadialGradientPosition position;
+  public std::vector<facebook::react::ColorStop> colorStops;
 }
 
 struct facebook::react::CornerRadii {
@@ -5430,6 +5453,18 @@ struct facebook::react::CSSDataTypeParser<facebook::react::CSSColorStop> {
   public static constexpr std::optional<facebook::react::CSSColorStop> consume(facebook::react::CSSValueParser& parser);
 }
 
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicColorHint> {
+  public static constexpr std::optional<facebook::react::CSSConicColorHint> consume(facebook::react::CSSValueParser& parser);
+}
+
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicColorStop> {
+  public static constexpr std::optional<facebook::react::CSSConicColorStop> consume(facebook::react::CSSValueParser& parser);
+}
+
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicGradientFunction> {
+  public static std::optional<facebook::react::CSSConicGradientFunction> consumeFunctionBlock(const facebook::react::CSSFunctionBlock& func, facebook::react::CSSValueParser& parser);
+}
+
 struct facebook::react::CSSDataTypeParser<facebook::react::CSSContrastFilter> : public facebook::react::detail::CSSFilterSimpleAmountParser<facebook::react::CSSContrastFilter, "contrast"> {
 }
 
@@ -5614,11 +5649,6 @@ struct facebook::react::Bridging<std::shared_ptr<T>, std::enable_if_t<std::is_ba
 }
 
 
-bool facebook::react::HostPlatformViewTraitsInitializer::formsStackingContext(const facebook::react::ViewProps& props);
-bool facebook::react::HostPlatformViewTraitsInitializer::formsView(const facebook::react::ViewProps& props);
-bool facebook::react::HostPlatformViewTraitsInitializer::isKeyboardFocusable(const facebook::react::ViewProps&);
-
-
 constexpr bool facebook::react::detail::isHexDigit(char c);
 constexpr bool facebook::react::detail::isValidHexColor(std::string_view hex);
 constexpr float facebook::react::detail::hueToRgb(float p, float q, float t);
@@ -5781,6 +5811,7 @@ constexpr std::string_view facebook::react::detail::css::keywords::Fixed;
 constexpr std::string_view facebook::react::detail::css::keywords::Flex;
 constexpr std::string_view facebook::react::detail::css::keywords::FlexEnd;
 constexpr std::string_view facebook::react::detail::css::keywords::FlexStart;
+constexpr std::string_view facebook::react::detail::css::keywords::From;
 constexpr std::string_view facebook::react::detail::css::keywords::Grid;
 constexpr std::string_view facebook::react::detail::css::keywords::Groove;
 constexpr std::string_view facebook::react::detail::css::keywords::Hidden;
@@ -5899,6 +5930,8 @@ template <typename T>
 concept facebook::react::detail::css::keywords::hasFlexEnd = (CSSKeywordSet<T> && requires() { T::FlexEnd; });
 template <typename T>
 concept facebook::react::detail::css::keywords::hasFlexStart = (CSSKeywordSet<T> && requires() { T::FlexStart; });
+template <typename T>
+concept facebook::react::detail::css::keywords::hasFrom = (CSSKeywordSet<T> && requires() { T::From; });
 template <typename T>
 concept facebook::react::detail::css::keywords::hasGrid = (CSSKeywordSet<T> && requires() { T::Grid; });
 template <typename T>
