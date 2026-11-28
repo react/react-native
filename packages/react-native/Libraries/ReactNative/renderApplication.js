@@ -11,6 +11,7 @@
 import type {ViewStyleProp} from '../StyleSheet/StyleSheet';
 import type {RootTag} from './RootTag';
 
+import {enableRootErrorBoundary} from '../../src/private/featureflags/ReactNativeFeatureFlags';
 import AppContainer from './AppContainer';
 import DisplayMode, {type DisplayModeType} from './DisplayMode';
 import getCachedComponentWithDebugName from './getCachedComponentWithDebugName';
@@ -49,6 +50,7 @@ export default function renderApplication<Props extends {...}>({
 }: RenderApplicationOptions<Props>) {
   invariant(rootTag, 'Expect to have a valid rootTag, instead got %s', rootTag);
 
+  const rootComponent = <RootComponent {...initialProps} rootTag={rootTag} />;
   let renderable: React.MixedElement = (
     <AppContainer
       rootTag={rootTag}
@@ -56,7 +58,11 @@ export default function renderApplication<Props extends {...}>({
       rootViewStyle={rootViewStyle}
       initialProps={initialProps ?? Object.freeze({})}
       internal_excludeLogBox={isLogBox}>
-      <RootComponent {...initialProps} rootTag={rootTag} />
+      {enableRootErrorBoundary() ? (
+        <RootErrorBoundary>{rootComponent}</RootErrorBoundary>
+      ) : (
+        rootComponent
+      )}
     </AppContainer>
   );
 
@@ -89,4 +95,22 @@ export default function renderApplication<Props extends {...}>({
     element: renderable,
     rootTag: createRootTag(rootTag),
   });
+}
+
+type RootErrorBoundaryState = {hasError: boolean};
+
+// React Native reports errors caught here as non-fatal
+class RootErrorBoundary extends React.Component<
+  {children: React.Node},
+  RootErrorBoundaryState,
+> {
+  state: RootErrorBoundaryState = {hasError: false};
+
+  static getDerivedStateFromError(): RootErrorBoundaryState {
+    return {hasError: true};
+  }
+
+  render(): React.Node {
+    return this.state.hasError ? null : this.props.children;
+  }
 }

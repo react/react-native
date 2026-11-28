@@ -1225,6 +1225,16 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableRootErrorBoundary: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Leave a surface blank and report a non-fatal error when no app error boundary catches a React error in its root component tree.',
+        expectedReleaseValue: false,
+        purpose: 'operational',
+      },
+      ossReleaseStage: 'none',
+    },
     externalElementInspectionEnabled: {
       defaultValue: true,
       metadata: {
