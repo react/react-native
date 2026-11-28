@@ -53,6 +53,87 @@ void RCTCopyBackedTextInput(
   [toTextInput setSelectedTextRange:fromTextInput.selectedTextRange notifyDelegate:NO];
 }
 
+NSParagraphStyle *RCTSingleLineParagraphStyle(NSParagraphStyle *paragraphStyle)
+{
+  if (paragraphStyle.lineBreakMode != NSLineBreakByWordWrapping &&
+      paragraphStyle.lineBreakMode != NSLineBreakByCharWrapping) {
+    return paragraphStyle;
+  }
+  NSMutableParagraphStyle *copy = [paragraphStyle mutableCopy];
+  copy.lineBreakMode = NSLineBreakByTruncatingTail;
+  return copy;
+}
+
+NSAttributedString *RCTAttributedStringWithSingleLineParagraphStyles(NSAttributedString *attributedString)
+{
+  NSMutableAttributedString *copy = [attributedString mutableCopy];
+  [attributedString enumerateAttribute:NSParagraphStyleAttributeName
+                               inRange:NSMakeRange(0, attributedString.length)
+                               options:0
+                            usingBlock:^(NSParagraphStyle *paragraphStyle, NSRange range, BOOL *stop) {
+                              if (paragraphStyle != nil) {
+                                [copy addAttribute:NSParagraphStyleAttributeName
+                                             value:RCTSingleLineParagraphStyle(paragraphStyle)
+                                             range:range];
+                              }
+                            }];
+  return copy;
+}
+
+static const NSAttributedStringKey RCTOmittedParagraphStyleAttributeName = @"RCTOmittedParagraphStyle";
+
+NSParagraphStyle *RCTParagraphStyleByOmittingLineHeight(NSParagraphStyle *paragraphStyle)
+{
+  NSMutableParagraphStyle *copy = [paragraphStyle mutableCopy];
+  copy.minimumLineHeight = 0;
+  copy.maximumLineHeight = 0;
+  return copy;
+}
+
+NSAttributedString *RCTAttributedStringByOmittingLineHeight(
+    NSAttributedString *attributedString,
+    NSParagraphStyle *inputParagraphStyle)
+{
+  NSMutableAttributedString *copy = [attributedString mutableCopy];
+  [attributedString enumerateAttribute:NSParagraphStyleAttributeName
+                               inRange:NSMakeRange(0, attributedString.length)
+                               options:0
+                            usingBlock:^(NSParagraphStyle *paragraphStyle, NSRange range, BOOL *stop) {
+                              // Leave a style with no line height as it is: a record of it would keep the
+                              // input's line height from the range on restore.
+                              if (paragraphStyle.maximumLineHeight <= 0) {
+                                return;
+                              }
+                              [copy addAttribute:NSParagraphStyleAttributeName
+                                           value:RCTParagraphStyleByOmittingLineHeight(paragraphStyle)
+                                           range:range];
+                              if (![paragraphStyle isEqual:inputParagraphStyle]) {
+                                [copy addAttribute:RCTOmittedParagraphStyleAttributeName
+                                             value:paragraphStyle
+                                             range:range];
+                              }
+                            }];
+  return copy;
+}
+
+NSAttributedString *RCTAttributedStringByRestoringLineHeight(
+    NSAttributedString *attributedString,
+    NSParagraphStyle *inputParagraphStyle)
+{
+  NSRange fullRange = NSMakeRange(0, attributedString.length);
+  NSMutableAttributedString *copy = [attributedString mutableCopy];
+  [copy removeAttribute:RCTOmittedParagraphStyleAttributeName range:fullRange];
+  [attributedString enumerateAttribute:RCTOmittedParagraphStyleAttributeName
+                               inRange:fullRange
+                               options:0
+                            usingBlock:^(NSParagraphStyle *omittedParagraphStyle, NSRange range, BOOL *stop) {
+                              [copy addAttribute:NSParagraphStyleAttributeName
+                                           value:omittedParagraphStyle ?: inputParagraphStyle
+                                           range:range];
+                            }];
+  return copy;
+}
+
 UITextAutocorrectionType RCTUITextAutocorrectionTypeFromOptionalBool(std::optional<bool> autoCorrect)
 {
   return autoCorrect.has_value() ? (*autoCorrect ? UITextAutocorrectionTypeYes : UITextAutocorrectionTypeNo)
