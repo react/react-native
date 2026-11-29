@@ -17,6 +17,7 @@ import type {Root} from '@react-native/fantom';
 import type {HostInstance} from 'react-native';
 
 import {getFabricUIManager} from '../../../../../Libraries/ReactNative/FabricUIManager';
+import {getNativeElementReference} from '../../../webapis/dom/nodes/internals/NodeInternals';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
@@ -339,6 +340,29 @@ describe('setNativeProps', () => {
         <rn-view testID="next-task" />
       </rn-view>,
     );
+  });
+
+  test("doesn't commit a call on the root node", () => {
+    const root = Fantom.createRoot({viewportWidth: 200, viewportHeight: 300});
+    const ref = React.createRef<HostInstance>();
+    Fantom.runTask(() => {
+      root.render(<View ref={ref} style={{flex: 1}} />);
+    });
+    const element = nullthrows(ref.current);
+
+    Fantom.runTask(() => {
+      UIManager.setNativeProps(
+        nullthrows(
+          getNativeElementReference(
+            nullthrows(element.ownerDocument).documentElement,
+          ),
+        ),
+        {testID: 'root'},
+      );
+    });
+
+    const {width, height} = element.getBoundingClientRect();
+    expect([width, height]).toEqual([200, 300]);
   });
 
   test('commits before an accessibility event or layout animation', () => {
