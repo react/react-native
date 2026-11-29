@@ -560,8 +560,15 @@ void UIManager::setNativeProps_DEPRECATED(
     return;
   }
 
-  auto& family = shadowNode->getFamily();
   auto props = (folly::dynamic)rawProps;
+  // The batch can only apply an object of props, so anything else takes the
+  // unbatched path.
+  if (!props.isObject()) {
+    setNativeProps_DEPRECATED(shadowNode, std::move(rawProps));
+    return;
+  }
+
+  auto& family = shadowNode->getFamily();
   updateNativeProps(family, props);
 
   bool isFirstInBatch = false;
