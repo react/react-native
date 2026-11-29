@@ -36,6 +36,7 @@
     "@babel/plugin-transform-async-to-generator": "^7.24.7",
     "@babel/plugin-transform-block-scoping": "^7.25.0",
     "@babel/plugin-transform-class-properties": "^7.25.4",
+    "@babel/plugin-transform-class-static-block": "^7.26.0",
     "@babel/plugin-transform-classes": "^7.25.4",
     "@babel/plugin-transform-destructuring": "^7.24.8",
     "@babel/plugin-transform-flow-strip-types": "^7.25.2",
@@ -50,7 +51,7 @@
     "@babel/plugin-transform-unicode-property-regex": "^7.25.9",
     "@babel/plugin-transform-unicode-regex": "^7.24.7",
     "@react-native/babel-plugin-codegen": "0.87.0-main",
-    "flow-parser": "0.336.0",
+    "flow-parser": "0.340.0",
     "babel-plugin-transform-flow-enums": "^0.0.2",
     "react-refresh": "^0.14.0"
   },
