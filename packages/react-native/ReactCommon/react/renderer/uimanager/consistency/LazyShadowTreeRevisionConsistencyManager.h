@@ -21,8 +21,8 @@ namespace facebook::react {
 /**
  * This class implements UI consistency for the JavaScript thread.
  * This implementation forces JavaScript to see a stable revision of the shadow
- * tree for a given surface ID, only updating it when React commits a new tree
- * or between JS tasks.
+ * tree for a given surface ID, only updating it when React or a batch of
+ * `setNativeProps` calls commits a new tree, or between JS tasks.
  */
 class LazyShadowTreeRevisionConsistencyManager : public ShadowTreeRevisionConsistencyManager,
                                                  public ShadowTreeRevisionProvider {

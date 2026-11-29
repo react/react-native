@@ -641,6 +641,7 @@ void UIManager::commitPendingNativeProps() const {
           RawProps(std::move(currentProps)));
     };
 
+    auto commitStatus = ShadowTree::CommitStatus::Cancelled;
     shadowTreeRegistry_.visit(surfaceId, [&](const ShadowTree& shadowTree) {
       // With commit branching, a React commit earlier in the task replaces the
       // main branch when it's merged, so these go on top of it instead.
@@ -650,7 +651,7 @@ void UIManager::commitPendingNativeProps() const {
             .mountSynchronously = false,
             .source = ShadowTree::CommitSource::React};
       }
-      shadowTree.commit(
+      commitStatus = shadowTree.commit(
           [&](const RootShadowNode& oldRootShadowNode) {
             return std::static_pointer_cast<RootShadowNode>(
                 oldRootShadowNode.cloneMultiple(
@@ -664,6 +665,13 @@ void UIManager::commitPendingNativeProps() const {
           },
           commitOptions);
     });
+
+    // As `completeSurface` does, so that reads later in the task see these
+    // props even if the task read this surface before the calls.
+    if (commitStatus == ShadowTree::CommitStatus::Succeeded) {
+      lazyShadowTreeRevisionConsistencyManager_->updateCurrentRevision(
+          surfaceId);
+    }
   }
 }
 

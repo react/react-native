@@ -20,7 +20,7 @@ import {getFabricUIManager} from '../../../../../Libraries/ReactNative/FabricUIM
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {useState} from 'react';
+import {useLayoutEffect, useState} from 'react';
 import {Animated, View} from 'react-native';
 import {
   ReactNativeFeatureFlags,
@@ -364,6 +364,60 @@ describe('setNativeProps', () => {
         // A commit per call would clone the first node again, as a sibling of
         // the second.
         expect(getRevision()).toBe(before + 1);
+      });
+
+      // With the flag off, these reads see the tree from the task's first read
+      // or React commit.
+      test('is visible to reads after an earlier read in the task', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<HostInstance>();
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} style={{width: 50, height: 100}} />);
+        });
+        const element = nullthrows(ref.current);
+
+        let width: ?number = null;
+        Fantom.runTask(() => {
+          element.getBoundingClientRect();
+          element.setNativeProps({style: {width: 100}});
+          width = element.getBoundingClientRect().width;
+        });
+
+        expect(width).toBe(100);
+      });
+
+      test('is visible to reads in a layout effect', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<HostInstance>();
+        const widths: Array<number> = [];
+
+        function TestComponent({width}: {width: number}) {
+          useLayoutEffect(() => {
+            const element = nullthrows(ref.current);
+            element.setNativeProps({style: {width}});
+            widths.push(element.getBoundingClientRect().width);
+          }, [width]);
+          return (
+            <View
+              nativeID="target"
+              ref={ref}
+              style={{width: 50, height: 100}}
+              testID={`width-${width}`}
+            />
+          );
+        }
+
+        Fantom.runTask(() => {
+          root.render(<TestComponent width={70} />);
+        });
+        Fantom.runTask(() => {
+          root.render(<TestComponent width={100} />);
+        });
+
+        expect(widths).toEqual([70, 100]);
+        expect(
+          root.getRenderedOutput({props: ['nativeID', 'width']}).toJSX(),
+        ).toEqual(<rn-view nativeID="target" width="100" />);
       });
     });
   }
