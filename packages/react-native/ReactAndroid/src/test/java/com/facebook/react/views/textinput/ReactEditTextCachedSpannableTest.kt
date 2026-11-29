@@ -7,9 +7,9 @@
 
 package com.facebook.react.views.textinput
 
+import android.graphics.text.LineBreakConfig
 import android.provider.Settings
 import android.text.Spannable
-import android.graphics.text.LineBreakConfig
 import android.text.method.PasswordTransformationMethod
 import android.text.style.LineBreakConfigSpan
 import android.util.DisplayMetrics
