@@ -102,7 +102,7 @@ The build process uses specific `xcodebuild` flags:
 - `DEBUG_INFORMATION_FORMAT="dwarf-with-dsym"`: Generates debug symbols
 - `OTHER_SWIFT_FLAGS="-no-verify-emitted-module-interface"`: Skips interface
   verification (useful for React Native modules due to the header structure not
-  beeing modular)
+  being modular)
 
 ## Notes
 
