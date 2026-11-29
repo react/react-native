@@ -781,6 +781,8 @@ dependencies {
   api(libs.yoga.proguard.annotations)
 
   api(libs.jsr305)
+  // Publish okhttp-urlconnection for code that uses JavaNetCookieJar or
+  // JavaNetAuthenticator through react-android. React Native itself doesn't use it.
   api(libs.okhttp3.urlconnection)
   api(libs.okhttp3)
   api(libs.okio)
