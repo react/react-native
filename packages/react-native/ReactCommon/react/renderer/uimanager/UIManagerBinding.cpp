@@ -758,6 +758,9 @@ jsi::Value UIManagerBinding::get(
             size_t count) -> jsi::Value {
           validateArgumentCount(runtime, methodName, paramCount, count);
 
+          // So the event reaches the mounting layer after any views that
+          // earlier `setNativeProps` calls create.
+          uiManager->commitPendingNativeProps();
           uiManager->sendAccessibilityEvent(
               Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
                   runtime, arguments[0]),
@@ -780,6 +783,9 @@ jsi::Value UIManagerBinding::get(
             size_t count) -> jsi::Value {
           validateArgumentCount(runtime, methodName, paramCount, count);
 
+          // So the animation applies to the next commit, not to earlier
+          // `setNativeProps` calls.
+          uiManager->commitPendingNativeProps();
           uiManager->configureNextLayoutAnimation(
               runtime,
               // TODO: pass in JSI value instead of folly::dynamic to RawValue

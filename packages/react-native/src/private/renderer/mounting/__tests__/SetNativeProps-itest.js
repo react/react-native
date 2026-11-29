@@ -21,7 +21,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useLayoutEffect, useState} from 'react';
-import {Animated, View} from 'react-native';
+import {AccessibilityInfo, Animated, LayoutAnimation, View} from 'react-native';
 import {
   ReactNativeFeatureFlags,
   getInternalInstanceHandleFromPublicInstance,
@@ -339,6 +339,28 @@ describe('setNativeProps', () => {
         <rn-view testID="next-task" />
       </rn-view>,
     );
+  });
+
+  test('commits before an accessibility event or layout animation', () => {
+    const root = Fantom.createRoot();
+    const ref = React.createRef<HostInstance>();
+    renderSiblings(root, [ref]);
+    const element = nullthrows(ref.current);
+    const getRevision = Fantom.createShadowNodeRevisionGetter(element);
+    const before = nullthrows(getRevision());
+
+    const revisions: Array<?number> = [];
+    Fantom.runTask(() => {
+      element.setNativeProps({testID: 'first'});
+      AccessibilityInfo.sendAccessibilityEvent(element, 'focus');
+      revisions.push(getRevision());
+
+      element.setNativeProps({testID: 'second'});
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      revisions.push(getRevision());
+    });
+
+    expect(revisions).toEqual([before + 1, before + 2]);
   });
 
   test('commits calls from a ResizeObserver callback that disconnects', () => {
