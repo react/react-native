@@ -252,14 +252,8 @@ class UIManager final : public ShadowTreeDelegate {
   class PendingNativePropsRevisionProvider;
 
   /*
-   * Whether `setNativeProps` calls from JS are batched. Batching relies on the
-   * runtime draining microtasks, which it does only when bridgeless.
-   */
-  static bool isSetNativePropsBatchingEnabled();
-
-  /*
-   * Commits the nodes queued by batched `setNativeProps` calls: in a microtask
-   * queued by the first of them, or earlier if JS reads the shadow tree.
+   * Commits the nodes queued by batched `setNativeProps` calls, if any. JS
+   * thread only.
    */
   void commitPendingNativeProps() const;
 

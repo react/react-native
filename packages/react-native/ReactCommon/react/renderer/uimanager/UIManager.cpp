@@ -48,6 +48,13 @@ ShadowNodeListWrapper::~ShadowNodeListWrapper() = default;
 
 namespace {
 
+// Whether `setNativeProps` calls from JS are batched. Batching relies on the
+// runtime draining microtasks, which it does only when bridgeless.
+bool isSetNativePropsBatchingEnabled() {
+  return ReactNativeFeatureFlags::enableSetNativePropsBatching() &&
+      ReactNativeFeatureFlags::enableBridgelessArchitecture();
+}
+
 void updateNativeProps(
     const ShadowNodeFamily& family,
     const folly::dynamic& rawProps) {
@@ -406,11 +413,6 @@ UIManager::getShadowTreeRevisionConsistencyManager() {
   return lazyShadowTreeRevisionConsistencyManager_.get();
 }
 
-bool UIManager::isSetNativePropsBatchingEnabled() {
-  return ReactNativeFeatureFlags::enableSetNativePropsBatching() &&
-      ReactNativeFeatureFlags::enableBridgelessArchitecture();
-}
-
 ShadowTreeRevisionProvider* UIManager::getShadowTreeRevisionProvider() {
   if (isSetNativePropsBatchingEnabled()) {
     return pendingNativePropsRevisionProvider_.get();
@@ -589,6 +591,10 @@ void UIManager::setNativeProps_DEPRECATED(
 }
 
 void UIManager::commitPendingNativeProps() const {
+  if (!isSetNativePropsBatchingEnabled()) {
+    return;
+  }
+
   decltype(pendingNativeProps_) pendingNativeProps;
   {
     std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
