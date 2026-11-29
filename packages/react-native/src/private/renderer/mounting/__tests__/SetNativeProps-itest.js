@@ -341,6 +341,41 @@ describe('setNativeProps', () => {
     );
   });
 
+  test('commits calls from a ResizeObserver callback that disconnects', () => {
+    const root = Fantom.createRoot();
+    const observedRef = React.createRef<HostInstance>();
+    const targetRef = React.createRef<HostInstance>();
+    Fantom.runTask(() => {
+      root.render(
+        <>
+          <View
+            nativeID="observed"
+            ref={observedRef}
+            style={{width: 50, height: 50}}
+          />
+          <View nativeID="target" ref={targetRef} />
+        </>,
+      );
+    });
+    const target = nullthrows(targetRef.current);
+    const getRevision = Fantom.createShadowNodeRevisionGetter(target);
+    const before = nullthrows(getRevision());
+
+    let revision: ?number = null;
+    Fantom.runTask(() => {
+      const observer: ResizeObserverType = new ResizeObserver(() => {
+        target.setNativeProps({testID: 'native'});
+        observer.disconnect();
+        Fantom.scheduleTask(() => {
+          revision = getRevision();
+        });
+      });
+      observer.observe(nullthrows(observedRef.current));
+    });
+
+    expect(revision).toBe(before + 1);
+  });
+
   if (ReactNativeFeatureFlags.enableSetNativePropsBatching()) {
     describe('when `enableSetNativePropsBatching` is on', () => {
       test('clones each node once per task', () => {
@@ -418,6 +453,40 @@ describe('setNativeProps', () => {
         expect(
           root.getRenderedOutput({props: ['nativeID', 'width']}).toJSX(),
         ).toEqual(<rn-view nativeID="target" width="100" />);
+      });
+
+      // With the flag off, the inner observer misses the change.
+      test("is visible to ResizeObserver from another observer's callback", () => {
+        const root = Fantom.createRoot();
+        const outerRef = React.createRef<HostInstance>();
+        const innerRef = React.createRef<HostInstance>();
+        Fantom.runTask(() => {
+          root.render(
+            <View ref={outerRef} style={{width: 100, height: 100}}>
+              <View ref={innerRef} style={{width: 50, height: 50}} />
+            </View>,
+          );
+        });
+        const inner = nullthrows(innerRef.current);
+        const log: Array<string> = [];
+        Fantom.runTask(() => {
+          new ResizeObserver(entries => {
+            log.push(`inner ${entries[0].contentRect.width}`);
+          }).observe(inner);
+        });
+        log.length = 0;
+
+        Fantom.runTask(() => {
+          new ResizeObserver(() => {
+            log.push('outer');
+            Fantom.scheduleTask(() => {
+              log.push('next task');
+            });
+            inner.setNativeProps({style: {width: 100}});
+          }).observe(nullthrows(outerRef.current));
+        });
+
+        expect(log).toEqual(['outer', 'inner 100', 'next task']);
       });
     });
   }

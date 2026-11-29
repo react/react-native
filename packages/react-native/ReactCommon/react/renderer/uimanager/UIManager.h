@@ -248,6 +248,7 @@ class UIManager final : public ShadowTreeDelegate {
   friend class UIManagerBinding;
   friend class Scheduler;
   friend class SurfaceHandler;
+  friend class NativeResizeObserver;
 
   class PendingNativePropsRevisionProvider;
 
