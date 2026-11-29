@@ -8,6 +8,7 @@
 #import "RCTScheduler.h"
 
 #import <QuartzCore/CADisplayLink.h>
+#import <React/RCTAdaptiveFrameRate.h>
 #import <React/RCTAssert.h>
 #import <cxxreact/TraceSection.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
@@ -144,11 +145,24 @@ class LayoutAnimationDelegateProxy : public LayoutAnimationStatusDelegate, publi
 - (void)displayLinkTick:(CADisplayLink *)sender;
 @end
 
-@implementation RCTAnimationChoreographerDisplayLinkTarget
+@implementation RCTAnimationChoreographerDisplayLinkTarget {
+  RCTAdaptiveFrameRateController *_frameRateController;
+}
+
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _frameRateController = [RCTAdaptiveFrameRateController new];
+  }
+  return self;
+}
+
 - (void)displayLinkTick:(CADisplayLink *)sender
 {
   if (_choreographer != nullptr) {
+    CFTimeInterval workStart = CACurrentMediaTime();
     _choreographer->onAnimationFrame(std::chrono::duration<double>(sender.targetTimestamp));
+    [_frameRateController recordFrameWorkFrom:workStart to:CACurrentMediaTime() forDisplayLink:sender];
   }
 }
 @end

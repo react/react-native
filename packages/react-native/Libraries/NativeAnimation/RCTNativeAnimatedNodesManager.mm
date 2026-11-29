@@ -7,6 +7,7 @@
 
 #import <React/RCTNativeAnimatedNodesManager.h>
 
+#import <React/RCTAdaptiveFrameRate.h>
 #import <React/RCTConvert.h>
 
 #import <React/RCTAdditionAnimatedNode.h>
@@ -53,6 +54,7 @@ static NSString *RCTNormalizeAnimatedEventName(NSString *eventName)
   NSMutableDictionary<NSString *, NSMutableArray<RCTEventAnimation *> *> *_eventDrivers;
   NSMutableSet<id<RCTAnimationDriver>> *_activeAnimations;
   CADisplayLink *_displayLink;
+  RCTAdaptiveFrameRateController *_frameRateController;
 }
 
 - (instancetype)initWithSurfacePresenter:(id<RCTSurfacePresenterStub>)surfacePresenter
@@ -62,6 +64,7 @@ static NSString *RCTNormalizeAnimatedEventName(NSString *eventName)
     _animationNodes = [NSMutableDictionary new];
     _eventDrivers = [NSMutableDictionary new];
     _activeAnimations = [NSMutableSet new];
+    _frameRateController = [RCTAdaptiveFrameRateController new];
   }
   return self;
 }
@@ -455,6 +458,7 @@ static NSString *RCTNormalizeAnimatedEventName(NSString *eventName)
 
 - (void)stepAnimations:(CADisplayLink *)displaylink
 {
+  CFTimeInterval workStart = CACurrentMediaTime();
   NSTimeInterval time = displaylink.timestamp;
   for (id<RCTAnimationDriver> animationDriver in _activeAnimations) {
     [animationDriver stepAnimationWithTime:time];
@@ -468,6 +472,8 @@ static NSString *RCTNormalizeAnimatedEventName(NSString *eventName)
       [_activeAnimations removeObject:animationDriver];
     }
   }
+
+  [_frameRateController recordFrameWorkFrom:workStart to:CACurrentMediaTime() forDisplayLink:displaylink];
 
   [self stopAnimationLoopIfNeeded];
 }

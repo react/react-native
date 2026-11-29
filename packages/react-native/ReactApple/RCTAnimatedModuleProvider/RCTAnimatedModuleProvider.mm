@@ -15,6 +15,7 @@
 #import <React/RCTPlatformDisplayLink.h>
 #else
 #import <QuartzCore/CADisplayLink.h>
+#import <React/RCTAdaptiveFrameRate.h>
 #import <UIKit/UIKit.h>
 #endif
 
@@ -27,6 +28,7 @@
   RCTPlatformDisplayLink *_displayLink;
 #else
   CADisplayLink *_displayLink;
+  RCTAdaptiveFrameRateController *_frameRateController;
 #endif
   std::function<void()> _onRender;
 
@@ -44,6 +46,9 @@
 {
   if (self = [super init]) {
     _skipFramesDuringForegroundTransition = skipFramesDuringForegroundTransition;
+#if !TARGET_OS_OSX
+    _frameRateController = [RCTAdaptiveFrameRateController new];
+#endif
   }
   return self;
 }
@@ -90,7 +95,15 @@
 
   auto strongProvider = _nativeAnimatedNodesManagerProvider.lock();
   if (strongProvider != nullptr && _displayLink != nullptr && _onRender != nullptr) {
+#if TARGET_OS_OSX
     _onRender();
+#else
+    // _onRender can stop rendering synchronously, which clears _displayLink.
+    CADisplayLink *displayLink = _displayLink;
+    CFTimeInterval workStart = CACurrentMediaTime();
+    _onRender();
+    [_frameRateController recordFrameWorkFrom:workStart to:CACurrentMediaTime() forDisplayLink:displayLink];
+#endif
   }
 }
 
