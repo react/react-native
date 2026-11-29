@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<db85f9c22970c773cc95ab6bf72d9871>>
+ * @generated SignedSource<<49d72918b9b9df7d50b7baa9fa4aa85b>>
  */
 
 /**
@@ -93,6 +93,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableImmediateUpdateModeForContentOffsetChanges(): Boolean = false
 
+  override fun enableImmediateUpdateModeForScrollContentView(): Boolean = false
+
   override fun enableImperativeEvents(): Boolean = false
 
   override fun enableImperativeFocus(): Boolean = false
@@ -145,6 +147,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean = false
 
+  override fun fixProgrammaticScrollMomentumEventsIOS(): Boolean = false
+
   override fun fixTextInlineViewLineHeight(): Boolean = false
 
   override fun fixTextLayoutOnPixelDensityChange(): Boolean = false
@@ -184,6 +188,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun shouldTriggerResponderTransferOnScrollAndroid(): Boolean = false
 
   override fun skipActivityIdentityAssertionOnHostPause(): Boolean = false
+
+  override fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean = false
 
   override fun skipUnchangedChildrenInDifferentiator(): Boolean = false
 
