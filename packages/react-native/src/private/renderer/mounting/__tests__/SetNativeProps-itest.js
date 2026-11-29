@@ -227,9 +227,11 @@ describe('setNativeProps', () => {
   });
 
   describe('with a React update in the same event handler', () => {
-    // A discrete event makes React commit in the same task as the handler.
+    // A discrete event makes React commit in the same task as the handler,
+    // which sets the label and calls `setNativeProps` on `ref`.
     function renderAndClick(
-      onClick: (setLabel: (label: string) => void) => void,
+      {updateFirst}: {updateFirst: boolean},
+      ref: {readonly current: ?HostInstance},
       renderChildren: (label: string) => React.Node,
     ) {
       const root = Fantom.createRoot();
@@ -241,7 +243,15 @@ describe('setNativeProps', () => {
           <View
             nativeID="parent"
             ref={containerRef}
-            onClick={() => onClick(setLabel)}>
+            onClick={() => {
+              if (updateFirst) {
+                setLabel('second');
+              }
+              nullthrows(ref.current).setNativeProps({testID: 'native'});
+              if (!updateFirst) {
+                setLabel('second');
+              }
+            }}>
             {renderChildren(label)}
           </View>
         );
@@ -258,25 +268,14 @@ describe('setNativeProps', () => {
       const order = updateFirst ? 'before' : 'after';
       test(`keeps the props when React updates another subtree ${order} the call`, () => {
         const ref = React.createRef<HostInstance>();
-        const root = renderAndClick(
-          setLabel => {
-            if (updateFirst) {
-              setLabel('second');
-            }
-            nullthrows(ref.current).setNativeProps({testID: 'native'});
-            if (!updateFirst) {
-              setLabel('second');
-            }
-          },
-          label => [
-            <View key="a" nativeID="a">
-              <View nativeID="target" ref={ref} />
-            </View>,
-            <View key="b" nativeID="b">
-              <View nativeID={`label-${label}`} />
-            </View>,
-          ],
-        );
+        const root = renderAndClick({updateFirst}, ref, label => [
+          <View key="a" nativeID="a">
+            <View nativeID="target" ref={ref} />
+          </View>,
+          <View key="b" nativeID="b">
+            <View nativeID={`label-${label}`} />
+          </View>,
+        ]);
 
         expect(
           root.getRenderedOutput({props: ['nativeID', 'testID']}).toJSX(),
@@ -291,26 +290,22 @@ describe('setNativeProps', () => {
           </rn-view>,
         );
       });
+
+      test(`lets React override the props when it updates ${order} the call`, () => {
+        const ref = React.createRef<HostInstance>();
+        const root = renderAndClick({updateFirst}, ref, label => (
+          <View nativeID="target" ref={ref} testID={label} />
+        ));
+
+        expect(
+          root.getRenderedOutput({props: ['nativeID', 'testID']}).toJSX(),
+        ).toEqual(
+          <rn-view nativeID="parent">
+            <rn-view nativeID="target" testID="second" />
+          </rn-view>,
+        );
+      });
     }
-
-    test('lets React override the props', () => {
-      const ref = React.createRef<HostInstance>();
-      const root = renderAndClick(
-        setLabel => {
-          nullthrows(ref.current).setNativeProps({testID: 'native'});
-          setLabel('second');
-        },
-        label => <View nativeID="target" ref={ref} testID={label} />,
-      );
-
-      expect(
-        root.getRenderedOutput({props: ['nativeID', 'testID']}).toJSX(),
-      ).toEqual(
-        <rn-view nativeID="parent">
-          <rn-view nativeID="target" testID="second" />
-        </rn-view>,
-      );
-    });
   });
 
   test('applies the props from a task that throws, and later calls', () => {
