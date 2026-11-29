@@ -70,6 +70,45 @@
   XCTAssertEqualObjects(progress, (@[ @3, @6 ]));
 }
 
+- (void)testTracksConcurrentProgressWithoutBuffering
+{
+  RCTNetworkTask *task = [self createTask];
+  task.buffersResponseData = NO;
+
+  NSMutableArray<NSNumber *> *incrementalProgress = [NSMutableArray new];
+  NSMutableArray<NSNumber *> *downloadProgress = [NSMutableArray new];
+  XCTestExpectation *completion = [self expectationWithDescription:@"completion block called"];
+  task.incrementalDataBlock = ^(NSData *data, int64_t bytesReceived, int64_t total) {
+    [incrementalProgress addObject:@(bytesReceived)];
+  };
+  task.downloadProgressBlock = ^(int64_t bytesReceived, int64_t total) {
+    [downloadProgress addObject:@(bytesReceived)];
+  };
+  task.completionBlock = ^(NSURLResponse *response, NSData *data, NSError *error) {
+    XCTAssertNil(data);
+    XCTAssertNil(error);
+    [completion fulfill];
+  };
+
+  [task start];
+  id token = task.requestToken;
+  NSData *chunk = [@"abc" dataUsingEncoding:NSUTF8StringEncoding];
+  const NSUInteger chunkCount = 256;
+  dispatch_apply(chunkCount, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^(size_t index) {
+    [task URLRequest:token didReceiveData:chunk];
+  });
+  [task URLRequest:token didCompleteWithError:nil];
+  [self waitForExpectations:@[ completion ] timeout:5];
+
+  NSMutableArray<NSNumber *> *expectedProgress = [NSMutableArray new];
+  for (NSUInteger index = 1; index <= chunkCount; index++) {
+    [expectedProgress addObject:@(index * chunk.length)];
+  }
+  // Concurrent callers can enqueue callbacks out of order, but each chunk must advance the count exactly once.
+  XCTAssertEqualObjects([incrementalProgress sortedArrayUsingSelector:@selector(compare:)], expectedProgress);
+  XCTAssertEqualObjects([downloadProgress sortedArrayUsingSelector:@selector(compare:)], expectedProgress);
+}
+
 - (RCTNetworkTask *)createTask
 {
   NSURL *url = [[NSURL alloc] initWithString:@"https://developers.facebook.com"];

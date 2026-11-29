@@ -42,6 +42,7 @@ typedef NS_ENUM(NSInteger, RCTNetworkTaskStatus) {
  * and the completion block does not need the full response. The completion block then gets nil data.
  * This stops a long-lived response, for example a stream of server-sent events, from keeping all of
  * its data in memory until it ends.
+ * Do not change this value after calling `start`.
  */
 @property (nonatomic, assign) BOOL buffersResponseData;
 
