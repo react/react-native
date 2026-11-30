@@ -940,6 +940,33 @@ public class FabricUIManager
             isLayoutable));
   }
 
+  /**
+   * Called from C++ when a view is queued for preallocation and no drain has been requested yet.
+   * The frame callback drains the queue once per frame; this drains it between frames too, so
+   * that the views of a render that commits before the next frame are still created ahead of
+   * their mount.
+   */
+  @SuppressLint("NotInvokedPrivateMethod") // Called from C++ via JNI
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
+  private void requestPreallocateViewsDrain() {
+    UiThreadUtil.runOnUiThread(mDrainPreallocateViewsRunnable);
+  }
+
+  private final Runnable mDrainPreallocateViewsRunnable =
+      new Runnable() {
+        @Override
+        public void run() {
+          FabricUIManagerBinding binding = mBinding;
+          if (mDestroyed || binding == null) {
+            return;
+          }
+          binding.drainPreallocateViewsQueue();
+          mMountItemDispatcher.dispatchPreMountItemsBetweenFrames();
+        }
+      };
+
   @SuppressLint("NotInvokedPrivateMethod") // Called from C++ via JNI
   @SuppressWarnings("unused")
   @AnyThread
