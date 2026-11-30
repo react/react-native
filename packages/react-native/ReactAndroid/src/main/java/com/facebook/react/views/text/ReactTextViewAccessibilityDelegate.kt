@@ -257,19 +257,20 @@ internal class ReactTextViewAccessibilityDelegate(
 
   private fun traverseText(host: PreparedLayoutTextView, action: Int, granularity: Int): Boolean {
     val text = host.text ?: return false
-    var traversal = textTraversal
-    if (traversal == null || traversal.granularity != granularity) {
-      val breaks =
-          when (granularity) {
-            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
-                BreakIterator.getCharacterInstance()
-            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD -> BreakIterator.getWordInstance()
-            else -> return false
-          }
-      breaks.setText(text.toString())
-      traversal = TextTraversal(breaks, granularity, traversal?.cursor ?: -1)
-      textTraversal = traversal
-    }
+    val traversal =
+        textTraversal?.takeIf { it.granularity == granularity }
+            ?: TextTraversal(
+                    when (granularity) {
+                      AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
+                          BreakIterator.getCharacterInstance()
+                      AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD ->
+                          BreakIterator.getWordInstance()
+                      else -> return false
+                    }.apply { setText(text.toString()) },
+                    granularity,
+                    textTraversal?.cursor ?: -1,
+                )
+                .also { textTraversal = it }
     val breaks = traversal.breaks
     val forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
     var from = if (traversal.cursor >= 0) traversal.cursor else if (forward) 0 else text.length
