@@ -271,11 +271,10 @@ internal class ReactTextViewAccessibilityDelegate(
                     textTraversal?.cursor ?: -1,
                 )
                 .also { textTraversal = it }
-    val breaks = traversal.breaks
     val forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
     var from = if (traversal.cursor >= 0) traversal.cursor else if (forward) 0 else text.length
     while (true) {
-      val to = if (forward) breaks.following(from) else breaks.preceding(from)
+      val to = if (forward) traversal.breaks.following(from) else traversal.breaks.preceding(from)
       if (to == BreakIterator.DONE) {
         return false
       }
