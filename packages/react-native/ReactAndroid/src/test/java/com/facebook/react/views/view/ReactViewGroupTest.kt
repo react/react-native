@@ -484,6 +484,7 @@ class ReactViewGroupTest {
     hidden.addView(hiddenControl)
     root.addView(hidden)
     root.addView(shown)
+    attachToWindow(root)
     ReactViewManager().setImportantForAccessibility(hidden, "no-hide-descendants")
 
     assertThat(root.requestFocus(View.FOCUS_DOWN)).isTrue()
@@ -499,7 +500,7 @@ class ReactViewGroupTest {
     val hiddenControl = focusableView(top = 0)
     hidden.addView(hiddenControl)
     root.addView(hidden)
-    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+    attachToWindow(root)
     assertThat(hiddenControl.requestFocus()).isTrue()
 
     ReactViewManager().setImportantForAccessibility(hidden, "no-hide-descendants")
@@ -514,7 +515,7 @@ class ReactViewGroupTest {
     val hiddenControl = focusableView(top = 0)
     hidden.addView(hiddenControl)
     root.addView(hidden)
-    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+    attachToWindow(root)
     ReactViewManager().setImportantForAccessibility(hidden, "no-hide-descendants")
 
     assertThat(hiddenControl.requestFocus()).isTrue()
@@ -527,7 +528,7 @@ class ReactViewGroupTest {
     val field = focusableView(top = 0).apply { isFocusableInTouchMode = true }
     hidden.addView(field)
     root.addView(hidden)
-    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+    attachToWindow(root)
     enterTouchMode(root)
     assertThat(field.requestFocus()).isTrue()
 
@@ -547,7 +548,7 @@ class ReactViewGroupTest {
     hidden.addView(otherHiddenControl)
     root.addView(hidden)
     root.addView(shown)
-    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+    attachToWindow(root)
     enterTouchMode(root)
     assertThat(field.requestFocus()).isTrue()
 
@@ -579,7 +580,7 @@ class ReactViewGroupTest {
     hidden.addView(focusableView(top = 20))
     root.addView(before)
     root.addView(hidden)
-    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+    attachToWindow(root)
     assertThat(hidden.requestFocus()).isTrue()
 
     ReactViewManager().setImportantForAccessibility(hidden, "no-hide-descendants")
@@ -640,6 +641,10 @@ class ReactViewGroupTest {
         isFocusable = true
         layout(0, top, 100, top + 10)
       }
+
+  private fun attachToWindow(root: View) {
+    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(root)
+  }
 
   private fun collectKeyboardFocusables(root: ViewGroup): List<View> {
     val focusables = ArrayList<View>()
