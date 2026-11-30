@@ -1396,7 +1396,11 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
     override fun afterTextChanged(s: Editable) {
       if (!isSettingTextFromJS) {
-        coverWithLineHeightSpan(s)
+        // Text from state (Fabric's path for JS values) carries its own spans, such as a nested
+        // Text's line height, so only native edits need the span.
+        if (!isSettingTextFromState) {
+          coverWithLineHeightSpan(s)
+        }
         listeners?.forEach { listener -> listener.afterTextChanged(s) }
       }
     }

@@ -251,6 +251,34 @@ class ReactTextInputPropertyTest {
   }
 
   @Test
+  fun testTextFromStateKeepsItsOwnLineHeightSpans() {
+    manager.updateProperties(view, buildStyles("lineHeight", 30.0))
+    watchTextChanges()
+    // Fabric sends the JS value through state, with a line height on each nested Text.
+    val first = CustomLineHeightSpan(10f)
+    val second = CustomLineHeightSpan(40f)
+    val textUpdate =
+        SpannableString("one\ntwo").apply {
+          setSpan(first, 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+          setSpan(second, 4, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+
+    view.maybeSetTextFromState(
+        ReactTextUpdate(
+            textUpdate,
+            0,
+            view.gravity and Gravity.HORIZONTAL_GRAVITY_MASK,
+            Layout.BREAK_STRATEGY_HIGH_QUALITY,
+            0,
+        ),
+    )
+
+    val text = view.text!!
+    assertThat(text.getSpans(0, text.length, CustomLineHeightSpan::class.java))
+        .containsExactlyInAnyOrder(first, second)
+  }
+
+  @Test
   fun testTextPastedWithoutALineHeightGetsNoLineHeightSpan() {
     watchTextChanges()
 
