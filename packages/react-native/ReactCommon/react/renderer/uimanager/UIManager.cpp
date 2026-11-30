@@ -372,33 +372,43 @@ std::shared_ptr<const ShadowNode> UIManager::findNodeAtPoint(
       getNewestCloneOfShadowNode(*node), point);
 }
 
+std::shared_ptr<const ShadowNode> UIManager::findNodeAtPointInRevision(
+    const RootShadowNode::Shared& rootShadowNode,
+    const ShadowNode& shadowNode,
+    Point point) const {
+  return LayoutableShadowNode::findNodeAtPoint(
+      getShadowNodeInSubtree(shadowNode, rootShadowNode), point);
+}
+
 LayoutMetrics UIManager::getRelativeLayoutMetrics(
+    const ShadowNode& shadowNode,
+    const ShadowNode* ancestorShadowNode,
+    LayoutableShadowNode::LayoutInspectingPolicy policy) const {
+  auto rootShadowNode = RootShadowNode::Shared{};
+  shadowTreeRegistry_.visit(
+      shadowNode.getSurfaceId(), [&](const ShadowTree& shadowTree) {
+        rootShadowNode = shadowTree.getCurrentRevision().rootShadowNode;
+      });
+  return getRelativeLayoutMetricsInRevision(
+      rootShadowNode, shadowNode, ancestorShadowNode, policy);
+}
+
+LayoutMetrics UIManager::getRelativeLayoutMetricsInRevision(
+    const RootShadowNode::Shared& rootShadowNode,
     const ShadowNode& shadowNode,
     const ShadowNode* ancestorShadowNode,
     LayoutableShadowNode::LayoutInspectingPolicy policy) const {
   TraceSection s("UIManager::getRelativeLayoutMetrics");
 
-  // We might store here an owning pointer to `ancestorShadowNode` to ensure
-  // that the node is not deallocated during method execution lifetime.
-  auto owningAncestorShadowNode = std::shared_ptr<const ShadowNode>{};
-
-  if (ancestorShadowNode == nullptr) {
-    shadowTreeRegistry_.visit(
-        shadowNode.getSurfaceId(), [&](const ShadowTree& shadowTree) {
-          owningAncestorShadowNode =
-              shadowTree.getCurrentRevision().rootShadowNode;
-          ancestorShadowNode = owningAncestorShadowNode.get();
-        });
-  } else {
-    // It is possible for JavaScript (or other callers) to have a reference
-    // to a previous version of ShadowNodes, but we enforce that
-    // metrics are only calculated on most recently committed versions.
-    owningAncestorShadowNode = getNewestCloneOfShadowNode(*ancestorShadowNode);
-    ancestorShadowNode = owningAncestorShadowNode.get();
-  }
+  // It is possible for JavaScript (or other callers) to have a reference
+  // to a previous version of ShadowNodes, but we enforce that
+  // metrics are only calculated on the versions in `rootShadowNode`.
+  auto owningAncestorShadowNode = ancestorShadowNode == nullptr
+      ? std::static_pointer_cast<const ShadowNode>(rootShadowNode)
+      : getShadowNodeInSubtree(*ancestorShadowNode, rootShadowNode);
 
   auto layoutableAncestorShadowNode =
-      dynamic_cast<const LayoutableShadowNode*>(ancestorShadowNode);
+      dynamic_cast<const LayoutableShadowNode*>(owningAncestorShadowNode.get());
 
   if (layoutableAncestorShadowNode == nullptr) {
     return EmptyLayoutMetrics;

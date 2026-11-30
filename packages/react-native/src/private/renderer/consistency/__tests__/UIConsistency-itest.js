@@ -19,7 +19,10 @@ import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useLayoutEffect} from 'react';
 import {ScrollView, Text, View} from 'react-native';
-import {getNodeFromPublicInstance} from 'react-native/react-private-interface';
+import {
+  getInternalInstanceHandleFromPublicInstance,
+  getNodeFromPublicInstance,
+} from 'react-native/react-private-interface';
 
 const UIManager = nullthrows(getFabricUIManager());
 
@@ -174,5 +177,77 @@ describe('UIConsistency', () => {
     });
 
     expect(widths).toEqual([50, 100, 150]);
+  });
+
+  it('should provide the same data to findNodeAtPoint and getRelativeLayoutMetrics as to other reads', () => {
+    const root = Fantom.createRoot();
+
+    const parentRef = React.createRef<HostInstance>();
+    const childRef = React.createRef<HostInstance>();
+    const reads: Array<{
+      boundingClientRectWidth: number,
+      relativeLayoutMetricsWidth: number,
+      hit: ?string,
+    }> = [];
+
+    function Test(props: {childWidth: number}): React.Node {
+      useLayoutEffect(() => {
+        const parent = nullthrows(parentRef.current);
+        const child = nullthrows(childRef.current);
+        const parentNode = nullthrows(getNodeFromPublicInstance(parent));
+        const childNode = nullthrows(getNodeFromPublicInstance(child));
+
+        let hit = null;
+        UIManager.findNodeAtPoint(parentNode, 75, 50, instanceHandle => {
+          if (
+            instanceHandle ===
+            getInternalInstanceHandleFromPublicInstance(child)
+          ) {
+            hit = 'child';
+          } else if (
+            instanceHandle ===
+            getInternalInstanceHandleFromPublicInstance(parent)
+          ) {
+            hit = 'parent';
+          }
+        });
+
+        reads.push({
+          boundingClientRectWidth: child.getBoundingClientRect().width,
+          relativeLayoutMetricsWidth: UIManager.getRelativeLayoutMetrics(
+            childNode,
+            parentNode,
+          ).width,
+          hit,
+        });
+      }, [props.childWidth]);
+
+      return (
+        <View ref={parentRef} style={{width: 100, height: 100}}>
+          <View ref={childRef} style={{width: props.childWidth, height: 100}} />
+        </View>
+      );
+    }
+
+    Fantom.runTask(() => {
+      root.render(<Test childWidth={50} />);
+    });
+
+    Fantom.runTask(() => {
+      root.render(<Test childWidth={100} />);
+    });
+
+    expect(reads).toEqual([
+      {
+        boundingClientRectWidth: 50,
+        relativeLayoutMetricsWidth: 50,
+        hit: 'parent',
+      },
+      {
+        boundingClientRectWidth: 100,
+        relativeLayoutMetricsWidth: 100,
+        hit: 'child',
+      },
+    ]);
   });
 });

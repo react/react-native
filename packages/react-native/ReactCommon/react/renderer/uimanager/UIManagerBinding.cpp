@@ -319,8 +319,11 @@ jsi::Value UIManagerBinding::get(
           auto locationY = (Float)arguments[2].getNumber();
           auto onSuccessFunction =
               arguments[3].getObject(runtime).getFunction(runtime);
-          auto targetNode = uiManager->findNodeAtPoint(
-              node, Point{.x = locationX, .y = locationY});
+          auto currentRevision =
+              uiManager->getShadowTreeRevisionProvider()->getCurrentRevision(
+                  node->getSurfaceId());
+          auto targetNode = uiManager->findNodeAtPointInRevision(
+              currentRevision, *node, Point{.x = locationX, .y = locationY});
 
           if (!targetNode) {
             onSuccessFunction.call(runtime, jsi::Value::null());
@@ -547,9 +550,14 @@ jsi::Value UIManagerBinding::get(
             size_t count) -> jsi::Value {
           validateArgumentCount(runtime, methodName, paramCount, count);
 
-          auto layoutMetrics = uiManager->getRelativeLayoutMetrics(
-              *Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
-                  runtime, arguments[0]),
+          auto shadowNode = Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
+              runtime, arguments[0]);
+          auto currentRevision =
+              uiManager->getShadowTreeRevisionProvider()->getCurrentRevision(
+                  shadowNode->getSurfaceId());
+          auto layoutMetrics = uiManager->getRelativeLayoutMetricsInRevision(
+              currentRevision,
+              *shadowNode,
               Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
                   runtime, arguments[1])
                   .get(),

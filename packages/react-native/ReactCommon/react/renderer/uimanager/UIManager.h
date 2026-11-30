@@ -263,6 +263,21 @@ class UIManager final : public ShadowTreeDelegate {
       const ShadowNode &shadowNode,
       const std::shared_ptr<const ShadowNode> &ancestorShadowNode) const;
 
+  /*
+   * As `findNodeAtPoint` and `getRelativeLayoutMetrics`, but looking the nodes
+   * up in `rootShadowNode` instead of the surface's current revision.
+   */
+  std::shared_ptr<const ShadowNode> findNodeAtPointInRevision(
+      const RootShadowNode::Shared &rootShadowNode,
+      const ShadowNode &shadowNode,
+      Point point) const;
+
+  LayoutMetrics getRelativeLayoutMetricsInRevision(
+      const RootShadowNode::Shared &rootShadowNode,
+      const ShadowNode &shadowNode,
+      const ShadowNode *ancestorShadowNode,
+      LayoutableShadowNode::LayoutInspectingPolicy policy) const;
+
   SharedComponentDescriptorRegistry componentDescriptorRegistry_;
   UIManagerDelegate *delegate_{};
   UIManagerAnimationDelegate *animationDelegate_{nullptr};
