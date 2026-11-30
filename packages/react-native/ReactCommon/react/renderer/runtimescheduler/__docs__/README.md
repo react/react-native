@@ -155,6 +155,10 @@ order. A microtask can schedule additional microtasks, so incorrect product
 logic could lead to an infinite loop. This is expected and it is the same
 behavior as on the Web.
 
+Before and after this step, `RuntimeScheduler_Modern` asks its
+`RuntimeSchedulerDeferredUpdatesDelegate` to commit the UI updates that the
+task, then its microtasks, deferred, such as batched `setNativeProps` calls.
+
 #### 4. Update the rendering
 
 The last step applies work that browsers perform after task and microtask
@@ -171,8 +175,8 @@ currently:
    `RuntimeSchedulerResizeObserverDelegate::runResizeObservations()`, which
    calls back after each delivery to JS so that the scheduler performs a
    microtask checkpoint
-   ([clean up after running script](https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script)).
-   See the
+   ([clean up after running script](https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script)),
+   committing deferred updates around it as after a task. See the
    [ResizeObserver API](../../../../../src/private/webapis/resizeobserver/__docs__/README.md).
 3. Updates [Intersection Observer](https://www.w3.org/TR/intersection-observer/)
    observations via `RuntimeSchedulerIntersectionObserverDelegate`.
@@ -180,9 +184,9 @@ currently:
    platform can apply mutations.
 
 Observer steps run before the rendering-update queue is drained. Resize and
-intersection observer integration is only implemented in
-`RuntimeScheduler_Modern`; `RuntimeScheduler_Legacy` treats the corresponding
-delegates as no-ops.
+intersection observer integration, and committing deferred updates, are only
+implemented in `RuntimeScheduler_Modern`; `RuntimeScheduler_Legacy` treats the
+corresponding delegates as no-ops.
 
 Additional browser work in this phase (e.g. animation frame callbacks) may be
 added in the future.

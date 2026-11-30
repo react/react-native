@@ -16,6 +16,7 @@
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
 #include <react/renderer/leakchecker/LeakChecker.h>
+#include <react/renderer/runtimescheduler/RuntimeSchedulerDeferredUpdatesDelegate.h>
 #include <react/renderer/uimanager/AppRegistryBinding.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
 #include <react/renderer/uimanager/UIManagerCommitHook.h>
@@ -48,13 +49,6 @@ ShadowNodeListWrapper::~ShadowNodeListWrapper() = default;
 
 namespace {
 
-// Whether `setNativeProps` calls from JS are batched. Batching relies on the
-// runtime draining microtasks, which it does only when bridgeless.
-bool isSetNativePropsBatchingEnabled() {
-  return ReactNativeFeatureFlags::enableSetNativePropsBatching() &&
-      ReactNativeFeatureFlags::enableBridgelessArchitecture();
-}
-
 void updateNativeProps(
     const ShadowNodeFamily& family,
     const folly::dynamic& rawProps) {
@@ -78,13 +72,18 @@ void updateNativeProps(
 
 } // namespace
 
-// Commits the nodes queued by `setNativeProps` before returning a revision, so
-// JS reads see every earlier call.
-class UIManager::PendingNativePropsRevisionProvider final
-    : public ShadowTreeRevisionProvider {
+// Commits the nodes queued by `setNativeProps` when the event loop asks, and
+// before returning a revision, so that JS reads see every earlier call.
+class UIManager::PendingNativePropsCommitter final
+    : public RuntimeSchedulerDeferredUpdatesDelegate,
+      public ShadowTreeRevisionProvider {
  public:
-  explicit PendingNativePropsRevisionProvider(const UIManager& uiManager)
+  explicit PendingNativePropsCommitter(const UIManager& uiManager)
       : uiManager_(uiManager) {}
+
+  void commitDeferredUpdates() override {
+    uiManager_.commitPendingNativeProps();
+  }
 
   RootShadowNode::Shared getCurrentRevision(SurfaceId surfaceId) override {
     uiManager_.commitPendingNativeProps();
@@ -106,8 +105,8 @@ UIManager::UIManager(
       lazyShadowTreeRevisionConsistencyManager_(
           std::make_unique<LazyShadowTreeRevisionConsistencyManager>(
               shadowTreeRegistry_)),
-      pendingNativePropsRevisionProvider_(
-          std::make_unique<PendingNativePropsRevisionProvider>(*this)) {}
+      pendingNativePropsCommitter_(
+          std::make_unique<PendingNativePropsCommitter>(*this)) {}
 
 UIManager::~UIManager() {
   LOG(WARNING) << "UIManager::~UIManager() was called (address: " << this
@@ -414,10 +413,18 @@ UIManager::getShadowTreeRevisionConsistencyManager() {
 }
 
 ShadowTreeRevisionProvider* UIManager::getShadowTreeRevisionProvider() {
-  if (isSetNativePropsBatchingEnabled()) {
-    return pendingNativePropsRevisionProvider_.get();
+  if (ReactNativeFeatureFlags::enableSetNativePropsBatching()) {
+    return pendingNativePropsCommitter_.get();
   }
   return lazyShadowTreeRevisionConsistencyManager_.get();
+}
+
+RuntimeSchedulerDeferredUpdatesDelegate*
+UIManager::getDeferredUpdatesDelegate() {
+  if (ReactNativeFeatureFlags::enableSetNativePropsBatching()) {
+    return pendingNativePropsCommitter_.get();
+  }
+  return nullptr;
 }
 
 std::shared_ptr<const ShadowNode> UIManager::findNodeAtPoint(
@@ -564,10 +571,10 @@ ShadowTree::CommitStatus UIManager::setNativeProps_DEPRECATED(
 }
 
 void UIManager::setNativeProps_DEPRECATED(
-    jsi::Runtime& runtime,
+    jsi::Runtime& /*runtime*/,
     const std::shared_ptr<const ShadowNode>& shadowNode,
     RawProps rawProps) const {
-  if (isSetNativePropsBatchingEnabled()) {
+  if (ReactNativeFeatureFlags::enableSetNativePropsBatching()) {
     auto props = (folly::dynamic)rawProps;
     // The batch can only apply an object of props, and only to nodes below
     // the root, so anything else takes the unbatched path.
@@ -576,32 +583,11 @@ void UIManager::setNativeProps_DEPRECATED(
       auto& family = shadowNode->getFamily();
       updateNativeProps(family, props);
 
-      bool isFirstInBatch = false;
-      {
-        std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
-        isFirstInBatch = pendingNativeProps_.empty();
-        auto& pendingNames = pendingNativeProps_[family.getSurfaceId()]
-                                                [shadowNode->getFamilyShared()];
-        for (const auto& name : props.keys()) {
-          pendingNames.insert(name.getString());
-        }
-      }
-      if (isFirstInBatch) {
-        // Committing in a microtask keeps these calls ahead of the observers
-        // and mount that follow them in the task.
-        runtime.queueMicrotask(
-            jsi::Function::createFromHostFunction(
-                runtime,
-                jsi::PropNameID::forAscii(runtime, "commitPendingNativeProps"),
-                0,
-                [this](
-                    jsi::Runtime&,
-                    const jsi::Value&,
-                    const jsi::Value*,
-                    size_t) {
-                  commitPendingNativeProps();
-                  return jsi::Value::undefined();
-                }));
+      std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
+      auto& pendingNames = pendingNativeProps_[family.getSurfaceId()]
+                                              [shadowNode->getFamilyShared()];
+      for (const auto& name : props.keys()) {
+        pendingNames.insert(name.getString());
       }
       return;
     }
@@ -617,7 +603,7 @@ void UIManager::setNativeProps_DEPRECATED(
 }
 
 void UIManager::commitPendingNativeProps() const {
-  if (!isSetNativePropsBatchingEnabled()) {
+  if (!ReactNativeFeatureFlags::enableSetNativePropsBatching()) {
     return;
   }
 
@@ -669,8 +655,8 @@ void UIManager::commitPendingNativeProps() const {
 
     auto commitStatus = ShadowTree::CommitStatus::Cancelled;
     shadowTreeRegistry_.visit(surfaceId, [&](const ShadowTree& shadowTree) {
-      // With commit branching, a React commit earlier in the task replaces the
-      // main branch when it's merged, so these go on top of it instead.
+      // With commit branching, a React revision that hasn't been merged yet
+      // replaces the main branch when it is, so these go on top of it instead.
       ShadowTree::CommitOptions commitOptions;
       if (shadowTree.getCurrentReactRevision().has_value()) {
         commitOptions = {

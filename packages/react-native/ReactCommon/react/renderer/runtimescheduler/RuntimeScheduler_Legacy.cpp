@@ -227,6 +227,11 @@ void RuntimeScheduler_Legacy::setResizeObserverDelegate(
   // No-op in the legacy scheduler
 }
 
+void RuntimeScheduler_Legacy::setDeferredUpdatesDelegate(
+    RuntimeSchedulerDeferredUpdatesDelegate* /*deferredUpdatesDelegate*/) {
+  // No-op in the legacy scheduler
+}
+
 #pragma mark - Private
 
 void RuntimeScheduler_Legacy::scheduleWorkLoopIfNecessary() {

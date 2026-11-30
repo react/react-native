@@ -79,6 +79,8 @@ Scheduler::Scheduler(
 
   runtimeScheduler_->setShadowTreeRevisionConsistencyManager(
       uiManager->getShadowTreeRevisionConsistencyManager());
+  runtimeScheduler_->setDeferredUpdatesDelegate(
+      uiManager->getDeferredUpdatesDelegate());
 
   runtimeScheduler_->setEventTimingDelegate(eventPerformanceLogger_.get());
 
@@ -197,6 +199,7 @@ Scheduler::~Scheduler() {
 
   if (runtimeScheduler) {
     runtimeScheduler->setEventTimingDelegate(nullptr);
+    runtimeScheduler->setDeferredUpdatesDelegate(nullptr);
   }
 
   for (auto& commitHook : commitHooks_) {

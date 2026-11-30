@@ -13,6 +13,7 @@
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/performance/timeline/PerformanceEntryReporter.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
+#include <react/renderer/runtimescheduler/RuntimeSchedulerDeferredUpdatesDelegate.h>
 #include <react/utils/OnScopeExit.h>
 #include <algorithm>
 #include <chrono>
@@ -22,6 +23,7 @@
 #include <thread>
 #include <unordered_set>
 #include <variant>
+#include <vector>
 
 #include "StubClock.h"
 #include "StubErrorUtils.h"
@@ -1564,6 +1566,20 @@ class StubResizeObserverDelegate
       onRunResizeObservations{nullptr};
 };
 
+class StubDeferredUpdatesDelegate
+    : public RuntimeSchedulerDeferredUpdatesDelegate {
+ public:
+  void commitDeferredUpdates() override {
+    callCount++;
+    if (onCommitDeferredUpdates != nullptr) {
+      onCommitDeferredUpdates();
+    }
+  }
+
+  uint callCount{0};
+  std::function<void()> onCommitDeferredUpdates{nullptr};
+};
+
 class StubEventTimingDelegate : public RuntimeSchedulerEventTimingDelegate {
  public:
   void dispatchPendingEventTimingEntries(
@@ -2066,6 +2082,136 @@ TEST_P(RuntimeSchedulerTest, resizeObserverDelegateIsIgnoredInLegacyScheduler) {
 
   EXPECT_TRUE(didRunTask);
   EXPECT_EQ(resizeObserverDelegate.callCount, 0);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, deferredUpdatesAreCommittedAfterRunningScript) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  uint nextOperationPosition = 1;
+  uint taskPosition = 0;
+  uint taskMicrotaskPosition = 0;
+  uint observationsPosition = 0;
+  uint observationsMicrotaskPosition = 0;
+  uint updateRenderingPosition = 0;
+  std::vector<uint> commitPositions;
+
+  auto queueMicrotask = [&](jsi::Runtime& runtime, uint& position) {
+    runtime.queueMicrotask(
+        jsi::Function::createFromHostFunction(
+            runtime,
+            jsi::PropNameID::forUtf8(runtime, "microtask"),
+            0,
+            [&](jsi::Runtime& /*runtime*/,
+                const jsi::Value& /*thisValue*/,
+                const jsi::Value* /*arguments*/,
+                size_t /*count*/) -> jsi::Value {
+              position = nextOperationPosition;
+              nextOperationPosition++;
+              return jsi::Value::undefined();
+            }));
+  };
+
+  StubDeferredUpdatesDelegate deferredUpdatesDelegate;
+  deferredUpdatesDelegate.onCommitDeferredUpdates = [&]() {
+    commitPositions.push_back(nextOperationPosition);
+    nextOperationPosition++;
+  };
+  runtimeScheduler_->setDeferredUpdatesDelegate(&deferredUpdatesDelegate);
+
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations =
+      [&](jsi::Runtime& runtime,
+          const std::function<void()>& cleanUpAfterRunningScript) {
+        observationsPosition = nextOperationPosition;
+        nextOperationPosition++;
+        queueMicrotask(runtime, observationsMicrotaskPosition);
+        cleanUpAfterRunningScript();
+      };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& runtime) {
+        taskPosition = nextOperationPosition;
+        nextOperationPosition++;
+        queueMicrotask(runtime, taskMicrotaskPosition);
+        runtimeScheduler_->scheduleRenderingUpdate(0, [&]() {
+          updateRenderingPosition = nextOperationPosition;
+          nextOperationPosition++;
+        });
+      });
+
+  stubQueue_->tick();
+
+  // Before and after the microtasks of the task, and of the observers'
+  // callbacks.
+  EXPECT_EQ(taskPosition, 1);
+  EXPECT_EQ(taskMicrotaskPosition, 3);
+  EXPECT_EQ(observationsPosition, 5);
+  EXPECT_EQ(observationsMicrotaskPosition, 7);
+  EXPECT_EQ(commitPositions, (std::vector<uint>{2, 4, 6, 8}));
+  EXPECT_EQ(updateRenderingPosition, 9);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, errorInDeferredUpdatesDoesNotClearQueues) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  StubDeferredUpdatesDelegate deferredUpdatesDelegate;
+  deferredUpdatesDelegate.onCommitDeferredUpdates = [&]() {
+    if (deferredUpdatesDelegate.callCount == 1) {
+      throw std::runtime_error("Test error");
+    }
+  };
+  runtimeScheduler_->setDeferredUpdatesDelegate(&deferredUpdatesDelegate);
+
+  bool didRunRenderingUpdate = false;
+  bool didRunQueuedTask = false;
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::ImmediatePriority, [&](jsi::Runtime& /*runtime*/) {
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { didRunRenderingUpdate = true; });
+      });
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::LowPriority,
+      [&](jsi::Runtime& /*runtime*/) { didRunQueuedTask = true; });
+
+  stubQueue_->tick();
+
+  // Unlike an error in a task, a failed commit doesn't drop the task's
+  // rendering updates or the tasks after it.
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_TRUE(didRunRenderingUpdate);
+  EXPECT_TRUE(didRunQueuedTask);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    deferredUpdatesDelegateIsIgnoredInLegacyScheduler) {
+  // Only for the legacy scheduler, which commits nothing on its own.
+  if (GetParam()) {
+    return;
+  }
+
+  StubDeferredUpdatesDelegate deferredUpdatesDelegate;
+  runtimeScheduler_->setDeferredUpdatesDelegate(&deferredUpdatesDelegate);
+
+  bool didRunTask = false;
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority,
+      [&](jsi::Runtime& /*runtime*/) { didRunTask = true; });
+
+  stubQueue_->tick();
+
+  EXPECT_TRUE(didRunTask);
+  EXPECT_EQ(deferredUpdatesDelegate.callCount, 0);
   EXPECT_EQ(stubQueue_->size(), 0);
 }
 

@@ -159,4 +159,10 @@ void RuntimeScheduler::setResizeObserverDelegate(
       resizeObserverDelegate);
 }
 
+void RuntimeScheduler::setDeferredUpdatesDelegate(
+    RuntimeSchedulerDeferredUpdatesDelegate* deferredUpdatesDelegate) {
+  return runtimeSchedulerImpl_->setDeferredUpdatesDelegate(
+      deferredUpdatesDelegate);
+}
+
 } // namespace facebook::react

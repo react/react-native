@@ -39,6 +39,7 @@ namespace facebook::react {
 
 class LazyShadowTreeRevisionConsistencyManager;
 class LeakChecker;
+class RuntimeSchedulerDeferredUpdatesDelegate;
 class ShadowTreeRevisionConsistencyManager;
 class ShadowTreeRevisionProvider;
 class UIManagerBinding;
@@ -209,10 +210,11 @@ class UIManager final : public ShadowTreeDelegate {
       RawProps rawProps) const;
 
   /*
-   * `setNativeProps` called from JS. With `enableSetNativePropsBatching` and
-   * bridgeless, the calls made in a task are committed together, in a
-   * microtask. Otherwise the call commits at once and refreshes the revision
-   * that JS reads, as `completeSurface` does.
+   * `setNativeProps` called from JS, which takes the runtime only to ensure it
+   * runs on the JS thread. With `enableSetNativePropsBatching`, calls are
+   * committed together once the script that made them has run, or when JS
+   * reads the tree. Otherwise the call commits at once and refreshes the
+   * revision that JS reads, as `completeSurface` does.
    */
   void setNativeProps_DEPRECATED(
       jsi::Runtime &runtime,
@@ -253,7 +255,9 @@ class UIManager final : public ShadowTreeDelegate {
   friend class SurfaceHandler;
   friend class NativeResizeObserver;
 
-  class PendingNativePropsRevisionProvider;
+  class PendingNativePropsCommitter;
+
+  RuntimeSchedulerDeferredUpdatesDelegate *getDeferredUpdatesDelegate();
 
   /*
    * Commits the nodes queued by batched `setNativeProps` calls, if any. JS
@@ -309,7 +313,7 @@ class UIManager final : public ShadowTreeDelegate {
   std::unique_ptr<LeakChecker> leakChecker_;
 
   std::unique_ptr<LazyShadowTreeRevisionConsistencyManager> lazyShadowTreeRevisionConsistencyManager_;
-  std::unique_ptr<PendingNativePropsRevisionProvider> pendingNativePropsRevisionProvider_;
+  std::unique_ptr<PendingNativePropsCommitter> pendingNativePropsCommitter_;
 
   // The names of the props that batched `setNativeProps` calls set, by surface
   // and node.

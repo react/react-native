@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a737565bda41c06fbf61e76851b0c0b1>>
+ * @generated SignedSource<<5182b1c2035ad393e40553b16eec54f2>>
  * @flow strict
  * @noformat
  */
@@ -436,7 +436,7 @@ export const enablePropsUpdateReconciliationAndroid: Getter<boolean> = createNat
  */
 export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGetter('enableResizeObserverByDefault', false);
 /**
- * Commits the props set by `setNativeProps` during a JS task in one shadow tree commit per surface, in a microtask, instead of one commit per call. Reads of the shadow tree from JS commit them first. Bridgeless only.
+ * Commits the props set by `setNativeProps` from JS in one shadow tree commit per surface instead of one per call, once the script that set them has run, or earlier when JS needs them. Requires the bridgeless event loop.
  */
 export const enableSetNativePropsBatching: Getter<boolean> = createNativeFlagGetter('enableSetNativePropsBatching', false);
 /**

@@ -624,7 +624,7 @@ const definitions: FeatureFlagDefinitions = {
       metadata: {
         dateAdded: '2026-11-27',
         description:
-          'Commits the props set by `setNativeProps` during a JS task in one shadow tree commit per surface, in a microtask, instead of one commit per call. Reads of the shadow tree from JS commit them first. Bridgeless only.',
+          'Commits the props set by `setNativeProps` from JS in one shadow tree commit per surface instead of one per call, once the script that set them has run, or earlier when JS needs them. Requires the bridgeless event loop.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

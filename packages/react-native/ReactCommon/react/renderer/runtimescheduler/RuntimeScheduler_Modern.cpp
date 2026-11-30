@@ -6,6 +6,7 @@
  */
 
 #include "RuntimeScheduler_Modern.h"
+#include "RuntimeSchedulerDeferredUpdatesDelegate.h"
 
 #include <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #include <cxxreact/TraceSection.h>
@@ -237,6 +238,11 @@ void RuntimeScheduler_Modern::setResizeObserverDelegate(
   resizeObserverDelegate_ = resizeObserverDelegate;
 }
 
+void RuntimeScheduler_Modern::setDeferredUpdatesDelegate(
+    RuntimeSchedulerDeferredUpdatesDelegate* deferredUpdatesDelegate) {
+  deferredUpdatesDelegate_ = deferredUpdatesDelegate;
+}
+
 #pragma mark - Private
 
 void RuntimeScheduler_Modern::scheduleTask(std::shared_ptr<Task> task) {
@@ -334,7 +340,7 @@ void RuntimeScheduler_Modern::runEventLoopTick(
   executeTask(runtime, task, didUserCallbackTimeout);
 
   // "Perform a microtask checkpoint" step.
-  performMicrotaskCheckpoint(
+  cleanUpAfterRunningScript(
       runtime, [this](jsi::Runtime& runtime, jsi::JSError& error) {
         handleTaskError(runtime, error);
       });
@@ -380,7 +386,7 @@ void RuntimeScheduler_Modern::updateRendering(
     // remaining steps below.
     try {
       resizeObserverDelegate_->runResizeObservations(
-          runtime, [&]() { cleanUpAfterRunningScript(runtime); });
+          runtime, [&]() { cleanUpAfterRunningScript(runtime, onTaskError_); });
     } catch (jsi::JSError& error) {
       onTaskError_(runtime, error);
     } catch (std::exception& ex) {
@@ -486,16 +492,38 @@ void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
 }
 
 /**
- * The "clean up after running script" steps, for JS that the "update the
- * rendering" step runs: performs a microtask checkpoint. See
+ * The "clean up after running script" steps: performs a microtask checkpoint,
+ * passing errors to \p onMicrotaskError, between commits of the updates that
+ * the script deferred and of those that its microtasks did. See
  * https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script.
- *
- * As in the resize observation step, errors are reported without going through
- * `handleTaskError`: clearing the queues here would drop the pending rendering
- * updates this step is about to drain.
  */
-void RuntimeScheduler_Modern::cleanUpAfterRunningScript(jsi::Runtime& runtime) {
-  performMicrotaskCheckpoint(runtime, onTaskError_);
+void RuntimeScheduler_Modern::cleanUpAfterRunningScript(
+    jsi::Runtime& runtime,
+    const RuntimeSchedulerTaskErrorHandler& onMicrotaskError) {
+  // Before the microtasks, so that the updates the script deferred commit
+  // ahead of anything its microtasks do, as if it had committed them itself.
+  commitDeferredUpdates(runtime);
+  performMicrotaskCheckpoint(runtime, onMicrotaskError);
+  commitDeferredUpdates(runtime);
+}
+
+/**
+ * Commits the UI updates that the script that just ran deferred. Errors are
+ * reported without clearing the queues, so that they don't drop the rendering
+ * updates of earlier commits.
+ */
+void RuntimeScheduler_Modern::commitDeferredUpdates(jsi::Runtime& runtime) {
+  auto deferredUpdatesDelegate = deferredUpdatesDelegate_.load();
+  if (deferredUpdatesDelegate == nullptr) {
+    return;
+  }
+
+  try {
+    deferredUpdatesDelegate->commitDeferredUpdates();
+  } catch (std::exception& ex) {
+    jsi::JSError error(runtime, std::string("Non-JS exception: ") + ex.what());
+    onTaskError_(runtime, error);
+  }
 }
 
 void RuntimeScheduler_Modern::reportLongTasks(

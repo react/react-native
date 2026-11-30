@@ -22,6 +22,7 @@
 namespace facebook::react {
 
 class PerformanceEntryReporter;
+class RuntimeSchedulerDeferredUpdatesDelegate;
 class ShadowTreeRevisionConsistencyManager;
 
 using RuntimeSchedulerRenderingUpdate = std::function<void()>;
@@ -61,6 +62,7 @@ class RuntimeSchedulerBase : public facebook::hermes::IEventLoopControl {
   virtual void setIntersectionObserverDelegate(
       RuntimeSchedulerIntersectionObserverDelegate *intersectionObserverDelegate) = 0;
   virtual void setResizeObserverDelegate(RuntimeSchedulerResizeObserverDelegate *resizeObserverDelegate) = 0;
+  virtual void setDeferredUpdatesDelegate(RuntimeSchedulerDeferredUpdatesDelegate *deferredUpdatesDelegate) = 0;
 };
 
 // This is a proxy for RuntimeScheduler implementation, which will be selected
@@ -174,6 +176,8 @@ class RuntimeScheduler final : public RuntimeSchedulerBase {
       RuntimeSchedulerIntersectionObserverDelegate *intersectionObserverDelegate) override;
 
   void setResizeObserverDelegate(RuntimeSchedulerResizeObserverDelegate *resizeObserverDelegate) override;
+
+  void setDeferredUpdatesDelegate(RuntimeSchedulerDeferredUpdatesDelegate *deferredUpdatesDelegate) override;
 
  private:
   // Actual implementation, stored as a unique pointer to simplify memory

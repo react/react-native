@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cdbcb7f4aa023a699682b266fd88e145>>
+ * @generated SignedSource<<1dbb928b664c8097d0c91b9598273b03>>
  */
 
 /**
@@ -307,7 +307,7 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableResizeObserverByDefault();
 
   /**
-   * Commits the props set by `setNativeProps` during a JS task in one shadow tree commit per surface, in a microtask, instead of one commit per call. Reads of the shadow tree from JS commit them first. Bridgeless only.
+   * Commits the props set by `setNativeProps` from JS in one shadow tree commit per surface instead of one per call, once the script that set them has run, or earlier when JS needs them. Requires the bridgeless event loop.
    */
   RN_EXPORT static bool enableSetNativePropsBatching();
 

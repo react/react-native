@@ -156,6 +156,8 @@ class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
 
   void setResizeObserverDelegate(RuntimeSchedulerResizeObserverDelegate *resizeObserverDelegate) override;
 
+  void setDeferredUpdatesDelegate(RuntimeSchedulerDeferredUpdatesDelegate *deferredUpdatesDelegate) override;
+
  private:
   /// Monotonic counter handing out IDs for IEventLoopControl task queue
   /// sources.
@@ -205,7 +207,9 @@ class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
   bool performingMicrotaskCheckpoint_{false};
   void performMicrotaskCheckpoint(jsi::Runtime &runtime, const RuntimeSchedulerTaskErrorHandler &onError);
 
-  void cleanUpAfterRunningScript(jsi::Runtime &runtime);
+  void cleanUpAfterRunningScript(jsi::Runtime &runtime, const RuntimeSchedulerTaskErrorHandler &onMicrotaskError);
+
+  void commitDeferredUpdates(jsi::Runtime &runtime);
 
   void reportLongTasks(const Task &task, HighResTimeStamp startTime, HighResTimeStamp endTime);
 
@@ -229,6 +233,7 @@ class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
   // setEventTimingDelegate.
   std::atomic<ShadowTreeRevisionConsistencyManager *> shadowTreeRevisionConsistencyManager_{nullptr};
   std::atomic<RuntimeSchedulerEventTimingDelegate *> eventTimingDelegate_{nullptr};
+  std::atomic<RuntimeSchedulerDeferredUpdatesDelegate *> deferredUpdatesDelegate_{nullptr};
 
   PerformanceEntryReporter *performanceEntryReporter_{nullptr};
   RuntimeSchedulerIntersectionObserverDelegate *intersectionObserverDelegate_{nullptr};

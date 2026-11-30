@@ -138,6 +138,8 @@ class RuntimeScheduler_Legacy final : public RuntimeSchedulerBase {
 
   void setResizeObserverDelegate(RuntimeSchedulerResizeObserverDelegate *resizeObserverDelegate) override;
 
+  void setDeferredUpdatesDelegate(RuntimeSchedulerDeferredUpdatesDelegate *deferredUpdatesDelegate) override;
+
  private:
   std::priority_queue<std::shared_ptr<Task>, std::vector<std::shared_ptr<Task>>, TaskPriorityComparer> taskQueue_;
 
