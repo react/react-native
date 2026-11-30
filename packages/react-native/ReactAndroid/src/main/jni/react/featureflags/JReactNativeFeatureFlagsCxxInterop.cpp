@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<927c12777b5682e200477286b49fa8dd>>
+ * @generated SignedSource<<26984d266b1f68d96ace6c23903b9d4a>>
  */
 
 /**
@@ -276,6 +276,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableInteractableResponderViews() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableInteractableResponderViews");
+    return method(javaProvider_);
+  }
+
+  bool enableInteractiveInlineButtons() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableInteractiveInlineButtons");
     return method(javaProvider_);
   }
 
@@ -861,6 +867,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableInteractableResponderViews(
   return ReactNativeFeatureFlags::enableInteractableResponderViews();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableInteractiveInlineButtons(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableInteractiveInlineButtons();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableInteropViewManagerClassLookUpOptimizationIOS(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableInteropViewManagerClassLookUpOptimizationIOS();
@@ -1327,6 +1338,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableInteractableResponderViews",
         JReactNativeFeatureFlagsCxxInterop::enableInteractableResponderViews),
+      makeNativeMethod(
+        "enableInteractiveInlineButtons",
+        JReactNativeFeatureFlagsCxxInterop::enableInteractiveInlineButtons),
       makeNativeMethod(
         "enableInteropViewManagerClassLookUpOptimizationIOS",
         JReactNativeFeatureFlagsCxxInterop::enableInteropViewManagerClassLookUpOptimizationIOS),

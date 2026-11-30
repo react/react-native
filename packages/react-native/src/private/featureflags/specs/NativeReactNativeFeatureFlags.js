@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<54518bfc610a756175f0535d28d1e77d>>
+ * @generated SignedSource<<609fe8c13075c497da44e758a1de19d9>>
  * @flow strict
  * @noformat
  */
@@ -65,6 +65,7 @@ export interface Spec extends TurboModule {
   readonly enableImperativeEvents?: () => boolean;
   readonly enableImperativeFocus?: () => boolean;
   readonly enableInteractableResponderViews?: () => boolean;
+  readonly enableInteractiveInlineButtons?: () => boolean;
   readonly enableInteropViewManagerClassLookUpOptimizationIOS?: () => boolean;
   readonly enableIntersectionObserverByDefault?: () => boolean;
   readonly enableKeyEvents?: () => boolean;
