@@ -6,6 +6,12 @@
  */
 
 #include <gtest/gtest.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
+#include <react/renderer/animationbackend/AnimationFrame.h>
+#include <react/renderer/core/BinaryPropsWriter.h>
+#endif
 #include <hermes/hermes.h>
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimatedPropsRegistry.h>
@@ -225,6 +231,271 @@ TEST_F(AnimatedPropsRegistryTest, stoppedSurfacesIgnoreUpdates) {
   registry.initializeSurface(1);
   auto map = registry.getMap(1).second;
   EXPECT_TRUE(!map || map->empty());
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+class RegistryBinaryFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableBinaryPropsAndroid() override {
+    return true;
+  }
+  bool enablePropsUpdateReconciliationAndroid() override {
+    return true;
+  }
+};
+
+TEST_F(AnimatedPropsRegistryTest, binaryClearReleasesUnneededStorage) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  AnimationFrame frame;
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25f);
+  auto values = std::exchange(props.records, {});
+  for (int tag = 10; tag < 522; ++tag) {
+    auto view = tag == 10
+        ? node
+        : builder.build(Element<ViewShadowNode>().surfaceId(1).tag(tag));
+    frame.write(tag, view->getFamilyShared(), values);
+  }
+  for (int frameNumber = 0; frameNumber < 10; ++frameNumber) {
+    registry.update(frame);
+    auto snapshot = registry.snapshotForReplay(1);
+    ASSERT_NE(snapshot, nullptr);
+    EXPECT_GT(snapshot->records.retainedBytes(), 0u);
+    std::weak_ptr<const RecordSurfaceSnapshot> reader = snapshot;
+    registry.clear(1);
+    snapshot.reset();
+    EXPECT_TRUE(reader.expired());
+  }
+  registry.update(frame);
+  auto snapshot = registry.snapshotForReplay(1);
+  auto bytes = snapshot->records.retainedBytes();
+  snapshot.reset();
+  frame.reset();
+  auto view = builder.build(Element<ViewShadowNode>().surfaceId(1).tag(600));
+  std::weak_ptr<const ShadowNodeFamily> obsolete = node->getFamilyShared();
+  frame.write(600, view->getFamilyShared(), values);
+  frame.records.finishFrame();
+  registry.update(frame);
+  registry.clear(1);
+  auto pending = registry.snapshotForReplay(1);
+  ASSERT_NE(pending, nullptr);
+  EXPECT_LT(pending->records.retainedBytes(), bytes / 8);
+  EXPECT_EQ(pending->records.slots.size(), 1u);
+  EXPECT_TRUE(pending->families.contains(view->getFamilyShared()));
+  EXPECT_FALSE(pending->families.contains(node->getFamilyShared()));
+  std::weak_ptr<const RecordSurfaceSnapshot> reader = pending;
+  pending.reset();
+  registry.clear(1);
+  EXPECT_TRUE(reader.expired());
+  node.reset();
+  EXPECT_TRUE(obsolete.expired());
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimatedPropsRegistryTest, binarySnapshotsFollowReaderLifetimes) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  AnimationFrame frame;
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25f);
+  auto values = std::exchange(props.records, {});
+  frame.write(10, node->getFamilyShared(), values);
+  registry.update(frame);
+  auto first = registry.snapshotForReplay(1);
+  auto firstBytes = first->records.retainedBytes();
+  EXPECT_GT(firstBytes, 0u);
+  std::weak_ptr<const RecordSurfaceSnapshot> firstReader = first;
+  std::weak_ptr<const ShadowNodeFamily> obsolete = node->getFamilyShared();
+  auto replacement =
+      builder.build(Element<ViewShadowNode>().surfaceId(1).tag(10));
+  frame.reset();
+  frame.write(10, replacement->getFamilyShared(), values);
+  registry.update(frame);
+  auto second = registry.snapshotForReplay(1);
+  auto secondBytes = second->records.retainedBytes();
+  EXPECT_NE(first, second);
+  EXPECT_GT(secondBytes, 0u);
+  std::weak_ptr<const RecordSurfaceSnapshot> secondReader = second;
+  node.reset();
+  registry.clear(1);
+  registry.animationsStopped();
+  registry.clearOnSurfaceStop(1);
+  EXPECT_EQ(first->records.retainedBytes(), firstBytes);
+  EXPECT_EQ(second->records.retainedBytes(), secondBytes);
+  EXPECT_FALSE(obsolete.expired());
+  first.reset();
+  EXPECT_TRUE(firstReader.expired());
+  EXPECT_TRUE(obsolete.expired());
+  second.reset();
+  EXPECT_TRUE(secondReader.expired());
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(
+    AnimatedPropsRegistryTest,
+    binaryPublicationPreservesReadersWhileStorageGrows) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  for (bool holdReader : {false, true}) {
+    AnimationFrame frame;
+    AnimatedPropsBuilder props;
+    props.setOpacity(0.25f);
+    auto values = std::exchange(props.records, {});
+    frame.write(10, node->getFamilyShared(), values);
+    registry.update(frame);
+    auto first = registry.snapshotForReplay(1);
+    ASSERT_NE(first, nullptr);
+    ASSERT_EQ(first->records.records(*first->records.find(10)).size(), 2u);
+    auto firstBytes = first->records.retainedBytes();
+    std::weak_ptr<const RecordSurfaceSnapshot> firstReader = first;
+    if (!holdReader)
+      first.reset();
+    frame.reset();
+    std::vector<int32_t> records(4098, 0);
+    records[0] = (123 << 8) | static_cast<int32_t>(BinaryPropTag::String);
+    records[1] = 4096;
+    frame.write(10, node->getFamilyShared(), records);
+    registry.update(frame);
+    auto second = registry.snapshotForReplay(1);
+    EXPECT_GT(second->records.retainedBytes(), firstBytes);
+    EXPECT_EQ(second->records.records(*second->records.find(10)).size(), 4100u);
+    if (holdReader) {
+      EXPECT_EQ(first->records.retainedBytes(), firstBytes);
+      EXPECT_EQ(first->records.records(*first->records.find(10)).size(), 2u);
+    }
+    std::weak_ptr<const RecordSurfaceSnapshot> secondReader = second;
+    registry.clear(1);
+    first.reset();
+    second.reset();
+    EXPECT_TRUE(firstReader.expired());
+    EXPECT_TRUE(secondReader.expired());
+  }
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(
+    AnimatedPropsRegistryTest,
+    binaryPublicationReusesUnchangedRecordStorage) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  AnimationFrame frame;
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25f);
+  auto values = std::exchange(props.records, {});
+  frame.write(10, node->getFamilyShared(), values);
+  registry.update(frame);
+  auto snapshot = registry.snapshotForReplay(1);
+  auto bytes = snapshot->records.retainedBytes();
+  EXPECT_GT(bytes, 0u);
+  auto unchanged = registry.snapshotForReplay(1);
+  EXPECT_EQ(snapshot, unchanged);
+  EXPECT_EQ(unchanged->records.retainedBytes(), bytes);
+  EXPECT_EQ(snapshot->records.ints.data(), unchanged->records.ints.data());
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimatedPropsRegistryTest, binaryBatchReservesOnlyIncomingStorage) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25f);
+  auto values = std::exchange(props.records, {});
+  std::vector<AnimationMutations> batches(1);
+  AnimationFrame frame;
+  for (int tag = 10; tag < 522; ++tag) {
+    auto view = builder.build(Element<ViewShadowNode>().surfaceId(1).tag(tag));
+    batches[0].records.push_back(
+        {.tag = tag, .family = view->getFamilyShared(), .records = values});
+    frame.write(tag, view->getFamilyShared(), values);
+  }
+  auto otherSurface =
+      builder.build(Element<ViewShadowNode>().surfaceId(2).tag(600));
+  batches[0].records.push_back(
+      {.tag = 600,
+       .family = otherSurface->getFamilyShared(),
+       .records = values});
+  frame.write(600, otherSurface->getFamilyShared(), values);
+  for (bool useFrame : {false, true}) {
+    for (int cycle = 0; cycle < 2; ++cycle) {
+      if (useFrame)
+        registry.update(frame);
+      else
+        registry.update(batches);
+      auto snapshot = registry.snapshotForReplay(1);
+      EXPECT_EQ(
+          snapshot->records.retainedBytes(),
+          512 * (sizeof(AnimatedRecordSlot) + 2 * sizeof(int32_t)) +
+              1024 * sizeof(uint32_t));
+      ASSERT_EQ(snapshot->records.slots.size(), 512u);
+      std::weak_ptr<const RecordSurfaceSnapshot> reader = snapshot;
+      registry.clear(1);
+      snapshot.reset();
+      EXPECT_TRUE(reader.expired());
+    }
+  }
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimatedPropsRegistryTest, binaryStopDoesNotCopyReaderHeldSnapshot) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RegistryBinaryFlags>());
+  AnimationFrame frame;
+  AnimatedPropsBuilder props;
+  props.setOpacity(0.25f);
+  auto values = std::exchange(props.records, {});
+  frame.write(10, node->getFamilyShared(), values);
+  registry.update(frame);
+  auto reader = registry.snapshotForReplay(1);
+  auto bytes = reader->records.retainedBytes();
+  EXPECT_GT(bytes, 0u);
+  std::weak_ptr<const RecordSurfaceSnapshot> snapshot = reader;
+  registry.animationsStopped();
+  auto stopped = registry.snapshotForReplay(1);
+  EXPECT_EQ(stopped, reader);
+  EXPECT_EQ(stopped->records.retainedBytes(), bytes);
+  registry.clear(1);
+  EXPECT_EQ(reader->records.retainedBytes(), bytes);
+  stopped.reset();
+  reader.reset();
+  EXPECT_TRUE(snapshot.expired());
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+#endif
+
+TEST_F(AnimatedPropsRegistryTest, legacyPublicationMatchesSnapshotAllocations) {
+  struct ReferenceSnapshot {
+    FamilySet families;
+    SnapshotMap map;
+  };
+  std::shared_ptr<const ReferenceSnapshot> reference;
+  for (int publication = 0; publication < 3; ++publication) {
+    auto pending = std::make_unique<PropsSnapshot>();
+    pending->rawProps = std::make_unique<folly::dynamic>(
+        folly::dynamic::object("opacity", publication / 4.0));
+    updateRaw(*pending->rawProps);
+
+    auto next = reference ? std::make_shared<ReferenceSnapshot>(*reference)
+                          : std::make_shared<ReferenceSnapshot>();
+    next->families.insert(node->getFamilyShared());
+    auto current = next->map.find(10);
+    if (current == next->map.end()) {
+      next->map.emplace(10, std::move(pending));
+    } else {
+      auto snapshot = std::make_shared<PropsSnapshot>();
+      snapshot->rawProps =
+          std::make_unique<folly::dynamic>(*current->second->rawProps);
+      (*snapshot->rawProps)["opacity"] = (*pending->rawProps)["opacity"];
+      current->second = std::move(snapshot);
+    }
+    reference = std::move(next);
+
+    auto actual = registry.getMap(1);
+
+    EXPECT_EQ(
+        *actual.second->at(10)->rawProps, *reference->map.at(10)->rawProps);
+  }
 }
 
 TEST_F(AnimatedPropsRegistryTest, keepsLatestText) {

@@ -32,6 +32,9 @@
 #include <vector>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
 
 using TimePointFunction = std::chrono::steady_clock::time_point (*)();
 // A way to inject a custom time function for testing purposes.
@@ -130,6 +133,12 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   using BackendUpdates = std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>>;
 #ifdef RN_SERIALIZABLE_STATE
+  AnimationFrame *currentFrame() const
+  {
+    return activeFrame_;
+  }
+  void pullAnimationFrame(AnimationTimestamp timestamp, AnimationFrame &frame, bool stepAnimations = true);
+
   void scheduleBinaryPropsCommit(
       Tag viewTag,
       const std::vector<int32_t> &records,
@@ -293,6 +302,9 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   std::unordered_map<Tag, folly::dynamic> updateViewProps_{};
   std::unordered_map<Tag, folly::dynamic> updateViewPropsDirect_{};
+#ifdef RN_SERIALIZABLE_STATE
+  AnimationFrame *activeFrame_{nullptr};
+#endif
   BackendUpdates updateViewPropsForBackend_{};
   BackendUpdates updateViewPropsDirectForBackend_{};
 #ifdef RN_SERIALIZABLE_STATE

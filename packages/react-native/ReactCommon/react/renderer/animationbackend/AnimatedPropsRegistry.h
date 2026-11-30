@@ -59,6 +59,10 @@ struct SurfaceContext {
 #endif
 };
 
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
+
 /*
  * Merges raw animated props per key, like the props merged by the animation
  * drivers. A null value is kept, so it still resets the prop on commit.
@@ -77,6 +81,7 @@ class AnimatedPropsRegistry {
   void update(const std::vector<AnimationMutations> &batches);
   void initializeSurface(SurfaceId surfaceId);
 #ifdef RN_SERIALIZABLE_STATE
+  void update(const AnimationFrame &frame);
   std::shared_ptr<const RecordSurfaceSnapshot> snapshotForReplay(SurfaceId surfaceId);
   bool advanceFrame(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
   void animationsStopped();

@@ -18,7 +18,7 @@
 
 namespace facebook::react {
 #ifdef RN_SERIALIZABLE_STATE
-struct AnimationRecordMutation;
+struct AnimationFrame;
 #endif
 
 struct AnimatedProps;
@@ -78,12 +78,8 @@ class SchedulerDelegate {
    */
   virtual void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 #ifdef RN_SERIALIZABLE_STATE
-  /*
-   * Synchronous update of binary props records. By default, decodes each view
-   * and forwards it to `schedulerShouldSynchronouslyUpdateViewOnUIThread`.
-   */
-  virtual void schedulerShouldSynchronouslyUpdateAnimatedRecords(
-      const std::unordered_map<Tag, AnimationRecordMutation> &records);
+  virtual void schedulerShouldSynchronouslyUpdateAnimatedRecords(const AnimationFrame &frame);
+  virtual void schedulerShouldReleaseAnimatedRecords() {}
 #endif
 
   virtual void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) = 0;

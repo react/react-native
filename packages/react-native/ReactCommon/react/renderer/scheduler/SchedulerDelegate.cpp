@@ -8,11 +8,11 @@
 #include "SchedulerDelegate.h"
 
 #include <react/renderer/animationbackend/AnimatedProps.h>
-#include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
 #ifdef RN_SERIALIZABLE_STATE
-#include <react/renderer/animationbackend/AnimationMutation.h>
+#include <react/renderer/animationbackend/AnimationFrame.h>
 #include <react/renderer/animationbackend/BinaryAnimatedProps.h>
 #endif
+#include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
 
 namespace facebook::react {
 
@@ -26,12 +26,17 @@ void SchedulerDelegate::schedulerShouldSynchronouslyUpdateAnimatedProps(
 
 #ifdef RN_SERIALIZABLE_STATE
 void SchedulerDelegate::schedulerShouldSynchronouslyUpdateAnimatedRecords(
-    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
-  for (const auto& [tag, mutation] : records) {
-    schedulerShouldSynchronouslyUpdateViewOnUIThread(
-        tag, decodeBinaryAnimatedProps(mutation.records));
+    const AnimationFrame& frame) {
+  for (const auto& slot : frame.records.slots) {
+    if (slot.size)
+      schedulerShouldSynchronouslyUpdateViewOnUIThread(
+          slot.tag, decodeBinaryAnimatedProps(frame.records.records(slot)));
+  }
+  for (const auto& [tag, mutation] : frame.cold) {
+    if (mutation.props.rawProps || !mutation.props.props.empty())
+      schedulerShouldSynchronouslyUpdateViewOnUIThread(
+          tag, animationbackend::packAnimatedProps(mutation.props));
   }
 }
 #endif
-
 } // namespace facebook::react

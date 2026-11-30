@@ -1510,12 +1510,13 @@ class facebook::react::FabricMountingManager {
   public void onSurfaceStart(facebook::react::SurfaceId surfaceId);
   public void onSurfaceStop(facebook::react::SurfaceId surfaceId);
   public void onTransactionAvailable(facebook::react::SurfaceId surfaceId);
+  public void releaseAnimatedRecords();
   public void scheduleReactRevisionMerge(facebook::react::SurfaceId surfaceId);
   public void sendAccessibilityEvent(const facebook::react::ShadowView& shadowView, const std::string& eventType);
   public void setIsJSResponder(const facebook::react::ShadowView& shadowView, bool isJSResponder, bool blockNativeResponder);
   public void setViewSnapshot(facebook::react::Tag sourceTag, facebook::react::Tag targetTag, facebook::react::SurfaceId surfaceId);
   public void synchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
-  public void synchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
+  public void synchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame);
   public void synchronouslyUpdateViewOnUIThread(facebook::react::Tag viewTag, const folly::dynamic& props);
   public ~FabricMountingManager();
 }
@@ -3971,6 +3972,19 @@ struct facebook::react::AnimatedRecordSlot {
   public uint32_t offset;
   public uint32_t size;
   public uint64_t frame;
+}
+
+struct facebook::react::AnimationFrame {
+  public bool empty() const;
+  public facebook::react::AnimatedRecordStore records;
+  public facebook::react::AnimationMutations takeMutations();
+  public std::set<facebook::react::SurfaceId> asyncFlushSurfaces;
+  public std::unordered_map<facebook::react::Tag, facebook::react::AnimationMutation> cold;
+  public std::vector<int32_t> scratch;
+  public void add(facebook::react::AnimationMutations mutations);
+  public void release();
+  public void reset();
+  public void write(facebook::react::Tag tag, const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family, std::span<const int32_t> values, bool hasLayoutUpdates = false);
 }
 
 struct facebook::react::BackgroundPosition {

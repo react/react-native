@@ -9,6 +9,7 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animated/nodes/PropsAnimatedNode.h>
+#include <react/renderer/animationbackend/AnimationFrame.h>
 #include <react/renderer/animationbackend/BinaryAnimatedProps.h>
 #include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
@@ -48,7 +49,8 @@ class FakeAnimationBackend : public UIManagerAnimationBackend {
 };
 } // namespace
 
-class BinaryAnimatedNodeTests : public AnimationTestsBase {
+class BinaryAnimatedNodeTests : public AnimationTestsBase,
+                                public testing::WithParamInterface<bool> {
  protected:
   void SetUp() override {
     ReactNativeFeatureFlags::dangerouslyReset();
@@ -99,11 +101,16 @@ class BinaryAnimatedNodeTests : public AnimationTestsBase {
         4, view_->getFamilyShared());
   }
   AnimationMutations frame() {
+    if (GetParam() && ReactNativeFeatureFlags::enableBinaryPropsAndroid()) {
+      AnimationFrame frame;
+      nodesManager_->pullAnimationFrame(AnimationTimestamp{1000}, frame);
+      return frame.takeMutations();
+    }
     return nodesManager_->pullAnimationMutations(AnimationTimestamp{1000});
   }
 };
 
-TEST_F(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
+TEST_P(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
   graph();
   EXPECT_DOUBLE_EQ(
       nodesManager_->getManagedProps(42)["opacity"].asDouble(), 0.123456789);
@@ -127,7 +134,7 @@ TEST_F(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
   }
 }
 
-TEST_F(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
+TEST_P(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
   graph("width");
   auto mutations = frame();
   ASSERT_EQ(mutations.batch.size(), 1);
@@ -138,7 +145,7 @@ TEST_F(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
   EXPECT_TRUE(mutations.batch[0].hasLayoutUpdates);
 }
 
-TEST_F(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
+TEST_P(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
   ReactNativeFeatureFlags::dangerouslyReset();
   graph();
   auto mutations = frame();
@@ -150,7 +157,7 @@ TEST_F(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
       nodesManager_->getManagedProps(42));
 }
 
-TEST_F(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
+TEST_P(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
   graph();
   frame();
   std::vector<int32_t> records;
@@ -178,7 +185,7 @@ TEST_F(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
     EXPECT_EQ(merged["unknown"], 7);
   }
 }
-TEST_F(
+TEST_P(
     BinaryAnimatedNodeTests,
     BinaryStagingMergesRecordsAndClearsBetweenFrames) {
   graph();
@@ -204,6 +211,11 @@ TEST_F(
   EXPECT_TRUE(second.batch.empty());
   EXPECT_TRUE(second.records.empty());
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    FrameAndMutationPaths,
+    BinaryAnimatedNodeTests,
+    testing::Bool());
 
 } // namespace facebook::react
 #endif

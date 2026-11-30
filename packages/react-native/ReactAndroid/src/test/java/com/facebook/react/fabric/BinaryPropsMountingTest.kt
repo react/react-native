@@ -19,6 +19,7 @@ import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.fabric.mounting.mountitems.BinaryAnimatedPropsMountItem
 import com.facebook.react.fabric.mounting.mountitems.IntBufferBatchMountItem
 import com.facebook.react.fabric.mounting.mountitems.PreAllocateViewsFromBinaryMountItem
@@ -101,6 +102,24 @@ class BinaryPropsMountingTest {
     val records = intArrayOf(512 shl 8 or BinaryProps.INT, 1)
     surface.updatePropsFromBinary(42, records, 0, records.size)
     assertThat(surface.getViewExists(42)).isFalse()
+  }
+
+  @Test
+  fun reusedAnimatedBatchIgnoresTheUnusedArrayTail() {
+    val mountingManager = startSurface(ReactViewManager())
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 0, 42, 1, 2) + opacity(0.4f)
+    val insert = intArrayOf(IntBufferBatchMountItem.INSTRUCTION_INSERT, 42, surfaceId, 0)
+    IntBufferBatchMountItem(surfaceId, create + insert, arrayOf(null, null), arrayOf("RCTView"), 1)
+        .execute(mountingManager)
+    val pendingProps = PendingSynchronousProps(mock())
+    val records = intArrayOf(42, 2) + opacity(0.5f) + intArrayOf(42, 2) + opacity(0.9f)
+    BinaryAnimatedPropsMountItem(records, arrayOf(), pendingProps, 4).execute(mountingManager)
+    val view = mountingManager.getSurfaceManagerEnforced(surfaceId, "test").getView(42)
+    assertThat(view.alpha).isEqualTo(0.5f)
+    records[3] = 0.75f.toRawBits()
+    BinaryAnimatedPropsMountItem(records, arrayOf(), pendingProps, 4).execute(mountingManager)
+    assertThat(view.alpha).isEqualTo(0.75f)
   }
 
   /** The records follow their instruction in the batch's int buffer, after their number of ints. */

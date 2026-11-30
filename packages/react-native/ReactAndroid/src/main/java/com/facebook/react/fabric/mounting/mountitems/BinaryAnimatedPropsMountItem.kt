@@ -12,15 +12,18 @@ import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.uimanager.BinaryProps
 
-internal class BinaryAnimatedPropsMountItem(
+internal class BinaryAnimatedPropsMountItem
+@JvmOverloads
+constructor(
     private val records: IntArray,
     private val rawProps: Array<Any?>,
     private val pendingProps: PendingSynchronousProps,
+    private val size: Int = records.size,
 ) : MountItem {
   override fun execute(mountingManager: MountingManager) {
     var i = 0
     var rawIndex = 0
-    while (i < records.size) {
+    while (i < size) {
       val tag = records[i++]
       val size = records[i++]
       val start = i
