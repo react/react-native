@@ -25,6 +25,7 @@ public abstract class ReactActivity extends AppCompatActivity
     implements DefaultHardwareBackBtnHandler, PermissionAwareActivity {
 
   private final ReactActivityDelegate mDelegate;
+  private boolean mHasResumed = false;
 
   // Due to enforced predictive back on targetSdk 36, 'onBackPressed()' is disabled by default.
   // Using a workaround to trigger it manually.
@@ -74,6 +75,7 @@ public abstract class ReactActivity extends AppCompatActivity
   @Override
   protected void onResume() {
     super.onResume();
+    mHasResumed = true;
     mDelegate.onResume();
   }
 
@@ -132,19 +134,14 @@ public abstract class ReactActivity extends AppCompatActivity
 
   @Override
   public void onNewIntent(Intent intent) {
-    // Before React Native has a context, no url event can carry the link: it is the one JavaScript
-    // starts with, and Linking.getInitialURL() reads it from getIntent().
-    if (!hasReactContext()) {
+    // Until the activity first resumes, a new intent belongs to its launch, as when a link
+    // relaunches a reclaimed task: Linking.getInitialURL() reads it from getIntent().
+    if (!mHasResumed) {
       setIntent(intent);
     }
     if (!mDelegate.onNewIntent(intent)) {
       super.onNewIntent(intent);
     }
-  }
-
-  private boolean hasReactContext() {
-    ReactDelegate reactDelegate = getReactDelegate();
-    return reactDelegate != null && reactDelegate.getCurrentReactContext() != null;
   }
 
   @Override

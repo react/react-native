@@ -433,10 +433,8 @@ public open class ReactDelegate {
         } else {
           null
         }
-      } else if (reactNativeHost?.hasInstance() == true) {
-        getReactInstanceManager().currentReactContext
       } else {
-        null
+        getReactInstanceManager().currentReactContext
       }
     }
 }
