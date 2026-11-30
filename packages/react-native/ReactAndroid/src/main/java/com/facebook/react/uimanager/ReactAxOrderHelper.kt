@@ -81,11 +81,16 @@ public object ReactAxOrderHelper {
    */
   public fun disableFocusForSubtree(view: View, axOrderList: MutableList<*>) {
     if (!axOrderList.contains(view.getTag(R.id.view_tag_native_id))) {
-      if (view.getTag(R.id.original_focusability) == null) {
+       val originalFocusability =
+        view.getTag(R.id.original_focusability)
+
+      if (originalFocusability == null) {
         view.setTag(R.id.original_focusability, view.isFocusable)
       }
+
       view.isFocusable = false
     }
+    
 
     if (view is ViewGroup) {
       for (i in 0..<view.childCount) {
