@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<67159cd0c2cfbd8ffda54b02498ad5b0>>
+ * @generated SignedSource<<f554917abaabaee7207008b386675084>>
  */
 
 /**
@@ -276,6 +276,10 @@ bool ReactNativeFeatureFlags::fixBorderlessRippleAndroid() {
 
 bool ReactNativeFeatureFlags::fixMappingOfEventPrioritiesBetweenFabricAndReact() {
   return getAccessor().fixMappingOfEventPrioritiesBetweenFabricAndReact();
+}
+
+bool ReactNativeFeatureFlags::fixMultilineContentJumpAndroid() {
+  return getAccessor().fixMultilineContentJumpAndroid();
 }
 
 bool ReactNativeFeatureFlags::fixProgrammaticScrollMomentumEventsIOS() {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bb0753e9d6e3f2913f254e423cda9fac>>
+ * @generated SignedSource<<cbe5966ded40dcb05eee08cb7a6aebca>>
  */
 
 /**
@@ -612,6 +612,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::fixMappingOfEventPrioritiesBetweenFabricAndReact();
+  }
+
+  bool fixMultilineContentJumpAndroid() override {
+    auto value = values_["fixMultilineContentJumpAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::fixMultilineContentJumpAndroid();
   }
 
   bool fixProgrammaticScrollMomentumEventsIOS() override {

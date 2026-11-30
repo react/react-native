@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7601cb65b6770139fed6fe5fde95583d>>
+ * @generated SignedSource<<b4459131381cc8a7667b3f4a9ada9136>>
  */
 
 /**
@@ -148,6 +148,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun fixBorderlessRippleAndroid(): Boolean
 
   @DoNotStrip public fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean
+
+  @DoNotStrip public fun fixMultilineContentJumpAndroid(): Boolean
 
   @DoNotStrip public fun fixProgrammaticScrollMomentumEventsIOS(): Boolean
 

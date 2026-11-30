@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2726cd81acd67ce7488f308cf7dc12c9>>
+ * @generated SignedSource<<3e4e3d655b8863b7df73c65f1aae402f>>
  */
 
 /**
@@ -278,6 +278,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool fixMappingOfEventPrioritiesBetweenFabricAndReact() override {
+    return false;
+  }
+
+  bool fixMultilineContentJumpAndroid() override {
     return false;
   }
 

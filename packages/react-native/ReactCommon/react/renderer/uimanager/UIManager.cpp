@@ -427,33 +427,43 @@ std::shared_ptr<const ShadowNode> UIManager::findNodeAtPoint(
       getNewestCloneOfShadowNode(*node), point);
 }
 
+std::shared_ptr<const ShadowNode> UIManager::findNodeAtPointInRevision(
+    const RootShadowNode::Shared& rootShadowNode,
+    const ShadowNode& shadowNode,
+    Point point) const {
+  return LayoutableShadowNode::findNodeAtPoint(
+      getShadowNodeInSubtree(shadowNode, rootShadowNode), point);
+}
+
 LayoutMetrics UIManager::getRelativeLayoutMetrics(
+    const ShadowNode& shadowNode,
+    const ShadowNode* ancestorShadowNode,
+    LayoutableShadowNode::LayoutInspectingPolicy policy) const {
+  auto rootShadowNode = RootShadowNode::Shared{};
+  shadowTreeRegistry_.visit(
+      shadowNode.getSurfaceId(), [&](const ShadowTree& shadowTree) {
+        rootShadowNode = shadowTree.getCurrentRevision().rootShadowNode;
+      });
+  return getRelativeLayoutMetricsInRevision(
+      rootShadowNode, shadowNode, ancestorShadowNode, policy);
+}
+
+LayoutMetrics UIManager::getRelativeLayoutMetricsInRevision(
+    const RootShadowNode::Shared& rootShadowNode,
     const ShadowNode& shadowNode,
     const ShadowNode* ancestorShadowNode,
     LayoutableShadowNode::LayoutInspectingPolicy policy) const {
   TraceSection s("UIManager::getRelativeLayoutMetrics");
 
-  // We might store here an owning pointer to `ancestorShadowNode` to ensure
-  // that the node is not deallocated during method execution lifetime.
-  auto owningAncestorShadowNode = std::shared_ptr<const ShadowNode>{};
-
-  if (ancestorShadowNode == nullptr) {
-    shadowTreeRegistry_.visit(
-        shadowNode.getSurfaceId(), [&](const ShadowTree& shadowTree) {
-          owningAncestorShadowNode =
-              shadowTree.getCurrentRevision().rootShadowNode;
-          ancestorShadowNode = owningAncestorShadowNode.get();
-        });
-  } else {
-    // It is possible for JavaScript (or other callers) to have a reference
-    // to a previous version of ShadowNodes, but we enforce that
-    // metrics are only calculated on most recently committed versions.
-    owningAncestorShadowNode = getNewestCloneOfShadowNode(*ancestorShadowNode);
-    ancestorShadowNode = owningAncestorShadowNode.get();
-  }
+  // It is possible for JavaScript (or other callers) to have a reference
+  // to a previous version of ShadowNodes, but we enforce that
+  // metrics are only calculated on the versions in `rootShadowNode`.
+  auto owningAncestorShadowNode = ancestorShadowNode == nullptr
+      ? std::static_pointer_cast<const ShadowNode>(rootShadowNode)
+      : getShadowNodeInSubtree(*ancestorShadowNode, rootShadowNode);
 
   auto layoutableAncestorShadowNode =
-      dynamic_cast<const LayoutableShadowNode*>(ancestorShadowNode);
+      dynamic_cast<const LayoutableShadowNode*>(owningAncestorShadowNode.get());
 
   if (layoutableAncestorShadowNode == nullptr) {
     return EmptyLayoutMetrics;
@@ -515,19 +525,20 @@ void UIManager::dispatchCommand(
   }
 }
 
-void UIManager::setNativeProps_DEPRECATED(
+ShadowTree::CommitStatus UIManager::setNativeProps_DEPRECATED(
     const std::shared_ptr<const ShadowNode>& shadowNode,
     RawProps rawProps) const {
   auto& family = shadowNode->getFamily();
   updateNativeProps(family, (folly::dynamic)rawProps);
 
+  auto commitStatus = ShadowTree::CommitStatus::Cancelled;
   shadowTreeRegistry_.visit(
       family.getSurfaceId(), [&](const ShadowTree& shadowTree) {
         // The lambda passed to `commit` may be executed multiple times.
         // We need to create fresh copy of the `RawProps` object each time.
         auto ancestorShadowNode =
             shadowTree.getCurrentRevision().rootShadowNode;
-        shadowTree.commit(
+        commitStatus = shadowTree.commit(
             [&](const RootShadowNode& oldRootShadowNode) {
               auto rootNode = oldRootShadowNode.cloneTree(
                   family, [&](const ShadowNode& oldShadowNode) {
@@ -549,52 +560,59 @@ void UIManager::setNativeProps_DEPRECATED(
             },
             {/* default commit options */});
       });
+  return commitStatus;
 }
 
 void UIManager::setNativeProps_DEPRECATED(
     jsi::Runtime& runtime,
     const std::shared_ptr<const ShadowNode>& shadowNode,
     RawProps rawProps) const {
-  if (!isSetNativePropsBatchingEnabled()) {
-    setNativeProps_DEPRECATED(shadowNode, std::move(rawProps));
-    return;
-  }
+  if (isSetNativePropsBatchingEnabled()) {
+    auto props = (folly::dynamic)rawProps;
+    // The batch can only apply an object of props, and only to nodes below
+    // the root, so anything else takes the unbatched path.
+    if (props.isObject() &&
+        shadowNode->getComponentHandle() != RootShadowNode::Handle()) {
+      auto& family = shadowNode->getFamily();
+      updateNativeProps(family, props);
 
-  auto props = (folly::dynamic)rawProps;
-  // The batch can only apply an object of props, and only to nodes below the
-  // root, so anything else takes the unbatched path.
-  if (!props.isObject() ||
-      shadowNode->getComponentHandle() == RootShadowNode::Handle()) {
-    setNativeProps_DEPRECATED(shadowNode, std::move(rawProps));
-    return;
-  }
-
-  auto& family = shadowNode->getFamily();
-  updateNativeProps(family, props);
-
-  bool isFirstInBatch = false;
-  {
-    std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
-    isFirstInBatch = pendingNativeProps_.empty();
-    auto& pendingNames = pendingNativeProps_[family.getSurfaceId()]
-                                            [shadowNode->getFamilyShared()];
-    for (const auto& name : props.keys()) {
-      pendingNames.insert(name.getString());
+      bool isFirstInBatch = false;
+      {
+        std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
+        isFirstInBatch = pendingNativeProps_.empty();
+        auto& pendingNames = pendingNativeProps_[family.getSurfaceId()]
+                                                [shadowNode->getFamilyShared()];
+        for (const auto& name : props.keys()) {
+          pendingNames.insert(name.getString());
+        }
+      }
+      if (isFirstInBatch) {
+        // Committing in a microtask keeps these calls ahead of the observers
+        // and mount that follow them in the task.
+        runtime.queueMicrotask(
+            jsi::Function::createFromHostFunction(
+                runtime,
+                jsi::PropNameID::forAscii(runtime, "commitPendingNativeProps"),
+                0,
+                [this](
+                    jsi::Runtime&,
+                    const jsi::Value&,
+                    const jsi::Value*,
+                    size_t) {
+                  commitPendingNativeProps();
+                  return jsi::Value::undefined();
+                }));
+      }
+      return;
     }
   }
-  if (isFirstInBatch) {
-    // Committing in a microtask keeps these calls ahead of the observers and
-    // mount that follow them in the task.
-    runtime.queueMicrotask(
-        jsi::Function::createFromHostFunction(
-            runtime,
-            jsi::PropNameID::forAscii(runtime, "commitPendingNativeProps"),
-            0,
-            [this](
-                jsi::Runtime&, const jsi::Value&, const jsi::Value*, size_t) {
-              commitPendingNativeProps();
-              return jsi::Value::undefined();
-            }));
+
+  if (setNativeProps_DEPRECATED(shadowNode, std::move(rawProps)) ==
+      ShadowTree::CommitStatus::Succeeded) {
+    // As `completeSurface` does, so that reads later in the task see these
+    // props even if the task read this surface before the call.
+    lazyShadowTreeRevisionConsistencyManager_->updateCurrentRevision(
+        shadowNode->getSurfaceId());
   }
 }
 

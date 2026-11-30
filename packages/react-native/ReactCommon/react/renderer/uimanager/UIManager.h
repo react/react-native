@@ -204,12 +204,15 @@ class UIManager final : public ShadowTreeDelegate {
       const std::string &commandName,
       const folly::dynamic &args) const;
 
-  void setNativeProps_DEPRECATED(const std::shared_ptr<const ShadowNode> &shadowNode, RawProps rawProps) const;
+  ShadowTree::CommitStatus setNativeProps_DEPRECATED(
+      const std::shared_ptr<const ShadowNode> &shadowNode,
+      RawProps rawProps) const;
 
   /*
    * `setNativeProps` called from JS. With `enableSetNativePropsBatching` and
    * bridgeless, the calls made in a task are committed together, in a
-   * microtask.
+   * microtask. Otherwise the call commits at once and refreshes the revision
+   * that JS reads, as `completeSurface` does.
    */
   void setNativeProps_DEPRECATED(
       jsi::Runtime &runtime,
@@ -271,6 +274,21 @@ class UIManager final : public ShadowTreeDelegate {
   std::shared_ptr<const ShadowNode> getShadowNodeInSubtree(
       const ShadowNode &shadowNode,
       const std::shared_ptr<const ShadowNode> &ancestorShadowNode) const;
+
+  /*
+   * As `findNodeAtPoint` and `getRelativeLayoutMetrics`, but looking the nodes
+   * up in `rootShadowNode` instead of the surface's current revision.
+   */
+  std::shared_ptr<const ShadowNode> findNodeAtPointInRevision(
+      const RootShadowNode::Shared &rootShadowNode,
+      const ShadowNode &shadowNode,
+      Point point) const;
+
+  LayoutMetrics getRelativeLayoutMetricsInRevision(
+      const RootShadowNode::Shared &rootShadowNode,
+      const ShadowNode &shadowNode,
+      const ShadowNode *ancestorShadowNode,
+      LayoutableShadowNode::LayoutInspectingPolicy policy) const;
 
   SharedComponentDescriptorRegistry componentDescriptorRegistry_;
   UIManagerDelegate *delegate_{};
