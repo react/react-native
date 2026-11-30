@@ -387,7 +387,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
   override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
     val character = KeyValue.typedCharacter(event)
-    if (onKeyPress && !event.isSystem) {
+    val isModifierKey = KeyValue.isModifierKey(keyCode)
+    if (onKeyPress && !event.isSystem && !isModifierKey) {
       eventDispatcher?.dispatchEvent(
           ReactTextInputKeyPressEvent(
               UIManagerHelper.getSurfaceId(this),
@@ -398,8 +399,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       )
     }
     val handled = super.onKeyDown(keyCode, event)
-    isDeadKeyPending =
-        KeyValue.isDeadKey(character) || (isDeadKeyPending && KeyEvent.isModifierKey(keyCode))
+    isDeadKeyPending = KeyValue.isDeadKey(character) || (isDeadKeyPending && isModifierKey)
     return handled
   }
 

@@ -189,20 +189,33 @@ class ReactEditTextKeyPressTest {
     pressHardwareKey(KeyEvent.KEYCODE_DPAD_LEFT)
     pressHardwareKey(KeyEvent.KEYCODE_MOVE_HOME)
     pressHardwareKey(KeyEvent.KEYCODE_F1)
-    pressHardwareKey(KeyEvent.KEYCODE_SHIFT_LEFT)
     pressHardwareKey(KeyEvent.KEYCODE_BUTTON_A)
 
-    assertThat(keys())
-        .containsExactly("a", "7", " ", "ArrowLeft", "Home", "F1", "Shift", "Unidentified")
+    assertThat(keys()).containsExactly("a", "7", " ", "ArrowLeft", "Home", "F1", "Unidentified")
   }
 
   @Test
   fun hardwareKeyIsReportedWithTheModifiersHeldWithIt() {
-    pressHardwareKey(KeyEvent.KEYCODE_A, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
-    pressHardwareKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+    pressHardwareKey(KeyEvent.KEYCODE_SHIFT_LEFT, SHIFT_HELD)
+    pressHardwareKey(KeyEvent.KEYCODE_A, SHIFT_HELD)
+    pressHardwareKey(KeyEvent.KEYCODE_CTRL_LEFT, CTRL_HELD)
+    pressHardwareKey(KeyEvent.KEYCODE_Z, CTRL_HELD)
 
     assertThat(keyPresses.map { it.key to it.heldModifiers })
         .containsExactly("A" to setOf("shiftKey"), "z" to setOf("ctrlKey"))
+  }
+
+  @Test
+  fun modifierKeysPressedAloneAreNotReported() {
+    MODIFIER_KEY_CODES.forEach { pressHardwareKey(it) }
+    sendFromInputMethod(
+        openInputConnection(),
+        KeyEvent.KEYCODE_CTRL_LEFT,
+        KeyEvent.FLAG_FROM_SYSTEM,
+    )
+    deliverPendingInput()
+
+    assertThat(keyPresses).isEmpty()
   }
 
   @Test
@@ -342,5 +355,24 @@ class ReactEditTextKeyPressTest {
     val MODIFIER_FIELDS = listOf("altKey", "ctrlKey", "metaKey", "shiftKey")
     const val SOFT_KEYBOARD_FLAGS = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
     const val ALT_HELD = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+    const val CTRL_HELD = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+    const val SHIFT_HELD = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+    val MODIFIER_KEY_CODES =
+        listOf(
+            KeyEvent.KEYCODE_SHIFT_LEFT,
+            KeyEvent.KEYCODE_SHIFT_RIGHT,
+            KeyEvent.KEYCODE_CTRL_LEFT,
+            KeyEvent.KEYCODE_CTRL_RIGHT,
+            KeyEvent.KEYCODE_ALT_LEFT,
+            KeyEvent.KEYCODE_ALT_RIGHT,
+            KeyEvent.KEYCODE_META_LEFT,
+            KeyEvent.KEYCODE_META_RIGHT,
+            KeyEvent.KEYCODE_FUNCTION,
+            KeyEvent.KEYCODE_SYM,
+            KeyEvent.KEYCODE_NUM,
+            KeyEvent.KEYCODE_CAPS_LOCK,
+            KeyEvent.KEYCODE_NUM_LOCK,
+            KeyEvent.KEYCODE_SCROLL_LOCK,
+        )
   }
 }

@@ -43,11 +43,22 @@ internal object KeyValue {
 
   fun isDeadKey(character: Int): Boolean = (character and KeyCharacterMap.COMBINING_ACCENT) != 0
 
+  fun isModifierKey(keyCode: Int): Boolean =
+      AndroidKeyEvent.isModifierKey(keyCode) || keyCode in LOCK_KEYS
+
   private const val SHORTCUT_MODIFIERS: Int =
       AndroidKeyEvent.META_CTRL_MASK or AndroidKeyEvent.META_META_MASK
   private const val ALT_MODIFIERS: Int = AndroidKeyEvent.META_ALT_MASK
   private const val DEAD: String = "Dead"
   private const val UNIDENTIFIED: String = "Unidentified"
+
+  // UI Events lists lock keys as modifiers: https://www.w3.org/TR/uievents-key/#keys-modifier
+  private val LOCK_KEYS: Set<Int> =
+      setOf(
+          AndroidKeyEvent.KEYCODE_CAPS_LOCK,
+          AndroidKeyEvent.KEYCODE_NUM_LOCK,
+          AndroidKeyEvent.KEYCODE_SCROLL_LOCK,
+      )
 
   private val NAMED_KEYS: Map<Int, String> by
       lazy(LazyThreadSafetyMode.PUBLICATION) {
