@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f554917abaabaee7207008b386675084>>
+ * @generated SignedSource<<706f9fc024ada3573c31cb7f790b4da2>>
  */
 
 /**
@@ -132,6 +132,10 @@ bool ReactNativeFeatureFlags::enableFabricCommitBranchingMergeOnMainThread() {
 
 bool ReactNativeFeatureFlags::enableFabricLogs() {
   return getAccessor().enableFabricLogs();
+}
+
+bool ReactNativeFeatureFlags::enableFixForAccessibilityEventRace() {
+  return getAccessor().enableFixForAccessibilityEventRace();
 }
 
 bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {

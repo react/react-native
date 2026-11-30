@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c71d0dde992f9a79791e388f19ec4372>>
+ * @generated SignedSource<<a737565bda41c06fbf61e76851b0c0b1>>
  * @flow strict
  * @noformat
  */
@@ -75,6 +75,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
   enableFabricLogs: Getter<boolean>,
+  enableFixForAccessibilityEventRace: Getter<boolean>,
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
@@ -330,6 +331,10 @@ export const enableFabricCommitBranchingMergeOnMainThread: Getter<boolean> = cre
  * This feature flag enables logs for Fabric.
  */
 export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableFabricLogs', false);
+/**
+ * Queues accessibility events with the mounts in the "update the rendering" step, as view commands are, so that an event follows the views that earlier commits in the task create.
+ */
+export const enableFixForAccessibilityEventRace: Getter<boolean> = createNativeFlagGetter('enableFixForAccessibilityEventRace', false);
 /**
  * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
  */

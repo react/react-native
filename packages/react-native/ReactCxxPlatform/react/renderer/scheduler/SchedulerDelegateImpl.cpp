@@ -63,7 +63,9 @@ void SchedulerDelegateImpl::schedulerDidSetIsJSResponder(
 
 void SchedulerDelegateImpl::schedulerDidSendAccessibilityEvent(
     const ShadowView& shadowView,
-    const std::string& eventType) {}
+    const std::string& eventType) {
+  mountingManager_->sendAccessibilityEvent(shadowView, eventType);
+}
 
 void SchedulerDelegateImpl::schedulerShouldSynchronouslyUpdateViewOnUIThread(
     Tag tag,

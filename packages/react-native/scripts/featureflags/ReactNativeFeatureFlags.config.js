@@ -341,6 +341,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFixForAccessibilityEventRace: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-30',
+        description:
+          'Queues accessibility events with the mounts in the "update the rendering" step, as view commands are, so that an event follows the views that earlier commits in the task create.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexboxAutoMinSizeInStrictMode: {
       defaultValue: false,
       metadata: {

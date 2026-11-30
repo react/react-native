@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3e4e3d655b8863b7df73c65f1aae402f>>
+ * @generated SignedSource<<6b95dc387fdf3c5c2a3cc265174c3748>>
  */
 
 /**
@@ -134,6 +134,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableFabricLogs() override {
+    return false;
+  }
+
+  bool enableFixForAccessibilityEventRace() override {
     return false;
   }
 

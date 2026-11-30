@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b4459131381cc8a7667b3f4a9ada9136>>
+ * @generated SignedSource<<25e581e632b08353b34fbfe2b788739f>>
  */
 
 /**
@@ -76,6 +76,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableFabricCommitBranchingMergeOnMainThread(): Boolean
 
   @DoNotStrip public fun enableFabricLogs(): Boolean
+
+  @DoNotStrip public fun enableFixForAccessibilityEventRace(): Boolean
 
   @DoNotStrip public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean
 

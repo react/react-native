@@ -58,6 +58,19 @@ void TesterMountingManager::dispatchCommand(
   }
 }
 
+void TesterMountingManager::sendAccessibilityEvent(
+    const ShadowView& shadowView,
+    const std::string& eventType) {
+  if (viewTrees_.find(shadowView.surfaceId) != viewTrees_.end()) {
+    viewTrees_[shadowView.surfaceId].sendAccessibilityEvent(
+        shadowView, eventType);
+  } else {
+    LOG(ERROR)
+        << "sendAccessibilityEvent called for a surface that is not running, surfaceId = "
+        << shadowView.surfaceId;
+  }
+}
+
 void TesterMountingManager::synchronouslyUpdateViewOnUIThread(
     Tag reactTag,
     const folly::dynamic& changedProps) {
