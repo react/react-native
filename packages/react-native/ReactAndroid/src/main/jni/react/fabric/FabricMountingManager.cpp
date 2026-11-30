@@ -6,10 +6,13 @@
  */
 
 #include "FabricMountingManager.h"
+#include <folly/ScopeGuard.h>
 #include <react/renderer/core/BinaryPropsDebug.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/AnimationFrame.h>
+#endif
 
 #include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
-#include <react/renderer/animationbackend/AnimationMutation.h>
 #include <react/renderer/animationbackend/BinaryAnimatedProps.h>
 #include "AnimatedPropBufferEncoder.h"
 #include "EventEmitterWrapper.h"
@@ -1700,33 +1703,6 @@ void FabricMountingManager::synchronouslyUpdateAnimatedProps(
       javaUIManager_, ints.get(), doubles.get(), rawProps.get());
 }
 
-void FabricMountingManager::synchronouslyUpdateAnimatedRecords(
-    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
-  TraceSection s(
-      "FabricMountingManager::synchronouslyUpdateAnimatedRecords",
-      "viewCount",
-      records.size());
-  std::vector<int32_t> buffer;
-  for (const auto& [tag, mutation] : records) {
-    const auto& values = mutation.records;
-    auto start = buffer.size();
-    buffer.insert(buffer.end(), {tag, 0});
-    for (size_t i = 0; i < values.size();) {
-      auto end = i + binaryTokenSize(values.data(), i);
-      if (isJavaAnimatedProp(values[i] >> 8)) {
-        buffer.insert(buffer.end(), values.begin() + i, values.begin() + end);
-      }
-      i = end;
-    }
-    auto size = buffer.size() - start - 2;
-    if (size == 0)
-      buffer.resize(start);
-    else
-      buffer[start + 1] = static_cast<int32_t>(size);
-  }
-  synchronouslyUpdateViewBinaryBatch(buffer, {});
-}
-
 void FabricMountingManager::synchronouslyUpdateViewBinaryBatch(
     const std::vector<int32_t>& records,
     std::vector<folly::dynamic> fallback) {
@@ -1745,6 +1721,94 @@ void FabricMountingManager::synchronouslyUpdateViewBinaryBatch(
               "synchronouslyUpdateViewBinaryBatch");
   update(javaUIManager_, ints.get(), rawProps.get());
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+void FabricMountingManager::releaseAnimatedRecords() {
+  std::lock_guard lock(animatedRecordsMutex_);
+  if (!animatedRecordsInUse_) {
+    std::vector<int32_t>().swap(animatedRecordsBuffer_);
+    animatedRecordsArray_.reset();
+    emptyAnimatedRawProps_.reset();
+  }
+}
+
+void FabricMountingManager::synchronouslyUpdateAnimatedRecords(
+    const AnimationFrame& frame) {
+  std::unique_lock lock(animatedRecordsMutex_);
+  if (frame.empty())
+    return;
+  auto nested = std::exchange(animatedRecordsInUse_, true);
+  auto restore = folly::makeGuard([&] {
+    if (!lock.owns_lock())
+      lock.lock();
+    if (!nested)
+      animatedRecordsInUse_ = false;
+  });
+  std::vector<int32_t> nestedBuffer;
+  auto& buffer = nested ? nestedBuffer : animatedRecordsBuffer_;
+  buffer.clear();
+  for (const auto& slot : frame.records.slots) {
+    auto records = frame.records.records(slot);
+    auto start = buffer.size();
+    buffer.insert(buffer.end(), {slot.tag, 0});
+    for (size_t i = 0; i < records.size();) {
+      auto end = i + binaryTokenSize(records.data(), i);
+      if (isJavaAnimatedProp(records[i] >> 8))
+        buffer.insert(buffer.end(), records.begin() + i, records.begin() + end);
+      i = end;
+    }
+    if (buffer.size() == start + 2)
+      buffer.resize(start);
+    else
+      buffer[start + 1] = static_cast<int32_t>(buffer.size() - start - 2);
+  }
+  std::vector<folly::dynamic> fallback;
+  for (const auto& [tag, mutation] : frame.cold) {
+    if (mutation.props.rawProps || !mutation.props.props.empty()) {
+      buffer.insert(buffer.end(), {tag, -1});
+      fallback.push_back(animationbackend::packAnimatedProps(mutation.props));
+    }
+  }
+  if (buffer.capacity() > buffer.size() * 2)
+    std::vector<int32_t>(buffer).swap(buffer);
+  if (buffer.empty()) {
+    if (!nested) {
+      animatedRecordsArray_.reset();
+      emptyAnimatedRawProps_.reset();
+    }
+    return;
+  }
+  jni::global_ref<jni::JArrayInt> ints;
+  if (nested)
+    ints = jni::make_global(jni::JArrayInt::newArray(buffer.size()));
+  else
+    ints = animatedRecordsArray_;
+  if (!ints || ints->size() < buffer.size() || ints->size() > buffer.size() * 2)
+    ints = jni::make_global(jni::JArrayInt::newArray(buffer.size()));
+  if (!nested) {
+    animatedRecordsArray_ = ints;
+  }
+  ints->setRegion(0, static_cast<jsize>(buffer.size()), buffer.data());
+  if (!emptyAnimatedRawProps_)
+    emptyAnimatedRawProps_ =
+        jni::make_global(jni::JArrayClass<jobject>::newArray(0));
+  static auto update =
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<void(jintArray, jint, jni::jtypeArray<jobject>)>(
+              "synchronouslyUpdateViewBinaryBatch");
+  jni::local_ref<jni::JArrayClass<jobject>> rawProps;
+  if (fallback.empty())
+    rawProps = jni::make_local(emptyAnimatedRawProps_);
+  else
+    rawProps = jni::JArrayClass<jobject>::newArray(fallback.size());
+  for (size_t i = 0; i < fallback.size(); ++i)
+    rawProps->setElement(
+        i, ReadableNativeMap::newObjectCxxArgs(std::move(fallback[i])).get());
+  auto size = static_cast<jint>(buffer.size());
+  lock.unlock();
+  update(javaUIManager_, ints.get(), size, rawProps.get());
+}
+#endif
 
 void FabricMountingManager::captureViewSnapshot(Tag tag, SurfaceId surfaceId) {
   static auto captureViewSnapshotJNI =

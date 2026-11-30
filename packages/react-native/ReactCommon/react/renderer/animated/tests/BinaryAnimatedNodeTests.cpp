@@ -9,6 +9,7 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animated/nodes/PropsAnimatedNode.h>
+#include <react/renderer/animationbackend/AnimationFrame.h>
 #include <react/renderer/animationbackend/BinaryAnimatedProps.h>
 #include <react/renderer/components/view/BinaryPropIds.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
@@ -48,7 +49,8 @@ class FakeAnimationBackend : public UIManagerAnimationBackend {
 };
 } // namespace
 
-class BinaryAnimatedNodeTests : public AnimationTestsBase {
+class BinaryAnimatedNodeTests : public AnimationTestsBase,
+                                public testing::WithParamInterface<bool> {
  protected:
   void SetUp() override {
     ReactNativeFeatureFlags::dangerouslyReset();
@@ -99,11 +101,16 @@ class BinaryAnimatedNodeTests : public AnimationTestsBase {
         4, view_->getFamilyShared());
   }
   AnimationMutations frame() {
+    if (GetParam() && ReactNativeFeatureFlags::enableBinaryPropsAndroid()) {
+      AnimationFrame frame;
+      nodesManager_->pullAnimationFrame(AnimationTimestamp{1000}, frame);
+      return frame.takeMutations();
+    }
     return nodesManager_->pullAnimationMutations(AnimationTimestamp{1000});
   }
 };
 
-TEST_F(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
+TEST_P(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
   graph();
   EXPECT_DOUBLE_EQ(
       nodesManager_->getManagedProps(42)["opacity"].asDouble(), 0.123456789);
@@ -127,7 +134,7 @@ TEST_F(BinaryAnimatedNodeTests, SupportedGraphEmitsRecordsAndLiveManagedProps) {
   }
 }
 
-TEST_F(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
+TEST_P(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
   graph("width");
   auto mutations = frame();
   ASSERT_EQ(mutations.batch.size(), 1);
@@ -138,7 +145,7 @@ TEST_F(BinaryAnimatedNodeTests, UnsupportedPropFallsBackForTheWholeView) {
   EXPECT_TRUE(mutations.batch[0].hasLayoutUpdates);
 }
 
-TEST_F(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
+TEST_P(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
   ReactNativeFeatureFlags::dangerouslyReset();
   graph();
   auto mutations = frame();
@@ -150,7 +157,7 @@ TEST_F(BinaryAnimatedNodeTests, GateOffKeepsDynamicProps) {
       nodesManager_->getManagedProps(42));
 }
 
-TEST_F(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
+TEST_P(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
   graph();
   frame();
   std::vector<int32_t> records;
@@ -178,7 +185,7 @@ TEST_F(BinaryAnimatedNodeTests, BinaryStagingMergesRepeatedPropsAndRawUpdates) {
     EXPECT_EQ(merged["unknown"], 7);
   }
 }
-TEST_F(
+TEST_P(
     BinaryAnimatedNodeTests,
     BinaryStagingMergesRecordsAndClearsBetweenFrames) {
   graph();
@@ -205,11 +212,13 @@ TEST_F(
   EXPECT_TRUE(second.records.empty());
 }
 
-TEST_F(
+TEST_P(
     BinaryAnimatedNodeTests,
     StagingRetainsCompactValuesAcrossRecordsAndRawFallback) {
   auto backend = std::make_shared<NativeAnimatedNodesManager>(
       std::make_shared<FakeAnimationBackend>());
+  backend->createAnimatedNode(
+      1, folly::dynamic::object("type", "value")("value", 0)("offset", 0));
   AnimatedPropsBuilder source;
   source.setShadowOffset(Size{3.5f, 4.25f});
   source.setBoxShadow(std::vector<BoxShadow>{{.offsetX = 2, .offsetY = 3}});
@@ -225,8 +234,16 @@ TEST_F(
       42, records, false, view_->getFamilyShared());
   records.assign(records.size(), 0);
   AnimatedPropsBuilder builder;
-  auto frame =
-      backend->onAnimationFrameForBackend(builder, AnimationTimestamp{1000});
+  auto collect = [&](AnimationTimestamp timestamp) {
+    if (GetParam()) {
+      backend->setAnimatedNodeValue(1, timestamp.count());
+      AnimationFrame frame;
+      backend->pullAnimationFrame(timestamp, frame);
+      return frame.takeMutations();
+    }
+    return backend->onAnimationFrameForBackend(builder, timestamp);
+  };
+  auto frame = collect(AnimationTimestamp{1000});
   ASSERT_EQ(frame.records.size(), 1);
   EXPECT_EQ(decodeBinaryAnimatedProps(frame.records.front().records), expected);
   BaseViewProps props;
@@ -238,13 +255,17 @@ TEST_F(
       42, frame.records.front().records, false, view_->getFamilyShared());
   folly::dynamic raw = folly::dynamic::object("unknown", 7);
   backend->schedulePropsCommit(42, raw, false, false, view_->getFamilyShared());
-  auto fallback =
-      backend->onAnimationFrameForBackend(builder, AnimationTimestamp{2000});
+  auto fallback = collect(AnimationTimestamp{2000});
   ASSERT_EQ(fallback.batch.size(), 1);
   ASSERT_NE(fallback.batch.front().props.rawProps, nullptr);
   expected["unknown"] = 7;
   EXPECT_EQ(fallback.batch.front().props.rawProps->toDynamic(), expected);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    FrameAndMutationPaths,
+    BinaryAnimatedNodeTests,
+    testing::Bool());
 
 } // namespace facebook::react
 #endif

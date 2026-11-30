@@ -28,6 +28,13 @@ class AnimationChoreographer {
   {
     return HighResTimeStamp::now().toChronoSteadyClockTimePoint().time_since_epoch();
   }
+#ifdef RN_SERIALIZABLE_STATE
+  void onAnimationPause() const
+  {
+    if (auto backend = animationBackend_.lock())
+      backend->onAnimationPause();
+  }
+#endif
   void setAnimationBackend(std::weak_ptr<UIManagerAnimationBackend> animationBackend)
   {
     animationBackend_ = animationBackend;

@@ -19,9 +19,11 @@
 #include <react/renderer/mounting/ShadowView.h>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
 
 struct AnimatedProps;
-struct AnimationRecordMutation;
 
 class MountingTransaction;
 
@@ -97,8 +99,10 @@ class FabricMountingManager final {
   void synchronouslyUpdateViewOnUIThread(Tag viewTag, const folly::dynamic &props);
 
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
-
-  void synchronouslyUpdateAnimatedRecords(const std::unordered_map<Tag, AnimationRecordMutation> &records);
+#ifdef RN_SERIALIZABLE_STATE
+  void synchronouslyUpdateAnimatedRecords(const AnimationFrame &frame);
+  void releaseAnimatedRecords();
+#endif
 
   void captureViewSnapshot(Tag tag, SurfaceId surfaceId);
 
@@ -109,6 +113,13 @@ class FabricMountingManager final {
   void scheduleReactRevisionMerge(SurfaceId surfaceId);
 
  private:
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<int32_t> animatedRecordsBuffer_;
+  jni::global_ref<jni::JArrayInt> animatedRecordsArray_;
+  jni::global_ref<jni::JArrayClass<jobject>> emptyAnimatedRawProps_;
+  std::mutex animatedRecordsMutex_;
+  bool animatedRecordsInUse_{false};
+#endif
   bool isOnMainThread();
 
   void synchronouslyUpdateViewBinaryBatch(const std::vector<int32_t> &records, std::vector<folly::dynamic> fallback);

@@ -21,6 +21,7 @@ import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.fabric.mounting.mountitems.BinaryAnimatedPropsMountItem
 import com.facebook.react.fabric.mounting.mountitems.IntBufferBatchMountItem
 import com.facebook.react.fabric.mounting.mountitems.PreAllocateViewsFromBinaryMountItem
@@ -47,6 +48,7 @@ import com.facebook.testutils.shadows.ShadowSoLoader
 import com.facebook.testutils.shadows.ShadowWritableNativeArray
 import com.facebook.testutils.shadows.ShadowWritableNativeMap
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.json.JSONObject
 import org.junit.Before
 import org.junit.Test
@@ -106,6 +108,54 @@ class BinaryPropsMountingTest {
     val records = intArrayOf(512 shl 8 or BinaryProps.INT, 1)
     surface.updatePropsFromBinary(42, records, 0, records.size)
     assertThat(surface.getViewExists(42)).isFalse()
+  }
+
+  @Test
+  fun reusedAnimatedBatchIgnoresTheUnusedArrayTail() {
+    val mountingManager = startSurface(ReactViewManager())
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 0, 42, 1, 2) + opacity(0.4f)
+    val insert = intArrayOf(IntBufferBatchMountItem.INSTRUCTION_INSERT, 42, surfaceId, 0)
+    IntBufferBatchMountItem(surfaceId, create + insert, arrayOf(null, null), arrayOf("RCTView"), 1)
+        .execute(mountingManager)
+    val pendingProps = PendingSynchronousProps(mock())
+    val records = intArrayOf(42, 2) + opacity(0.5f) + intArrayOf(42, 2) + opacity(0.9f)
+    BinaryAnimatedPropsMountItem(records, arrayOf(), pendingProps, 4).execute(mountingManager)
+    val view = mountingManager.getSurfaceManagerEnforced(surfaceId, "test").getView(42)
+    assertThat(view.alpha).isEqualTo(0.5f)
+    records[3] = 0.75f.toRawBits()
+    BinaryAnimatedPropsMountItem(records, arrayOf(), pendingProps, 4).execute(mountingManager)
+    assertThat(view.alpha).isEqualTo(0.75f)
+  }
+
+  @Test
+  fun reusedAnimatedBatchRetainsCompactValuesAndChecksItsUsedLength() {
+    val mountingManager = startSurface(ReactViewManager())
+    val surface = mountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+    surface.createView("RCTView", 42, JavaOnlyMap(), null, null, true)
+    val pending = PendingSynchronousProps(mock())
+    val state = intArrayOf(BinaryPropIds.View.ACCESSIBILITY_STATE shl 8 or 11, 2, 2, 1)
+    val actions = intArrayOf(BinaryPropIds.View.ACCESSIBILITY_ACTIONS shl 8 or 12, 0, 0)
+    val payload = state + actions + opacity(0.5f)
+    val used = 2 + payload.size
+    val records = intArrayOf(42, payload.size) + payload + intArrayOf(42, Int.MAX_VALUE)
+    BinaryAnimatedPropsMountItem(records, arrayOf(), pending, used).execute(mountingManager)
+    val retained = surface.getView(42).getTag(R.id.accessibility_state) as ReadableMap
+    records.fill(0)
+    assertThat(retained.getBoolean("selected")).isTrue()
+    assertThat(surface.getView(42).alpha).isEqualTo(0.5f)
+    assertThatThrownBy {
+          BinaryAnimatedPropsMountItem(records, arrayOf(), pending, records.size + 1)
+        }
+        .isInstanceOf(IllegalArgumentException::class.java)
+    for (malformed in
+        listOf(intArrayOf(42), intArrayOf(42, -2), intArrayOf(42, 4, 0), intArrayOf(42, -1))) {
+      assertThatThrownBy {
+            BinaryAnimatedPropsMountItem(malformed, arrayOf(), pending).execute(mountingManager)
+          }
+          .isInstanceOf(IllegalArgumentException::class.java)
+    }
+    assertThat(surface.getView(42).alpha).isEqualTo(0.5f)
   }
 
   /** The records follow their instruction in the batch's int buffer, after their number of ints. */

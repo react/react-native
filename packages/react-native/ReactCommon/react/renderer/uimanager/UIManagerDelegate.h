@@ -21,7 +21,7 @@
 
 namespace facebook::react {
 #ifdef RN_SERIALIZABLE_STATE
-struct AnimationRecordMutation;
+struct AnimationFrame;
 #endif
 
 struct AnimatedProps;
@@ -82,12 +82,8 @@ class UIManagerDelegate {
   virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(
       const std::unordered_map<Tag, AnimatedProps> &updates) = 0;
 #ifdef RN_SERIALIZABLE_STATE
-  /*
-   * Synchronous update of binary props records. By default, decodes them and
-   * forwards them to `uiManagerShouldSynchronouslyUpdateAnimatedProps`.
-   */
-  virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
-      const std::unordered_map<Tag, AnimationRecordMutation> &records);
+  virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(const AnimationFrame &frame);
+  virtual void uiManagerShouldReleaseAnimatedRecords() {}
 #endif
 
   /*

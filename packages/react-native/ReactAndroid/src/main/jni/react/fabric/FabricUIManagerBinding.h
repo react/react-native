@@ -26,8 +26,10 @@
 #include "SurfaceHandlerBinding.h"
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
 
-struct AnimationRecordMutation;
 class ComponentFactory;
 class EventBeatManager;
 class FabricMountingManager;
@@ -120,8 +122,8 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
 
   void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates) override;
 #ifdef RN_SERIALIZABLE_STATE
-  void schedulerShouldSynchronouslyUpdateAnimatedRecords(
-      const std::unordered_map<Tag, AnimationRecordMutation> &records) override;
+  void schedulerShouldSynchronouslyUpdateAnimatedRecords(const AnimationFrame &frame) override;
+  void schedulerShouldReleaseAnimatedRecords() override;
 #endif
 
   void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) override;
@@ -137,6 +139,8 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
   void driveCxxAnimations();
 
   void driveAnimationBackend(jlong frameTimeNanos);
+
+  void pauseAnimationBackend();
 
   void drainPreallocateViewsQueue();
 

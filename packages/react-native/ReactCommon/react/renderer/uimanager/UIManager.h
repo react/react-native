@@ -35,7 +35,7 @@
 
 namespace facebook::react {
 #ifdef RN_SERIALIZABLE_STATE
-struct AnimationRecordMutation;
+struct AnimationFrame;
 #endif
 
 class LazyShadowTreeRevisionConsistencyManager;
@@ -98,7 +98,8 @@ class UIManager final : public ShadowTreeDelegate {
 
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 #ifdef RN_SERIALIZABLE_STATE
-  void synchronouslyUpdateAnimatedRecords(const std::unordered_map<Tag, AnimationRecordMutation> &records);
+  void synchronouslyUpdateAnimatedRecords(const AnimationFrame &frame);
+  void releaseAnimatedRecords();
 #endif
 
   /*

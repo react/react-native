@@ -12,20 +12,36 @@ import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.uimanager.BinaryProps
 
-internal class BinaryAnimatedPropsMountItem(
+internal class BinaryAnimatedPropsMountItem
+@JvmOverloads
+constructor(
     private val records: IntArray,
     private val rawProps: Array<Any?>,
     private val pendingProps: PendingSynchronousProps,
+    private val size: Int = records.size,
 ) : MountItem {
+  init {
+    require(size in 0..records.size) { "Invalid binary animation used length" }
+  }
+
   override fun execute(mountingManager: MountingManager) {
     var i = 0
     var rawIndex = 0
-    while (i < records.size) {
+    while (i < size) {
+      require(size - i >= 2) { "Truncated binary animation view header" }
       val tag = records[i++]
-      val size = records[i++]
+      val length = records[i++]
+      require(length >= -1 && (length < 0 || length <= size - i)) {
+        "Invalid binary animation view length"
+      }
       val start = i
-      val props = if (size < 0) rawProps[rawIndex++] as ReadableMap else null
-      if (size >= 0) i += size
+      val props =
+          if (length < 0)
+              requireNotNull(rawProps.getOrNull(rawIndex++) as? ReadableMap) {
+                "Missing binary animation map"
+              }
+          else null
+      if (length >= 0) i += length
       try {
         val pending = pendingProps.hasPending(tag)
         if (props != null || pending) {

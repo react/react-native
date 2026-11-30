@@ -8,17 +8,27 @@
 #include "UIManagerDelegate.h"
 
 #ifdef RN_SERIALIZABLE_STATE
-#include <react/renderer/animationbackend/AnimationMutation.h>
+#include <react/renderer/animationbackend/AnimatedProps.h>
+#include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
+#include <react/renderer/animationbackend/AnimationFrame.h>
 #include <react/renderer/animationbackend/BinaryAnimatedProps.h>
 namespace facebook::react {
 void UIManagerDelegate::uiManagerShouldSynchronouslyUpdateAnimatedRecords(
-    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
+    const AnimationFrame& frame) {
   std::unordered_map<Tag, AnimatedProps> updates;
-  for (const auto& [tag, mutation] : records) {
-    updates[tag].rawProps =
-        std::make_unique<RawProps>(decodeBinaryAnimatedProps(mutation.records));
+  for (const auto& slot : frame.records.slots) {
+    if (!slot.size)
+      continue;
+    updates[slot.tag].rawProps = std::make_unique<RawProps>(
+        decodeBinaryAnimatedProps(frame.records.records(slot)));
   }
-  uiManagerShouldSynchronouslyUpdateAnimatedProps(updates);
+  for (const auto& [tag, mutation] : frame.cold) {
+    if (mutation.props.rawProps || !mutation.props.props.empty())
+      updates[tag].rawProps = std::make_unique<RawProps>(
+          animationbackend::packAnimatedProps(mutation.props));
+  }
+  if (!updates.empty())
+    uiManagerShouldSynchronouslyUpdateAnimatedProps(updates);
 }
 } // namespace facebook::react
 #endif

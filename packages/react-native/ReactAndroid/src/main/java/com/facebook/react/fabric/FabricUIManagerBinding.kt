@@ -83,6 +83,8 @@ internal class FabricUIManagerBinding : HybridClassBase() {
 
   external fun driveAnimationBackend(frameTimeNanos: Long)
 
+  external fun pauseAnimationBackend()
+
   external fun drainPreallocateViewsQueue()
 
   external fun reportMount(surfaceId: Int)
