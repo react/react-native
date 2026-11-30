@@ -251,7 +251,9 @@ void ResizeObserverManager::shadowTreeDidCommit(
 
 #pragma mark - RuntimeSchedulerResizeObserverDelegate
 
-void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
+void ResizeObserverManager::runResizeObservations(
+    jsi::Runtime& runtime,
+    const std::function<void()>& cleanUpAfterRunningScript) {
   TraceSection s{"ResizeObserverManager::runResizeObservations"};
 
   // The broadcast below runs JS, which may commit synchronously and re-enter
@@ -288,8 +290,8 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
       break;
     }
 
-    auto shallowest =
-        broadcastActiveResizeObservations(runtime, gathered.activeObservations);
+    auto shallowest = broadcastActiveResizeObservations(
+        runtime, gathered.activeObservations, cleanUpAfterRunningScript);
     if (!shallowest.has_value()) {
       break;
     }
@@ -299,7 +301,7 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
 
   // https://w3c.github.io/csswg-drafts/resize-observer/#deliver-resize-loop-error
   if (hasSkippedObservations) {
-    notifyResizeObservers(runtime, true);
+    notifyResizeObservers(runtime, true, cleanUpAfterRunningScript);
   }
 }
 
@@ -425,7 +427,8 @@ ResizeObserverManager::gatherActiveResizeObservations(size_t depth) {
 
 std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
     jsi::Runtime& runtime,
-    std::vector<ActiveObservation>& active) {
+    std::vector<ActiveObservation>& active,
+    const std::function<void()>& cleanUpAfterRunningScript) {
   TraceSection s{"ResizeObserverManager::broadcastActiveResizeObservations"};
 
   if (active.empty() || notifyResizeObserversFunction_ == nullptr) {
@@ -457,7 +460,7 @@ std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
     }
   }
 
-  if (!notifyResizeObservers(runtime, false)) {
+  if (!notifyResizeObservers(runtime, false, cleanUpAfterRunningScript)) {
     return std::nullopt;
   }
 
@@ -466,7 +469,8 @@ std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
 
 bool ResizeObserverManager::notifyResizeObservers(
     jsi::Runtime& runtime,
-    bool hasResizeLoopError) {
+    bool hasResizeLoopError,
+    const std::function<void()>& cleanUpAfterRunningScript) {
   // Copy the callable: the notification runs JS, and a callback may
   // `disconnect()` the last observer, which clears the member while we are
   // still executing it.
@@ -479,6 +483,9 @@ bool ResizeObserverManager::notifyResizeObservers(
   // callbacks it then invokes can re-enter `observe`/`unobserve`/`disconnect`,
   // or commit synchronously (which re-enters the commit hook on this thread).
   notifyResizeObserversFunction(runtime, hasResizeLoopError);
+  // One call delivers the round to every observer, so this cleans up after the
+  // round, where the spec cleans up after each observer's callback.
+  cleanUpAfterRunningScript();
   return true;
 }
 

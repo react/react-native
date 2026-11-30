@@ -10,6 +10,7 @@
 #include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <jsi/jsi.h>
+#include <functional>
 
 namespace facebook::react {
 
@@ -17,7 +18,12 @@ class RuntimeSchedulerResizeObserverDelegate {
  public:
   virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 
-  virtual void runResizeObservations(jsi::Runtime &runtime) = 0;
+  /*
+   * Runs the resize observation steps of "update the rendering", calling
+   * `cleanUpAfterRunningScript` after each call into JS. The hook is only
+   * valid during this call.
+   */
+  virtual void runResizeObservations(jsi::Runtime &runtime, const std::function<void()> &cleanUpAfterRunningScript) = 0;
 };
 
 } // namespace facebook::react

@@ -946,6 +946,45 @@ TEST_P(RuntimeSchedulerTest, clearsQueuesOnError) {
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
 }
 
+TEST_P(RuntimeSchedulerTest, clearsQueuesOnErrorInMicrotask) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  bool didRunQueuedTask = false;
+  bool didRunRenderingUpdate = false;
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::ImmediatePriority, [&](jsi::Runtime& runtime) {
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { didRunRenderingUpdate = true; });
+        runtime.queueMicrotask(
+            jsi::Function::createFromHostFunction(
+                runtime,
+                jsi::PropNameID::forUtf8(runtime, "microtask"),
+                0,
+                [](jsi::Runtime& runtime,
+                   const jsi::Value& /*thisValue*/,
+                   const jsi::Value* /*arguments*/,
+                   size_t /*count*/) -> jsi::Value {
+                  throw jsi::JSError(runtime, "Test error");
+                }));
+      });
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::LowPriority,
+      [&](jsi::Runtime& /*runtime*/) { didRunQueuedTask = true; });
+
+  stubQueue_->tick();
+
+  // An error in a task's microtask clears the queues, as an error in the task
+  // itself does.
+  EXPECT_FALSE(didRunQueuedTask);
+  EXPECT_FALSE(didRunRenderingUpdate);
+  EXPECT_EQ(stubQueue_->size(), 0);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+}
+
 TEST_P(RuntimeSchedulerTest, clearQueuesAllowsTaskDestructorsToScheduleTasks) {
   // Only for event loop
   if (!GetParam()) {
@@ -1499,7 +1538,9 @@ TEST_P(RuntimeSchedulerTest, reportsLongTasksWithYielding) {
 class StubResizeObserverDelegate
     : public RuntimeSchedulerResizeObserverDelegate {
  public:
-  void runResizeObservations(jsi::Runtime& runtime) override {
+  void runResizeObservations(
+      jsi::Runtime& runtime,
+      const std::function<void()>& cleanUpAfterRunningScript) override {
     callCount++;
     lastRuntime = &runtime;
 
@@ -1511,7 +1552,7 @@ class StubResizeObserverDelegate
     OnScopeExit onExit([this]() { concurrentInvocationCount--; });
 
     if (onRunResizeObservations != nullptr) {
-      onRunResizeObservations(runtime);
+      onRunResizeObservations(runtime, cleanUpAfterRunningScript);
     }
   }
 
@@ -1519,7 +1560,8 @@ class StubResizeObserverDelegate
   jsi::Runtime* lastRuntime{nullptr};
   uint concurrentInvocationCount{0};
   uint maxConcurrentInvocationCount{0};
-  std::function<void(jsi::Runtime&)> onRunResizeObservations{nullptr};
+  std::function<void(jsi::Runtime&, const std::function<void()>&)>
+      onRunResizeObservations{nullptr};
 };
 
 class StubEventTimingDelegate : public RuntimeSchedulerEventTimingDelegate {
@@ -1634,7 +1676,8 @@ TEST_P(RuntimeSchedulerTest, updateRenderingStepRunsDelegatesInOrder) {
 
   StubResizeObserverDelegate resizeObserverDelegate;
   resizeObserverDelegate.onRunResizeObservations =
-      [&](jsi::Runtime& /*runtime*/) {
+      [&](jsi::Runtime& /*runtime*/,
+          const std::function<void()>& /*cleanUpAfterRunningScript*/) {
         resizeObservationsPosition = nextOperationPosition;
         nextOperationPosition++;
       };
@@ -1752,7 +1795,8 @@ TEST_P(RuntimeSchedulerTest, resizeObservationsCanUnsetTheDelegateFromWithin) {
   // A resize callback can disconnect the last observer, which clears the
   // delegate from inside the delivery itself.
   resizeObserverDelegate.onRunResizeObservations =
-      [&](jsi::Runtime& /*runtime*/) {
+      [&](jsi::Runtime& /*runtime*/,
+          const std::function<void()>& /*cleanUpAfterRunningScript*/) {
         runtimeScheduler_->setResizeObserverDelegate(nullptr);
       };
 
@@ -1802,7 +1846,8 @@ TEST_P(RuntimeSchedulerTest, resizeObservationsSchedulingWorkDoesNotReenter) {
 
   // Simulates a JS resize callback that commits and schedules more work.
   resizeObserverDelegate.onRunResizeObservations =
-      [&](jsi::Runtime& /*runtime*/) {
+      [&](jsi::Runtime& /*runtime*/,
+          const std::function<void()>& /*cleanUpAfterRunningScript*/) {
         EXPECT_EQ(resizeObserverDelegate.concurrentInvocationCount, 1);
 
         if (resizeObserverDelegate.callCount > 1) {
@@ -1856,9 +1901,11 @@ TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
   }
 
   StubResizeObserverDelegate resizeObserverDelegate;
-  resizeObserverDelegate.onRunResizeObservations = [](jsi::Runtime& runtime) {
-    throw jsi::JSError(runtime, "Test error");
-  };
+  resizeObserverDelegate.onRunResizeObservations =
+      [](jsi::Runtime& runtime,
+         const std::function<void()>& /*cleanUpAfterRunningScript*/) {
+        throw jsi::JSError(runtime, "Test error");
+      };
 
   StubIntersectionObserverDelegate intersectionObserverDelegate;
 
@@ -1883,6 +1930,120 @@ TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
   EXPECT_EQ(resizeObserverDelegate.callCount, 1);
   EXPECT_EQ(intersectionObserverDelegate.callCount, 1);
+  EXPECT_TRUE(didRunRenderingUpdate);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    resizeObservationsCleanUpRunsMicrotasksBeforeRenderingUpdates) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  uint nextOperationPosition = 1;
+  uint microtaskPosition = 0;
+  uint updateRenderingPosition = 0;
+
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations =
+      [&](jsi::Runtime& runtime,
+          const std::function<void()>& cleanUpAfterRunningScript) {
+        runtime.queueMicrotask(
+            jsi::Function::createFromHostFunction(
+                runtime,
+                jsi::PropNameID::forUtf8(runtime, "microtask"),
+                0,
+                [&](jsi::Runtime& /*runtime*/,
+                    const jsi::Value& /*thisValue*/,
+                    const jsi::Value* /*arguments*/,
+                    size_t /*count*/) -> jsi::Value {
+                  microtaskPosition = nextOperationPosition;
+                  nextOperationPosition++;
+                  return jsi::Value::undefined();
+                }));
+
+        cleanUpAfterRunningScript();
+
+        // The microtask a callback queues runs as part of the clean-up, not in
+        // a later task.
+        EXPECT_EQ(microtaskPosition, 1);
+      };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& /*runtime*/) {
+        runtimeScheduler_->scheduleRenderingUpdate(0, [&]() {
+          updateRenderingPosition = nextOperationPosition;
+          nextOperationPosition++;
+        });
+      });
+
+  stubQueue_->tick();
+
+  EXPECT_EQ(microtaskPosition, 1);
+  EXPECT_EQ(updateRenderingPosition, 2);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    errorInResizeObservationsCleanUpDoesNotStopUpdate) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  bool didRunLaterMicrotask = false;
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations =
+      [&](jsi::Runtime& runtime,
+          const std::function<void()>& cleanUpAfterRunningScript) {
+        runtime.queueMicrotask(
+            jsi::Function::createFromHostFunction(
+                runtime,
+                jsi::PropNameID::forUtf8(runtime, "throwingMicrotask"),
+                0,
+                [](jsi::Runtime& runtime,
+                   const jsi::Value& /*thisValue*/,
+                   const jsi::Value* /*arguments*/,
+                   size_t /*count*/) -> jsi::Value {
+                  throw jsi::JSError(runtime, "Test error");
+                }));
+        runtime.queueMicrotask(
+            jsi::Function::createFromHostFunction(
+                runtime,
+                jsi::PropNameID::forUtf8(runtime, "laterMicrotask"),
+                0,
+                [&](jsi::Runtime& /*runtime*/,
+                    const jsi::Value& /*thisValue*/,
+                    const jsi::Value* /*arguments*/,
+                    size_t /*count*/) -> jsi::Value {
+                  didRunLaterMicrotask = true;
+                  return jsi::Value::undefined();
+                }));
+
+        cleanUpAfterRunningScript();
+
+        // The error stays inside the clean-up, which goes on to run the other
+        // microtasks.
+        EXPECT_TRUE(didRunLaterMicrotask);
+      };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+
+  bool didRunRenderingUpdate = false;
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& /*runtime*/) {
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { didRunRenderingUpdate = true; });
+      });
+
+  stubQueue_->tick();
+
+  // As with an error in the observations themselves, the error is reported
+  // without clearing the rendering updates this step is about to drain.
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
   EXPECT_TRUE(didRunRenderingUpdate);
   EXPECT_EQ(stubQueue_->size(), 0);
 }

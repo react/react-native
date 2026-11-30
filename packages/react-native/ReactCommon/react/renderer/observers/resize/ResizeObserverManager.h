@@ -53,7 +53,7 @@ class ResizeObserverManager final : public UIManagerCommitHook, public RuntimeSc
 
 #pragma mark - RuntimeSchedulerResizeObserverDelegate
 
-  void runResizeObservations(jsi::Runtime &runtime) override;
+  void runResizeObservations(jsi::Runtime &runtime, const std::function<void()> &cleanUpAfterRunningScript) override;
 
 #pragma mark - UIManagerCommitHook
 
@@ -140,10 +140,15 @@ class ResizeObserverManager final : public UIManagerCommitHook, public RuntimeSc
   // was delivered.
   std::optional<size_t> broadcastActiveResizeObservations(
       jsi::Runtime &runtime,
-      std::vector<ActiveObservation> &active);
+      std::vector<ActiveObservation> &active,
+      const std::function<void()> &cleanUpAfterRunningScript);
 
-  // Calls into JS. Returns false if there is nothing connected to notify.
-  bool notifyResizeObservers(jsi::Runtime &runtime, bool hasResizeLoopError);
+  // Calls into JS, then `cleanUpAfterRunningScript`. Returns false if there is
+  // nothing connected to notify.
+  bool notifyResizeObservers(
+      jsi::Runtime &runtime,
+      bool hasResizeLoopError,
+      const std::function<void()> &cleanUpAfterRunningScript);
 };
 
 } // namespace facebook::react

@@ -334,7 +334,10 @@ void RuntimeScheduler_Modern::runEventLoopTick(
   executeTask(runtime, task, didUserCallbackTimeout);
 
   // "Perform a microtask checkpoint" step.
-  performMicrotaskCheckpoint(runtime);
+  performMicrotaskCheckpoint(
+      runtime, [this](jsi::Runtime& runtime, jsi::JSError& error) {
+        handleTaskError(runtime, error);
+      });
 
   auto taskEndTime = now_();
   markYieldingOpportunity(taskEndTime);
@@ -376,7 +379,8 @@ void RuntimeScheduler_Modern::updateRendering(
     // step is about to drain, and a throwing observer callback would abort the
     // remaining steps below.
     try {
-      resizeObserverDelegate_->runResizeObservations(runtime);
+      resizeObserverDelegate_->runResizeObservations(
+          runtime, [&]() { cleanUpAfterRunningScript(runtime); });
     } catch (jsi::JSError& error) {
       onTaskError_(runtime, error);
     } catch (std::exception& ex) {
@@ -438,10 +442,12 @@ void RuntimeScheduler_Modern::executeTask(
  * the Web event loop. See
  * https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint.
  *
- * Iterates on \c drainMicrotasks until it completes or hits the retries bound.
+ * Iterates on \c drainMicrotasks until it completes or hits the retries bound,
+ * passing errors to \p onError.
  */
 void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
-    jsi::Runtime& runtime) {
+    jsi::Runtime& runtime,
+    const RuntimeSchedulerTaskErrorHandler& onError) {
   if (performingMicrotaskCheckpoint_) {
     return;
   }
@@ -465,11 +471,11 @@ void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
         break;
       }
     } catch (jsi::JSError& error) {
-      handleTaskError(runtime, error);
+      onError(runtime, error);
     } catch (std::exception& ex) {
       jsi::JSError error(
           runtime, std::string("Non-JS exception: ") + ex.what());
-      handleTaskError(runtime, error);
+      onError(runtime, error);
     }
     retries++;
   }
@@ -477,6 +483,19 @@ void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
   if (retries == kRetriesBound) {
     throw std::runtime_error("Hits microtasks retries bound.");
   }
+}
+
+/**
+ * The "clean up after running script" steps, for JS that the "update the
+ * rendering" step runs: performs a microtask checkpoint. See
+ * https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script.
+ *
+ * As in the resize observation step, errors are reported without going through
+ * `handleTaskError`: clearing the queues here would drop the pending rendering
+ * updates this step is about to drain.
+ */
+void RuntimeScheduler_Modern::cleanUpAfterRunningScript(jsi::Runtime& runtime) {
+  performMicrotaskCheckpoint(runtime, onTaskError_);
 }
 
 void RuntimeScheduler_Modern::reportLongTasks(
