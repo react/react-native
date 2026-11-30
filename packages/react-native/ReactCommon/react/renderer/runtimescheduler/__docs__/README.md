@@ -168,7 +168,11 @@ currently:
 2. Runs
    [Resize Observer](https://drafts.csswg.org/resize-observer/#broadcast-resize-notifications-h)
    observations via
-   `RuntimeSchedulerResizeObserverDelegate::runResizeObservations()`. See the
+   `RuntimeSchedulerResizeObserverDelegate::runResizeObservations()`, which
+   calls back after each delivery to JS so that the scheduler performs a
+   microtask checkpoint
+   ([clean up after running script](https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script)).
+   See the
    [ResizeObserver API](../../../../../src/private/webapis/resizeobserver/__docs__/README.md).
 3. Updates [Intersection Observer](https://www.w3.org/TR/intersection-observer/)
    observations via `RuntimeSchedulerIntersectionObserverDelegate`.

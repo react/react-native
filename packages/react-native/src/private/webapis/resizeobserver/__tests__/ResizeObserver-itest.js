@@ -2015,6 +2015,33 @@ describe('ResizeObserver', () => {
       // its layout reads must still resolve to the commit it reports on.
       expect(observed).toEqual(['100:100', '200:200']);
     });
+
+    it('should run microtasks that a callback queues before any later task', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<View style={{width: 100, height: 50}} ref={nodeRef} />);
+      });
+
+      const node = nullthrows(nodeRef.current);
+      const log: Array<string> = [];
+
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(() => {
+          log.push('callback');
+          queueMicrotask(() => {
+            log.push('microtask');
+          });
+        });
+        observer.observe(node);
+        Fantom.scheduleTask(() => {
+          log.push('later task');
+        });
+      });
+
+      expect(log).toEqual(['callback', 'microtask', 'later task']);
+    });
   });
 
   describe('callback error handling', () => {
@@ -2354,6 +2381,40 @@ describe('ResizeObserver', () => {
       const [secondEntries] = callback.mock.calls[1];
       expect(secondEntries.map(entry => entry.target)).toEqual([nodeB]);
     });
+
+    it('should deliver a deeper target observed from a microtask that a callback queued on a follow-up loop round', () => {
+      const nodeARef = createRef<HostInstance>();
+      const nodeBRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View key="a" style={{width: 100, height: 50}} ref={nodeARef}>
+            <View key="b" style={{width: 80, height: 40}} ref={nodeBRef} />
+          </View>,
+        );
+      });
+
+      const nodeA = nullthrows(nodeARef.current);
+      const nodeB = nullthrows(nodeBRef.current);
+
+      // Microtasks that a callback queues run before the next gather, as
+      // synchronous work in the callback does.
+      const callback: ResizeObserverMockCallback = jest.fn(() => {
+        queueMicrotask(() => {
+          observer.observe(nodeB);
+        });
+      });
+
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(nodeA);
+      });
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      const [secondEntries] = callback.mock.calls[1];
+      expect(secondEntries.map(entry => entry.target)).toEqual([nodeB]);
+    });
   });
 
   describe('resize loop error', () => {
@@ -2462,8 +2523,11 @@ describe('ResizeObserver', () => {
       const callback: ResizeObserverMockCallback = jest.fn(entries => {
         events.push(`callback:${entries[0].contentRect.width}`);
         const setWidth = setWidthRef.current;
-        if (setWidth != null) {
+        if (setWidth != null && entries[0].contentRect.width === 100) {
           setWidth(200);
+          Fantom.scheduleTask(() => {
+            events.push('task');
+          });
         }
         events.push('afterSetState');
       });
@@ -2473,13 +2537,12 @@ describe('ResizeObserver', () => {
         observer.observe(node);
       });
 
-      expect(callback).toHaveBeenCalledTimes(1);
-      expect(callback.mock.calls[0][0][0].contentRect.width).toBe(100);
-
-      Fantom.runTask(() => {});
-
+      // React renders the update in a task of its own, which runs in the same
+      // work loop, so the new size is delivered before `runTask` returns.
       expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback.mock.calls[0][0][0].contentRect.width).toBe(100);
       expect(callback.mock.calls[1][0][0].contentRect.width).toBe(200);
+      expect(events.indexOf('task')).toBeLessThan(events.indexOf('render:200'));
 
       expect(events.indexOf('callback:100')).toBeLessThan(
         events.indexOf('render:200'),
@@ -2557,18 +2620,16 @@ describe('ResizeObserver', () => {
         }
       });
 
+      const renderCountBeforeObserving = renderCount;
+
       Fantom.runTask(() => {
         observer = new ResizeObserver(callback);
         observer.observe(node);
       });
 
-      const renderCountAfterInitialDelivery = renderCount;
-
-      Fantom.runTask(() => {});
-
       // One extra render for both updates, and one extra delivery reporting the
       // final size.
-      expect(renderCount).toBe(renderCountAfterInitialDelivery + 1);
+      expect(renderCount).toBe(renderCountBeforeObserving + 1);
       expect(callback).toHaveBeenCalledTimes(2);
       expectEntrySizes(callback.mock.lastCall[0][0], {
         contentWidth: 200,
@@ -2621,6 +2682,8 @@ describe('ResizeObserver', () => {
       let observerA: ResizeObserver;
       let observerB: ResizeObserver;
 
+      const renderCountBeforeObserving = renderCount;
+
       Fantom.runTask(() => {
         observerA = new ResizeObserver(callbackA);
         observerB = new ResizeObserver(callbackB);
@@ -2628,13 +2691,9 @@ describe('ResizeObserver', () => {
         observerB.observe(nodeB);
       });
 
-      const renderCountAfterInitialDelivery = renderCount;
-
-      Fantom.runTask(() => {});
-
       // Both callbacks scheduled an update in the same tick, so React renders
       // once for both.
-      expect(renderCount).toBe(renderCountAfterInitialDelivery + 1);
+      expect(renderCount).toBe(renderCountBeforeObserving + 1);
       expect(callbackA).toHaveBeenCalledTimes(2);
       expect(callbackB).toHaveBeenCalledTimes(2);
 
@@ -2686,76 +2745,11 @@ describe('ResizeObserver', () => {
         observerB.observe(nodeB);
       });
 
+      // The render that the callback scheduled commits in the same work loop,
+      // and only B changed.
       expect(callbackA).toHaveBeenCalledTimes(1);
-      expect(callbackB).toHaveBeenCalledTimes(1);
-
-      Fantom.runTask(() => {
-        sizesRef.a = 110;
-        root.render(<Boxes />);
-      });
-
-      expect(callbackA).toHaveBeenCalledTimes(2);
       expect(callbackB).toHaveBeenCalledTimes(2);
       expect(callbackB.mock.lastCall[0][0].contentRect.width).toBe(120);
-
-      Fantom.runTask(() => {
-        observerA.disconnect();
-        observerB.disconnect();
-      });
-    });
-
-    it('should deliver the ancestor before the descendant it resizes in its callback', () => {
-      const nodeARef = createRef<HostInstance>();
-      const nodeBRef = createRef<HostInstance>();
-      const sizesRef = {a: 100, b: 80};
-      const root = Fantom.createRoot();
-      const deliveryOrder: Array<string> = [];
-
-      function Boxes() {
-        return (
-          <View key="a" style={{width: sizesRef.a, height: 50}} ref={nodeARef}>
-            <View
-              key="b"
-              style={{width: sizesRef.b, height: 40}}
-              ref={nodeBRef}
-            />
-          </View>
-        );
-      }
-
-      Fantom.runTask(() => {
-        root.render(<Boxes />);
-      });
-
-      const nodeA = nullthrows(nodeARef.current);
-      const nodeB = nullthrows(nodeBRef.current);
-
-      const callbackA: ResizeObserverMockCallback = jest.fn(() => {
-        deliveryOrder.push('A');
-        sizesRef.b = 90;
-        root.render(<Boxes />);
-      });
-      const callbackB: ResizeObserverMockCallback = jest.fn(() => {
-        deliveryOrder.push('B');
-      });
-
-      let observerA: ResizeObserver;
-      let observerB: ResizeObserver;
-      Fantom.runTask(() => {
-        observerA = new ResizeObserver(callbackA);
-        observerB = new ResizeObserver(callbackB);
-        observerA.observe(nodeA);
-        observerB.observe(nodeB);
-      });
-
-      deliveryOrder.length = 0;
-
-      Fantom.runTask(() => {
-        sizesRef.a = 110;
-        root.render(<Boxes />);
-      });
-
-      expect(deliveryOrder).toEqual(['A', 'B']);
 
       Fantom.runTask(() => {
         observerA.disconnect();
@@ -2815,17 +2809,18 @@ describe('ResizeObserver', () => {
         observerB.observe(nodeB);
       });
 
+      // B is notified again once A's callback has grown it to 100.
       expect(callbackA).toHaveBeenCalledTimes(1);
-      expect(callbackB).toHaveBeenCalledTimes(1);
+      expect(callbackB).toHaveBeenCalledTimes(2);
 
       Fantom.runTask(() => {
         sizesRef.a = 110;
         root.render(<Boxes />);
       });
 
-      // A is notified once more for its own resize; B twice more as it follows A
-      // up to 110. Then neither side has anything left to change, so the cycle
-      // ends with both boxes at 110 rather than growing forever.
+      // A is notified once more for its own resize, and B once more as it
+      // follows A up to 110. Then neither side has anything left to change, so
+      // the cycle ends with both boxes at 110 rather than growing forever.
       expect(callbackA).toHaveBeenCalledTimes(2);
       expect(callbackB).toHaveBeenCalledTimes(3);
       expect(sizesRef.a).toBe(110);

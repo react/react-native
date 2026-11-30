@@ -5693,7 +5693,7 @@ class facebook::react::RuntimeSchedulerIntersectionObserverDelegate {
 }
 
 class facebook::react::RuntimeSchedulerResizeObserverDelegate {
-  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime) = 0;
+  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime, const std::function<void()>& cleanUpAfterRunningScript) = 0;
   public virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 }
 
