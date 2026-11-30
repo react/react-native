@@ -130,7 +130,8 @@ void NativeResizeObserver::connect(
     NativeResizeObserverNotifyCallback notifyResizeObserversFunction) {
   // `SyncCallback` is move-only, so share it: the manager copies the callable
   // before invoking it, so that a `disconnect()` from within a callback can't
-  // destroy it mid-call.
+  // destroy it mid-call. It also already holds the runtime it was created with,
+  // hence the unused parameter.
   auto callback = std::make_shared<NativeResizeObserverNotifyCallback>(
       std::move(notifyResizeObserversFunction));
 
@@ -138,11 +139,8 @@ void NativeResizeObserver::connect(
       runtimeSchedulerFromRuntime(runtime),
       uiManagerFromRuntime(runtime),
       [callback = std::move(callback)](
-          jsi::Runtime& runtime, bool hasResizeLoopError) {
+          jsi::Runtime& /*runtime*/, bool hasResizeLoopError) {
         (*callback)(hasResizeLoopError);
-        // Callbacks run after the task's microtask checkpoint, so commit the
-        // `setNativeProps` calls they batch for the next gather to see.
-        uiManagerFromRuntime(runtime).commitPendingNativeProps();
       });
 }
 

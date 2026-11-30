@@ -603,10 +603,6 @@ void UIManager::setNativeProps_DEPRECATED(
 }
 
 void UIManager::commitPendingNativeProps() const {
-  if (!ReactNativeFeatureFlags::enableSetNativePropsBatching()) {
-    return;
-  }
-
   decltype(pendingNativeProps_) pendingNativeProps;
   {
     std::lock_guard<std::mutex> lock(pendingNativePropsMutex_);
@@ -690,6 +686,10 @@ void UIManager::commitPendingNativeProps() const {
 void UIManager::sendAccessibilityEvent(
     const std::shared_ptr<const ShadowNode>& shadowNode,
     const std::string& eventType) {
+  // The platform looks the view up when the event arrives, so commit earlier
+  // `setNativeProps` calls first.
+  commitPendingNativeProps();
+
   if (delegate_ != nullptr) {
     delegate_->uiManagerDidSendAccessibilityEvent(shadowNode, eventType);
   }
@@ -704,6 +704,10 @@ void UIManager::configureNextLayoutAnimation(
     const RawValue& config,
     const jsi::Value& successCallback,
     const jsi::Value& failureCallback) const {
+  // The animation goes to the next transaction pulled, so commit earlier
+  // `setNativeProps` calls first rather than let their batch take it.
+  commitPendingNativeProps();
+
   if (animationDelegate_ != nullptr) {
     animationDelegate_->uiManagerDidConfigureNextLayoutAnimation(
         runtime, config, successCallback, failureCallback);

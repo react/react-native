@@ -212,8 +212,8 @@ class UIManager final : public ShadowTreeDelegate {
   /*
    * `setNativeProps` called from JS, which takes the runtime only to ensure it
    * runs on the JS thread. With `enableSetNativePropsBatching`, calls are
-   * committed together once the script that made them has run, or when JS
-   * reads the tree. Otherwise the call commits at once and refreshes the
+   * committed together once the script that made them has run, or earlier
+   * when JS needs them. Otherwise the call commits at once and refreshes the
    * revision that JS reads, as `completeSurface` does.
    */
   void setNativeProps_DEPRECATED(
@@ -253,7 +253,6 @@ class UIManager final : public ShadowTreeDelegate {
   friend class UIManagerBinding;
   friend class Scheduler;
   friend class SurfaceHandler;
-  friend class NativeResizeObserver;
 
   class PendingNativePropsCommitter;
 
