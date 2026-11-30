@@ -135,10 +135,18 @@ class WebSocketConnectionsTest {
     assertFalse(registry.opened(late, lateSocket))
     assertFalse(registry.opened(pending, pendingSocket))
     assertFalse(registry.finish(open, openSocket))
-    try {
-      registry.create(6)
-      fail("Retired registry reopened")
-    } catch (_: IllegalStateException) {}
+    assertThrows(IllegalStateException::class.java) { registry.create(6) }
+  }
+
+  @Test
+  fun duplicateIdPreservesExistingConnection() {
+    val registry = WebSocketConnections()
+    val connection = registry.create(1)
+    val socket = Socket()
+    assertTrue(registry.opened(connection, socket))
+    assertThrows(IllegalStateException::class.java) { registry.create(1) }
+    assertSame(socket, registry.socketForSend(1) { fail("Original socket missing") })
+    assertTrue(registry.finish(connection, socket))
   }
 
   @Test

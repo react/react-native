@@ -23,7 +23,8 @@ internal class WebSocketConnections {
 
   @Synchronized
   fun create(id: Int): Connection {
-    check(!retired && !connections.containsKey(id))
+    check(!retired) { "WebSocket module has been invalidated" }
+    check(!connections.containsKey(id)) { "WebSocket ID $id is already registered" }
     return Connection(id).also { connections[id] = it }
   }
 
