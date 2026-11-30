@@ -14,50 +14,40 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
-/** Tests for [BackgroundImageURLLoader.OrientedBitmap] */
+/** Tests for [BackgroundImageURLLoader.LoadedImage] */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BackgroundImageURLLoaderTest {
   private val bitmap = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888)
 
-  /**
-   * Maps the first and the last pixel corner of the bitmap's first row into a 0..1 box of the
-   * upright image.
-   */
-  private fun firstRowCorners(exifOrientation: Int, rotationAngle: Int = 0): List<Float> {
-    val image = BackgroundImageURLLoader.OrientedBitmap(bitmap, exifOrientation, rotationAngle)
-    val points = floatArrayOf(0f, 0f, bitmap.width.toFloat(), 0f)
-    image.drawMatrix(1f, 1f).mapPoints(points)
-    return points.map { Math.round(it * 100) / 100f }
-  }
+  private fun mappedCorners(image: BackgroundImageURLLoader.LoadedImage, w: Float, h: Float) =
+      floatArrayOf(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+          .also { image.drawMatrix(w, h).mapPoints(it) }
+          .toList()
 
   @Test
-  fun testKeepsSizeWithoutOrientation() {
-    val image = BackgroundImageURLLoader.OrientedBitmap(bitmap, 1, 0)
+  fun testUsesBitmapSizeWithoutEncodedSize() {
+    val image = BackgroundImageURLLoader.LoadedImage(bitmap)
     assertThat(image.width).isEqualTo(60f)
     assertThat(image.height).isEqualTo(40f)
-    assertThat(firstRowCorners(1)).containsExactly(0f, 0f, 1f, 0f)
+    assertThat(mappedCorners(image, 30f, 80f)).containsExactly(0f, 0f, 30f, 80f)
   }
 
   @Test
-  fun testMirrorsAndRotatesWithoutSwappingAxes() {
-    assertThat(firstRowCorners(2)).containsExactly(1f, 0f, 0f, 0f)
-    assertThat(firstRowCorners(3, 180)).containsExactly(1f, 1f, 0f, 1f)
-    assertThat(firstRowCorners(4)).containsExactly(0f, 1f, 1f, 1f)
+  fun testUsesEncodedSizeForDownsampledBitmap() {
+    val image = BackgroundImageURLLoader.LoadedImage(bitmap, 120, 80)
+    assertThat(image.width).isEqualTo(120f)
+    assertThat(image.height).isEqualTo(80f)
+    // The smaller bitmap still fills the tile.
+    assertThat(mappedCorners(image, 120f, 80f)).containsExactly(0f, 0f, 120f, 80f)
   }
 
   @Test
-  fun testSwapsAxesForQuarterTurns() {
-    for (orientation in listOf(5 to 0, 6 to 90, 7 to 0, 8 to 270)) {
-      val image =
-          BackgroundImageURLLoader.OrientedBitmap(bitmap, orientation.first, orientation.second)
-      assertThat(image.width).isEqualTo(40f)
-      assertThat(image.height).isEqualTo(60f)
+  fun testIgnoresSmallerEncodedSize() {
+    for ((encodedWidth, encodedHeight) in listOf(30 to 20, 120 to 20)) {
+      val image = BackgroundImageURLLoader.LoadedImage(bitmap, encodedWidth, encodedHeight)
+      assertThat(image.width).isEqualTo(60f)
+      assertThat(image.height).isEqualTo(40f)
     }
-    // The first row becomes the left, right, right, and left edge.
-    assertThat(firstRowCorners(5)).containsExactly(0f, 0f, 0f, 1f)
-    assertThat(firstRowCorners(6, 90)).containsExactly(1f, 0f, 1f, 1f)
-    assertThat(firstRowCorners(7)).containsExactly(1f, 1f, 1f, 0f)
-    assertThat(firstRowCorners(8, 270)).containsExactly(0f, 1f, 0f, 0f)
   }
 }

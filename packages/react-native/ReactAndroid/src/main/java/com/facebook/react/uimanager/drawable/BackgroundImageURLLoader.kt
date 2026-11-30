@@ -10,7 +10,6 @@ package com.facebook.react.uimanager.drawable
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.graphics.RectF
 import com.facebook.common.executors.UiThreadImmediateExecutorService
 import com.facebook.common.logging.FLog
 import com.facebook.common.references.CloseableReference
@@ -18,6 +17,7 @@ import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.components.DeferredReleaser
+import com.facebook.fresco.middleware.HasExtraData
 import com.facebook.imagepipeline.common.ImageDecodeOptions
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.image.CloseableStaticBitmap
@@ -35,6 +35,11 @@ internal class BackgroundImageURLLoader(
     private val context: Context,
     private val onLoad: () -> Unit,
 ) {
+
+  private companion object {
+    // Identifies these requests in Fresco's pipeline
+    const val CALLER_CONTEXT = "BackgroundImage"
+  }
 
   private var entries: List<Entry> = emptyList()
 
@@ -67,52 +72,29 @@ internal class BackgroundImageURLLoader(
   }
 
   /** Returns null until the image for [uri] has loaded. */
-  fun imageForUri(uri: String): OrientedBitmap? = entries.find { it.uri == uri }?.image
+  fun imageForUri(uri: String): LoadedImage? = entries.find { it.uri == uri }?.image
 
   /**
-   * A decoded image from the pipeline's cache. Fresco's drawee also draws the shared bitmap and
-   * applies the EXIF orientation when it draws, in the same way as [drawMatrix].
+   * A decoded image from the pipeline's cache. The pipeline already applied the EXIF orientation.
+   *
+   * [encodedWidth] and [encodedHeight] are the image size before downsampling, or zero if unknown.
    */
-  class OrientedBitmap(val bitmap: Bitmap, exifOrientation: Int, rotationAngle: Int) {
-    private val orientation =
-        Matrix().apply {
-          when (exifOrientation) {
-            2 -> setScale(-1f, 1f)
-            4 -> setScale(1f, -1f)
-            5 -> {
-              setRotate(270f)
-              postScale(1f, -1f)
-            }
-            7 -> {
-              setRotate(270f)
-              postScale(-1f, 1f)
-            }
-            else -> if (rotationAngle > 0) setRotate(rotationAngle.toFloat())
-          }
-        }
-    private val orientedBounds =
-        RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()).also {
-          orientation.mapRect(it)
-        }
+  class LoadedImage(val bitmap: Bitmap, encodedWidth: Int = 0, encodedHeight: Int = 0) {
+    private val hasEncodedSize = encodedWidth >= bitmap.width && encodedHeight >= bitmap.height
 
-    /** Width in pixels, after the EXIF orientation. */
-    val width: Float
-      get() = orientedBounds.width()
+    /** Natural width of the image in pixels. */
+    val width: Float = (if (hasEncodedSize) encodedWidth else bitmap.width).toFloat()
 
-    /** Height in pixels, after the EXIF orientation. */
-    val height: Float
-      get() = orientedBounds.height()
+    /** Natural height of the image in pixels. */
+    val height: Float = (if (hasEncodedSize) encodedHeight else bitmap.height).toFloat()
 
-    /** Returns a matrix that draws [bitmap] upright and scaled to [width] x [height]. */
+    /** Returns a matrix that draws [bitmap] scaled to [width] x [height]. */
     fun drawMatrix(width: Float, height: Float): Matrix =
-        Matrix(orientation).apply {
-          postTranslate(-orientedBounds.left, -orientedBounds.top)
-          postScale(width / orientedBounds.width(), height / orientedBounds.height())
-        }
+        Matrix().apply { setScale(width / bitmap.width, height / bitmap.height) }
   }
 
   private inner class Entry(val uri: String) {
-    var image: OrientedBitmap? = null
+    var image: LoadedImage? = null
       private set
 
     private var dataSource: DataSource<CloseableReference<CloseableImage>>? = null
@@ -121,14 +103,20 @@ internal class BackgroundImageURLLoader(
     private var cancelled = false
 
     fun start() {
-      val imageRequest =
-          ImageRequestBuilder.newBuilderWithSource(ImageSource(context, uri).uri)
-              // Like iOS, animated images show their first frame.
-              .setImageDecodeOptions(
-                  ImageDecodeOptions.newBuilder().setForceStaticImage(true).build()
-              )
-              .build()
-      val dataSource = Fresco.getImagePipeline().fetchDecodedImage(imageRequest, null)
+      // The default decode options, like `Image`, so that an `Image` without resize options and a
+      // background image with the same uri can share one decoded bitmap in the cache.
+      fetch(forceStaticImage = false)
+    }
+
+    private fun fetch(forceStaticImage: Boolean) {
+      val requestBuilder = ImageRequestBuilder.newBuilderWithSource(ImageSource(context, uri).uri)
+      if (forceStaticImage) {
+        requestBuilder.setImageDecodeOptions(
+            ImageDecodeOptions.newBuilder().setForceStaticImage(true).build()
+        )
+      }
+      val dataSource =
+          Fresco.getImagePipeline().fetchDecodedImage(requestBuilder.build(), CALLER_CONTEXT)
       this.dataSource = dataSource
       dataSource.subscribe(
           object : BaseDataSubscriber<CloseableReference<CloseableImage>>() {
@@ -142,15 +130,32 @@ internal class BackgroundImageURLLoader(
               // This is the final image. Closing the data source makes any later callback get
               // no result, so only this reference is kept.
               dataSource.close()
-              val staticBitmap = imageReference.get() as? CloseableStaticBitmap
+              val closeableImage = imageReference.get()
+              val staticBitmap = closeableImage as? CloseableStaticBitmap
               val bitmap = staticBitmap?.underlyingBitmap
               if (cancelled || staticBitmap == null || bitmap == null) {
                 CloseableReference.closeSafely(imageReference)
+                if (!cancelled && staticBitmap == null) {
+                  if (!forceStaticImage) {
+                    // An animated image. Like iOS, show its first frame.
+                    fetch(forceStaticImage = true)
+                  } else {
+                    FLog.w(
+                        ReactConstants.TAG,
+                        "Background image is not a static bitmap: %s",
+                        uri,
+                    )
+                  }
+                }
                 return
               }
               this@Entry.imageReference = imageReference
               image =
-                  OrientedBitmap(bitmap, staticBitmap.exifOrientation, staticBitmap.rotationAngle)
+                  LoadedImage(
+                      bitmap,
+                      closeableImage.getExtra<Int>(HasExtraData.KEY_ENCODED_WIDTH) ?: 0,
+                      closeableImage.getExtra<Int>(HasExtraData.KEY_ENCODED_HEIGHT) ?: 0,
+                  )
               onLoad()
             }
 

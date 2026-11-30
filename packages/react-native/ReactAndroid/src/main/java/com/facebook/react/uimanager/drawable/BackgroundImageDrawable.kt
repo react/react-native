@@ -228,7 +228,7 @@ internal class BackgroundImageDrawable(
             backgroundPosition?.takeIf { it.isNotEmpty() }?.let { it.getOrNull(index % it.size) }
 
         val uri = backgroundImageLayer.uri
-        val urlImage: BackgroundImageURLLoader.OrientedBitmap?
+        val urlImage: BackgroundImageURLLoader.LoadedImage?
         val (intrinsicWidth, intrinsicHeight) =
             if (uri == null) {
               urlImage = null
@@ -247,7 +247,7 @@ internal class BackgroundImageDrawable(
                 assetWidth.dpToPx() to assetHeight.dpToPx()
               } else {
                 // Plain url() images don't pass intrinsic width/height
-                // so take the decoded pixels as DIPs and convert
+                // so take the image's natural pixels as DIPs and convert
                 image.width.dpToPx() to image.height.dpToPx()
               }
             }

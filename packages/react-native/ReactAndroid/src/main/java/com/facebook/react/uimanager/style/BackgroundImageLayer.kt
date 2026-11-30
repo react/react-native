@@ -44,34 +44,37 @@ public class BackgroundImageLayer() {
      *
      * The map should contain a "type" key specifying a supported gradient type, or "url".
      *
-     * @param gradientMap The map containing the background image configuration
+     * @param backgroundImageMap The map containing the background image configuration
      * @param context Android context for resource resolution
      * @return A BackgroundImageLayer instance, or null if parsing fails
      */
-    public fun parse(gradientMap: ReadableMap?, context: Context): BackgroundImageLayer? {
-      if (gradientMap == null) {
+    public fun parse(backgroundImageMap: ReadableMap?, context: Context): BackgroundImageLayer? {
+      if (backgroundImageMap == null) {
         return null
       }
       if (
-          gradientMap.hasKey("type") &&
-              gradientMap.getType("type") == ReadableType.String &&
-              gradientMap.getString("type") == "url"
+          backgroundImageMap.hasKey("type") &&
+              backgroundImageMap.getType("type") == ReadableType.String &&
+              backgroundImageMap.getString("type") == "url"
       ) {
-        return parseURLImage(gradientMap)
+        return parseURLImage(backgroundImageMap)
       }
-      val gradient = parseGradient(gradientMap, context) ?: return null
+      val gradient = parseGradient(backgroundImageMap, context) ?: return null
       return BackgroundImageLayer(gradient)
     }
 
-    private fun parseGradient(gradientMap: ReadableMap, context: Context): Gradient? {
-      if (!gradientMap.hasKey("type") || gradientMap.getType("type") != ReadableType.String) {
+    private fun parseGradient(backgroundImageMap: ReadableMap, context: Context): Gradient? {
+      if (
+          !backgroundImageMap.hasKey("type") ||
+              backgroundImageMap.getType("type") != ReadableType.String
+      ) {
         return null
       }
 
-      return when (gradientMap.getString("type")) {
-        "conic-gradient" -> ConicGradient.parse(gradientMap, context)
-        "linear-gradient" -> LinearGradient.parse(gradientMap, context)
-        "radial-gradient" -> RadialGradient.parse(gradientMap, context)
+      return when (backgroundImageMap.getString("type")) {
+        "conic-gradient" -> ConicGradient.parse(backgroundImageMap, context)
+        "linear-gradient" -> LinearGradient.parse(backgroundImageMap, context)
+        "radial-gradient" -> RadialGradient.parse(backgroundImageMap, context)
         else -> null
       }
     }
