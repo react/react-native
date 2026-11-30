@@ -9,6 +9,7 @@ package com.facebook.react.views.textinput
 
 import android.graphics.Color
 import android.os.Build
+import android.text.Editable
 import android.text.InputFilter
 import android.text.InputFilter.AllCaps
 import android.text.InputType
@@ -16,6 +17,7 @@ import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
@@ -224,6 +226,38 @@ class ReactTextInputPropertyTest {
 
     val hint = view.hint as Spanned
     assertThat(hint.getSpans(0, hint.length, CustomLineHeightSpan::class.java)).hasSize(1)
+  }
+
+  @Test
+  fun testTextPastedIntoAnEmptyFieldTakesTheLineHeight() {
+    manager.updateProperties(view, buildStyles("lineHeight", 30.0))
+    watchTextChanges()
+
+    // What a paste or autofill does: the text changes natively, not from JS.
+    view.text!!.replace(0, 0, "one\ntwo\nthree")
+
+    assertLineHeightSpanCoversTheText()
+  }
+
+  @Test
+  fun testTextAddedAfterAPasteKeepsOneLineHeightSpan() {
+    manager.updateProperties(view, buildStyles("lineHeight", 30.0))
+    watchTextChanges()
+
+    view.text!!.replace(0, 0, "one\ntwo")
+    view.text!!.append("\nthree")
+
+    assertLineHeightSpanCoversTheText()
+  }
+
+  @Test
+  fun testTextPastedWithoutALineHeightGetsNoLineHeightSpan() {
+    watchTextChanges()
+
+    view.text!!.replace(0, 0, "one\ntwo")
+
+    val text = view.text!!
+    assertThat(text.getSpans(0, text.length, CustomLineHeightSpan::class.java)).isEmpty()
   }
 
   @Test
@@ -701,6 +735,27 @@ class ReactTextInputPropertyTest {
     manager.updateProperties(view, buildStyles("borderRadius", null))
     assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
         .isNull()
+  }
+
+  /** In the app, ReactTextInputManager always registers a watcher, which attaches the delegator. */
+  private fun watchTextChanges() {
+    view.addTextChangedListener(
+        object : TextWatcher {
+          override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
+
+          override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+
+          override fun afterTextChanged(s: Editable) = Unit
+        }
+    )
+  }
+
+  private fun assertLineHeightSpanCoversTheText() {
+    val text = view.text!!
+    val spans = text.getSpans(0, text.length, CustomLineHeightSpan::class.java)
+    assertThat(spans).hasSize(1)
+    assertThat(text.getSpanStart(spans[0])).isEqualTo(0)
+    assertThat(text.getSpanEnd(spans[0])).isEqualTo(text.length)
   }
 
   private fun buildStyles(vararg keysAndValues: Any?): ReactStylesDiffMap {

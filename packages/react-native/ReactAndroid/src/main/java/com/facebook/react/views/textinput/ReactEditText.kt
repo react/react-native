@@ -1035,6 +1035,34 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     }
   }
 
+  /**
+   * Text inserted natively (paste, autofill, typing) into an empty field has no line-height span to
+   * inherit, because JS sets an empty value as null text with no spans. Until JS sets the text
+   * again, it would be drawn with the default line spacing for a frame (#60207).
+   */
+  private fun coverWithLineHeightSpan(text: Editable) {
+    // Check the text first: the super constructor sets empty text (through the AppCompat emoji
+    // helper) before this class's fields, textAttributes included, are initialized.
+    if (text.isEmpty()) {
+      return
+    }
+    val lineHeight = textAttributes.effectiveLineHeight
+    if (lineHeight.isNaN()) {
+      return
+    }
+    val spans = text.getSpans(0, text.length, CustomLineHeightSpan::class.java)
+    if (spans.any { text.getSpanStart(it) == 0 && text.getSpanEnd(it) == text.length }) {
+      return
+    }
+    // Same flags as addSpansFromStyleAttributes: lowest precedence, grows with inserted text.
+    text.setSpan(
+        CustomLineHeightSpan(lineHeight),
+        0,
+        text.length,
+        Spannable.SPAN_INCLUSIVE_INCLUSIVE or Spannable.SPAN_PRIORITY,
+    )
+  }
+
   protected fun showSoftKeyboard(): Boolean = inputMethodManager.showSoftInput(this, 0)
 
   // Mirrors the guard on requestFocusProgrammatically(), plus editability ("editable"
@@ -1368,6 +1396,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
     override fun afterTextChanged(s: Editable) {
       if (!isSettingTextFromJS) {
+        coverWithLineHeightSpan(s)
         listeners?.forEach { listener -> listener.afterTextChanged(s) }
       }
     }
