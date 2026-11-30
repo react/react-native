@@ -11,6 +11,7 @@ import com.facebook.react.tasks.internal.*
 import com.facebook.react.tasks.internal.utils.*
 import de.undercouch.gradle.tasks.download.Download
 import java.nio.file.Paths
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -195,6 +196,15 @@ val preparePrefab by
                           "../ReactCommon/react/renderer/components/root/",
                           "react/renderer/components/root/",
                       ),
+                      // rrc_scrollview
+                      Pair(
+                          "../ReactCommon/react/renderer/components/scrollview/",
+                          "react/renderer/components/scrollview/",
+                      ),
+                      Pair(
+                          "../ReactCommon/react/renderer/components/scrollview/platform/android/",
+                          "",
+                      ),
                       // runtimeexecutor
                       Pair("../ReactCommon/runtimeexecutor/", ""),
                       Pair("../ReactCommon/runtimeexecutor/platform/cxx/", ""),
@@ -223,6 +233,25 @@ val preparePrefab by
                       Pair(
                           "../ReactCommon/react/renderer/components/textinput/platform/android/",
                           "",
+                      ),
+                      // rrc_modal
+                      Pair(
+                          "../ReactCommon/react/renderer/components/modal/",
+                          "react/renderer/components/modal/",
+                      ),
+                      // rrc_progressbar
+                      Pair("../ReactCommon/react/renderer/components/progressbar/android/", ""),
+                      // rrc_safeareaview
+                      Pair(
+                          "../ReactCommon/react/renderer/components/safeareaview/",
+                          "react/renderer/components/safeareaview/",
+                      ),
+                      // rrc_switch
+                      Pair("../ReactCommon/react/renderer/components/switch/androidswitch/", ""),
+                      // virtualview
+                      Pair(
+                          "../ReactCommon/react/renderer/components/virtualview/",
+                          "react/renderer/components/virtualview/",
                       ),
                       // react_newarchdefaults
                       Pair("src/main/jni/react/newarchdefaults", ""),
@@ -575,8 +604,8 @@ android {
 
   kotlin {
     compilerOptions {
-      // Using '-Xjvm-default=all' to generate default java methods for interfaces
-      freeCompilerArgs = listOf("-Xjvm-default=all")
+      // Generate default java methods for interfaces
+      jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
       // Using -PenableWarningsAsErrors=true prop to enable allWarningsAsErrors
       allWarningsAsErrors = enableWarningsAsErrors()
     }
@@ -759,6 +788,9 @@ dependencies {
   compileOnly(project(":packages:react-native:ReactAndroid:hermes-engine"))
 
   implementation(libs.androidx.collection)
+  // Fresco reads a HEIF's EXIF orientation through ExifInterface but doesn't
+  // declare it, so without it the first HEIC image throws NoClassDefFoundError
+  implementation(libs.androidx.exifinterface)
 
   testImplementation(libs.junit)
   testImplementation(libs.assertj)

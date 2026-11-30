@@ -55,6 +55,23 @@ const styles3 = StyleSheet.create({
   },
 });
 
+const styles4 = StyleSheet.create({
+  conicGradient: {
+    backgroundImage: [
+      {
+        type: 'conic-gradient',
+        colorStops: [
+          {color: 'red'},
+          {positions: ['90deg']},
+          {color: 'green'},
+          {color: null, positions: ['180deg']},
+          {color: 'blue'},
+        ],
+      },
+    ],
+  },
+});
+
 const transforms: ViewStyle['transform'] = [];
 transforms.forEach(transform => {
   Object.keys(transform);
