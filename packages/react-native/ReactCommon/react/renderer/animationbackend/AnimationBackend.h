@@ -22,6 +22,10 @@
 #include "AnimatedProps.h"
 #include "AnimationChoreographer.h"
 #include "AnimationMutation.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include <variant>
+#include "AnimationFrame.h"
+#endif
 
 namespace facebook::react {
 
@@ -33,7 +37,11 @@ using Callback = std::function<AnimationMutations(AnimationTimestamp)>;
 
 struct CallbackWithId {
   CallbackId callbackId;
+#ifdef RN_SERIALIZABLE_STATE
+  std::variant<Callback, UIManagerAnimationBackend::FrameCallback> callback;
+#else
   Callback callback;
+#endif
 };
 
 class AnimationBackend : public UIManagerAnimationBackend {
@@ -56,6 +64,11 @@ class AnimationBackend : public UIManagerAnimationBackend {
   void pushAnimationMutations(const Callback &callback) override;
   CallbackId start(const Callback &callback) override;
   void stop(CallbackId callbackId) override;
+#ifdef RN_SERIALIZABLE_STATE
+  CallbackId startAnimationFrame(const FrameCallback &callback) override;
+  void pushAnimationFrame(const FrameCallback &callback) override;
+  void onAnimationPause() override;
+#endif
 
  private:
   using SurfaceUpdates = std::unordered_map<Tag, AnimationMutation>;
@@ -65,7 +78,7 @@ class AnimationBackend : public UIManagerAnimationBackend {
       SurfaceUpdates &surfaceUpdates
 #ifdef RN_SERIALIZABLE_STATE
       ,
-      const std::unordered_map<Tag, AnimationRecordMutation> *records = nullptr
+      const AnimatedRecordStore *records = nullptr
 #endif
   );
   void unpackMutations(
@@ -75,10 +88,15 @@ class AnimationBackend : public UIManagerAnimationBackend {
   void applySurfaceUpdates(
       std::unordered_map<SurfaceId, SurfaceUpdates> &surfaceUpdates,
       const std::set<SurfaceId> &asyncFlushSurfaces);
-  void applyMutations(std::vector<AnimationMutations> batches);
 #ifdef RN_SERIALIZABLE_STATE
-  void applyBinaryMutations(std::vector<AnimationMutations> &batches);
+  AnimationFrame frame_;
+  uint32_t frameDepth_{0};
+  bool releaseBuffersAfterFrame_{false};
+  void applyFrame(AnimationFrame &frame);
+  void finishFrame();
+
 #endif
+  void applyMutations(std::vector<AnimationMutations> batches);
   std::vector<CallbackWithId> callbacks;
   std::shared_ptr<AnimatedPropsRegistry> animatedPropsRegistry_;
   std::shared_ptr<AnimationChoreographer> animationChoreographer_;

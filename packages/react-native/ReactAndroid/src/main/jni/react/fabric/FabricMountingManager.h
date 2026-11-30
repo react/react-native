@@ -17,16 +17,19 @@
 #include <react/renderer/mounting/ShadowView.h>
 
 namespace facebook::react {
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
 
 struct AnimatedProps;
-struct AnimationRecordMutation;
 
 class MountingTransaction;
 
 class FabricMountingManager final {
  public:
-  FabricMountingManager(jni::global_ref<JFabricUIManager::javaobject> &javaUIManager);
-  FabricMountingManager(const FabricMountingManager &) = delete;
+  FabricMountingManager(
+      jni::global_ref<JFabricUIManager::javaobject>& javaUIManager);
+  FabricMountingManager(const FabricMountingManager&) = delete;
   ~FabricMountingManager();
 
   void onSurfaceStart(SurfaceId surfaceId);
@@ -36,12 +39,12 @@ class FabricMountingManager final {
   /*
    * Can be called from any thread.
    */
-  void maybePreallocateShadowNode(const ShadowNode &shadowNode);
+  void maybePreallocateShadowNode(const ShadowNode& shadowNode);
 
   /*
    * Can be called from any thread.
    */
-  void destroyUnmountedShadowNode(const ShadowNodeFamily &family);
+  void destroyUnmountedShadowNode(const ShadowNodeFamily& family);
 
   /*
    * Drains preallocatedViewsQueue_: preallocates each queued view on the Java
@@ -74,7 +77,9 @@ class FabricMountingManager final {
    * alive and unmodified until the IntBufferBatchMountItem is created, which
    * today happens before this call returns.
    */
-  void executeMount(const MountingTransaction &transaction, bool synchronous = false);
+  void executeMount(
+      const MountingTransaction& transaction,
+      bool synchronous = false);
 
   /*
    * Pull model: notify Java that a transaction is available for `surfaceId` so
@@ -82,21 +87,34 @@ class FabricMountingManager final {
    */
   void onTransactionAvailable(SurfaceId surfaceId);
 
-  void dispatchCommand(const ShadowView &shadowView, const std::string &commandName, const folly::dynamic &args);
+  void dispatchCommand(
+      const ShadowView& shadowView,
+      const std::string& commandName,
+      const folly::dynamic& args);
 
-  void sendAccessibilityEvent(const ShadowView &shadowView, const std::string &eventType);
+  void sendAccessibilityEvent(
+      const ShadowView& shadowView,
+      const std::string& eventType);
 
-  void setIsJSResponder(const ShadowView &shadowView, bool isJSResponder, bool blockNativeResponder);
+  void setIsJSResponder(
+      const ShadowView& shadowView,
+      bool isJSResponder,
+      bool blockNativeResponder);
 
   void onAnimationStarted();
 
   void onAllAnimationsComplete();
 
-  void synchronouslyUpdateViewOnUIThread(Tag viewTag, const folly::dynamic &props);
+  void synchronouslyUpdateViewOnUIThread(
+      Tag viewTag,
+      const folly::dynamic& props);
 
-  void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
-
-  void synchronouslyUpdateAnimatedRecords(const std::unordered_map<Tag, AnimationRecordMutation> &records);
+  void synchronouslyUpdateAnimatedProps(
+      const std::unordered_map<Tag, AnimatedProps>& updates);
+#ifdef RN_SERIALIZABLE_STATE
+  void synchronouslyUpdateAnimatedRecords(const AnimationFrame& frame);
+  void releaseAnimatedRecords();
+#endif
 
   void captureViewSnapshot(Tag tag, SurfaceId surfaceId);
 
@@ -107,11 +125,20 @@ class FabricMountingManager final {
   void scheduleReactRevisionMerge(SurfaceId surfaceId);
 
  private:
+#ifdef RN_SERIALIZABLE_STATE
+  std::vector<int32_t> animatedRecordsBuffer_;
+  jni::global_ref<jni::JArrayInt> animatedRecordsArray_;
+  jni::global_ref<jni::JArrayClass<jobject>> emptyAnimatedRawProps_;
+  std::recursive_mutex animatedRecordsMutex_;
+  bool animatedRecordsInUse_{false};
+#endif
   bool isOnMainThread();
 
-  void synchronouslyUpdateViewBinaryBatch(const std::vector<int32_t> &records, std::vector<folly::dynamic> fallback);
+  void synchronouslyUpdateViewBinaryBatch(
+      const std::vector<int32_t>& records,
+      std::vector<folly::dynamic> fallback);
 
-  void preallocateRegisteredView(const ShadowView &shadowView);
+  void preallocateRegisteredView(const ShadowView& shadowView);
 
   jni::global_ref<JFabricUIManager::javaobject> javaUIManager_;
 
@@ -143,7 +170,8 @@ class FabricMountingManager final {
     AllocatedViewState state;
   };
 
-  std::unordered_map<SurfaceId, std::unordered_map<Tag, AllocatedView>> allocatedViewRegistry_{};
+  std::unordered_map<SurfaceId, std::unordered_map<Tag, AllocatedView>>
+      allocatedViewRegistry_{};
   std::recursive_mutex allocatedViewsMutex_;
 };
 

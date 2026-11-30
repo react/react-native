@@ -85,6 +85,18 @@ void FabricUIManagerBinding::driveAnimationBackend(jlong frameTimeNanos) {
       AnimationTimestamp{frameTimeMs});
 }
 
+void FabricUIManagerBinding::pauseAnimationBackend() {
+#ifdef RN_SERIALIZABLE_STATE
+  std::shared_ptr<AndroidAnimationChoreographer> choreographer;
+  {
+    std::shared_lock lock(installMutex_);
+    choreographer = animationChoreographer_;
+  }
+  if (choreographer)
+    choreographer->onAnimationPause();
+#endif
+}
+
 void FabricUIManagerBinding::drainPreallocateViewsQueue() {
   auto mountingManager = getMountingManager("drainPreallocateViewsQueue");
   if (!mountingManager) {
@@ -882,15 +894,6 @@ void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
   }
 }
 
-#ifdef RN_SERIALIZABLE_STATE
-void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedRecords(
-    const std::unordered_map<Tag, AnimationRecordMutation>& records) {
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
-    mountingManager_->synchronouslyUpdateAnimatedRecords(records);
-  }
-}
-#endif
-
 void FabricUIManagerBinding::schedulerDidUpdateShadowTree(
     const std::unordered_map<Tag, folly::dynamic>& /*tagToProps*/) {
   // no-op
@@ -958,6 +961,9 @@ void FabricUIManagerBinding::registerNatives() {
           "driveAnimationBackend",
           FabricUIManagerBinding::driveAnimationBackend),
       makeNativeMethod(
+          "pauseAnimationBackend",
+          FabricUIManagerBinding::pauseAnimationBackend),
+      makeNativeMethod(
           "drainPreallocateViewsQueue",
           FabricUIManagerBinding::drainPreallocateViewsQueue),
       makeNativeMethod("reportMount", FabricUIManagerBinding::reportMount),
@@ -983,5 +989,22 @@ void FabricUIManagerBinding::registerNatives() {
           "mergeReactRevision", FabricUIManagerBinding::mergeReactRevision),
   });
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedRecords(
+    const AnimationFrame& frame) {
+  auto mountingManager =
+      getMountingManager("schedulerShouldSynchronouslyUpdateAnimatedRecords");
+  if (mountingManager)
+    mountingManager->synchronouslyUpdateAnimatedRecords(frame);
+}
+void FabricUIManagerBinding::schedulerShouldReleaseAnimatedRecords() {
+  auto mountingManager =
+      getMountingManager("schedulerShouldReleaseAnimatedRecords");
+  if (mountingManager)
+    mountingManager->releaseAnimatedRecords();
+}
+
+#endif
 
 } // namespace facebook::react

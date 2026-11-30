@@ -6,8 +6,12 @@
  */
 
 #include "NativeAnimatedNodesManager.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/AnimationFrame.h>
+#endif
 
 #include <cxxreact/TraceSection.h>
+#include <folly/ScopeGuard.h>
 #include <folly/json.h>
 #include <glog/logging.h>
 #include <react/debug/react_native_assert.h>
@@ -559,11 +563,18 @@ void NativeAnimatedNodesManager::handleAnimatedEvent(
         // Frames step time-based drivers with the vsync time, which can be
         // earlier than this push's time, so stepping them here would move them
         // backward on the next frame.
-        animationBackend->pushAnimationMutations(
-            [this](AnimationTimestamp timestamp) -> AnimationMutations {
-              return pullAnimationMutations(
-                  timestamp, /* stepAnimations */ false);
-            });
+#ifdef RN_SERIALIZABLE_STATE
+        if (useBinaryAnimatedProps()) {
+          animationBackend->pushAnimationFrame(
+              [this](AnimationTimestamp timestamp, AnimationFrame& frame) {
+                pullAnimationFrame(timestamp, frame, false);
+              });
+        } else
+#endif
+          animationBackend->pushAnimationMutations(
+              [this](AnimationTimestamp timestamp) -> AnimationMutations {
+                return pullAnimationMutations(timestamp, false);
+              });
       }
     } else {
       onRender();
@@ -618,13 +629,23 @@ void NativeAnimatedNodesManager::startRenderCallbackIfNeeded(bool isAsync) {
       return;
     }
     auto weak = weak_from_this();
-    auto callbackId = animationBackend->start(
-        [weak](AnimationTimestamp timestamp) -> AnimationMutations {
-          if (auto self = weak.lock()) {
-            return self->pullAnimationMutations(timestamp);
-          }
-          return {};
-        });
+    CallbackId callbackId;
+#ifdef RN_SERIALIZABLE_STATE
+    if (useBinaryAnimatedProps()) {
+      callbackId = animationBackend->startAnimationFrame(
+          [weak](AnimationTimestamp timestamp, AnimationFrame& frame) {
+            if (auto self = weak.lock())
+              self->pullAnimationFrame(timestamp, frame);
+          });
+    } else
+#endif
+      callbackId = animationBackend->start(
+          [weak](AnimationTimestamp timestamp) -> AnimationMutations {
+            if (auto self = weak.lock()) {
+              return self->pullAnimationMutations(timestamp);
+            }
+            return {};
+          });
     animationBackendCallbackId_ = callbackId;
   }
 }
@@ -982,6 +1003,22 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
     bool layoutStyleUpdated,
     bool forceFabricCommit,
     ShadowNodeFamily::Weak shadowNodeFamily) noexcept {
+#ifdef RN_SERIALIZABLE_STATE
+  if (activeFrame_) {
+    if (auto family = shadowNodeFamily.lock()) {
+      if (forceFabricCommit)
+        activeFrame_->asyncFlushSurfaces.insert(family->getSurfaceId());
+      AnimationMutations mutations;
+      mutations.batch.push_back(
+          {.tag = viewTag,
+           .family = family,
+           .props = {.rawProps = std::make_unique<RawProps>(props)},
+           .hasLayoutUpdates = layoutStyleUpdated});
+      activeFrame_->add(std::move(mutations));
+    }
+    return;
+  }
+#endif
   if (useSharedAnimatedBackend_) {
     if (forceFabricCommit) {
       shouldRequestAsyncFlush_.insert(viewTag);
@@ -1031,6 +1068,14 @@ void NativeAnimatedNodesManager::scheduleBinaryPropsCommit(
     const std::vector<int32_t>& records,
     bool forceFabricCommit,
     ShadowNodeFamily::Weak family) {
+  if (activeFrame_) {
+    if (auto locked = family.lock()) {
+      if (forceFabricCommit)
+        activeFrame_->asyncFlushSurfaces.insert(locked->getSurfaceId());
+      activeFrame_->write(tag, locked, records);
+    }
+    return;
+  }
   if (forceFabricCommit)
     shouldRequestAsyncFlush_.insert(tag);
   if (auto it = updateViewPropsDirectForBackend_.find(tag);
@@ -1178,7 +1223,7 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
 
     if (mutations.batch.empty()
 #ifdef RN_SERIALIZABLE_STATE
-        && mutations.records.empty()
+        && mutations.records.empty() && (!activeFrame_ || activeFrame_->empty())
 #endif
     ) {
       // The last animation tick didn't result in any changes to the UI.
@@ -1222,6 +1267,17 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
   shouldRequestAsyncFlush_.clear();
   return mutations;
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+void NativeAnimatedNodesManager::pullAnimationFrame(
+    AnimationTimestamp timestamp,
+    AnimationFrame& frame,
+    bool stepAnimations) {
+  auto previous = std::exchange(activeFrame_, &frame);
+  auto restore = folly::makeGuard([&] { activeFrame_ = previous; });
+  frame.add(pullAnimationMutations(timestamp, stepAnimations));
+}
+#endif
 
 void NativeAnimatedNodesManager::flushAnimatedNodesCreatedAsync() noexcept {
   // Flush async created animated nodes

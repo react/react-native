@@ -103,6 +103,24 @@ class BinaryPropsMountingTest {
     assertThat(surface.getViewExists(42)).isFalse()
   }
 
+  @Test
+  fun reusedAnimatedBatchIgnoresTheUnusedArrayTail() {
+    val mountingManager = startSurface(ReactViewManager())
+    val create =
+        intArrayOf(IntBufferBatchMountItem.INSTRUCTION_CREATE_BINARY, 42, 1, 2) + opacity(0.4f)
+    val insert = intArrayOf(IntBufferBatchMountItem.INSTRUCTION_INSERT, 42, surfaceId, 0)
+    IntBufferBatchMountItem(surfaceId, create + insert, arrayOf("RCTView", null, null), 1)
+        .execute(mountingManager)
+    val dispatcher = mock<com.facebook.react.fabric.mounting.MountItemDispatcher>()
+    val records = intArrayOf(42, 2) + opacity(0.5f) + intArrayOf(42, 2) + opacity(0.9f)
+    BinaryAnimatedPropsMountItem(records, arrayOf(), dispatcher, 4).execute(mountingManager)
+    val view = mountingManager.getSurfaceManagerEnforced(surfaceId, "test").getView(42)
+    assertThat(view.alpha).isEqualTo(0.5f)
+    records[3] = 0.75f.toRawBits()
+    BinaryAnimatedPropsMountItem(records, arrayOf(), dispatcher, 4).execute(mountingManager)
+    assertThat(view.alpha).isEqualTo(0.75f)
+  }
+
   /** The records follow their instruction in the batch's int buffer, after their number of ints. */
   @Test
   fun batchContinuesAfterTheRecordsOfBinaryInstructions() {

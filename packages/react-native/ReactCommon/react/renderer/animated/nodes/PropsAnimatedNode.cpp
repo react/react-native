@@ -10,6 +10,9 @@
  */
 
 #include "PropsAnimatedNode.h"
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/AnimationFrame.h>
+#endif
 
 #include <react/debug/react_native_assert.h>
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
@@ -196,6 +199,21 @@ void PropsAnimatedNode::update(bool forceFabricCommit) {
   }
 
   std::lock_guard<std::mutex> lock(propsMutex_);
+#ifdef RN_SERIALIZABLE_STATE
+  if (auto frame = manager_->currentFrame()) {
+    frame->scratch.clear();
+    if (collectBinaryAnimatedProps(
+            binaryPropNodes_, *manager_, frame->scratch, false)) {
+      std::vector<int32_t>().swap(records_);
+      manager_->scheduleBinaryPropsCommit(
+          connectedViewTag_,
+          frame->scratch,
+          forceFabricCommit,
+          shadowNodeFamily_);
+      return;
+    }
+  }
+#endif
   collectPropsLocked();
 
 #ifdef RN_SERIALIZABLE_STATE

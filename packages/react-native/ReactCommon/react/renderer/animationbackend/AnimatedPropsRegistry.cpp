@@ -12,6 +12,7 @@
 #include <cstring>
 #include "AnimatedProps.h"
 #ifdef RN_SERIALIZABLE_STATE
+#include "AnimationFrame.h"
 #include "BinaryAnimatedProps.h"
 #endif
 
@@ -35,7 +36,22 @@ void reservePendingRecords(
       }
   store.reserve(views, ints);
 }
-
+void reservePendingRecords(
+    AnimatedRecordStore& store,
+    SurfaceId surfaceId,
+    const AnimationFrame& frame) {
+  if (!store.empty())
+    return;
+  size_t views = 0;
+  size_t ints = 0;
+  for (const auto& slot : frame.records.slots)
+    if (frame.records.writtenThisFrame(slot) && slot.size &&
+        slot.family->getSurfaceId() == surfaceId) {
+      ++views;
+      ints += slot.size;
+    }
+  store.reserve(views, ints);
+}
 } // namespace
 #endif
 
@@ -326,7 +342,33 @@ void AnimatedPropsRegistry::updateRecords(
     cloneProp(*snapshot.props, *prop);
   }
 }
-
+void AnimatedPropsRegistry::update(const AnimationFrame& frame) {
+  auto lock = std::lock_guard(mutex_);
+  auto now = std::chrono::steady_clock::now();
+  const AnimatedProps emptyProps;
+  for (auto& [surfaceId, context] : surfaceContexts_)
+    reservePendingRecords(context.pendingRecords, surfaceId, frame);
+  for (const auto& slot : frame.records.slots) {
+    if (!frame.records.writtenThisFrame(slot) || !slot.size)
+      continue;
+    auto it = surfaceContexts_.find(slot.family->getSurfaceId());
+    if (it != surfaceContexts_.end())
+      updateRecords(
+          it->second,
+          slot.tag,
+          slot.family,
+          emptyProps,
+          frame.records.records(slot),
+          now);
+  }
+  for (const auto& [tag, mutation] : frame.cold) {
+    auto it = surfaceContexts_.find(mutation.family->getSurfaceId());
+    if (it != surfaceContexts_.end())
+      updateRecords(it->second, tag, mutation.family, mutation.props, {}, now);
+  }
+  for (auto& [surfaceId, context] : surfaceContexts_)
+    context.pendingRecords.finishFrame();
+}
 std::shared_ptr<const RecordSurfaceSnapshot>
 AnimatedPropsRegistry::snapshotForReplay(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);

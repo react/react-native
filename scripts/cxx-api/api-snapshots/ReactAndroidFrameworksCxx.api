@@ -1519,9 +1519,12 @@ class facebook::react::AnimationBackend : public facebook::react::UIManagerAnima
   public using PauseCallback = std::function<void()>;
   public using ResumeCallback = std::function<void()>;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
+  public virtual facebook::react::CallbackId startAnimationFrame(const facebook::react::UIManagerAnimationBackend::FrameCallback& callback) override;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) override;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) override;
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) override;
+  public virtual void onAnimationPause() override;
+  public virtual void pushAnimationFrame(const facebook::react::UIManagerAnimationBackend::FrameCallback& callback) override;
   public virtual void pushAnimationMutations(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
   public virtual void registerJSInvoker(std::shared_ptr<facebook::react::CallInvoker> jsInvoker) override;
   public virtual void stop(facebook::react::CallbackId callbackId) override;
@@ -1537,6 +1540,7 @@ class facebook::react::AnimationChoreographer {
   public virtual void resume() = 0;
   public virtual ~AnimationChoreographer() = default;
   public void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) const;
+  public void onAnimationPause() const;
   public void setAnimationBackend(std::weak_ptr<facebook::react::UIManagerAnimationBackend> animationBackend);
 }
 
@@ -2221,12 +2225,13 @@ class facebook::react::FabricMountingManager {
   public void onSurfaceStart(facebook::react::SurfaceId surfaceId);
   public void onSurfaceStop(facebook::react::SurfaceId surfaceId);
   public void onTransactionAvailable(facebook::react::SurfaceId surfaceId);
+  public void releaseAnimatedRecords();
   public void scheduleReactRevisionMerge(facebook::react::SurfaceId surfaceId);
   public void sendAccessibilityEvent(const facebook::react::ShadowView& shadowView, const std::string& eventType);
   public void setIsJSResponder(const facebook::react::ShadowView& shadowView, bool isJSResponder, bool blockNativeResponder);
   public void setViewSnapshot(facebook::react::Tag sourceTag, facebook::react::Tag targetTag, facebook::react::SurfaceId surfaceId);
   public void synchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
-  public void synchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
+  public void synchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame);
   public void synchronouslyUpdateViewOnUIThread(facebook::react::Tag viewTag, const folly::dynamic& props);
   public ~FabricMountingManager();
 }
@@ -3112,6 +3117,7 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public bool hasManagedProps() const noexcept;
   public bool isOnRenderThread() const noexcept;
   public bool useSharedAnimatedBackend() const noexcept;
+  public facebook::react::AnimationFrame* currentFrame() const;
   public facebook::react::AnimationMutations onAnimationFrameForBackend(facebook::react::AnimatedPropsBuilder& propsBuilder, facebook::react::AnimationTimestamp timestamp, bool stepAnimations = true);
   public facebook::react::AnimationMutations pullAnimationMutations(facebook::react::AnimationTimestamp timestamp, bool stepAnimations = true);
   public facebook::react::NativeAnimatedNodesManager& operator=(const facebook::react::NativeAnimatedNodesManager&) = delete;
@@ -3141,6 +3147,7 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public void insertMutations(facebook::react::NativeAnimatedNodesManager::BackendUpdates& updates, facebook::react::AnimationMutations& mutations, facebook::react::AnimatedPropsBuilder& propsBuilder, bool hasLayoutUpdates = false);
   public void onManagedPropsRemoved(facebook::react::Tag tag) noexcept;
   public void onRender();
+  public void pullAnimationFrame(facebook::react::AnimationTimestamp timestamp, facebook::react::AnimationFrame& frame, bool stepAnimations = true);
   public void removeAnimatedEventFromView(facebook::react::Tag viewTag, const std::string& eventName, facebook::react::Tag animatedValueTag) noexcept;
   public void resolvePlatformColor(facebook::react::SurfaceId surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result) const;
   public void restoreDefaultValues(facebook::react::Tag tag) noexcept;
@@ -3819,9 +3826,10 @@ class facebook::react::Scheduler : public facebook::react::UIManagerDelegate {
   public virtual void uiManagerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) override;
   public virtual void uiManagerShouldAddEventListener(std::shared_ptr<const facebook::react::EventListener> listener) final;
   public virtual void uiManagerShouldAddOnSurfaceStartCallback(facebook::react::UIManagerDelegate::OnSurfaceStartCallback&& callback) override;
+  public virtual void uiManagerShouldReleaseAnimatedRecords() override;
   public virtual void uiManagerShouldRemoveEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener) final;
   public virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates) override;
-  public virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records) override;
+  public virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame) override;
   public virtual void uiManagerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props) override;
   public void addEventListener(std::shared_ptr<const facebook::react::EventListener> listener);
   public void animationTick() const;
@@ -3844,9 +3852,10 @@ class facebook::react::SchedulerDelegate {
   public virtual void schedulerDidSetViewSnapshot(facebook::react::Tag sourceTag, facebook::react::Tag targetTag, facebook::react::SurfaceId surfaceId) = 0;
   public virtual void schedulerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) = 0;
   public virtual void schedulerShouldMergeReactRevision(facebook::react::SurfaceId surfaceId) = 0;
+  public virtual void schedulerShouldReleaseAnimatedRecords();
   public virtual void schedulerShouldRenderTransactions(const std::shared_ptr<const facebook::react::MountingCoordinator>& mountingCoordinator) = 0;
   public virtual void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
-  public virtual void schedulerShouldSynchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
+  public virtual void schedulerShouldSynchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame);
   public virtual void schedulerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props) = 0;
   public virtual ~SchedulerDelegate() noexcept = default;
 }
@@ -4508,6 +4517,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public void dispatchCommand(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& commandName, const folly::dynamic& args) const;
   public void registerCommitHook(facebook::react::UIManagerCommitHook& commitHook);
   public void registerMountHook(facebook::react::UIManagerMountHook& mountHook);
+  public void releaseAnimatedRecords();
   public void removeEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener);
   public void reportMount(facebook::react::SurfaceId surfaceId) const;
   public void sendAccessibilityEvent(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& eventType);
@@ -4522,7 +4532,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public void startSurface(facebook::react::ShadowTree::Unique&& shadowTree, std::string moduleName, folly::dynamic props, facebook::react::DisplayMode displayMode) const noexcept;
   public void stopSurfaceForAnimationDelegate(facebook::react::SurfaceId surfaceId) const;
   public void synchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
-  public void synchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
+  public void synchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame);
   public void synchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props);
   public void unregisterCommitHook(facebook::react::UIManagerCommitHook& commitHook);
   public void unregisterMountHook(facebook::react::UIManagerMountHook& mountHook);
@@ -4534,10 +4544,14 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
 
 class facebook::react::UIManagerAnimationBackend {
   public using Callback = std::function<facebook::react::AnimationMutations(facebook::react::AnimationTimestamp)>;
+  public using FrameCallback = std::function<void(facebook::react::AnimationTimestamp, facebook::react::AnimationFrame&)>;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
+  public virtual facebook::react::CallbackId startAnimationFrame(const facebook::react::UIManagerAnimationBackend::FrameCallback& callback);
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) = 0;
+  public virtual void onAnimationPause();
+  public virtual void pushAnimationFrame(const facebook::react::UIManagerAnimationBackend::FrameCallback& callback);
   public virtual void pushAnimationMutations(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
   public virtual void registerJSInvoker(std::shared_ptr<facebook::react::CallInvoker> jsInvoker) = 0;
   public virtual void stop(facebook::react::CallbackId callbackId) = 0;
@@ -4589,9 +4603,10 @@ class facebook::react::UIManagerDelegate {
   public virtual void uiManagerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) = 0;
   public virtual void uiManagerShouldAddEventListener(std::shared_ptr<const facebook::react::EventListener> listener) = 0;
   public virtual void uiManagerShouldAddOnSurfaceStartCallback(facebook::react::UIManagerDelegate::OnSurfaceStartCallback&& callback) = 0;
+  public virtual void uiManagerShouldReleaseAnimatedRecords();
   public virtual void uiManagerShouldRemoveEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener) = 0;
   public virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates) = 0;
-  public virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(const std::unordered_map<facebook::react::Tag, facebook::react::AnimationRecordMutation>& records);
+  public virtual void uiManagerShouldSynchronouslyUpdateAnimatedRecords(const facebook::react::AnimationFrame& frame);
   public virtual void uiManagerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props) = 0;
   public virtual ~UIManagerDelegate() noexcept = default;
 }
@@ -6543,6 +6558,19 @@ struct facebook::react::AnimationConfig {
   public facebook::react::Float springDamping;
 }
 
+struct facebook::react::AnimationFrame {
+  public bool empty() const;
+  public facebook::react::AnimatedRecordStore records;
+  public facebook::react::AnimationMutations takeMutations();
+  public std::set<facebook::react::SurfaceId> asyncFlushSurfaces;
+  public std::unordered_map<facebook::react::Tag, facebook::react::AnimationMutation> cold;
+  public std::vector<int32_t> scratch;
+  public void add(facebook::react::AnimationMutations mutations);
+  public void release();
+  public void reset();
+  public void write(facebook::react::Tag tag, const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family, std::span<const int32_t> values, bool hasLayoutUpdates = false);
+}
+
 struct facebook::react::AnimationKeyFrame {
   public bool generateFinalSyntheticMutations;
   public bool invalidated;
@@ -6935,8 +6963,8 @@ struct facebook::react::CSSZero {
 }
 
 struct facebook::react::CallbackWithId {
-  public facebook::react::Callback callback;
   public facebook::react::CallbackId callbackId;
+  public std::variant<facebook::react::Callback, facebook::react::UIManagerAnimationBackend::FrameCallback> callback;
 }
 
 struct facebook::react::Color {

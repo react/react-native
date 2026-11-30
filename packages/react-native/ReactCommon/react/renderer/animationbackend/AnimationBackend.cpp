@@ -6,6 +6,8 @@
  */
 
 #include "AnimationBackend.h"
+#include <cxxreact/TraceSection.h>
+#include <folly/ScopeGuard.h>
 #include "AnimatedPropsRegistry.h"
 #include "AnimationBackendCommitHook.h"
 #ifdef RN_SERIALIZABLE_STATE
@@ -60,20 +62,19 @@ static inline Props::Shared cloneProps(
 }
 
 #ifdef RN_SERIALIZABLE_STATE
-static const std::vector<int32_t>& viewRecords(
-    const std::unordered_map<Tag, AnimationRecordMutation>* records,
+static std::span<const int32_t> viewRecords(
+    const AnimatedRecordStore* records,
     Tag tag) {
-  static const std::vector<int32_t> none;
   if (!records) {
-    return none;
+    return {};
   }
-  auto it = records->find(tag);
-  return it == records->end() ? none : it->second.records;
+  auto slot = records->find(tag);
+  return slot ? records->records(*slot) : std::span<const int32_t>{};
 }
 
 static Props::Shared cloneProps(
     AnimatedProps& animatedProps,
-    const std::vector<int32_t>& records,
+    std::span<const int32_t> records,
     const ShadowNode& shadowNode) {
   if (records.empty()) {
     return cloneProps(animatedProps, shadowNode);
@@ -103,6 +104,7 @@ static void mergeMutation(
     AnimationMutation& existing,
     AnimationMutation&& incoming) {
   auto& props = existing.props;
+
   for (auto& animatedProp : incoming.props.props) {
     props.props.push_back(std::move(animatedProp));
   }
@@ -207,12 +209,6 @@ void AnimationBackend::applySurfaceUpdates(
 
 void AnimationBackend::applyMutations(std::vector<AnimationMutations> batches) {
   animatedPropsRegistry_->update(batches);
-#ifdef RN_SERIALIZABLE_STATE
-  if (useBinaryAnimatedProps()) {
-    applyBinaryMutations(batches);
-    return;
-  }
-#endif
   std::unordered_map<SurfaceId, SurfaceUpdates> surfaceUpdates;
   std::set<SurfaceId> asyncFlushSurfaces;
   for (auto& mutations : batches) {
@@ -221,85 +217,44 @@ void AnimationBackend::applyMutations(std::vector<AnimationMutations> batches) {
   applySurfaceUpdates(surfaceUpdates, asyncFlushSurfaces);
 }
 
+void AnimationBackend::onAnimationFrame(AnimationTimestamp timestamp) {
 #ifdef RN_SERIALIZABLE_STATE
-// A view with raw props keeps its whole update as raw props, so records meeting
-// raw props in one frame are decoded into them in arrival order.
-void AnimationBackend::applyBinaryMutations(
-    std::vector<AnimationMutations>& batches) {
-  std::unordered_map<SurfaceId, SurfaceUpdates> surfaceUpdates;
-  std::unordered_map<Tag, AnimationRecordMutation> records;
-  std::set<SurfaceId> asyncFlushSurfaces;
-  for (auto& mutations : batches) {
-    for (auto& mutation : mutations.records) {
-      auto& updates = surfaceUpdates[mutation.family->getSurfaceId()];
-      if (auto it = updates.find(mutation.tag);
-          it != updates.end() && it->second.props.rawProps) {
-        auto raw = it->second.props.rawProps->toDynamic();
-        mergeAnimatedRawProps(raw, decodeBinaryAnimatedProps(mutation.records));
-        it->second.props.rawProps = std::make_unique<RawProps>(std::move(raw));
-        it->second.hasLayoutUpdates |= mutation.hasLayoutUpdates;
-        continue;
-      }
-      auto [it, inserted] =
-          records.try_emplace(mutation.tag, std::move(mutation));
-      if (!inserted) {
-        mergeBinaryAnimatedProps(it->second.records, mutation.records);
-        it->second.hasLayoutUpdates |= mutation.hasLayoutUpdates;
-      }
+  if (useBinaryAnimatedProps()) {
+    std::vector<CallbackWithId> callbacksCopy;
+    {
+      std::lock_guard lock(mutex_);
+      callbacksCopy = callbacks;
     }
-    for (auto& mutation : mutations.batch) {
-      auto it = records.find(mutation.tag);
-      if (it == records.end() || !mutation.props.rawProps) {
-        continue;
+    {
+      AnimationFrame nested;
+      auto& frame = [&]() -> AnimationFrame& {
+        std::lock_guard lock(mutex_);
+        return frameDepth_++ == 0 ? frame_ : nested;
+      }();
+      auto restore = folly::makeGuard([&] {
+        bool finished;
+        {
+          std::lock_guard lock(mutex_);
+          finished = --frameDepth_ == 0;
+        }
+        if (finished)
+          finishFrame();
+      });
+      frame.reset();
+      for (const auto& entry : callbacksCopy) {
+        if (auto callback = std::get_if<FrameCallback>(&entry.callback))
+          (*callback)(timestamp, frame);
+        else
+          frame.add(std::get<Callback>(entry.callback)(timestamp));
       }
-      auto raw = decodeBinaryAnimatedProps(it->second.records);
-      mergeAnimatedRawProps(raw, mutation.props.rawProps->toDynamic());
-      mutation.props.rawProps = std::make_unique<RawProps>(std::move(raw));
-      mutation.hasLayoutUpdates |= it->second.hasLayoutUpdates;
-      records.erase(it);
+      frame.records.finishFrame();
+      applyFrame(frame);
     }
-    unpackMutations(mutations, surfaceUpdates, asyncFlushSurfaces);
-  }
 
-  std::unordered_map<Tag, AnimatedProps> direct;
-  for (auto& [surfaceId, updates] : surfaceUpdates) {
-    for (auto& [tag, mutation] : updates) {
-      direct.emplace(tag, std::move(mutation.props));
-    }
+    return;
   }
-  // Branching commits consume RawProps, so direct writes precede the commits.
-  if (auto uiManager = uiManager_.lock(); uiManager && !records.empty()) {
-    uiManager->synchronouslyUpdateAnimatedRecords(records);
-  }
-  if (!direct.empty()) {
-    synchronouslyUpdateProps(direct);
-  }
-  for (auto& [surfaceId, updates] : surfaceUpdates) {
-    std::erase_if(updates, [&](const auto& entry) {
-      return !entry.second.hasLayoutUpdates && !direct.at(entry.first).text;
-    });
-    for (auto& [tag, mutation] : updates) {
-      mutation.props = std::move(direct.at(tag));
-    }
-  }
-  for (const auto& [tag, mutation] : records) {
-    if (mutation.hasLayoutUpdates) {
-      surfaceUpdates[mutation.family->getSurfaceId()].try_emplace(
-          tag,
-          AnimationMutation{
-              .tag = tag, .family = mutation.family, .hasLayoutUpdates = true});
-    }
-  }
-  for (auto& [surfaceId, updates] : surfaceUpdates) {
-    if (!updates.empty()) {
-      commitUpdates(surfaceId, updates, &records);
-    }
-  }
-  requestAsyncFlushForSurfaces(asyncFlushSurfaces);
-}
 #endif
 
-void AnimationBackend::onAnimationFrame(AnimationTimestamp timestamp) {
   std::vector<CallbackWithId> callbacksCopy;
 
   {
@@ -315,7 +270,15 @@ void AnimationBackend::onAnimationFrame(AnimationTimestamp timestamp) {
       callbacksCopy.end(),
       batches.begin(),
       [timestamp](const CallbackWithId& callbackWithId) {
+#ifdef RN_SERIALIZABLE_STATE
+        if (auto callback = std::get_if<Callback>(&callbackWithId.callback))
+          return (*callback)(timestamp);
+        AnimationFrame frame;
+        std::get<FrameCallback>(callbackWithId.callback)(timestamp, frame);
+        return frame.takeMutations();
+#else
         return callbackWithId.callback(timestamp);
+#endif
       });
   applyMutations(std::move(batches));
 }
@@ -334,7 +297,7 @@ CallbackId AnimationBackend::start(const Callback& callback) {
 }
 
 void AnimationBackend::stop(CallbackId callbackId) {
-  std::lock_guard lock(mutex_);
+  std::unique_lock lock(mutex_);
 
   auto it = std::find_if(callbacks.begin(), callbacks.end(), [&](auto& c) {
     return c.callbackId == callbackId;
@@ -344,6 +307,13 @@ void AnimationBackend::stop(CallbackId callbackId) {
   }
 
   callbacks.erase(it);
+#ifdef RN_SERIALIZABLE_STATE
+  if (useBinaryAnimatedProps() && callbacks.empty()) {
+    lock.unlock();
+    finishFrame();
+    return;
+  }
+#endif
   if (isRenderCallbackStarted_ && callbacks.empty()) {
     animationChoreographer_->pause();
     isRenderCallbackStarted_ = false;
@@ -355,18 +325,128 @@ void AnimationBackend::trigger() {
 }
 
 void AnimationBackend::pushAnimationMutations(const Callback& callback) {
+#ifdef RN_SERIALIZABLE_STATE
+  if (useBinaryAnimatedProps()) {
+    pushAnimationFrame(
+        [&](AnimationTimestamp timestamp, AnimationFrame& frame) {
+          frame.add(callback(timestamp));
+        });
+    return;
+  }
+#endif
   auto timestamp = animationChoreographer_->now();
   std::vector<AnimationMutations> batches(1);
   batches[0] = callback(timestamp);
   applyMutations(std::move(batches));
 }
 
+#ifdef RN_SERIALIZABLE_STATE
+CallbackId AnimationBackend::startAnimationFrame(
+    const FrameCallback& callback) {
+  std::lock_guard lock(mutex_);
+  auto callbackId = nextCallbackId_++;
+  callbacks.push_back({.callbackId = callbackId, .callback = callback});
+  if (!isRenderCallbackStarted_) {
+    animationChoreographer_->resume();
+    isRenderCallbackStarted_ = true;
+  }
+  return callbackId;
+}
+void AnimationBackend::pushAnimationFrame(const FrameCallback& callback) {
+  AnimationFrame nested;
+  auto& frame = [&]() -> AnimationFrame& {
+    std::lock_guard lock(mutex_);
+    return frameDepth_++ == 0 ? frame_ : nested;
+  }();
+  auto restore = folly::makeGuard([&] {
+    bool finished;
+    {
+      std::lock_guard lock(mutex_);
+      finished = --frameDepth_ == 0;
+    }
+    if (finished)
+      finishFrame();
+  });
+  frame.reset();
+  callback(animationChoreographer_->now(), frame);
+  frame.records.finishFrame();
+  applyFrame(frame);
+}
+void AnimationBackend::applyFrame(AnimationFrame& frame) {
+  TraceSection trace("AnimationBackend::applyMutations");
+  size_t largest = 0;
+  for (const auto& slot : frame.records.slots)
+    largest = std::max(largest, size_t(slot.size));
+  if (frame.scratch.capacity() > largest) {
+    std::vector<int32_t> scratch;
+    scratch.reserve(largest);
+    frame.scratch.swap(scratch);
+  }
+  animatedPropsRegistry_->update(frame);
+  if (auto uiManager = uiManager_.lock())
+    uiManager->synchronouslyUpdateAnimatedRecords(frame);
+  std::unordered_map<SurfaceId, SurfaceUpdates> updates;
+  for (auto& [tag, mutation] : frame.cold) {
+    if (mutation.hasLayoutUpdates || mutation.props.text)
+      updates[mutation.family->getSurfaceId()].emplace(
+          tag, std::move(mutation));
+  }
+  for (const auto& slot : frame.records.slots) {
+    if (!slot.size)
+      continue;
+    auto it = updates.find(slot.family->getSurfaceId());
+    if (!slot.hasLayoutUpdates &&
+        (it == updates.end() || !it->second.contains(slot.tag)))
+      continue;
+    auto& mutation = updates[slot.family->getSurfaceId()][slot.tag];
+    mutation.tag = slot.tag;
+    mutation.family = slot.family;
+    mutation.hasLayoutUpdates = true;
+  }
+  for (auto& [surfaceId, surfaceUpdates] : updates)
+    commitUpdates(surfaceId, surfaceUpdates, &frame.records);
+  requestAsyncFlushForSurfaces(frame.asyncFlushSurfaces);
+}
+void AnimationBackend::finishFrame() {
+  animatedPropsRegistry_->advanceFrame();
+  {
+    std::lock_guard lock(mutex_);
+    if ((!callbacks.empty() && !releaseBuffersAfterFrame_) || frameDepth_ != 0)
+      return;
+    releaseBuffersAfterFrame_ = false;
+    frame_.release();
+    if (callbacks.empty() && isRenderCallbackStarted_) {
+      animationChoreographer_->pause();
+      isRenderCallbackStarted_ = false;
+    }
+  }
+  animatedPropsRegistry_->animationsStopped();
+  if (auto uiManager = uiManager_.lock())
+    uiManager->releaseAnimatedRecords();
+}
+void AnimationBackend::onAnimationPause() {
+  if (!useBinaryAnimatedProps())
+    return;
+  {
+    std::lock_guard lock(mutex_);
+    releaseBuffersAfterFrame_ = true;
+    if (frameDepth_ != 0)
+      return;
+    releaseBuffersAfterFrame_ = false;
+    frame_.release();
+  }
+  animatedPropsRegistry_->animationsStopped();
+  if (auto uiManager = uiManager_.lock())
+    uiManager->releaseAnimatedRecords();
+}
+#endif
+
 void AnimationBackend::commitUpdates(
     SurfaceId surfaceId,
     SurfaceUpdates& surfaceUpdates
 #ifdef RN_SERIALIZABLE_STATE
     ,
-    const std::unordered_map<Tag, AnimationRecordMutation>* records
+    const AnimatedRecordStore* records
 #endif
 ) {
   auto uiManager = uiManager_.lock();

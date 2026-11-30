@@ -15,6 +15,10 @@
 #endif
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackend.h>
+#ifdef RN_SERIALIZABLE_STATE
+#include <react/renderer/animationbackend/AnimationFrame.h>
+#include <react/renderer/animationbackend/BinaryAnimatedProps.h>
+#endif
 #include <react/renderer/components/text/TextShadowNode.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/element/ComponentBuilder.h>
@@ -39,6 +43,24 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
   std::unordered_map<Tag, folly::dynamic> synchronousUpdates;
   std::vector<OnSurfaceStartCallback> surfaceStartCallbacks;
 #ifdef RN_SERIALIZABLE_STATE
+  std::function<void(const AnimationFrame&)> onRecords;
+  std::function<void()> onRelease;
+  void uiManagerShouldReleaseAnimatedRecords() override {
+    if (onRelease)
+      onRelease();
+  }
+  void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
+      const AnimationFrame& frame) override {
+    if (!frame.empty()) {
+      synchronousBatchCount++;
+      for (const auto& slot : frame.records.slots) {
+        auto records = frame.records.records(slot);
+        binaryUpdates[slot.tag].assign(records.begin(), records.end());
+      }
+    }
+    if (onRecords)
+      onRecords(frame);
+  }
   size_t synchronousBatchCount{0};
   std::unordered_map<Tag, std::vector<int32_t>> binaryUpdates;
 #endif
@@ -51,15 +73,6 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
 
   void uiManagerShouldSynchronouslyUpdateAnimatedProps(
       const std::unordered_map<Tag, AnimatedProps>& /*updates*/) override {}
-#ifdef RN_SERIALIZABLE_STATE
-  void uiManagerShouldSynchronouslyUpdateAnimatedRecords(
-      const std::unordered_map<Tag, AnimationRecordMutation>& records)
-      override {
-    synchronousBatchCount++;
-    for (const auto& [tag, mutation] : records)
-      binaryUpdates[tag] = mutation.records;
-  }
-#endif
   void uiManagerDidFinishTransaction(
       std::shared_ptr<const MountingCoordinator> /*mountingCoordinator*/,
       bool /*mountSynchronously*/) override {}
@@ -172,6 +185,147 @@ class BinaryBackendFlags : public ReactNativeFeatureFlagsDefaults {
     return true;
   }
 };
+
+TEST_F(
+    AnimationBackendTest,
+    BinaryLastCallbackStopReleasesBuffersWithoutAnotherFrame) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  for (bool stopInCallback : {false, true}) {
+    int releases = 0;
+    delegate.onRelease = [&] { ++releases; };
+    delegate.onRecords = [&](const AnimationFrame& frame) {
+      EXPECT_NE(frame.records.find(10), nullptr);
+      EXPECT_GT(frame.records.retainedBytes(), 0u);
+    };
+    CallbackId id;
+    id = backend->startAnimationFrame(
+        [&](AnimationTimestamp, AnimationFrame& frame) {
+          AnimatedPropsBuilder props;
+          props.setOpacity(0.5f);
+          auto values = std::exchange(props.records, {});
+          frame.write(10, node->getFamilyShared(), values);
+          if (stopInCallback) {
+            backend->stop(id);
+            EXPECT_EQ(releases, 0);
+            EXPECT_NE(frame.records.find(10), nullptr);
+          }
+        });
+    backend->trigger();
+    if (!stopInCallback) {
+      EXPECT_EQ(releases, 0);
+      backend->stop(id);
+    }
+    EXPECT_EQ(releases, 1);
+  }
+  delegate.onRecords = {};
+  delegate.onRelease = {};
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(
+    AnimationBackendTest,
+    BinaryHostPauseReleasesBuffersWithCallbacksRegistered) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  int releases = 0;
+  delegate.onRelease = [&] { ++releases; };
+  auto id = backend->startAnimationFrame(
+      [&](AnimationTimestamp, AnimationFrame& frame) {
+        AnimatedPropsBuilder props;
+        props.setOpacity(0.5f);
+        auto values = std::exchange(props.records, {});
+        frame.write(10, node->getFamilyShared(), values);
+      });
+  backend->trigger();
+  backend->onAnimationPause();
+  EXPECT_EQ(releases, 1);
+  backend->trigger();
+  backend->stop(id);
+  EXPECT_EQ(releases, 2);
+  delegate.onRecords = {};
+  delegate.onRelease = {};
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimationBackendTest, BinaryReentrantHostPauseWaitsForTheActiveFrame) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  int releases = 0;
+  delegate.onRelease = [&] { ++releases; };
+  auto id = backend->startAnimationFrame(
+      [&](AnimationTimestamp, AnimationFrame& frame) {
+        AnimatedPropsBuilder props;
+        props.setOpacity(0.5f);
+        auto values = std::exchange(props.records, {});
+        frame.write(10, node->getFamilyShared(), values);
+        backend->onAnimationPause();
+        EXPECT_EQ(releases, 0);
+        EXPECT_NE(frame.records.find(10), nullptr);
+      });
+  backend->trigger();
+  EXPECT_EQ(releases, 1);
+  backend->stop(id);
+  delegate.onRecords = {};
+  delegate.onRelease = {};
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimationBackendTest, BinaryCallbackFailureReleasesTheFrame) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  int releases = 0;
+  delegate.onRelease = [&] { ++releases; };
+  EXPECT_THROW(
+      backend->pushAnimationFrame(
+          [&](AnimationTimestamp, AnimationFrame& frame) {
+            AnimatedPropsBuilder props;
+            props.setOpacity(0.25f);
+            auto values = std::exchange(props.records, {});
+            frame.write(10, node->getFamilyShared(), values);
+            throw std::runtime_error("callback failure");
+          }),
+      std::runtime_error);
+  EXPECT_GT(releases, 0);
+  backend->pushAnimationFrame([&](AnimationTimestamp, AnimationFrame& frame) {
+    AnimatedPropsBuilder props;
+    props.setOpacity(0.75f);
+    auto values = std::exchange(props.records, {});
+    frame.write(10, node->getFamilyShared(), values);
+  });
+  EXPECT_EQ(delegate.synchronousBatchCount, 1);
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+TEST_F(AnimationBackendTest, BinaryReentrantPushKeepsTheOuterFrame) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<BinaryBackendFlags>());
+  bool nested = false;
+  delegate.onRecords = [&](const AnimationFrame& outer) {
+    if (nested || outer.empty())
+      return;
+    nested = true;
+    backend->pushAnimationFrame([&](AnimationTimestamp, AnimationFrame& frame) {
+      AnimatedPropsBuilder props;
+      props.setOpacity(0.75f);
+      auto values = std::exchange(props.records, {});
+      frame.write(20, node->getFamilyShared(), values);
+    });
+    auto slot = outer.records.find(10);
+    ASSERT_NE(slot, nullptr);
+    auto raw = decodeBinaryAnimatedProps(outer.records.records(*slot));
+    EXPECT_EQ(raw["opacity"], 0.25);
+  };
+  backend->pushAnimationFrame([&](AnimationTimestamp, AnimationFrame& frame) {
+    AnimatedPropsBuilder props;
+    props.setOpacity(0.25f);
+    auto values = std::exchange(props.records, {});
+    frame.write(10, node->getFamilyShared(), values);
+  });
+  EXPECT_TRUE(nested);
+  EXPECT_EQ(delegate.synchronousBatchCount, 2);
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
 
 TEST_F(
     AnimationBackendTest,

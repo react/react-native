@@ -20,6 +20,9 @@
 namespace facebook::react {
 
 struct AnimationMutations;
+#ifdef RN_SERIALIZABLE_STATE
+struct AnimationFrame;
+#endif
 
 using AnimationTimestamp = std::chrono::duration<double, std::milli>;
 using CallbackId = uint64_t;
@@ -28,6 +31,12 @@ class UIManagerAnimationBackend {
  public:
   using Callback = std::function<AnimationMutations(AnimationTimestamp)>;
 
+#ifdef RN_SERIALIZABLE_STATE
+  using FrameCallback = std::function<void(AnimationTimestamp, AnimationFrame &)>;
+  virtual CallbackId startAnimationFrame(const FrameCallback &callback);
+  virtual void pushAnimationFrame(const FrameCallback &callback);
+  virtual void onAnimationPause() {}
+#endif
   virtual ~UIManagerAnimationBackend() = default;
 
   virtual void onAnimationFrame(AnimationTimestamp timestamp) = 0;

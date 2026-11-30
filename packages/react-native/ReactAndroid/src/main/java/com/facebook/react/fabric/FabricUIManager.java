@@ -865,11 +865,19 @@ public class FabricUIManager
   @UiThread
   @ThreadConfined(UI)
   private void synchronouslyUpdateViewBinaryBatch(int[] records, Object[] rawProps) {
+    synchronouslyUpdateViewBinaryBatch(records, records.length, rawProps);
+  }
+
+  @SuppressLint("NotInvokedPrivateMethod")
+  @SuppressWarnings("unused")
+  @UiThread
+  @ThreadConfined(UI)
+  private void synchronouslyUpdateViewBinaryBatch(int[] records, int size, Object[] rawProps) {
     UiThreadUtil.assertOnUiThread();
     int commitNumber = mCurrentSynchronousCommitNumber++;
     ReactMarker.logFabricMarker(
         ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_START, null, commitNumber);
-    new BinaryAnimatedPropsMountItem(records, rawProps, mMountItemDispatcher)
+    new BinaryAnimatedPropsMountItem(records, rawProps, mMountItemDispatcher, size)
         .execute(mMountingManager);
     ReactMarker.logFabricMarker(
         ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_END, null, commitNumber);
@@ -1369,6 +1377,9 @@ public class FabricUIManager
   @Override
   public void onHostPause() {
     mDispatchUIFrameCallback.pause();
+    if (mBinding != null) {
+      mBinding.pauseAnimationBackend();
+    }
   }
 
   @Override
