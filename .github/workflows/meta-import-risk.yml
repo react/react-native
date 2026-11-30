@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check_export:
+  check_exemptions:
     if: github.repository == 'react/react-native'
     runs-on: ubuntu-latest
     permissions:
@@ -17,6 +17,7 @@ jobs:
       pull-requests: read
     outputs:
       exported: ${{ steps.check.outputs.exported }}
+      build_tooling: ${{ steps.check.outputs.build_tooling }}
     steps:
       - name: Checkout trusted base
         uses: actions/checkout@v6
@@ -25,20 +26,40 @@ jobs:
           persist-credentials: false
       # Do this before the model job, including on the PR-opened event: the
       # meta-codesync label may not have arrived yet.
-      - name: Identify Meta-exported pull requests
+      - name: Identify PRs exempt from Meta import risk triage
         id: check
         uses: actions/github-script@v8
         with:
           script: |
             const isMetaExportedPullRequest = require('./.github/workflow-scripts/isMetaExportedPullRequest');
+            const buildToolingOnly = require('./.github/workflow-scripts/buildToolingOnly');
             const {data: pr} = await github.rest.pulls.get({
               ...context.repo, pull_number: context.issue.number,
             });
-            core.setOutput('exported', isMetaExportedPullRequest(pr));
+            const exported = isMetaExportedPullRequest(pr);
+            core.setOutput('exported', exported);
+            if (exported) {
+              core.setOutput('build_tooling', 'none');
+              return;
+            }
+            // On a transient file-list error, let the classifier retry and
+            // conservatively report an unknown risk if it cannot inspect the PR.
+            let category = null;
+            try {
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, pull_number: context.issue.number, per_page: 100,
+              });
+              category = buildToolingOnly(files, pr.labels);
+            } catch {
+              core.warning('Could not inspect changed paths for build-tooling exemption.');
+            }
+            core.setOutput('build_tooling', category ?? 'none');
 
   classify:
-    needs: check_export
-    if: needs.check_export.outputs.exported == 'false'
+    needs: check_exemptions
+    if: >-
+      needs.check_exemptions.outputs.exported == 'false' &&
+      needs.check_exemptions.outputs.build_tooling == 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -76,13 +97,15 @@ jobs:
             }
 
   label:
-    needs: [check_export, classify]
+    needs: [check_exemptions, classify]
     # A newer PR event cancels the old run. Do not treat its missing output as
     # an unknown risk; only an explicit unknown from the classifier is fail-safe.
     if: >-
       always() && !cancelled() && github.repository == 'react/react-native' &&
-      (needs.check_export.outputs.exported == 'true' ||
-        (needs.check_export.outputs.exported == 'false' &&
+      (needs.check_exemptions.outputs.exported == 'true' ||
+        contains(fromJSON('["gradle","cocoapods"]'), needs.check_exemptions.outputs.build_tooling) ||
+        (needs.check_exemptions.outputs.exported == 'false' &&
+          needs.check_exemptions.outputs.build_tooling == 'none' &&
           contains(fromJSON('["low","high","unknown"]'), needs.classify.outputs.risk)))
     runs-on: ubuntu-latest
     permissions:
@@ -101,7 +124,8 @@ jobs:
       - name: Apply Meta Review Required when needed
         uses: actions/github-script@v8
         env:
-          EXPORTED: ${{ needs.check_export.outputs.exported }}
+          EXPORTED: ${{ needs.check_exemptions.outputs.exported }}
+          BUILD_TOOLING: ${{ needs.check_exemptions.outputs.build_tooling }}
           RISK: ${{ needs.classify.outputs.risk }}
         with:
           script: |
@@ -124,6 +148,18 @@ jobs:
             }
             if (process.env.EXPORTED === 'true') {
               core.setFailed('Export status changed after preflight; wait for a new PR event to classify it.');
+              return;
+            }
+            if (process.env.BUILD_TOOLING !== 'none' && !labels.includes('high-risk')) {
+              if (pr.head.sha !== context.payload.pull_request.head.sha) {
+                core.setFailed('PR head changed after build-tooling preflight; wait for a new PR event.');
+                return;
+              }
+              if (labels.includes('Meta Review Required')) {
+                await github.rest.issues.removeLabel({
+                  owner, repo, issue_number: number, name: 'Meta Review Required',
+                });
+              }
               return;
             }
             const stale = pr.head.sha !== context.payload.pull_request.head.sha;
