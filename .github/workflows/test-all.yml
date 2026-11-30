@@ -678,7 +678,7 @@ jobs:
 
   # Require this job in branch protection instead of a platform-specific build.
   # Unlike the builds, it reports a result even when a platform is intentionally skipped.
-  native_builds:
+  native_builds_gate:
     runs-on: ubuntu-latest
     needs: [check_code_changes, build_android, test_ios_rntester]
     if: ${{ always() && github.repository == 'react/react-native' }}
