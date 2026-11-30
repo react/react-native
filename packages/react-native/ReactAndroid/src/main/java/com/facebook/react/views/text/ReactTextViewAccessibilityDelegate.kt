@@ -31,9 +31,7 @@ internal class ReactTextViewAccessibilityDelegate(
     originalImportantForAccessibility: Int,
 ) : ReactAccessibilityDelegate(view, originalFocus, originalImportantForAccessibility) {
   private var accessibilityLinks: AccessibilityLinks? = null
-  private var textCursor = -1
-  private var breaks: BreakIterator? = null
-  private var breaksGranularity = 0
+  private var textTraversal: TextTraversal? = null
 
   init {
     accessibilityLinks = hostView.getTag(R.id.accessibility_links) as AccessibilityLinks?
@@ -239,7 +237,7 @@ internal class ReactTextViewAccessibilityDelegate(
   override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
     if (host is PreparedLayoutTextView && host.contentDescription.isNullOrEmpty()) {
       when (action) {
-        AccessibilityNodeInfoCompat.ACTION_SET_SELECTION -> textCursor = -1
+        AccessibilityNodeInfoCompat.ACTION_SET_SELECTION -> textTraversal?.cursor = -1
         AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
         AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY ->
             return traverseText(
@@ -254,28 +252,29 @@ internal class ReactTextViewAccessibilityDelegate(
   }
 
   internal fun resetTextTraversal() {
-    textCursor = -1
-    breaks = null
+    textTraversal = null
   }
 
   private fun traverseText(host: PreparedLayoutTextView, action: Int, granularity: Int): Boolean {
     val text = host.text ?: return false
-    val locale = host.resources.configuration.locales[0]
-    val breaks =
-        this.breaks?.takeIf { breaksGranularity == granularity }
-            ?: when (granularity) {
-              AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
-                  BreakIterator.getCharacterInstance(locale)
-              AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD ->
-                  BreakIterator.getWordInstance(locale)
-              else -> return false
-            }.also {
-              it.setText(text.toString())
-              this.breaks = it
-              breaksGranularity = granularity
-            }
+    var traversal = textTraversal
+    if (traversal == null || traversal.granularity != granularity) {
+      val locale = host.resources.configuration.locales[0]
+      val breaks =
+          when (granularity) {
+            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
+                BreakIterator.getCharacterInstance(locale)
+            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD ->
+                BreakIterator.getWordInstance(locale)
+            else -> return false
+          }
+      breaks.setText(text.toString())
+      traversal = TextTraversal(breaks, granularity, traversal?.cursor ?: -1)
+      textTraversal = traversal
+    }
+    val breaks = traversal.breaks
     val forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
-    var from = if (textCursor >= 0) textCursor else if (forward) 0 else text.length
+    var from = if (traversal.cursor >= 0) traversal.cursor else if (forward) 0 else text.length
     while (true) {
       val to = if (forward) breaks.following(from) else breaks.preceding(from)
       if (to == BreakIterator.DONE) {
@@ -287,7 +286,7 @@ internal class ReactTextViewAccessibilityDelegate(
           granularity == AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ||
               (start until end).any { Character.isLetterOrDigit(Character.codePointAt(text, it)) }
       ) {
-        textCursor = to
+        traversal.cursor = to
         @Suppress("DEPRECATION")
         val event =
             AccessibilityEvent.obtain(
@@ -403,6 +402,8 @@ internal class ReactTextViewAccessibilityDelegate(
 
     return null
   }
+
+  private class TextTraversal(val breaks: BreakIterator, val granularity: Int, var cursor: Int)
 
   class AccessibilityLinks(text: Spanned) {
     private val links: List<AccessibleLink>
