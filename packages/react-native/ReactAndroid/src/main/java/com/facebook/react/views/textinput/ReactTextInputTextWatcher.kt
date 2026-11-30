@@ -12,9 +12,12 @@ import android.text.TextWatcher
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.WritableNativeMap
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.EventDispatcher
 
+@OptIn(UnstableReactNativeAPI::class)
 internal class ReactTextInputTextWatcher(
     reactContext: ReactContext,
     private val editText: ReactEditText,
@@ -52,7 +55,10 @@ internal class ReactTextInputTextWatcher(
       val newStateData: WritableMap = WritableNativeMap()
       newStateData.putInt("mostRecentEventCount", editText.incrementAndGetEventCounter())
       newStateData.putInt("opaqueCacheId", editText.id)
-      stateWrapper.updateState(newStateData)
+      // Committing the state synchronously re-measures and re-lays out the input (and anything
+      // depending on its size) before the current frame is drawn, so the view's size and its
+      // text never disagree for a frame (e.g. when a multiline input gains or loses a line).
+      stateWrapper.updateState(newStateData, StateWrapper.UpdateMode.unstable_Immediate)
     }
 
     // The event that contains the event counter and updates it must be sent first.

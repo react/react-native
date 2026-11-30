@@ -1350,11 +1350,13 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         FLog.e(TAG, "onTextChanged[$id]: $s $start $before $count")
       }
 
+      // The cached spannable must be up to date before the listeners run: a listener may commit a
+      // state update synchronously, which measures this view through the cached spannable.
+      updateCachedSpannable()
+
       if (!isSettingTextFromJS) {
         listeners?.forEach { listener -> listener.onTextChanged(s, start, before, count) }
       }
-
-      updateCachedSpannable()
 
       onContentSizeChange()
     }
