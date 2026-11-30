@@ -132,12 +132,19 @@ public abstract class ReactActivity extends AppCompatActivity
 
   @Override
   public void onNewIntent(Intent intent) {
-    // Linking.getInitialURL() reads getIntent(), and a link that relaunches a reclaimed task
-    // arrives here before React Native can emit it as a url event.
-    setIntent(intent);
+    // Before React Native has a context, no url event can carry the link: it is the one JavaScript
+    // starts with, and Linking.getInitialURL() reads it from getIntent().
+    if (!hasReactContext()) {
+      setIntent(intent);
+    }
     if (!mDelegate.onNewIntent(intent)) {
       super.onNewIntent(intent);
     }
+  }
+
+  private boolean hasReactContext() {
+    ReactDelegate reactDelegate = getReactDelegate();
+    return reactDelegate != null && reactDelegate.getCurrentReactContext() != null;
   }
 
   @Override
