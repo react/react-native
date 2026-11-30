@@ -116,6 +116,18 @@ internal class DeviceInfoModule(reactContext: ReactApplicationContext) :
   }
 
   override fun onHostResume() {
+    updateFontScale()
+  }
+
+  /**
+   * Re-reads the font scale after a configuration change. An activity that handles `fontScale`
+   * itself (`android:configChanges`) stays resumed, so [onHostResume] alone misses the change.
+   */
+  fun onConfigurationChanged() {
+    updateFontScale()
+  }
+
+  private fun updateFontScale() {
     val newFontScale = reactApplicationContext.resources?.configuration?.fontScale
     if (newFontScale != null && newFontScale != fontScale) {
       fontScale = newFontScale
