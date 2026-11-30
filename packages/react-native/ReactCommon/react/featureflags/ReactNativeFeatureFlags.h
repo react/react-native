@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<095a2439c2db06e9ee161bdbde7498c1>>
+ * @generated SignedSource<<61b669719ed341332652257d1353fbe6>>
  */
 
 /**
@@ -115,6 +115,11 @@ class ReactNativeFeatureFlags {
    * When enabled, Android will accumulate updates in rawProps to reduce the number of mounting instructions for cascading re-renders.
    */
   RN_EXPORT static bool enableAccumulatedUpdatesInRawPropsAndroid();
+
+  /**
+   * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
+   */
+  RN_EXPORT static bool enableAliasedTextRoleInheritance();
 
   /**
    * Enables various optimizations throughout the path of measuring text on Android.
