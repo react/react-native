@@ -259,13 +259,11 @@ internal class ReactTextViewAccessibilityDelegate(
     val text = host.text ?: return false
     var traversal = textTraversal
     if (traversal == null || traversal.granularity != granularity) {
-      val locale = host.resources.configuration.locales[0]
       val breaks =
           when (granularity) {
             AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
-                BreakIterator.getCharacterInstance(locale)
-            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD ->
-                BreakIterator.getWordInstance(locale)
+                BreakIterator.getCharacterInstance()
+            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD -> BreakIterator.getWordInstance()
             else -> return false
           }
       breaks.setText(text.toString())
