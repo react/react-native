@@ -26,6 +26,8 @@ class StubViewTree {
 
   void dispatchCommand(const ShadowView &shadowView, const std::string &commandName, const folly::dynamic &args);
 
+  void sendAccessibilityEvent(const ShadowView &shadowView, const std::string &eventType);
+
   const StubView &getRootStubView() const;
 
   /*

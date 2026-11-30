@@ -1412,8 +1412,13 @@ public class FabricUIManager
     } else if ("viewHoverEnter".equals(eventTypeJS)) {
       eventType = AccessibilityEvent.TYPE_VIEW_HOVER_ENTER;
     } else {
-      throw new IllegalArgumentException(
-          "sendAccessibilityEventFromJS: invalid eventType " + eventTypeJS);
+      // The event can arrive after the call that sent it returned, so there is
+      // no caller left to throw to.
+      ReactSoftExceptionLogger.logSoftException(
+          TAG,
+          new IllegalArgumentException(
+              "sendAccessibilityEventFromJS: invalid eventType " + eventTypeJS));
+      return;
     }
     mMountItemDispatcher.addMountItem(
         MountItemFactory.createSendAccessibilityEventMountItem(surfaceId, reactTag, eventType));

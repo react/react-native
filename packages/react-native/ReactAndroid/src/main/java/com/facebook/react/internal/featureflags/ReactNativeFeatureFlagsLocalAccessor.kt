@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7bb012133d3e7b2f565a6cce09f2101e>>
+ * @generated SignedSource<<f39c200f44e66719f158bf4f0be520b3>>
  */
 
 /**
@@ -51,6 +51,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFixForAccessibilityEventRaceCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
@@ -393,6 +394,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableFabricLogs()
       accessedFeatureFlags.add("enableFabricLogs")
       enableFabricLogsCache = cached
+    }
+    return cached
+  }
+
+  override fun enableFixForAccessibilityEventRace(): Boolean {
+    var cached = enableFixForAccessibilityEventRaceCache
+    if (cached == null) {
+      cached = currentProvider.enableFixForAccessibilityEventRace()
+      accessedFeatureFlags.add("enableFixForAccessibilityEventRace")
+      enableFixForAccessibilityEventRaceCache = cached
     }
     return cached
   }

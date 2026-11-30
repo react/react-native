@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<393980a4441f7434f0e92d30444452f1>>
+ * @generated SignedSource<<e67d2b8e1047fab08773a5381c6e089e>>
  */
 
 /**
@@ -288,6 +288,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
+  }
+
+  bool enableFixForAccessibilityEventRace() override {
+    auto value = values_["enableFixForAccessibilityEventRace"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFixForAccessibilityEventRace();
   }
 
   bool enableFlexboxAutoMinSizeInStrictMode() override {

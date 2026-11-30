@@ -252,6 +252,17 @@ void StubViewTree::dispatchCommand(
   mountingLogs_.push_back(std::string(stream.str()));
 }
 
+void StubViewTree::sendAccessibilityEvent(
+    const ShadowView& shadowView,
+    const std::string& eventType) {
+  auto stream = std::ostringstream();
+
+  stream << "AccessibilityEvent {type: " << getComponentName(shadowView)
+         << ", nativeID: " << getNativeId(shadowView) << ", eventType: \""
+         << eventType << "\"}";
+  mountingLogs_.push_back(std::string(stream.str()));
+}
+
 std::vector<std::string> StubViewTree::takeMountingLogs() {
   auto logs = mountingLogs_;
   mountingLogs_.clear();

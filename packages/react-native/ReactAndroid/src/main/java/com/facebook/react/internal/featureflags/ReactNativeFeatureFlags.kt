@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<34bdbabf546b759301a91ae428fed6ec>>
+ * @generated SignedSource<<4fa37159234b35a53a07da3ba70abfa0>>
  */
 
 /**
@@ -191,6 +191,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableFabricLogs(): Boolean = accessor.enableFabricLogs()
+
+  /**
+   * Queues accessibility events with the mounts in the "update the rendering" step, as view commands are, so that an event follows the views that earlier commits in the task create.
+   */
+  @JvmStatic
+  public fun enableFixForAccessibilityEventRace(): Boolean = accessor.enableFixForAccessibilityEventRace()
 
   /**
    * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.

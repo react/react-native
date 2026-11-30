@@ -353,7 +353,19 @@ void Scheduler::uiManagerDidSendAccessibilityEvent(
 
   if (delegate_ != nullptr) {
     auto shadowView = ShadowView(*shadowNode);
-    delegate_->schedulerDidSendAccessibilityEvent(shadowView, eventType);
+    if (ReactNativeFeatureFlags::enableFixForAccessibilityEventRace()) {
+      // The platform looks the view up when the event arrives, so queue the
+      // event behind the mounts of earlier commits in the task.
+      runtimeScheduler_->scheduleRenderingUpdate(
+          shadowNode->getSurfaceId(),
+          [delegate = delegate_,
+           shadowView = std::move(shadowView),
+           eventType]() {
+            delegate->schedulerDidSendAccessibilityEvent(shadowView, eventType);
+          });
+    } else {
+      delegate_->schedulerDidSendAccessibilityEvent(shadowView, eventType);
+    }
   }
 }
 
