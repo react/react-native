@@ -15,10 +15,11 @@ import com.facebook.react.bridge.ReadableType
 /**
  * Represents a single layer of a background image: a gradient, or an image loaded from a `url()`.
  *
- * This class encapsulates gradient definitions (linear or radial) and `url()` images that can be
- * applied as background layers to React Native views. It provides parsing from React Native bridge
- * data and shader generation for rendering gradients.
+ * This class encapsulates gradient definitions (conic, linear or radial) and `url()` images that
+ * can be applied as background layers to React Native views. It provides parsing from React Native
+ * bridge data and shader generation for rendering gradients.
  *
+ * @see ConicGradient
  * @see LinearGradient
  * @see RadialGradient
  */
@@ -41,8 +42,7 @@ public class BackgroundImageLayer() {
     /**
      * Parses a ReadableMap into a BackgroundImageLayer.
      *
-     * The map should contain a "type" key specifying either "linear-gradient", "radial-gradient",
-     * or "url".
+     * The map should contain a "type" key specifying a supported gradient type, or "url".
      *
      * @param gradientMap The map containing the background image configuration
      * @param context Android context for resource resolution
@@ -69,6 +69,7 @@ public class BackgroundImageLayer() {
       }
 
       return when (gradientMap.getString("type")) {
+        "conic-gradient" -> ConicGradient.parse(gradientMap, context)
         "linear-gradient" -> LinearGradient.parse(gradientMap, context)
         "radial-gradient" -> RadialGradient.parse(gradientMap, context)
         else -> null

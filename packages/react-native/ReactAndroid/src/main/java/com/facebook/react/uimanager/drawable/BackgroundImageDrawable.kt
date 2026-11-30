@@ -34,6 +34,79 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
 
+private fun positionToPixels(lengthPercentage: LengthPercentage, availableSpace: Float): Float =
+    if (lengthPercentage.type == LengthPercentageType.PERCENT) {
+      lengthPercentage.resolve(availableSpace)
+    } else {
+      lengthPercentage.resolve(availableSpace).dpToPx()
+    }
+
+internal fun calculateBackgroundImageSize(
+    containerWidth: Float,
+    containerHeight: Float,
+    imageWidth: Float,
+    imageHeight: Float,
+    backgroundSize: BackgroundSize?,
+    repeat: BackgroundRepeat?,
+    hasIntrinsicRatio: Boolean = false,
+): Pair<Float, Float> {
+  var finalWidth = imageWidth
+  var finalHeight = imageHeight
+  // An `auto` dimension keeps the image's aspect ratio. Without a ratio (gradients), it stays at
+  // its intrinsic size.
+  val keepsRatio = hasIntrinsicRatio && imageWidth > 0 && imageHeight > 0
+  val ratio = if (keepsRatio) imageWidth / imageHeight else 0f
+  var xAuto = true
+  var yAuto = true
+
+  if (backgroundSize is BackgroundSize.LengthPercentageAuto) {
+    val w = backgroundSize.lengthPercentage.x
+    val h = backgroundSize.lengthPercentage.y
+    xAuto = backgroundSize.lengthPercentage.isXAuto()
+    yAuto = backgroundSize.lengthPercentage.isYAuto()
+    if (w != null) {
+      finalWidth = positionToPixels(w, containerWidth)
+    }
+    if (h != null) {
+      finalHeight = positionToPixels(h, containerHeight)
+    }
+    if (keepsRatio) {
+      if (!xAuto && yAuto) {
+        finalHeight = finalWidth / ratio
+      } else if (xAuto && !yAuto) {
+        finalWidth = finalHeight * ratio
+      }
+    }
+  }
+
+  if (repeat?.x == BackgroundRepeatKeyword.Round && finalWidth > 0) {
+    if (!FloatUtil.floatsEqual(containerWidth.rem(finalWidth), 0f)) {
+      // CSS rounds to the nearest whole number of tiles, but at least one.
+      val numRepeats = maxOf(1f, round(containerWidth / finalWidth))
+      finalWidth = containerWidth / numRepeats
+    }
+  }
+
+  if (repeat?.y == BackgroundRepeatKeyword.Round && finalHeight > 0) {
+    if (!FloatUtil.floatsEqual(containerHeight.rem(finalHeight), 0f)) {
+      // CSS rounds to the nearest whole number of tiles, but at least one.
+      val numRepeats = maxOf(1f, round(containerHeight / finalHeight))
+      finalHeight = containerHeight / numRepeats
+    }
+  }
+
+  // With `round` on one axis only, an `auto` other axis is scaled again to restore the ratio.
+  val roundX = repeat?.x == BackgroundRepeatKeyword.Round
+  val roundY = repeat?.y == BackgroundRepeatKeyword.Round
+  if (keepsRatio && roundX && !roundY && yAuto) {
+    finalHeight = finalWidth / ratio
+  } else if (keepsRatio && roundY && !roundX && xAuto) {
+    finalWidth = finalHeight * ratio
+  }
+
+  return finalWidth to finalHeight
+}
+
 internal class BackgroundImageDrawable(
     private val context: Context,
     /*
@@ -98,6 +171,11 @@ internal class BackgroundImageDrawable(
   override fun onBoundsChange(bounds: Rect) {
     super.onBoundsChange(bounds)
     needUpdatePath = true
+  }
+
+  override fun onLayoutDirectionChanged(layoutDirection: Int): Boolean {
+    invalidateSelf()
+    return true
   }
 
   override fun setAlpha(alpha: Int) {
@@ -181,9 +259,9 @@ internal class BackgroundImageDrawable(
                 backgroundPositioningArea.height(),
                 intrinsicWidth,
                 intrinsicHeight,
-                uri != null,
                 size,
                 repeat,
+                hasIntrinsicRatio = uri != null,
             )
 
         if (tileWidth <= 0 || tileHeight <= 0) {
@@ -387,82 +465,6 @@ internal class BackgroundImageDrawable(
       backgroundImageClipPath = Path()
       backgroundImageClipPath?.addRect(paintingArea, Path.Direction.CW)
     }
-  }
-
-  private fun positionToPixels(lengthPercentage: LengthPercentage, availableSpace: Float): Float =
-      if (lengthPercentage.type == LengthPercentageType.PERCENT) {
-        lengthPercentage.resolve(availableSpace)
-      } else {
-        lengthPercentage.resolve(availableSpace).dpToPx()
-      }
-
-  private fun calculateBackgroundImageSize(
-      containerWidth: Float,
-      containerHeight: Float,
-      imageWidth: Float,
-      imageHeight: Float,
-      hasIntrinsicRatio: Boolean,
-      backgroundSize: BackgroundSize?,
-      repeat: BackgroundRepeat?,
-  ): Pair<Float, Float> {
-    var finalWidth = imageWidth
-    var finalHeight = imageHeight
-    // An `auto` dimension keeps the image's aspect ratio. Without a ratio (gradients), it stays at
-    // its intrinsic size.
-    val keepsRatio = hasIntrinsicRatio && imageWidth > 0 && imageHeight > 0
-    val ratio = if (keepsRatio) imageWidth / imageHeight else 0f
-    var xAuto = true
-    var yAuto = true
-
-    if (backgroundSize is BackgroundSize.LengthPercentageAuto) {
-      val w = backgroundSize.lengthPercentage.x
-      val h = backgroundSize.lengthPercentage.y
-      xAuto = backgroundSize.lengthPercentage.isXAuto()
-      yAuto = backgroundSize.lengthPercentage.isYAuto()
-      if (keepsRatio) {
-        if (w != null) {
-          finalWidth = positionToPixels(w, containerWidth)
-        }
-        if (h != null) {
-          finalHeight = positionToPixels(h, containerHeight)
-        }
-        if (!xAuto && yAuto) {
-          finalHeight = finalWidth / ratio
-        } else if (xAuto && !yAuto) {
-          finalWidth = finalHeight * ratio
-        }
-      } else if (w != null && h != null) {
-        finalWidth = positionToPixels(w, containerWidth)
-        finalHeight = positionToPixels(h, containerHeight)
-      }
-    }
-
-    if (repeat?.x == BackgroundRepeatKeyword.Round && finalWidth > 0) {
-      if (!FloatUtil.floatsEqual(containerWidth.rem(finalWidth), 0f)) {
-        // CSS rounds to the nearest whole number of tiles, but at least one.
-        val numRepeats = maxOf(1f, round(containerWidth / finalWidth))
-        finalWidth = containerWidth / numRepeats
-      }
-    }
-
-    if (repeat?.y == BackgroundRepeatKeyword.Round && finalHeight > 0) {
-      if (!FloatUtil.floatsEqual(containerHeight.rem(finalHeight), 0f)) {
-        // CSS rounds to the nearest whole number of tiles, but at least one.
-        val numRepeats = maxOf(1f, round(containerHeight / finalHeight))
-        finalHeight = containerHeight / numRepeats
-      }
-    }
-
-    // With `round` on one axis only, an `auto` other axis is scaled again to restore the ratio.
-    val roundX = repeat?.x == BackgroundRepeatKeyword.Round
-    val roundY = repeat?.y == BackgroundRepeatKeyword.Round
-    if (keepsRatio && roundX && !roundY && yAuto) {
-      finalHeight = finalWidth / ratio
-    } else if (keepsRatio && roundY && !roundX && xAuto) {
-      finalWidth = finalHeight * ratio
-    }
-
-    return finalWidth to finalHeight
   }
 
   private fun calculateBackgroundPosition(
