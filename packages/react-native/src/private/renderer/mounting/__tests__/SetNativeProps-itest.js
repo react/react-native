@@ -22,7 +22,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useLayoutEffect, useState} from 'react';
-import {Animated, LayoutAnimation, View} from 'react-native';
+import {AccessibilityInfo, Animated, LayoutAnimation, View} from 'react-native';
 import {
   ReactNativeFeatureFlags,
   getInternalInstanceHandleFromPublicInstance,
@@ -71,6 +71,24 @@ describe('setNativeProps', () => {
         <rn-view nativeID="child-0" testID="test-0" key="0" />
         <rn-view nativeID="child-1" testID="test-1" key="1" />
         <rn-view nativeID="child-2" testID="test-2" key="2" />
+      </rn-view>,
+    );
+  });
+
+  test('applies the props from calls in microtasks', () => {
+    const root = Fantom.createRoot();
+    const ref = React.createRef<HostInstance>();
+    renderSiblings(root, [ref]);
+
+    Fantom.runTask(() => {
+      queueMicrotask(() => {
+        nullthrows(ref.current).setNativeProps({testID: 'microtask'});
+      });
+    });
+
+    expect(root.getRenderedOutput({props: ['testID']}).toJSX()).toEqual(
+      <rn-view>
+        <rn-view testID="microtask" />
       </rn-view>,
     );
   });
@@ -201,36 +219,11 @@ describe('setNativeProps', () => {
     });
   });
 
-  test('is visible to ResizeObserver in the same task', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<HostInstance>();
-    const log: Array<string> = [];
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} style={{width: 100, height: 100}} />);
-    });
-    Fantom.runTask(() => {
-      new ResizeObserver(entries => {
-        log.push(`observed ${entries[0].contentRect.width}`);
-      }).observe(nullthrows(ref.current));
-    });
-    log.length = 0;
-
-    Fantom.runTask(() => {
-      Fantom.scheduleTask(() => {
-        log.push('next task');
-      });
-      nullthrows(ref.current).setNativeProps({style: {width: 50}});
-    });
-
-    expect(log).toEqual(['observed 50', 'next task']);
-  });
-
   describe('with a React update in the same event handler', () => {
-    // A discrete event makes React commit in the same task as the handler,
-    // which sets the label and calls `setNativeProps` on `ref`.
+    // A discrete event makes React render in a microtask after the handler,
+    // which calls `setNativeProps` on `ref` and then sets the label.
     function renderAndClick(
-      {updateFirst}: {updateFirst: boolean},
+      {callInMicrotask}: {callInMicrotask: boolean},
       ref: {readonly current: ?HostInstance},
       renderChildren: (label: string) => React.Node,
     ) {
@@ -244,13 +237,15 @@ describe('setNativeProps', () => {
             nativeID="parent"
             ref={containerRef}
             onClick={() => {
-              if (updateFirst) {
-                setLabel('second');
+              const call = () => {
+                nullthrows(ref.current).setNativeProps({testID: 'native'});
+              };
+              if (callInMicrotask) {
+                queueMicrotask(call);
+              } else {
+                call();
               }
-              nullthrows(ref.current).setNativeProps({testID: 'native'});
-              if (!updateFirst) {
-                setLabel('second');
-              }
+              setLabel('second');
             }}>
             {renderChildren(label)}
           </View>
@@ -260,15 +255,22 @@ describe('setNativeProps', () => {
       Fantom.runTask(() => {
         root.render(<TestComponent />);
       });
-      Fantom.dispatchNativeEvent(nullthrows(containerRef.current), 'click');
+      Fantom.dispatchNativeEvent(
+        nullthrows(containerRef.current),
+        'click',
+        {},
+        {category: Fantom.NativeEventCategory.Discrete},
+      );
       return root;
     }
 
-    for (const updateFirst of [false, true]) {
-      const order = updateFirst ? 'before' : 'after';
-      test(`keeps the props when React updates another subtree ${order} the call`, () => {
+    for (const callInMicrotask of [false, true]) {
+      const caller = callInMicrotask
+        ? 'a microtask that runs before React renders'
+        : 'the handler';
+      test(`keeps the props when React updates another subtree, with the call in ${caller}`, () => {
         const ref = React.createRef<HostInstance>();
-        const root = renderAndClick({updateFirst}, ref, label => [
+        const root = renderAndClick({callInMicrotask}, ref, label => [
           <View key="a" nativeID="a">
             <View nativeID="target" ref={ref} />
           </View>,
@@ -291,9 +293,9 @@ describe('setNativeProps', () => {
         );
       });
 
-      test(`lets React override the props when it updates ${order} the call`, () => {
+      test(`lets React override the props, with the call in ${caller}`, () => {
         const ref = React.createRef<HostInstance>();
-        const root = renderAndClick({updateFirst}, ref, label => (
+        const root = renderAndClick({callInMicrotask}, ref, label => (
           <View nativeID="target" ref={ref} testID={label} />
         ));
 
@@ -378,6 +380,74 @@ describe('setNativeProps', () => {
     expect(revision).toBe(before + 1);
   });
 
+  test('mounts the props before an accessibility event sent after the call', () => {
+    const root = Fantom.createRoot();
+    const ref = React.createRef<HostInstance>();
+    renderSiblings(root, [ref]);
+    const element = nullthrows(ref.current);
+    root.takeMountingManagerLogs();
+
+    Fantom.runTask(() => {
+      element.setNativeProps({testID: 'native'});
+      AccessibilityInfo.sendAccessibilityEvent(element, 'focus');
+    });
+
+    expect(root.takeMountingManagerLogs()).toEqual([
+      'Update {type: "View", nativeID: "child-0"}',
+      'AccessibilityEvent {type: "View", nativeID: "child-0", eventType: "focus"}',
+    ]);
+  });
+
+  test('commits calls from an event handler before React renders the update it schedules', () => {
+    const root = Fantom.createRoot();
+    const targetRef = React.createRef<HostInstance>();
+    const buttonRef = React.createRef<HostInstance>();
+    const panelRef = React.createRef<HostInstance>();
+
+    function Test(): React.Node {
+      const [open, setOpen] = useState(false);
+      const [label, setLabel] = useState('initial');
+      useLayoutEffect(() => {
+        if (open) {
+          // A read commits any pending calls. With commit branching off,
+          // mounting them also mounts React's commit, ahead of the update below.
+          nullthrows(panelRef.current).getBoundingClientRect();
+          setLabel('measured');
+        }
+      }, [open]);
+      return (
+        <View nativeID="parent">
+          <View nativeID="target" ref={targetRef} />
+          <View
+            nativeID="button"
+            ref={buttonRef}
+            onPointerUp={() => {
+              nullthrows(targetRef.current).setNativeProps({testID: 'native'});
+              setOpen(true);
+            }}
+          />
+          {open ? <View nativeID={`panel-${label}`} ref={panelRef} /> : null}
+        </View>
+      );
+    }
+
+    Fantom.runTask(() => {
+      root.render(<Test />);
+    });
+    root.takeMountingManagerLogs();
+
+    Fantom.dispatchNativeEvent(
+      buttonRef,
+      'onPointerUp',
+      {x: 0, y: 0},
+      {category: Fantom.NativeEventCategory.Discrete},
+    );
+
+    const logs = root.takeMountingManagerLogs();
+    expect(logs).toContain('Create {type: "View", nativeID: "panel-measured"}');
+    expect(logs.filter(log => log.includes('panel-initial'))).toEqual([]);
+  });
+
   test('commits calls from a ResizeObserver callback that disconnects', () => {
     const root = Fantom.createRoot();
     const observedRef = React.createRef<HostInstance>();
@@ -433,13 +503,36 @@ describe('setNativeProps', () => {
           }
         });
 
-        // A commit per call would clone the first node again, as a sibling of
-        // the second.
+        // With a commit per call, the second call clones the first node
+        // again, as a sibling of the second.
         expect(getRevision()).toBe(before + 1);
       });
 
-      // With the flag off, these reads see the tree from the task's first read
-      // or React commit.
+      test('is visible to ResizeObserver in the same task', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<HostInstance>();
+        const log: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} style={{width: 100, height: 100}} />);
+        });
+        Fantom.runTask(() => {
+          new ResizeObserver(entries => {
+            log.push(`observed ${entries[0].contentRect.width}`);
+          }).observe(nullthrows(ref.current));
+        });
+        log.length = 0;
+
+        Fantom.runTask(() => {
+          Fantom.scheduleTask(() => {
+            log.push('next task');
+          });
+          nullthrows(ref.current).setNativeProps({style: {width: 50}});
+        });
+
+        expect(log).toEqual(['observed 50', 'next task']);
+      });
+
       test('is visible to reads after an earlier read in the task', () => {
         const root = Fantom.createRoot();
         const ref = React.createRef<HostInstance>();
@@ -458,6 +551,8 @@ describe('setNativeProps', () => {
         expect(width).toBe(100);
       });
 
+      // With the flag off and commit branching on, the call commits to the
+      // main branch, which the merge of React's revision replaces.
       test('is visible to reads in a layout effect', () => {
         const root = Fantom.createRoot();
         const ref = React.createRef<HostInstance>();
@@ -492,7 +587,6 @@ describe('setNativeProps', () => {
         ).toEqual(<rn-view nativeID="target" width="100" />);
       });
 
-      // With the flag off, the inner observer misses the change.
       test("is visible to ResizeObserver from another observer's callback", () => {
         const root = Fantom.createRoot();
         const outerRef = React.createRef<HostInstance>();
