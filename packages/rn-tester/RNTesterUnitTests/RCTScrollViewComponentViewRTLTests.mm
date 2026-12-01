@@ -30,8 +30,8 @@ static Props::Shared scrollViewProps(bool horizontal)
 static LayoutMetrics layoutMetrics(LayoutDirection direction)
 {
   LayoutMetrics metrics;
-  metrics.frame = facebook::react::Rect{
-      facebook::react::Point{0, 0}, facebook::react::Size{kViewSize.width, kViewSize.height}};
+  metrics.frame =
+      facebook::react::Rect{facebook::react::Point{0, 0}, facebook::react::Size{kViewSize.width, kViewSize.height}};
   metrics.layoutDirection = direction;
   return metrics;
 }
@@ -43,8 +43,7 @@ static LayoutMetrics layoutMetrics(LayoutDirection direction)
 
 - (RCTScrollViewComponentView *)scrollViewWithHorizontal:(bool)horizontal direction:(LayoutDirection)direction
 {
-  RCTScrollViewComponentView *view =
-      [[RCTScrollViewComponentView alloc] initWithFrame:CGRect{CGPointZero, kViewSize}];
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRect{CGPointZero, kViewSize}];
   [view updateProps:scrollViewProps(horizontal) oldProps:view.props];
   [view updateLayoutMetrics:layoutMetrics(direction) oldLayoutMetrics:EmptyLayoutMetrics];
   [self setContentSize:kContentSize ofView:view];

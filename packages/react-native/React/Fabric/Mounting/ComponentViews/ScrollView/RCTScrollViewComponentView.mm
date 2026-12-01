@@ -330,8 +330,8 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     _containerView.transform = transform;
     _scrollView.transform = transform;
   }
-  _scrollView.semanticContentAttribute = (rtl && !mirrored) ? UISemanticContentAttributeForceRightToLeft
-                                                            : UISemanticContentAttributeForceLeftToRight;
+  _scrollView.semanticContentAttribute =
+      (rtl && !mirrored) ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
 }
 
 - (bool)isInverted
