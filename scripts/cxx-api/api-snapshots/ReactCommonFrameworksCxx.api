@@ -1825,13 +1825,14 @@ class facebook::react::ParagraphEventEmitter : public facebook::react::ViewEvent
   public void onTextLayout(const facebook::react::LinesMeasurements& linesMeasurements) const;
 }
 
-class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, ParagraphState>, public facebook::react::BaseTextShadowNode {
+class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, ParagraphState>, public facebook::react::BaseTextShadowNode, public facebook::react::TextLayoutLinesProvider {
   protected virtual bool shouldNewRevisionDirtyMeasurement(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment) const override;
   public ParagraphShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ParagraphShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
   public static facebook::react::ShadowNodeTraits BaseTraits();
   public virtual Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const override;
   public virtual facebook::react::Size measureContent(const facebook::react::LayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const override;
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const override;
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
   public void setTextLayoutManager(std::shared_ptr<const TextLayoutManager> textLayoutManager);
 }
@@ -2536,6 +2537,11 @@ class facebook::react::TextInputState {
   public facebook::react::AttributedStringBox attributedStringBox;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public int64_t mostRecentEventCount;
+}
+
+class facebook::react::TextLayoutLinesProvider {
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const = 0;
+  public virtual ~TextLayoutLinesProvider() = default;
 }
 
 class facebook::react::TextMeasureCacheKey {
@@ -6093,6 +6099,7 @@ facebook::react::dom::DOMSizeRounded facebook::react::dom::getInnerSize(const fa
 facebook::react::dom::DOMSizeRounded facebook::react::dom::getScrollSize(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::RNMeasureRect facebook::react::dom::measure(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::optional<facebook::react::dom::DOMRect> facebook::react::dom::measureLayout(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::ShadowNode& relativeToShadowNode);
+std::shared_ptr<const facebook::react::LinesMeasurements> facebook::react::dom::getTextLayoutLines(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getElementById(const std::shared_ptr<const facebook::react::ShadowNode>& currentRevision, const std::string& id);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getParentNode(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::string facebook::react::dom::getTagName(const facebook::react::ShadowNode& shadowNode);
