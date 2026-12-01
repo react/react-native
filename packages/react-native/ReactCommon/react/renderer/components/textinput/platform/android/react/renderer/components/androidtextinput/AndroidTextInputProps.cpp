@@ -49,6 +49,54 @@ static std::string convertFontWeight(
   return convertRawProp(context, rawProps, "fontWeight", sourceValue, {});
 }
 
+static AndroidTextInputEvents convertRawProp(
+    const PropsParserContext& context,
+    const RawProps& rawProps,
+    const AndroidTextInputEvents& sourceValue) {
+  using Offset = AndroidTextInputEvents::Offset;
+  AndroidTextInputEvents result{};
+  result.set(
+      Offset::KeyPress,
+      convertRawProp(
+          context,
+          rawProps,
+          "onKeyPress",
+          sourceValue[Offset::KeyPress],
+          false));
+  result.set(
+      Offset::SelectionChange,
+      convertRawProp(
+          context,
+          rawProps,
+          "onSelectionChange",
+          sourceValue[Offset::SelectionChange],
+          false));
+  result.set(
+      Offset::ContentSizeChange,
+      convertRawProp(
+          context,
+          rawProps,
+          "onContentSizeChange",
+          sourceValue[Offset::ContentSizeChange],
+          false));
+  result.set(
+      Offset::Scroll,
+      convertRawProp(
+          context, rawProps, "onScroll", sourceValue[Offset::Scroll], false));
+  return result;
+}
+
+static void updateEventProp(
+    folly::dynamic& result,
+    const AndroidTextInputEvents& newEvents,
+    const AndroidTextInputEvents& oldEvents,
+    AndroidTextInputEvents::Offset offset,
+    const char* name) {
+  if (newEvents[offset] != oldEvents[offset]) {
+    result[name] = newEvents[offset];
+  }
+}
+
 AndroidTextInputProps::AndroidTextInputProps(
     const PropsParserContext &context,
     const AndroidTextInputProps &sourceProps,
@@ -167,16 +215,7 @@ AndroidTextInputProps::AndroidTextInputProps(
           {false})),
       fontWeight(convertFontWeight(context, rawProps, sourceProps.fontWeight)),
       fontFamily(convertRawProp(context, rawProps, "fontFamily", sourceProps.fontFamily, {})),
-      onKeyPress(convertRawProp(context, rawProps, "onKeyPress", sourceProps.onKeyPress, {false})),
-      onSelectionChange(convertRawProp(context, rawProps,
-          "onSelectionChange",
-          sourceProps.onSelectionChange,
-          {false})),
-      onContentSizeChange(convertRawProp(context, rawProps,
-          "onContentSizeChange",
-          sourceProps.onContentSizeChange,
-          {false})),
-      onScroll(convertRawProp(context, rawProps, "onScroll", sourceProps.onScroll, {false})),
+      textInputEvents(convertRawProp(context, rawProps, sourceProps.textInputEvents)),
       // See AndroidTextInputComponentDescriptor for usage
       // TODO T63008435: can these, and this feature, be removed entirely?
       hasPadding(hasValue(rawProps, sourceProps.hasPadding, "padding")),
@@ -207,6 +246,16 @@ AndroidTextInputProps::AndroidTextInputProps(
           "paddingStart")),
       hasPaddingEnd(hasValue(rawProps, sourceProps.hasPaddingEnd, "paddingEnd")) {
 }
+
+#define TEXT_INPUT_EVENT_CASE(eventType)                                 \
+  case CONSTEXPR_RAW_PROPS_KEY_HASH("on" #eventType): {                  \
+    bool res = false;                                                    \
+    if (value.hasValue()) {                                              \
+      fromRawValue(context, value, res);                                 \
+    }                                                                    \
+    textInputEvents.set(AndroidTextInputEvents::Offset::eventType, res); \
+    return;                                                              \
+  }
 
 void AndroidTextInputProps::setProp(
     const PropsParserContext& context,
@@ -252,10 +301,10 @@ void AndroidTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(textAlign);
     RAW_SET_PROP_SWITCH_CASE_BASIC(includeFontPadding);
     RAW_SET_PROP_SWITCH_CASE_BASIC(fontFamily);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(onKeyPress);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(onSelectionChange);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(onContentSizeChange);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(onScroll);
+    TEXT_INPUT_EVENT_CASE(KeyPress);
+    TEXT_INPUT_EVENT_CASE(SelectionChange);
+    TEXT_INPUT_EVENT_CASE(ContentSizeChange);
+    TEXT_INPUT_EVENT_CASE(Scroll);
 
     case CONSTEXPR_RAW_PROPS_KEY_HASH("value"): {
       fromRawValue(context, value, this->value, {});
@@ -665,20 +714,25 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
         : folly::dynamic(nullptr);
   }
 
-  if (onKeyPress != oldProps->onKeyPress) {
-    result["onKeyPress"] = onKeyPress;
-  }
-
-  if (onSelectionChange != oldProps->onSelectionChange) {
-    result["onSelectionChange"] = onSelectionChange;
-  }
-
-  if (onContentSizeChange != oldProps->onContentSizeChange) {
-    result["onContentSizeChange"] = onContentSizeChange;
-  }
-
-  if (onScroll != oldProps->onScroll) {
-    result["onScroll"] = onScroll;
+  if (textInputEvents != oldProps->textInputEvents) {
+    using Offset = AndroidTextInputEvents::Offset;
+    const auto& oldEvents = oldProps->textInputEvents;
+    updateEventProp(
+        result, textInputEvents, oldEvents, Offset::KeyPress, "onKeyPress");
+    updateEventProp(
+        result,
+        textInputEvents,
+        oldEvents,
+        Offset::SelectionChange,
+        "onSelectionChange");
+    updateEventProp(
+        result,
+        textInputEvents,
+        oldEvents,
+        Offset::ContentSizeChange,
+        "onContentSizeChange");
+    updateEventProp(
+        result, textInputEvents, oldEvents, Offset::Scroll, "onScroll");
   }
 
   return result;
