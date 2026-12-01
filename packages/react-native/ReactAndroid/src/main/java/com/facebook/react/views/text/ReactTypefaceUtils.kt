@@ -56,11 +56,16 @@ public object ReactTypefaceUtils {
     if (fontVariantArray == null || fontVariantArray.size() == 0) {
       return null
     }
+    return fontFeatureSettings(
+        (0 until fontVariantArray.size()).map { fontVariantArray.getString(it) }
+    )
+  }
 
+  /** Returns the OpenType feature settings for the given fontVariant values. */
+  internal fun fontFeatureSettings(fontVariants: List<String?>): String {
     val features = mutableListOf<String>()
-    for (i in 0 until fontVariantArray.size()) {
+    for (fontVariant in fontVariants) {
       // see https://docs.microsoft.com/en-us/typography/opentype/spec/featurelist
-      val fontVariant = fontVariantArray.getString(i)
       when (fontVariant) {
         "small-caps" -> features.add("'smcp'")
         "oldstyle-nums" -> features.add("'onum'")
