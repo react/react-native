@@ -11,6 +11,7 @@
 import type {ViewProps} from '../../../../../Libraries/Components/View/ViewPropTypes';
 import type {
   DirectEventHandler,
+  Float,
   Int32,
   WithDefault,
 } from '../../../../../Libraries/Types/CodegenTypes';
@@ -50,6 +51,9 @@ type RCTModalHostViewNativeProps = Readonly<{
    */
   transparent?: WithDefault<boolean, false>,
 
+  /** Amount of Android system dimming behind a non-transparent modal. */
+  dimAmount?: WithDefault<Float, 0.5>,
+
   /**
    * The `statusBarTranslucent` prop determines whether your modal should go under
    * the system statusbar.
@@ -73,6 +77,12 @@ type RCTModalHostViewNativeProps = Readonly<{
    * See https://reactnative.dev/docs/modal#hardwareaccelerated
    */
   hardwareAccelerated?: WithDefault<boolean, false>,
+
+  /** Whether the Android window should match the modal content bounds. */
+  contentSized?: WithDefault<boolean, false>,
+
+  /** Whether a completed outside tap invokes `onRequestClose` on Android. */
+  dismissOnClickOutside?: WithDefault<boolean, false>,
 
   /**
    * The `onRequestClose` callback is called when the user taps the hardware

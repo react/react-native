@@ -42,8 +42,13 @@ export interface ModalBaseProps {
   onShow?: ((event: NativeSyntheticEvent<any>) => void) | undefined;
 
   /**
-   * The `backdropColor` props sets the background color of the modal's container.
-   * Defaults to `white` if not provided and transparent is `false`. Ignored if `transparent` is `true`.
+   * The backdrop color of the modal's container. Ignored if `transparent` is
+   * `true`. On Android, this overrides the transparent background implied by
+   * an explicit `dimAmount`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container
+   * color. On Android, keep using `backdropColor` if you need a custom color
+   * while setting `dimAmount`.
    */
   backdropColor?: ColorValue | undefined;
 
@@ -94,6 +99,31 @@ export interface ModalPropsIOS {
 }
 
 export interface ModalPropsAndroid {
+  /**
+   * Sizes the Android window to its content instead of the parent window.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   * @platform android
+   */
+  contentSized?: boolean | undefined;
+
+  /**
+   * Invokes `onRequestClose` for a completed outside tap on a content-sized window.
+   * Outside taps do not reach the presenting screen, even when dismissal is disabled.
+   * @platform android
+   */
+  dismissOnClickOutside?: boolean | undefined;
+
+  /**
+   * Amount of system dimming behind the modal, between 0 and 1.
+   * Ignored if `transparent` is `true`. When set, the modal's container
+   * defaults to a transparent background instead of `white`, unless
+   * `backdropColor` is set.
+   * @default 0.5
+   * @platform android
+   */
+  dimAmount?: number | undefined;
+
   /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */

@@ -49,6 +49,11 @@ internal class ReactModalHostManager :
     view.transparent = value
   }
 
+  @ReactProp(name = "dimAmount", defaultFloat = 0.5f)
+  override fun setDimAmount(view: ReactModalHostView, value: Float) {
+    view.dimAmount = value
+  }
+
   @ReactProp(name = "statusBarTranslucent")
   override fun setStatusBarTranslucent(view: ReactModalHostView, value: Boolean) {
     view.statusBarTranslucent = value
@@ -67,6 +72,16 @@ internal class ReactModalHostManager :
   @ReactProp(name = "visible")
   override fun setVisible(view: ReactModalHostView, value: Boolean) {
     // iOS only
+  }
+
+  @ReactProp(name = "contentSized", defaultBoolean = false)
+  override fun setContentSized(view: ReactModalHostView, value: Boolean) {
+    view.contentSized = value
+  }
+
+  @ReactProp(name = "dismissOnClickOutside", defaultBoolean = false)
+  override fun setDismissOnClickOutside(view: ReactModalHostView, value: Boolean) {
+    view.dismissOnClickOutside = value
   }
 
   @ReactProp(name = "presentationStyle")

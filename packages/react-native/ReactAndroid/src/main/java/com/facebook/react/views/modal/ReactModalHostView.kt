@@ -15,6 +15,8 @@ import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
 import android.os.Build
+import android.view.GestureDetector
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -77,8 +79,19 @@ public class ReactModalHostView(context: ThemedReactContext) :
     private set
 
   public var transparent: Boolean = false
+  internal var dimAmount: Float = 0.5f
   public var onShowListener: DialogInterface.OnShowListener? = null
   public var onRequestCloseListener: OnRequestCloseListener? = null
+
+  internal var contentSized: Boolean = false
+    set(value) {
+      if (field != value) {
+        field = value
+        createNewDialog = true
+      }
+    }
+
+  internal var dismissOnClickOutside: Boolean = false
 
   public var statusBarTranslucent: Boolean = false
     get() = field || isEdgeToEdgeFeatureFlagOn
@@ -125,6 +138,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
   // creation through the theme
   // but transparency does not since we can access the window to update the property.
   private var createNewDialog = false
+  private var dropped = false
 
   init {
     dialogRootViewGroup = DialogRootViewGroup(context)
@@ -137,7 +151,31 @@ public class ReactModalHostView(context: ThemedReactContext) :
   override fun shouldDelayChildPressedState(): Boolean = false
 
   protected override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    // Do nothing as we are laid out by UIManager
+    if (!contentSized || !hasContentSizedBounds()) {
+      return
+    }
+
+    if (dialog == null) {
+      showOrUpdate()
+    } else if (changed) {
+      resizeContentSizedDialog()
+    }
+  }
+
+  private fun hasContentSizedBounds(): Boolean =
+      isAttachedToWindow && !dropped && width > 0 && height > 0
+
+  private fun resizeContentSizedDialog() {
+    val currentDialog = dialog ?: return
+    val window = currentDialog.window ?: return
+    if (!currentDialog.isShowing || window.peekDecorView()?.isAttachedToWindow != true) {
+      return
+    }
+    try {
+      window.setLayout(width, height)
+    } catch (e: IllegalArgumentException) {
+      FLog.e(TAG, "ReactModalHostView: error while resizing dialog: ", e.message)
+    }
   }
 
   override fun setId(id: Int) {
@@ -149,7 +187,11 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   protected override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    dropped = false
     (context as ThemedReactContext).addLifecycleEventListener(this)
+    if (contentSized && dialog == null) {
+      showOrUpdate()
+    }
   }
 
   protected override fun onDetachedFromWindow() {
@@ -190,6 +232,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent): Boolean = false
 
   public fun onDropInstance() {
+    dropped = true
     (context as ThemedReactContext).removeLifecycleEventListener(this)
     dismiss()
   }
@@ -257,6 +300,13 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public fun showOrUpdate() {
     UiThreadUtil.assertOnUiThread()
 
+    val currentActivity = getCurrentActivity()
+    val activityCanShow =
+        currentActivity != null && !currentActivity.isFinishing && !currentActivity.isDestroyed
+    if (contentSized && (!hasContentSizedBounds() || !activityCanShow)) {
+      return
+    }
+
     // If the existing Dialog is currently up, we may need to redraw it or we may be able to update
     // the property without having to recreate the dialog
     if (createNewDialog) {
@@ -280,8 +330,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
           else -> R.style.Theme_FullScreenDialog
         }
 
-    val currentActivity = getCurrentActivity()
-    val newDialog = ComponentDialog(currentActivity ?: context, theme)
+    val newDialog =
+        if (contentSized) ReactModalDialog(currentActivity ?: context, theme)
+        else ComponentDialog(currentActivity ?: context, theme)
     dialog = newDialog
     val window = requireNotNull(newDialog.window)
     window.setFlags(
@@ -290,6 +341,11 @@ public class ReactModalHostView(context: ThemedReactContext) :
     )
 
     newDialog.setContentView(contentView)
+    if (contentSized) {
+      newDialog.setCanceledOnTouchOutside(false)
+      window.setLayout(width, height)
+      window.setGravity(Gravity.CENTER)
+    }
     updateProperties()
 
     newDialog.setOnShowListener(onShowListener)
@@ -348,7 +404,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
           WindowManager.LayoutParams.FLAG_SECURE,
       )
     }
-    if (currentActivity?.isFinishing == false) {
+    if (activityCanShow) {
       newDialog.show()
       updateSystemAppearance()
       window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
@@ -409,14 +465,12 @@ public class ReactModalHostView(context: ThemedReactContext) :
         dialogWindow.setStatusBarTranslucency(statusBarTranslucent)
       }
 
+      // Transparent modals are never dimmed.
       if (transparent) {
         dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       } else {
-        dialogWindow.setDimAmount(0.5f)
-        dialogWindow.setFlags(
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-        )
+        dialogWindow.setDimAmount(dimAmount.coerceIn(0f, 1f))
+        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       }
     } catch (e: IllegalArgumentException) {
       // This is to prevent a crash from the following error, without a clear repro steps:
@@ -500,6 +554,52 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   private companion object {
     private const val TAG = "ReactModalHost"
+  }
+
+  private inner class ReactModalDialog(context: Context, theme: Int) :
+      ComponentDialog(context, theme) {
+    private var outsideGesture = false
+    private val outsideTapDetector =
+        GestureDetector(
+                context,
+                object : GestureDetector.SimpleOnGestureListener() {
+                  override fun onDown(event: MotionEvent): Boolean = true
+
+                  override fun onSingleTapUp(event: MotionEvent): Boolean {
+                    if (dismissOnClickOutside && isOutsideWindow(event)) {
+                      onRequestCloseListener?.onRequestClose(this@ReactModalDialog)
+                    }
+                    return true
+                  }
+                },
+            )
+            .apply { setOnDoubleTapListener(null) }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+      when (event.actionMasked) {
+        // Android's outside-cancel API can close on this one-shot notification, which does
+        // not tell us whether a tap completed. Keep the window modal but don't close here.
+        MotionEvent.ACTION_OUTSIDE -> return true
+        MotionEvent.ACTION_DOWN -> outsideGesture = isOutsideWindow(event)
+      }
+      if (!outsideGesture) {
+        return super.dispatchTouchEvent(event)
+      }
+
+      outsideTapDetector.onTouchEvent(event)
+      if (
+          event.actionMasked == MotionEvent.ACTION_UP ||
+              event.actionMasked == MotionEvent.ACTION_CANCEL
+      ) {
+        outsideGesture = false
+      }
+      return true
+    }
+
+    private fun isOutsideWindow(event: MotionEvent): Boolean {
+      val decor = window?.decorView ?: return false
+      return event.x < 0 || event.y < 0 || event.x >= decor.width || event.y >= decor.height
+    }
   }
 
   /**
