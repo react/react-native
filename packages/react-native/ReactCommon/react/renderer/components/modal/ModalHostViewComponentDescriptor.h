@@ -10,6 +10,7 @@
 #include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <React/RendererCore.h>
+#include <folly/Portability.h>
 #include <glog/logging.h>
 #include <react/renderer/components/modal/ModalHostViewShadowNode.h>
 
@@ -28,7 +29,10 @@ class ModalHostViewComponentDescriptor final : public ConcreteComponentDescripto
     auto &layoutableShadowNode = static_cast<YogaLayoutableShadowNode &>(shadowNode);
     auto &stateData = static_cast<const ModalHostViewShadowNode::ConcreteState &>(*shadowNode.getState()).getData();
 
-    layoutableShadowNode.setSize(Size{.width = stateData.screenSize.width, .height = stateData.screenSize.height});
+    const auto &props = static_cast<const ModalHostViewProps &>(*shadowNode.getProps());
+    if (!folly::kIsAndroid || !props.contentSized) {
+      layoutableShadowNode.setSize(Size{.width = stateData.screenSize.width, .height = stateData.screenSize.height});
+    }
     layoutableShadowNode.setPositionType(YGPositionTypeAbsolute);
 
     ConcreteComponentDescriptor::adopt(shadowNode);

@@ -161,6 +161,16 @@ export type ModalPropsIOS = {
 
 export type ModalPropsAndroid = {
   /**
+   * Size the native window to its content instead of filling the parent.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   *
+   * @default `false`
+   * @platform android
+   */
+  contentSized?: ?boolean,
+
+  /**
    * Amount of system dimming behind the modal, between 0 and 1.
    * Ignored if `transparent` is `true`. When set, the modal's container
    * defaults to a transparent background instead of `white`, unless
@@ -349,6 +359,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
         dimAmount={this.props.dimAmount}
+        contentSized={Platform.OS === 'android' && this.props.contentSized}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
@@ -370,7 +381,13 @@ class Modal extends React.Component<ModalProps, ModalState> {
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
-              style={[styles.container, this.props.style, containerStyles]}
+              style={[
+                Platform.OS === 'android' && this.props.contentSized === true
+                  ? null
+                  : styles.container,
+                this.props.style,
+                containerStyles,
+              ]}
               collapsable={false}>
               {innerChildren}
             </View>
