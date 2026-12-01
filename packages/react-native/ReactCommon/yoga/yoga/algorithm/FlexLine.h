@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <yoga/Yoga.h>
+#include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/node/Node.h>
 
 namespace facebook::yoga {
@@ -56,8 +57,9 @@ struct FlexLine {
   FlexLineRunningLayout layout{};
 };
 
-// Calculates where a line starting at a given index should break, returning
-// information about the collective children on the line.
+// Calculates where a line starting at a given child should break, returning
+// information about the collective children on the line and leaving the
+// iterator at the first child of the next line.
 //
 // This function assumes that all the children of node have their
 // computedFlexBasis properly computed (to do this, use the
@@ -69,7 +71,8 @@ FlexLine calculateFlexLine(
     float mainAxisOwnerSize,
     float availableInnerWidth,
     float availableInnerMainDim,
-    Node::LayoutableChildren::Iterator& iterator,
+    OrderedChildren::Iterator& iterator,
+    OrderedChildren::Iterator childrenEnd,
     size_t lineCount);
 
 } // namespace facebook::yoga
