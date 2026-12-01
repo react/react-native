@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<412bae600285f2256f0b3cdd89b5efd3>>
+ * @generated SignedSource<<3f0de97f1127a4c958beb355dd89aa49>>
  */
 
 /**
@@ -66,10 +66,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableMountItemReorderingAndroid() override {
-    return false;
-  }
-
-  bool disableSubviewClippingAndroid() override {
     return false;
   }
 
