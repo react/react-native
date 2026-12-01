@@ -908,6 +908,46 @@ TEST_P(RuntimeSchedulerTest, handlingError) {
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
 }
 
+TEST_P(RuntimeSchedulerTest, handlingErrorOfAnotherRuntimeInRawCallback) {
+  auto anotherRuntime = facebook::hermes::makeHermesRuntime();
+  bool didRunTask = false;
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& /*unused*/) {
+        didRunTask = true;
+        anotherRuntime->evaluateJavaScript(
+            std::make_shared<jsi::StringBuffer>(
+                "throw new Error('Error of another runtime');"),
+            "anotherRuntime.js");
+      });
+
+  stubQueue_->tick();
+
+  EXPECT_TRUE(didRunTask);
+  EXPECT_EQ(stubQueue_->size(), 0);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(
+      stubErrorUtils_->getLastReportedErrorMessage(),
+      "Error of another runtime");
+}
+
+TEST_P(RuntimeSchedulerTest, handlingErrorInRawCallback) {
+  bool didRunTask = false;
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& runtime) {
+        didRunTask = true;
+        throw jsi::JSError(runtime, "Test error");
+      });
+
+  stubQueue_->tick();
+
+  EXPECT_TRUE(didRunTask);
+  EXPECT_EQ(stubQueue_->size(), 0);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubErrorUtils_->getLastReportedErrorMessage(), "Test error");
+}
+
 TEST_P(RuntimeSchedulerTest, clearsQueuesOnError) {
   // Only for event loop
   if (!GetParam()) {

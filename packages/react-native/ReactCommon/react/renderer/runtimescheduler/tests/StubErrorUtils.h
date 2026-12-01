@@ -10,6 +10,8 @@
 #include <glog/logging.h>
 #include <jsi/jsi.h>
 
+#include <string>
+
 namespace facebook::react {
 
 /*
@@ -48,6 +50,7 @@ class StubErrorUtils : public jsi::HostObject {
           [this](
               jsi::Runtime &runtime, const jsi::Value &, const jsi::Value *arguments, size_t) noexcept -> jsi::Value {
             reportFatalCallCount_++;
+            lastReportedErrorMessage_ = getErrorMessage(runtime, arguments[0]);
             return jsi::Value::undefined();
           });
     }
@@ -60,8 +63,24 @@ class StubErrorUtils : public jsi::HostObject {
     return reportFatalCallCount_;
   }
 
+  const std::string &getLastReportedErrorMessage() const
+  {
+    return lastReportedErrorMessage_;
+  }
+
  private:
+  static std::string getErrorMessage(jsi::Runtime &runtime, const jsi::Value &error)
+  {
+    if (!error.isObject() ||
+        !error.getObject(runtime).instanceOf(runtime, runtime.global().getPropertyAsFunction(runtime, "Error"))) {
+      return "";
+    }
+    auto message = error.getObject(runtime).getProperty(runtime, "message");
+    return message.isString() ? message.getString(runtime).utf8(runtime) : "";
+  }
+
   int reportFatalCallCount_;
+  std::string lastReportedErrorMessage_;
 };
 
 } // namespace facebook::react
