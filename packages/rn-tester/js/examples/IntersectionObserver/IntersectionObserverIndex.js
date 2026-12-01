@@ -11,13 +11,10 @@
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
 
 import * as IntersectionObserverBenchmark from './IntersectionObserverBenchmark';
-import * as IntersectionObserverClippingParent from './IntersectionObserverClippingParent';
-import * as IntersectionObserverClippingRoot from './IntersectionObserverClippingRoot';
-import * as IntersectionObserverExplicitRoot from './IntersectionObserverExplicitRoot';
 import * as IntersectionObserverExplicitRootScroll from './IntersectionObserverExplicitRootScroll';
 import * as IntersectionObserverMDNExample from './IntersectionObserverMDNExample';
+import * as IntersectionObserverPlayground from './IntersectionObserverPlayground';
 import * as IntersectionObserverRootThreshold from './IntersectionObserverRootThreshold';
-import * as IntersectionObserverScrollMarginPrefetch from './IntersectionObserverScrollMarginPrefetch';
 
 export const framework = 'React';
 export const title = 'IntersectionObserver';
@@ -31,9 +28,6 @@ export const examples: Array<RNTesterModuleExample> = [
   IntersectionObserverMDNExample,
   IntersectionObserverBenchmark,
   IntersectionObserverRootThreshold,
-  IntersectionObserverExplicitRoot,
   IntersectionObserverExplicitRootScroll,
-  IntersectionObserverClippingParent,
-  IntersectionObserverClippingRoot,
-  IntersectionObserverScrollMarginPrefetch,
+  IntersectionObserverPlayground,
 ];
