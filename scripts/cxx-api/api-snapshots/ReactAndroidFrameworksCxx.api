@@ -2754,11 +2754,13 @@ class facebook::react::ModalHostViewProps : public facebook::react::HostPlatform
   public ModalHostViewProps() = default;
   public ModalHostViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ModalHostViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool allowSwipeDismissal;
+  public bool contentSized;
   public bool hardwareAccelerated;
   public bool navigationBarTranslucent;
   public bool statusBarTranslucent;
   public bool transparent;
   public bool visible;
+  public facebook::react::Float dimAmount;
   public facebook::react::ModalHostViewAnimationType animationType;
   public facebook::react::ModalHostViewPresentationStyle presentationStyle;
   public facebook::react::ModalHostViewSupportedOrientationsMask supportedOrientations;

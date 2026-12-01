@@ -80,8 +80,13 @@ type ModalBasePropsCore = {
   onShow?: ?DirectEventHandler<null>,
 
   /**
-   * The backdrop color of the modal's container. Defaults to `white` if
-   * `transparent` is `false`. Ignored if `transparent` is `true`.
+   * The backdrop color of the modal's container. Ignored if `transparent` is
+   * `true`. On Android, this overrides the transparent background implied by
+   * an explicit `dimAmount`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container
+   * color. On Android, keep using `backdropColor` if you need a custom color
+   * while setting `dimAmount`.
    */
   backdropColor?: ColorValue,
 
@@ -155,6 +160,27 @@ export type ModalPropsIOS = {
 };
 
 export type ModalPropsAndroid = {
+  /**
+   * Size the native window to its content instead of filling the parent.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   *
+   * @default `false`
+   * @platform android
+   */
+  contentSized?: ?boolean,
+
+  /**
+   * Amount of system dimming behind the modal, between 0 and 1.
+   * Ignored if `transparent` is `true`. When set, the modal's container
+   * defaults to a transparent background instead of `white`, unless
+   * `backdropColor` is set.
+   *
+   * @default `0.5`
+   * @platform android
+   */
+  dimAmount?: ?number,
+
   /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
@@ -285,15 +311,17 @@ class Modal extends React.Component<ModalProps, ModalState> {
       return null;
     }
 
-    // Only override backgroundColor when transparent or backdropColor are
-    // explicitly set, so that these Modal-specific props take precedence
-    // over the generic style prop. The default backgroundColor ('white')
-    // is defined in styles.container below.
+    // Only override backgroundColor when transparent, backdropColor or
+    // dimAmount are explicitly set, so that these Modal-specific props take
+    // precedence over the generic style prop. The default backgroundColor
+    // ('white') is defined in styles.container below.
     const containerStyles: {backgroundColor?: ColorValue} = {};
     if (this.props.transparent === true) {
       containerStyles.backgroundColor = 'transparent';
     } else if (this.props.backdropColor != null) {
       containerStyles.backgroundColor = this.props.backdropColor;
+    } else if (Platform.OS === 'android' && this.props.dimAmount != null) {
+      containerStyles.backgroundColor = 'transparent';
     }
 
     let animationType = this.props.animationType || 'none';
@@ -330,6 +358,8 @@ class Modal extends React.Component<ModalProps, ModalState> {
         animationType={animationType}
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
+        dimAmount={this.props.dimAmount}
+        contentSized={Platform.OS === 'android' && this.props.contentSized}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
@@ -351,7 +381,13 @@ class Modal extends React.Component<ModalProps, ModalState> {
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
-              style={[styles.container, this.props.style, containerStyles]}
+              style={[
+                Platform.OS === 'android' && this.props.contentSized === true
+                  ? null
+                  : styles.container,
+                this.props.style,
+                containerStyles,
+              ]}
               collapsable={false}>
               {innerChildren}
             </View>
