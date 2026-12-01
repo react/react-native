@@ -8,13 +8,18 @@
 package com.facebook.react.uimanager.drawable
 
 import android.graphics.Bitmap
+import com.facebook.imagepipeline.core.ImagePipelineFactory
+import com.facebook.react.bridge.JavaOnlyMap
+import com.facebook.react.uimanager.style.BackgroundImageLayer
 import org.assertj.core.api.Assertions.*
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 
-/** Tests for [BackgroundImageURLLoader.LoadedImage] */
+/** Tests for [BackgroundImageURLLoader] */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BackgroundImageURLLoaderTest {
@@ -48,6 +53,23 @@ class BackgroundImageURLLoaderTest {
       val image = BackgroundImageURLLoader.LoadedImage(bitmap, encodedWidth, encodedHeight)
       assertThat(image.width).isEqualTo(60f)
       assertThat(image.height).isEqualTo(40f)
+    }
+  }
+
+  @After
+  fun tearDown() {
+    ImagePipelineFactory.shutDown()
+  }
+
+  @Test
+  fun testTreatsInvalidResourceUriAsFailedLoad() {
+    val context = RuntimeEnvironment.getApplication()
+    ImagePipelineFactory.initialize(context)
+    val loader = BackgroundImageURLLoader(context) {}
+    for (uri in listOf("res:///icon", "res:icon")) {
+      val layer = BackgroundImageLayer.parse(JavaOnlyMap.of("type", "url", "uri", uri), context)
+      loader.loadBackgroundImages(listOfNotNull(layer))
+      assertThat(loader.imageForUri(uri)).isNull()
     }
   }
 }
