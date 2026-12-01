@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7a02d21afc37beb9618eb31d5ae5a15c>>
+ * @generated SignedSource<<db35aac5a4331da133025d422bf44a85>>
  */
 
 /**
@@ -184,6 +184,10 @@ bool ReactNativeFeatureFlags::enableImperativeFocus() {
 
 bool ReactNativeFeatureFlags::enableInteractableResponderViews() {
   return getAccessor().enableInteractableResponderViews();
+}
+
+bool ReactNativeFeatureFlags::enableInteractiveInlineButtons() {
+  return getAccessor().enableInteractiveInlineButtons();
 }
 
 bool ReactNativeFeatureFlags::enableInteropViewManagerClassLookUpOptimizationIOS() {

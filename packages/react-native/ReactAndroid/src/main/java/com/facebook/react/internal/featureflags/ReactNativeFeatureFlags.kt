@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<dbc8dd1b5f401a0517830ef76e147839>>
+ * @generated SignedSource<<6ee52545e85d6c96c00087c3dd3d2b91>>
  */
 
 /**
@@ -269,6 +269,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableInteractableResponderViews(): Boolean = accessor.enableInteractableResponderViews()
+
+  /**
+   * When enabled, inline text with a button role produces a ClickableSpan (like a link).
+   */
+  @JvmStatic
+  public fun enableInteractiveInlineButtons(): Boolean = accessor.enableInteractiveInlineButtons()
 
   /**
    * This is to fix the issue with interop view manager where component descriptor lookup is causing ViewManager to preload.

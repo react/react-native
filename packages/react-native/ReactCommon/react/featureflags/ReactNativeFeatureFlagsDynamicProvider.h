@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<76e14c6a936a9b48714eb423366701a8>>
+ * @generated SignedSource<<99a6c2c4b0c2bba1e9121caa2c7422bb>>
  */
 
 /**
@@ -405,6 +405,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableInteractableResponderViews();
+  }
+
+  bool enableInteractiveInlineButtons() override {
+    auto value = values_["enableInteractiveInlineButtons"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableInteractiveInlineButtons();
   }
 
   bool enableInteropViewManagerClassLookUpOptimizationIOS() override {

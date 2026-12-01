@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<61b669719ed341332652257d1353fbe6>>
+ * @generated SignedSource<<bd4dd18dfd7fd3107ee1151bfcceeb82>>
  */
 
 /**
@@ -240,6 +240,11 @@ class ReactNativeFeatureFlags {
    * Android views that declare a gesture-responder handler (e.g. PanResponder) register a no-op touch listener so they can be recognized as interactable.
    */
   RN_EXPORT static bool enableInteractableResponderViews();
+
+  /**
+   * When enabled, inline text with a button role produces a ClickableSpan (like a link).
+   */
+  RN_EXPORT static bool enableInteractiveInlineButtons();
 
   /**
    * This is to fix the issue with interop view manager where component descriptor lookup is causing ViewManager to preload.

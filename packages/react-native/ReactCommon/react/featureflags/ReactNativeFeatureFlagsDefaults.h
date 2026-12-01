@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<52f0fb9dfb2f93024370c70ab96b6cc2>>
+ * @generated SignedSource<<412bae600285f2256f0b3cdd89b5efd3>>
  */
 
 /**
@@ -186,6 +186,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableInteractableResponderViews() override {
+    return false;
+  }
+
+  bool enableInteractiveInlineButtons() override {
     return false;
   }
 

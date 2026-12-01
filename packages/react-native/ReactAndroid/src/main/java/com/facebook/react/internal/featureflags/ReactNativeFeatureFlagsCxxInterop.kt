@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<62e104bae80f5d1b4bc66fbe5b1682aa>>
+ * @generated SignedSource<<511d3d1110dd38f9dae019b4cc26000b>>
  */
 
 /**
@@ -107,6 +107,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableImperativeFocus(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableInteractableResponderViews(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableInteractiveInlineButtons(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableInteropViewManagerClassLookUpOptimizationIOS(): Boolean
 
