@@ -139,7 +139,7 @@ class TextLayoutManagerFontWeightAdjustmentTest {
   fun `text paint applies base color used to draw generated ellipses`() {
     val textAttributes =
         TextAttributeProps.fromReadableMap(
-            ReactStylesDiffMap(JavaOnlyMap.of("color", Color.WHITE)),
+            ReactStylesDiffMap(JavaOnlyMap.of("foregroundColor", Color.WHITE)),
         )
 
     val paint = TextPaint()
