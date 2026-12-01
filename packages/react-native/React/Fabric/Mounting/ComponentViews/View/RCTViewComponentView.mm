@@ -1509,7 +1509,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
           // If the subview is an image view, we have to apply the mask directly to the image view's layer,
           // otherwise the image might overflow with the border radius.
-          CAShapeLayer *imageMask = [subview.layer.mask isKindOfClass:[CAShapeLayer class]]
+          CAShapeLayer *imageMask = [subview.layer.mask respondsToSelector:@selector(setPath:)]
               ? (CAShapeLayer *)subview.layer.mask
               : [CAShapeLayer layer];
           CGPathRef imageMaskPath = RCTPathCreateWithRoundedRect(subview.bounds, cornerInsets, nil, NO);
