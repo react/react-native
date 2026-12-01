@@ -77,6 +77,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
     private set
 
   public var transparent: Boolean = false
+  internal var dimAmount: Float = 0.5f
   public var onShowListener: DialogInterface.OnShowListener? = null
   public var onRequestCloseListener: OnRequestCloseListener? = null
 
@@ -409,14 +410,12 @@ public class ReactModalHostView(context: ThemedReactContext) :
         dialogWindow.setStatusBarTranslucency(statusBarTranslucent)
       }
 
+      // Transparent modals are never dimmed.
       if (transparent) {
         dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       } else {
-        dialogWindow.setDimAmount(0.5f)
-        dialogWindow.setFlags(
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-        )
+        dialogWindow.setDimAmount(dimAmount.coerceIn(0f, 1f))
+        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       }
     } catch (e: IllegalArgumentException) {
       // This is to prevent a crash from the following error, without a clear repro steps:
