@@ -392,8 +392,19 @@ module.exports = {
   get PanResponder() {
     return require('./Libraries/Interaction/PanResponder').default;
   },
+  /**
+   * @deprecated PermissionsAndroid is deprecated and will be removed in a future release.
+   * Use 'react-native-permissions' instead.
+   * See https://github.com/zoontek/react-native-permissions
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get PermissionsAndroid() {
+    warnOnce(
+      'permissions-android-deprecated',
+      'PermissionsAndroid is deprecated and will be removed in a future release. ' +
+        "Use 'react-native-permissions' instead. " +
+        'See https://github.com/zoontek/react-native-permissions',
+    );
     return require('./Libraries/PermissionsAndroid/PermissionsAndroid').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
