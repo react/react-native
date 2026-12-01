@@ -612,7 +612,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     if (__DEV__ && !this._hasWarned.flexWrap) {
-      // $FlowFixMe[underconstrained-implicit-instantiation]
       const flatStyles = StyleSheet.flatten(this.props.contentContainerStyle);
       if (flatStyles != null && flatStyles.flexWrap === 'wrap') {
         console.warn(
@@ -1152,13 +1151,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     return cloneElement(element, {
-      onLayout: (event: LayoutChangeEvent) => {
-        this._onLayoutEmpty(event);
-        // $FlowFixMe[prop-missing] React.Element internal inspection
-        if (element.props.onLayout) {
-          element.props.onLayout(event);
-        }
-      },
       // $FlowFixMe[prop-missing] React.Element internal inspection
       style: StyleSheet.compose(inversionStyle, element.props.style),
     });
@@ -1191,7 +1183,6 @@ class VirtualizedList extends StateSafePureComponent<
         ListHeaderComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListHeaderComponent />
       );
       cells.push(
@@ -1225,7 +1216,6 @@ class VirtualizedList extends StateSafePureComponent<
           ListEmptyComponent
         ) : (
           // $FlowFixMe[not-a-component]
-          // $FlowFixMe[incompatible-type]
           <ListEmptyComponent />
         )
       ) as any;
@@ -1314,7 +1304,6 @@ class VirtualizedList extends StateSafePureComponent<
         ListFooterComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListFooterComponent />
       );
       cells.push(
@@ -1553,14 +1542,11 @@ class VirtualizedList extends StateSafePureComponent<
           '`',
       );
       return (
-        // $FlowFixMe[prop-missing] Invalid prop usage
-        // $FlowFixMe[incompatible-use]
         <ScrollView
           {...props}
           refreshControl={
             props.refreshControl == null ? (
               <RefreshControl
-                // $FlowFixMe[incompatible-type]
                 refreshing={props.refreshing}
                 onRefresh={onRefresh}
                 progressViewOffset={props.progressViewOffset}
@@ -1572,8 +1558,6 @@ class VirtualizedList extends StateSafePureComponent<
         />
       );
     } else {
-      // $FlowFixMe[prop-missing] Invalid prop usage
-      // $FlowFixMe[incompatible-use]
       return <ScrollView {...props} />;
     }
   };
@@ -1661,6 +1645,7 @@ class VirtualizedList extends StateSafePureComponent<
             this._notifyCrossOrientationChildren();
           }
         },
+        // $FlowFixMe[missing-local-annot]
         error => {
           console.warn(
             "VirtualizedList: Encountered an error while measuring a list's" +
@@ -1693,10 +1678,6 @@ class VirtualizedList extends StateSafePureComponent<
     this.props.onLayout && this.props.onLayout(e);
     this._scheduleCellsToRenderUpdate();
     this._maybeCallOnEdgeReached();
-  };
-
-  _onLayoutEmpty = (e: LayoutChangeEvent) => {
-    this.props.onLayout && this.props.onLayout(e);
   };
 
   _getFooterCellKey(): string {

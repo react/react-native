@@ -13,6 +13,7 @@
 import type {HostInstance} from '../../../src/private/types/HostInstance';
 import type {ViewProps} from '../View/ViewPropTypes';
 
+import resolveAriaProps from '../../../src/private/components/view/resolveAriaProps';
 import StyleSheet, {type ColorValue} from '../../StyleSheet/StyleSheet';
 import Platform from '../../Utilities/Platform';
 import View from '../View/View';
@@ -142,7 +143,7 @@ const ActivityIndicator: component(
     animating,
     color,
     hidesWhenStopped,
-    ...restProps,
+    ...resolveAriaProps(restProps),
     ref: forwardedRef,
     style: sizeStyle,
     size: sizeProp,
@@ -158,7 +159,6 @@ const ActivityIndicator: component(
       onLayout={onLayout}
       style={StyleSheet.compose(styles.container, style)}>
       {Platform.OS === 'android' ? (
-        // $FlowFixMe[prop-missing] Flow doesn't know when this is the android component
         // $FlowFixMe[incompatible-type]
         <PlatformActivityIndicator {...nativeProps} {...androidProps} />
       ) : (
