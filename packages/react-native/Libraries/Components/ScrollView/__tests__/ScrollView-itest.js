@@ -112,7 +112,7 @@ describe('<ScrollView>', () => {
           <View collapsable={false} style={{width: 100, height: 100}}>
             <ScrollView
               hitSlop={{top: 10, left: 20, bottom: 70, right: 80}}
-              style={{width: 40, height: 40}}
+              style={{width: 40, height: 40, flexGrow: 0}}
             />
           </View>,
         );
