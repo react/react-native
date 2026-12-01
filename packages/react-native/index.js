@@ -247,8 +247,15 @@ module.exports = {
     return require('./Libraries/Components/AccessibilityInfo/AccessibilityInfo')
       .default;
   },
+  /**
+   * @deprecated ActionSheetIOS is deprecated and will be removed in a future release.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get ActionSheetIOS() {
+    warnOnce(
+      'action-sheet-ios-deprecated',
+      'ActionSheetIOS is deprecated and will be removed in a future release.',
+    );
     return require('./Libraries/ActionSheetIOS/ActionSheetIOS').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
