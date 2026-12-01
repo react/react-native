@@ -1569,7 +1569,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   maskLayer.path = path;
 
   CAAnimation *boundsAnimation = [layer animationForKey:@"bounds.size"];
-  if (previousPath != NULL && [boundsAnimation isKindOfClass:[CABasicAnimation class]] &&
+  if (previousPath != NULL && [boundsAnimation respondsToSelector:@selector(setFromValue:)] &&
       !CGPathEqualToPath(previousPath, path)) {
     CABasicAnimation *pathAnimation = [(CABasicAnimation *)boundsAnimation copy];
     pathAnimation.keyPath = @"path";
