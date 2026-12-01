@@ -171,6 +171,16 @@ export type ModalPropsAndroid = {
   contentSized?: ?boolean,
 
   /**
+   * Request closing on a completed outside tap when `contentSized` is enabled.
+   * The callback must update `visible` to dismiss the modal. Outside taps
+   * do not reach the presenting screen, even when dismissal is disabled.
+   *
+   * @default `false`
+   * @platform android
+   */
+  dismissOnClickOutside?: ?boolean,
+
+  /**
    * Amount of system dimming behind the modal, between 0 and 1.
    * Ignored if `transparent` is `true`. When set, the modal's container
    * defaults to a transparent background instead of `white`, unless
@@ -360,6 +370,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         transparent={this.props.transparent}
         dimAmount={this.props.dimAmount}
         contentSized={Platform.OS === 'android' && this.props.contentSized}
+        dismissOnClickOutside={this.props.dismissOnClickOutside}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}

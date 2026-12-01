@@ -15,6 +15,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
 import android.os.Build
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -89,6 +90,8 @@ public class ReactModalHostView(context: ThemedReactContext) :
         createNewDialog = true
       }
     }
+
+  internal var dismissOnClickOutside: Boolean = false
 
   public var statusBarTranslucent: Boolean = false
     get() = field || isEdgeToEdgeFeatureFlagOn
@@ -327,7 +330,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
           else -> R.style.Theme_FullScreenDialog
         }
 
-    val newDialog = ComponentDialog(currentActivity ?: context, theme)
+    val newDialog =
+        if (contentSized) ReactModalDialog(currentActivity ?: context, theme)
+        else ComponentDialog(currentActivity ?: context, theme)
     dialog = newDialog
     val window = requireNotNull(newDialog.window)
     window.setFlags(
@@ -549,6 +554,52 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   private companion object {
     private const val TAG = "ReactModalHost"
+  }
+
+  private inner class ReactModalDialog(context: Context, theme: Int) :
+      ComponentDialog(context, theme) {
+    private var outsideGesture = false
+    private val outsideTapDetector =
+        GestureDetector(
+                context,
+                object : GestureDetector.SimpleOnGestureListener() {
+                  override fun onDown(event: MotionEvent): Boolean = true
+
+                  override fun onSingleTapUp(event: MotionEvent): Boolean {
+                    if (dismissOnClickOutside && isOutsideWindow(event)) {
+                      onRequestCloseListener?.onRequestClose(this@ReactModalDialog)
+                    }
+                    return true
+                  }
+                },
+            )
+            .apply { setOnDoubleTapListener(null) }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+      when (event.actionMasked) {
+        // Android's outside-cancel API can close on this one-shot notification, which does
+        // not tell us whether a tap completed. Keep the window modal but don't close here.
+        MotionEvent.ACTION_OUTSIDE -> return true
+        MotionEvent.ACTION_DOWN -> outsideGesture = isOutsideWindow(event)
+      }
+      if (!outsideGesture) {
+        return super.dispatchTouchEvent(event)
+      }
+
+      outsideTapDetector.onTouchEvent(event)
+      if (
+          event.actionMasked == MotionEvent.ACTION_UP ||
+              event.actionMasked == MotionEvent.ACTION_CANCEL
+      ) {
+        outsideGesture = false
+      }
+      return true
+    }
+
+    private fun isOutsideWindow(event: MotionEvent): Boolean {
+      val decor = window?.decorView ?: return false
+      return event.x < 0 || event.y < 0 || event.x >= decor.width || event.y >= decor.height
+    }
   }
 
   /**

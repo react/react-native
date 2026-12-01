@@ -5130,6 +5130,7 @@ public abstract interface class com/facebook/react/viewmanagers/ModalHostViewMan
 	public abstract fun setAnimationType (Landroid/view/View;Ljava/lang/String;)V
 	public abstract fun setContentSized (Landroid/view/View;Z)V
 	public abstract fun setDimAmount (Landroid/view/View;F)V
+	public abstract fun setDismissOnClickOutside (Landroid/view/View;Z)V
 	public abstract fun setHardwareAccelerated (Landroid/view/View;Z)V
 	public abstract fun setIdentifier (Landroid/view/View;I)V
 	public abstract fun setNavigationBarTranslucent (Landroid/view/View;Z)V
