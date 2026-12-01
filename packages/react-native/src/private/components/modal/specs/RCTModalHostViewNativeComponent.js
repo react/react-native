@@ -11,6 +11,7 @@
 import type {ViewProps} from '../../../../../Libraries/Components/View/ViewPropTypes';
 import type {
   DirectEventHandler,
+  Float,
   Int32,
   WithDefault,
 } from '../../../../../Libraries/Types/CodegenTypes';
@@ -49,6 +50,9 @@ type RCTModalHostViewNativeProps = Readonly<{
    * See https://reactnative.dev/docs/modal#transparent
    */
   transparent?: WithDefault<boolean, false>,
+
+  /** Amount of Android system dimming behind a non-transparent modal. */
+  dimAmount?: WithDefault<Float, 0.5>,
 
   /**
    * The `statusBarTranslucent` prop determines whether your modal should go under
