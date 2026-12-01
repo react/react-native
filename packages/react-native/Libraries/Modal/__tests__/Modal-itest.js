@@ -49,6 +49,59 @@ describe('<Modal>', () => {
         </rn-modalHostView>,
       );
     });
+
+    describe('dimAmount', () => {
+      it('forwards a custom dim amount and resets to the default when removed', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal dimAmount={0.6} />);
+        });
+
+        expect(root.getRenderedOutput({props: ['dimAmount']}).toJSX()).toEqual(
+          <rn-modalHostView dimAmount="0.6">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(root.getRenderedOutput({props: ['dimAmount']}).toJSX()).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('defaults the container to a transparent background', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal dimAmount={0.6} />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['backgroundColor']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('keeps an explicit backdropColor', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal dimAmount={0.6} backdropColor="red" />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['backgroundColor']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view backgroundColor="rgba(255, 0, 0, 1)" />
+          </rn-modalHostView>,
+        );
+      });
+    });
+
     describe('animationType', () => {
       it('renders a Modal with animationType="none" by default', () => {
         Fantom.runTask(() => {
