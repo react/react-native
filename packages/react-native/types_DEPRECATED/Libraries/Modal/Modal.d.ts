@@ -100,6 +100,14 @@ export interface ModalPropsIOS {
 
 export interface ModalPropsAndroid {
   /**
+   * Sizes the Android window to its content instead of the parent window.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   * @platform android
+   */
+  contentSized?: boolean | undefined;
+
+  /**
    * Amount of system dimming behind the modal, between 0 and 1.
    * Ignored if `transparent` is `true`. When set, the modal's container
    * defaults to a transparent background instead of `white`, unless
