@@ -1565,10 +1565,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 // so the mask does not snap to the final size while the layer is still animating (e.g. during rotation).
 - (void)setMaskLayer:(CAShapeLayer *)maskLayer path:(CGPathRef)path followingBoundsAnimationOfLayer:(CALayer *)layer
 {
-  CGPathRef previousPath = maskLayer.path != NULL ? CGPathRetain(maskLayer.path) : NULL;
-  maskLayer.path = path;
-
   CAAnimation *boundsAnimation = [layer animationForKey:@"bounds.size"];
+  CGPathRef previousPath = maskLayer.path;
   if (previousPath != NULL && [boundsAnimation respondsToSelector:@selector(setFromValue:)] &&
       !CGPathEqualToPath(previousPath, path)) {
     CABasicAnimation *pathAnimation = [(CABasicAnimation *)boundsAnimation copy];
@@ -1578,10 +1576,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     pathAnimation.additive = NO;
     [maskLayer addAnimation:pathAnimation forKey:@"path"];
   }
-
-  if (previousPath != NULL) {
-    CGPathRelease(previousPath);
-  }
+  maskLayer.path = path;
 }
 
 - (void)clearExistingBackgroundImageLayers
