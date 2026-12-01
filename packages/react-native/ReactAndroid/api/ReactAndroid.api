@@ -6284,6 +6284,7 @@ public class com/facebook/react/views/textinput/ReactEditText : androidx/appcomp
 	public fun onDragEvent (Landroid/view/DragEvent;)Z
 	public fun onDraw (Landroid/graphics/Canvas;)V
 	protected fun onFocusChanged (ZILandroid/graphics/Rect;)V
+	public fun onKeyDown (ILandroid/view/KeyEvent;)Z
 	public fun onKeyUp (ILandroid/view/KeyEvent;)Z
 	protected fun onLayout (ZIIII)V
 	protected fun onScrollChanged (IIII)V
