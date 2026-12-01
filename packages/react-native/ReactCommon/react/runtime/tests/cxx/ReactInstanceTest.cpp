@@ -911,6 +911,10 @@ constexpr auto kErrorOfAnotherRuntimeSkipReason =
     "Hermes stores the error of another runtime in this runtime at the host "
     "function boundary, so the outcome depends on the Hermes heap layout";
 
+constexpr auto kErrorOfDestroyedRuntimeSkipReason =
+    "The error points into a destroyed runtime, and reading freed memory is "
+    "not guaranteed to crash";
+
 void throwErrorInRuntime(jsi::Runtime& runtime) {
   runtime.evaluateJavaScript(
       std::make_shared<jsi::StringBuffer>(
@@ -1031,6 +1035,7 @@ TEST_F(ReactInstanceTest, testNativeModuleMethodThrowsErrorOfAnotherRuntime) {
 }
 
 TEST_F(ReactInstanceDeathTest, testNativeTaskThrowsErrorOfDestroyedRuntime) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
   initializeRuntimeWithScript("");
 
   EXPECT_DEATH_IF_SUPPORTED(
@@ -1107,6 +1112,7 @@ TEST_F(
 TEST_F(
     ReactInstanceDeathTest,
     testNativeModuleMethodThrowsErrorOfDestroyedRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
   instance_->initializeRuntime(
       {.isProfiling = false}, [&](jsi::Runtime& runtime) {
         installNativeModuleMethod(runtime, [](jsi::Runtime& /*runtime*/) {
@@ -1171,6 +1177,7 @@ TEST_F(
 TEST_F(
     ReactInstanceDeathTest,
     testGlobalHostFunctionThrowsErrorOfDestroyedRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
   instance_->initializeRuntime(
       {.isProfiling = false}, [&](jsi::Runtime& runtime) {
         installGlobalHostFunction(runtime, [](jsi::Runtime& /*runtime*/) {
@@ -1221,6 +1228,7 @@ TEST_F(
 TEST_F(
     ReactInstanceDeathTest,
     testGlobalHostFunctionThrowsErrorOfDestroyedRuntimeInTimer) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
   initializeRuntimeWithScript("");
   installGlobalHostFunction(*runtime_, [](jsi::Runtime& /*runtime*/) {
     throwErrorOfDestroyedRuntime();
