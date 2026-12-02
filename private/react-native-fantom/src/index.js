@@ -372,9 +372,11 @@ export function getDefinedEventHandlers(
     return [];
   }
   // WARNING: This uses React private API (fiber internals).
-  const memoizedProps = (
-    instanceHandle as {memoizedProps?: {[key: string]: unknown}}
-  ).memoizedProps;
+  const memoizedProps = // $FlowFixMe[incompatible-indexer]
+    // $FlowFixMe[incompatible-variance]
+    // $FlowFixMe[incompatible-type]
+    (instanceHandle as {memoizedProps?: {[key: string]: unknown}})
+      .memoizedProps;
   if (memoizedProps == null) {
     return [];
   }
