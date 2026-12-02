@@ -2107,7 +2107,8 @@ class facebook::react::RuntimeSchedulerIntersectionObserverDelegate {
 }
 
 class facebook::react::RuntimeSchedulerResizeObserverDelegate {
-  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime) = 0;
+  public using CallbackInvoker = std::function<void(const std::function<void()>&)>;
+  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime, const facebook::react::RuntimeSchedulerResizeObserverDelegate::CallbackInvoker& invokeCallback) = 0;
   public virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 }
 

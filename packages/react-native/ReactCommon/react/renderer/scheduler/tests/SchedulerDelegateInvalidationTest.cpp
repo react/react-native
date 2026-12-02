@@ -279,7 +279,9 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
       if (scheduler_) {
         scheduler_->setDelegate(nullptr);
       }
-      delegate_.reset();
+      if (!retainDelegateForAssertions_) {
+        delegate_.reset();
+      }
     };
 
     runtimeScheduler_ = std::make_shared<RuntimeScheduler>(
@@ -400,6 +402,59 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
         [this](jsi::Runtime& /*runtime*/) { postErrorTaskRan_ = true; });
   }
 
+  void verifyResizeObserverFatalCleanup(bool fromMicrotask) {
+    class ThrowingResizeObserverDelegate final
+        : public RuntimeSchedulerResizeObserverDelegate {
+     public:
+      explicit ThrowingResizeObserverDelegate(bool fromMicrotask)
+          : fromMicrotask_(fromMicrotask) {}
+
+      void runResizeObservations(
+          jsi::Runtime& runtime,
+          const CallbackInvoker& invokeCallback) override {
+        invokeCallback([&]() {
+          if (!fromMicrotask_) {
+            throw jsi::JSError(
+                runtime, "simulated fatal observer notification");
+          }
+          auto callback = jsi::Function::createFromHostFunction(
+              runtime,
+              jsi::PropNameID::forAscii(runtime, "throwObserverMicrotask"),
+              0,
+              throwObserverMicrotask);
+          runtime.queueMicrotask(callback);
+        });
+      }
+
+     private:
+      [[noreturn]] static jsi::Value throwObserverMicrotask(
+          jsi::Runtime& runtime,
+          const jsi::Value& /*unused*/,
+          const jsi::Value* /*unused*/,
+          size_t /*unused*/) {
+        throw jsi::JSError(runtime, "simulated fatal observer microtask");
+      }
+
+      bool fromMicrotask_;
+    } resizeObserverDelegate(fromMicrotask);
+
+    setUp();
+    // Keep the detached delegate alive to detect stale calls without invoking
+    // UB.
+    retainDelegateForAssertions_ = true;
+    runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+    scheduler_->uiManagerDidFinishTransaction(coordinator_, false);
+    runtimeScheduler_->scheduleWork([](jsi::Runtime&) {});
+    schedulePostErrorTask();
+    executorQueue_->flush();
+
+    EXPECT_TRUE(jsThrowObserved_);
+    EXPECT_EQ(scheduler_->getDelegate(), nullptr);
+    EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 0);
+    EXPECT_FALSE(postErrorTaskRan_);
+    runtimeScheduler_->setResizeObserverDelegate(nullptr);
+  }
+
   std::unique_ptr<facebook::hermes::HermesRuntime> runtime_;
   std::unique_ptr<TestExecutorQueue> executorQueue_;
   std::shared_ptr<RuntimeScheduler> runtimeScheduler_;
@@ -411,6 +466,7 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
   std::shared_ptr<RootShadowNode> rootShadowNode_;
   bool jsThrowObserved_{false};
   bool postErrorTaskRan_{false};
+  bool retainDelegateForAssertions_{false};
 };
 
 } // namespace
@@ -456,6 +512,18 @@ TEST_F(
 // before running onTaskError, so by (d) there is no stale delegate lambda
 // left to drain. The post-error task is dropped by the same clearing.
 // ---------------------------------------------------------------------------
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    ResizeObserverMicrotaskFatalErrorDiscardsStaleRenderingUpdates) {
+  verifyResizeObserverFatalCleanup(true);
+}
+
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    ResizeObserverNotificationFatalErrorDiscardsStaleRenderingUpdates) {
+  verifyResizeObserverFatalCleanup(false);
+}
+
 TEST_F(SchedulerDelegateInvalidationTest, JSThrowInitiatedTeardownIsSafe) {
   setUp();
 
