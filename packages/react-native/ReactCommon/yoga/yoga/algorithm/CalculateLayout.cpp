@@ -916,7 +916,8 @@ struct MinContentSize {
 };
 
 // The min-content of a leaf with a measure function: its memoized measurement,
-// which leaves out its padding and border, with them added.
+// which leaves out its padding and border, with them added. A height measured
+// at the leaf's width depends on the owner's width as well.
 static MinContentSize leafMinContentSize(
     const yoga::Node* const node,
     const FlexDirection requestedAxis,
@@ -927,11 +928,12 @@ static MinContentSize leafMinContentSize(
                                      requestedAxis, leafDirection, ownerWidth) +
       node->style().computeFlexEndPaddingAndBorder(
           requestedAxis, leafDirection, ownerWidth);
+  const LayoutResults& layout = node->getLayout();
+  const Dimension axisDimension = dimension(requestedAxis);
   return {
-      node->getLayout()
-              .minContent[yoga::to_underlying(dimension(requestedAxis))] +
-          paddingAndBorder,
-      node->style().hasPercentPadding()};
+      layout.minContent[yoga::to_underlying(axisDimension)] + paddingAndBorder,
+      node->style().hasPercentPadding() ||
+          layout.minContentResolvesAgainstOwnerWidth(axisDimension)};
 }
 
 // The min-content of `node` that reading it gives, without writing to it: a
@@ -955,31 +957,26 @@ static std::optional<MinContentSize> readMinContentMainSize(
     return MinContentSize{staticMin.unwrap(), false};
   }
 
-  const Dimension axisDimension = dimension(requestedAxis);
-  if (node->hasMeasureFunc()) {
-    if (!hasMemoizedMinContent(
-            node, axisDimension, ownerDirection, generationCount)) {
-      return std::nullopt;
-    }
-    return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
-  }
-
-  if (node->getChildCount() == 0) {
+  if (!node->hasMeasureFunc() && node->getChildCount() == 0) {
     return MinContentSize{0.0f, false};
   }
 
+  const Dimension axisDimension = dimension(requestedAxis);
   const LayoutResults& layout = node->getLayout();
   const auto axisIndex = yoga::to_underlying(axisDimension);
-  if (hasMemoizedMinContent(
-          node, axisDimension, ownerDirection, generationCount) &&
-      (!layout.minContentResolvesAgainstOwnerWidth(axisDimension) ||
-       yoga::inexactEquals(
+  if (!hasMemoizedMinContent(
+          node, axisDimension, ownerDirection, generationCount) ||
+      (layout.minContentResolvesAgainstOwnerWidth(axisDimension) &&
+       !yoga::inexactEquals(
            layout.minContentOwnerWidth[axisIndex], ownerWidth))) {
-    return MinContentSize{
-        layout.minContent[axisIndex],
-        layout.minContentResolvesAgainstOwnerWidth(axisDimension)};
+    return std::nullopt;
   }
-  return std::nullopt;
+  if (node->hasMeasureFunc()) {
+    return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
+  }
+  return MinContentSize{
+      layout.minContent[axisIndex],
+      layout.minContentResolvesAgainstOwnerWidth(axisDimension)};
 }
 
 static MinContentSize computeChildMinContentContribution(
@@ -990,6 +987,52 @@ static MinContentSize computeChildMinContentContribution(
     float ownerWidth,
     float ownerHeight,
     uint32_t generationCount);
+
+// The content-box width of `node` under an owner whose content box is
+// `ownerWidth` wide: the width it states, else the owner's less its margins,
+// within the minimum and maximum it states. This is its width as a stretched
+// item of a column; one that is not stretched may be narrower, which the walk
+// does not model.
+static float contentWidthUnderOwner(
+    const yoga::Node* const node,
+    const Direction ownerDirection,
+    const float ownerWidth) {
+  const Style& style = node->style();
+  const Direction direction = node->resolveDirection(ownerDirection);
+  const float paddingAndBorder = style.computePaddingAndBorderForDimension(
+      direction, Dimension::Width, ownerWidth);
+  const FloatOptional stated =
+      style.dimension(Dimension::Width).resolve(ownerWidth);
+  FloatOptional borderBoxWidth{
+      ownerWidth - style.computeMarginForAxis(FlexDirection::Row, ownerWidth)};
+  if (stated.isDefined()) {
+    borderBoxWidth = style.boxSizing() == BoxSizing::ContentBox
+        ? stated + FloatOptional{paddingAndBorder}
+        : stated;
+  }
+  borderBoxWidth = boundAxisWithinMinAndMax(
+      node,
+      direction,
+      FlexDirection::Row,
+      borderBoxWidth,
+      ownerWidth,
+      ownerWidth);
+  if (borderBoxWidth.isUndefined()) {
+    // With no width to fill, the box is still no wider than its maximum.
+    borderBoxWidth = boundAxisWithinMinAndMax(
+        node,
+        direction,
+        FlexDirection::Row,
+        style.resolvedMaxDimension(
+            direction, Dimension::Width, ownerWidth, ownerWidth),
+        ownerWidth,
+        ownerWidth);
+  }
+  if (borderBoxWidth.isUndefined()) {
+    return YGUndefined;
+  }
+  return yoga::maxOrDefined(borderBoxWidth.unwrap() - paddingAndBorder, 0.0f);
+}
 
 // Measures or walks `node`, which the tree being laid out owns, and memoizes
 // the result.
@@ -1007,20 +1050,31 @@ static MinContentSize measureOrWalkMinContentMainSize(
   if (node->hasMeasureFunc()) {
     // 2. Dynamic min-content callback if set (for Primitives whose
     // min-content depends on state). Otherwise fall back to the regular
-    // measure function with `AtMost 0`, which text measurers naturally
-    // answer with longest-word width.
+    // measure function. A width is probed with `AtMost 0`, which text
+    // measurers naturally answer with longest-word width. A height is probed
+    // the same way unless `MinContentHeightAtGivenWidth` is on: a text
+    // measurer answers `AtMost 0` with no height at all, where a min-content
+    // height is the height the content takes at the box's width (css-sizing-3
+    // §2.1), so the leaf is measured at its width with no limit on its height.
+    const bool heightAtGivenWidth = !wantRow &&
+        node->getConfig()->isExperimentalFeatureEnabled(
+            ExperimentalFeature::MinContentHeightAtGivenWidth);
+    float width = wantRow ? 0.0f : YGUndefined;
+    if (heightAtGivenWidth) {
+      width = contentWidthUnderOwner(node, ownerDirection, ownerWidth);
+    }
+    const MeasureMode widthMode =
+        yoga::isDefined(width) ? MeasureMode::AtMost : MeasureMode::Undefined;
+    const float height = wantRow || heightAtGivenWidth ? YGUndefined : 0.0f;
+    const MeasureMode heightMode =
+        yoga::isDefined(height) ? MeasureMode::AtMost : MeasureMode::Undefined;
     const YGSize size = node->hasMinContentMeasureFunc()
-        ? node->measureMinContent(
-              wantRow ? 0.0f : YGUndefined,
-              wantRow ? MeasureMode::AtMost : MeasureMode::Undefined,
-              wantRow ? YGUndefined : 0.0f,
-              wantRow ? MeasureMode::Undefined : MeasureMode::AtMost)
-        : node->measure(
-              wantRow ? 0.0f : YGUndefined,
-              wantRow ? MeasureMode::AtMost : MeasureMode::Undefined,
-              wantRow ? YGUndefined : 0.0f,
-              wantRow ? MeasureMode::Undefined : MeasureMode::AtMost);
+        ? node->measureMinContent(width, widthMode, height, heightMode)
+        : node->measure(width, widthMode, height, heightMode);
     layout.minContent[axisIndex] = wantRow ? size.width : size.height;
+    layout.minContentOwnerWidth[axisIndex] = ownerWidth;
+    layout.setMinContentResolvesAgainstOwnerWidth(
+        dimension(requestedAxis), heightAtGivenWidth);
     layout.minContentGeneration[axisIndex] = generationCount;
     return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
   }
@@ -1033,6 +1087,20 @@ static MinContentSize measureOrWalkMinContentMainSize(
   // indefinite height, where nothing wraps.
   const bool childrenAddUp = isRow(node->style().flexDirection()) == wantRow &&
       (node->style().flexWrap() == Wrap::NoWrap || !wantRow);
+
+  // A height measured at a leaf's width needs the width of each box above the
+  // leaf. A column's children are walked against its content width, which a
+  // stretched child fills. A row's children share its width by their content,
+  // which the walk does not know, so they are walked against no width and
+  // their text is as tall as it is unwrapped, the least it can be.
+  float childOwnerWidth = ownerWidth;
+  if (!wantRow &&
+      node->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::MinContentHeightAtGivenWidth)) {
+    childOwnerWidth = childrenAddUp
+        ? contentWidthUnderOwner(node, ownerDirection, ownerWidth)
+        : YGUndefined;
+  }
 
   float minContent = 0.0f;
   size_t itemCount = 0;
@@ -1051,11 +1119,11 @@ static MinContentSize measureOrWalkMinContentMainSize(
         i,
         requestedAxis,
         direction,
-        ownerWidth,
+        childOwnerWidth,
         ownerHeight,
         generationCount);
-    const float childSize =
-        child.size + childStyle.computeMarginForAxis(requestedAxis, ownerWidth);
+    const float childSize = child.size +
+        childStyle.computeMarginForAxis(requestedAxis, childOwnerWidth);
     minContent = childrenAddUp ? minContent + childSize
                                : std::max(minContent, childSize);
     resolvesAgainstOwnerWidth = resolvesAgainstOwnerWidth ||
