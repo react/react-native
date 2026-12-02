@@ -16,13 +16,14 @@ import java.util.Locale
 
 public class I18nUtil private constructor() {
   /**
-   * Check if the device is currently running on an RTL locale. This only happens when the app:
+   * Check if the device is currently running on an RTL locale. This only happens when the app
+   * supports RTL, and:
    * * is forcing RTL layout, regardless of the active language (for development purpose)
-   * * allows RTL layout when using RTL locale
+   * * or is running on an RTL locale
    */
   public fun isRTL(context: Context): Boolean =
       applicationHasRtlSupport(context) &&
-          (isRTLForced(context) || (isRTLAllowed(context) && isDevicePreferredLanguageRTL(context)))
+          (isRTLForced(context) || isDevicePreferredLanguageRTL(context))
 
   /**
    * Android relies on the presence of `android:supportsRtl="true"` being set in order to resolve
@@ -31,25 +32,6 @@ public class I18nUtil private constructor() {
    */
   private fun applicationHasRtlSupport(context: Context): Boolean {
     return (context.applicationInfo.flags and ApplicationInfo.FLAG_SUPPORTS_RTL) != 0
-  }
-
-  /**
-   * Should be used very early during app start up Before the bridge is initialized
-   *
-   * @return whether the app allows RTL layout, default is true
-   */
-  private fun isRTLAllowed(context: Context): Boolean =
-      isPrefSet(context, KEY_FOR_PREFS_ALLOWRTL, true)
-
-  public fun allowRTL(context: Context, allowRTL: Boolean) {
-    setPref(context, KEY_FOR_PREFS_ALLOWRTL, allowRTL)
-  }
-
-  public fun doLeftAndRightSwapInRTL(context: Context): Boolean =
-      isPrefSet(context, KEY_FOR_PERFS_MAKE_RTL_FLIP_LEFT_AND_RIGHT_STYLES, true)
-
-  public fun swapLeftAndRightInRTL(context: Context, flip: Boolean) {
-    setPref(context, KEY_FOR_PERFS_MAKE_RTL_FLIP_LEFT_AND_RIGHT_STYLES, flip)
   }
 
   /** Could be used to test RTL layout with English Used for development and testing purpose */
@@ -85,10 +67,7 @@ public class I18nUtil private constructor() {
       @JvmStatic get() = field
 
     private const val SHARED_PREFS_NAME = "com.facebook.react.modules.i18nmanager.I18nUtil"
-    private const val KEY_FOR_PREFS_ALLOWRTL = "RCTI18nUtil_allowRTL"
     private const val KEY_FOR_PREFS_FORCERTL = "RCTI18nUtil_forceRTL"
-    private const val KEY_FOR_PERFS_MAKE_RTL_FLIP_LEFT_AND_RIGHT_STYLES =
-        "RCTI18nUtil_makeRTLFlipLeftAndRightStyles"
 
     /**
      * We're just re-adding this to reduce a breaking change for libraries in React Native 0.75.
