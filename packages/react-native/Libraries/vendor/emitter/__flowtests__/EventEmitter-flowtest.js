@@ -62,14 +62,18 @@ subscription.listener;
 subscription.once;
 
 // $FlowExpectedError[invalid-tuple-arity]
+// $FlowExpectedError[extra-arg]
 emitter.emit('void', undefined);
 // $FlowExpectedError[incompatible-type]
 emitter.emit('string', 123);
 // $FlowExpectedError[invalid-tuple-arity]
+// $FlowExpectedError[incompatible-type]
 emitter.emit('strings', 'foo');
 // $FlowExpectedError[invalid-tuple-arity]
+// $FlowExpectedError[extra-arg]
 emitter.emit('strings', 'foo', 'bar', 'baz');
 // $FlowExpectedError[invalid-tuple-arity]
+// $FlowExpectedError[incompatible-type]
 emitter.emit('error');
 // $FlowExpectedError[prop-missing]
 emitter.emit('does-not-exist');
