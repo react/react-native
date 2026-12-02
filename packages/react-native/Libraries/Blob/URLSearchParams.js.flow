@@ -21,7 +21,7 @@ declare export class URLSearchParams {
   has(name: string): boolean;
   set(name: string, value: string): void;
   sort(): void;
-  @@iterator(): IteratorObject<[string, string]>;
+  [Symbol.iterator](): IteratorObject<[string, string]>;
   toString(): string;
   keys(): IteratorObject<string>;
   values(): IteratorObject<string>;

@@ -130,7 +130,7 @@ declare module 'node-fetch' {
     entries(): Iterator<[string, string]>;
     keys(): Iterator<string>;
     values(): Iterator<string>;
-    @@iterator(): Iterator<[string, string]>;
+    [Symbol.iterator](): Iterator<[string, string]>;
   }
 
   declare class Body {
