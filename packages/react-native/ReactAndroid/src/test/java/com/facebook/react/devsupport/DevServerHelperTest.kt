@@ -151,12 +151,12 @@ class DevServerHelperTest {
   fun inspectorOpenAfterHostChangeUsesOnlyTheNewServer() {
     helper.openInspectorConnection()
     runPending()
-    whenever(settings.debugServerHost).thenReturn("127.0.0.1:8082")
+    whenever(settings.debugServerHost).thenReturn("localhost:8082")
     helper.openInspectorConnection()
     runPending()
 
-    assertThat(inspectors.map { it.host }).containsExactly("127.0.0.1:8083", "127.0.0.1:8082")
-    assertThat(inspectors.filter { it.connected }.map { it.host }).containsExactly("127.0.0.1:8082")
+    assertThat(inspectors.map { it.host }).containsExactly("localhost:8083", "localhost:8082")
+    assertThat(inspectors.filter { it.connected }.map { it.host }).containsExactly("localhost:8082")
   }
 
   private fun runPending() {
