@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba5e55492e7f521229dd62ac1274924e>>
+ * @generated SignedSource<<dcd092bd9c2a576ff2bec3b609113301>>
  */
 
 /**
@@ -78,6 +78,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
+  private var enableTypedAnimatedPropsAndroidCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
   private var enableViewRecyclingForImageCache: Boolean? = null
@@ -664,6 +665,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableSwiftUIBasedFilters()
       accessedFeatureFlags.add("enableSwiftUIBasedFilters")
       enableSwiftUIBasedFiltersCache = cached
+    }
+    return cached
+  }
+
+  override fun enableTypedAnimatedPropsAndroid(): Boolean {
+    var cached = enableTypedAnimatedPropsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableTypedAnimatedPropsAndroid()
+      accessedFeatureFlags.add("enableTypedAnimatedPropsAndroid")
+      enableTypedAnimatedPropsAndroidCache = cached
     }
     return cached
   }

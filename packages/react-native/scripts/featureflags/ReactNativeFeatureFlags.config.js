@@ -630,6 +630,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'canary',
     },
+    enableTypedAnimatedPropsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-02',
+        description:
+          'Applies opacity and transform updates from the shared animation backend to Android views through typed setters, instead of building a props map and dispatching through the generic ViewManager setters on every frame.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableViewCulling: {
       defaultValue: false,
       metadata: {

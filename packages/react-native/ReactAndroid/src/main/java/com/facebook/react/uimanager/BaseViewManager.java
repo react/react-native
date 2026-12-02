@@ -139,6 +139,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     view.setTag(R.id.transform, null);
     view.setTag(R.id.transform_origin, null);
     view.setTag(R.id.invalidate_transform, null);
+    view.setTag(R.id.animated_transform, null);
     view.removeOnLayoutChangeListener(this);
 
     view.setTag(R.id.use_hardware_layer, null);
@@ -246,12 +247,12 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     int currentHeight = bottom - top;
 
     if ((currentHeight != oldHeight || currentWidth != oldWidth)) {
-      ReadableArray transformOrigin = (ReadableArray) v.getTag(R.id.transform_origin);
-      ReadableArray transforms = (ReadableArray) v.getTag(R.id.transform);
-      if (transforms != null || transformOrigin != null) {
+      if (v.getTag(R.id.transform) != null
+          || v.getTag(R.id.transform_origin) != null
+          || v.getTag(R.id.animated_transform) != null) {
         @SuppressWarnings("unchecked")
         T typedView = (T) v;
-        setTransformProperty(typedView, transforms, transformOrigin);
+        reapplyTransform(typedView);
       }
     }
   }
@@ -282,8 +283,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   @ReactProp(name = ViewProps.TRANSFORM)
   public void setTransform(@NonNull T view, @Nullable ReadableArray matrix) {
     @Nullable ReadableArray currentTransform = (ReadableArray) view.getTag(R.id.transform);
-    if (!Objects.equals(currentTransform, matrix)) {
+    // While a typed animated transform is applied the raw tag is null, so any regular value,
+    // including null, replaces it.
+    if (!Objects.equals(currentTransform, matrix) || view.getTag(R.id.animated_transform) != null) {
       view.setTag(R.id.transform, matrix);
+      view.setTag(R.id.animated_transform, null);
       view.setTag(R.id.invalidate_transform, true);
     }
   }
@@ -654,14 +658,74 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       return;
     }
 
-    sMatrixDecompositionContext.reset();
     TransformHelper.processTransform(
         transforms,
         sTransformDecompositionArray,
         PixelUtil.toDIPFromPixel(view.getWidth()),
         PixelUtil.toDIPFromPixel(view.getHeight()),
         transformOrigin);
-    MatrixMathHelper.decomposeMatrix(sTransformDecompositionArray, sMatrixDecompositionContext);
+    applyTransformMatrix(view, sTransformDecompositionArray);
+  }
+
+  /**
+   * Applies opacity and transform from the shared animation backend through typed setters, without
+   * a props map. Only called for managers that {@link AnimatedPropsApplier#supports} covers.
+   *
+   * <p>Unlike {@link #updateProperties}, this skips the rest of {@link #onAfterUpdateTransaction}:
+   * the accessibility delegate, filters and layer type don't depend on opacity or transform.
+   */
+  void applyAnimatedProps(
+      @NonNull T view, boolean hasOpacity, double opacity, @Nullable AnimatedTransform transform) {
+    if (hasOpacity) {
+      setOpacity(view, (float) opacity);
+    }
+    if (transform != null) {
+      setAnimatedTransform(view, transform);
+    }
+  }
+
+  /**
+   * Keeps a copy of the typed transform for layout changes and clears the raw transform tag, so the
+   * next regular transform prop always applies. {@link AnimatedTransform} has no skew operations,
+   * so there is no skew path.
+   */
+  private void setAnimatedTransform(@NonNull T view, @NonNull AnimatedTransform transform) {
+    AnimatedTransform stored = (AnimatedTransform) view.getTag(R.id.animated_transform);
+    if (stored == null) {
+      stored = new AnimatedTransform();
+      view.setTag(R.id.animated_transform, stored);
+      view.addOnLayoutChangeListener(this);
+    }
+    stored.copyFrom(transform);
+    view.setTag(R.id.transform, null);
+    view.setTag(R.id.invalidate_transform, false);
+    applyAnimatedTransform(view, stored);
+  }
+
+  private void applyAnimatedTransform(@NonNull T view, @NonNull AnimatedTransform transform) {
+    transform.computeMatrix(
+        sTransformDecompositionArray,
+        PixelUtil.toDIPFromPixel(view.getWidth()),
+        PixelUtil.toDIPFromPixel(view.getHeight()),
+        (ReadableArray) view.getTag(R.id.transform_origin));
+    applyTransformMatrix(view, sTransformDecompositionArray);
+    AnimatedPropsApplier.onTransformApplied(view);
+  }
+
+  /** Applies the current transform: the typed animated one while it is active, else the prop. */
+  private void reapplyTransform(@NonNull T view) {
+    ReadableArray transforms = (ReadableArray) view.getTag(R.id.transform);
+    AnimatedTransform animatedTransform = (AnimatedTransform) view.getTag(R.id.animated_transform);
+    if (transforms == null && animatedTransform != null) {
+      applyAnimatedTransform(view, animatedTransform);
+    } else {
+      setTransformProperty(view, transforms, (ReadableArray) view.getTag(R.id.transform_origin));
+    }
+  }
+
+  private void applyTransformMatrix(@NonNull T view, double[] matrix) {
+    sMatrixDecompositionContext.reset();
+    MatrixMathHelper.decomposeMatrix(matrix, sMatrixDecompositionContext);
     view.setTranslationX(
         PixelUtil.toPixelFromDIP(
             sanitizeFloatPropertyValue((float) sMatrixDecompositionContext.translation[0])));
@@ -730,9 +794,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     Boolean invalidateTransform = (Boolean) view.getTag(R.id.invalidate_transform);
     if (invalidateTransform != null && invalidateTransform) {
       view.addOnLayoutChangeListener(this);
-      ReadableArray transformOrigin = (ReadableArray) view.getTag(R.id.transform_origin);
-      ReadableArray transforms = (ReadableArray) view.getTag(R.id.transform);
-      setTransformProperty(view, transforms, transformOrigin);
+      reapplyTransform(view);
       view.setTag(R.id.invalidate_transform, false);
     }
 
