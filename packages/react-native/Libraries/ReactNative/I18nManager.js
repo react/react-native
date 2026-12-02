@@ -8,22 +8,37 @@
  * @format
  */
 
-import type {I18nManagerConstants} from './NativeI18nManager';
-
+import warnOnce from '../Utilities/warnOnce';
 import NativeI18nManager from './NativeI18nManager';
 
-const i18nConstants: I18nManagerConstants = getI18nManagerConstants();
+type I18nManagerConstants = {
+  /**
+   * @deprecated `left` and `right` style properties are no longer swapped in
+   * RTL. Use `start` and `end` style properties, such as `marginStart`,
+   * instead.
+   */
+  doLeftAndRightSwapInRTL: boolean,
+  isRTL: boolean,
+  localeIdentifier?: ?string,
+};
+
+let i18nConstants: I18nManagerConstants = getI18nManagerConstants();
 
 function getI18nManagerConstants(): I18nManagerConstants {
   if (NativeI18nManager) {
     const {isRTL, doLeftAndRightSwapInRTL, localeIdentifier} =
       NativeI18nManager.getConstants();
-    return {isRTL, doLeftAndRightSwapInRTL, localeIdentifier};
+    return {
+      isRTL,
+      // Older native binaries still swap left and right styles in RTL
+      doLeftAndRightSwapInRTL: doLeftAndRightSwapInRTL ?? false,
+      localeIdentifier,
+    };
   }
 
   return {
     isRTL: false,
-    doLeftAndRightSwapInRTL: true,
+    doLeftAndRightSwapInRTL: false,
   };
 }
 
@@ -38,45 +53,68 @@ export default {
   },
 
   /**
-   * Allows the app to opt in to RTL layout behavior. Should be called early
-   * in app startup. Takes effect on the next app reload.
+   * @deprecated Has no effect. Set `RCTSupportsRTL` to `true` in Info.plist on
+   * iOS, or `android:supportsRtl="true"` in AndroidManifest.xml on Android,
+   * instead.
    */
-  allowRTL: (shouldAllow: boolean) => {
-    if (!NativeI18nManager) {
-      return;
-    }
-
-    NativeI18nManager.allowRTL(shouldAllow);
+  allowRTL: (shouldAllow: boolean): void => {
+    warnOnce(
+      'I18nManager.allowRTL',
+      'I18nManager.allowRTL() is deprecated and has no effect. Set ' +
+        '`RCTSupportsRTL` to `true` in Info.plist on iOS, or ' +
+        '`android:supportsRtl="true"` in AndroidManifest.xml on Android, ' +
+        'instead.',
+    );
   },
 
   /**
    * Forces the app into RTL layout mode, regardless of the device locale.
-   * Takes effect on the next app reload.
    */
-  forceRTL: (shouldForce: boolean) => {
+  forceRTL: (shouldForce: boolean): void => {
     if (!NativeI18nManager) {
       return;
     }
 
-    NativeI18nManager.forceRTL(shouldForce);
+    const isRTL = NativeI18nManager.forceRTL(shouldForce);
+
+    // Older native binaries return nothing, and apply the change on the next reload
+    if (typeof isRTL === 'boolean') {
+      i18nConstants = {...i18nConstants, isRTL};
+    }
   },
 
   /**
-   * Controls whether `left`/`right` style properties are automatically swapped
-   * in RTL layouts. When enabled, `left` becomes `right` and vice versa.
+   * @deprecated Has no effect. Use `start` and `end` style properties, such as
+   * `marginStart`, instead.
    */
-  swapLeftAndRightInRTL: (flipStyles: boolean) => {
-    if (!NativeI18nManager) {
-      return;
-    }
-
-    NativeI18nManager.swapLeftAndRightInRTL(flipStyles);
+  swapLeftAndRightInRTL: (flipStyles: boolean): void => {
+    warnOnce(
+      'I18nManager.swapLeftAndRightInRTL',
+      'I18nManager.swapLeftAndRightInRTL() is deprecated and has no effect. ' +
+        'Use `start` and `end` style properties, such as `marginStart`, ' +
+        'instead.',
+    );
   },
 
   /** Whether the current layout direction is Right-to-Left. */
-  isRTL: i18nConstants.isRTL as I18nManagerConstants['isRTL'],
+  // $FlowFixMe[unsafe-getters-setters]
+  get isRTL(): I18nManagerConstants['isRTL'] {
+    return i18nConstants.isRTL;
+  },
 
-  /** Whether left and right style properties are swapped in RTL mode. */
-  doLeftAndRightSwapInRTL:
-    i18nConstants.doLeftAndRightSwapInRTL as I18nManagerConstants['doLeftAndRightSwapInRTL'],
+  /**
+   * @deprecated `left` and `right` style properties are no longer swapped in
+   * RTL. Use `start` and `end` style properties, such as `marginStart`,
+   * instead.
+   */
+  // $FlowFixMe[unsafe-getters-setters]
+  get doLeftAndRightSwapInRTL(): I18nManagerConstants['doLeftAndRightSwapInRTL'] {
+    warnOnce(
+      'I18nManager.doLeftAndRightSwapInRTL',
+      'I18nManager.doLeftAndRightSwapInRTL is deprecated. `left` and `right` ' +
+        'style properties are no longer swapped in RTL. Use `start` and ' +
+        '`end` style properties, such as `marginStart`, instead.',
+    );
+    return i18nConstants.doLeftAndRightSwapInRTL;
+  },
 };

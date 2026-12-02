@@ -2384,7 +2384,7 @@ class facebook::react::SurfaceHandlerBinding : public jni::HybridClass<facebook:
   public static constexpr char* const kJavaDescriptor;
   public static void registerNatives();
   public void setDisplayMode(jint mode);
-  public void setLayoutConstraints(jfloat minWidth, jfloat maxWidth, jfloat minHeight, jfloat maxHeight, jfloat offsetX, jfloat offsetY, jboolean doLeftAndRightSwapInRTL, jboolean isRTL, jfloat pixelDensity, jfloat fontScale);
+  public void setLayoutConstraints(jfloat minWidth, jfloat maxWidth, jfloat minHeight, jfloat maxHeight, jfloat offsetX, jfloat offsetY, jboolean isRTL, jfloat pixelDensity, jfloat fontScale);
   public void setProps(facebook::react::NativeMap* props);
 }
 
@@ -3380,7 +3380,6 @@ struct facebook::react::LayoutConstraints {
 }
 
 struct facebook::react::LayoutContext {
-  public bool swapLeftAndRightInRTL;
   public facebook::react::Float fontSizeMultiplier;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::Point viewportOffset;
@@ -3390,7 +3389,6 @@ struct facebook::react::LayoutContext {
 
 struct facebook::react::LayoutMetrics {
   public bool operator==(const facebook::react::LayoutMetrics& rhs) const = default;
-  public bool wasLeftAndRightSwapped;
   public facebook::react::DisplayType displayType;
   public facebook::react::EdgeInsets borderWidth;
   public facebook::react::EdgeInsets contentInsets;
