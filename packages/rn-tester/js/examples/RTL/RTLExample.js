@@ -17,7 +17,6 @@ import RNTexterText from '../../components/RNTesterText';
 import * as React from 'react';
 import {useState} from 'react';
 import {
-  Alert,
   Animated,
   Button,
   I18nManager,
@@ -45,8 +44,6 @@ type AnimationState = {
 const SCALE = PixelRatio.get();
 const IMAGE_DIMENSION = 100 * SCALE;
 const IMAGE_SIZE = [IMAGE_DIMENSION, IMAGE_DIMENSION];
-
-const IS_RTL = I18nManager.isRTL;
 
 function ListItem(props: {imageSource: number}) {
   return (
@@ -127,7 +124,7 @@ const IconsExample = withRTLState(({isRTL, setRTL}) => {
         <View style={styles.endAlignStyle}>
           <Image
             source={require('../../assets/poke.png')}
-            style={[styles.image, styles.withRTLStyle]}
+            style={[styles.image, isRTL && styles.flipped]}
           />
           <RNTexterText style={styles.fontSizeExtraSmall}>
             With directional meaning
@@ -174,7 +171,7 @@ function withRTLState(
     constructor(...args) {
       super(...args);
       this.state = {
-        isRTL: IS_RTL,
+        isRTL: I18nManager.isRTL,
       };
     }
 
@@ -214,7 +211,7 @@ class RTLToggleExample extends React.Component<any, RTLToggleState> {
     super(props);
 
     this.state = {
-      isRTL: IS_RTL,
+      isRTL: I18nManager.isRTL,
     };
   }
 
@@ -243,12 +240,6 @@ class RTLToggleExample extends React.Component<any, RTLToggleState> {
   _onDirectionChange = () => {
     I18nManager.forceRTL(!this.state.isRTL);
     this.setState({isRTL: !this.state.isRTL});
-    Alert.alert(
-      'Reload this page',
-      'Please reload this page to change the UI direction! ' +
-        'All examples in this app will be affected. ' +
-        'Check them out to see what they look like in RTL layout.',
-    );
   };
 }
 
@@ -716,8 +707,8 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: '#e5e5e5',
   },
-  withRTLStyle: {
-    transform: [{scaleX: IS_RTL ? -1 : 1}],
+  flipped: {
+    transform: [{scaleX: -1}],
   },
   image: {
     start: 30,

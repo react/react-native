@@ -11,6 +11,7 @@
 
 @implementation RCTI18nUtil {
   BOOL _isRTLSupported;
+  BOOL _isRTLForced;
 }
 
 + (instancetype)sharedInstance
@@ -28,6 +29,7 @@
 {
   if (self = [super init]) {
     _isRTLSupported = [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"RCTSupportsRTL"] boolValue];
+    _isRTLForced = NO;
   }
   return self;
 }
@@ -59,14 +61,12 @@
  */
 - (BOOL)isRTLForced
 {
-  BOOL rtlStatus = [[NSUserDefaults standardUserDefaults] boolForKey:@"RCTI18nUtil_forceRTL"];
-  return rtlStatus;
+  return _isRTLForced;
 }
 
 - (void)forceRTL:(BOOL)rtlStatus
 {
-  [[NSUserDefaults standardUserDefaults] setBool:rtlStatus forKey:@"RCTI18nUtil_forceRTL"];
-  [[NSUserDefaults standardUserDefaults] synchronize];
+  _isRTLForced = rtlStatus;
 }
 
 // Check if the current device language is RTL

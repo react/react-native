@@ -10,7 +10,9 @@ package com.facebook.react.modules.i18nmanager
 import androidx.core.os.ConfigurationCompat
 import com.facebook.fbreact.specs.NativeI18nManagerSpec
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.runtime.BridgelessReactContext
 import java.util.Locale
 
 /** [com.facebook.react.bridge.NativeModule] that allows JS to set forceRTL and get isRTL status. */
@@ -28,8 +30,20 @@ internal class I18nManagerModule(context: ReactApplicationContext?) :
     )
   }
 
-  override fun forceRTL(value: Boolean) {
-    I18nUtil.instance.forceRTL(reactApplicationContext, value)
+  override fun forceRTL(value: Boolean): Boolean {
+    val wasRTL = I18nUtil.instance.isRTL(reactApplicationContext)
+    I18nUtil.instance.forceRTL(value)
+    val isRTL = I18nUtil.instance.isRTL(reactApplicationContext)
+
+    if (isRTL != wasRTL) {
+      // Returns before the relayout, so JS reads the new value before any layout event
+      UiThreadUtil.runOnUiThread {
+        (reactApplicationContext as? BridgelessReactContext)
+            ?.updateLayoutDirectionOfAttachedSurfaces()
+      }
+    }
+
+    return isRTL
   }
 
   companion object {

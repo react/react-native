@@ -22,7 +22,7 @@ type I18nManagerConstants = {
   localeIdentifier?: ?string,
 };
 
-const i18nConstants: I18nManagerConstants = getI18nManagerConstants();
+let i18nConstants: I18nManagerConstants = getI18nManagerConstants();
 
 function getI18nManagerConstants(): I18nManagerConstants {
   if (NativeI18nManager) {
@@ -69,14 +69,18 @@ export default {
 
   /**
    * Forces the app into RTL layout mode, regardless of the device locale.
-   * Takes effect on the next app reload.
    */
-  forceRTL: (shouldForce: boolean) => {
+  forceRTL: (shouldForce: boolean): void => {
     if (!NativeI18nManager) {
       return;
     }
 
-    NativeI18nManager.forceRTL(shouldForce);
+    const isRTL = NativeI18nManager.forceRTL(shouldForce);
+
+    // Older native binaries return nothing, and apply the change on the next reload
+    if (typeof isRTL === 'boolean') {
+      i18nConstants = {...i18nConstants, isRTL};
+    }
   },
 
   /**
@@ -93,7 +97,10 @@ export default {
   },
 
   /** Whether the current layout direction is Right-to-Left. */
-  isRTL: i18nConstants.isRTL as I18nManagerConstants['isRTL'],
+  // $FlowFixMe[unsafe-getters-setters]
+  get isRTL(): I18nManagerConstants['isRTL'] {
+    return i18nConstants.isRTL;
+  },
 
   /**
    * @deprecated `left` and `right` style properties are no longer swapped in

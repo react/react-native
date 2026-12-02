@@ -219,7 +219,7 @@ const NativeModules = {
     removeListeners: jest.fn() as JestMockFn<$FlowFixMe, $FlowFixMe>,
   },
   I18nManager: {
-    forceRTL: jest.fn() as JestMockFn<$FlowFixMe, $FlowFixMe>,
+    forceRTL: jest.fn(() => false) as JestMockFn<$FlowFixMe, $FlowFixMe>,
     getConstants: (): $FlowFixMe => ({
       isRTL: false,
     }),
