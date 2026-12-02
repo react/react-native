@@ -2229,9 +2229,10 @@ static void calculateLayoutImpl(
   }
   // STEP 4: COLLECT FLEX ITEMS INTO FLEX LINES
 
+  const OrderedChildren orderedChildren{node};
+
   // Iterator representing the beginning of the current line
-  Node::LayoutableChildren::Iterator startOfLineIterator =
-      node->getLayoutChildren().begin();
+  OrderedChildren::Iterator startOfLineIterator = orderedChildren.begin();
 
   // Number of lines.
   size_t lineCount = 0;
@@ -2245,7 +2246,7 @@ static void calculateLayoutImpl(
   // Max main dimension of all the lines.
   float maxLineMainDim = 0;
   const bool isNodeBaselineLayout = isBaselineLayout(node);
-  for (; startOfLineIterator != node->getLayoutChildren().end(); lineCount++) {
+  for (; startOfLineIterator != orderedChildren.end(); lineCount++) {
     auto flexLine = calculateFlexLine(
         node,
         ownerDirection,
@@ -2254,6 +2255,7 @@ static void calculateLayoutImpl(
         availableInnerWidth,
         availableInnerMainDim,
         startOfLineIterator,
+        orderedChildren.end(),
         lineCount);
 
     // If we don't need to measure the cross axis, we can skip the entire flex
@@ -2614,17 +2616,16 @@ static void calculateLayoutImpl(
       case Align::Baseline:
         break;
     }
-    Node::LayoutableChildren::Iterator endIterator =
-        node->getLayoutChildren().begin();
+    OrderedChildren::Iterator endIterator = orderedChildren.begin();
     for (size_t i = 0; i < lineCount; i++) {
-      const Node::LayoutableChildren::Iterator startIterator = endIterator;
+      const OrderedChildren::Iterator startIterator = endIterator;
       auto iterator = startIterator;
 
       // compute the line's height and find the endIndex
       float lineHeight = 0;
       float maxAscentForCurrentLine = 0;
       float maxDescentForCurrentLine = 0;
-      for (; iterator != node->getLayoutChildren().end(); iterator++) {
+      for (; iterator != orderedChildren.end(); iterator++) {
         const auto child = *iterator;
         if (child->style().display() == Display::None) {
           continue;

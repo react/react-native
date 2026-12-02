@@ -1825,13 +1825,14 @@ class facebook::react::ParagraphEventEmitter : public facebook::react::ViewEvent
   public void onTextLayout(const facebook::react::LinesMeasurements& linesMeasurements) const;
 }
 
-class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, ParagraphState>, public facebook::react::BaseTextShadowNode {
+class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, ParagraphState>, public facebook::react::BaseTextShadowNode, public facebook::react::TextLayoutLinesProvider {
   protected virtual bool shouldNewRevisionDirtyMeasurement(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment) const override;
   public ParagraphShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ParagraphShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
   public static facebook::react::ShadowNodeTraits BaseTraits();
   public virtual Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const override;
   public virtual facebook::react::Size measureContent(const facebook::react::LayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const override;
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const override;
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
   public void setTextLayoutManager(std::shared_ptr<const TextLayoutManager> textLayoutManager);
 }
@@ -2106,7 +2107,8 @@ class facebook::react::RuntimeSchedulerIntersectionObserverDelegate {
 }
 
 class facebook::react::RuntimeSchedulerResizeObserverDelegate {
-  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime) = 0;
+  public using CallbackInvoker = std::function<void(const std::function<void()>&)>;
+  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime, const facebook::react::RuntimeSchedulerResizeObserverDelegate::CallbackInvoker& invokeCallback) = 0;
   public virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 }
 
@@ -2536,6 +2538,11 @@ class facebook::react::TextInputState {
   public facebook::react::AttributedStringBox attributedStringBox;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public int64_t mostRecentEventCount;
+}
+
+class facebook::react::TextLayoutLinesProvider {
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const = 0;
+  public virtual ~TextLayoutLinesProvider() = default;
 }
 
 class facebook::react::TextMeasureCacheKey {
@@ -6093,6 +6100,7 @@ facebook::react::dom::DOMSizeRounded facebook::react::dom::getInnerSize(const fa
 facebook::react::dom::DOMSizeRounded facebook::react::dom::getScrollSize(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::RNMeasureRect facebook::react::dom::measure(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::optional<facebook::react::dom::DOMRect> facebook::react::dom::measureLayout(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::ShadowNode& relativeToShadowNode);
+std::shared_ptr<const facebook::react::LinesMeasurements> facebook::react::dom::getTextLayoutLines(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getElementById(const std::shared_ptr<const facebook::react::ShadowNode>& currentRevision, const std::string& id);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getParentNode(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::string facebook::react::dom::getTagName(const facebook::react::ShadowNode& shadowNode);
@@ -8181,7 +8189,7 @@ facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
-facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::Node::LayoutableChildren::Iterator& iterator, size_t lineCount);
+facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
 facebook::yoga::Justify facebook::yoga::resolveChildJustification(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
 facebook::yoga::MeasureMode facebook::yoga::measureMode(facebook::yoga::SizingMode mode);
@@ -8352,6 +8360,15 @@ class facebook::yoga::Node : public YGNode {
   public void* getContext() const;
 }
 
+class facebook::yoga::OrderedChildren {
+  public OrderedChildren(const facebook::yoga::Node* node);
+  public OrderedChildren(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren& operator=(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren::Iterator begin() const;
+  public facebook::yoga::OrderedChildren::Iterator end() const;
+  public using Iterator = std::span<facebook::yoga::Node *const>::iterator;
+}
+
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
@@ -8433,6 +8450,7 @@ class facebook::yoga::Style {
   public float computeInlineStartPosition(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction, float axisSize) const;
   public float computeMarginForAxis(facebook::yoga::FlexDirection axis, float widthSize) const;
   public float computePaddingAndBorderForDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension dimension, float widthSize) const;
+  public int32_t order() const;
   public static constexpr float DefaultFlexGrow;
   public static constexpr float DefaultFlexShrink;
   public static constexpr float WebDefaultFlexShrink;
@@ -8476,6 +8494,7 @@ class facebook::yoga::Style {
   public void setMargin(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setMaxDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
   public void setMinDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
+  public void setOrder(int32_t value);
   public void setOverflow(facebook::yoga::Overflow value);
   public void setPadding(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setPosition(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);

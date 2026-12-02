@@ -21,7 +21,7 @@ androidx-test-junit = "1.2.1"
 androidx-tracing = "1.1.0"
 androidx-window = "1.5.1"
 assertj = "3.21.0"
-binary-compatibility-validator = "0.13.2"
+binary-compatibility-validator = "0.17.0"
 download = "5.4.0"
 espresso-core = "3.6.1"
 fbjni = "0.8.1"
@@ -89,6 +89,7 @@ okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 javax-inject = { module = "javax.inject:javax.inject", version.ref = "javax-inject" }
 javax-annotation-api = { module = "javax.annotation:javax.annotation-api", version.ref = "javax-annotation-api" }
 jsc-android = { module = "io.github.react-native-community:jsc-android", version.ref = "jsc-android" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 junit = {module = "junit:junit", version.ref = "junit" }
 assertj = {module = "org.assertj:assertj-core", version.ref = "assertj" }
