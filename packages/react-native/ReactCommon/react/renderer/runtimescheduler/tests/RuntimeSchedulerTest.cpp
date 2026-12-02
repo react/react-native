@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 #include <hermes/hermes.h>
+#include <jsi/decorator.h>
 #include <jsi/hermes-interfaces.h>
 #include <jsi/jsi.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -45,6 +46,31 @@ class RuntimeSchedulerTestFeatureFlags
   bool enableEventLoop_;
 };
 
+enum class ValueOwnership { Own, Foreign, Unavailable };
+
+class ValueOwnershipRuntime : public jsi::RuntimeDecorator<jsi::Runtime>,
+                              public jsi::IValueOwnership {
+ public:
+  ValueOwnershipRuntime(jsi::Runtime& runtime, ValueOwnership ownership)
+      : RuntimeDecorator(runtime), ownership_(ownership) {}
+
+  jsi::ICast* castInterface(const jsi::UUID& interfaceUUID) override {
+    if (interfaceUUID == jsi::IValueOwnership::uuid) {
+      return ownership_ == ValueOwnership::Unavailable
+          ? nullptr
+          : static_cast<jsi::IValueOwnership*>(this);
+    }
+    return RuntimeDecorator::castInterface(interfaceUUID);
+  }
+
+  bool isOwnValue(const jsi::Value& /*value*/) override {
+    return ownership_ == ValueOwnership::Own;
+  }
+
+ private:
+  ValueOwnership ownership_;
+};
+
 class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
  protected:
   void SetUp() override {
@@ -65,7 +91,11 @@ class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
         [this](
             std::function<void(facebook::jsi::Runtime & runtime)>&& callback) {
           stubQueue_->runOnQueue([this, callback = std::move(callback)]() {
-            callback(*runtime_);
+            if (valueOwnershipRuntime_) {
+              callback(*valueOwnershipRuntime_);
+            } else {
+              callback(*runtime_);
+            }
           });
         };
 
@@ -111,9 +141,30 @@ class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
         });
   }
 
+  void scheduleTaskThrowingOwnError() {
+    evaluate(R"(
+      var thrown = new TypeError('Own error');
+      thrown.custom = 42;
+      function throwOwn() { throw thrown; }
+    )");
+    runtimeScheduler_->scheduleTask(
+        SchedulerPriority::NormalPriority, [](jsi::Runtime& runtime) {
+          runtime.global()
+              .getPropertyAsFunction(runtime, "throwOwn")
+              .call(runtime);
+        });
+  }
+
+  bool evaluate(const char* code) {
+    auto result = runtime_->evaluateJavaScript(
+        std::make_shared<jsi::StringBuffer>(code), "test.js");
+    return result.isBool() && result.getBool();
+  }
+
   uint hostFunctionCallCount_{};
 
   std::unique_ptr<facebook::hermes::HermesRuntime> runtime_;
+  std::unique_ptr<ValueOwnershipRuntime> valueOwnershipRuntime_;
   std::unique_ptr<StubClock> stubClock_;
   std::unique_ptr<StubQueue> stubQueue_;
   std::unique_ptr<RuntimeScheduler> runtimeScheduler_;
@@ -929,6 +980,78 @@ TEST_P(RuntimeSchedulerTest, handlingErrorOfAnotherRuntimeInRawCallback) {
   EXPECT_EQ(
       stubErrorUtils_->getLastReportedErrorMessage(),
       "Error of another runtime");
+}
+
+TEST_P(RuntimeSchedulerTest, handlingOwnErrorInRawCallbackKeepsTheError) {
+  valueOwnershipRuntime_ =
+      std::make_unique<ValueOwnershipRuntime>(*runtime_, ValueOwnership::Own);
+  scheduleTaskThrowingOwnError();
+
+  stubQueue_->tick();
+
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubErrorUtils_->getLastReportedErrorMessage(), "Own error");
+  EXPECT_TRUE(evaluate(
+      "lastReportedError === thrown && "
+      "lastReportedError.name === 'TypeError' && "
+      "lastReportedError.custom === 42"));
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    handlingErrorReportedAsForeignInRawCallbackRebuildsTheError) {
+  valueOwnershipRuntime_ = std::make_unique<ValueOwnershipRuntime>(
+      *runtime_, ValueOwnership::Foreign);
+  scheduleTaskThrowingOwnError();
+
+  stubQueue_->tick();
+
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubErrorUtils_->getLastReportedErrorMessage(), "Own error");
+  EXPECT_TRUE(evaluate(
+      "lastReportedError !== thrown && "
+      "lastReportedError.name === 'Error' && "
+      "lastReportedError.custom === undefined"));
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    handlingErrorOfAnotherRuntimeReportedAsForeignInRawCallback) {
+  valueOwnershipRuntime_ = std::make_unique<ValueOwnershipRuntime>(
+      *runtime_, ValueOwnership::Foreign);
+  auto anotherRuntime = facebook::hermes::makeHermesRuntime();
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime& /*unused*/) {
+        anotherRuntime->evaluateJavaScript(
+            std::make_shared<jsi::StringBuffer>(
+                "throw new Error('Error of another runtime');"),
+            "anotherRuntime.js");
+      });
+
+  stubQueue_->tick();
+
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(
+      stubErrorUtils_->getLastReportedErrorMessage(),
+      "Error of another runtime");
+}
+
+TEST_P(
+    RuntimeSchedulerTest,
+    handlingOwnErrorInRawCallbackWithoutValueOwnershipRebuildsTheError) {
+  valueOwnershipRuntime_ = std::make_unique<ValueOwnershipRuntime>(
+      *runtime_, ValueOwnership::Unavailable);
+  scheduleTaskThrowingOwnError();
+
+  stubQueue_->tick();
+
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubErrorUtils_->getLastReportedErrorMessage(), "Own error");
+  EXPECT_TRUE(evaluate(
+      "lastReportedError !== thrown && "
+      "lastReportedError.name === 'Error' && "
+      "lastReportedError.custom === undefined"));
 }
 
 TEST_P(RuntimeSchedulerTest, handlingErrorInRawCallback) {

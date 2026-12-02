@@ -329,6 +329,32 @@ class JSI_EXPORT ISerialization : public ICast {
 
 #endif // JSI_UNSTABLE
 
+/// Tells whether a Value was created by this runtime.
+///
+/// - Values without a pointer (undefined, null, booleans and numbers) are
+///   always reported as own.
+/// - False positives: a value of a runtime that was already destroyed can be
+///   reported as own when this runtime reuses the memory of that runtime.
+/// - False negatives: a value created by this runtime is reported as not own
+///   when it was created through a wrapper of this runtime that replaces the
+///   runtime's PointerValues with its own.
+/// - In all other cases the answer is exact while the runtime that created the
+///   value is alive.
+class JSI_EXPORT IValueOwnership : public ICast {
+ public:
+  static constexpr jsi::UUID uuid{
+      0xf92f55b7,
+      0x3d5c,
+      0x441e,
+      0x8b2d,
+      0x7e88f267cd40};
+
+  virtual bool isOwnValue(const Value& value) = 0;
+
+ protected:
+  ~IValueOwnership() = default;
+};
+
 /// An interface that provides various functionalities of the JS runtime.
 /// The APIs must not be called from multiple threads concurrently. It is the
 /// user's responsibility ensure thread safety when using IRuntime.

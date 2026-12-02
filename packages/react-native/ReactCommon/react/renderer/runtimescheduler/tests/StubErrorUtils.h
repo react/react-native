@@ -51,6 +51,7 @@ class StubErrorUtils : public jsi::HostObject {
               jsi::Runtime &runtime, const jsi::Value &, const jsi::Value *arguments, size_t) noexcept -> jsi::Value {
             reportFatalCallCount_++;
             lastReportedErrorMessage_ = getErrorMessage(runtime, arguments[0]);
+            runtime.global().setProperty(runtime, "lastReportedError", arguments[0]);
             return jsi::Value::undefined();
           });
     }
