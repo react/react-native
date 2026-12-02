@@ -8,8 +8,32 @@
  * @format
  */
 
-import {getDebugInfoFromCommandResult, runCommandSync} from '../utils';
+import {
+  HermesVariant,
+  getBuckOptionsForHermes,
+  getDebugInfoFromCommandResult,
+  runCommandSync,
+} from '../utils';
 import path from 'node:path';
+
+describe('getBuckOptionsForHermes', () => {
+  it('enables native internal JavaScript for both Static Hermes variants', () => {
+    const modifier =
+      '--modifier=fbsource//xplat/hermes_common:internal_javascript_native[enabled]';
+    expect(getBuckOptionsForHermes(HermesVariant.StaticHermesStable)).toContain(
+      modifier,
+    );
+    expect(
+      getBuckOptionsForHermes(HermesVariant.StaticHermesExperimental),
+    ).toContain(modifier);
+  });
+
+  it('does not enable the modifier for legacy Hermes', () => {
+    expect(getBuckOptionsForHermes(HermesVariant.Hermes)).not.toContain(
+      '--modifier=fbsource//xplat/hermes_common:internal_javascript_native[enabled]',
+    );
+  });
+});
 
 describe('runCommandSync', () => {
   it('preserves the spawn error when the command cannot start', () => {
