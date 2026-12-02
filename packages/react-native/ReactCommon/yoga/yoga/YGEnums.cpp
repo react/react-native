@@ -257,6 +257,8 @@ const char* YGOverflowToString(const YGOverflow value) {
       return "hidden";
     case YGOverflowScroll:
       return "scroll";
+    case YGOverflowClip:
+      return "clip";
   }
   return "unknown";
 }
