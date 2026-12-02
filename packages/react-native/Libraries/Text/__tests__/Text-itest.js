@@ -10,8 +10,13 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import type {TextLayoutLine} from '../../Types/CoreEventTypes';
 import type {HostInstance} from 'react-native';
-import type {AccessibilityProps, TextLayoutEvent} from 'react-native';
+import type {
+  AccessibilityProps,
+  TextInstance,
+  TextLayoutEvent,
+} from 'react-native';
 
 import accessibilityPropsSuite, {
   rolePropSuite,
@@ -21,7 +26,7 @@ import ensureInstance from '../../../src/private/__tests__/utilities/ensureInsta
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {createRef} from 'react';
+import {createRef, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 
 const TEST_TEXT = 'the text';
@@ -1003,6 +1008,455 @@ describe('<Text>', () => {
         globalThis.Text,
       );
       expect(secondChildText.textContent).toBe('also in bold');
+    });
+  });
+
+  describe('getTextLayout', () => {
+    const LONG_TEXT =
+      'The quick brown fox jumps over the lazy dog again and again';
+    const ignoreTextLayout = () => {};
+
+    function readLines(instance: ?TextInstance): ReadonlyArray<TextLayoutLine> {
+      return nullthrows(nullthrows(instance).getTextLayout?.()).lines;
+    }
+
+    it('returns the lines `onTextLayout` reports, already in the layout effect of the commit', () => {
+      let linesFromEvent: ?ReadonlyArray<TextLayoutLine> = null;
+      let layoutInLayoutEffect: ?{...} = null;
+      let linesInLayoutEffect: ?ReadonlyArray<TextLayoutLine> = null;
+      let linesInEffect: ?ReadonlyArray<TextLayoutLine> = null;
+      let eventBeforeLayoutEffect = false;
+      component TextWithLines() {
+        const textRef = useRef<?TextInstance>(null);
+        useLayoutEffect(() => {
+          eventBeforeLayoutEffect = linesFromEvent != null;
+          layoutInLayoutEffect = nullthrows(textRef.current).getTextLayout?.();
+          linesInLayoutEffect = readLines(textRef.current);
+        });
+        useEffect(() => {
+          linesInEffect = readLines(textRef.current);
+        });
+        return (
+          <View style={{width: 100}}>
+            <Text
+              onTextLayout={event => {
+                linesFromEvent = event.nativeEvent.lines;
+              }}
+              ref={textRef}>
+              {LONG_TEXT}
+            </Text>
+          </View>
+        );
+      }
+
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(<TextWithLines />);
+      });
+      Fantom.flushAllNativeEvents();
+
+      expect(eventBeforeLayoutEffect).toBe(false);
+      expect(nullthrows(linesInLayoutEffect).length).toBeGreaterThan(1);
+      expect(linesInLayoutEffect).toEqual(linesFromEvent);
+      expect(linesInEffect).toEqual(linesFromEvent);
+      expect(Object.keys(nullthrows(layoutInLayoutEffect))).toEqual(['lines']);
+      const [firstLine] = nullthrows(linesInLayoutEffect);
+      expect(Object.keys(firstLine).sort()).toEqual([
+        'ascender',
+        'capHeight',
+        'descender',
+        'height',
+        'text',
+        'width',
+        'x',
+        'xHeight',
+        'y',
+      ]);
+    });
+
+    it('returns the lines in the first callback ref of a new text', () => {
+      let linesInRef: ?ReadonlyArray<TextLayoutLine> = null;
+      let linesFromEvent: ?ReadonlyArray<TextLayoutLine> = null;
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 100}}>
+            <Text
+              onTextLayout={event => {
+                linesFromEvent = event.nativeEvent.lines;
+              }}
+              ref={instance => {
+                if (instance != null && linesInRef == null) {
+                  linesInRef = readLines(instance);
+                }
+              }}>
+              {LONG_TEXT}
+            </Text>
+          </View>,
+        );
+      });
+      expect(linesFromEvent).toBe(null);
+      Fantom.flushAllNativeEvents();
+
+      expect(nullthrows(linesInRef).length).toBeGreaterThan(1);
+      expect(linesInRef).toEqual(linesFromEvent);
+    });
+
+    it('mounts a correction made from the lines in the same task as the text', () => {
+      component LineReader(readInLayoutEffect: boolean) {
+        const textRef = useRef<?TextInstance>(null);
+        const [hasRead, setHasRead] = useState(false);
+        useLayoutEffect(() => {
+          if (readInLayoutEffect) {
+            setHasRead(readLines(textRef.current).length > 1);
+          }
+        }, [readInLayoutEffect]);
+        return (
+          <View style={{width: 100}}>
+            <Text
+              onTextLayout={event => {
+                setHasRead(event.nativeEvent.lines.length > 1);
+              }}
+              ref={textRef}>
+              {LONG_TEXT}
+            </Text>
+            <View nativeID={hasRead ? 'lines-read' : 'lines-unread'} />
+          </View>
+        );
+      }
+      const mountedNativeIDs = (readInLayoutEffect: boolean) => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(<LineReader readInLayoutEffect={readInLayoutEffect} />);
+        });
+        const logs = root.takeMountingManagerLogs().join('\n');
+        Fantom.flushAllNativeEvents();
+        const logsAfterEvents = root.takeMountingManagerLogs().join('\n');
+        return [logs, logsAfterEvents].map(taskLogs =>
+          ['lines-read', 'lines-unread'].filter(id => taskLogs.includes(id)),
+        );
+      };
+
+      expect(mountedNativeIDs(true)).toEqual([['lines-read'], []]);
+      expect(mountedNativeIDs(false)).toEqual([
+        ['lines-unread'],
+        ['lines-read'],
+      ]);
+    });
+
+    it('returns the lines of the latest layout', () => {
+      const textRef = createRef<TextInstance>();
+      let linesFromEvent: ?ReadonlyArray<TextLayoutLine> = null;
+      const root = Fantom.createRoot();
+      const renderAtWidth = (width: number) => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width}}>
+              <Text
+                onTextLayout={event => {
+                  linesFromEvent = event.nativeEvent.lines;
+                }}
+                ref={textRef}>
+                {LONG_TEXT}
+              </Text>
+            </View>,
+          );
+        });
+        Fantom.flushAllNativeEvents();
+      };
+
+      renderAtWidth(100);
+      const narrowLines = readLines(textRef.current);
+      renderAtWidth(1000);
+      const wideLines = readLines(textRef.current);
+
+      expect(wideLines).toEqual(linesFromEvent);
+      expect(wideLines.length).toBeLessThan(narrowLines.length);
+    });
+
+    it('returns no lines once `onTextLayout` is removed', () => {
+      const textRef = createRef<TextInstance>();
+      const root = Fantom.createRoot();
+      const renderText = (onTextLayout: ?() => void) => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 100}}>
+              <Text onTextLayout={onTextLayout} ref={textRef}>
+                {LONG_TEXT}
+              </Text>
+            </View>,
+          );
+        });
+      };
+
+      renderText(() => {});
+      expect(readLines(textRef.current).length).toBeGreaterThan(1);
+
+      renderText(null);
+      expect(readLines(textRef.current)).toEqual([]);
+    });
+
+    it('returns the lines kept from the last layout when only a sibling changes', () => {
+      const textRef = createRef<TextInstance>();
+      const root = Fantom.createRoot();
+      const renderWithSibling = (siblingWidth: number) => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 100}}>
+              <Text onTextLayout={ignoreTextLayout} ref={textRef}>
+                {LONG_TEXT}
+              </Text>
+              <View style={{width: siblingWidth, height: 10}} />
+            </View>,
+          );
+        });
+      };
+
+      renderWithSibling(10);
+      const linesBefore = readLines(textRef.current);
+      renderWithSibling(20);
+
+      expect(linesBefore.length).toBeGreaterThan(1);
+      expect(readLines(textRef.current)).toEqual(linesBefore);
+    });
+
+    it('returns the new lines in the layout effect of a visible text update', () => {
+      const textRef = createRef<TextInstance>();
+      const root = Fantom.createRoot();
+      const linesRead: Array<ReadonlyArray<string>> = [];
+      component TextWithReader(text: string) {
+        useLayoutEffect(() => {
+          linesRead.push(readLines(textRef.current).map(line => line.text));
+        }, [text]);
+        return (
+          <View style={{width: 100}}>
+            <Text onTextLayout={ignoreTextLayout} ref={textRef}>
+              {text}
+            </Text>
+          </View>
+        );
+      }
+
+      Fantom.runTask(() => {
+        root.render(<TextWithReader text="Short" />);
+      });
+      Fantom.runTask(() => {
+        root.render(<TextWithReader text={LONG_TEXT} />);
+      });
+
+      expect(linesRead[0]).toEqual(['Short']);
+      expect(linesRead[1].length).toBeGreaterThan(1);
+      expect(linesRead[1].join('')).toContain('lazy dog');
+    });
+
+    it('returns one empty line when a mounted text becomes empty', () => {
+      const textRef = createRef<TextInstance>();
+      let linesFromEvent: ?ReadonlyArray<TextLayoutLine> = null;
+      const onTextLayout = (event: TextLayoutEvent) => {
+        linesFromEvent = event.nativeEvent.lines;
+      };
+      const root = Fantom.createRoot();
+      const renderText = (text: string) => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 100, height: 50}}>
+              <Text onTextLayout={onTextLayout} ref={textRef}>
+                {text}
+              </Text>
+            </View>,
+          );
+        });
+        Fantom.flushAllNativeEvents();
+      };
+
+      renderText('Short');
+      expect(readLines(textRef.current)).toEqual(linesFromEvent);
+
+      renderText('');
+      expect(readLines(textRef.current).map(line => line.text)).toEqual(['']);
+      expect(readLines(textRef.current)).toEqual(linesFromEvent);
+    });
+
+    it('returns no lines for text changed while hidden, and its lines once shown', () => {
+      const textRef = createRef<TextInstance>();
+      let linesFromEvent: ?ReadonlyArray<TextLayoutLine> = null;
+      const onTextLayout = (event: TextLayoutEvent) => {
+        linesFromEvent = event.nativeEvent.lines;
+      };
+      const root = Fantom.createRoot();
+      const renderText = (text: string, hidden: boolean) => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 100, display: hidden ? 'none' : 'flex'}}>
+              <Text onTextLayout={onTextLayout} ref={textRef}>
+                {text}
+              </Text>
+            </View>,
+          );
+        });
+        Fantom.flushAllNativeEvents();
+      };
+
+      renderText(LONG_TEXT, false);
+      expect(readLines(textRef.current).length).toBeGreaterThan(1);
+
+      renderText(`${LONG_TEXT} and once more`, true);
+      expect(readLines(textRef.current)).toEqual([]);
+
+      renderText(`${LONG_TEXT} and once more`, false);
+      const shownLines = readLines(textRef.current);
+      expect(shownLines.map(line => line.text).join('')).toContain('once more');
+      expect(shownLines).toEqual(linesFromEvent);
+    });
+
+    it('returns no lines for a text without `onTextLayout`', () => {
+      const textRef = createRef<TextInstance>();
+      const measuredTextRef = createRef<TextInstance>();
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 100}}>
+            <Text ref={textRef}>{LONG_TEXT}</Text>
+            <Text onTextLayout={ignoreTextLayout} ref={measuredTextRef}>
+              {LONG_TEXT}
+            </Text>
+          </View>,
+        );
+      });
+
+      expect(readLines(textRef.current)).toEqual([]);
+      expect(readLines(measuredTextRef.current).length).toBeGreaterThan(1);
+    });
+
+    it('is on the instance of a pressable or selectable text', () => {
+      const pressableRef = createRef<TextInstance>();
+      const selectableRef = createRef<TextInstance>();
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 100}}>
+            <Text
+              onPress={() => {}}
+              onTextLayout={ignoreTextLayout}
+              ref={pressableRef}>
+              {LONG_TEXT}
+            </Text>
+            <Text
+              onTextLayout={ignoreTextLayout}
+              ref={selectableRef}
+              selectable={true}>
+              {LONG_TEXT}
+            </Text>
+          </View>,
+        );
+      });
+
+      expect(readLines(pressableRef.current).length).toBeGreaterThan(1);
+      expect(readLines(selectableRef.current).length).toBeGreaterThan(1);
+    });
+
+    it('is not on the instance of a nested text or of another component', () => {
+      const outerRef = createRef<TextInstance>();
+      const nestedRef = createRef<TextInstance>();
+      const pressableNestedRef = createRef<TextInstance>();
+      const viewRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(
+          <View ref={viewRef}>
+            <Text onTextLayout={ignoreTextLayout} ref={outerRef}>
+              <Text ref={nestedRef}>nested</Text>
+              <Text onPress={() => {}} ref={pressableNestedRef}>
+                pressable
+              </Text>
+            </Text>
+          </View>,
+        );
+      });
+
+      expect(readLines(outerRef.current).length).toBeGreaterThan(0);
+      expect(nullthrows(nestedRef.current).getTextLayout).toBeUndefined();
+      expect(
+        nullthrows(pressableNestedRef.current).getTextLayout,
+      ).toBeUndefined();
+      expect('getTextLayout' in nullthrows(viewRef.current)).toBe(false);
+    });
+
+    it('clears or cleans up each kind of forwarded ref on unmount', () => {
+      const objectRef = createRef<TextInstance>();
+      const callbackRefValues: Array<?TextInstance> = [];
+      const cleanupRefValues: Array<?TextInstance> = [];
+      let cleanups = 0;
+      const root = Fantom.createRoot();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 100}}>
+            <Text onTextLayout={ignoreTextLayout} ref={objectRef}>
+              {LONG_TEXT}
+            </Text>
+            <Text
+              onTextLayout={ignoreTextLayout}
+              ref={instance => {
+                callbackRefValues.push(instance);
+              }}>
+              {LONG_TEXT}
+            </Text>
+            <Text
+              onTextLayout={ignoreTextLayout}
+              ref={instance => {
+                cleanupRefValues.push(instance);
+                return () => {
+                  cleanups++;
+                };
+              }}>
+              {LONG_TEXT}
+            </Text>
+          </View>,
+        );
+      });
+
+      expect(readLines(objectRef.current).length).toBeGreaterThan(1);
+      expect(readLines(callbackRefValues[0]).length).toBeGreaterThan(1);
+      expect(readLines(cleanupRefValues[0]).length).toBeGreaterThan(1);
+
+      Fantom.runTask(() => {
+        root.render(<View />);
+      });
+
+      expect(objectRef.current).toBe(null);
+      expect(callbackRefValues).toHaveLength(2);
+      expect(callbackRefValues[1]).toBe(null);
+      expect(cleanupRefValues).toHaveLength(1);
+      expect(cleanups).toBe(1);
+    });
+
+    it('stays on the instance when its ref changes', () => {
+      const instances: Array<TextInstance> = [];
+      const root = Fantom.createRoot();
+      const renderText = () => {
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 100}}>
+              <Text
+                onTextLayout={ignoreTextLayout}
+                ref={instance => {
+                  if (instance != null) {
+                    instances.push(instance);
+                  }
+                }}>
+                {LONG_TEXT}
+              </Text>
+            </View>,
+          );
+        });
+      };
+
+      renderText();
+      renderText();
+
+      expect(instances).toHaveLength(2);
+      expect(instances[1]).toBe(instances[0]);
+      expect(readLines(instances[1]).length).toBeGreaterThan(1);
     });
   });
 
