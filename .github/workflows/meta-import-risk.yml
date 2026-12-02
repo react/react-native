@@ -3,6 +3,7 @@ name: Meta import risk
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, edited, labeled]
+    branches: [main]
 
 concurrency:
   group: meta-import-risk-${{ github.event.pull_request.number }}
