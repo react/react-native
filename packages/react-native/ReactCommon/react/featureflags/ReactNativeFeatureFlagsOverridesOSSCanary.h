@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<99ea4b4d982b5149e7400e2ad0a45efd>>
+ * @generated SignedSource<<e0bf9ac4241e44c5c054b2d58840dd79>>
  */
 
 /**
@@ -42,10 +42,6 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
   }
 
   bool enableResizeObserverByDefault() override {
-    return true;
-  }
-
-  bool enableSwiftUIBasedFilters() override {
     return true;
   }
 
