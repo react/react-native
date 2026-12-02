@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9d8b1c429f086297c38b67f8db77c566>>
+ * @generated SignedSource<<7ffcb6b25390f05a7aa79edb1a3a6323>>
  */
 
 /**
@@ -145,6 +145,8 @@ class NativeReactNativeFeatureFlags
   bool enableResizeObserverByDefault(jsi::Runtime& runtime);
 
   bool enableSwiftUIBasedFilters(jsi::Runtime& runtime);
+
+  bool enableTypedAnimatedPropsAndroid(jsi::Runtime& runtime);
 
   bool enableViewCulling(jsi::Runtime& runtime);
 

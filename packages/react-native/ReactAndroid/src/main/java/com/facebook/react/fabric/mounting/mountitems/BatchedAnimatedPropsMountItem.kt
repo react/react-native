@@ -14,7 +14,20 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.FabricUIManager.IS_DEVELOPMENT_ENVIRONMENT
 import com.facebook.react.fabric.mounting.MountItemDispatcher
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.uimanager.AnimatedTransform
 import com.facebook.react.uimanager.ViewProps
+
+/** Applies a view's typed animated props. Primitive parameters, so a call doesn't box. */
+internal fun interface TypedAnimatedPropsApplier {
+  /** Returns false when the caller should apply the view's props through the props map path. */
+  fun apply(
+      viewTag: Int,
+      hasOpacity: Boolean,
+      opacity: Double,
+      transform: AnimatedTransform?,
+  ): Boolean
+}
 
 internal class BatchedAnimatedPropsMountItem(
     private val intBuffer: IntArray,
@@ -23,8 +36,30 @@ internal class BatchedAnimatedPropsMountItem(
     private val mountItemDispatcher: MountItemDispatcher,
 ) : MountItem {
 
+  // Result of the last successful [scanTyped].
+  private var scannedIntEnd = 0
+  private var scannedDoubleEnd = 0
+  private var scannedHasOpacity = false
+  private var scannedOpacity = 0.0
+  private var scannedHasTransform = false
+  private val scannedTransform = AnimatedTransform()
+
   override fun execute(mountingManager: MountingManager) {
-    decode { viewTag, props ->
+    val typedApplier =
+        if (ReactNativeFeatureFlags.enableTypedAnimatedPropsAndroid()) {
+          TypedAnimatedPropsApplier { viewTag, hasOpacity, opacity, transform ->
+            try {
+              mountingManager.updateAnimatedPropsTyped(viewTag, hasOpacity, opacity, transform)
+            } catch (ex: Exception) {
+              // Match SynchronousMountItem's handling of view-manager failures. Report the view as
+              // handled: it may be partly updated, so applying it again through props is no better.
+              true
+            }
+          }
+        } else {
+          null
+        }
+    decode(typedApplier) { viewTag, props ->
       try {
         if (!mountingManager.updateAnimatedPropsSynchronously(viewTag, props)) {
           mountItemDispatcher.addMountItem(SynchronousMountItem(viewTag, props))
@@ -35,7 +70,74 @@ internal class BatchedAnimatedPropsMountItem(
     }
   }
 
+  /**
+   * Reads one view, starting after its tag, when its commands are only opacity and plain number
+   * transform operations. Returns false, without consuming anything, when the view has any other
+   * command, so the caller decodes it as props.
+   *
+   * Views whose manager the typed path doesn't cover are scanned and then decoded as props; the
+   * scan only reads the buffers.
+   */
+  private fun scanTyped(intStart: Int, doubleStart: Int): Boolean {
+    var intIdx = intStart
+    var doubleIdx = doubleStart
+    scannedHasOpacity = false
+    scannedHasTransform = false
+    while (true) {
+      when (intBuffer[intIdx++]) {
+        CMD_END_OF_VIEW -> break
+        CMD_OPACITY -> {
+          scannedHasOpacity = true
+          scannedOpacity = doubleBuffer[doubleIdx++]
+        }
+        CMD_START_OF_TRANSFORM -> {
+          // A later transform replaces an earlier one, as it does in the props map.
+          scannedHasTransform = true
+          scannedTransform.clear()
+          while (true) {
+            val transformCmd = intBuffer[intIdx++]
+            if (transformCmd == CMD_END_OF_TRANSFORM) {
+              break
+            }
+            val op =
+                when (transformCmd) {
+                  CMD_TRANSLATE_X,
+                  CMD_TRANSLATE_Y -> {
+                    if (intBuffer[intIdx++] != CMD_UNIT_PX) {
+                      return false
+                    }
+                    if (transformCmd == CMD_TRANSLATE_X) AnimatedTransform.TRANSLATE_X
+                    else AnimatedTransform.TRANSLATE_Y
+                  }
+                  CMD_SCALE -> AnimatedTransform.SCALE
+                  CMD_SCALE_X -> AnimatedTransform.SCALE_X
+                  CMD_SCALE_Y -> AnimatedTransform.SCALE_Y
+                  CMD_ROTATE -> AnimatedTransform.ROTATE
+                  CMD_ROTATE_X -> AnimatedTransform.ROTATE_X
+                  CMD_ROTATE_Y -> AnimatedTransform.ROTATE_Y
+                  CMD_ROTATE_Z -> AnimatedTransform.ROTATE_Z
+                  CMD_PERSPECTIVE -> AnimatedTransform.PERSPECTIVE
+                  else -> return false
+                }
+            scannedTransform.add(op, doubleBuffer[doubleIdx++])
+          }
+        }
+        else -> return false
+      }
+    }
+    scannedIntEnd = intIdx
+    scannedDoubleEnd = doubleIdx
+    return true
+  }
+
   internal fun decode(apply: (Int, ReadableMap) -> Unit) {
+    decode(null, apply)
+  }
+
+  internal fun decode(
+      typedApplier: TypedAnimatedPropsApplier?,
+      apply: (Int, ReadableMap) -> Unit,
+  ) {
     var intIdx = 0
     var doubleIdx = 0
     var rawIdx = 0
@@ -48,6 +150,21 @@ internal class BatchedAnimatedPropsMountItem(
         require(intBuffer[intIdx + 1] == CMD_END_OF_VIEW) { "Raw props must be the whole view" }
         intIdx += 2
         apply(viewTag, rawPropsBuffer[rawIdx++] as ReadableMap)
+        continue
+      }
+
+      if (
+          typedApplier != null &&
+              scanTyped(intIdx, doubleIdx) &&
+              typedApplier.apply(
+                  viewTag,
+                  scannedHasOpacity,
+                  scannedOpacity,
+                  if (scannedHasTransform) scannedTransform else null,
+              )
+      ) {
+        intIdx = scannedIntEnd
+        doubleIdx = scannedDoubleEnd
         continue
       }
 

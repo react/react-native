@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3f0de97f1127a4c958beb355dd89aa49>>
+ * @generated SignedSource<<6829dafa5805bfd68fb56724ada05dbb>>
  */
 
 /**
@@ -242,6 +242,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableSwiftUIBasedFilters() override {
+    return false;
+  }
+
+  bool enableTypedAnimatedPropsAndroid() override {
     return false;
   }
 

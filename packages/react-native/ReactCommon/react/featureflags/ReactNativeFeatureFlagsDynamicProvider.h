@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14e648942ae5983397e77b3836005a7c>>
+ * @generated SignedSource<<750be68fa47cab74c5594a3cc226678b>>
  */
 
 /**
@@ -531,6 +531,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableSwiftUIBasedFilters();
+  }
+
+  bool enableTypedAnimatedPropsAndroid() override {
+    auto value = values_["enableTypedAnimatedPropsAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableTypedAnimatedPropsAndroid();
   }
 
   bool enableViewCulling() override {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9a675a67a9ce5e7ca443dd319e2af91a>>
+ * @generated SignedSource<<22f95267d83e97d88852287061a6df4f>>
  */
 
 /**
@@ -353,6 +353,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
+
+  /**
+   * Applies opacity and transform updates from the shared animation backend to Android views through typed setters, instead of building a props map and dispatching through the generic ViewManager setters on every frame.
+   */
+  @JvmStatic
+  public fun enableTypedAnimatedPropsAndroid(): Boolean = accessor.enableTypedAnimatedPropsAndroid()
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
