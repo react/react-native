@@ -940,17 +940,22 @@ fi
 `;
 }
 
-// Scheme pre-action: re-run codegen + autolinking before package resolution.
+// Scheme pre-action: syncs only while the Autolinked manifest is missing.
 function buildSchemePreActionScript(
   reactNativePath /*: string */,
 ) /*: string */ {
-  return `${nodeAndRnDirPreamble(reactNativePath)}
+  return `# Runs after package resolution: rewriting the manifest here goes stale.
+if [ -f "$SRCROOT/build/generated/autolinking/Package.swift" ]; then
+  exit 0
+fi
+
+${nodeAndRnDirPreamble(reactNativePath)}
 
 ${syncStaleCheckAndDispatch()}
 `;
 }
 
-// The in-target phase is only an autolinking safety net. Runtime framework
+// The in-target phase keeps autolinking current. Runtime framework
 // selection is expressed entirely through build settings and the independent
 // Embed React Native Flavored Frameworks phase.
 function buildSyncAutolinkingScript(
@@ -958,7 +963,19 @@ function buildSyncAutolinkingScript(
 ) /*: string */ {
   return `${nodeAndRnDirPreamble(reactNativePath)}
 
+AUTOLINKED_MANIFEST="$SRCROOT/build/generated/autolinking/Package.swift"
+OLD_SUM=""
+if [ -f "$AUTOLINKED_MANIFEST" ]; then
+  OLD_SUM="$(cksum < "$AUTOLINKED_MANIFEST")"
+fi
+
 ${syncStaleCheckAndDispatch()}
+
+# Xcode planned this build with the old package graph; the next uses the new.
+if [ -n "$OLD_SUM" ] && [ "$(cksum < "$AUTOLINKED_MANIFEST")" != "$OLD_SUM" ]; then
+  echo "error: React Native SwiftPM: native modules changed. Build again."
+  exit 1
+fi
 `;
 }
 // XML-attribute escape. The sync script uses `>` and `&` for redirection and
@@ -1768,8 +1785,8 @@ function injectSpmIntoPbxproj(
     ),
   };
 
-  // 6. The Sync SPM Autolinking build phase (safety net; the scheme pre-action
-  //    is what fires before SPM resolution). Prepended so it runs before
+  // 6. The Sync SPM Autolinking build phase (keeps the Autolinked manifest
+  //    current). Prepended so it runs before
   //    Sources. We do NOT add a JS-bundle phase — an existing app already
   //    bundles JS via its own phase.
   const syncPhaseUuid = mkUuid('PBXShellScriptBuildPhase', 'SyncAutolinking');
@@ -2216,8 +2233,8 @@ function addPreActionToScheme(
 }
 
 /**
- * Ensure the app target's shared scheme runs the sync pre-action before SPM
- * resolution. Updates the scheme that builds the target if one exists,
+ * Ensure the app target's shared scheme runs the sync pre-action before each
+ * build. Updates the scheme that builds the target if one exists,
  * otherwise creates a fresh shared scheme. Returns 'updated' | 'created' |
  * 'unchanged'.
  */
