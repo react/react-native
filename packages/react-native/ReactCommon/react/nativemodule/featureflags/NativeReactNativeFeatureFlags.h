@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a56c0a7590add662ffb8629e2f808e35>>
+ * @generated SignedSource<<e78ecd5b18ddd9ac0d8ee11e6bd6e8ad>>
  */
 
 /**
@@ -193,6 +193,8 @@ class NativeReactNativeFeatureFlags
   bool fuseboxScreenshotCaptureEnabled(jsi::Runtime& runtime);
 
   bool fuseboxWebSocketEventsEnabled(jsi::Runtime& runtime);
+
+  bool keepLayoutWhenAppendingUnchangedChildren(jsi::Runtime& runtime);
 
   bool keepTimersRunningWhileHostPausedAndroid(jsi::Runtime& runtime);
 
