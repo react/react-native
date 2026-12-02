@@ -6,6 +6,8 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "android": "yarn --cwd packages/rn-tester android",
+    "android-api-build": "node ./scripts/android-api/build-android-api.js",
+    "android-api-validate": "node ./scripts/android-api/build-android-api.js --validate",
     "build-android": "./gradlew :packages:react-native:ReactAndroid:build",
     "build": "node ./scripts/build/build.js",
     "build-types": "node ./scripts/js-api/build-types",
