@@ -26,7 +26,6 @@ import {memo, useCallback, useMemo, useState} from 'react';
 import {
   Button,
   FlatList,
-  I18nManager,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -246,14 +245,11 @@ export default function RNTesterPlatformTestResultView(
     if (safeAreaInsets == null) {
       return null;
     }
-    // Insets are physical edges, but Yoga treats paddingLeft/paddingRight as
-    // start/end when swapLeftAndRightInRTL is on.
-    const swap = I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL;
     return {
       paddingTop: safeAreaInsets.top,
-      paddingRight: swap ? safeAreaInsets.left : safeAreaInsets.right,
+      paddingRight: safeAreaInsets.right,
       paddingBottom: safeAreaInsets.bottom,
-      paddingLeft: swap ? safeAreaInsets.right : safeAreaInsets.left,
+      paddingLeft: safeAreaInsets.left,
     };
   }, [safeAreaInsets]);
 

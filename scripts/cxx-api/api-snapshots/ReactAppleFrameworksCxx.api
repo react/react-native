@@ -1153,14 +1153,10 @@ interface RCTI18nManager : public NSObject <RCTBridgeModule> {
 }
 
 interface RCTI18nUtil : public NSObject {
-  public virtual BOOL doLeftAndRightSwapInRTL();
   public virtual BOOL isRTL();
-  public virtual BOOL isRTLAllowed();
   public virtual BOOL isRTLForced();
   public virtual static instancetype sharedInstance();
-  public virtual void allowRTL:(BOOL value);
   public virtual void forceRTL:(BOOL value);
-  public virtual void swapLeftAndRightInRTL:(BOOL value);
 }
 
 interface RCTImageCache : public NSObject <RCTImageCache> {
@@ -2361,9 +2357,7 @@ protocol NativeHeadlessJsTaskSupportSpec : public NSObjectRCTBridgeModule, publi
 protocol NativeI18nManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeI18nManager::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeI18nManager::Constants> getConstants();
-  public virtual void allowRTL:(BOOL allowRTL);
   public virtual void forceRTL:(BOOL forceRTL);
-  public virtual void swapLeftAndRightInRTL:(BOOL flipStyles);
 }
 
 protocol NativeImageEditorSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
@@ -8342,7 +8336,6 @@ struct facebook::react::LayoutConstraints {
 }
 
 struct facebook::react::LayoutContext {
-  public bool swapLeftAndRightInRTL;
   public facebook::react::Float fontSizeMultiplier;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::Point viewportOffset;
@@ -8352,7 +8345,6 @@ struct facebook::react::LayoutContext {
 
 struct facebook::react::LayoutMetrics {
   public bool operator==(const facebook::react::LayoutMetrics& rhs) const = default;
-  public bool wasLeftAndRightSwapped;
   public facebook::react::DisplayType displayType;
   public facebook::react::EdgeInsets borderWidth;
   public facebook::react::EdgeInsets contentInsets;
@@ -13838,8 +13830,8 @@ struct JS::NativeI18nManager::Constants::Builder {
 
 struct JS::NativeI18nManager::Constants::Builder::Input {
   protected NSString* localeIdentifier;
-  protected RCTRequired<bool> doLeftAndRightSwapInRTL;
   protected RCTRequired<bool> isRTL;
+  protected std::optional<bool> doLeftAndRightSwapInRTL;
 }
 
 

@@ -26,19 +26,9 @@ RCT_EXPORT_MODULE()
   return NO;
 }
 
-- (void)allowRTL:(BOOL)value
-{
-  [[RCTI18nUtil sharedInstance] allowRTL:value];
-}
-
 - (void)forceRTL:(BOOL)value
 {
   [[RCTI18nUtil sharedInstance] forceRTL:value];
-}
-
-- (void)swapLeftAndRightInRTL:(BOOL)value
-{
-  [[RCTI18nUtil sharedInstance] swapLeftAndRightInRTL:value];
 }
 
 - (NSDictionary *)constantsToExport
@@ -50,7 +40,6 @@ RCT_EXPORT_MODULE()
 {
   return @{
     @"isRTL" : @([[RCTI18nUtil sharedInstance] isRTL]),
-    @"doLeftAndRightSwapInRTL" : @([[RCTI18nUtil sharedInstance] doLeftAndRightSwapInRTL])
   };
 }
 
