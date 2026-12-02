@@ -194,7 +194,8 @@ TextMeasurement TextLayoutManager::measure(
             {.attributedString = attributedString,
              .paragraphAttributes = paragraphAttributes,
              .layoutConstraints = layoutConstraints,
-             .pointScaleFactor = layoutContext.pointScaleFactor},
+             .pointScaleFactor = layoutContext.pointScaleFactor,
+             .includeBaseTextAttributes = true},
             std::move(measureText));
 
   measurement.size = layoutConstraints.clamp(measurement.size);
@@ -288,7 +289,8 @@ LinesMeasurements TextLayoutManager::measureLines(
       : lineMeasureCache_.get(
             {.attributedString = attributedString,
              .paragraphAttributes = paragraphAttributes,
-             .size = size},
+             .size = size,
+             .includeBaseTextAttributes = true},
             std::move(doMeasureLines));
 }
 

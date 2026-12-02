@@ -3472,6 +3472,7 @@ NSArray<NSString*>* facebook::react::extractKeysFromFollyDynamic(const folly::dy
 NSError* facebook::react::tryAndReturnError(const std::function<void()>& func);
 NSString* facebook::react::deriveSourceURL(NSURL* url);
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
+auto facebook::react::androidBaseTextPaintAttributes(const facebook::react::AttributedString& attributedString);
 bool facebook::react::areAttributedStringFragmentsEquivalentDisplayWise(const facebook::react::AttributedString::Fragment& lhs, const facebook::react::AttributedString::Fragment& rhs);
 bool facebook::react::areAttributedStringFragmentsEquivalentLayoutWise(const facebook::react::AttributedString::Fragment& lhs, const facebook::react::AttributedString::Fragment& rhs);
 bool facebook::react::areAttributedStringsEquivalentDisplayWise(const facebook::react::AttributedString& lhs, const facebook::react::AttributedString& rhs);
@@ -3534,7 +3535,7 @@ int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirecti
 size_t facebook::react::attributedStringFragmentHashDisplayWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringFragmentHashLayoutWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringHashDisplayWise(const facebook::react::AttributedString& attributedString);
-size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString);
+size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString, bool includeBaseTextAttributes);
 size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& textAttributes);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
@@ -4814,6 +4815,7 @@ struct facebook::react::LayoutableShadowNode::LayoutInspectingPolicy {
 }
 
 class facebook::react::LineMeasureCacheKey {
+  public bool includeBaseTextAttributes;
   public facebook::react::AttributedString attributedString;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public facebook::react::Size size;
@@ -6220,6 +6222,7 @@ class facebook::react::TextLayoutManager {
 }
 
 class facebook::react::TextMeasureCacheKey {
+  public bool includeBaseTextAttributes;
   public facebook::react::AttributedString attributedString;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::LayoutConstraints layoutConstraints;

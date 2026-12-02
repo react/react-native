@@ -9,6 +9,8 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
+#include <type_traits>
 
 #include <react/renderer/textlayoutmanager/TextMeasureCache.h>
 #include <react/renderer/textlayoutmanager/TextMeasurementRounding.h>
@@ -22,6 +24,118 @@ TEST(TextLayoutManagerTest, defaultTextAttributesAreLayoutEquivalent) {
   EXPECT_TRUE(areTextAttributesEquivalentLayoutWise(lhs, rhs));
   EXPECT_EQ(
       textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
+}
+
+namespace {
+template <typename Check>
+void checkAndroidBasePaintKeys(
+    const AttributedString& first,
+    const AttributedString& second,
+    Check check) {
+  check(
+      TextMeasureCacheKey{
+          .attributedString = first, .includeBaseTextAttributes = true},
+      TextMeasureCacheKey{
+          .attributedString = second, .includeBaseTextAttributes = true});
+  check(
+      LineMeasureCacheKey{
+          .attributedString = first, .includeBaseTextAttributes = true},
+      LineMeasureCacheKey{
+          .attributedString = second, .includeBaseTextAttributes = true});
+  check(
+      PreparedTextCacheKey{.attributedString = first},
+      PreparedTextCacheKey{.attributedString = second});
+}
+} // namespace
+
+TEST(TextLayoutManagerTest, androidBasePaintAffectsAllTextCacheKeys) {
+  AttributedString first;
+  TextAttributes inner;
+  inner.fontSize = 20;
+  first.appendFragment({.string = "Text", .textAttributes = inner});
+  first.setBaseTextAttributes(inner);
+
+  struct TestCase {
+    const char* name;
+    void (*change)(TextAttributes&);
+  };
+  const std::array<TestCase, 9> cases{{
+      {"fontFamily", [](TextAttributes& a) { a.fontFamily = "serif"; }},
+      {"fontWeight",
+       [](TextAttributes& a) { a.fontWeight = FontWeight::Weight700; }},
+      {"fontStyle", [](TextAttributes& a) { a.fontStyle = FontStyle::Italic; }},
+      {"fontVariant",
+       [](TextAttributes& a) { a.fontVariant = FontVariant::SmallCaps; }},
+      {"fontVariationSettings",
+       [](TextAttributes& a) { a.fontVariationSettings = "'wght' 700"; }},
+      {"allowFontScaling",
+       [](TextAttributes& a) { a.allowFontScaling = false; }},
+      {"fontSize", [](TextAttributes& a) { a.fontSize = 44; }},
+      {"maxFontSizeMultiplier",
+       [](TextAttributes& a) { a.maxFontSizeMultiplier = 2; }},
+      {"letterSpacing", [](TextAttributes& a) { a.letterSpacing = 1; }},
+  }};
+  for (const auto& testCase : cases) {
+    SCOPED_TRACE(testCase.name);
+    auto second = first;
+    auto base = first.getBaseTextAttributes();
+    testCase.change(base);
+    second.setBaseTextAttributes(base);
+    checkAndroidBasePaintKeys(
+        first, second, [](const auto& lhs, const auto& rhs) {
+          EXPECT_FALSE(lhs == rhs);
+        });
+  }
+}
+
+TEST(TextLayoutManagerTest, androidBaseFontSizeContributesToKeyHash) {
+  AttributedString first;
+  first.appendFragment({.string = "Text"});
+  auto second = first;
+  TextAttributes base;
+  base.fontSize = 20;
+  first.setBaseTextAttributes(base);
+  base.fontSize = 44;
+  second.setBaseTextAttributes(base);
+
+  checkAndroidBasePaintKeys(
+      first, second, [](const auto& lhs, const auto& rhs) {
+        using Key = std::decay_t<decltype(lhs)>;
+        EXPECT_NE(std::hash<Key>{}(lhs), std::hash<Key>{}(rhs));
+      });
+
+  first.setBaseTextAttributes(TextAttributes{});
+  base.fontSize = -std::numeric_limits<Float>::quiet_NaN();
+  second.setBaseTextAttributes(base);
+  checkAndroidBasePaintKeys(
+      first, second, [](const auto& lhs, const auto& rhs) {
+        using Key = std::decay_t<decltype(lhs)>;
+        EXPECT_EQ(lhs, rhs);
+        EXPECT_EQ(std::hash<Key>{}(lhs), std::hash<Key>{}(rhs));
+      });
+}
+
+TEST(TextLayoutManagerTest, basePaintDoesNotAffectKeysWithoutAndroidOptIn) {
+  AttributedString first;
+  first.appendFragment({.string = "Text"});
+  auto second = first;
+  TextAttributes base;
+  base.fontSize = 44;
+  second.setBaseTextAttributes(base);
+
+  const TextMeasureCacheKey sizeA{.attributedString = first};
+  const TextMeasureCacheKey sizeB{.attributedString = second};
+  EXPECT_EQ(sizeA, sizeB);
+  EXPECT_EQ(
+      std::hash<TextMeasureCacheKey>{}(sizeA),
+      std::hash<TextMeasureCacheKey>{}(sizeB));
+
+  const LineMeasureCacheKey lineA{.attributedString = first};
+  const LineMeasureCacheKey lineB{.attributedString = second};
+  EXPECT_EQ(lineA, lineB);
+  EXPECT_EQ(
+      std::hash<LineMeasureCacheKey>{}(lineA),
+      std::hash<LineMeasureCacheKey>{}(lineB));
 }
 
 TEST(TextLayoutManagerTest, maxFontSizeMultiplierAffectsLayoutCacheEquality) {

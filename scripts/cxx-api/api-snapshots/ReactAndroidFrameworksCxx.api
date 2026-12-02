@@ -697,6 +697,7 @@ concept facebook::react::TextLayoutManagerWithPreparedTextLayout = requires(
 AAssetManager* facebook::react::extractAssetManager(jni::alias_ref<JAssetManager::javaobject> assetManager);
 JSI_EXPORT std::shared_ptr<facebook::react::TurboModule> facebook::react::FBReactNativeSpec_ModuleProvider(const std::string& moduleName, const facebook::react::JavaTurboModule::InitParams& params);
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
+auto facebook::react::androidBaseTextPaintAttributes(const facebook::react::AttributedString& attributedString);
 bool facebook::react::areAttributedStringFragmentsEquivalentDisplayWise(const facebook::react::AttributedString::Fragment& lhs, const facebook::react::AttributedString::Fragment& rhs);
 bool facebook::react::areAttributedStringFragmentsEquivalentLayoutWise(const facebook::react::AttributedString::Fragment& lhs, const facebook::react::AttributedString::Fragment& rhs);
 bool facebook::react::areAttributedStringsEquivalentDisplayWise(const facebook::react::AttributedString& lhs, const facebook::react::AttributedString& rhs);
@@ -781,7 +782,7 @@ int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirecti
 size_t facebook::react::attributedStringFragmentHashDisplayWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringFragmentHashLayoutWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringHashDisplayWise(const facebook::react::AttributedString& attributedString);
-size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString);
+size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString, bool includeBaseTextAttributes);
 size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& textAttributes);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
@@ -849,6 +850,8 @@ template <typename ComponentDescriptorT>
 facebook::react::ComponentDescriptorProvider facebook::react::concreteComponentDescriptorProvider();
 template <typename DestinationTimePointT, typename SourceTimePointT, typename DestnationClockT = typename DestinationTimePointT::clock, typename SourceClockT = typename SourceTimePointT::clock>
 DestinationTimePointT facebook::react::clockCast(SourceTimePointT timePoint);
+template <typename Key>
+bool facebook::react::areAndroidBaseTextPaintAttributesEquivalent(const Key& lhs, const Key& rhs);
 template <typename T, typename U = T>
 T facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const char* name, const T& sourceValue, const U& defaultValue);
 template <typename T>
@@ -957,6 +960,7 @@ void facebook::react::fromRawValueShared(const facebook::react::ContextContainer
 void facebook::react::fromString(const std::string& string, facebook::react::AccessibilityTraits& result);
 void facebook::react::g_setNativeAnimatedNowTimestampFunction(facebook::react::TimePointFunction nowFunction);
 void facebook::react::handleJSError(facebook::jsi::Runtime& runtime, const facebook::jsi::JSError& error, bool isFatal);
+void facebook::react::hashAndroidBaseTextPaintAttributes(size_t& seed, const facebook::react::AttributedString& attributedString);
 void facebook::react::parseProcessedBackgroundImage(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, std::vector<facebook::react::BackgroundImage>& result);
 void facebook::react::parseProcessedFontVariant(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::FontVariant& result);
 void facebook::react::parseUnprocessedBackgroundImageList(const facebook::react::PropsParserContext& context, const std::vector<facebook::react::RawValue>& value, std::vector<facebook::react::BackgroundImage>& result);
@@ -2621,6 +2625,7 @@ struct facebook::react::LayoutableShadowNode::LayoutInspectingPolicy {
 }
 
 class facebook::react::LineMeasureCacheKey {
+  public bool includeBaseTextAttributes;
   public facebook::react::AttributedString attributedString;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public facebook::react::Size size;
@@ -4044,6 +4049,7 @@ class facebook::react::TextLayoutManager::PreparedTextLayout {
 }
 
 class facebook::react::TextMeasureCacheKey {
+  public bool includeBaseTextAttributes;
   public facebook::react::AttributedString attributedString;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::LayoutConstraints layoutConstraints;

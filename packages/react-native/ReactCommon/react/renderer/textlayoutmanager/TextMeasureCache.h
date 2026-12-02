@@ -9,6 +9,8 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <cmath>
+
 #include <React/RendererCore.h>
 #include <React/Utils.h>
 #include <react/renderer/attributedstring/AttributedString.h>
@@ -72,6 +74,8 @@ class TextMeasureCacheKey final {
   // are rounded to the pixel grid. Two otherwise-identical measures at different
   // densities are not interchangeable, so the scale factor is part of the key.
   Float pointScaleFactor{};
+  // Android initializes its measurement paint from the paragraph's base attributes.
+  bool includeBaseTextAttributes{};
 };
 
 // The Key type that is used for Line Measure Cache.
@@ -82,6 +86,7 @@ class LineMeasureCacheKey final {
   AttributedString attributedString{};
   ParagraphAttributes paragraphAttributes{};
   Size size{};
+  bool includeBaseTextAttributes{};
 };
 
 /**
@@ -209,6 +214,47 @@ inline size_t attributedStringFragmentHashDisplayWise(const AttributedString::Fr
   return facebook::react::hash_combine(fragment.string, fragment.textAttributes);
 }
 
+inline auto androidBaseTextPaintAttributes(const AttributedString &attributedString)
+{
+  const auto &attributes = attributedString.getBaseTextAttributes();
+  // Android's MapBuffer omits NaN values, regardless of their representation.
+  auto optionalFloat = [](Float value) -> std::optional<Float> {
+    return std::isnan(value) ? std::nullopt : std::optional{value};
+  };
+
+  // Match TextLayoutManager.updateTextPaint and TextAttributeProps' SP conversion.
+  return std::tuple_cat(
+      std::tie(
+          attributes.fontFamily,
+          attributes.fontWeight,
+          attributes.fontStyle,
+          attributes.fontVariant,
+          attributes.fontVariationSettings,
+          attributes.allowFontScaling),
+      std::tuple{
+          optionalFloat(attributes.fontSize),
+          optionalFloat(attributes.maxFontSizeMultiplier),
+          optionalFloat(attributes.letterSpacing)});
+}
+
+inline void hashAndroidBaseTextPaintAttributes(size_t &seed, const AttributedString &attributedString)
+{
+  std::apply(
+      [&seed](const auto &fontFamily, const auto &...optionals) {
+        hash_combine(seed, fontFamily);
+        hash_combine_optionals(seed, optionals...);
+      },
+      androidBaseTextPaintAttributes(attributedString));
+}
+
+template <typename Key>
+inline bool areAndroidBaseTextPaintAttributesEquivalent(const Key &lhs, const Key &rhs)
+{
+  return lhs.includeBaseTextAttributes == rhs.includeBaseTextAttributes &&
+      (!lhs.includeBaseTextAttributes ||
+       androidBaseTextPaintAttributes(lhs.attributedString) == androidBaseTextPaintAttributes(rhs.attributedString));
+}
+
 inline bool areAttributedStringsEquivalentLayoutWise(const AttributedString &lhs, const AttributedString &rhs)
 {
   auto &lhsFragment = lhs.getFragments();
@@ -230,6 +276,10 @@ inline bool areAttributedStringsEquivalentLayoutWise(const AttributedString &lhs
 
 inline bool areAttributedStringsEquivalentDisplayWise(const AttributedString &lhs, const AttributedString &rhs)
 {
+  if (androidBaseTextPaintAttributes(lhs) != androidBaseTextPaintAttributes(rhs)) {
+    return false;
+  }
+
   auto &lhsFragment = lhs.getFragments();
   auto &rhsFragment = rhs.getFragments();
 
@@ -247,7 +297,7 @@ inline bool areAttributedStringsEquivalentDisplayWise(const AttributedString &lh
   return true;
 }
 
-inline size_t attributedStringHashLayoutWise(const AttributedString &attributedString)
+inline size_t attributedStringHashLayoutWise(const AttributedString &attributedString, bool includeBaseTextAttributes)
 {
   auto seed = size_t{0};
 
@@ -255,6 +305,9 @@ inline size_t attributedStringHashLayoutWise(const AttributedString &attributedS
     facebook::react::hash_combine(seed, attributedStringFragmentHashLayoutWise(fragment));
   }
 
+  if (includeBaseTextAttributes) {
+    hashAndroidBaseTextPaintAttributes(seed, attributedString);
+  }
   return seed;
 }
 
@@ -266,11 +319,16 @@ inline size_t attributedStringHashDisplayWise(const AttributedString &attributed
     facebook::react::hash_combine(seed, attributedStringFragmentHashDisplayWise(fragment));
   }
 
+  hashAndroidBaseTextPaintAttributes(seed, attributedString);
   return seed;
 }
 
 inline bool operator==(const TextMeasureCacheKey &lhs, const TextMeasureCacheKey &rhs)
 {
+  if (!areAndroidBaseTextPaintAttributesEquivalent(lhs, rhs)) {
+    return false;
+  }
+
   return areAttributedStringsEquivalentLayoutWise(lhs.attributedString, rhs.attributedString) &&
       lhs.paragraphAttributes == rhs.paragraphAttributes && lhs.layoutConstraints == rhs.layoutConstraints &&
       floatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
@@ -278,6 +336,10 @@ inline bool operator==(const TextMeasureCacheKey &lhs, const TextMeasureCacheKey
 
 inline bool operator==(const LineMeasureCacheKey &lhs, const LineMeasureCacheKey &rhs)
 {
+  if (!areAndroidBaseTextPaintAttributesEquivalent(lhs, rhs)) {
+    return false;
+  }
+
   return areAttributedStringsEquivalentLayoutWise(lhs.attributedString, rhs.attributedString) &&
       lhs.paragraphAttributes == rhs.paragraphAttributes && lhs.size == rhs.size;
 }
@@ -298,7 +360,7 @@ struct hash<facebook::react::TextMeasureCacheKey> {
   size_t operator()(const facebook::react::TextMeasureCacheKey &key) const
   {
     return facebook::react::hash_combine(
-        attributedStringHashLayoutWise(key.attributedString),
+        attributedStringHashLayoutWise(key.attributedString, key.includeBaseTextAttributes),
         key.paragraphAttributes,
         key.layoutConstraints,
         key.pointScaleFactor);
@@ -310,7 +372,9 @@ struct hash<facebook::react::LineMeasureCacheKey> {
   size_t operator()(const facebook::react::LineMeasureCacheKey &key) const
   {
     return facebook::react::hash_combine(
-        attributedStringHashLayoutWise(key.attributedString), key.paragraphAttributes, key.size);
+        attributedStringHashLayoutWise(key.attributedString, key.includeBaseTextAttributes),
+        key.paragraphAttributes,
+        key.size);
   }
 };
 
