@@ -7,7 +7,7 @@
  * @noflow
  * @nolint
  * @preventMunge
- * @generated SignedSource<<002013d87e381e4dc255c509357549a6>>
+ * @generated SignedSource<<42489dd566b7bc738c5c2ca3ed868e26>>
  *
  * This file was sync'd from the facebook/react repository.
  */
@@ -16516,6 +16516,7 @@ __DEV__ &&
       "function" ===
         typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart &&
       __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
+    require("react-native/setup-env");
     var React = require("react"),
       reactPrivateInterface = require("react-native/react-private-interface"),
       Scheduler = require("scheduler"),

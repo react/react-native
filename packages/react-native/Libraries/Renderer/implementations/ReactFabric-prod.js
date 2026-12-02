@@ -7,12 +7,13 @@
  * @noflow
  * @nolint
  * @preventMunge
- * @generated SignedSource<<7d9c6a7b1084c5ed9ccdf315b8a3383f>>
+ * @generated SignedSource<<6a0415f100512266db302ced15fc683a>>
  *
  * This file was sync'd from the facebook/react repository.
  */
 
 "use strict";
+require("react-native/setup-env");
 var React = require("react"),
   reactPrivateInterface = require("react-native/react-private-interface"),
   Scheduler = require("scheduler"),
