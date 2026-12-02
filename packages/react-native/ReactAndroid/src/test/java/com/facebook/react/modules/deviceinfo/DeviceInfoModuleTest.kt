@@ -48,6 +48,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -142,6 +143,32 @@ class DeviceInfoModuleTest {
   }
 
   @Test
+  fun onConfigurationChanged_emitsTheNewFontScale_whileTheActivityStaysResumed() {
+    givenRealDisplayMetrics()
+    deviceInfoModule.typedExportedConstants
+
+    RuntimeEnvironment.setFontScale(2f)
+    deviceInfoModule.onConfigurationChanged()
+
+    val captor = ArgumentCaptor.forClass(WritableMap::class.java)
+    verify(reactContext, times(1))
+        .emitDeviceEvent(ArgumentMatchers.eq("didUpdateDimensions"), captor.capture())
+    assertThat(captor.value.getMap("windowPhysicalPixels")?.getDouble("fontScale")).isEqualTo(2.0)
+    assertThat(captor.value.getMap("screenPhysicalPixels")?.getDouble("fontScale")).isEqualTo(2.0)
+  }
+
+  @Test
+  fun onConfigurationChanged_emitsNothing_whenTheFontScaleIsUnchanged() {
+    givenRealDisplayMetrics()
+    deviceInfoModule.typedExportedConstants
+
+    deviceInfoModule.onConfigurationChanged()
+
+    verify(reactContext, times(0))
+        .emitDeviceEvent(ArgumentMatchers.anyString(), ArgumentMatchers.any())
+  }
+
+  @Test
   fun getDisplayMetricsWritableMap_returnsCorrectMap() {
     displayMetricsHolder
         .`when`<DisplayMetrics> { DisplayMetricsHolder.getScreenDisplayMetrics() }
@@ -225,6 +252,12 @@ class DeviceInfoModuleTest {
       assertThat(metrics.density).isEqualTo(resourceMetrics.density)
       assertThat(metrics.densityDpi).isEqualTo(resourceMetrics.densityDpi)
     }
+  }
+
+  private fun givenRealDisplayMetrics() {
+    displayMetricsHolder
+        .`when`<DisplayMetrics> { DisplayMetricsHolder.getScreenDisplayMetrics() }
+        .thenAnswer { reactContext.resources.displayMetrics }
   }
 
   private fun givenDisplayMetricsHolderContains(fakeDisplayMetrics: WritableMap?) {
