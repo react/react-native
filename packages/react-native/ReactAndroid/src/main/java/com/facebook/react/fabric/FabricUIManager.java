@@ -480,6 +480,8 @@ public class FabricUIManager
       mReactApplicationContext.internal_registerInteropModule(
           RCTEventEmitter.class, interopEventEmitter);
     }
+    // Last, so that a throw above can't leak the context: invalidate() is never called then.
+    TextLayoutManager.createSpannableCache(mReactApplicationContext);
   }
 
   @Override
@@ -500,6 +502,8 @@ public class FabricUIManager
     }
 
     mDestroyed = true;
+    // Before the teardown hooks below, which can throw and would otherwise leak the context.
+    TextLayoutManager.destroySpannableCache(mReactApplicationContext);
 
     mEventDispatcher.removeBatchEventDispatchedListener(mBatchEventDispatchedListener);
     mEventDispatcher.invalidate();
@@ -680,7 +684,8 @@ public class FabricUIManager
             ? (ReactTextViewManagerCallback) textViewManager
             : null,
         attachmentsPositions,
-        mTextEffectRegistry);
+        mTextEffectRegistry,
+        mReactApplicationContext);
   }
 
   @AnyThread
