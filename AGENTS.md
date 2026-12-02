@@ -31,7 +31,7 @@ Architecture notes live in `__docs__` directories beside the code they describe,
 | Command | Purpose |
 | --- | --- |
 | `yarn test <path>` | Jest tests, found in `__tests__` directories and named `*-test.js` |
-| `yarn fantom <path>` | [Fantom](private/react-native-fantom/__docs__/README.md) integration tests, named `*-itest.js` — builds a native tester on first run |
+| `yarn fantom <path>` | [Fantom](private/react-native-fantom/__docs__/README.md) integration tests, named `*-itest.js`, `*-itest.ts` or `*-itest.tsx` — builds a native tester on first run |
 | `yarn lint` | ESLint (`--max-warnings 0`) |
 | `yarn flow-check` | Flow |
 | `yarn format` | Format JavaScript/TypeScript, C/C++/Objective-C/protobuf, Kotlin, Java, Python, and Swift sources |
