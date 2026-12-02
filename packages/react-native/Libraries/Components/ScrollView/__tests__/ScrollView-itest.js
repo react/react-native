@@ -71,6 +71,66 @@ describe('<ScrollView>', () => {
     });
   });
 
+  describe('web-style accessibility props', () => {
+    it('maps aria-label to accessibilityLabel', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView aria-label="Photos" />);
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView accessibilityLabel="Photos">
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
+
+    it('maps id to nativeID', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView id="feed" />);
+      });
+
+      expect(root.getRenderedOutput({props: ['nativeID']}).toJSX()).toEqual(
+        <rn-scrollView nativeID="feed">
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
+  });
+
+  describe('hitSlop', () => {
+    it('widens parent overflowInset when hitSlop extends past parent', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View collapsable={false} style={{width: 100, height: 100}}>
+            <ScrollView
+              hitSlop={{top: 10, left: 20, bottom: 70, right: 80}}
+              style={{width: 40, height: 40, flexGrow: 0}}
+            />
+          </View>,
+        );
+      });
+
+      const parent = root
+        .getRenderedOutput({
+          includeLayoutMetrics: true,
+          props: ['^layoutMetrics-overflowInset$'],
+        })
+        .toJSONObject();
+
+      expect(parent.props['layoutMetrics-overflowInset']).toBe(
+        '{top:-10,right:-20,bottom:-10,left:-20}',
+      );
+    });
+  });
+
   describe('ref', () => {
     it('receives an instance or null', () => {
       const root = Fantom.createRoot();

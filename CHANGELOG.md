@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.89.0-rc.4
+
+### Fixed
+- **React Native DevTools**: Fix a data race when concurrent requests buffer response bodies ([00ee1f50dd](https://github.com/react/react-native/commit/00ee1f50ddaf88882ad46a6d77db832c8261f880) by [@huntie](https://github.com/huntie))
+- **React Native DevTools**: Fix decoded body size always showing 0 for image network requests in the Performance panel ([15f78844e0](https://github.com/react/react-native/commit/15f78844e09f61fc57f52e9b001a7a28360e0b6a) by [@robhogan](https://github.com/robhogan))
+
+#### iOS specific
+- Prevent a queued view command from accessing a destroyed scheduler delegate during a normal bridgeless reload ([bfea95fb4c](https://github.com/react/react-native/commit/bfea95fb4cc68e7fc5e4528afaee9eaf7cebc167) by [@sorinc03](https://github.com/sorinc03))
+
 ## v0.89.0-rc.3
 
 ### Fixed
