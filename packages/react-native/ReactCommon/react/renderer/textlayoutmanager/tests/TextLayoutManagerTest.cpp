@@ -82,7 +82,7 @@ TEST(TextLayoutManagerTest, emptyFontVariationSettingsClearInheritedSettings) {
   EXPECT_TRUE(parent.fontVariationSettings->empty());
 }
 
-TEST(TextLayoutManagerTest, everyLayoutAttributeAffectsEqualityAndHash) {
+TEST(TextLayoutManagerTest, hashedLayoutAttributesAffectCacheKeys) {
   TextAttributes baseline;
   baseline.fontFamily = "Inter";
   baseline.fontSize = 16;
@@ -172,6 +172,63 @@ TEST(TextLayoutManagerTest, everyLayoutAttributeAffectsEqualityAndHash) {
     EXPECT_NE(
         textAttributesHashLayoutWise(baseline),
         textAttributesHashLayoutWise(changed));
+  }
+}
+
+TEST(TextLayoutManagerTest, additionalLayoutAttributesAffectCacheKeyEquality) {
+  AttributedString baseline;
+  baseline.appendFragment({.string = "Text"});
+
+  struct TestCase {
+    const char* name;
+    void (*mutate)(TextAttributes&);
+  };
+  const std::array<TestCase, 6> testCases{{
+      {.name = "textTransform",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.textTransform = TextTransform::Uppercase;
+           }},
+      {.name = "baseWritingDirection",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.baseWritingDirection = WritingDirection::RightToLeft;
+           }},
+      {.name = "lineBreakStrategy",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.lineBreakStrategy =
+                 LineBreakStrategy::HangulWordPriority;
+           }},
+      {.name = "lineBreakMode",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.lineBreakMode = LineBreakMode::Char;
+           }},
+      {.name = "layoutDirection",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.layoutDirection = LayoutDirection::RightToLeft;
+           }},
+      {.name = "textEffects",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.textEffects.push_back(
+                 {.name = "scale", .props = nullptr});
+           }},
+  }};
+
+  for (const auto& testCase : testCases) {
+    SCOPED_TRACE(testCase.name);
+    auto changed = baseline;
+    testCase.mutate(changed.getFragments().front().textAttributes);
+
+    EXPECT_FALSE(
+        TextMeasureCacheKey{.attributedString = baseline} ==
+        TextMeasureCacheKey{.attributedString = changed});
+    EXPECT_FALSE(
+        LineMeasureCacheKey{.attributedString = baseline} ==
+        LineMeasureCacheKey{.attributedString = changed});
   }
 }
 
