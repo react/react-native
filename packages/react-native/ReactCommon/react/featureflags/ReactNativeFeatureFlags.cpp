@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<44185d291de75775e5b1b41fc6aacb8c>>
+ * @generated SignedSource<<7ddd6116c735bec0202fd68fa330345b>>
  */
 
 /**
@@ -316,6 +316,10 @@ bool ReactNativeFeatureFlags::fuseboxScreenshotCaptureEnabled() {
 
 bool ReactNativeFeatureFlags::fuseboxWebSocketEventsEnabled() {
   return getAccessor().fuseboxWebSocketEventsEnabled();
+}
+
+bool ReactNativeFeatureFlags::keepLayoutWhenAppendingUnchangedChildren() {
+  return getAccessor().keepLayoutWhenAppendingUnchangedChildren();
 }
 
 bool ReactNativeFeatureFlags::keepTimersRunningWhileHostPausedAndroid() {

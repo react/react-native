@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6b668cbb1ef60126d7e08b2d853b1262>>
+ * @generated SignedSource<<07f12fce2ecff5c8c0c11830290c507a>>
  */
 
 /**
@@ -93,6 +93,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var fuseboxFrameRecordingEnabledCache: Boolean? = null
   private var fuseboxScreenshotCaptureEnabledCache: Boolean? = null
   private var fuseboxWebSocketEventsEnabledCache: Boolean? = null
+  private var keepLayoutWhenAppendingUnchangedChildrenCache: Boolean? = null
   private var keepTimersRunningWhileHostPausedAndroidCache: Boolean? = null
   private var optimizedAnimatedPropUpdatesCache: Boolean? = null
   private var overrideBySynchronousMountPropsAtMountingAndroidCache: Boolean? = null
@@ -777,6 +778,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.fuseboxWebSocketEventsEnabled()
       fuseboxWebSocketEventsEnabledCache = cached
+    }
+    return cached
+  }
+
+  override fun keepLayoutWhenAppendingUnchangedChildren(): Boolean {
+    var cached = keepLayoutWhenAppendingUnchangedChildrenCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.keepLayoutWhenAppendingUnchangedChildren()
+      keepLayoutWhenAppendingUnchangedChildrenCache = cached
     }
     return cached
   }

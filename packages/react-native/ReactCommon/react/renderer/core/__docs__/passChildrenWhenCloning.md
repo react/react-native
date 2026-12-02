@@ -62,3 +62,14 @@ clone zeroes out clones of its children, and those clones inherit the children's
 runtime references, while the renderer keeps cloning from the visible host root.
 Without the layout check, the next clone of that host root would keep its cached
 layout and Yoga would never revisit the zeroed children.
+
+## Appending children one by one
+
+When the feature is off, which is the case in the open source React renderer,
+React still clones the node without children and appends them one by one. With
+the `keepLayoutWhenAppendingUnchangedChildren` feature flag on, a clone made
+from a clean node with an empty list of children keeps the children of that
+node, and `appendChild` compares each appended child with the child at the same
+index using the same checks as above. The node is only dirtied when a child
+differs, or when a different number of children has been appended by the time
+anything reads whether the node is dirty.

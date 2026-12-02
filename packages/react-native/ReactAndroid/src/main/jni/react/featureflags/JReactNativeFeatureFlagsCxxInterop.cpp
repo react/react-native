@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fed02254c80f001c5de5b8df9353b2ba>>
+ * @generated SignedSource<<96f61f614b0f0ca1934683611fe45bcd>>
  */
 
 /**
@@ -474,6 +474,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool fuseboxWebSocketEventsEnabled() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("fuseboxWebSocketEventsEnabled");
+    return method(javaProvider_);
+  }
+
+  bool keepLayoutWhenAppendingUnchangedChildren() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("keepLayoutWhenAppendingUnchangedChildren");
     return method(javaProvider_);
   }
 
@@ -1026,6 +1032,11 @@ bool JReactNativeFeatureFlagsCxxInterop::fuseboxWebSocketEventsEnabled(
   return ReactNativeFeatureFlags::fuseboxWebSocketEventsEnabled();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::keepLayoutWhenAppendingUnchangedChildren(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::keepLayoutWhenAppendingUnchangedChildren();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::keepTimersRunningWhileHostPausedAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::keepTimersRunningWhileHostPausedAndroid();
@@ -1426,6 +1437,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "fuseboxWebSocketEventsEnabled",
         JReactNativeFeatureFlagsCxxInterop::fuseboxWebSocketEventsEnabled),
+      makeNativeMethod(
+        "keepLayoutWhenAppendingUnchangedChildren",
+        JReactNativeFeatureFlagsCxxInterop::keepLayoutWhenAppendingUnchangedChildren),
       makeNativeMethod(
         "keepTimersRunningWhileHostPausedAndroid",
         JReactNativeFeatureFlagsCxxInterop::keepTimersRunningWhileHostPausedAndroid),

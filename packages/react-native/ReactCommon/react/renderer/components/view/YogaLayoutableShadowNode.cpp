@@ -26,6 +26,29 @@
 
 namespace facebook::react {
 
+namespace {
+
+// Every clone gets its own Yoga config, and `setConfig()` re-aligns the
+// layout's `configVersion` with it, so that field says nothing about whether
+// two nodes carry the same layout. Everything else has to match.
+bool hasSameLayoutResults(
+    const yoga::Node& yogaNode,
+    const yoga::Node& otherYogaNode) {
+  auto layout = yogaNode.getLayout();
+  layout.configVersion = otherYogaNode.getLayout().configVersion;
+  return layout == otherYogaNode.getLayout();
+}
+
+// Whether a parent's layout stays valid when `newChild` replaces `oldChild`.
+// A clean child styled the same can still carry another layout, e.g. a
+// revision zeroed out under a `display: none` clone of the parent.
+bool keepsParentLayout(const yoga::Node& newChild, const yoga::Node& oldChild) {
+  return !newChild.isDirty() && newChild.style() == oldChild.style() &&
+      hasSameLayoutResults(newChild, oldChild);
+}
+
+} // namespace
+
 static int FabricDefaultYogaLog(
     const YGConfigConstRef /*unused*/,
     const YGNodeConstRef /*unused*/,
@@ -107,6 +130,20 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
           &static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode)
                .yogaNode_) == YGNodeIsDirty(&yogaNode_) &&
       "Yoga node must inherit dirty flag.");
+
+  {
+    // A source that is still receiving appended children can be cloned before
+    // they are all there, e.g. an inline view laid out by its paragraph. Read
+    // its pending comparison without finishing it, as the source may be
+    // shared, and dirty the clone if a child is missing.
+    const auto& source =
+        static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode);
+    if (source.sourceYogaChildrenForAppend_ &&
+        source.yogaLayoutableChildren_.size() !=
+            source.sourceYogaChildrenForAppend_->size()) {
+      yogaNode_.setDirty(true);
+    }
+  }
   if (!getTraits().check(ShadowNodeTraits::Trait::LeafYogaNode) &&
       !fragment.children) {
     // Children unchanged: copy the filtered list directly from the source,
@@ -150,6 +187,21 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
     updateYogaProps();
   }
 
+  if (fragment.children && fragment.children->empty() &&
+      ReactNativeFeatureFlags::keepLayoutWhenAppendingUnchangedChildren() &&
+      !getTraits().check(ShadowNodeTraits::Trait::LeafYogaNode) &&
+      !getTraits().check(ShadowNodeTraits::Trait::MeasurableYogaNode) &&
+      !YGNodeIsDirty(&yogaNode_)) {
+    // React clones a node without children and then appends the new children
+    // one by one. Keep the children of the source to compare them with.
+    const auto& sourceYogaChildren =
+        static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode)
+            .yogaLayoutableChildren_;
+    if (!sourceYogaChildren.empty()) {
+      sourceYogaChildrenForAppend_ = sourceYogaChildren;
+    }
+  }
+
   if (fragment.children) {
     updateYogaChildren();
   }
@@ -174,6 +226,7 @@ void YogaLayoutableShadowNode::dirtyLayout() {
 }
 
 bool YogaLayoutableShadowNode::getIsLayoutClean() const {
+  finishAppendingChildren();
   return !YGNodeIsDirty(&yogaNode_);
 }
 
@@ -236,19 +289,42 @@ void YogaLayoutableShadowNode::appendChild(
   // Calling the base class (`ShadowNode`) method.
   LayoutableShadowNode::appendChild(childNode);
 
+  auto yogaLayoutableChild =
+      std::dynamic_pointer_cast<const YogaLayoutableShadowNode>(childNode);
+  if (yogaLayoutableChild) {
+    // The child has all its children now, even if this node is a leaf.
+    yogaLayoutableChild->finishAppendingChildren();
+  }
+
   if (getTraits().check(ShadowNodeTraits::Trait::LeafYogaNode)) {
     // This node is a declared leaf.
     return;
   }
 
-  if (auto yogaLayoutableChild =
-          std::dynamic_pointer_cast<const YogaLayoutableShadowNode>(
-              childNode)) {
-    // Here we don't have information about the previous structure of the node
-    // (if it that existed before), so we don't have anything to compare the
-    // Yoga node with (like a previous version of this node). Therefore we must
-    // dirty the node.
-    yogaNode_.setDirty(true);
+  if (yogaLayoutableChild) {
+    if (sourceYogaChildrenForAppend_) {
+      // This node was cloned from a clean node to receive new children. It
+      // stays clean while each appended child keeps its layout, as in
+      // `updateYogaChildren`.
+      const auto& sourceChildren = *sourceYogaChildrenForAppend_;
+      auto index = yogaLayoutableChildren_.size();
+      bool isHidden = yogaNode_.style().display() == yoga::Display::None;
+      bool isSame = index < sourceChildren.size() &&
+          (isHidden ||
+           keepsParentLayout(
+               yogaLayoutableChild->yogaNode_,
+               sourceChildren[index]->yogaNode_));
+      if (!isSame) {
+        sourceYogaChildrenForAppend_.reset();
+        yogaNode_.setDirty(true);
+      }
+    } else {
+      // Here we don't have information about the previous structure of the
+      // node (if one existed before), so we don't have anything to compare the
+      // Yoga node with (like a previous version of this node). Therefore we
+      // must dirty the node.
+      yogaNode_.setDirty(true);
+    }
 
     // Appending the Yoga node.
     appendYogaChild(yogaLayoutableChild);
@@ -302,6 +378,7 @@ void YogaLayoutableShadowNode::replaceChild(
   }
 
   if (layoutableNewChild) {
+    layoutableNewChild->finishAppendingChildren();
     // Both children are layoutable, replace the old one with the new one
     react_native_assert(
         YGNodeGetOwner(&layoutableNewChild->yogaNode_) == nullptr);
@@ -356,17 +433,6 @@ bool YogaLayoutableShadowNode::shouldNewRevisionDirtyMeasurement(
   }
 }
 
-// Every clone gets its own Yoga config, and `setConfig()` re-aligns the
-// layout's `configVersion` with it, so that field says nothing about whether
-// two nodes carry the same layout. Everything else has to match.
-static bool hasSameLayoutResults(
-    const yoga::Node& yogaNode,
-    const yoga::Node& otherYogaNode) {
-  auto layout = yogaNode.getLayout();
-  layout.configVersion = otherYogaNode.getLayout().configVersion;
-  return layout == otherYogaNode.getLayout();
-}
-
 void YogaLayoutableShadowNode::updateYogaChildren() {
   if (getTraits().check(ShadowNodeTraits::Trait::LeafYogaNode)) {
     return;
@@ -397,6 +463,7 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
     if (auto yogaLayoutableChild =
             std::dynamic_pointer_cast<const YogaLayoutableShadowNode>(
                 getChildren()[i])) {
+      yogaLayoutableChild->finishAppendingChildren();
       appendYogaChild(yogaLayoutableChild);
       adoptYogaChild(i);
 
@@ -406,11 +473,8 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
         auto& newYogaChildNode =
             yogaLayoutableChildren_.at(yogaChildIndex)->yogaNode_;
 
-        // A clean child styled the same can still carry another layout, e.g. a
-        // revision zeroed out under a `display: none` clone of this node.
-        isClean = isClean && !newYogaChildNode.isDirty() &&
-            (newYogaChildNode.style() == oldYogaChildNode.style()) &&
-            hasSameLayoutResults(newYogaChildNode, oldYogaChildNode);
+        isClean =
+            isClean && keepsParentLayout(newYogaChildNode, oldYogaChildNode);
       }
     }
   }
@@ -418,7 +482,23 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
   react_native_assert(
       yogaLayoutableChildren_.size() == YGNodeGetChildCount(&yogaNode_));
 
+  if (sourceYogaChildrenForAppend_ && getChildren().empty()) {
+    // The new children are appended next, and `appendChild` compares them.
+    return;
+  }
+
   yogaNode_.setDirty(!isClean);
+}
+
+void YogaLayoutableShadowNode::finishAppendingChildren() const {
+  if (!sourceYogaChildrenForAppend_) {
+    return;
+  }
+  ensureUnsealed();
+  if (yogaLayoutableChildren_.size() != sourceYogaChildrenForAppend_->size()) {
+    yogaNode_.setDirty(true);
+  }
+  sourceYogaChildrenForAppend_.reset();
 }
 
 void YogaLayoutableShadowNode::updateYogaProps() {
@@ -716,6 +796,8 @@ void YogaLayoutableShadowNode::layoutTree(
   ensureUnsealed();
 
   TraceSection s1("YogaLayoutableShadowNode::layoutTree");
+
+  finishAppendingChildren();
 
   bool swapLeftAndRight = layoutContext.swapLeftAndRightInRTL &&
       layoutConstraints.layoutDirection == LayoutDirection::RightToLeft;
