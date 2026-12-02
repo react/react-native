@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<12beb1e3f636d296feb9395527b36223>>
  */
 
 /**
@@ -774,6 +774,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::fuseboxWebSocketEventsEnabled();
+  }
+
+  bool keepLayoutWhenAppendingUnchangedChildren() override {
+    auto value = values_["keepLayoutWhenAppendingUnchangedChildren"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::keepLayoutWhenAppendingUnchangedChildren();
   }
 
   bool keepTimersRunningWhileHostPausedAndroid() override {

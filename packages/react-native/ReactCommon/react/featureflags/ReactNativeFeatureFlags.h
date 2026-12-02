@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<ea94ca31d88009df52014822f7d3ffb6>>
  */
 
 /**
@@ -445,6 +445,11 @@ class ReactNativeFeatureFlags {
    * Enable reporting of WebSocket network events (`Network.webSocket*` CDP events) to the React Native DevTools CDP backend.
    */
   RN_EXPORT static bool fuseboxWebSocketEventsEnabled();
+
+  /**
+   * Keep a node clean when React appends children that lay out like the ones they replace, as when children are passed into the clone, so paint-only updates skip layout.
+   */
+  RN_EXPORT static bool keepLayoutWhenAppendingUnchangedChildren();
 
   /**
    * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
