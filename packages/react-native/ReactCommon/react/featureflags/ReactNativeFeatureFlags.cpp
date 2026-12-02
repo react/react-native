@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<44185d291de75775e5b1b41fc6aacb8c>>
+ * @generated SignedSource<<cdff9d8521366a5ab71b9cacd2415c83>>
  */
 
 /**
@@ -136,6 +136,10 @@ bool ReactNativeFeatureFlags::enableFabricLogs() {
 
 bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {
   return getAccessor().enableFlexboxAutoMinSizeInStrictMode();
+}
+
+bool ReactNativeFeatureFlags::enableFlushSync() {
+  return getAccessor().enableFlushSync();
 }
 
 bool ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid() {

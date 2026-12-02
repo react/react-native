@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9d8b1c429f086297c38b67f8db77c566>>
+ * @generated SignedSource<<9829941034a694056c0baf2f2e7e6574>>
  */
 
 /**
@@ -93,6 +93,8 @@ class NativeReactNativeFeatureFlags
   bool enableFabricLogs(jsi::Runtime& runtime);
 
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
+
+  bool enableFlushSync(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 

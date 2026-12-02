@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9a675a67a9ce5e7ca443dd319e2af91a>>
+ * @generated SignedSource<<3a6a61e2cc2bf01a35ab5c3919462ad5>>
  */
 
 /**
@@ -197,6 +197,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = accessor.enableFlexboxAutoMinSizeInStrictMode()
+
+  /**
+   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   */
+  @JvmStatic
+  public fun enableFlushSync(): Boolean = accessor.enableFlushSync()
 
   /**
    * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
