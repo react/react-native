@@ -37,7 +37,7 @@ import {
  * enableNativeEventTargetEventDispatching is enabled.
  */
 export default function dispatchNativeEvent(
-  target: EventTarget,
+  target: ?EventTarget,
   type: string,
   payload: {[string]: unknown},
 ): void {
@@ -45,6 +45,12 @@ export default function dispatchNativeEvent(
   processResponderEvent(type, target, payload);
 
   try {
+    // The target is missing when its view unmounted during the touch, so only
+    // the responder step above applies.
+    if (target == null) {
+      return;
+    }
+
     // Normal EventTarget dispatch
     const bubbleConfig = customBubblingEventTypes[type];
     const directConfig = customDirectEventTypes[type];
