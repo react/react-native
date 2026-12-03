@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.89.0-rc.5
+
+### Fixed
+
+#### iOS specific
+- Packager `reload` command keeps working after the first reload, and reloads each host once ([3e5889abaa](https://github.com/react/react-native/commit/3e5889abaa1d6a5520414e449053fdee76db0e40) by [@vonovak](https://github.com/vonovak))
+- **React Native DevTools**: Fix potential crash when truncating preview for text response bodies with non-ASCII characters ([6857b59667](https://github.com/react/react-native/commit/6857b59667c81304471cf8b5fee5fed3dadebb8b) by [@huntie](https://github.com/huntie))
+- Restore RCTBridge enqueueJSCall compatibility for external libraries ([aedc2e739a](https://github.com/react/react-native/commit/aedc2e739ab8362bc0a4982d233cb00dc2854197) by [@cipolleschi](https://github.com/cipolleschi))
+- **SwiftPM**: A native library added after setup is now compiled on the next build, without a clean build ([36f4251ce5](https://github.com/react/react-native/commit/36f4251ce5fa9627daf8cfd21991d61e52cac439) by [@chrfalch](https://github.com/chrfalch))
+
 ## v0.89.0-rc.4
 
 ### Fixed
