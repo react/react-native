@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @fantom_flags enableResizeObserverByDefault:true enableFabricCommitBranching:*
+ * @fantom_flags enableResizeObserverByDefault:true enableFabricCommitBranching:* enableFlushSync:true
  * @flow strict-local
  * @format
  */
@@ -22,8 +22,8 @@ import NativeFantom from '../../../testing/fantom/specs/NativeFantom';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {createRef, useLayoutEffect} from 'react';
-import {View} from 'react-native';
+import {createRef, useLayoutEffect, useState} from 'react';
+import {View, unstable_flushSync as flushSync} from 'react-native';
 
 declare const ResizeObserver: Class<ResizeObserverType>;
 declare const ResizeObserverEntry: Class<ResizeObserverEntryType>;
@@ -2448,6 +2448,86 @@ describe('ResizeObserver', () => {
       // The callback now runs earlier in the tick than the mounting step, so
       // its layout reads must still resolve to the commit it reports on.
       expect(observed).toEqual(['100:100', '200:200']);
+    });
+
+    describe('updates from the callback', () => {
+      function renderBoxReactingToResize(
+        updateChild: (update: () => void) => void,
+      ): {
+        root: Fantom.Root,
+        resizeAndGetMountedLogsAfterPaint: () => ReadonlyArray<string>,
+      } {
+        const root = Fantom.createRoot();
+        const nodeRef = createRef<HostInstance>();
+        let setShowChild: (showChild: boolean) => void = () => {};
+
+        component Box(width: number) {
+          const [showChild, _setShowChild] = useState(false);
+          setShowChild = _setShowChild;
+          return (
+            <View ref={nodeRef} nativeID="box" style={{width, height: 50}}>
+              {showChild ? <View nativeID="child" /> : null}
+            </View>
+          );
+        }
+
+        Fantom.runTask(() => {
+          root.render(<Box width={100} />);
+        });
+
+        let logsAfterPaint: ?ReadonlyArray<string> = null;
+        Fantom.runTask(() => {
+          observer = new ResizeObserver(entries => {
+            if (entries[0].contentRect.width !== 200) {
+              return;
+            }
+            // Scheduled before the update, so it runs right after the paint
+            // for this layout pass (and before any React task it schedules).
+            Fantom.scheduleTask(() => {
+              logsAfterPaint = root.takeMountingManagerLogs();
+            });
+            updateChild(() => setShowChild(true));
+          });
+          observer.observe(nullthrows(nodeRef.current));
+        });
+        root.takeMountingManagerLogs();
+
+        return {
+          root,
+          resizeAndGetMountedLogsAfterPaint: () => {
+            Fantom.runTask(() => {
+              root.render(<Box width={200} />);
+            });
+            return nullthrows(logsAfterPaint);
+          },
+        };
+      }
+
+      it('should paint updates flushed with flushSync in the same layout pass', () => {
+        const {root, resizeAndGetMountedLogsAfterPaint} =
+          renderBoxReactingToResize(update => nullthrows(flushSync)(update));
+
+        const logsAfterPaint = resizeAndGetMountedLogsAfterPaint();
+
+        expect(logsAfterPaint).toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+        expect(root.takeMountingManagerLogs()).toEqual([]);
+      });
+
+      it('should paint updates not flushed with flushSync in a later layout pass', () => {
+        const {root, resizeAndGetMountedLogsAfterPaint} =
+          renderBoxReactingToResize(update => update());
+
+        const logsAfterPaint = resizeAndGetMountedLogsAfterPaint();
+
+        expect(logsAfterPaint).not.toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+        expect(root.takeMountingManagerLogs()).toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+      });
     });
   });
 

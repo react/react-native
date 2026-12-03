@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3ca183dbeeb3fdeac98780267df9dff2>>
+ * @generated SignedSource<<834b0e9533cbc775a1c12b86140d718d>>
  */
 
 /**
@@ -78,6 +78,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableFabricLogs(): Boolean = false
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
+
+  override fun enableFlushSync(): Boolean = false
 
   override fun enableFollowUpMountItemDispatchAndroid(): Boolean = false
 

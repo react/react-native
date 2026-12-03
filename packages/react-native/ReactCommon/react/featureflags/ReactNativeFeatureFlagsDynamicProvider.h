@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14e648942ae5983397e77b3836005a7c>>
+ * @generated SignedSource<<224a696e6d9f5af0cc450c8742d565e2>>
  */
 
 /**
@@ -297,6 +297,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFlexboxAutoMinSizeInStrictMode();
+  }
+
+  bool enableFlushSync() override {
+    auto value = values_["enableFlushSync"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlushSync();
   }
 
   bool enableFollowUpMountItemDispatchAndroid() override {

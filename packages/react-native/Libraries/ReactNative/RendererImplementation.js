@@ -50,6 +50,7 @@ export const findNodeHandle: {
     componentOrHandle: ?(React.ElementRef<TElementType> | number),
   ): ?number,
 }['findNodeHandle'] = ReactFabric.findNodeHandle;
+export const flushSync = ReactFabric.flushSync;
 export const sendAccessibilityEvent = ReactFabric.sendAccessibilityEvent;
 export const isChildPublicInstance = ReactFabric.isChildPublicInstance;
 export const getNodeFromInternalInstanceHandle =

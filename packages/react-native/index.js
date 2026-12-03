@@ -349,6 +349,16 @@ module.exports = {
     return require('./Libraries/ReactNative/RendererProxy').findNodeHandle;
   },
   // $FlowFixMe[unsafe-getters-setters]
+  get unstable_flushSync() {
+    // Only available when the `enableFlushSync` feature flag is enabled.
+    if (
+      !require('./src/private/featureflags/ReactNativeFeatureFlags').enableFlushSync()
+    ) {
+      return undefined;
+    }
+    return require('./Libraries/ReactNative/RendererProxy').flushSync;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
   get I18nManager() {
     return require('./Libraries/ReactNative/I18nManager').default;
   },
