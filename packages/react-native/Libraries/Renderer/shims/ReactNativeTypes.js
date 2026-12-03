@@ -7,7 +7,7 @@
  * @noformat
  * @nolint
  * @flow strict
- * @generated SignedSource<<92e869744dd405a4d74b1b6f50fa8d52>>
+ * @generated SignedSource<<f37cc5cc99a5347fb443d0f0dc736152>>
  */
 
 import type {
@@ -84,7 +84,7 @@ type InspectorDataProps = Readonly<{
 }>;
 
 type InspectorDataGetter = (
-  <TElementType extends React.ElementType>(
+  f: <TElementType extends React.ElementType>(
     componentOrHandle: React.ElementRef<TElementType> | number,
   ) => ?number,
 ) => Readonly<{
@@ -163,6 +163,7 @@ export type ReactFabricType = {
     options: ?RenderRootOptions,
   ): ?React.ElementRef<React.ElementType>,
   unmountComponentAtNode(containerTag: number): void,
+  readonly flushSync: (<R>(fn: () => R) => R) & ((fn: void) => void),
   getNodeFromInternalInstanceHandle(
     internalInstanceHandle: InternalInstanceHandle,
   ): ?Node,

@@ -10,6 +10,7 @@
 import * as React from 'react';
 // @ts-ignore
 import {View, StyleSheet, type ShadowStyleIOS} from 'react-native';
+import type {ViewStyle} from 'react-native';
 
 export function App() {
   return <View style={styles.container} />;
@@ -53,3 +54,30 @@ const styles3 = StyleSheet.create({
     shadowOffset: shadowOffsetConst,
   },
 });
+
+const styles4 = StyleSheet.create({
+  conicGradient: {
+    backgroundImage: [
+      {
+        type: 'conic-gradient',
+        colorStops: [
+          {color: 'red'},
+          {positions: ['90deg']},
+          {color: 'green'},
+          {color: null, positions: ['180deg']},
+          {color: 'blue'},
+        ],
+      },
+    ],
+  },
+});
+
+const transforms: ViewStyle['transform'] = [];
+transforms.forEach(transform => {
+  Object.keys(transform);
+});
+
+const invalidTransforms: ViewStyle['transform'] = [
+  // @ts-expect-error Transform objects must not combine multiple properties.
+  {scale: 1, translateX: 1},
+];

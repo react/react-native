@@ -154,9 +154,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
-  if (facebook::react::ReactNativeFeatureFlags::enableFontScaleChangesUpdatingLayout() &&
-      UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
-          previousTraitCollection.preferredContentSizeCategory) {
+  if (UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
+      previousTraitCollection.preferredContentSizeCategory) {
     const auto &newTextInputProps = static_cast<const TextInputProps &>(*_props);
     _backedTextInputView.defaultTextAttributes =
         RCTNSTextAttributesFromTextAttributes(newTextInputProps.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
@@ -180,7 +179,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   } else {
     // Focus on text selection frame
     focusRect = selection.rect;
-    BOOL isMultiline = [_backedTextInputView isKindOfClass:[UITextView class]];
+    BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
+                              : [_backedTextInputView isKindOfClass:[UITextView class]];
     if (!isMultiline) {
       focusRect.size.height += kSingleLineKeyboardBottomOffset;
     }
@@ -208,6 +208,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   const auto &newTextInputProps = static_cast<const TextInputProps &>(*props);
 
   // Traits:
+  BOOL needsReloadInputViews = NO;
+
   if (newTextInputProps.multiline != oldTextInputProps.multiline) {
     [self _setMultiline:newTextInputProps.multiline];
   }
@@ -215,11 +217,13 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   if (newTextInputProps.traits.autocapitalizationType != oldTextInputProps.traits.autocapitalizationType) {
     _backedTextInputView.autocapitalizationType =
         RCTUITextAutocapitalizationTypeFromAutocapitalizationType(newTextInputProps.traits.autocapitalizationType);
+    needsReloadInputViews = YES;
   }
 
   if (newTextInputProps.traits.autoCorrect != oldTextInputProps.traits.autoCorrect) {
     _backedTextInputView.autocorrectionType =
         RCTUITextAutocorrectionTypeFromOptionalBool(newTextInputProps.traits.autoCorrect);
+    needsReloadInputViews = YES;
   }
 
   if (newTextInputProps.traits.contextMenuHidden != oldTextInputProps.traits.contextMenuHidden) {
@@ -251,6 +255,14 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   if (newTextInputProps.traits.spellCheck != oldTextInputProps.traits.spellCheck) {
     _backedTextInputView.spellCheckingType =
         RCTUITextSpellCheckingTypeFromOptionalBool(newTextInputProps.traits.spellCheck);
+    needsReloadInputViews = YES;
+  }
+
+  // Without the call to reloadInputViews, a change to the capitalization, autocorrection or spell checking of the
+  // focused field (the first responder) doesn't reach the keyboard until the field loses and regains focus. One
+  // reload covers all three when they change together.
+  if (needsReloadInputViews && _backedTextInputView.isFirstResponder) {
+    [_backedTextInputView reloadInputViews];
   }
 
   if (newTextInputProps.traits.caretHidden != oldTextInputProps.traits.caretHidden) {
@@ -859,7 +871,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   // A single-line input that is not being edited has no cursor to keep: UIKit places one when editing begins.
   // Restoring it anyway makes UIKit scroll the field editor to it when the text doesn't fit, and the editor keeps
   // that offset after the text fits again, so text typed later in this view (also after recycling) is drawn too high.
-  BOOL isMultiline = [_backedTextInputView isKindOfClass:[UITextView class]];
+  BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
+                            : [_backedTextInputView isKindOfClass:[UITextView class]];
   if (isMultiline || _backedTextInputView.isFirstResponder) {
     // Updating the UITextView attributedText, for example changing the lineHeight, the color or adding
     // a new paragraph with \n, causes the cursor to move to the end of the Text and scroll.
@@ -959,8 +972,12 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
                      }
                    }];
 
-  BOOL shouldFallbackToBareTextComparison =
-      [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"dictation"] ||
+  BOOL shouldFallbackDictation = [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"dictation"];
+  if (@available(iOS 16.0, *)) {
+    shouldFallbackDictation = shouldFallbackDictation || _backedTextInputView.dictationRecognizing;
+  }
+
+  BOOL shouldFallbackToBareTextComparison = shouldFallbackDictation ||
       [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"ko-KR"] ||
       _backedTextInputView.markedTextRange || _backedTextInputView.isSecureTextEntry || fontHasBeenUpdatedBySystem;
 
