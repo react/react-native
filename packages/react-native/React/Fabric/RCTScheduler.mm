@@ -13,6 +13,7 @@
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/animations/LayoutAnimationDriver.h>
 #import <react/renderer/componentregistry/ComponentDescriptorFactory.h>
+#import <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #import <react/renderer/scheduler/Scheduler.h>
 #import <react/renderer/scheduler/SchedulerDelegate.h>
 #import <react/utils/RunLoopObserver.h>
@@ -24,24 +25,29 @@ using namespace facebook::react;
 
 class SchedulerDelegateProxy : public SchedulerDelegate {
  public:
-  SchedulerDelegateProxy(void *scheduler) : scheduler_(scheduler) {}
+  id<RCTSchedulerDelegate> getDelegate() const
+  {
+    return delegate_;
+  }
+
+  void setDelegate(id<RCTSchedulerDelegate> delegate)
+  {
+    delegate_ = delegate;
+  }
 
   void schedulerDidFinishTransaction(const std::shared_ptr<const MountingCoordinator> &mountingCoordinator) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerDidFinishTransaction:mountingCoordinator];
+    [delegate_ schedulerDidFinishTransaction:mountingCoordinator];
   }
 
   void schedulerShouldRenderTransactions(const std::shared_ptr<const MountingCoordinator> &mountingCoordinator) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerShouldRenderTransactions:mountingCoordinator];
+    [delegate_ schedulerShouldRenderTransactions:mountingCoordinator];
   }
 
   void schedulerShouldMergeReactRevision(SurfaceId surfaceId) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerShouldMergeReactRevision:surfaceId];
+    [delegate_ schedulerShouldMergeReactRevision:surfaceId];
   }
 
   void schedulerDidRequestPreliminaryViewAllocation(const ShadowNode &shadowNode) override
@@ -55,29 +61,25 @@ class SchedulerDelegateProxy : public SchedulerDelegate {
       const std::string &commandName,
       const folly::dynamic &args) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerDidDispatchCommand:shadowView commandName:commandName args:args];
+    [delegate_ schedulerDidDispatchCommand:shadowView commandName:commandName args:args];
   }
 
   void schedulerDidSetIsJSResponder(const ShadowView &shadowView, bool isJSResponder, bool blockNativeResponder)
       override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerDidSetIsJSResponder:isJSResponder
-                                blockNativeResponder:blockNativeResponder
-                                       forShadowView:shadowView];
+    [delegate_ schedulerDidSetIsJSResponder:isJSResponder
+                       blockNativeResponder:blockNativeResponder
+                              forShadowView:shadowView];
   }
 
   void schedulerDidSendAccessibilityEvent(const ShadowView &shadowView, const std::string &eventType) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerDidSendAccessibilityEvent:shadowView eventType:eventType];
+    [delegate_ schedulerDidSendAccessibilityEvent:shadowView eventType:eventType];
   }
 
   void schedulerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic &props) override
   {
-    RCTScheduler *scheduler = (__bridge RCTScheduler *)scheduler_;
-    [scheduler.delegate schedulerDidSynchronouslyUpdateViewOnUIThread:tag props:props];
+    [delegate_ schedulerDidSynchronouslyUpdateViewOnUIThread:tag props:props];
   }
 
   void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &tagToProps) override
@@ -105,7 +107,7 @@ class SchedulerDelegateProxy : public SchedulerDelegate {
   }
 
  private:
-  void *scheduler_;
+  __weak id<RCTSchedulerDelegate> delegate_;
 };
 
 class LayoutAnimationDelegateProxy : public LayoutAnimationStatusDelegate, public RunLoopObserver::Delegate {
@@ -188,7 +190,8 @@ class RCTAnimationChoreographer : public AnimationChoreographer {
 @implementation RCTScheduler {
   std::unique_ptr<Scheduler> _scheduler;
   std::shared_ptr<LayoutAnimationDriver> _animationDriver;
-  std::unique_ptr<SchedulerDelegateProxy> _delegateProxy;
+  std::shared_ptr<SchedulerDelegateProxy> _delegateProxy;
+  std::weak_ptr<RuntimeScheduler> _runtimeScheduler;
   std::shared_ptr<LayoutAnimationDelegateProxy> _layoutAnimationDelegateProxy;
   std::unique_ptr<const PlatformRunLoopObserver> _uiRunLoopObserver;
 }
@@ -196,7 +199,12 @@ class RCTAnimationChoreographer : public AnimationChoreographer {
 - (instancetype)initWithToolbox:(SchedulerToolbox)toolbox
 {
   if (self = [super init]) {
-    _delegateProxy = std::make_unique<SchedulerDelegateProxy>((__bridge void *)self);
+    _delegateProxy = std::make_shared<SchedulerDelegateProxy>();
+
+    auto runtimeScheduler = toolbox.contextContainer->find<std::weak_ptr<RuntimeScheduler>>(RuntimeSchedulerKey);
+    if (runtimeScheduler.has_value()) {
+      _runtimeScheduler = runtimeScheduler.value();
+    }
 
     if (ReactNativeFeatureFlags::enableLayoutAnimationsOnIOS()) {
       _layoutAnimationDelegateProxy = std::make_shared<LayoutAnimationDelegateProxy>((__bridge void *)self);
@@ -220,6 +228,16 @@ class RCTAnimationChoreographer : public AnimationChoreographer {
   return self;
 }
 
+- (id<RCTSchedulerDelegate>)delegate
+{
+  return _delegateProxy->getDelegate();
+}
+
+- (void)setDelegate:(id<RCTSchedulerDelegate>)delegate
+{
+  _delegateProxy->setDelegate(delegate);
+}
+
 - (void)animationTick
 {
   _scheduler->animationTick();
@@ -237,6 +255,22 @@ class RCTAnimationChoreographer : public AnimationChoreographer {
   }
 
   _scheduler->setDelegate(nullptr);
+  _delegateProxy->setDelegate(nil);
+
+  // The JS thread may still hold rendering updates that call the proxy. Each one runs at the end of the event loop
+  // tick that queued it, or of the next tick if it was queued outside one, and a task error discards them together
+  // with this task. So the proxy is released in a task scheduled from a task: by then every update that captured it
+  // has run or been discarded.
+  if (auto runtimeScheduler = _runtimeScheduler.lock()) {
+    runtimeScheduler->scheduleTask(
+        SchedulerPriority::ImmediatePriority,
+        [weakRuntimeScheduler = _runtimeScheduler, delegateProxy = _delegateProxy](facebook::jsi::Runtime &) {
+          if (auto runtimeScheduler = weakRuntimeScheduler.lock()) {
+            runtimeScheduler->scheduleTask(
+                SchedulerPriority::ImmediatePriority, [delegateProxy](facebook::jsi::Runtime &) {});
+          }
+        });
+  }
 }
 
 - (void)registerSurface:(const facebook::react::SurfaceHandler &)surfaceHandler
