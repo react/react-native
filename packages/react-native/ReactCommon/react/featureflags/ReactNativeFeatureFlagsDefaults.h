@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3f0de97f1127a4c958beb355dd89aa49>>
+ * @generated SignedSource<<ad0d69e683c521657efad688ad71189a>>
  */
 
 /**
@@ -319,6 +319,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool fuseboxWebSocketEventsEnabled() override {
     return true;
+  }
+
+  bool keepLayoutWhenAppendingUnchangedChildren() override {
+    return false;
   }
 
   bool keepTimersRunningWhileHostPausedAndroid() override {

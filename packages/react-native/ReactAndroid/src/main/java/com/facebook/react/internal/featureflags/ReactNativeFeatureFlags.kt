@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9a675a67a9ce5e7ca443dd319e2af91a>>
+ * @generated SignedSource<<ba5599ac2b643b1549f82cfc22a9757a>>
  */
 
 /**
@@ -467,6 +467,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun fuseboxWebSocketEventsEnabled(): Boolean = accessor.fuseboxWebSocketEventsEnabled()
+
+  /**
+   * Keep a node clean when React appends children that lay out like the ones they replace, as when children are passed into the clone, so paint-only updates skip layout.
+   */
+  @JvmStatic
+  public fun keepLayoutWhenAppendingUnchangedChildren(): Boolean = accessor.keepLayoutWhenAppendingUnchangedChildren()
 
   /**
    * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.

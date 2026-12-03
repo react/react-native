@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8d21b1b7d2bd5c5fe3a111c0d411f742>>
+ * @generated SignedSource<<7fdb245cc543d0c56b955d96f86b98cd>>
  */
 
 /**
@@ -168,6 +168,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun fuseboxScreenshotCaptureEnabled(): Boolean
 
   @DoNotStrip public fun fuseboxWebSocketEventsEnabled(): Boolean
+
+  @DoNotStrip public fun keepLayoutWhenAppendingUnchangedChildren(): Boolean
 
   @DoNotStrip public fun keepTimersRunningWhileHostPausedAndroid(): Boolean
 

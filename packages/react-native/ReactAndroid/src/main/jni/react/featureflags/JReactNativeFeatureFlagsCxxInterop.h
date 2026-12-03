@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<beae68275d923b3d5981340a6861348d>>
+ * @generated SignedSource<<2a3769fdf62288a313dd9b54b97dcd59>>
  */
 
 /**
@@ -247,6 +247,9 @@ class JReactNativeFeatureFlagsCxxInterop
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool fuseboxWebSocketEventsEnabled(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
+
+  static bool keepLayoutWhenAppendingUnchangedChildren(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool keepTimersRunningWhileHostPausedAndroid(
