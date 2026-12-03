@@ -2,9 +2,6 @@
 
 ## v0.89.0-rc.4
 
-### Added
-- **View**: Add `clipPath` style prop supporting CSS clip-path shapes (`circle`, `ellipse`, `inset`, `polygon`, `rect`, `xywh`) and geometry box ([661fc4dc2e](https://github.com/react/react-native/commit/661fc4dc2e2b892753ce2e7bbe6910b6201add07) by [@kamilParadowski](https://github.com/kamilParadowski))
-
 ### Fixed
 - **React Native DevTools**: Fix a data race when concurrent requests buffer response bodies ([00ee1f50dd](https://github.com/react/react-native/commit/00ee1f50ddaf88882ad46a6d77db832c8261f880) by [@huntie](https://github.com/huntie))
 - **React Native DevTools**: Fix decoded body size always showing 0 for image network requests in the Performance panel ([15f78844e0](https://github.com/react/react-native/commit/15f78844e09f61fc57f52e9b001a7a28360e0b6a) by [@robhogan](https://github.com/robhogan))
