@@ -121,7 +121,7 @@ internal object TextLayoutManager {
 
   // Sizes arrive in pixels converted from Yoga's floating point DIPs, so a whole number of pixels
   // can arrive a fraction of a pixel short of it (e.g. 371.99997 instead of 372).
-  private const val PIXEL_SIZE_TOLERANCE = 0.001f
+  internal const val PIXEL_SIZE_TOLERANCE: Float = 0.001f
 
   private val tagToSpannableCache = ConcurrentHashMap<Int, Spannable>()
 
@@ -300,6 +300,21 @@ internal object TextLayoutManager {
     }
   }
 
+  private fun isInlineInteractiveRole(
+      role: ReactAccessibilityDelegate.Role?,
+      accessibilityRole: ReactAccessibilityDelegate.AccessibilityRole?,
+  ): Boolean {
+    val effectiveRole =
+        if (role != null) ReactAccessibilityDelegate.AccessibilityRole.fromRole(role)
+        else accessibilityRole
+    return when (effectiveRole) {
+      ReactAccessibilityDelegate.AccessibilityRole.LINK -> true
+      ReactAccessibilityDelegate.AccessibilityRole.BUTTON ->
+          ReactNativeFeatureFlags.enableInteractiveInlineButtons()
+      else -> false
+    }
+  }
+
   @OptIn(UnstableReactNativeAPI::class)
   private fun buildSpannableFromFragments(
       assets: AssetManager,
@@ -353,13 +368,7 @@ internal object TextLayoutManager {
             ),
         )
       } else if (end >= start) {
-        val roleIsLink =
-            if (textAttributes.role != null)
-                (textAttributes.role == ReactAccessibilityDelegate.Role.LINK)
-            else
-                (textAttributes.accessibilityRole ==
-                    ReactAccessibilityDelegate.AccessibilityRole.LINK)
-        if (roleIsLink) {
+        if (isInlineInteractiveRole(textAttributes.role, textAttributes.accessibilityRole)) {
           if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
             ops.add(SetSpanOperation(start, end, ReactLinkSpan(i)))
           } else {
@@ -591,14 +600,7 @@ internal object TextLayoutManager {
             spanFlags,
         )
       } else {
-        val roleIsLink =
-            if (fragment.props.role != null)
-                (fragment.props.role == ReactAccessibilityDelegate.Role.LINK)
-            else
-                (fragment.props.accessibilityRole ==
-                    ReactAccessibilityDelegate.AccessibilityRole.LINK)
-
-        if (roleIsLink) {
+        if (isInlineInteractiveRole(fragment.props.role, fragment.props.accessibilityRole)) {
           if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
             spannable.setSpan(ReactLinkSpan(i), start, end, spanFlags)
           } else {
@@ -1263,7 +1265,8 @@ internal object TextLayoutManager {
         .layout
   }
 
-  private fun createLayout(
+  @VisibleForTesting
+  internal fun createLayout(
       text: Spannable,
       paint: TextPaint,
       attributedString: MapBuffer,
@@ -1273,7 +1276,7 @@ internal object TextLayoutManager {
       height: Float,
       heightYogaMeasureMode: YogaMeasureMode,
   ): CreateLayoutResult {
-    val boring = isBoring(text, paint)
+    var boring = isBoring(text, paint)
 
     val textBreakStrategy =
         TextAttributeProps.getTextBreakStrategy(
@@ -1347,6 +1350,11 @@ internal object TextLayoutManager {
           justificationMode,
           paint,
       )
+      // The spans and paint now hold the fitted font size. Re-measure so the final layout does not
+      // keep the line metrics of the original, larger font.
+      if (boring != null) {
+        boring = isBoring(text, paint)
+      }
     }
 
     var layout =
@@ -1497,6 +1505,27 @@ internal object TextLayoutManager {
     )
   }
 
+  /**
+   * How much taller rounding line heights up to whole pixels made a layout than the line heights
+   * its text asks for. StaticLayout applies every line height span in a paragraph to each of its
+   * lines, and the last one sets the line's height.
+   */
+  private fun lineHeightRounding(layout: Layout): Float {
+    val text = layout.text as? Spanned ?: return 0f
+    var rounding = 0f
+    for (line in 0 until layout.lineCount) {
+      val lineStart = layout.getLineStart(line)
+      val paragraphStart = TextUtils.lastIndexOf(text, '\n', lineStart - 1) + 1
+      val paragraphEnd =
+          TextUtils.indexOf(text, '\n', lineStart).let { if (it < 0) text.length else it }
+      val span =
+          text.getSpans(paragraphStart, paragraphEnd, CustomLineHeightSpan::class.java).lastOrNull()
+              ?: continue
+      rounding += span.lineHeight - span.height
+    }
+    return rounding
+  }
+
   @JvmStatic
   fun adjustSpannableFontToFit(
       text: Spannable,
@@ -1593,7 +1622,8 @@ internal object TextLayoutManager {
       val singleLineTextExceedsWidth = text.length == 1 && layout.getLineWidth(0) > width
       val exceedsHeight =
           heightYogaMeasureMode != YogaMeasureMode.UNDEFINED &&
-              layout.height > height + PIXEL_SIZE_TOLERANCE
+              layout.height > height + PIXEL_SIZE_TOLERANCE &&
+              layout.height - lineHeightRounding(layout) > height + PIXEL_SIZE_TOLERANCE
       val exceedsMaximumNumberOfLines =
           maximumNumberOfLines != ReactConstants.UNSET &&
               maximumNumberOfLines != 0 &&
@@ -2004,7 +2034,7 @@ internal object TextLayoutManager {
     return metrics
   }
 
-  private class CreateLayoutResult(
+  internal class CreateLayoutResult(
       val layout: Layout,
       val textBreakStrategy: Int,
       val justificationMode: Int,

@@ -38,6 +38,26 @@ using Content = ParagraphShadowNode::Content;
 // NOLINTNEXTLINE(facebook-hte-CArray, modernize-avoid-c-arrays)
 const char ParagraphComponentName[] = "Paragraph";
 
+/* static */ ShadowNodeTraits ParagraphShadowNode::BaseTraits() {
+  auto traits = ConcreteViewShadowNode::BaseTraits();
+  traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
+  traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
+  traits.set(ShadowNodeTraits::Trait::BaselineYogaNode);
+
+#ifdef ANDROID
+  // Unsetting `FormsStackingContext` trait is essential on Android where we
+  // can't mount views inside `TextView`. `PreparedLayoutTextView` is a
+  // `ViewGroup`, so inline views can be mounted inside of it and clipped.
+  // T221699219: This should be removed when PreparedLayoutTextView is rolled
+  // out.
+  if (!ReactNativeFeatureFlags::enablePreparedTextLayout()) {
+    traits.unset(ShadowNodeTraits::Trait::FormsStackingContext);
+  }
+#endif
+
+  return traits;
+}
+
 void ParagraphShadowNode::initialize() noexcept {
 #ifdef ANDROID
   if (getConcreteProps().isSelectable) {
@@ -71,6 +91,10 @@ ParagraphShadowNode::ParagraphShadowNode(
   if (fragment.props == nullptr && fragment.children == nullptr) {
     const auto& source =
         static_cast<const ParagraphShadowNode&>(sourceShadowNode);
+    // The lines measured for the source describe the same content. A clone
+    // with new props or children waits for its own layout, which a hidden
+    // paragraph never gets.
+    linesMeasurements_ = source.linesMeasurements_;
     if (source.content_.has_value() && source.content_->attachments.empty()) {
       content_ = source.content_;
       // A layout is later matched by its measured size alone (see
@@ -454,11 +478,11 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
 
   if (getConcreteProps().onTextLayout) {
     if constexpr (TextLayoutManagerExtended::supportsLineMeasurement()) {
-      auto linesMeasurements =
+      linesMeasurements_ = std::make_shared<const LinesMeasurements>(
           TextLayoutManagerExtended(*textLayoutManager_)
               .measureLines(
-                  attributedStringBox, content.paragraphAttributes, size);
-      getConcreteEventEmitter().onTextLayout(linesMeasurements);
+                  attributedStringBox, content.paragraphAttributes, size));
+      getConcreteEventEmitter().onTextLayout(*linesMeasurements_);
     } else {
       LOG(WARNING) << "onTextLayout is not supported by the current platform";
     }

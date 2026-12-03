@@ -324,6 +324,47 @@ static RCTViewComponentView *makeViewWithExpandedState(std::optional<bool> expan
   XCTAssertNil(view.accessibilityValue);
 }
 
+#pragma mark - accessibilityValue for a range
+
+static RCTViewComponentView *makeViewWithValueRange(int min, int max, int now)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->accessible = true;
+  AccessibilityValue accessibilityValue;
+  accessibilityValue.min = min;
+  accessibilityValue.max = max;
+  accessibilityValue.now = now;
+  props->accessibilityValue = accessibilityValue;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  return view;
+}
+
+static NSString *percentString(double fraction)
+{
+  return [NSNumberFormatter localizedStringFromNumber:@(fraction) numberStyle:NSNumberFormatterPercentStyle];
+}
+
+- (void)testAccessibilityValueIsThePositionInTheRange
+{
+  XCTAssertEqualObjects(makeViewWithValueRange(0, 10, 5).accessibilityValue, percentString(0.5));
+  XCTAssertEqualObjects(makeViewWithValueRange(10, 20, 15).accessibilityValue, percentString(0.5));
+  XCTAssertEqualObjects(makeViewWithValueRange(10, 20, 10).accessibilityValue, percentString(0));
+  XCTAssertEqualObjects(makeViewWithValueRange(-10, 10, 10).accessibilityValue, percentString(1));
+}
+
+- (void)testAccessibilityValueIsNilForAnEmptyRange
+{
+  XCTAssertNil(makeViewWithValueRange(5, 5, 5).accessibilityValue);
+  XCTAssertNil(makeViewWithValueRange(20, 10, 15).accessibilityValue);
+}
+
+- (void)testAccessibilityValueIsNilOutsideTheRange
+{
+  XCTAssertNil(makeViewWithValueRange(0, 10, 15).accessibilityValue);
+  XCTAssertNil(makeViewWithValueRange(10, 20, 5).accessibilityValue);
+}
+
 #pragma mark - outline style on square corners (#57841)
 
 static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
@@ -365,6 +406,28 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
     XCTAssertEqualWithAccuracy(outlineLayer.borderWidth, 0.0, 0.001);
     XCTAssertNotNil(outlineLayer.contents);
   }
+}
+
+#pragma mark - box shadow paint order
+
+- (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = CGRectMake(0, 0, 100, 100);
+
+  // A view without borders draws with Core Animation and has no border layer.
+  auto props = std::make_shared<ViewProps>();
+  props->boxShadow = {BoxShadow{.spreadDistance = 8, .color = colorFromRGBA(0, 0, 0, 255), .inset = true}};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+
+  UIView *child = [UIView new];
+  [view addSubview:child];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+  XCTAssertNil([view valueForKey:@"_borderLayer"]);
+  XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
 @end

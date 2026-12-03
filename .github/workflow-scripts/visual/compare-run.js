@@ -44,6 +44,7 @@ const {
   findBaseline,
   publicUrl,
   reportPrefix,
+  storageLocation,
 } = require('./storage');
 const {validateCapture} = require('./validate');
 const fs = require('node:fs');
@@ -59,6 +60,10 @@ function requireEnv(name) {
     throw new Error(`${name} is required`);
   }
   return value;
+}
+
+function readConfig() {
+  return JSON.parse(fs.readFileSync(requireEnv('VISUAL_CONFIG'), 'utf8'));
 }
 
 function writeFile(filePath, contents) {
@@ -283,10 +288,8 @@ async function prepare() {
   const github = createGitHubClient();
   const artifactsDir = requireEnv('VISUAL_ARTIFACTS_DIR');
   const outDir = requireEnv('OUT_DIR');
-  const publicBaseUrl = requireEnv('VISUAL_PUBLIC_BASE_URL');
-  const config = JSON.parse(
-    fs.readFileSync(requireEnv('VISUAL_CONFIG'), 'utf8'),
-  );
+  const config = readConfig();
+  const {publicBaseUrl} = storageLocation(config);
 
   const context = await resolveContext(github);
   if (context == null) {
@@ -367,10 +370,21 @@ async function prepare() {
   }
 }
 
+/**
+ * A platform check reports what it found without failing: differences are
+ * neutral, and the approval gate is the only check that fails until they're
+ * approved, so an approved PR has no failing visual checks.
+ */
+function platformConclusion(platform) {
+  return platform.error == null && !summarize(platform.results).hasDifferences
+    ? 'success'
+    : 'neutral';
+}
+
 async function report() {
   const github = createGitHubClient();
   const outDir = requireEnv('OUT_DIR');
-  const publicBaseUrl = requireEnv('VISUAL_PUBLIC_BASE_URL');
+  const {publicBaseUrl} = storageLocation(readConfig());
   const state = JSON.parse(
     fs.readFileSync(path.join(outDir, 'state.json'), 'utf8'),
   );
@@ -402,16 +416,10 @@ async function report() {
             `${prefix}/${platform.platform}/${kind}/${id}.png`,
           );
     const output = renderCheckOutput({...platform, imageUrl});
-    const {hasDifferences} = summarize(platform.results);
     const checkRun = await github.createCheckRun({
       name: `${CHECK_NAME_PREFIX} (${platform.platform})`,
       headSha: context.headSha,
-      conclusion:
-        platform.error != null
-          ? 'neutral'
-          : hasDifferences
-            ? 'failure'
-            : 'success',
+      conclusion: platformConclusion(platform),
       output,
       detailsUrl,
     });
@@ -511,4 +519,9 @@ if (require.main === module) {
   });
 }
 
-module.exports = {comparePlatform, resolveContext, stageBaseline};
+module.exports = {
+  comparePlatform,
+  platformConclusion,
+  resolveContext,
+  stageBaseline,
+};

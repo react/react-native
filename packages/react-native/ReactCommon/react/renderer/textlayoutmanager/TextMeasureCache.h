@@ -130,6 +130,11 @@ inline bool areTextAttributesEquivalentLayoutWise(const TextAttributes &lhs, con
              lhs.fontVariationSettings,
              lhs.allowFontScaling,
              lhs.dynamicTypeRamp,
+             lhs.textTransform,
+             lhs.baseWritingDirection,
+             lhs.lineBreakStrategy,
+             lhs.lineBreakMode,
+             lhs.layoutDirection,
              lhs.alignment) ==
       std::tie(
              rhs.fontFamily,
@@ -139,16 +144,20 @@ inline bool areTextAttributesEquivalentLayoutWise(const TextAttributes &lhs, con
              rhs.fontVariationSettings,
              rhs.allowFontScaling,
              rhs.dynamicTypeRamp,
+             rhs.textTransform,
+             rhs.baseWritingDirection,
+             rhs.lineBreakStrategy,
+             rhs.lineBreakMode,
+             rhs.layoutDirection,
              rhs.alignment) &&
       floatEquality(lhs.fontSize, rhs.fontSize) && floatEquality(lhs.fontSizeMultiplier, rhs.fontSizeMultiplier) &&
       floatEquality(lhs.letterSpacing, rhs.letterSpacing) && floatEquality(lhs.lineHeight, rhs.lineHeight) &&
-      floatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier);
+      floatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier) && lhs.textEffects == rhs.textEffects;
 }
 
 inline size_t textAttributesHashLayoutWise(const TextAttributes &textAttributes)
 {
-  // Taking into account the same props as
-  // `areTextAttributesEquivalentLayoutWise` mentions.
+  // Hash a subset of the attributes compared by `areTextAttributesEquivalentLayoutWise`.
   // The optionals are folded into one presence mask rather than being chained individually, so
   // that the properties a given text run does not set stay off the hash's dependency chain. This
   // is the hot path: it runs on every measurement-cache probe.

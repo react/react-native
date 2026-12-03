@@ -15,17 +15,15 @@ on:
         default: false
 
 jobs:
-  build-rn-slice:
-    runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        flavor: ['Debug', 'Release']
-        slice: ['ios', 'ios-simulator', 'mac-catalyst']
+  resolve-hermes-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
       - name: Set Hermes version
+        id: hermes-version
         shell: bash
         env:
           USE_HERMES_PREBUILT: ${{ inputs.use-hermes-prebuilt }}
@@ -36,7 +34,21 @@ jobs:
             HERMES_VERSION=$(sed -n 's/^HERMES_VERSION_NAME=//p' packages/react-native/sdks/hermes-engine/version.properties)
           fi
           test -n "$HERMES_VERSION"
-          echo "HERMES_VERSION=$HERMES_VERSION" >> "$GITHUB_ENV"
+          echo "version=$HERMES_VERSION" >> "$GITHUB_OUTPUT"
+
+  build-rn-slice:
+    runs-on: xcode-27
+    needs: resolve-hermes-version
+    env:
+      HERMES_VERSION: ${{ needs.resolve-hermes-version.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: ['Debug', 'Release']
+        slice: ['ios', 'ios-simulator', 'mac-catalyst']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
       - name: Restore cache if present
         id: restore-ios-slice
         if: inputs.version-type == ''
@@ -102,12 +114,15 @@ jobs:
         with:
           name: prebuild-ios-core-headers-${{ matrix.flavor }}-${{ matrix.slice }}
           path: packages/react-native/.build/headers
+      - name: Compress slice to preserve symlinks
+        run: |
+          tar -czf "$RUNNER_TEMP/prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}.tar.gz" \
+            -C packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products .
       - name: Upload artifacts
         uses: ./.github/actions/upload-artifact
         with:
           name: prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}
-          path: |
-            packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
+          path: ${{ runner.temp }}/prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}.tar.gz
       - name: Save Cache
         uses: actions/cache/save@v5
         if: ${{ github.ref == 'refs/heads/main' && inputs.version-type == '' && steps.restore-ios-slice.outputs.cache-hit != 'true' }}
@@ -118,30 +133,19 @@ jobs:
             packages/react-native/.build/headers
 
   compose-xcframework:
-    runs-on: macos-15
-    needs: [build-rn-slice]
+    runs-on: xcode-27
+    needs: [resolve-hermes-version, build-rn-slice]
     strategy:
       fail-fast: false
       matrix:
         flavor: ['Debug', 'Release']
     env:
+      HERMES_VERSION: ${{ needs.resolve-hermes-version.outputs.version }}
       REACT_ORG_CODE_SIGNING_P12_CERT: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT }}
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-      - name: Set Hermes version
-        shell: bash
-        env:
-          USE_HERMES_PREBUILT: ${{ inputs.use-hermes-prebuilt }}
-        run: |
-          if [ "$USE_HERMES_PREBUILT" == "true" ]; then
-            HERMES_VERSION=$(curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/hermes-compiler/latest-v1 | jq -er '.version')
-          else
-            HERMES_VERSION=$(sed -n 's/^HERMES_VERSION_NAME=//p' packages/react-native/sdks/hermes-engine/version.properties)
-          fi
-          test -n "$HERMES_VERSION"
-          echo "HERMES_VERSION=$HERMES_VERSION" >> "$GITHUB_ENV"
       - name: Restore cache if present
         id: restore-ios-xcframework
         if: inputs.version-type == ''
@@ -166,8 +170,15 @@ jobs:
         uses: ./.github/actions/download-artifact
         with:
           pattern: prebuild-ios-core-slice-${{ matrix.flavor }}-*
-          path: packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
+          path: ${{ runner.temp }}/prebuild-slices
           merge-multiple: true
+      - name: Extract slices
+        if: steps.restore-ios-xcframework.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
+          for archive in "$RUNNER_TEMP"/prebuild-slices/*.tar.gz; do
+            tar -xzf "$archive" -C packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
+          done
       - name: Download headers
         if: steps.restore-ios-xcframework.outputs.cache-hit != 'true'
         uses: ./.github/actions/download-artifact

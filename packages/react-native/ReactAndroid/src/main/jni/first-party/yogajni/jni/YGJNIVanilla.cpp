@@ -507,6 +507,7 @@ YG_NODE_JNI_STYLE_PROP(jint, YGDisplay, Display);
 YG_NODE_JNI_STYLE_PROP(jfloat, float, Flex);
 YG_NODE_JNI_STYLE_PROP(jfloat, float, FlexGrow);
 YG_NODE_JNI_STYLE_PROP(jfloat, float, FlexShrink);
+YG_NODE_JNI_STYLE_PROP(jint, int, Order);
 
 YG_NODE_JNI_STYLE_UNIT_PROP_AUTO_INTRINSIC(FlexBasis);
 YG_NODE_JNI_STYLE_UNIT_PROP_AUTO_INTRINSIC(Width);
@@ -970,6 +971,8 @@ static JNINativeMethod methods[] = {
     {"jni_YGNodeStyleSetFlexShrinkJNI",
      "(JF)V",
      (void*)jni_YGNodeStyleSetFlexShrinkJNI},
+    {"jni_YGNodeStyleGetOrderJNI", "(J)I", (void*)jni_YGNodeStyleGetOrderJNI},
+    {"jni_YGNodeStyleSetOrderJNI", "(JI)V", (void*)jni_YGNodeStyleSetOrderJNI},
     {"jni_YGNodeStyleGetFlexBasisJNI",
      "(J)J",
      (void*)jni_YGNodeStyleGetFlexBasisJNI},

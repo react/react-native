@@ -69,6 +69,7 @@ import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderRadius
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderStyle
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderWidth
+import com.facebook.react.uimanager.BackgroundStyleApplicator.updatePaddingBoxClip
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.PixelUtil.toDIPFromPixel
@@ -362,7 +363,14 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             }
           }
     }
-    return super.onTouchEvent(ev)
+    return try {
+      super.onTouchEvent(ev)
+    } catch (e: IndexOutOfBoundsException) {
+      // AOSP Editor can query a stale Layout line when the text shrinks during a cursor or
+      // selection handle drag (e.g. Editor.performCursorDrag -> DynamicLayout.getLineStart).
+      logSoftException(TAG, e)
+      true
+    }
   }
 
   private fun canScrollInGestureDirection(deltaX: Float, deltaY: Float): Boolean {
@@ -1299,9 +1307,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   }
 
   public override fun onDraw(canvas: Canvas) {
-    if (overflow != Overflow.VISIBLE) {
-      clipToPaddingBox(this, canvas)
-    }
+    updatePaddingBoxClip(this, canvas, overflow != Overflow.VISIBLE)
 
     val spanned = text as? Spanned
     if (spanned != null) {

@@ -135,6 +135,7 @@ function getHermesLabel(): React.Node {
   }
 
   return (
+    // $FlowFixMe[incompatible-type]
     <ThemedText color="secondary" style={styles.label}>
       JS Engine: Hermes ({RuntimeVersion.hermes})
     </ThemedText>
