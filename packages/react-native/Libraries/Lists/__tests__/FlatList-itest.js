@@ -744,6 +744,69 @@ describe('<FlatList>', () => {
 
       expect(onViewableItemsChanged).toHaveBeenCalled();
     });
+
+    it('does not report items as hidden when their row changes with numColumns', () => {
+      const root = Fantom.createRoot({
+        viewportWidth: 400,
+        viewportHeight: 200,
+      });
+      const onViewableItemsChanged = jest.fn();
+      const flatListRef = createRef<FlatList<{key: string}>>();
+      const data = Array.from({length: 20}, (_, i) => ({key: String(i)}));
+      const renderList = (items: Array<{key: string}>) => (
+        <FlatList
+          ref={flatListRef}
+          data={items}
+          numColumns={2}
+          renderItem={() => <View style={{height: 100}} collapsable={false} />}
+          getItemLayout={(
+            _data: ?Readonly<$ArrayLike<{key: string}>>,
+            index: number,
+          ) => ({
+            length: 100,
+            offset: 100 * index,
+            index,
+          })}
+          onViewableItemsChanged={onViewableItemsChanged}
+          initialNumToRender={4}
+          windowSize={5}
+        />
+      );
+
+      Fantom.runTask(() => {
+        root.render(renderList(data));
+      });
+      const scrollView = nullthrows(
+        nullthrows(flatListRef.current).getNativeScrollRef(),
+      );
+      Fantom.scrollTo(scrollView, {x: 0, y: 100});
+      onViewableItemsChanged.mockClear();
+
+      // Inserting an item at the start moves every other item to a new row.
+      Fantom.runTask(() => {
+        root.render(renderList([{key: 'new'}, ...data]));
+      });
+      Fantom.scrollTo(scrollView, {x: 0, y: 150});
+
+      // Items 2, 3 and 4 stay on screen the whole time.
+      const hiddenKeys = onViewableItemsChanged.mock.calls.flatMap(
+        ([{changed}]) =>
+          changed
+            .filter((item: {isViewable: boolean, ...}) => !item.isViewable)
+            .map((item: {key: string, ...}) => item.key),
+      );
+      expect(hiddenKeys).not.toContain('2');
+      expect(hiddenKeys).not.toContain('3');
+      expect(hiddenKeys).not.toContain('4');
+
+      const lastCall =
+        onViewableItemsChanged.mock.calls[
+          onViewableItemsChanged.mock.calls.length - 1
+        ][0];
+      expect(
+        lastCall.viewableItems.map((item: {key: string, ...}) => item.key),
+      ).toEqual(['1', '2', '3', '4', '5', '6']);
+    });
   });
 
   describe('extraData', () => {
