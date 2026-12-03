@@ -67,7 +67,7 @@ declare class File extends Blob {
 }
 
 declare class FileList {
-  @@iterator(): Iterator<File>;
+  [Symbol.iterator](): Iterator<File>;
   length: number;
   item(index: number): File;
   [index: number]: File;
@@ -88,7 +88,7 @@ declare class DataTransfer {
 }
 
 declare class DataTransferItemList {
-  @@iterator(): Iterator<DataTransferItem>;
+  [Symbol.iterator](): Iterator<DataTransferItem>;
   length: number; // readonly
   [index: number]: DataTransferItem;
   add(data: string, type: string): ?DataTransferItem;
@@ -116,7 +116,7 @@ declare class DataTransferItem {
 declare type DOMStringMap = {[key: string]: string, ...};
 
 declare class DOMStringList {
-  @@iterator(): Iterator<string>;
+  [Symbol.iterator](): Iterator<string>;
   readonly [key: number]: string;
   readonly length: number;
   item(v: number): string | null;
@@ -142,8 +142,9 @@ declare interface CustomElementRegistry {
 declare interface ShadowRoot extends DocumentFragment {
   readonly delegatesFocus: boolean;
   readonly host: Element;
-  // flowlint unsafe-getters-setters:off
+  // $FlowFixMe[unsafe-getters-setters]
   get innerHTML(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set innerHTML(value: string | TrustedHTML): void;
   // flowlint unsafe-getters-setters:error
   readonly mode: ShadowRootMode;
@@ -1159,7 +1160,7 @@ declare class Touch {
 // TouchList#item(index) will return null if n > #length. Should #item's
 // return type just been Touch?
 declare class TouchList {
-  @@iterator(): Iterator<Touch>;
+  [Symbol.iterator](): Iterator<Touch>;
   length: number;
   item(index: number): null | Touch;
   [index: number]: Touch;
@@ -1322,7 +1323,7 @@ declare class Node extends EventTarget {
 }
 
 declare class NodeList<T = Node> {
-  @@iterator(): Iterator<T>;
+  [Symbol.iterator](): Iterator<T>;
   length: number;
   item(index: number): T;
   [index: number]: T;
@@ -1339,7 +1340,7 @@ declare class NodeList<T = Node> {
 type NodeListOf<T extends Node> = NodeList<T>;
 
 declare class NamedNodeMap {
-  @@iterator(): Iterator<Attr>;
+  [Symbol.iterator](): Iterator<Attr>;
   length: number;
   removeNamedItemNS(namespaceURI: string, localName: string): Attr;
   item(index: number): Attr;
@@ -1363,7 +1364,7 @@ declare class Attr extends Node {
 }
 
 declare class HTMLCollection<out Elem extends HTMLElement> {
-  @@iterator(): Iterator<Elem>;
+  [Symbol.iterator](): Iterator<Elem>;
   length: number;
   item(nameOrIndex?: any, optionalIndex?: any): Elem | null;
   namedItem(name: string): Elem | null;
@@ -2788,7 +2789,7 @@ declare var document: Document;
 type FocusOptions = {preventScroll?: boolean, ...};
 
 declare class DOMTokenList {
-  @@iterator(): Iterator<string>;
+  [Symbol.iterator](): Iterator<string>;
   length: number;
   item(index: number): string;
   contains(token: string): boolean;
@@ -2823,17 +2824,17 @@ declare class Element extends Node implements Animatable {
   clientTop: number;
   clientWidth: number;
   id: string;
-  // flowlint unsafe-getters-setters:off
+  // $FlowFixMe[unsafe-getters-setters]
   get innerHTML(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set innerHTML(value: string | TrustedHTML): void;
-  // flowlint unsafe-getters-setters:error
   localName: string;
   namespaceURI: ?string;
   nextElementSibling: ?Element;
-  // flowlint unsafe-getters-setters:off
+  // $FlowFixMe[unsafe-getters-setters]
   get outerHTML(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set outerHTML(value: string | TrustedHTML): void;
-  // flowlint unsafe-getters-setters:error
   prefix: string | null;
   previousElementSibling: ?Element;
   scrollHeight: number;
@@ -5000,7 +5001,7 @@ declare class HTMLDetailsElement extends HTMLElement {
 
 declare class HTMLFormElement extends HTMLElement {
   tagName: 'FORM';
-  @@iterator(): Iterator<HTMLElement>;
+  [Symbol.iterator](): Iterator<HTMLElement>;
   [index: number | string]: HTMLElement | null;
   acceptCharset: string;
   action: string;
@@ -5050,10 +5051,10 @@ declare class HTMLIFrameElement extends HTMLElement {
   scrolling: string;
   sandbox: DOMTokenList;
   src: string;
-  // flowlint unsafe-getters-setters:off
+  // $FlowFixMe[unsafe-getters-setters]
   get srcdoc(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set srcdoc(value: string | TrustedHTML): void;
-  // flowlint unsafe-getters-setters:error
   width: string;
 }
 
@@ -5157,7 +5158,7 @@ declare class TextTrackCue extends EventTarget {
 }
 
 declare class TextTrackCueList {
-  @@iterator(): Iterator<TextTrackCue>;
+  [Symbol.iterator](): Iterator<TextTrackCue>;
   length: number;
   [index: number]: TextTrackCue;
   getCueById(id: string): ?TextTrackCue;
@@ -5188,7 +5189,7 @@ declare class TextTrackList extends EventTarget {
 }
 
 declare class MediaKeyStatusMap<BufferDataSource, MediaKeyStatus> {
-  @@iterator(): Iterator<[BufferDataSource, MediaKeyStatus]>;
+  [Symbol.iterator](): Iterator<[BufferDataSource, MediaKeyStatus]>;
   size: number;
   entries(): Iterator<[BufferDataSource, MediaKeyStatus]>;
   forEach(
@@ -5589,12 +5590,14 @@ declare class HTMLScriptElement extends HTMLElement {
   charset: string;
   crossOrigin?: string;
   defer: boolean;
-  // flowlint unsafe-getters-setters:off
+  // $FlowFixMe[unsafe-getters-setters]
   get src(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set src(value: string | TrustedScriptURL): void;
+  // $FlowFixMe[unsafe-getters-setters]
   get text(): string;
+  // $FlowFixMe[unsafe-getters-setters]
   set text(value: string | TrustedScript): void;
-  // flowlint unsafe-getters-setters:error
   type: string;
 }
 
@@ -6002,7 +6005,7 @@ declare class SourceBuffer extends EventTarget {
 }
 
 declare class SourceBufferList extends EventTarget {
-  @@iterator(): Iterator<SourceBuffer>;
+  [Symbol.iterator](): Iterator<SourceBuffer>;
   [index: number]: SourceBuffer;
   length: number;
 }

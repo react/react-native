@@ -11,6 +11,10 @@ import com.facebook.react.tasks.internal.*
 import com.facebook.react.tasks.internal.utils.*
 import de.undercouch.gradle.tasks.download.Download
 import java.nio.file.Paths
+import kotlinx.validation.api.dump
+import kotlinx.validation.api.filterOutAnnotated
+import kotlinx.validation.api.filterOutNonPublic
+import kotlinx.validation.api.loadApiFromJvmClasses
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -233,6 +237,25 @@ val preparePrefab by
                       Pair(
                           "../ReactCommon/react/renderer/components/textinput/platform/android/",
                           "",
+                      ),
+                      // rrc_modal
+                      Pair(
+                          "../ReactCommon/react/renderer/components/modal/",
+                          "react/renderer/components/modal/",
+                      ),
+                      // rrc_progressbar
+                      Pair("../ReactCommon/react/renderer/components/progressbar/android/", ""),
+                      // rrc_safeareaview
+                      Pair(
+                          "../ReactCommon/react/renderer/components/safeareaview/",
+                          "react/renderer/components/safeareaview/",
+                      ),
+                      // rrc_switch
+                      Pair("../ReactCommon/react/renderer/components/switch/androidswitch/", ""),
+                      // virtualview
+                      Pair(
+                          "../ReactCommon/react/renderer/components/virtualview/",
+                          "react/renderer/components/virtualview/",
                       ),
                       // react_newarchdefaults
                       Pair("src/main/jni/react/newarchdefaults", ""),
@@ -769,6 +792,9 @@ dependencies {
   compileOnly(project(":packages:react-native:ReactAndroid:hermes-engine"))
 
   implementation(libs.androidx.collection)
+  // Fresco reads a HEIF's EXIF orientation through ExifInterface but doesn't
+  // declare it, so without it the first HEIC image throws NoClassDefFoundError
+  implementation(libs.androidx.exifinterface)
 
   testImplementation(libs.junit)
   testImplementation(libs.assertj)
@@ -807,6 +833,50 @@ kotlin {
 }
 
 tasks.withType<Test> { jvmArgs = listOf("-Xshare:off") }
+
+abstract class PublicApiDumpTask : DefaultTask() {
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val classFiles: ConfigurableFileCollection
+
+  @get:Input abstract val ignoredPackages: ListProperty<String>
+
+  @get:Input abstract val ignoredClasses: ListProperty<String>
+
+  @get:Input abstract val nonPublicMarkers: ListProperty<String>
+
+  @get:OutputFile abstract val outputFile: RegularFileProperty
+
+  @TaskAction
+  fun dump() {
+    val api =
+        classFiles.asFileTree
+            .matching { include("**/*.class") }
+            .files
+            .asSequence()
+            .map { it.readBytes().inputStream() }
+            .loadApiFromJvmClasses()
+            .filterOutNonPublic(ignoredPackages.get(), ignoredClasses.get())
+            .filterOutAnnotated(nonPublicMarkers.get().map { it.replace(".", "/") }.toSet())
+            .dump(StringBuilder())
+    outputFile.get().asFile.writeText(api.toString())
+  }
+}
+
+tasks.register<PublicApiDumpTask>("publicApiDump") {
+  description =
+      "Dumps the public API of the release classes. Run `yarn android-api-build` to update ReactAndroid.api."
+  fun listProperty(key: String) =
+      project.property("binaryCompatibilityValidator.$key").toString().split(",").map { it.trim() }
+  classFiles.from(tasks.named("compileReleaseKotlin"), tasks.named("compileReleaseJavaWithJavac"))
+  ignoredPackages.set(listProperty("ignoredPackages"))
+  ignoredClasses.set(listProperty("ignoredClasses"))
+  nonPublicMarkers.set(listProperty("nonPublicMarkers"))
+  outputFile.set(
+      project.findProperty("publicApiDumpFile")?.let { file(it) }
+          ?: layout.buildDirectory.file("publicApi/ReactAndroid.api").get().asFile,
+  )
+}
 
 /* Publishing Configuration */
 apply(from = "./publish.gradle")

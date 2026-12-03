@@ -50,14 +50,28 @@ expect(boundingClientRect.width).toBe(100);
 ```
 
 Fantom is designed to make it possible to test the integration between
-JavaScript, React and React Native core - platform agnostic parts. When you are
-making a change to any of these parts, you should consider writing a Fantom test
-for it. It is geared towards engineers working on React Native.
+JavaScript, React and React Native core - platform agnostic parts. It is geared
+towards engineers working on React Native.
 
 With Fantom you can create scenarios close to those how a real product will
 interact with React Native and observe what effects it has on a mock host
 platform. It exposes fine grained controls over scheduling, making it possible
 to test cases that are hard to reproduce manually.
+
+## Fantom or Jest?
+
+Use Fantom for new tests of React Native runtime logic: JavaScript that runs in
+apps using React Native, such as the code in `packages/react-native/Libraries`
+and `packages/react-native/src`. This includes new test cases for a module that
+already has a Jest test: add them to its Fantom test (or create one) instead of
+extending the Jest test.
+
+Use regular Jest for:
+
+- iOS-specific logic that needs a test, because Fantom runs as
+  `Platform.OS === 'android'`.
+- Code that runs in Node.js rather than in apps, such as build tools, scripts,
+  Codegen, the Babel and Metro configuration, the CLI and the dev server.
 
 ## 🚀 Usage
 
@@ -98,6 +112,10 @@ Creating a root sets global `Dimensions` for both `window` and `screen` from its
 values. If another root is still alive and the new metrics differ from the
 current global dimensions, Fantom applies the new values and emits a warning.
 Call `root.destroy()` when a root is no longer needed.
+
+`root.updateSurfaceConstraints(width, height)` changes native root constraints
+without rendering React or flushing pending work. Use it to test root and
+relative child layout when a native host resizes the surface.
 
 Each root also uses its `fontScale` for native text and text-input measurement,
 including line heights and wrapping. `allowFontScaling={false}` opts a component
@@ -338,13 +356,21 @@ expect(root.getRenderedOutput().toJSX()).toEqual(
 
 ### Test configuration
 
+Tests run in development (`dev`) mode by default. Keep this default when the
+logic under test does not depend on development versus optimized mode. Do not
+add `@fantom_mode opt` or `@fantom_mode *` just for extra coverage. Override the
+mode only for mode-dependent logic, and use `@fantom_mode *` when both behaviors
+need coverage.
+
+Benchmarks automatically use optimized (`opt`) mode, so they do not need an
+explicit mode pragma.
+
 You can configure certain aspects of the test execution using pragmas in the
 docblock at the top of the file. E.g.:
 
 ```javascript
 /**
  * @fantom_flags jsOnlyTestFlag:true
- * @fantom_mode opt
  */
 ```
 
@@ -386,7 +412,8 @@ Setting `@fantom_mode` is mutually exclusive with setting any of
 
 For all pragmas, except non-boolean feature flags, you can use a wildcard (`*`)
 as value to run the test with all possible values for that pragma. For example,
-this test:
+a test whose logic depends on both `jsOnlyTestFlag` and development versus
+optimized mode could use:
 
 ```javascript
 /**
@@ -661,9 +688,10 @@ has simple examples you can learn from.
 
 #### Are tests executed on Github CI?
 
-Fantom tests are currently tied to Meta's infrastructure and do not run outside
-of Meta's CI. We are working on migrating Fantom to Github CI. If you submit a
-PR, the tests will run as part of the PR import process.
+Yes. The
+[Test All](https://github.com/react/react-native/blob/main/.github/workflows/test-all.yml)
+workflow builds the Fantom runner and runs the tests on GitHub Actions for every
+PR that changes code. The tests also run as part of the PR import process.
 
 #### Can I gate individual tests within a suite to only run, or not run, with a specific feature flag?
 

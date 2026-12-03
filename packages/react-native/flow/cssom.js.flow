@@ -19,13 +19,13 @@ declare class StyleSheet {
 }
 
 declare class StyleSheetList {
-  @@iterator(): Iterator<StyleSheet>;
+  [Symbol.iterator](): Iterator<StyleSheet>;
   length: number;
   [index: number]: StyleSheet;
 }
 
 declare class MediaList {
-  @@iterator(): Iterator<string>;
+  [Symbol.iterator](): Iterator<string>;
   appendMedium(newMedium: string): void;
   deleteMedium(oldMedium: string): void;
   item(index: number): ?string;
@@ -80,14 +80,14 @@ declare class CSSKeyframesRule extends CSSRule {
 }
 
 declare class CSSRuleList {
-  @@iterator(): Iterator<CSSRule>;
+  [Symbol.iterator](): Iterator<CSSRule>;
   item(index: number): ?CSSRule;
   length: number;
   [index: number]: CSSRule;
 }
 
 declare class CSSStyleDeclaration {
-  @@iterator(): Iterator<string>;
+  [Symbol.iterator](): Iterator<string>;
   /* DOM CSS Properties */
   alignContent: string;
   alignItems: string;
