@@ -504,8 +504,15 @@ module.exports = {
   get Systrace() {
     return require('./Libraries/Performance/Systrace');
   },
+  /**
+   * @deprecated ToastAndroid is deprecated and will be removed in a future release.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get ToastAndroid() {
+    warnOnce(
+      'toast-android-deprecated',
+      'ToastAndroid is deprecated and will be removed in a future release.',
+    );
     return require('./Libraries/Components/ToastAndroid/ToastAndroid').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
