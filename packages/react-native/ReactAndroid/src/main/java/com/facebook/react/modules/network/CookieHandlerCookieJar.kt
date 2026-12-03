@@ -29,7 +29,7 @@ internal class CookieHandlerCookieJar(private val cookieHandler: CookieHandler) 
     try {
       cookieHandler.put(url.uri(), headers)
     } catch (e: IOException) {
-      FLog.w(ReactConstants.TAG, "Saving cookies failed for ${url.resolve("/...")}", e)
+      FLog.w(ReactConstants.TAG, "Saving cookies failed for ${url.redact()}", e)
     }
   }
 
@@ -38,7 +38,7 @@ internal class CookieHandlerCookieJar(private val cookieHandler: CookieHandler) 
         try {
           cookieHandler.get(url.uri(), emptyMap())
         } catch (e: IOException) {
-          FLog.w(ReactConstants.TAG, "Loading cookies failed for ${url.resolve("/...")}", e)
+          FLog.w(ReactConstants.TAG, "Loading cookies failed for ${url.redact()}", e)
           return emptyList()
         }
     return headers
@@ -99,17 +99,19 @@ internal class CookieHandlerCookieJar(private val cookieHandler: CookieHandler) 
         // Cookie.Builder rejects surrounding whitespace, which unquoting can leave, as in "abc ".
         value = value.trim()
         try {
+          // Cookie.Builder accepts characters (such as non-ASCII, DEL, and control characters other
+          // than tab) that OkHttp rejects when building the Cookie request header, and it rejects a
+          // name or value that its own trim would change (which differs across OkHttp versions).
+          // Uncaught, either IllegalArgumentException fails the request, and OkHttp rethrows it on
+          // its dispatcher thread, which crashes the app.
+          require(name.all(::isValidHeaderCharacter) && value.all(::isValidHeaderCharacter)) {
+            "Invalid request header characters"
+          }
           result.add(Cookie.Builder().name(name).value(value).domain(url.host()).build())
-        } catch (e: IllegalArgumentException) {
-          // Cookie.Builder rejects a name or value that its own trim would change, such as a name
-          // starting with a vertical tab, and what it trims differs between OkHttp 3 and later
-          // versions. Uncaught, the exception fails the request, and OkHttp rethrows it on its
-          // dispatcher thread, which crashes the app. The log omits the stack trace, because a
-          // stored cookie is rejected again on every request to its host.
-          FLog.w(
-              ReactConstants.TAG,
-              "Skipped a cookie OkHttp rejects for ${url.resolve("/...")}: ${e.message}",
-          )
+        } catch (_: IllegalArgumentException) {
+          // Omit cookie contents, exception message, and stack trace: a stored cookie is rejected
+          // again on every request to its host.
+          FLog.w(ReactConstants.TAG, "Skipped a cookie OkHttp rejects for ${url.redact()}")
         }
       }
       return result
@@ -119,5 +121,7 @@ internal class CookieHandlerCookieJar(private val cookieHandler: CookieHandler) 
 
     private fun isAsciiWhitespace(c: Char): Boolean =
         c == ' ' || c == '\t' || c == '\n' || c == '\u000C' || c == '\r'
+
+    private fun isValidHeaderCharacter(c: Char): Boolean = c == '\t' || c in ' '..'~'
   }
 }
