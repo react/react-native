@@ -175,20 +175,40 @@ module.exports = {
   get TextInput() {
     return require('./Libraries/Components/TextInput/TextInput').default;
   },
+  /**
+   * @deprecated TouchableHighlight is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableHighlight() {
     return require('./Libraries/Components/Touchable/TouchableHighlight')
       .default;
   },
+  /**
+   * @deprecated TouchableNativeFeedback is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableNativeFeedback() {
     return require('./Libraries/Components/Touchable/TouchableNativeFeedback')
       .default;
   },
+  /**
+   * @deprecated TouchableOpacity is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableOpacity() {
     return require('./Libraries/Components/Touchable/TouchableOpacity').default;
   },
+  /**
+   * @deprecated TouchableWithoutFeedback is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableWithoutFeedback() {
     return require('./Libraries/Components/Touchable/TouchableWithoutFeedback')
