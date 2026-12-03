@@ -13,34 +13,22 @@ import androidx.annotation.VisibleForTesting
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * The children of a clipping [ReactViewGroup] that a clipping rect can change: those in a band of
- * indices that can intersect the rect, so that a new clipping rect only updates the children in its
- * band and in the previous rect's band instead of every child.
- *
- * For each axis, a child can intersect a rect only if it, or a child before it, ends past the
- * rect's start, and if it, or a child after it, starts before the rect's end. The running maximum
- * of the children's ends, and the running minimum of their starts from the last child, are both
- * monotone whatever the order of the children, so a binary search over each finds the band; the
- * bands of the two axes are intersected. In a list, whose rows, or the flattened pieces of its
- * rows, come one after the other, the band is the rows near the rect. A child that spans the list,
- * like a background, widens the band to everything after or before it.
- *
- * Leaving the children outside the bands as they are relies on an invariant: every child that
- * doesn't intersect [rect] is clipped.
- * - A pass over every child establishes it.
- * - Adding, removing or laying out a child keeps it: they attach a child exactly when it intersects
- *   the view's clipping rect, which is then [rect]. The band is then only rebuilt ([State.STALE]).
- * - A focused, animating or excluded child that stays attached outside the rect breaks it, and so
- *   does a child laid out while the view is detached, which isn't attached or detached for its new
- *   frame. The next update then checks every child ([State.UNKNOWN]).
- *
- * Children moved without a layout (`offsetTopAndBottom`, `setTop`) aren't seen; React Native lays
- * children out with [View.layout].
- */
 /** Tests turn this off to compare the band with checking every child. */
 @VisibleForTesting internal var clippingBandEnabled: Boolean = true
 
+/**
+ * The children of a clipping [ReactViewGroup] that a new clipping rect can change, so that only
+ * those are updated instead of every child.
+ *
+ * Per axis, the running maximum of the children's ends and the running minimum of their starts are
+ * monotone in any child order, so binary searches find the band of children that can intersect a
+ * rect. In a list, that is the rows near the rect.
+ *
+ * Children outside the band are left as they are, which requires every child outside [rect] to be
+ * clipped: a pass over every child establishes it, adding, removing or laying out a child keeps it
+ * ([State.STALE]), and a focused, animating or excluded child left attached breaks it
+ * ([State.UNKNOWN]).
+ */
 internal class ClippingBand {
 
   enum class State {
