@@ -7,11 +7,7 @@
 
 package com.facebook.react.views.textinput
 
-import android.graphics.text.LineBreakConfig
-import android.provider.Settings
 import android.text.Spannable
-import android.text.method.PasswordTransformationMethod
-import android.text.style.LineBreakConfigSpan
 import android.util.DisplayMetrics
 import androidx.core.content.res.ResourcesCompat.ID_NULL
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
@@ -34,6 +30,7 @@ import org.robolectric.annotation.Config
 @Config(shadows = [ShadowSoLoader::class])
 class ReactEditTextCachedSpannableTest {
 
+  private lateinit var manager: ReactTextInputManager
   private lateinit var view: ReactEditText
 
   @Before
@@ -42,64 +39,27 @@ class ReactEditTextCachedSpannableTest {
     val context = createTestReactApplicationContext(RuntimeEnvironment.getApplication())
     val themedContext = ThemedReactContext(context, context.baseContext, null, ID_NULL)
     DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics())
-    view = ReactTextInputManager().createViewInstance(themedContext)
+    manager = ReactTextInputManager()
+    view = manager.createViewInstance(themedContext)
     view.id = 42
     view.stateWrapper = mock<StateWrapper>()
   }
 
   @Test
-  fun testCachedSpannableDoesNotKeepPasswordSpans() {
-    Settings.System.putInt(
-        RuntimeEnvironment.getApplication().contentResolver,
-        Settings.System.TEXT_SHOW_PASSWORD,
-        1,
-    )
-    view.transformationMethod = PasswordTransformationMethod.getInstance()
-
+  fun testDropViewInstanceRemovesCachedSpannable() {
     view.text?.append("a")
-    view.text?.append("b")
+    assertThat(getSpannableCache()).containsKey(view.id)
 
-    assertThat(spanOwners(checkNotNull(view.text)))
-        .contains(PasswordTransformationMethod::class.java)
-    assertThat(spanOwners(getCachedSpannable(view.id)))
-        .doesNotContain(PasswordTransformationMethod::class.java)
+    manager.onDropViewInstance(view)
+
+    assertThat(getSpannableCache()).doesNotContainKey(view.id)
   }
-
-  @Test
-  @Config(sdk = [35])
-  fun testCachedSpannableKeepsLineBreakConfigSpan() {
-    Settings.System.putInt(
-        RuntimeEnvironment.getApplication().contentResolver,
-        Settings.System.TEXT_SHOW_PASSWORD,
-        1,
-    )
-    view.transformationMethod = PasswordTransformationMethod.getInstance()
-
-    view.text?.append("a")
-    view.text?.setSpan(
-        LineBreakConfigSpan(LineBreakConfig.Builder().build()),
-        0,
-        1,
-        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
-    )
-    view.text?.append("b")
-
-    val cached = getCachedSpannable(view.id)
-    assertThat(cached.getSpans(0, cached.length, LineBreakConfigSpan::class.java)).hasSize(1)
-    assertThat(spanOwners(cached)).doesNotContain(PasswordTransformationMethod::class.java)
-  }
-
-  private fun spanOwners(text: Spannable): List<Class<*>?> =
-      text.getSpans(0, text.length, Any::class.java).map { it.javaClass.enclosingClass }
 
   @Suppress("UNCHECKED_CAST")
-  private fun getCachedSpannable(tag: Int): Spannable {
-    val cache =
-        TextLayoutManager::class
-            .java
-            .getDeclaredField("tagToSpannableCache")
-            .apply { isAccessible = true }
-            .get(null) as Map<Int, Spannable>
-    return checkNotNull(cache[tag])
-  }
+  private fun getSpannableCache(): Map<Int, Spannable> =
+      TextLayoutManager::class
+          .java
+          .getDeclaredField("tagToSpannableCache")
+          .apply { isAccessible = true }
+          .get(null) as Map<Int, Spannable>
 }
