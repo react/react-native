@@ -73,6 +73,7 @@ const {
 const {checkSpmInvariants} = require('./spm-invariants');
 const fs = require('node:fs');
 const path = require('node:path');
+const plist = require('plist');
 
 const {spawnSync} = jest.requireActual('node:child_process');
 
@@ -90,6 +91,7 @@ const SPM_ENVIRONMENT = [
 // Rewritten with the time of every sync, by design.
 const SYNC_STAMP = 'build/generated/autolinking/.spm-sync-stamp';
 const LIBS_DIR = 'build/generated/autolinking/libs';
+const BUILD_USER = 'spm-lifecycle';
 const [CURRENT_VERSION, NEXT_VERSION] = ARTIFACT_VERSIONS;
 
 let app;
@@ -226,6 +228,7 @@ function preActionDispatchesSync() {
         SRCROOT: app.appRoot,
         PROJECT_DIR: app.appRoot,
         PROJECT_FILE_PATH: app.xcodeprojPath,
+        USER: BUILD_USER,
       },
     },
   );
@@ -407,6 +410,17 @@ describe('spm lifecycle on a fixture app', () => {
       withMtime(app.markerPath, afterLastSync(), () => {
         expect(preActionDispatchesSync()).toBe(true);
       });
+    });
+  });
+
+  it('turns on Xcode compilation caching for the user who builds', () => {
+    preActionDispatchesSync();
+    const settings = path.join(
+      app.xcodeprojPath,
+      `project.xcworkspace/xcuserdata/${BUILD_USER}.xcuserdatad/WorkspaceSettings.xcsettings`,
+    );
+    expect(plist.parse(fs.readFileSync(settings, 'utf8'))).toEqual({
+      CompilationCachingSetting: 'Enable',
     });
   });
 
