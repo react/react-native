@@ -963,6 +963,31 @@ function buildSyncAutolinkingScript(
 ) /*: string */ {
   return `${nodeAndRnDirPreamble(reactNativePath)}
 
+# Xcode applies compilation caching to Swift package targets only through this
+# per-user setting; project and xcconfig build settings do not reach them.
+# Xcode names the folder from getpwuid, so $USER is only a fallback.
+WORKSPACE_USER="$(id -un 2>/dev/null || true)"
+WORKSPACE_USER="\${WORKSPACE_USER:-\${USER:-}}"
+if [ -n "\${PROJECT_FILE_PATH:-}" ] && [ -n "$WORKSPACE_USER" ]; then
+  WORKSPACE_SETTINGS="$PROJECT_FILE_PATH/project.xcworkspace/xcuserdata/$WORKSPACE_USER.xcuserdatad/WorkspaceSettings.xcsettings"
+  CACHE_SETTING="$(plutil -extract CompilationCachingSetting raw -o - "$WORKSPACE_SETTINGS" 2>/dev/null || true)"
+  if [ "\${RCT_SPM_SKIP_COMPILATION_CACHE_SETTING:-}" = "1" ]; then
+    if { [ -z "$CACHE_SETTING" ] || [ "$CACHE_SETTING" = "Enable" ]; } &&
+      plutil -lint -s "$WORKSPACE_SETTINGS" >/dev/null 2>&1; then
+      plutil -replace CompilationCachingSetting -string Disable "$WORKSPACE_SETTINGS" >/dev/null 2>&1 || true
+    fi
+  elif [ ! -e "$WORKSPACE_SETTINGS" ] && [ ! -L "$WORKSPACE_SETTINGS" ]; then
+    WORKSPACE_SETTINGS_TMP=""
+    { mkdir -p "$(dirname "$WORKSPACE_SETTINGS")" &&
+      WORKSPACE_SETTINGS_TMP="$(mktemp "$WORKSPACE_SETTINGS.XXXXXX")" &&
+      echo '<plist version="1.0"><dict><key>CompilationCachingSetting</key><string>Enable</string></dict></plist>' > "$WORKSPACE_SETTINGS_TMP" &&
+      mv "$WORKSPACE_SETTINGS_TMP" "$WORKSPACE_SETTINGS"; } 2>/dev/null ||
+      rm -f "$WORKSPACE_SETTINGS_TMP" 2>/dev/null || true
+  elif [ -z "$CACHE_SETTING" ] && plutil -lint -s "$WORKSPACE_SETTINGS" >/dev/null 2>&1; then
+    plutil -insert CompilationCachingSetting -string Enable "$WORKSPACE_SETTINGS" >/dev/null 2>&1 || true
+  fi
+fi
+
 AUTOLINKED_MANIFEST="$SRCROOT/build/generated/autolinking/Package.swift"
 OLD_SUM=""
 if [ -f "$AUTOLINKED_MANIFEST" ]; then

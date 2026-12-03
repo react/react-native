@@ -72,7 +72,9 @@ const {
 } = require('./spm-fixture-app');
 const {checkSpmInvariants} = require('./spm-invariants');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const plist = require('plist');
 
 const {spawnSync} = jest.requireActual('node:child_process');
 
@@ -407,6 +409,17 @@ describe('spm lifecycle on a fixture app', () => {
       withMtime(app.markerPath, afterLastSync(), () => {
         expect(preActionDispatchesSync()).toBe(true);
       });
+    });
+  });
+
+  it('turns on Xcode compilation caching for the user who builds', () => {
+    preActionDispatchesSync();
+    const settings = path.join(
+      app.xcodeprojPath,
+      `project.xcworkspace/xcuserdata/${os.userInfo().username}.xcuserdatad/WorkspaceSettings.xcsettings`,
+    );
+    expect(plist.parse(fs.readFileSync(settings, 'utf8'))).toEqual({
+      CompilationCachingSetting: 'Enable',
     });
   });
 
