@@ -7104,6 +7104,7 @@ enum facebook::yoga::NodeType : uint8_t {
 }
 
 enum facebook::yoga::Overflow : uint8_t {
+  Clip,
   Hidden,
   Scroll,
   Visible,

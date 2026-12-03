@@ -1330,10 +1330,12 @@ static FloatOptional computeAutoMinMainSize(
   if (child->style().minDimension(dimension(mainAxis)).isDefined()) {
     return FloatOptional{};
   }
-  // Per CSS §4.5: a flex item whose own `overflow` is not `visible` gets
-  // auto-min = 0 (let scroll/clip handle overflow rather than enforce a
-  // content-based minimum).
-  if (child->style().overflow() != Overflow::Visible) {
+  // Per CSS §4.5: a flex item that is a scroll container gets auto-min = 0
+  // (let scrolling handle overflow rather than enforce a content-based
+  // minimum). `overflow: clip` clips without making a scroll container
+  // (css-overflow-3 §3.1), so it keeps its content-based minimum.
+  const Overflow overflow = child->style().overflow();
+  if (overflow == Overflow::Hidden || overflow == Overflow::Scroll) {
     return FloatOptional{0.0f};
   }
 
