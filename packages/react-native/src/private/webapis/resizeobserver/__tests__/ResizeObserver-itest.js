@@ -23,7 +23,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef, useLayoutEffect, useState} from 'react';
-import {View, unstable_flushSync as flushSync} from 'react-native';
+import {View, flushSync} from 'react-native';
 
 declare const ResizeObserver: Class<ResizeObserverType>;
 declare const ResizeObserverEntry: Class<ResizeObserverEntryType>;

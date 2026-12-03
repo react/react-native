@@ -334,11 +334,11 @@ const definitions: FeatureFlagDefinitions = {
       defaultValue: false,
       metadata: {
         description:
-          'Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
+          'Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'canary',
     },
     enableFollowUpMountItemDispatchAndroid: {
       defaultValue: false,
