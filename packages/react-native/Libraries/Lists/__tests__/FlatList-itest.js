@@ -780,7 +780,12 @@ describe('<FlatList>', () => {
         nullthrows(flatListRef.current).getNativeScrollRef(),
       );
       Fantom.scrollTo(scrollView, {x: 0, y: 100});
-      onViewableItemsChanged.mockClear();
+      expect(
+        onViewableItemsChanged.mock.lastCall[0].viewableItems.map(
+          (item: {key: string, ...}) => item.key,
+        ),
+      ).toEqual(['2', '3', '4', '5']);
+      const callsBeforeInsert = onViewableItemsChanged.mock.calls.length;
 
       // Inserting an item at the start moves every other item to a new row.
       Fantom.runTask(() => {
@@ -789,22 +794,21 @@ describe('<FlatList>', () => {
       Fantom.scrollTo(scrollView, {x: 0, y: 150});
 
       // Items 2, 3 and 4 stay on screen the whole time.
-      const hiddenKeys = onViewableItemsChanged.mock.calls.flatMap(
-        ([{changed}]) =>
+      const hiddenKeys = onViewableItemsChanged.mock.calls
+        .slice(callsBeforeInsert)
+        .flatMap(([{changed}]) =>
           changed
             .filter((item: {isViewable: boolean, ...}) => !item.isViewable)
             .map((item: {key: string, ...}) => item.key),
-      );
+        );
       expect(hiddenKeys).not.toContain('2');
       expect(hiddenKeys).not.toContain('3');
       expect(hiddenKeys).not.toContain('4');
 
-      const lastCall =
-        onViewableItemsChanged.mock.calls[
-          onViewableItemsChanged.mock.calls.length - 1
-        ][0];
       expect(
-        lastCall.viewableItems.map((item: {key: string, ...}) => item.key),
+        onViewableItemsChanged.mock.lastCall[0].viewableItems.map(
+          (item: {key: string, ...}) => item.key,
+        ),
       ).toEqual(['1', '2', '3', '4', '5', '6']);
     });
   });
