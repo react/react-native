@@ -16,7 +16,9 @@ import java.net.URI
 import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.JavaNetCookieJar
+import okhttp3.Request
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -94,15 +96,100 @@ class CookieHandlerCookieJarTest {
   }
 
   @Test
-  fun testSkipsCookiesThatCookieBuilderRejects() {
-    // Every OkHttp version's Cookie.Builder rejects a name that starts with a vertical tab.
+  fun testSkipsCookiesWhoseNameStartsWithAVerticalTab() {
+    // The name is trimmed of ASCII whitespace only, so the vertical tab stays and fails the
+    // header-character check.
     val handler = FakeCookieHandler(mapOf("Cookie" to listOf("\u000Bx=1; a=1")))
 
     val cookies = CookieHandlerCookieJar(handler).loadForRequest(url)
 
     assertThat(cookies.map { "${it.name()}=${it.value()}" }).containsExactly("a=1")
-    assertThat(warnings()).anyMatch {
-      it.startsWith("Skipped a cookie OkHttp rejects for https://www.example.com/...")
+    assertThat(warnings())
+        .containsExactly("Skipped a cookie OkHttp rejects for https://www.example.com/...")
+  }
+
+  @Test
+  fun testSkipsCookiesWithInvalidRequestHeaderCharacters() {
+    // Cookie.Builder accepts Unicode, but OkHttp rejects it when constructing the Cookie header.
+    val unicodeCookie =
+        Cookie.Builder().name("unicode").value("caf\u00e9").domain(url.host()).build()
+    assertThatThrownBy {
+          Request.Builder()
+              .url(url)
+              .header("Cookie", "${unicodeCookie.name()}=${unicodeCookie.value()}")
+              .build()
+        }
+        .isInstanceOf(IllegalArgumentException::class.java)
+
+    val handler =
+        FakeCookieHandler(
+            mapOf(
+                "Cookie" to
+                    listOf(
+                        "ctrl\u0007name=1; ctrlval=a\u001Fb; " +
+                            "del\u007Fname=1; delval=a\u007Fb; " +
+                            "uni\u00e9name=1; unival=caf\u00e9; " +
+                            "ok=1",
+                    ),
+            ),
+        )
+
+    val cookies = CookieHandlerCookieJar(handler).loadForRequest(url)
+
+    assertThat(cookies.map { "${it.name()}=${it.value()}" }).containsExactly("ok=1")
+    assertThat(warnings()).hasSize(6).allMatch {
+      it == "Skipped a cookie OkHttp rejects for https://www.example.com/..."
+    }
+  }
+
+  @Test
+  fun testAllowsValidRequestHeaderCharacters() {
+    val handler =
+        FakeCookieHandler(
+            mapOf("Cookie" to listOf("a b=c d; tab\tname=x\ty; tilde=~!@#")),
+        )
+
+    val cookies = CookieHandlerCookieJar(handler).loadForRequest(url)
+
+    assertThat(cookies.map { "${it.name()}=${it.value()}" })
+        .containsExactly("a b=c d", "tab\tname=x\ty", "tilde=~!@#")
+    val header = cookies.joinToString("; ") { "${it.name()}=${it.value()}" }
+    val request = Request.Builder().url(url).header("Cookie", header).build()
+    assertThat(request.header("Cookie")).isEqualTo(header)
+  }
+
+  @Test
+  fun testRedactsUrlCredentialsAndCookieContentsInWarnings() {
+    val urlWithCredentials =
+        checkNotNull(
+            HttpUrl.parse("https://user:secret-pass@www.example.com/private/path?token=abc"),
+        )
+    val badCookieJar =
+        CookieHandlerCookieJar(
+            FakeCookieHandler(mapOf("Cookie" to listOf("bad\u00e9=secret-cookie-value"))),
+        )
+    assertThat(badCookieJar.loadForRequest(urlWithCredentials)).isEmpty()
+
+    val failingJar = CookieHandlerCookieJar(FakeCookieHandler(fail = true))
+    failingJar.saveFromResponse(
+        urlWithCredentials,
+        listOf(checkNotNull(Cookie.parse(urlWithCredentials, "a=1"))),
+    )
+    assertThat(failingJar.loadForRequest(urlWithCredentials)).isEmpty()
+
+    val allWarnings = warnings()
+    assertThat(allWarnings).hasSize(3)
+    assertThat(allWarnings[0])
+        .isEqualTo("Skipped a cookie OkHttp rejects for https://www.example.com/...")
+    assertThat(allWarnings[1]).startsWith("Saving cookies failed for https://www.example.com/...")
+    assertThat(allWarnings[2]).startsWith("Loading cookies failed for https://www.example.com/...")
+    assertThat(allWarnings).noneMatch {
+      it.contains("user") ||
+          it.contains("secret-pass") ||
+          it.contains("/private") ||
+          it.contains("token=abc") ||
+          it.contains("bad\u00e9") ||
+          it.contains("secret-cookie-value")
     }
   }
 
