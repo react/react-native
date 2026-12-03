@@ -26,6 +26,7 @@ import android.view.ViewGroup
 import android.view.ViewStructure
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import androidx.annotation.VisibleForTesting
 import com.facebook.common.logging.FLog
 import com.facebook.react.R
 import com.facebook.react.bridge.ReactNoCrashSoftException
@@ -72,6 +73,7 @@ import com.facebook.react.views.view.CanvasUtil.enableZ
 import java.util.ArrayList
 import kotlin.concurrent.Volatile
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Backing for a React View. Has support for borders, but since borders aren't common, lazy
@@ -141,6 +143,16 @@ public open class ReactViewGroup public constructor(context: Context?) :
   internal var allChildrenCount: Int = 0
     private set
 
+  /**
+   * The children a clipping rect can change, so that a new clipping rect only updates those; see
+   * [ClippingBand]. Created on the first update with enough children.
+   */
+  private var clippingBand: ClippingBand? = null
+
+  @VisibleForTesting
+  internal val clippingBandForTesting: ClippingBand?
+    get() = clippingBand
+
   internal var clippingRect: Rect? = null
 
   public override var hitSlopRect: Rect? = null
@@ -192,6 +204,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     inSubviewClippingLoop = false
     allChildren = null
     allChildrenCount = 0
+    clippingBand = null
     clippingRect = null
     hitSlopRect = null
     axOrderList = null
@@ -526,6 +539,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
       }
       _removeClippedSubviews = newValue
       childrenRemovedWhileTransitioning = null
+      clippingBand = null
       if (newValue) {
         val clippingRect = Rect()
         calculateClippingRect(this, clippingRect)
@@ -552,6 +566,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
         val clippingRect = checkNotNull(clippingRect)
         getDrawingRect(clippingRect)
         updateClippingToRect(clippingRect)
+        clippingBand = null
         this.allChildren = null
         this.clippingRect = null
         allChildrenCount = 0
@@ -606,10 +621,121 @@ public open class ReactViewGroup public constructor(context: Context?) :
       childrenRemovedWhileTransitioning?.contains(child.id) == true
 
   internal fun updateClippingToRect(clippingRect: Rect, excludedViewsSet: Set<Int>? = null) {
+    if (!clippingBandEnabled || allChildrenCount < MIN_CHILDREN_FOR_CLIPPING_BAND) {
+      updateClippingForChildren(clippingRect, excludedViewsSet, 0, allChildrenCount, 0)
+      clippingBand?.invalidate()
+      return
+    }
+    val band = clippingBand ?: ClippingBand().also { clippingBand = it }
+    val childArray = checkNotNull(allChildren)
+    if (band.state == ClippingBand.State.STALE) {
+      band.build(childArray, allChildrenCount)
+    }
+    if (
+        excludedViewsSet == null &&
+            band.state == ClippingBand.State.VALID &&
+            updateClippingInBand(band, clippingRect)
+    ) {
+      return
+    }
+    band.onCheckingAllChildren()
+    updateClippingForChildren(clippingRect, excludedViewsSet, 0, allChildrenCount, 0)
+    when {
+      excludedViewsSet != null -> band.invalidate()
+      // Unless a child outside the rect stayed attached, which invalidates the band.
+      band.state == ClippingBand.State.STALE ->
+          band.onAllChildrenChecked(clippingRect, childArray, allChildrenCount)
+      else -> Unit
+    }
+  }
+
+  /**
+   * Updates the children in the bands of [ClippingBand.rect] and [clippingRect]. Returns `false`,
+   * changing nothing, when every child must be checked instead.
+   */
+  private fun updateClippingInBand(band: ClippingBand, clippingRect: Rect): Boolean {
+    if (
+        band.mayIntersectChildNotLaidOut(band.rect) ||
+            band.mayIntersectChildNotLaidOut(clippingRect)
+    ) {
+      return false
+    }
+    val count = allChildrenCount
+    val oldStart = band.start(band.rect, count)
+    val oldEnd = max(oldStart, band.end(band.rect, count))
+    val newStart = band.start(clippingRect, count)
+    val newEnd = max(newStart, band.end(clippingRect, count))
+    val oldFirst = oldStart <= newStart
+    val firstStart = if (oldFirst) oldStart else newStart
+    var firstEnd = if (oldFirst) oldEnd else newEnd
+    var secondStart = if (oldFirst) newStart else oldStart
+    var secondEnd = if (oldFirst) newEnd else oldEnd
+    if (secondStart <= firstEnd) {
+      // The bands overlap or touch: update them as one.
+      firstEnd = max(firstEnd, secondEnd)
+      secondStart = firstEnd
+      secondEnd = firstEnd
+    }
+    val size = (firstEnd - firstStart) + (secondEnd - secondStart)
+    if (size * 2 > count) {
+      // A child that spans the others, like a background, makes the bands most of the children.
+      return false
+    }
+
+    // Every attached child must be in the bands: a child that gets attached is inserted after the
+    // attached children before it, and those outside the bands are all clipped.
+    val childArray = checkNotNull(allChildren)
+    var attachedInBands = 0
+    for (i in firstStart..<firstEnd) {
+      if (!isViewClipped(childArray[i], i)) attachedInBands++
+    }
+    for (i in secondStart..<secondEnd) {
+      if (!isViewClipped(childArray[i], i)) attachedInBands++
+    }
+    if (attachedInBands != childCount) {
+      logSoftException(
+          ReactSoftExceptionLogger.Categories.RVG_CLIPPING_BAND,
+          ReactNoCrashSoftException(
+              "Attached children outside the clipping band: attached=$childCount attachedInBands=$attachedInBands bands=[$firstStart, $firstEnd) [$secondStart, $secondEnd) allChildrenCount=$count",
+          ),
+      )
+      band.disable()
+      return false
+    }
+
+    val clippedInFirst =
+        updateClippingForChildren(clippingRect, null, firstStart, firstEnd, firstStart)
+    val attachedAfterFirst = firstEnd - clippedInFirst
+    updateClippingForChildren(
+        clippingRect,
+        null,
+        secondStart,
+        secondEnd,
+        secondStart - attachedAfterFirst,
+    )
+    if (band.state == ClippingBand.State.VALID) {
+      band.rect.set(clippingRect)
+    }
+    band.bandUpdateCount++
+    band.lastBandSize = size
+    return true
+  }
+
+  /**
+   * Updates the children in [start, end), of which [clippedBefore] children before [start] are
+   * clipped. Returns the number of clipped children before [end].
+   */
+  private fun updateClippingForChildren(
+      clippingRect: Rect,
+      excludedViewsSet: Set<Int>?,
+      start: Int,
+      end: Int,
+      clippedBefore: Int,
+  ): Int {
     val childArray = checkNotNull(allChildren)
     inSubviewClippingLoop = true
-    var clippedSoFar = 0
-    for (i in 0..<allChildrenCount) {
+    var clippedSoFar = clippedBefore
+    for (i in start..<end) {
       try {
         updateSubviewClipStatus(clippingRect, i, clippedSoFar, excludedViewsSet)
       } catch (ex: IndexOutOfBoundsException) {
@@ -637,6 +763,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
       }
     }
     inSubviewClippingLoop = false
+    return clippedSoFar
   }
 
   private fun updateSubviewClipStatus(
@@ -663,20 +790,15 @@ public open class ReactViewGroup public constructor(context: Context?) :
     if (excludedViewsSet != null) {
       needUpdateClippingRecursive = true
     }
+    val isClipped = isViewClipped(child, idx)
     // We don't want to clip a view that is currently focused at that might break focus navigation
-    if (
-        !intersects &&
-            !isViewClipped(child, idx) &&
-            !isAnimating &&
-            child !== focusedChild &&
-            !shouldSkipView
-    ) {
+    if (!intersects && !isClipped && !isAnimating && child !== focusedChild && !shouldSkipView) {
       setViewClipped(child, true)
       // We can try saving on invalidate call here as the view that we remove is out of visible area
       // therefore invalidation is not necessary.
       removeViewInLayout(child)
       needUpdateClippingRecursive = true
-    } else if ((shouldSkipView || intersects) && isViewClipped(child, idx)) {
+    } else if ((shouldSkipView || intersects) && isClipped) {
       val adjustedIdx = idx - clippedSoFar
       check(adjustedIdx >= 0)
       setViewClipped(child, false)
@@ -686,6 +808,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
     } else if (intersects) {
       // If there is any intersection we need to inform the child to update its clipping rect
       needUpdateClippingRecursive = true
+    } else if (!isClipped) {
+      // A focused, animating or excluded child outside the rect stays attached, so not every child
+      // outside the band is clipped.
+      clippingBand?.invalidate()
     }
 
     if (needUpdateClippingRecursive) {
@@ -696,9 +822,15 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   private fun updateSubviewClipStatus(subview: View) {
-    if (!_removeClippedSubviews || parent == null) {
+    if (!_removeClippedSubviews) {
       return
     }
+    if (parent == null) {
+      // The child isn't attached or detached for its new frame, so it may now be outside the band.
+      clippingBand?.invalidate()
+      return
+    }
+    clippingBand?.onChildChanged(clippingRect)
 
     val clippingRect = checkNotNull(clippingRect)
     val allChildren = checkNotNull(allChildren)
@@ -830,6 +962,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
       index: Int,
   ) {
     check(_removeClippedSubviews)
+    clippingBand?.onChildChanged(clippingRect)
     setViewClipped(child, true) // the view has not been added, so it is "clipped"
     addInArray(child, index)
 
@@ -870,6 +1003,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     assertOnUiThread()
 
     check(_removeClippedSubviews)
+    clippingBand?.onChildChanged(clippingRect)
     val allChildren = checkNotNull(allChildren)
     view.removeOnLayoutChangeListener(childrenLayoutChangeListener)
     val index = indexOfChildInAllChildren(view)
@@ -888,6 +1022,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   internal fun removeAllViewsWithSubviewClippingEnabled() {
     check(_removeClippedSubviews)
+    clippingBand?.onChildChanged(clippingRect)
     val allChildren = checkNotNull(allChildren)
     for (i in 0..<allChildrenCount) {
       allChildren[i]?.removeOnLayoutChangeListener(childrenLayoutChangeListener)
@@ -1225,6 +1360,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   private companion object {
+    /** Below this many children, checking every child is about as cheap as finding the band. */
+    private const val MIN_CHILDREN_FOR_CLIPPING_BAND = 16
+
     private const val ARRAY_CAPACITY_INCREMENT = 12
     private val defaultLayoutParam = LayoutParams(0, 0)
 
