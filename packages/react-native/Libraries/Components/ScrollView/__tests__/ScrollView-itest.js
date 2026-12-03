@@ -101,6 +101,84 @@ describe('<ScrollView>', () => {
         </rn-scrollView>,
       );
     });
+
+    it('maps aria-hidden to importantForAccessibility', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView aria-hidden={true} />);
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView importantForAccessibility="no-hide-descendants">
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
+
+    it('resets importantForAccessibility when aria-hidden is removed', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView aria-hidden={true} />);
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView importantForAccessibility="no-hide-descendants">
+          <rn-view />
+        </rn-scrollView>,
+      );
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView />);
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView>
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
+
+    it('keeps an explicit importantForAccessibility when aria-hidden is absent', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<ScrollView importantForAccessibility="no" />);
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView importantForAccessibility="no">
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
+
+    it('keeps an explicit importantForAccessibility when aria-hidden is false', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <ScrollView aria-hidden={false} importantForAccessibility="yes" />,
+        );
+      });
+
+      expect(
+        root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+      ).toEqual(
+        <rn-scrollView importantForAccessibility="yes">
+          <rn-view />
+        </rn-scrollView>,
+      );
+    });
   });
 
   describe('hitSlop', () => {
