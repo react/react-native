@@ -160,7 +160,7 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
 void YogaLayoutableShadowNode::completeClone(
     const ShadowNode& /*sourceShadowNode*/,
     const ShadowNodeFragment& fragment) {
-  if (getTraits().check(ShadowNodeTraits::Trait::MeasurableYogaNode) &&
+  if (yogaNode_.hasMeasureFunc() &&
       // New children means we must always dirty to visit. Otherwise, ask the
       // Node if the new revision invalidates measurement.
       (fragment.children ||
@@ -564,7 +564,7 @@ void YogaLayoutableShadowNode::configureYogaTree(
   // re-measurement. We propagate up to the root so an unchanged, still-cached
   // ancestor isn't skipped by `calculateLayoutInternal` before reaching us. An
   // owner that is already dirty stops it; the child loop below covers that.
-  if (getTraits().check(ShadowNodeTraits::Trait::MeasurableYogaNode) &&
+  if (yogaNode_.hasMeasureFunc() &&
       !floatEquality(
           getLayoutMetrics().fontSizeMultiplier, fontSizeMultiplier)) {
     yogaNode_.markDirtyAndPropagate();
