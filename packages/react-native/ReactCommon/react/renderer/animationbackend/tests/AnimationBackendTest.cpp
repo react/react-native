@@ -363,4 +363,113 @@ TEST_F(AnimationBackendTest, skipsTypedViewPropsForNonViewShadowNodes) {
   localUiManager->setDelegate(nullptr);
 }
 
+TEST_F(
+    AnimationBackendTest,
+    clonesTypedPropsThroughComponentDescriptorWithoutMutatingDefaultProps) {
+  constexpr SurfaceId kSurfaceId = 4;
+  std::shared_ptr<ViewShadowNode> viewNode;
+  std::shared_ptr<RootShadowNode> initialRoot;
+  builder.build(
+      Element<RootShadowNode>()
+          .surfaceId(kSurfaceId)
+          .tag(1)
+          .reference(initialRoot)
+          .children({Element<ViewShadowNode>()
+                         .surfaceId(kSurfaceId)
+                         .tag(30)
+                         .reference(viewNode)}));
+
+  ASSERT_EQ(viewNode->getProps(), ViewShadowNode::defaultSharedProps());
+  ASSERT_EQ(ViewShadowNode::defaultSharedProps()->opacity, 1.0f);
+
+  auto localUiManager = std::make_shared<UIManager>(
+      [](std::function<void(jsi::Runtime&)>&& /*callback*/) {},
+      contextContainer);
+  RecordingUIManagerDelegate localDelegate;
+  localUiManager->setDelegate(&localDelegate);
+
+  auto shadowTree = std::make_unique<ShadowTree>(
+      kSurfaceId,
+      LayoutConstraints{},
+      LayoutContext{},
+      *localUiManager,
+      *contextContainer);
+  auto* shadowTreePtr = shadowTree.get();
+
+  shadowTree->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return initialRoot;
+      },
+      {.mountSynchronously = true});
+
+  localUiManager->startEmptySurface(std::move(shadowTree));
+  auto localBackend = std::make_shared<AnimationBackend>(
+      std::make_shared<TestAnimationChoreographer>(), localUiManager);
+
+  localBackend->pushAnimationMutations([&viewNode](AnimationTimestamp /*ts*/) {
+    AnimatedPropsBuilder propsBuilder;
+    propsBuilder.setOpacity(0.4f);
+    propsBuilder.setWidth(yoga::StyleSizeLength::points(120.0f));
+    propsBuilder.setHeight(yoga::StyleSizeLength::percent(50.0f));
+    CascadedRectangleEdges<yoga::StyleLength> margin;
+    margin.left = yoga::StyleLength::points(12.0f);
+    propsBuilder.setMargin(margin);
+    CascadedBorderRadii radii;
+    radii.topLeft = ValueUnit(25.0f, UnitType::Percent);
+    propsBuilder.setBorderRadii(radii);
+    TransformOrigin origin;
+    origin.xy[0] = ValueUnit(50.0f, UnitType::Percent);
+    origin.xy[1] = ValueUnit(10.0f, UnitType::Point);
+    origin.z = 5.0f;
+    propsBuilder.setTransformOrigin(origin);
+    propsBuilder.setZIndex(7);
+    propsBuilder.setDisplay(yoga::Display::None);
+
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = viewNode->getTag(),
+            .family = viewNode->getFamilyShared(),
+            .props = propsBuilder.get(),
+            .hasLayoutUpdates = true});
+    return mutations;
+  });
+
+  const auto& root = *shadowTreePtr->getCurrentRevision().rootShadowNode;
+  ASSERT_EQ(root.getChildren().size(), 1);
+  auto clonedViewProps = std::dynamic_pointer_cast<const BaseViewProps>(
+      root.getChildren()[0]->getProps());
+  ASSERT_NE(clonedViewProps, nullptr);
+  EXPECT_NE(clonedViewProps, ViewShadowNode::defaultSharedProps());
+  EXPECT_FLOAT_EQ(clonedViewProps->opacity, 0.4f);
+  EXPECT_EQ(
+      clonedViewProps->yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::StyleSizeLength::points(120.0f));
+  EXPECT_EQ(
+      clonedViewProps->yogaStyle.dimension(yoga::Dimension::Height),
+      yoga::StyleSizeLength::percent(50.0f));
+  EXPECT_EQ(
+      clonedViewProps->yogaStyle.margin(yoga::Edge::Left),
+      yoga::StyleLength::points(12.0f));
+  EXPECT_EQ(
+      clonedViewProps->borderRadii.topLeft,
+      ValueUnit(25.0f, UnitType::Percent));
+  EXPECT_EQ(
+      clonedViewProps->transformOrigin.xy[0],
+      ValueUnit(50.0f, UnitType::Percent));
+  EXPECT_EQ(
+      clonedViewProps->transformOrigin.xy[1],
+      ValueUnit(10.0f, UnitType::Point));
+  EXPECT_FLOAT_EQ(clonedViewProps->transformOrigin.z, 5.0f);
+  EXPECT_EQ(clonedViewProps->zIndex, 7);
+  EXPECT_EQ(clonedViewProps->yogaStyle.display(), yoga::Display::None);
+  EXPECT_EQ(ViewShadowNode::defaultSharedProps()->opacity, 1.0f);
+  EXPECT_EQ(
+      ViewShadowNode::defaultSharedProps()->yogaStyle.display(),
+      yoga::Display::Flex);
+
+  localUiManager->stopSurface(kSurfaceId);
+  localUiManager->setDelegate(nullptr);
+}
+
 } // namespace facebook::react
