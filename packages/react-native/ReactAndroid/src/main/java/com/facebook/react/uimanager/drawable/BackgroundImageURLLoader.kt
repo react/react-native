@@ -115,8 +115,15 @@ internal class BackgroundImageURLLoader(
             ImageDecodeOptions.newBuilder().setForceStaticImage(true).build()
         )
       }
-      val dataSource =
-          Fresco.getImagePipeline().fetchDecodedImage(requestBuilder.build(), CALLER_CONTEXT)
+      val imageRequest =
+          try {
+            requestBuilder.build()
+          } catch (e: RuntimeException) {
+            // `build()` validates the uri, e.g. a `res:` uri must name a resource id.
+            FLog.w(ReactConstants.TAG, e, "Invalid background image uri: %s", uri)
+            return
+          }
+      val dataSource = Fresco.getImagePipeline().fetchDecodedImage(imageRequest, CALLER_CONTEXT)
       this.dataSource = dataSource
       dataSource.subscribe(
           object : BaseDataSubscriber<CloseableReference<CloseableImage>>() {
