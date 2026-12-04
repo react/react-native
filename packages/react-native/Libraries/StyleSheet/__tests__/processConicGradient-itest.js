@@ -10,7 +10,10 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import type {BackgroundImageValue} from '../StyleSheetTypes';
+import type {
+  BackgroundImageValue,
+  GradientBackgroundImageValue,
+} from '../StyleSheetTypes';
 
 import processBackgroundImage from '../processBackgroundImage';
 import processColor from '../processColor';
@@ -270,7 +273,7 @@ describe('conic gradient processing', () => {
   }
 
   it('does not mutate reusable style objects', () => {
-    const input: ReadonlyArray<BackgroundImageValue> = [
+    const input: ReadonlyArray<GradientBackgroundImageValue> = [
       {
         type: 'conic-gradient',
         from: '.25turn',
