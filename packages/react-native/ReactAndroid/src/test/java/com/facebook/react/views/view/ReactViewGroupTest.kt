@@ -215,8 +215,9 @@ class ReactViewGroupTest {
 
   @Test
   fun `requestFocusFromJS - focuses a focusable view in touch mode`() {
-    val rvg = attachedView().apply { isFocusable = true }
     InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    val rvg = attachedView().apply { isFocusable = true }
+    assertThat(rvg.isInTouchMode).isTrue()
 
     rvg.requestFocusFromJS()
 
@@ -226,8 +227,8 @@ class ReactViewGroupTest {
 
   @Test
   fun `requestFocusFromJS - does not make a non-focusable view focusable`() {
-    val rvg = attachedView()
     InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    val rvg = attachedView()
 
     rvg.requestFocusFromJS()
 
