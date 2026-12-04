@@ -20,6 +20,7 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/performance/timeline/PerformanceEntryReporter.h>
 #include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
+#include <react/runtime/JSEvaluationObserver.h>
 #include <react/runtime/JSRuntimeBindings.h>
 #include <react/timing/primitives.h>
 #include <react/utils/jsi-utils.h>
@@ -250,63 +251,65 @@ void ReactInstance::loadScript(
   std::shared_ptr<const jsi::Buffer> buffer(std::move(script));
   std::string scriptName = simpleBasename(sourceURL);
 
-  runtimeScheduler_->scheduleWork(
-      [jsErrorHandler = jsErrorHandler_,
-       scriptName,
-       sourceURL = sourceURL,
-       buffer = std::move(buffer),
-       weakBufferedRuntimeExecuter =
-           std::weak_ptr<BufferedRuntimeExecutor>(bufferedRuntimeExecutor_),
-       beforeLoad,
-       afterLoad](jsi::Runtime& runtime) mutable {
-        if (beforeLoad) {
-          beforeLoad(runtime);
-        }
-        TraceSection s("ReactInstance::loadScript");
-        bool hasLogger(ReactMarker::logTaggedMarkerImpl);
-        if (hasLogger) {
-          ReactMarker::logTaggedMarker(
-              ReactMarker::RUN_JS_BUNDLE_START, scriptName.c_str());
-          ReactMarker::logMarker(ReactMarker::INIT_REACT_RUNTIME_START);
-          ReactMarker::logMarker(ReactMarker::APP_STARTUP_START);
-        }
+  runtimeScheduler_->scheduleWork([jsErrorHandler = jsErrorHandler_,
+                                   scriptName,
+                                   sourceURL = sourceURL,
+                                   buffer = std::move(buffer),
+                                   weakBufferedRuntimeExecuter =
+                                       std::weak_ptr<BufferedRuntimeExecutor>(
+                                           bufferedRuntimeExecutor_),
+                                   beforeLoad,
+                                   afterLoad](jsi::Runtime& runtime) mutable {
+    if (beforeLoad) {
+      beforeLoad(runtime);
+    }
+    TraceSection s("ReactInstance::loadScript");
+    bool hasLogger(ReactMarker::logTaggedMarkerImpl);
+    if (hasLogger) {
+      ReactMarker::logTaggedMarker(
+          ReactMarker::RUN_JS_BUNDLE_START, scriptName.c_str());
+      ReactMarker::logMarker(ReactMarker::INIT_REACT_RUNTIME_START);
+      ReactMarker::logMarker(ReactMarker::APP_STARTUP_START);
+    }
 
-        // Check if the shermes unit is avaliable.
-        auto* shUnitAPI = jsi::castInterface<hermes::IHermesSHUnit>(&runtime);
-        auto* shUnitCreator =
-            shUnitAPI ? shUnitAPI->getSHUnitCreator() : nullptr;
-        if (shUnitCreator) {
-          LOG(WARNING) << "ReactInstance: evaluateSHUnit";
-          auto* hermesAPI = jsi::castInterface<hermes::IHermes>(&runtime);
-          hermesAPI->evaluateSHUnit(shUnitCreator);
-        } else {
-          LOG(WARNING) << "ReactInstance: evaluateJavaScript() with JS bundle";
-          runtime.evaluateJavaScript(buffer, sourceURL);
-        }
+    // Check if the shermes unit is avaliable.
+    auto* shUnitAPI = jsi::castInterface<hermes::IHermesSHUnit>(&runtime);
+    auto* shUnitCreator = shUnitAPI ? shUnitAPI->getSHUnitCreator() : nullptr;
+    if (shUnitCreator) {
+      LOG(WARNING) << "ReactInstance: evaluateSHUnit";
+      notifyJSEvaluation(JSEvaluationKind::SHUnit, nullptr, 0, sourceURL);
+      auto* hermesAPI = jsi::castInterface<hermes::IHermes>(&runtime);
+      hermesAPI->evaluateSHUnit(shUnitCreator);
+    } else {
+      LOG(WARNING) << "ReactInstance: evaluateJavaScript() with JS bundle";
+      notifyJSEvaluation(
+          JSEvaluationKind::Bundle, buffer->data(), buffer->size(), sourceURL);
+      runtime.evaluateJavaScript(buffer, sourceURL);
+    }
 
-        /**
-         * TODO(T183610671): We need a safe/reliable way to enable the js
-         * pipeline from javascript. Remove this after we figure that out, or
-         * after we just remove the js pipeline.
-         */
-        if (!jsErrorHandler->hasHandledFatalError()) {
-          jsErrorHandler->setRuntimeReady();
-        }
+    /**
+     * TODO(T183610671): We need a safe/reliable way to enable the js
+     * pipeline from javascript. Remove this after we figure that out, or
+     * after we just remove the js pipeline.
+     */
+    if (!jsErrorHandler->hasHandledFatalError()) {
+      jsErrorHandler->setRuntimeReady();
+    }
 
-        if (hasLogger) {
-          ReactMarker::logTaggedMarker(
-              ReactMarker::RUN_JS_BUNDLE_STOP, scriptName.c_str());
-          ReactMarker::logMarker(ReactMarker::INIT_REACT_RUNTIME_STOP);
-          ReactMarker::logMarker(ReactMarker::APP_STARTUP_STOP);
-        }
-        if (auto strongBufferedRuntimeExecuter =
-                weakBufferedRuntimeExecuter.lock()) {
-          strongBufferedRuntimeExecuter->flush();
-        }
-        if (afterLoad) {
-          afterLoad(runtime);
-        }
-      });
+    if (hasLogger) {
+      ReactMarker::logTaggedMarker(
+          ReactMarker::RUN_JS_BUNDLE_STOP, scriptName.c_str());
+      ReactMarker::logMarker(ReactMarker::INIT_REACT_RUNTIME_STOP);
+      ReactMarker::logMarker(ReactMarker::APP_STARTUP_STOP);
+    }
+    if (auto strongBufferedRuntimeExecuter =
+            weakBufferedRuntimeExecuter.lock()) {
+      strongBufferedRuntimeExecuter->flush();
+    }
+    if (afterLoad) {
+      afterLoad(runtime);
+    }
+  });
 }
 
 namespace {
@@ -442,20 +445,23 @@ void ReactInstance::registerSegment(
         "Empty segment registered with ID " + std::to_string(segmentId) +
         " from " + segmentPath);
   }
-  runtimeScheduler_->scheduleWork(
-      [script = std::move(script), segmentId](jsi::Runtime& runtime) {
-        TraceSection s("ReactInstance::registerSegment");
-        auto tag = std::to_string(segmentId);
-        ReactMarker::logTaggedMarker(
-            ReactMarker::REGISTER_JS_SEGMENT_START, tag.c_str());
-        LOG(WARNING) << "Starting to evaluate segment " << segmentId
-                     << " in ReactInstance::registerSegment";
-        runtime.evaluateJavaScript(script, getSyntheticBundlePath(segmentId));
-        LOG(WARNING) << "Finished evaluating segment " << segmentId
-                     << " in ReactInstance::registerSegment";
-        ReactMarker::logTaggedMarker(
-            ReactMarker::REGISTER_JS_SEGMENT_STOP, tag.c_str());
-      });
+  runtimeScheduler_->scheduleWork([script = std::move(script),
+                                   segmentId,
+                                   segmentPath](jsi::Runtime& runtime) {
+    TraceSection s("ReactInstance::registerSegment");
+    auto tag = std::to_string(segmentId);
+    ReactMarker::logTaggedMarker(
+        ReactMarker::REGISTER_JS_SEGMENT_START, tag.c_str());
+    LOG(WARNING) << "Starting to evaluate segment " << segmentId
+                 << " in ReactInstance::registerSegment";
+    notifyJSEvaluation(
+        JSEvaluationKind::Segment, script->data(), script->size(), segmentPath);
+    runtime.evaluateJavaScript(script, getSyntheticBundlePath(segmentId));
+    LOG(WARNING) << "Finished evaluating segment " << segmentId
+                 << " in ReactInstance::registerSegment";
+    ReactMarker::logTaggedMarker(
+        ReactMarker::REGISTER_JS_SEGMENT_STOP, tag.c_str());
+  });
 }
 
 namespace {
@@ -531,6 +537,12 @@ void ReactInstance::initializeRuntime(
               }
               // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
+              notifyJSEvaluation(
+                  JSEvaluationKind::DevServerEval,
+                  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+                  reinterpret_cast<const uint8_t*>(code.data()),
+                  code.size(),
+                  url);
               return rt.evaluateJavaScript(
                   std::make_unique<jsi::StringBuffer>(std::move(code)), url);
             }));
