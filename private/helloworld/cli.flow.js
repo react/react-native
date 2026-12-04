@@ -19,10 +19,18 @@ import {
   launchApp,
   launchSimulator,
 } from './lib/ios';
+import {
+  bootSimulator as bootSimulatorForLaunch,
+  formatMarkdown,
+  formatTable,
+  installApp,
+  measureLaunch,
+  parseVariant,
+} from './lib/launchMetrics';
 import {android, app, apple} from '@react-native/core-cli-utils';
 import {Command, Option, program} from 'commander';
 import {Listr} from 'listr2';
-import {readFileSync} from 'node:fs';
+import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 program.version(JSON.parse(readFileSync('./package.json', 'utf8')).version);
@@ -353,6 +361,110 @@ installAndRun
         task: () => launchApp(device.udid, settings.bundleId),
       },
     ]).run();
+  });
+
+type MeasureLaunchOptions = {
+  device: string,
+  runs: string,
+  warmup: string,
+  duration: string,
+  variant: Array<string>,
+  marks: string,
+  install: boolean,
+  json?: string,
+  markdown?: string,
+};
+
+const collect = (value: string, previous: Array<string>) => [
+  ...previous,
+  value,
+];
+
+const measureLaunchCommand = program.command('measure-launch');
+
+measureLaunchCommand
+  .command('ios')
+  .description(
+    'Launches the Release build on a simulator several times, and prints how long it takes to show React content',
+  )
+  .option(
+    '--device <nameOrUDID>',
+    'Simulator. "simulator" uses the booted iPhone, or boots one.',
+    'simulator',
+  )
+  .option('--runs <n>', 'Measured launches for each variant', '10')
+  .option('--warmup <n>', 'Launches before them that do not count', '1')
+  .option('--duration <ms>', 'How long the app records each launch', '3000')
+  .option(
+    '--variant <spec>',
+    'Compare variants: "name" or "name=-Arg1 YES -Arg2 NO". The arguments go to the app. Repeat for each variant.',
+    collect,
+    [],
+  )
+  .option(
+    '--marks <names>',
+    'Comma-separated notification names to record as marks',
+    '',
+  )
+  .option('--no-install', 'Use the app that is already installed')
+  .option('--json <path>', 'Also write the summaries and all launches here')
+  .option(
+    '--markdown <path>',
+    'Also append a Markdown table here, such as $GITHUB_STEP_SUMMARY',
+  )
+  .action(async (options: MeasureLaunchOptions) => {
+    const runs = Number(options.runs);
+    const warmup = Number(options.warmup);
+    const durationMs = Number(options.duration);
+    if (!(runs > 0) || !(warmup >= 0) || !(durationMs > 0)) {
+      throw new Error('--runs, --warmup and --duration must be numbers.');
+    }
+    // Debug builds load the bundle from Metro, so only Release is measured.
+    const settings = getBuildSettings('Release');
+    const udid = bootSimulatorForLaunch(options.device);
+    if (options.install) {
+      installApp(udid, settings.appPath);
+    }
+    const variants = options.variant.map(parseVariant);
+    if (variants.length === 0) {
+      variants.push({name: 'default', launchArgs: []});
+    }
+
+    const {summaries, launches, missing} = await measureLaunch({
+      udid,
+      bundleId: settings.bundleId,
+      runs,
+      warmup,
+      durationMs,
+      variants,
+      marks: options.marks.split(',').filter(name => name !== ''),
+      onLaunch: (launch, total, variant) => {
+        process.stdout.write(`\rLaunch ${launch}/${total} ${variant}    `);
+      },
+    });
+    process.stdout.write('\n');
+
+    console.log(formatTable(summaries));
+    if (options.json != null) {
+      writeFileSync(
+        options.json,
+        JSON.stringify({summaries, launches}, null, 2) + '\n',
+      );
+    }
+    if (options.markdown != null) {
+      appendFileSync(options.markdown, formatMarkdown(summaries) + '\n');
+    }
+    if (missing > 0) {
+      throw new Error(
+        `${missing} launches did not write a result. Is the app a Release build with ios/HelloWorld/LaunchMetrics.m?`,
+      );
+    }
+    const blank = Object.values(launches)
+      .flat()
+      .filter(launch => launch.firstContentFrameMs == null).length;
+    if (blank > 0) {
+      throw new Error(`${blank} launches showed no React content.`);
+    }
   });
 
 if (require.main === module) {

@@ -92,3 +92,19 @@ runs:
         fi
         yarn build ios "${args[@]}" | cat
         yarn bundle ios "${args[@]}" | cat
+
+    # Launches the Release app on a simulator, checks that it shows React content, and records how
+    # long that takes. See private/helloworld/scripts/measure-launch.md.
+    - name: Measure HelloWorld launch
+      if: ${{ inputs.flavor == 'Release' && inputs.dependency-manager == 'swiftpm' }}
+      shell: bash
+      run: |
+        cd private/helloworld
+        yarn measure-launch ios --runs 10 --json /tmp/helloworld-launch.json --markdown "$GITHUB_STEP_SUMMARY"
+    - name: Upload the launch measurement
+      if: ${{ always() && inputs.flavor == 'Release' && inputs.dependency-manager == 'swiftpm' }}
+      uses: ./.github/actions/upload-artifact
+      with:
+        name: helloworld-launch-metrics
+        path: /tmp/helloworld-launch.json
+        if-no-files-found: ignore

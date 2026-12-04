@@ -8,6 +8,7 @@
     "bundle": "node ./cli.js bundle ",
     "install-and-run": "node ./cli.js install-and-run",
     "launch": "node ./scripts/metro.js",
+    "measure-launch": "node ./cli.js measure-launch",
     "lint": "eslint .",
     "test": "jest"
   },

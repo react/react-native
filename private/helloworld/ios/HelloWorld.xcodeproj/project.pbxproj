@@ -14,6 +14,7 @@
 		C5E681697D864CB241D83EFA /* libPods-HelloWorld-HelloWorldTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7A8E5ECDA77F0C61C263AE4C /* libPods-HelloWorld-HelloWorldTests.a */; };
 		CDA0ED1A2D0B2D810079F561 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA0ED192D0B2D810079F561 /* AppDelegate.swift */; };
 		CDA0ED1B2D0B2D810079F562 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA0ED1C2D0B2D810079F562 /* SceneDelegate.swift */; };
+		D1A0ED1D2F10000100000001 /* LaunchMetrics.m in Sources */ = {isa = PBXBuildFile; fileRef = D1A0ED1E2F10000100000001 /* LaunchMetrics.m */; };
 		F139D3B2B0DB3E81C6EC8497 /* libPods-HelloWorld.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3E4454510AD252A40B7E239F /* libPods-HelloWorld.a */; };
 /* End PBXBuildFile section */
 
@@ -45,6 +46,7 @@
 		89C6BE57DB24E9ADA2F236DE /* Pods-HelloWorld-HelloWorldTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HelloWorld-HelloWorldTests.release.xcconfig"; path = "Target Support Files/Pods-HelloWorld-HelloWorldTests/Pods-HelloWorld-HelloWorldTests.release.xcconfig"; sourceTree = "<group>"; };
 		CDA0ED192D0B2D810079F561 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = HelloWorld/AppDelegate.swift; sourceTree = "<group>"; };
 		CDA0ED1C2D0B2D810079F562 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = HelloWorld/SceneDelegate.swift; sourceTree = "<group>"; };
+		D1A0ED1E2F10000100000001 /* LaunchMetrics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LaunchMetrics.m; path = HelloWorld/LaunchMetrics.m; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -95,6 +97,7 @@
 				0EC7AB76F90EED035707BA4E /* PrivacyInfo.xcprivacy */,
 				CDA0ED192D0B2D810079F561 /* AppDelegate.swift */,
 				CDA0ED1C2D0B2D810079F562 /* SceneDelegate.swift */,
+				D1A0ED1E2F10000100000001 /* LaunchMetrics.m */,
 			);
 			name = HelloWorld;
 			sourceTree = "<group>";
@@ -399,6 +402,7 @@
 			files = (
 				CDA0ED1A2D0B2D810079F561 /* AppDelegate.swift in Sources */,
 				CDA0ED1B2D0B2D810079F562 /* SceneDelegate.swift in Sources */,
+				D1A0ED1D2F10000100000001 /* LaunchMetrics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
