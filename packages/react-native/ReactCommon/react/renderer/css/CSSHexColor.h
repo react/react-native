@@ -9,60 +9,50 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <string_view>
-
-#include <React/Utils.h>
 
 namespace facebook::react {
 
 namespace detail {
-enum class HexColorType {
-  Long,
-  Short,
-};
+inline constexpr auto hexDigits = [] {
+  std::array<uint8_t, 256> digits;
+  digits.fill(0xff);
+  for (uint8_t digit = 0; digit < 10; ++digit) {
+    digits['0' + digit] = digit;
+  }
+  for (uint8_t digit = 0; digit < 6; ++digit) {
+    digits['A' + digit] = 10 + digit;
+    digits['a' + digit] = 10 + digit;
+  }
+  return digits;
+}();
 
-constexpr uint8_t hexToNumeric(std::string_view hex, HexColorType hexType)
+template <typename CSSColor, size_t DigitCount>
+constexpr std::optional<CSSColor> parseHexDigits(const char *value)
 {
-  int result = 0;
-  for (char c : hex) {
-    int value = 0;
-    if (c >= '0' && c <= '9') {
-      value = c - '0';
-    } else {
-      value = toLower(c) - 'a' + 10;
-    }
-    result *= 16;
-    result += value;
+  std::array<uint8_t, DigitCount> digits;
+  uint8_t combined = 0;
+  for (size_t index = 0; index < DigitCount; ++index) {
+    digits[index] = hexDigits[static_cast<uint8_t>(value[index])];
+    combined |= digits[index];
+  }
+  if (combined > 0xf) {
+    return {};
   }
 
-  if (hexType == HexColorType::Short) {
-    return static_cast<uint8_t>(result * 16 + result);
-  } else {
-    return static_cast<uint8_t>(result);
-  }
-}
+  constexpr size_t digitsPerChannel = DigitCount < 6 ? 1 : 2;
+  constexpr size_t channelCount = DigitCount / digitsPerChannel;
 
-constexpr bool isHexDigit(char c)
-{
-  return (c >= '0' && c <= '9') || (toLower(c) >= 'a' && toLower(c) <= 'f');
-}
+  auto decodeChannel = [&](size_t channel) -> uint8_t {
+    auto offset = channel * digitsPerChannel;
+    return static_cast<uint8_t>((digits[offset] << 4) | digits[offset + digitsPerChannel - 1]);
+  };
 
-constexpr bool isValidHexColor(std::string_view hex)
-{
-  // The syntax of a <hex-color> is a <hash-token> token whose value consists
-  // of 3, 4, 6, or 8 hexadecimal digits.
-  if (hex.size() != 3 && hex.size() != 4 && hex.size() != 6 && hex.size() != 8) {
-    return false;
-  }
-
-  for (auto c : hex) {
-    if (!isHexDigit(c)) {
-      return false;
-    }
-  }
-
-  return true;
+  return CSSColor{
+      decodeChannel(0), decodeChannel(1), decodeChannel(2), channelCount == 4 ? decodeChannel(3) : uint8_t{255}};
 }
 } // namespace detail
 
@@ -74,34 +64,18 @@ constexpr bool isValidHexColor(std::string_view hex)
 template <typename CSSColor>
 constexpr std::optional<CSSColor> parseCSSHexColor(std::string_view hexColorValue)
 {
-  if (detail::isValidHexColor(hexColorValue)) {
-    if (hexColorValue.length() == 3) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(1, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(2, 1), detail::HexColorType::Short),
-          255u};
-    } else if (hexColorValue.length() == 4) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(1, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(2, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(3, 1), detail::HexColorType::Short)};
-    } else if (hexColorValue.length() == 6) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(2, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(4, 2), detail::HexColorType::Long),
-          255u};
-    } else if (hexColorValue.length() == 8) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(2, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(4, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(6, 2), detail::HexColorType::Long)};
-    }
+  switch (hexColorValue.size()) {
+    case 3:
+      return detail::parseHexDigits<CSSColor, 3>(hexColorValue.data());
+    case 4:
+      return detail::parseHexDigits<CSSColor, 4>(hexColorValue.data());
+    case 6:
+      return detail::parseHexDigits<CSSColor, 6>(hexColorValue.data());
+    case 8:
+      return detail::parseHexDigits<CSSColor, 8>(hexColorValue.data());
+    default:
+      return {};
   }
-  return {};
 }
 
 } // namespace facebook::react
