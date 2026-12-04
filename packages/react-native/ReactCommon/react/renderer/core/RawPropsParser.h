@@ -73,6 +73,9 @@ class RawPropsParser final {
    * To be used by `RawProps` only.
    */
   const RawValue *at(const RawProps &rawProps, std::string_view key) const noexcept;
+  const RawValue *at(const RawProps &rawProps, const char *key) const noexcept;
+
+  const RawValue *valueAtCursor(const RawProps &rawProps) const noexcept;
 
   mutable std::vector<std::string_view> keys_{};
   mutable RawPropsKeyMap nameToIndex_{};
