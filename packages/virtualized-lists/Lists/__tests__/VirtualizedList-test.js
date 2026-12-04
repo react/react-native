@@ -9,6 +9,7 @@
  */
 
 import VirtualizedList from '../VirtualizedList';
+import CellRenderer from '../VirtualizedListCellRenderer';
 import {format} from 'node:util';
 import * as React from 'react';
 import {createElement, createRef} from 'react';
@@ -65,6 +66,13 @@ describe('VirtualizedList', () => {
     const cellRefs = {...listRef.current._cellRefs};
     expect(Object.keys(cellRefs)).toEqual(['i1', 'i2', 'i3']);
     const refWrites = jest.fn();
+    listRef.current._cellRefs = new Proxy(listRef.current._cellRefs, {
+      set(target, key, value) {
+        refWrites(key, value);
+        target[key] = value;
+        return true;
+      },
+    });
     for (const [key, ref] of Object.entries(cellRefs)) {
       let current = ref.current;
       Object.defineProperty(ref, 'current', {
@@ -88,7 +96,7 @@ describe('VirtualizedList', () => {
     expect(refWrites).not.toHaveBeenCalled();
     for (const key of ['i1', 'i2', 'i3']) {
       expect(listRef.current._cellRefs[key]).toBe(cellRefs[key]);
-      expect(cellRefs[key].current).not.toBeNull();
+      expect(cellRefs[key].current).toBeInstanceOf(CellRenderer);
     }
   });
 
