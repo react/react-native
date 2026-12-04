@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
+ * @generated SignedSource<<aa578fa75e1faba609800b68a36206ae>>
  */
 
 /**
@@ -216,6 +216,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableDestroyShadowTreeRevisionAsync();
+  }
+
+  bool enableDirectSubtreeMutations() override {
+    auto value = values_["enableDirectSubtreeMutations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableDirectSubtreeMutations();
   }
 
   bool enableDoubleMeasurementFixAndroid() override {

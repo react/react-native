@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
+ * @generated SignedSource<<4578c7d2f792075407fe60bd626e101f>>
  */
 
 /**
@@ -143,6 +143,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableDestroyShadowTreeRevisionAsync(): Boolean = accessor.enableDestroyShadowTreeRevisionAsync()
+
+  /**
+   * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
+   */
+  @JvmStatic
+  public fun enableDirectSubtreeMutations(): Boolean = accessor.enableDirectSubtreeMutations()
 
   /**
    * When enabled a subset of components will avoid double measurement on Android.
