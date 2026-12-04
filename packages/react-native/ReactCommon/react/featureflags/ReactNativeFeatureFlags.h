@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<899da3bc401e78edf7cd397b1e62a61c>>
  */
 
 /**
@@ -380,6 +380,11 @@ class ReactNativeFeatureFlags {
    * Re-measures text and re-sends padding and overflow insets to mounted views when the pixel density changes, so text and padded views do not keep sizes from the old density.
    */
   RN_EXPORT static bool fixTextLayoutOnPixelDensityChange();
+
+  /**
+   * Enables scroll-position stability improvements for variable-height VirtualizedLists, including spacer-length stabilization, improved native maintainVisibleContentPosition anchoring, and default anchoring.
+   */
+  RN_EXPORT static bool fixVirtualizedListMaintainVisibleContentPosition();
 
   /**
    * Fix flex basis computation to not apply FitContent constraint in the main axis for non-measure container nodes, preventing unnecessary re-measurement in scroll containers.

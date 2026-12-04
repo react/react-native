@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9f2e67fdc5a5e9e452b59c47ceb68411>>
+ * @generated SignedSource<<7f865db4c287ee8f77b28fc5c0fe4302>>
  */
 
 /**
@@ -102,6 +102,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool fixProgrammaticScrollMomentumEventsIOS();
   bool fixTextInlineViewLineHeight();
   bool fixTextLayoutOnPixelDensityChange();
+  bool fixVirtualizedListMaintainVisibleContentPosition();
   bool fixYogaFlexBasisFitContentInMainAxis();
   bool fuseboxAssertSingleHostState();
   bool fuseboxEnabledRelease();
@@ -149,7 +150,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 104> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 105> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -219,6 +220,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> fixProgrammaticScrollMomentumEventsIOS_;
   std::atomic<std::optional<bool>> fixTextInlineViewLineHeight_;
   std::atomic<std::optional<bool>> fixTextLayoutOnPixelDensityChange_;
+  std::atomic<std::optional<bool>> fixVirtualizedListMaintainVisibleContentPosition_;
   std::atomic<std::optional<bool>> fixYogaFlexBasisFitContentInMainAxis_;
   std::atomic<std::optional<bool>> fuseboxAssertSingleHostState_;
   std::atomic<std::optional<bool>> fuseboxEnabledRelease_;

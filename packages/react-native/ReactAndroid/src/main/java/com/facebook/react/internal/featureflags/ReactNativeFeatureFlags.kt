@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a6a61e2cc2bf01a35ab5c3919462ad5>>
+ * @generated SignedSource<<b1f1c6e750ba7f823b191b4c986473f7>>
  */
 
 /**
@@ -437,6 +437,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun fixTextLayoutOnPixelDensityChange(): Boolean = accessor.fixTextLayoutOnPixelDensityChange()
+
+  /**
+   * Enables scroll-position stability improvements for variable-height VirtualizedLists, including spacer-length stabilization, improved native maintainVisibleContentPosition anchoring, and default anchoring.
+   */
+  @JvmStatic
+  public fun fixVirtualizedListMaintainVisibleContentPosition(): Boolean = accessor.fixVirtualizedListMaintainVisibleContentPosition()
 
   /**
    * Fix flex basis computation to not apply FitContent constraint in the main axis for non-measure container nodes, preventing unnecessary re-measurement in scroll containers.

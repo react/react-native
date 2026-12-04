@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<407c8e5915db07bb6cc2b9ba4449750a>>
+ * @generated SignedSource<<32abe9d6748826e5326718f6a89048bb>>
  */
 
 /**
@@ -444,6 +444,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool fixTextLayoutOnPixelDensityChange() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("fixTextLayoutOnPixelDensityChange");
+    return method(javaProvider_);
+  }
+
+  bool fixVirtualizedListMaintainVisibleContentPosition() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("fixVirtualizedListMaintainVisibleContentPosition");
     return method(javaProvider_);
   }
 
@@ -1007,6 +1013,11 @@ bool JReactNativeFeatureFlagsCxxInterop::fixTextLayoutOnPixelDensityChange(
   return ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::fixVirtualizedListMaintainVisibleContentPosition(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::fixVirtualizedListMaintainVisibleContentPosition();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::fixYogaFlexBasisFitContentInMainAxis(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::fixYogaFlexBasisFitContentInMainAxis();
@@ -1422,6 +1433,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "fixTextLayoutOnPixelDensityChange",
         JReactNativeFeatureFlagsCxxInterop::fixTextLayoutOnPixelDensityChange),
+      makeNativeMethod(
+        "fixVirtualizedListMaintainVisibleContentPosition",
+        JReactNativeFeatureFlagsCxxInterop::fixVirtualizedListMaintainVisibleContentPosition),
       makeNativeMethod(
         "fixYogaFlexBasisFitContentInMainAxis",
         JReactNativeFeatureFlagsCxxInterop::fixYogaFlexBasisFitContentInMainAxis),

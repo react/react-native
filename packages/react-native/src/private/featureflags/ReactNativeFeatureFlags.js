@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<581558c9591efde03b925773bbf05e66>>
+ * @generated SignedSource<<c6cb565e7f74a2d1a2bd653dfd16e97f>>
  * @flow strict
  * @noformat
  */
@@ -117,6 +117,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   fixProgrammaticScrollMomentumEventsIOS: Getter<boolean>,
   fixTextInlineViewLineHeight: Getter<boolean>,
   fixTextLayoutOnPixelDensityChange: Getter<boolean>,
+  fixVirtualizedListMaintainVisibleContentPosition: Getter<boolean>,
   fixYogaFlexBasisFitContentInMainAxis: Getter<boolean>,
   fuseboxAssertSingleHostState: Getter<boolean>,
   fuseboxEnabledRelease: Getter<boolean>,
@@ -501,6 +502,10 @@ export const fixTextInlineViewLineHeight: Getter<boolean> = createNativeFlagGett
  * Re-measures text and re-sends padding and overflow insets to mounted views when the pixel density changes, so text and padded views do not keep sizes from the old density.
  */
 export const fixTextLayoutOnPixelDensityChange: Getter<boolean> = createNativeFlagGetter('fixTextLayoutOnPixelDensityChange', false);
+/**
+ * Enables scroll-position stability improvements for variable-height VirtualizedLists, including spacer-length stabilization, improved native maintainVisibleContentPosition anchoring, and default anchoring.
+ */
+export const fixVirtualizedListMaintainVisibleContentPosition: Getter<boolean> = createNativeFlagGetter('fixVirtualizedListMaintainVisibleContentPosition', false);
 /**
  * Fix flex basis computation to not apply FitContent constraint in the main axis for non-measure container nodes, preventing unnecessary re-measurement in scroll containers.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b58702a0f594f409c0d20fd497395fde>>
+ * @generated SignedSource<<1de551d73a93d8ed040a94001f3be38f>>
  */
 
 /**
@@ -163,6 +163,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun fixTextInlineViewLineHeight(): Boolean
 
   @DoNotStrip @JvmStatic public external fun fixTextLayoutOnPixelDensityChange(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun fixVirtualizedListMaintainVisibleContentPosition(): Boolean
 
   @DoNotStrip @JvmStatic public external fun fixYogaFlexBasisFitContentInMainAxis(): Boolean
 
