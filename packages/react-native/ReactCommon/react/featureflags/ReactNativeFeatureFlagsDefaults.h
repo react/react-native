@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7a81ab39c483265b1e958b1091a60778>>
+ * @generated SignedSource<<b5eb43138c2173874eb1980b4b0b09fb>>
  */
 
 /**
@@ -274,6 +274,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableVirtualViewContainerStateExperimental() override {
+    return false;
+  }
+
+  bool enableVirtualizedListMaintainVisibleContentPosition() override {
     return false;
   }
 

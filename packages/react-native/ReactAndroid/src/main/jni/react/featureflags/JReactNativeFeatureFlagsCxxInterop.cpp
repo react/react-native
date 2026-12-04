@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<407c8e5915db07bb6cc2b9ba4449750a>>
+ * @generated SignedSource<<740b3a4ce4d4872f7b8e5db7bc34df2c>>
  */
 
 /**
@@ -408,6 +408,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableVirtualViewContainerStateExperimental() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableVirtualViewContainerStateExperimental");
+    return method(javaProvider_);
+  }
+
+  bool enableVirtualizedListMaintainVisibleContentPosition() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableVirtualizedListMaintainVisibleContentPosition");
     return method(javaProvider_);
   }
 
@@ -977,6 +983,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperime
   return ReactNativeFeatureFlags::enableVirtualViewContainerStateExperimental();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableVirtualizedListMaintainVisibleContentPosition(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableVirtualizedListMaintainVisibleContentPosition();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::fixBorderlessRippleAndroid();
@@ -1404,6 +1415,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableVirtualViewContainerStateExperimental",
         JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperimental),
+      makeNativeMethod(
+        "enableVirtualizedListMaintainVisibleContentPosition",
+        JReactNativeFeatureFlagsCxxInterop::enableVirtualizedListMaintainVisibleContentPosition),
       makeNativeMethod(
         "fixBorderlessRippleAndroid",
         JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid),

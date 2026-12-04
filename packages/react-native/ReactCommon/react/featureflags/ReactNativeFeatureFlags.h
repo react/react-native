@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<3a0e51e5d4982dfca714485e681d9110>>
  */
 
 /**
@@ -350,6 +350,11 @@ class ReactNativeFeatureFlags {
    * Enables the experimental version of `VirtualViewContainerState`.
    */
   RN_EXPORT static bool enableVirtualViewContainerStateExperimental();
+
+  /**
+   * Enables scroll-position stability improvements for variable-height VirtualizedLists, including spacer-length stabilization, improved native maintainVisibleContentPosition anchoring, and default anchoring.
+   */
+  RN_EXPORT static bool enableVirtualizedListMaintainVisibleContentPosition();
 
   /**
    * Prevents a borderless ripple feedback underlay from projecting the entire view background on Android, which could hide the background and ripple.

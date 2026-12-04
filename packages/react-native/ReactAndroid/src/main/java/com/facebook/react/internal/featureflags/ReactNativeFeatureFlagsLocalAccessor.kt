@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<15c65d4497fd9f36f8902efb2812b3b2>>
+ * @generated SignedSource<<707cc7dc09ae7c9f186cbb69ac53d87f>>
  */
 
 /**
@@ -86,6 +86,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableViewRecyclingForTextCache: Boolean? = null
   private var enableViewRecyclingForViewCache: Boolean? = null
   private var enableVirtualViewContainerStateExperimentalCache: Boolean? = null
+  private var enableVirtualizedListMaintainVisibleContentPositionCache: Boolean? = null
   private var fixBorderlessRippleAndroidCache: Boolean? = null
   private var fixMappingOfEventPrioritiesBetweenFabricAndReactCache: Boolean? = null
   private var fixMultilineContentJumpAndroidCache: Boolean? = null
@@ -745,6 +746,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableVirtualViewContainerStateExperimental()
       accessedFeatureFlags.add("enableVirtualViewContainerStateExperimental")
       enableVirtualViewContainerStateExperimentalCache = cached
+    }
+    return cached
+  }
+
+  override fun enableVirtualizedListMaintainVisibleContentPosition(): Boolean {
+    var cached = enableVirtualizedListMaintainVisibleContentPositionCache
+    if (cached == null) {
+      cached = currentProvider.enableVirtualizedListMaintainVisibleContentPosition()
+      accessedFeatureFlags.add("enableVirtualizedListMaintainVisibleContentPosition")
+      enableVirtualizedListMaintainVisibleContentPositionCache = cached
     }
     return cached
   }

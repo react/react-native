@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9829941034a694056c0baf2f2e7e6574>>
+ * @generated SignedSource<<2bacbd550b01a8eb0b2850459c9a32b2>>
  */
 
 /**
@@ -161,6 +161,8 @@ class NativeReactNativeFeatureFlags
   bool enableViewRecyclingForView(jsi::Runtime& runtime);
 
   bool enableVirtualViewContainerStateExperimental(jsi::Runtime& runtime);
+
+  bool enableVirtualizedListMaintainVisibleContentPosition(jsi::Runtime& runtime);
 
   bool fixBorderlessRippleAndroid(jsi::Runtime& runtime);
 

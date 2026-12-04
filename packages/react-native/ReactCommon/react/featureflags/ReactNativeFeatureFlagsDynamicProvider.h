@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<224a696e6d9f5af0cc450c8742d565e2>>
+ * @generated SignedSource<<48251923d4f775172a1e6719f946e6af>>
  */
 
 /**
@@ -603,6 +603,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableVirtualViewContainerStateExperimental();
+  }
+
+  bool enableVirtualizedListMaintainVisibleContentPosition() override {
+    auto value = values_["enableVirtualizedListMaintainVisibleContentPosition"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableVirtualizedListMaintainVisibleContentPosition();
   }
 
   bool fixBorderlessRippleAndroid() override {
