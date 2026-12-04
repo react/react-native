@@ -724,6 +724,92 @@ function removeEmptyPodsGroup(text /*: string */) /*: string */ {
 }
 
 /**
+ * The value of a top-level `key = value;` field, unquoted and without a
+ * trailing `/* comment *​/`. Unlike findField it also reads the one-line
+ * objects (PBXFileReference, PBXBuildFile) that Xcode writes.
+ */
+function fieldValue(
+  text /*: string */,
+  obj /*: BodyRange */,
+  key /*: string */,
+) /*: ?string */ {
+  const m = new RegExp(
+    `(?:^|;)\\s*${escapeRegExp(key)} = ("(?:[^"\\\\]|\\\\.)*"|[^;]*?)(?: \\/\\*.*?\\*\\/)?;`,
+  ).exec(text.slice(obj.bodyOpen + 1, obj.bodyClose));
+  return m == null ? null : m[1].replace(/^"(.*)"$/s, '$1');
+}
+
+// The names Pod::Deintegrator (`pod deintegrate`) matches.
+const COCOAPODS_SCRIPT_PHASE =
+  /^(?:\[CP(?:-User)?\] .*|Check Pods Manifest\.lock|Copy Pods Resources|Embed Pods Frameworks|Copy Pods Frameworks)$/;
+const COCOAPODS_LIBRARY = /^(?:libPods.*\.a|Pods.*\.framework)$/i;
+// Mirrors `pod deintegrate`, so it also matches an app's own PodsShared.xcconfig.
+const COCOAPODS_XCCONFIG = /^Pods.*\.xcconfig$/i;
+
+/**
+ * Remove what `pod install` adds to an app's pbxproj — the `[CP]` script
+ * phases, the linked Pods library, the Pods xcconfigs layered under each build
+ * configuration, and then the emptied `Pods` group — for apps converted
+ * without CocoaPods installed. Every other byte is left as it was.
+ */
+function removeCocoaPodsIntegration(text /*: string */) /*: string */ {
+  const scriptPhases = [];
+  forEachObjectInSection(text, 'PBXShellScriptBuildPhase', obj => {
+    const name = fieldValue(text, obj, 'name');
+    if (name != null && COCOAPODS_SCRIPT_PHASE.test(name)) {
+      scriptPhases.push(obj.uuid);
+    }
+  });
+
+  const libraries = new Set /*:: <string> */();
+  const xcconfigs = new Set /*:: <string> */();
+  forEachObjectInSection(text, 'PBXFileReference', obj => {
+    const fileNames = ['name', 'path']
+      .map(key => fieldValue(text, obj, key))
+      .filter(Boolean)
+      .map(value => value.slice(value.lastIndexOf('/') + 1));
+    if (fileNames.some(fileName => COCOAPODS_LIBRARY.test(fileName))) {
+      libraries.add(obj.uuid);
+    } else if (fileNames.some(fileName => COCOAPODS_XCCONFIG.test(fileName))) {
+      xcconfigs.add(obj.uuid);
+    }
+  });
+
+  const libraryBuildFiles = [];
+  forEachObjectInSection(text, 'PBXBuildFile', obj => {
+    if (libraries.has(fieldValue(text, obj, 'fileRef') ?? '')) {
+      libraryBuildFiles.push(obj.uuid);
+    }
+  });
+
+  const xcconfigUsers = [];
+  forEachObjectInSection(text, 'XCBuildConfiguration', obj => {
+    const base = fieldValue(text, obj, 'baseConfigurationReference');
+    if (xcconfigs.has(base ?? '')) {
+      xcconfigUsers.push(obj);
+    }
+  });
+
+  // Last to first, so the ranges found above still hold for the earlier ones.
+  let out = text;
+  for (const obj of xcconfigUsers.reverse()) {
+    out = removeField(out, obj, 'baseConfigurationReference');
+  }
+  // Objects before member lines: a one-line object whose fields hold a comma
+  // would otherwise read as a member line.
+  const removed = [
+    ...scriptPhases,
+    ...libraryBuildFiles,
+    ...libraries,
+    ...xcconfigs,
+  ];
+  for (const uuid of removed) {
+    out = removeObjectByUuid(out, uuid);
+  }
+  return removeEmptyPodsGroup(removeArrayMembersByUuid(out, removed));
+}
+
+/**
  * Remove the dangling `JavaScriptCore.framework` PBXFileReference the
  * community template has carried since RN 0.60 (an SDK framework reference
  * left over from the pre-Hermes JSC-via-CocoaPods era). It's navigator-only —
@@ -800,5 +886,6 @@ module.exports = {
   removeField,
   removeArrayStringValues,
   removeEmptyPodsGroup,
+  removeCocoaPodsIntegration,
   removeDanglingJavaScriptCoreRef,
 };

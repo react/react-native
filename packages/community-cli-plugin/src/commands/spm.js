@@ -51,8 +51,10 @@ const spmCommand: Command = {
     {
       name: '--deintegrate',
       description:
-        '[add] Run `pod deintegrate` and strip React Native from the Podfile ' +
-        'before injecting (CocoaPods → SwiftPM migration).',
+        '[add] Remove the CocoaPods integration from the .xcodeproj before ' +
+        'injecting (CocoaPods → SwiftPM migration). Uses `pod deintegrate` ' +
+        'when CocoaPods is installed; CocoaPods is not required. The Podfile ' +
+        'is kept.',
     },
     {
       name: '--artifacts <path>',
