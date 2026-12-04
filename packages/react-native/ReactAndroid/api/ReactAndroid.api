@@ -6392,6 +6392,7 @@ public class com/facebook/react/views/textinput/ReactTextInputManager : com/face
 	public final fun setIncludeFontPadding (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
 	public final fun setInlineImageLeft (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/String;)V
 	public final fun setInlineImagePadding (Lcom/facebook/react/views/textinput/ReactEditText;I)V
+	public final fun setIsControlled (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
 	public final fun setKeyboardType (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/String;)V
 	public final fun setLetterSpacing (Lcom/facebook/react/views/textinput/ReactEditText;F)V
 	public final fun setLineHeight (Lcom/facebook/react/views/textinput/ReactEditText;I)V

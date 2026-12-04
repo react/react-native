@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cdff9d8521366a5ab71b9cacd2415c83>>
+ * @generated SignedSource<<ede3daa56e61dcbf5bb8646f9bf1cad1>>
  */
 
 /**
@@ -244,6 +244,10 @@ bool ReactNativeFeatureFlags::enableResizeObserverByDefault() {
 
 bool ReactNativeFeatureFlags::enableSwiftUIBasedFilters() {
   return getAccessor().enableSwiftUIBasedFilters();
+}
+
+bool ReactNativeFeatureFlags::enableSynchronousTextInputChange() {
+  return getAccessor().enableSynchronousTextInputChange();
 }
 
 bool ReactNativeFeatureFlags::enableViewCulling() {

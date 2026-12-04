@@ -615,6 +615,7 @@ export type AndroidTextInputNativeProps = Readonly<{
   /**
    * "Private" fields used by TextInput.js and not users of this component directly
    */
+  isControlled?: ?boolean,
   mostRecentEventCount: Int32,
   text?: ?string,
 }>;
@@ -707,6 +708,7 @@ export const __INTERNAL_VIEW_CONFIG: PartialViewConfig = {
     fontVariationSettings: fontVariationSettingsAttribute,
     allowFontScaling: true,
     onSelectionChange: true,
+    isControlled: true,
     mostRecentEventCount: true,
     inlineImageLeft: true,
     editable: true,

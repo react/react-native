@@ -1317,8 +1317,13 @@ public class FabricUIManager
             mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
         if (firstEventForFrame) {
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
+          return;
         }
-        return;
+        if (canCoalesceEvent) {
+          return;
+        }
+        // An event that cannot be coalesced must not be dropped. It is queued below and runs in
+        // the same synchronous beat as the first event.
       }
     }
 
@@ -1377,6 +1382,26 @@ public class FabricUIManager
     mMountItemDispatcher.addViewCommandMountItem(
         MountItemFactory.createDispatchCommandMountItem(
             surfaceId, reactTag, commandId, commandArgs));
+    maybeDispatchViewCommandsOnUiThread();
+  }
+
+  /**
+   * A synchronous TextInput change event runs JS on the UI thread. Run the view commands it sends
+   * (e.g. setTextAndSelection) now, so the corrected text is drawn in the same frame.
+   */
+  private void maybeDispatchViewCommandsOnUiThread() {
+    if (!ReactNativeFeatureFlags.enableSynchronousTextInputChange()
+        || !UiThreadUtil.isOnUiThread()) {
+      return;
+    }
+    Runnable runnable =
+        new GuardedRunnable(mReactApplicationContext) {
+          @Override
+          public void runGuarded() {
+            mMountItemDispatcher.tryDispatchMountItems();
+          }
+        };
+    runnable.run();
   }
 
   @AnyThread
@@ -1397,6 +1422,7 @@ public class FabricUIManager
           MountItemFactory.createDispatchCommandMountItem(
               surfaceId, reactTag, commandId, commandArgs));
     }
+    maybeDispatchViewCommandsOnUiThread();
   }
 
   @Override

@@ -165,6 +165,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   private var wasMultiline = false
 
   public var stateWrapper: StateWrapper? = null
+  internal var isControlled: Boolean = false
   internal var disableTextDiffing: Boolean = false
   protected var isSettingTextFromState: Boolean = false
 

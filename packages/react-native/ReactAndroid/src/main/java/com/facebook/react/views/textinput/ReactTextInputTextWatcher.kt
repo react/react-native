@@ -63,6 +63,8 @@ internal class ReactTextInputTextWatcher(
     }
 
     // The event that contains the event counter and updates it must be sent first.
+    val isSynchronous =
+        editText.isControlled && ReactNativeFeatureFlags.enableSynchronousTextInputChange()
     eventDispatcher?.dispatchEvent(
         ReactTextChangedEvent(
             surfaceId,
@@ -71,6 +73,7 @@ internal class ReactTextInputTextWatcher(
             editText.incrementAndGetEventCounter(),
             editText.selectionStart,
             editText.selectionEnd,
+            isSynchronous,
         ),
     )
   }
