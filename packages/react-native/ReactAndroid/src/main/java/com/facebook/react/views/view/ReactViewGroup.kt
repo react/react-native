@@ -578,10 +578,13 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   internal fun requestFocusFromJS() {
-    if (isAttachedToWindow) {
-      super.requestFocus(FOCUS_DOWN, null)
-    } else {
+    if (!isAttachedToWindow) {
       focusOnAttach = true
+    } else if (isFocusable) {
+      val focusableInTouchMode = isFocusableInTouchMode
+      isFocusableInTouchMode = true
+      super.requestFocus(FOCUS_DOWN, null)
+      isFocusableInTouchMode = focusableInTouchMode
     }
   }
 
