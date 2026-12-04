@@ -42,9 +42,13 @@ FabricMountingManager::FabricMountingManager(
     : javaUIManager_(javaUIManager) {}
 
 FabricMountingManager::~FabricMountingManager() {
-  // Manually reset `javaUIManager_` since FabricMountingManager may be retained
-  // from a GC thread (destroyUnmountedShadowNode)
-  jni::ThreadScope::WithClassLoader([&]() { javaUIManager_.reset(); });
+  // Release the Java references in a JNI thread scope, since
+  // FabricMountingManager may be retained from a GC thread
+  // (destroyUnmountedShadowNode)
+  jni::ThreadScope::WithClassLoader([&]() {
+    javaUIManager_.reset();
+    componentNames_.clear();
+  });
 }
 
 void FabricMountingManager::onSurfaceStart(SurfaceId surfaceId) {
@@ -291,20 +295,6 @@ inline std::pair<int, int> computeBufferSizes(
   return std::make_pair(batchMountItemIntsSize, batchMountItemObjectsSize);
 }
 
-// TODO: this method will be removed when binding for components are code-gen
-jni::local_ref<jstring> getPlatformComponentName(const ShadowView& shadowView) {
-  constexpr static std::string_view scrollViewComponentName = "ScrollView";
-
-  if (scrollViewComponentName == shadowView.componentName) {
-    const auto& newViewProps =
-        static_cast<const ScrollViewProps&>(*shadowView.props);
-    if (newViewProps.getProbablyMoreHorizontalThanVertical_DEPRECATED()) {
-      return jni::make_jstring("AndroidHorizontalScrollView");
-    }
-  }
-  return jni::make_jstring(shadowView.componentName);
-}
-
 inline float scale(Float value, Float pointScaleFactor) {
   std::feclearexcept(FE_ALL_EXCEPT);
   float result = value * pointScaleFactor;
@@ -424,13 +414,12 @@ inline void writeMountItemPreamble(
 
 inline void writeCreateMountItem(
     InstructionBuffer& buffer,
-    const CppMountItem& mountItem) {
+    const CppMountItem& mountItem,
+    jni::alias_ref<jstring> componentName) {
   int isLayoutable =
       mountItem.newChildShadowView.layoutMetrics != EmptyLayoutMetrics ? 1 : 0;
   buffer.writeIntArray(
       std::array<int, 2>{mountItem.newChildShadowView.tag, isLayoutable});
-
-  auto componentName = getPlatformComponentName(mountItem.newChildShadowView);
 
   jni::local_ref<jobject> props =
       getProps(mountItem.oldChildShadowView, mountItem.newChildShadowView);
@@ -588,6 +577,28 @@ inline void writeUpdateOverflowInsetMountItem(
 }
 
 } // namespace
+
+// TODO: this method will be removed when binding for components are code-gen
+jni::alias_ref<jstring> FabricMountingManager::getPlatformComponentName(
+    const ShadowView& shadowView) {
+  const char* name = shadowView.componentName;
+  if (std::string_view{name} == "ScrollView") {
+    const auto& scrollViewProps =
+        static_cast<const ScrollViewProps&>(*shadowView.props);
+    if (scrollViewProps.getProbablyMoreHorizontalThanVertical_DEPRECATED()) {
+      name = "AndroidHorizontalScrollView";
+    }
+  }
+
+  std::lock_guard lock(componentNamesMutex_);
+  auto it = componentNames_.find(std::string_view{name});
+  if (it == componentNames_.end()) {
+    it =
+        componentNames_.emplace(name, jni::make_global(jni::make_jstring(name)))
+            .first;
+  }
+  return it->second;
+}
 
 void FabricMountingManager::executeMount(
     const MountingTransaction& transaction,
@@ -970,7 +981,10 @@ void FabricMountingManager::executeMount(
 
     switch (mountItemType) {
       case CppMountItem::Type::Create:
-        writeCreateMountItem(buffer, mountItem);
+        writeCreateMountItem(
+            buffer,
+            mountItem,
+            getPlatformComponentName(mountItem.newChildShadowView));
         break;
       case CppMountItem::Type::Delete:
         writeDeleteMountItem(buffer, mountItem);
