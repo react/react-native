@@ -4,21 +4,12 @@
 # LICENSE file in the root directory of this source tree.
 
 require 'digest'
+require_relative '../../scripts/cocoapods/maven_artifact'
 
 HERMES_GITHUB_URL = "https://github.com/facebook/hermes.git"
 ENV_BUILD_FROM_SOURCE = "RCT_BUILD_HERMES_FROM_SOURCE"
 MAVEN_CENTRAL_REPOSITORY = "https://repo1.maven.org/maven2"
 REACT_NATIVE_MAVEN_MIRROR_REPOSITORY = "https://repo.reactnative.dev/maven2"
-UNPUBLISHED_HERMES_VERSION = "1000.0.0"
-
-# Memoized results of requests to the Maven repositories (mirror or central).
-# hermes-engine.podspec is evaluated several times during a single
-# `pod install`, and every evaluation re-resolves the artifact source from
-# scratch; without memoization that re-issues identical artifact existence
-# probes. The answers should not change within one install, so each request
-# is issued at most once per process.
-HERMES_ARTIFACT_EXISTS_CACHE = {}
-
 module HermesEngineSourceType
     LOCAL_PREBUILT_TARBALL = :local_prebuilt_tarball
     DOWNLOAD_PREBUILD_RELEASE_TARBALL = :download_prebuild_release_tarball
@@ -100,7 +91,7 @@ def force_build_from_stable_branch(react_native_path)
 end
 
 def release_artifact_exists(version)
-    return release_tarball_urls(version, :debug).any? { |url| hermes_artifact_exists(url) }
+    return !ReactNativeMavenArtifact.find_available(release_tarball_urls(version, :debug)).nil?
 end
 
 def podspec_source(source_type, version, react_native_path)
@@ -202,7 +193,7 @@ end
 
 def release_tarball_url(version, build_type)
     candidates = release_tarball_urls(version, build_type)
-    return candidates.find { |url| hermes_artifact_exists(url) } || candidates.first
+    return ReactNativeMavenArtifact.find_available(candidates) || candidates.first
 end
 
 def release_tarball_urls(version, build_type)
@@ -346,28 +337,8 @@ def resolve_url_redirects(url)
     return (`curl -Ls -o /dev/null -w %{url_effective} \"#{url}\"`)
 end
 
-# This function checks that Hermes artifact exists.
-# As of now it should check it on the Maven repo.
-# The probe is memoized, so repeated podspec evaluations in one `pod install`
-# don't re-request the same URL. Only conclusive answers are cached: if curl
-# never got an HTTP status (DNS failure, no route, ...) the probe is left
-# uncached so a transient hiccup doesn't permanently mark the artifact as
-# missing.
-#
-# Parameters
-# - tarball_url: the URL of the Hermes artifact to probe
 def hermes_artifact_exists(tarball_url)
-    unpublished_version = Regexp.escape(UNPUBLISHED_HERMES_VERSION)
-    return false if tarball_url.match?(%r{/#{unpublished_version}(?:-SNAPSHOT)?/})
-
-    unless HERMES_ARTIFACT_EXISTS_CACHE.key?(tarball_url)
-        # -L is used to follow redirects, useful for the nightlies
-        # I also needed to wrap the url in quotes to avoid escaping & and ?.
-        http_code = `curl -o /dev/null --silent -Iw '%{http_code}' -L "#{tarball_url}"`
-        return false if !$?.success? || http_code == "000"
-        HERMES_ARTIFACT_EXISTS_CACHE[tarball_url] = (http_code == "200")
-    end
-    return HERMES_ARTIFACT_EXISTS_CACHE[tarball_url]
+    !ReactNativeMavenArtifact.find_available([tarball_url]).nil?
 end
 
 def hermes_log(message, level = :warning)

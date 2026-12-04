@@ -119,8 +119,8 @@ class ReactNativeDependenciesUtils
               abort_if_use_local_rndeps_with_no_file()
             end
 
-            artifacts_exists = ENV["RCT_USE_RN_DEP"] == "1" && (@@use_nightly ? nightly_artifact_exists(@@react_native_version) : release_artifact_exists(@@react_native_version))
             use_local_xcframework = ENV["RCT_USE_LOCAL_RN_DEP"] && File.exist?(ENV["RCT_USE_LOCAL_RN_DEP"])
+            artifacts_exists = !use_local_xcframework && ENV["RCT_USE_RN_DEP"] == "1" && (@@use_nightly ? nightly_artifact_exists(@@react_native_version) : release_artifact_exists(@@react_native_version))
 
             @@build_from_source = !use_local_xcframework && !artifacts_exists
 
@@ -233,7 +233,7 @@ class ReactNativeDependenciesUtils
 
     def self.release_tarball_url(version, build_type)
         candidates = release_tarball_urls(version, build_type)
-        return candidates.find { |url| artifact_exists(url) } || candidates.first
+        return ReactNativeMavenArtifact.find_available(candidates) || candidates.first
     end
 
     def self.release_tarball_urls(version, build_type)
@@ -375,7 +375,7 @@ class ReactNativeDependenciesUtils
     end
 
     def self.release_artifact_exists(version)
-        return release_tarball_urls(version, :debug).any? { |url| artifact_exists(url) }
+        return !ReactNativeMavenArtifact.find_available(release_tarball_urls(version, :debug)).nil?
     end
 
     def self.nightly_artifact_exists(version)
