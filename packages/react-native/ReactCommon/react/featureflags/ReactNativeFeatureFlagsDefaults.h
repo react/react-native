@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7a81ab39c483265b1e958b1091a60778>>
+ * @generated SignedSource<<b6755a89e3feae88aa3ea8d9f1fd42f0>>
  */
 
 /**
@@ -41,10 +41,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return true;
   }
 
-  bool defaultTextToOverflowHidden() override {
-    return true;
-  }
-
   bool deferTextInputTruncationIOS() override {
     return false;
   }
@@ -69,10 +65,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
-  bool disableTextLayoutManagerCacheAndroid() override {
-    return false;
-  }
-
   bool disableViewPreallocationAndroid() override {
     return false;
   }
@@ -87,10 +79,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableAliasedTextRoleInheritance() override {
     return false;
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    return true;
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {

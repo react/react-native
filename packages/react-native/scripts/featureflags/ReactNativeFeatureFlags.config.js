@@ -82,17 +82,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
-    defaultTextToOverflowHidden: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2026-02-13',
-        description:
-          'When enabled, sets the default overflow style for Text components to hidden instead of visible.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     deferTextInputTruncationIOS: {
       defaultValue: false,
       metadata: {
@@ -158,17 +147,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    disableTextLayoutManagerCacheAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-05-28',
-        description:
-          'Turns off the global measurement cache used by TextLayoutManager on Android.',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     disableViewPreallocationAndroid: {
       defaultValue: false,
       metadata: {
@@ -209,17 +187,6 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2026-10-30',
         description:
           'When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    enableAndroidTextMeasurementOptimizations: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2025-07-01',
-        description:
-          'Enables various optimizations throughout the path of measuring text on Android.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

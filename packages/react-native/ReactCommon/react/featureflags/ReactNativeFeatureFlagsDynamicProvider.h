@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<224a696e6d9f5af0cc450c8742d565e2>>
+ * @generated SignedSource<<4d44dae1fec44d0b043a76c5696203d3>>
  */
 
 /**
@@ -74,15 +74,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
   }
 
-  bool defaultTextToOverflowHidden() override {
-    auto value = values_["defaultTextToOverflowHidden"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::defaultTextToOverflowHidden();
-  }
-
   bool deferTextInputTruncationIOS() override {
     auto value = values_["deferTextInputTruncationIOS"];
     if (!value.isNull()) {
@@ -137,15 +128,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::disableMountItemReorderingAndroid();
   }
 
-  bool disableTextLayoutManagerCacheAndroid() override {
-    auto value = values_["disableTextLayoutManagerCacheAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableTextLayoutManagerCacheAndroid();
-  }
-
   bool disableViewPreallocationAndroid() override {
     auto value = values_["disableViewPreallocationAndroid"];
     if (!value.isNull()) {
@@ -180,15 +162,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    auto value = values_["enableAndroidTextMeasurementOptimizations"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::enableAndroidTextMeasurementOptimizations();
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
