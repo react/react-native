@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe927f4acf804e05b74dbe606e39746f>>
+ * @generated SignedSource<<9b5e3dd88d7b506366fe255d80b17d3c>>
  */
 
 /**
@@ -23,7 +23,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
-  private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
@@ -148,15 +147,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.cxxNativeAnimatedEnabled()
       cxxNativeAnimatedEnabledCache = cached
-    }
-    return cached
-  }
-
-  override fun defaultTextToOverflowHidden(): Boolean {
-    var cached = defaultTextToOverflowHiddenCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.defaultTextToOverflowHidden()
-      defaultTextToOverflowHiddenCache = cached
     }
     return cached
   }
