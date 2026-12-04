@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9829941034a694056c0baf2f2e7e6574>>
+ * @generated SignedSource<<d36b091d41608e96032ec27177955aaf>>
  */
 
 /**
@@ -45,6 +45,8 @@ class NativeReactNativeFeatureFlags
   bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
 
   bool defaultTextToOverflowHidden(jsi::Runtime& runtime);
+
+  bool deferPreparedLayoutReactTagsToMountAndroid(jsi::Runtime& runtime);
 
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 

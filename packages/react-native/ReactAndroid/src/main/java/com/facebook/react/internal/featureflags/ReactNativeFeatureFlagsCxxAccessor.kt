@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe927f4acf804e05b74dbe606e39746f>>
+ * @generated SignedSource<<b34b5c18c8e2c54e0c11402ea01e7c43>>
  */
 
 /**
@@ -24,6 +24,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
   private var defaultTextToOverflowHiddenCache: Boolean? = null
+  private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
@@ -157,6 +158,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.defaultTextToOverflowHidden()
       defaultTextToOverflowHiddenCache = cached
+    }
+    return cached
+  }
+
+  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean {
+    var cached = deferPreparedLayoutReactTagsToMountAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.deferPreparedLayoutReactTagsToMountAndroid()
+      deferPreparedLayoutReactTagsToMountAndroidCache = cached
     }
     return cached
   }

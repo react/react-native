@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<407c8e5915db07bb6cc2b9ba4449750a>>
+ * @generated SignedSource<<48f893aa243ed43acdb9df8ee7d6e25a>>
  */
 
 /**
@@ -60,6 +60,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool defaultTextToOverflowHidden() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("defaultTextToOverflowHidden");
+    return method(javaProvider_);
+  }
+
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("deferPreparedLayoutReactTagsToMountAndroid");
     return method(javaProvider_);
   }
 
@@ -687,6 +693,11 @@ bool JReactNativeFeatureFlagsCxxInterop::defaultTextToOverflowHidden(
   return ReactNativeFeatureFlags::defaultTextToOverflowHidden();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::deferTextInputTruncationIOS();
@@ -1230,6 +1241,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "defaultTextToOverflowHidden",
         JReactNativeFeatureFlagsCxxInterop::defaultTextToOverflowHidden),
+      makeNativeMethod(
+        "deferPreparedLayoutReactTagsToMountAndroid",
+        JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid),
       makeNativeMethod(
         "deferTextInputTruncationIOS",
         JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS),

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<fb1b480d1d309db08215a17ecf8eeb6a>>
  */
 
 /**
@@ -60,6 +60,11 @@ class ReactNativeFeatureFlags {
    * When enabled, sets the default overflow style for Text components to hidden instead of visible.
    */
   RN_EXPORT static bool defaultTextToOverflowHidden();
+
+  /**
+   * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
+   */
+  RN_EXPORT static bool deferPreparedLayoutReactTagsToMountAndroid();
 
   /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
