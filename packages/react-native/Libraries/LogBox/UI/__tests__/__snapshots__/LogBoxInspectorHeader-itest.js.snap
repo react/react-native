@@ -6,7 +6,6 @@ exports[`LogBoxInspectorHeader should render both buttons for two total 1`] = `
   experimental_onSafeAreaInsetsChange="true"
 >
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     alignItems="center"
     aspectRatio="1"
@@ -44,7 +43,6 @@ exports[`LogBoxInspectorHeader should render both buttons for two total 1`] = `
     Log 2 of 2
   </rn-paragraph>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     alignItems="center"
     aspectRatio="1"
@@ -141,7 +139,6 @@ exports[`LogBoxInspectorHeader should render two buttons for three or more total
   experimental_onSafeAreaInsetsChange="true"
 >
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     alignItems="center"
     aspectRatio="1"
@@ -179,7 +176,6 @@ exports[`LogBoxInspectorHeader should render two buttons for three or more total
     Log 1 of 3
   </rn-paragraph>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     alignItems="center"
     aspectRatio="1"
