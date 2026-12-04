@@ -17,6 +17,7 @@ import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -25,6 +26,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStructure
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import com.facebook.common.logging.FLog
 import com.facebook.react.R
@@ -41,14 +43,15 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.OnInterceptTouchEventListener
 import com.facebook.react.touch.ReactHitSlopView
 import com.facebook.react.touch.ReactInterceptingViewGroup
-import com.facebook.react.uimanager.BackgroundStyleApplicator.clipToPaddingBox
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getPaddingBoxRect
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBackgroundColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderRadius
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderStyle
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderWidth
+import com.facebook.react.uimanager.BackgroundStyleApplicator.setFeedbackOverlay
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setFeedbackUnderlay
+import com.facebook.react.uimanager.BackgroundStyleApplicator.updatePaddingBoxClip
 import com.facebook.react.uimanager.BlendModeHelper.needsIsolatedLayer
 import com.facebook.react.uimanager.HasElevatedDescendantCache
 import com.facebook.react.uimanager.LengthPercentage
@@ -162,6 +165,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
       AccessibilityManager.AccessibilityStateChangeListener? =
       null
   private var focusOnAttach = false
+  // Receives the HOVER_EXIT that pairs with the last accessibility HOVER_ENTER.
+  private var accessibilityHoverSource: View? = null
 
   internal var nativeBackgroundMap: ReadableMap? = null
   internal var nativeForegroundMap: ReadableMap? = null
@@ -192,6 +197,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     allChildrenCount = 0
     clippingRect = null
     hitSlopRect = null
+    axOrderList = null
     // pointerEvents setter reads _overflow, so _overflow must be assigned first.
     _overflow = Overflow.VISIBLE
     pointerEvents = PointerEvents.AUTO
@@ -202,6 +208,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     backfaceOpacity = 1f
     backfaceVisible = true
     childrenRemovedWhileTransitioning = null
+    accessibilityHoverSource = null
     nativeBackgroundMap = null
     nativeForegroundMap = null
   }
@@ -217,6 +224,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
         allChildren[i]?.removeOnLayoutChangeListener(childrenLayoutChangeListener)
       }
     }
+
+    sendPendingAccessibilityHoverExit()
 
     // Set default field values
     initView()
@@ -314,9 +323,80 @@ public open class ReactViewGroup public constructor(context: Context?) :
     @Suppress("DEPRECATION")
     if (ReactFeatureFlags.dispatchPointerEvents) {
       // Match the logic from onTouchEvent if pointer events are enabled
-      return canBeTouchTarget(pointerEvents)
+      val canBeTarget = canBeTouchTarget(pointerEvents)
+      if (canBeTarget || accessibilityHoverSource != null) {
+        updateAccessibilityHoverState(event)
+      }
+      return canBeTarget
     }
     return super.onHoverEvent(event)
+  }
+
+  /**
+   * Sends the accessibility hover events that [View.onHoverEvent] would send, which hover-based
+   * screen readers rely on. [View.onHoverEvent] can't be used here because it skips them while any
+   * child is under the pointer, including children that pointer events exclude from hit testing.
+   */
+  private fun updateAccessibilityHoverState(event: MotionEvent) {
+    val x = event.x
+    val y = event.y
+    val isHovered =
+        event.actionMasked != MotionEvent.ACTION_HOVER_EXIT &&
+            x >= 0 &&
+            y >= 0 &&
+            x < width &&
+            y < height &&
+            !hasHoverTargetChildAt(this, x, y)
+    if (accessibilityHoverSource != null) {
+      if (!isHovered) {
+        sendPendingAccessibilityHoverExit()
+      }
+      return
+    }
+    if (!isHovered) {
+      return
+    }
+    var source: View? = this
+    while (source != null && !source.isImportantForAccessibility) {
+      source = source.parent as? View
+    }
+    if (source != null) {
+      accessibilityHoverSource = source
+      source.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+    }
+  }
+
+  private fun sendPendingAccessibilityHoverExit() {
+    val hoverSource = accessibilityHoverSource ?: return
+    accessibilityHoverSource = null
+    hoverSource.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_HOVER_EXIT)
+  }
+
+  private fun hasHoverTargetChildAt(parent: ViewGroup, x: Float, y: Float): Boolean {
+    for (i in parent.childCount - 1 downTo 0) {
+      val child = parent.getChildAt(i)
+      if (child.visibility != VISIBLE) {
+        continue
+      }
+      val point = floatArrayOf(x + parent.scrollX - child.left, y + parent.scrollY - child.top)
+      if (!child.matrix.isIdentity) {
+        val inverse = Matrix()
+        child.matrix.invert(inverse)
+        inverse.mapPoints(point)
+      }
+      if (point[0] < 0 || point[1] < 0 || point[0] >= child.width || point[1] >= child.height) {
+        continue
+      }
+      when ((child as? ReactPointerEventsView)?.pointerEvents ?: PointerEvents.AUTO) {
+        PointerEvents.NONE -> continue
+        PointerEvents.BOX_NONE ->
+            if (child is ViewGroup && hasHoverTargetChildAt(child, point[0], point[1])) {
+              return true
+            }
+        else -> return true
+      }
+    }
+    return false
   }
 
   override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
@@ -332,8 +412,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
    * We override this to allow developers to determine whether they need offscreen alpha compositing
    * or not. See the documentation of needsOffscreenAlphaCompositing in View.js.
    *
-   * When [ReactNativeFeatureFlags.enableAndroidAutoOffscreenCompositingForElevation] is enabled we
-   * also report overlapping rendering for a view drawn with reduced alpha that contains a
+   * We also report overlapping rendering for a view drawn with reduced alpha that contains a
    * descendant with elevation, so the framework composites the subtree offscreen before applying
    * the alpha and the elevation shadow fades uniformly instead of rendering as banded per-primitive
    * alpha (see https://github.com/facebook/react-native/issues/23090). We report this whenever an
@@ -351,8 +430,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     // later, including native-driver opacity animations that set alpha directly on the RenderNode
     // without re-recording, then composites through that layer and the shadow fades uniformly. A
     // layer is only actually allocated when alpha < 1, so this costs nothing at full opacity.
-    return ReactNativeFeatureFlags.enableAndroidAutoOffscreenCompositingForElevation() &&
-        hasElevatedDescendant()
+    return hasElevatedDescendant()
   }
 
   internal fun hasElevatedDescendant(): Boolean =
@@ -444,17 +522,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   override var removeClippedSubviews: Boolean
-    get() {
-      if (ReactNativeFeatureFlags.disableSubviewClippingAndroid()) {
-        return false
-      }
-      return _removeClippedSubviews
-    }
+    get() = _removeClippedSubviews
     set(newValue) {
-      if (ReactNativeFeatureFlags.disableSubviewClippingAndroid()) {
-        return
-      }
-
       if (newValue == _removeClippedSubviews) {
         return
       }
@@ -679,6 +748,11 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
   }
 
+  override fun onDetachedFromWindow() {
+    sendPendingAccessibilityHoverExit()
+    super.onDetachedFromWindow()
+  }
+
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     if (nativeBackgroundMap != null) {
@@ -699,7 +773,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   internal fun applyNativeForeground(map: ReadableMap?) {
     nativeForegroundMap = map
-    foreground = map?.let { ReactDrawableHelper.createDrawableFromJSDescription(context, it) }
+    setFeedbackOverlay(
+        this,
+        map?.let { ReactDrawableHelper.createDrawableFromJSDescription(context, it) },
+    )
   }
 
   override fun onViewAdded(child: View) {
@@ -1005,9 +1082,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   override fun dispatchDraw(canvas: Canvas) {
-    if (_overflow != Overflow.VISIBLE || getTag(R.id.filter) != null) {
-      clipToPaddingBox(this, canvas)
-    }
+    updatePaddingBoxClip(this, canvas, _overflow != Overflow.VISIBLE || getTag(R.id.filter) != null)
 
     hasBackdropFilterChild =
         (0 until childCount).any { getChildAt(it).getTag(R.id.backdrop_filter) != null }
@@ -1024,6 +1099,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
       backdropCanvas = snapCanvas
       background?.draw(snapCanvas)
     }
+
 
     super.dispatchDraw(canvas)
 
@@ -1065,7 +1141,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
 
     var mixBlendMode: BlendMode? = null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && needsIsolatedLayer(this)) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       mixBlendMode = child.getTag(R.id.mix_blend_mode) as? BlendMode
       if (mixBlendMode != null) {
         val p = Paint()

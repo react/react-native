@@ -10,6 +10,7 @@
 
 import type {RNTesterModule} from '../../types/RNTesterTypes';
 
+import RNTesterText from '../../components/RNTesterText';
 import * as PressableExampleFbInternal from './PressableExampleFbInternal';
 import * as React from 'react';
 import {
@@ -146,9 +147,9 @@ function PressableDelayEvents() {
 
   function appendEvent(eventName: string) {
     const limit = 6;
-    const newEventLog = eventLog.slice(0, limit - 1);
-    newEventLog.unshift(eventName);
-    setEventLog(newEventLog);
+    setEventLog(current => {
+      return [eventName].concat(current.slice(0, limit - 1));
+    });
   }
 
   return (
@@ -191,8 +192,12 @@ function ForceTouchExample() {
           style={styles.wrapper}
           testID="pressable_3dtouch_button"
           onStartShouldSetResponder={() => true}
-          // $FlowFixMe[sketchy-null-number]
-          onResponderMove={event => setForce(event.nativeEvent?.force || 1)}
+          onResponderMove={event => {
+            const touchForce = event.nativeEvent?.force;
+            setForce(
+              touchForce != null && Boolean(touchForce) ? touchForce : 1,
+            );
+          }}
           onResponderRelease={event => setForce(0)}>
           <Text style={styles.button}>Press Me</Text>
         </View>
@@ -291,7 +296,12 @@ function PressableDisabled() {
               styles.disabledOption,
               disabled === option.value && styles.disabledOptionSelected,
             ]}>
-            <Text>{option.label}</Text>
+            <RNTesterText
+              style={
+                disabled === option.value && styles.disabledOptionSelectedText
+              }>
+              {option.label}
+            </RNTesterText>
           </Pressable>
         ))}
       </View>
@@ -309,6 +319,23 @@ function PressableDisabled() {
         </Text>
       </Pressable>
     </>
+  );
+}
+
+function RoundedPressableExample() {
+  return (
+    <View>
+      <Pressable
+        android_ripple={{color: 'red', borderless: false}}
+        style={styles.roundedPressable}>
+        <Text style={{alignSelf: 'center'}}>Background Ripple</Text>
+      </Pressable>
+      <Pressable
+        android_ripple={{color: 'red', borderless: false, foreground: true}}
+        style={styles.roundedPressable}>
+        <Text style={{alignSelf: 'center'}}>Foreground Ripple</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -343,6 +370,9 @@ const styles = StyleSheet.create({
   },
   disabledOptionSelected: {
     backgroundColor: '#cce4ff',
+  },
+  disabledOptionSelectedText: {
+    color: 'black',
   },
   disabledToggleTarget: {
     padding: 20,
@@ -396,6 +426,12 @@ const styles = StyleSheet.create({
   image: {
     height: 100,
     width: 100,
+  },
+  roundedPressable: {
+    backgroundColor: '#eee',
+    borderRadius: 100,
+    padding: 16,
+    marginTop: 10,
   },
 });
 
@@ -560,7 +596,7 @@ const examples = [
                 style={styles.image}
               />
             </Pressable>
-            <Text>use foreground</Text>
+            <RNTesterText>use foreground</RNTesterText>
           </View>
         </View>
       );
@@ -712,6 +748,15 @@ const examples = [
           />
         </Pressable>
       );
+    },
+  },
+  {
+    title: 'Rounded Pressable with Ripple',
+    description:
+      'Ripple should clip to the border radius of the Pressable' as string,
+    platform: 'android',
+    render: function (): React.Node {
+      return <RoundedPressableExample />;
     },
   },
   ...PressableExampleFbInternal.examples,

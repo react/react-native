@@ -19,6 +19,7 @@ import android.os.Build
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.PixelUtil.dpToPx
+import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.style.BorderInsets
 import com.facebook.react.uimanager.style.BorderRadiusStyle
 
@@ -167,6 +168,22 @@ internal class CompositeBackgroundDrawable(
     )
   }
 
+  fun withNewOriginalBackground(newOriginalBackground: Drawable?): CompositeBackgroundDrawable {
+    return CompositeBackgroundDrawable(
+        context,
+        newOriginalBackground,
+        outerShadows,
+        background,
+        backgroundImage,
+        border,
+        feedbackUnderlay,
+        innerShadows,
+        outline,
+        borderInsets,
+        borderRadius,
+    )
+  }
+
   fun withNewFeedbackUnderlay(newUnderlay: Drawable?): CompositeBackgroundDrawable {
     return CompositeBackgroundDrawable(
         context,
@@ -183,25 +200,28 @@ internal class CompositeBackgroundDrawable(
     )
   }
 
+  override fun onLayoutDirectionChanged(layoutDirection: Int): Boolean {
+    super.onLayoutDirectionChanged(layoutDirection)
+    invalidateSelf()
+    return true
+  }
+
   /* Android's elevation implementation requires this to be implemented to know where to draw the
   elevation shadow. */
   override fun getOutline(outline: Outline) {
     if (borderRadius?.hasRoundedBorders() == true) {
-      val pathForOutline = Path()
-
       val computedBorderRadius =
           borderRadius?.resolve(
               layoutDirection,
               context,
-              bounds.width().toFloat(),
-              bounds.height().toFloat(),
+              bounds.width().pxToDp(),
+              bounds.height().pxToDp(),
           )
 
       val computedBorderInsets = borderInsets?.resolve(layoutDirection, context)
 
-      computedBorderRadius?.let {
-        pathForOutline.addRoundRect(
-            RectF(bounds),
+      val radii =
+          computedBorderRadius?.let {
             floatArrayOf(
                 (it.topLeft.horizontal + (computedBorderInsets?.left ?: 0f)).dpToPx(),
                 (it.topLeft.vertical + (computedBorderInsets?.top ?: 0f)).dpToPx(),
@@ -211,10 +231,19 @@ internal class CompositeBackgroundDrawable(
                 (it.bottomRight.vertical + (computedBorderInsets?.bottom ?: 0f)).dpToPx(),
                 (it.bottomLeft.horizontal + (computedBorderInsets?.left ?: 0f)).dpToPx(),
                 (it.bottomLeft.vertical + (computedBorderInsets?.bottom ?: 0f)).dpToPx(),
-            ),
-            Path.Direction.CW,
-        )
+            )
+          }
+
+      // Four equal circular corners describe the same shape as the rounded path below, without
+      // building a path. Like the path, a radius larger than half the shorter side is reduced to
+      // it.
+      if (radii != null && radii.all { it == radii[0] }) {
+        outline.setRoundRect(bounds, minOf(radii[0], minOf(bounds.width(), bounds.height()) / 2f))
+        return
       }
+
+      val pathForOutline = Path()
+      radii?.let { pathForOutline.addRoundRect(RectF(bounds), it, Path.Direction.CW) }
 
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         outline.setPath(pathForOutline)
@@ -224,6 +253,41 @@ internal class CompositeBackgroundDrawable(
     } else {
       outline.setRect(bounds)
     }
+  }
+
+  /**
+   * Returns the corner radius, in pixels, when every corner shares one circular radius and no
+   * border is set, so that the border box and the padding box are the same round rect, and the
+   * round rect [getOutline] describes. Returns null otherwise.
+   */
+  fun getUniformBorderRadiusWithoutBorder(): Float? {
+    val computedBorderInsets = borderInsets?.resolve(layoutDirection, context)
+    if (
+        computedBorderInsets != null &&
+            (computedBorderInsets.left != 0f ||
+                computedBorderInsets.top != 0f ||
+                computedBorderInsets.right != 0f ||
+                computedBorderInsets.bottom != 0f)
+    ) {
+      return null
+    }
+
+    val computedBorderRadius =
+        borderRadius?.resolve(
+            layoutDirection,
+            context,
+            bounds.width().pxToDp(),
+            bounds.height().pxToDp(),
+        ) ?: return null
+    if (!computedBorderRadius.isUniform()) {
+      return null
+    }
+
+    val corner = computedBorderRadius.topLeft
+    if (corner.horizontal <= 0f || corner.horizontal != corner.vertical) {
+      return null
+    }
+    return corner.horizontal.dpToPx()
   }
 
   companion object {

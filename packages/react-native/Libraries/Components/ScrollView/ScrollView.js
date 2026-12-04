@@ -31,6 +31,7 @@ import {
   VScrollContentViewNativeComponent,
   VScrollViewNativeComponent,
 } from '../../../src/private/components/scrollview/VScrollViewNativeComponents';
+import resolveAriaProps from '../../../src/private/components/view/resolveAriaProps';
 import AnimatedImplementation from '../../Animated/AnimatedImplementation';
 import FrameRateLogger from '../../Interaction/FrameRateLogger';
 import {findNodeHandle} from '../../ReactNative/RendererProxy';
@@ -385,9 +386,37 @@ export type ScrollViewPropsIOS = Readonly<{
    * @platform ios
    */
   zoomScale?: ?number,
+
   /**
-   * This property specifies how the safe area insets are used to modify the
-   * content area of the scroll view.
+   * Controls whether and how the ScrollView keeps its content clear of the
+   * system safe areas (iOS only).
+   *
+   * `'automatic'` is strongly recommended anywhere a ScrollView or FlatList
+   * is the root element of a given screen.
+   *
+   * Along the scrollable axis, `'always'` applies the safe area insets.
+   * `'automatic'` and `'scrollableAxes'` apply them while the content is
+   * scrollable, or while `alwaysBounce*` is true.
+   *
+   * Across the scrollable axis, `'automatic'` and `'always'` also pad the
+   * content container by the insets, such as side insets for an iPhone in
+   * landscape, or the vertical bar on iPhone Duo.
+   *
+   * - **'never'** (default): Applies no insets. Content is laid out and
+   *   scrolls under the system UI.
+   * - **'automatic'**: Applies insets along the scrollable axis, plus padding
+   *   across it.
+   * - **'scrollableAxes'**: Uses UIKit's `.scrollableAxes` insets along the
+   *   scrollable axis only.
+   * - **'always'**: Applies insets on both axes. Unlike `'automatic'`,
+   *   scrollable-axis insets remain when content fits and `alwaysBounce*` is
+   *   false.
+   *
+   * Note: With any value other than `'never'`, point-valued
+   * `contentContainerStyle` padding on an edge with a safe area inset counts
+   * toward the inset, instead of adding to it. Along the scrollable axis, the
+   * padding still adds to an inset that includes a navigation bar, tab bar or
+   * toolbar. See `contentContainerStyle`.
    *
    * @default `'never'`
    * @platform ios
@@ -469,14 +498,15 @@ export type ScrollViewPropsAndroid = Readonly<{
 }>;
 
 type StickyHeaderComponentType = component(
-  ref?: React.RefSetter<Readonly<interface {setNextHeaderY: number => void}>>,
+  ref?: React.RefSetter<
+    Readonly<interface {setNextHeaderY: (v: number) => void}>,
+  >,
   ...ScrollViewStickyHeaderProps
 );
 
 type ScrollViewBaseProps = Readonly<{
   /**
-   * These styles will be applied to the scroll view content container which
-   * wraps all of the child views.
+   * Styles applied to the content container which wraps all child views.
    *
    * Example:
    *
@@ -492,8 +522,27 @@ type ScrollViewBaseProps = Readonly<{
    *   }
    * });
    * ```
+   *
+   * **Interaction with `contentInsetAdjustmentBehavior`**
+   *
+   * Commonly, `contentContainerStyle` is used to pad items away from the
+   * screen edges or the system scrollbar.
+   *
+   * If setting `contentInsetAdjustmentBehavior` (recommended), `padding` is
+   * applied slightly differently than with a regular `<View>`:
+   *
+   * - Point values: If a system safe area inset applies on a given edge, the
+   *   **greater of** the `padding` or inset length will be applied. Along the
+   *   scrollable axis, an inset that includes a navigation bar, tab bar or
+   *   toolbar is the exception: the `padding` adds to it, keeping its spacing
+   *   from the bar. An edge without an inset, such as the top of a ScrollView
+   *   below a custom header, keeps its full `padding`.
+   * - Percentage values: Across the scrollable axis, used directly, overriding
+   *   any safe area padding. Along it, the safe area inset still applies, and
+   *   the `padding` adds to it.
    */
   contentContainerStyle?: ?ViewStyleProp,
+
   /**
    * Used to manually set the starting scroll offset.
    *
@@ -765,8 +814,6 @@ type ScrollViewBaseProps = Readonly<{
    *
    * See [RefreshControl](docs/refreshcontrol.html).
    */
-  /* $FlowFixMe[unclear-type] - how to handle generic type without existential
-   * operator? */
   refreshControl?: ?React.MixedElement,
   children?: React.Node,
   /**
@@ -1068,7 +1115,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
         UIManager.measureLayout(
           nodeHandle,
           nullthrows(findNodeHandle<$FlowFixMe>(this)),
-          // $FlowFixMe[method-unbinding] added when improving typing for this parameters
           /* $FlowFixMe[incompatible-type] Error exposed after fixing this
            * typing unsoundness in flow */
           this._textInputFocusError,
@@ -1078,7 +1124,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
         nodeHandle.measureLayout(
           this._innerView.nativeInstance,
           this._inputMeasureAndScrollToKeyboard,
-          // $FlowFixMe[method-unbinding] added when improving typing for this parameters
           /* $FlowFixMe[incompatible-type] Error exposed after fixing this
            * typing unsoundness in flow */
           this._textInputFocusError,
@@ -1586,8 +1631,8 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
       // then the second tap goes to the actual interior view)
       const {keyboardShouldPersistTaps} = this.props;
       const keyboardNeverPersistTaps =
-        // $FlowFixMe[sketchy-null-bool]
-        !keyboardShouldPersistTaps || keyboardShouldPersistTaps === 'never';
+        keyboardShouldPersistTaps == null ||
+        keyboardShouldPersistTaps === 'never';
 
       if (typeof e.target === 'number') {
         if (__DEV__) {
@@ -1669,8 +1714,8 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
 
     const {keyboardShouldPersistTaps} = this.props;
     const keyboardNeverPersistsTaps =
-      // $FlowFixMe[sketchy-null-bool]
-      !keyboardShouldPersistTaps || keyboardShouldPersistTaps === 'never';
+      keyboardShouldPersistTaps == null ||
+      keyboardShouldPersistTaps === 'never';
 
     // Dismiss the keyboard now if we didn't become responder in capture phase
     // to eat presses, but still want to dismiss on interaction.
@@ -1752,14 +1797,10 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
       this.props.contentContainerStyle,
     ];
     if (__DEV__ && this.props.style !== undefined) {
-      // $FlowFixMe[underconstrained-implicit-instantiation]
       const style = flattenStyle(this.props.style);
       const childLayoutProps = (
         ['alignItems', 'justifyContent'] as const
-      ).filter(
-        // $FlowFixMe[incompatible-use]
-        prop => style && style[prop] !== undefined,
-      );
+      ).filter(prop => style && style[prop] !== undefined);
       invariant(
         childLayoutProps.length === 0,
         'ScrollView child layout (' +
@@ -1794,7 +1835,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
           return (
             <StickyHeaderComponent
               key={key}
-              /* $FlowFixMe[incompatible-type] */
               ref={ref => this._setStickyHeaderRef(key, ref)}
               nextHeaderLayoutY={this._headerLayoutYs.get(
                 this._getKeyForIndex(nextIndex, children),
@@ -1861,7 +1901,7 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
     const {experimental_endDraggingSensitivityMultiplier, ...otherProps} =
       this.props;
     const props = {
-      ...otherProps,
+      ...resolveAriaProps(otherProps),
       alwaysBounceHorizontal,
       alwaysBounceVertical,
       style: StyleSheet.compose(baseStyle, this.props.style),
@@ -1928,7 +1968,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
       if (Platform.OS === 'ios') {
         // On iOS the RefreshControl is a child of the ScrollView.
         return (
-          // $FlowFixMe[incompatible-type] - Flow only knows element refs.
           <NativeScrollView {...props} ref={scrollViewRef}>
             {refreshControl}
             {contentContainer}
@@ -1950,7 +1989,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
             // Nested scroll should always be enabled to allow the child scroll view to handle events before passing them to the refresh control parent
             nestedScrollEnabled={props.nestedScrollEnabled ?? true}
             style={StyleSheet.compose(baseStyle, inner)}
-            // $FlowFixMe[incompatible-type] - Flow only knows element refs.
             ref={scrollViewRef}>
             {contentContainer}
           </NativeScrollView>,
@@ -1958,7 +1996,6 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
       }
     }
     return (
-      // $FlowFixMe[incompatible-type] - Flow only knows element refs.
       <NativeScrollView {...props} ref={scrollViewRef}>
         {contentContainer}
       </NativeScrollView>
@@ -1986,8 +2023,8 @@ const styles = StyleSheet.create({
 
 type RefForwarder<TNativeInstance, TPublicInstance> = {
   getForwardingRef: (
-    ?React.RefSetter<TPublicInstance>,
-  ) => (TNativeInstance | null) => void,
+    v: ?React.RefSetter<TPublicInstance>,
+  ) => (v: TNativeInstance | null) => void,
   nativeInstance: TNativeInstance | null,
   publicInstance: TPublicInstance | null,
 };
@@ -1997,7 +2034,7 @@ type RefForwarder<TNativeInstance, TPublicInstance> = {
  * once `ScrollView` is reimplemented as a functional component.
  */
 function createRefForwarder<TNativeInstance, TPublicInstance>(
-  mutator: TNativeInstance => TPublicInstance,
+  mutator: (v: TNativeInstance) => TPublicInstance,
 ): RefForwarder<TNativeInstance, TPublicInstance> {
   const state: RefForwarder<TNativeInstance, TPublicInstance> = {
     getForwardingRef: memoize(forwardedRef => {

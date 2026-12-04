@@ -5,21 +5,8 @@ category NSTextStorage(FontScaling) {
   public virtual void scaleFontSizeWithRatio:minimumFontSize:maximumFontSize:(CGFloat ratio, CGFloat minimumFontSize, CGFloat maximumFontSize);
 }
 
-category RCTBridge(Inspector) {
-  public @property (assign, readonly) BOOL inspectable;
-  public @property (assign, readonly) facebook::react::jsinspector_modern::HostTarget* inspectorTarget;
-}
-
-category RCTBridge(RCTAccessibilityManager) {
-  public @property (assign, readonly) RCTAccessibilityManager* accessibilityManager;
-}
-
 category RCTBridge(RCTDevMenu) {
   public @property (assign, readonly) RCTDevMenu* devMenu;
-}
-
-category RCTBridge(RCTDevSettings) {
-  public @property (assign, readonly) RCTDevSettings* devSettings;
 }
 
 category RCTBridge(RCTEventDispatcher) {
@@ -30,30 +17,8 @@ category RCTBridge(RCTImageLoader) {
   public @property (assign, readonly) RCTImageLoader* imageLoader;
 }
 
-category RCTBridge(RCTImageStoreManager) {
-  public @property (assign, readonly) RCTImageStoreManager* imageStoreManager;
-}
-
-category RCTBridge(RCTNetworking) {
-  public @property (assign, readonly) RCTNetworking* networking;
-}
-
-category RCTBridge(RCTSurfacePresenterStub) {
-  public virtual id<RCTSurfacePresenterStub> surfacePresenter();
-  public virtual void setSurfacePresenter:(id<RCTSurfacePresenterStub> presenter);
-}
-
-category RCTBridge(RCTTurboModule) {
-  public virtual std::shared_ptr<facebook::react::CallInvoker> jsCallInvoker();
-  public virtual std::shared_ptr<facebook::react::NativeMethodCallInvoker> decorateNativeMethodCallInvoker:(std::shared_ptr<facebook::react::NativeMethodCallInvoker> nativeMethodCallInvoker);
-}
-
 category RCTBridge(RCTUIManager) {
   public @property (assign, readonly) RCTUIManager* uiManager;
-}
-
-category RCTBridge(RCTWebSocketModule) {
-  public virtual RCTWebSocketModule* webSocketModule();
 }
 
 category RCTBridgeProxy(Cxx) {
@@ -223,6 +188,18 @@ category RCTCxxConvert(NativeShareModule_SpecShareContent) {
 
 category RCTCxxConvert(NativeWebSocketModule_SpecConnectOptions) {
   public virtual static RCTManagedPointer* JS_NativeWebSocketModule_SpecConnectOptions:(id json);
+}
+
+category RCTDevBanner(Subclassing) {
+  public virtual BOOL dimsBackground();
+  public virtual CGFloat minimumHeight();
+  public virtual NSAttributedString* attributedTextForMessage:textColor:(NSString* message, UIColor* textColor);
+  public virtual NSDirectionalEdgeInsets labelInsets();
+  public virtual NSUInteger stackLevel();
+  public virtual UIWindowLevel windowLevel();
+  public virtual _Nullable NSString* accessibilityLabelForMessage:(NSString* message);
+  public virtual _Nullable UIView* makeLeadingAccessoryView();
+  public virtual void didTapCapsule();
 }
 
 category RCTScrollViewComponentView(ScrollableProtocol) {
@@ -567,6 +544,7 @@ interface RCTAccessibilityManager : public NSObject <RCTBridgeModule> {
   public @property (assign) BOOL isInvertColorsEnabled;
   public @property (assign) BOOL isReduceMotionEnabled;
   public @property (assign) BOOL isReduceTransparencyEnabled;
+  public @property (assign) BOOL isShowBordersEnabled;
   public @property (assign) BOOL isVoiceOverEnabled;
   public @property (assign) BOOL prefersCrossFadeTransitions;
   public @property (assign, readonly) CGFloat multiplier;
@@ -676,36 +654,27 @@ interface RCTBlobManager : public NSObject <RCTBridgeModule, RCTURLRequestHandle
 interface RCTBridge : public NSObject <RCTInvalidating> {
   public @property (assign, readonly) BOOL loading;
   public @property (assign, readonly) BOOL valid;
-  public @property (copy, readonly) NSArray<Class>* moduleClasses;
   public @property (copy, readonly) NSDictionary* launchOptions;
   public @property (strong) Class executorClass;
   public @property (strong, readonly) NSURL* bundleURL;
   public @property (strong, readonly) RCTPerformanceLogger* performanceLogger;
-  public @property (weak, readonly) id<RCTBridgeDelegate> delegate;
-  public virtual BOOL isBatchActive();
-  public virtual BOOL moduleIsInitialized:(Class moduleClass);
-  public virtual NSArray* modulesConformingToProtocol:(Protocol* protocol);
   public virtual RCTBridgeModuleDecorator* bridgeModuleDecorator();
   public virtual id moduleForClass:(Class moduleClass);
   public virtual id moduleForName:(NSString* moduleName);
   public virtual id moduleForName:lazilyLoadIfNecessary:(NSString* moduleName, BOOL lazilyLoad);
-  public virtual instancetype initWithBundleURL:moduleProvider:launchOptions:(NSURL* bundleURL, RCTBridgeModuleListProvider block, NSDictionary* launchOptions);
-  public virtual instancetype initWithDelegate:launchOptions:(id<RCTBridgeDelegate> delegate, NSDictionary* launchOptions);
-  public virtual void enqueueJSCall:args:(NSString* moduleDotMethod, NSArray* args);
   public virtual void enqueueJSCall:method:args:completion:(NSString* module, NSString* method, NSArray* args, dispatch_block_t completion);
   public virtual void onFastRefresh();
   public virtual void registerSegmentWithId:path:(NSUInteger segmentId, NSString* path);
-  public virtual void reload();
-  public virtual void reloadWithReason:(NSString* reason);
-  public virtual void requestReload();
   public virtual void setRCTTurboModuleRegistry:(id<RCTTurboModuleRegistry> turboModuleRegistry);
 }
 
 interface RCTBridgeModuleDecorator : public NSObject {
+  public @property (copy, readonly) NSDictionary* launchOptions;
   public @property (strong, readonly) RCTBundleManager* bundleManager;
   public @property (strong, readonly) RCTCallableJSModules* callableJSModules;
   public @property (strong, readonly) RCTModuleRegistry* moduleRegistry;
-  public virtual instancetype initWithViewRegistry:moduleRegistry:bundleManager:callableJSModules:(RCTViewRegistry* viewRegistry, RCTModuleRegistry* moduleRegistry, RCTBundleManager* bundleManager, RCTCallableJSModules* callableJSModules);
+  public @property (strong, readonly) RCTPerformanceLogger* performanceLogger;
+  public virtual instancetype initWithViewRegistry:moduleRegistry:bundleManager:callableJSModules:launchOptions:performanceLogger:(RCTViewRegistry* viewRegistry, RCTModuleRegistry* moduleRegistry, RCTBundleManager* bundleManager, RCTCallableJSModules* callableJSModules, NSDictionary* launchOptions, RCTPerformanceLogger* performanceLogger);
   public virtual void attachInteropAPIsToModule:(id<RCTBridgeModule> bridgeModule);
 }
 
@@ -782,8 +751,8 @@ interface RCTCallInvoker : public NSObject {
 }
 
 interface RCTCallableJSModules : public NSObject {
-  public virtual void invokeModule:method:withArgs:(NSString* moduleName, NSString* methodName, NSArray* args);
-  public virtual void invokeModule:method:withArgs:onComplete:(NSString* moduleName, NSString* methodName, NSArray* args, dispatch_block_t onComplete);
+  public virtual void invokeModule:method:withArgs:(NSString* moduleName, NSString* methodName, _Nullable NSArray* args);
+  public virtual void invokeModule:method:withArgs:onComplete:(NSString* moduleName, NSString* methodName, _Nullable NSArray* args, _Nullable dispatch_block_t onComplete);
   public virtual void setBridgelessJSModuleMethodInvoker:(RCTBridgelessJSModuleMethodInvoker bridgelessJSModuleMethodInvoker);
 }
 
@@ -802,8 +771,7 @@ interface RCTComponentData : public NSObject {
   public @property (assign, readonly) Class managerClass;
   public @property (copy) void(^eventInterceptor)(NSString* eventName, NSDictionary* event, NSNumber* reactTag);
   public @property (copy, readonly) NSString* name;
-  public @property (strong, readonly) RCTViewManager* bridgelessViewManager;
-  public @property (weak, readonly) RCTViewManager* manager;
+  public @property (strong, readonly) RCTViewManager* manager;
   public virtual NSDictionary<NSString*, id>* viewConfig();
   public virtual RCTShadowView* createShadowViewWithTag:(NSNumber* tag);
   public virtual UIView* createViewWithTag:rootTag:(_Nullable NSNumber* tag, _Nullable NSNumber* rootTag);
@@ -835,6 +803,10 @@ interface RCTComponentViewRegistry : public NSObject {
 
 interface RCTComposedViewRegistry : public NSMutableDictionary {
   public virtual instancetype initWithUIManager:andRegistry:(RCTUIManager* uiManager, NSDictionary<NSNumber*, UIView*>* registry);
+}
+
+interface RCTConicGradient : public NSObject {
+  public virtual static CALayer* gradientLayerWithSize:gradient:(CGSize size, const facebook::react::ConicGradient& gradient);
 }
 
 interface RCTConvert : public NSObject {
@@ -943,6 +915,14 @@ interface RCTDecayAnimation : public NSObject <RCTAnimationDriver> {
 interface RCTDefaultReactNativeFactoryDelegate : public UIResponder <RCTReactNativeFactoryDelegate> {
 }
 
+interface RCTDevBanner : public NSObject {
+  public @property (assign, readonly) BOOL visible;
+  public virtual void dismissImmediately();
+  public virtual void hide();
+  public virtual void showMessage:color:backgroundColor:dismissButton:(NSString* message, UIColor* color, UIColor* backgroundColor, BOOL dismissButton);
+  public virtual void updateMessage:(NSString* message);
+}
+
 interface RCTDevLoadingView : public NSObject <RCTDevLoadingViewProtocol, RCTBridgeModule> {
 }
 
@@ -1026,11 +1006,14 @@ interface RCTDivisionAnimatedNode : public RCTValueAnimatedNode {
 interface RCTEnhancedScrollView : public UIScrollView {
   public @property (assign) BOOL centerContent;
   public @property (assign) BOOL disableIntervalMomentum;
+  public @property (assign) BOOL horizontal;
   public @property (assign) BOOL inverted;
+  public @property (assign) BOOL padsContentForSafeArea;
   public @property (assign) BOOL pinchGestureEnabled;
   public @property (assign) BOOL snapToEnd;
   public @property (assign) BOOL snapToStart;
   public @property (assign) CGFloat snapToInterval;
+  public @property (assign) UIEdgeInsets baseContentInset;
   public @property (copy) NSArray<NSNumber*>* snapToOffsets;
   public @property (copy) NSString* snapToAlignment;
   public @property (strong, readonly) RCTGenericDelegateSplitter<id<UIScrollViewDelegate>>* delegateSplitter;
@@ -1135,6 +1118,7 @@ interface RCTGenericDelegateSplitter<DelegateT> : public NSObject {
 
 interface RCTGradientUtils : public NSObject {
   public virtual static std::pair<CGPoint, CGPoint> pointsForCAGradientLayerLinearGradient:endPoint:bounds:(CGPoint startPoint, CGPoint endPoint, CGSize bounds);
+  public virtual static std::vector<facebook::react::ProcessedColorStop> clipColorStops:end:(const std::vector<facebook::react::ProcessedColorStop>& colorStops, facebook::react::Float end);
   public virtual static std::vector<facebook::react::ProcessedColorStop> getFixedColorStops:gradientLineLength:(const std::vector<facebook::react::ColorStop>& colorStops, CGFloat gradientLineLength);
   public virtual static void getColors:andLocations:fromColorStops:(NSMutableArray<id>* colors, NSMutableArray<NSNumber*>* locations, const std::vector<facebook::react::ProcessedColorStop>& colorStops);
 }
@@ -1208,12 +1192,14 @@ interface RCTInspectorNetworkHelper : public NSObject {
 }
 
 interface RCTInspectorNetworkReporter : public NSObject {
+  public virtual static void maybeStoreResponseBody:body:(NSString* requestId, NSString* body);
   public virtual static void maybeStoreResponseBody:data:base64Encoded:(NSString* requestId, NSData* data, bool base64Encoded);
   public virtual static void maybeStoreResponseBodyIncremental:data:(NSString* requestId, NSString* data);
   public virtual static void reportConnectionTiming:request:(NSString* requestId, NSURLRequest* request);
   public virtual static void reportDataReceived:data:(NSString* requestId, NSData* data);
   public virtual static void reportRequestFailed:cancelled:(NSString* requestId, BOOL cancelled);
   public virtual static void reportRequestStart:request:encodedDataLength:(NSString* requestId, NSURLRequest* request, int encodedDataLength);
+  public virtual static void reportRequestStart:request:encodedDataLength:redirectResponse:(NSString* requestId, NSURLRequest* request, int encodedDataLength, NSHTTPURLResponse* redirectResponse);
   public virtual static void reportResponseEnd:encodedDataLength:(NSString* requestId, int encodedDataLength);
   public virtual static void reportResponseStart:response:statusCode:headers:(NSString* requestId, NSURLResponse* response, int statusCode, NSDictionary<NSString*, NSString*>* headers);
 }
@@ -1352,22 +1338,6 @@ interface RCTModalHostViewComponentView : public RCTViewComponentView <UIAdaptiv
   public virtual void presentViewController:animated:completion:(UIViewController* modalViewController, BOOL animated, void(^)(void) completion);
 }
 
-interface RCTModuleData : public NSObject <RCTInvalidating> {
-  public @property (assign) BOOL requiresMainQueueSetup;
-  public @property (assign, readonly) BOOL hasConstantsToExport;
-  public @property (assign, readonly) BOOL hasInstance;
-  public @property (assign, readonly) BOOL implementsBatchDidComplete;
-  public @property (copy, readonly) NSArray<id<RCTBridgeMethod>>* methods;
-  public @property (copy, readonly) NSDictionary<NSString*, id<RCTBridgeMethod>>* methodsByName;
-  public @property (copy, readonly) NSDictionary<NSString*, id>* exportedConstants;
-  public @property (copy, readonly) NSString* name;
-  public @property (strong) id<RCTBridgeModule> instance;
-  public @property (strong, readonly) Class moduleClass;
-  public @property (strong, readonly) dispatch_queue_t methodQueue;
-  public @property (weak) id<RCTModuleDataCallInvokerProvider> callInvokerProvider;
-  public virtual void gatherConstants();
-}
-
 interface RCTModuleMethod : public NSObject <RCTBridgeMethod> {
   public @property (assign, readonly) Class moduleClass;
   public @property (assign, readonly) SEL selector;
@@ -1380,9 +1350,9 @@ interface RCTModuleProviders : public NSObject {
 
 interface RCTModuleRegistry : public NSObject {
   public virtual BOOL moduleIsInitialized:(Class moduleClass);
-  public virtual id moduleForClass:(Class moduleClass);
-  public virtual id moduleForName:(const char* moduleName);
-  public virtual id moduleForName:lazilyLoadIfNecessary:(const char* moduleName, BOOL lazilyLoad);
+  public virtual _Nullable id moduleForClass:(Class moduleClass);
+  public virtual _Nullable id moduleForName:(const char* moduleName);
+  public virtual _Nullable id moduleForName:lazilyLoadIfNecessary:(const char* moduleName, BOOL lazilyLoad);
   public virtual void setTurboModuleRegistry:(id<RCTTurboModuleRegistry> turboModuleRegistry);
 }
 
@@ -1409,7 +1379,7 @@ interface RCTMountingManager : public NSObject {
 }
 
 interface RCTMultipartDataTask : public NSObject {
-  public virtual instancetype initWithURL:partHandler:progressHandler:(NSURL* url, RCTMultipartDataTaskCallback partHandler, RCTMultipartProgressCallback progressHandler);
+  public virtual instancetype initWithURL:partHandler:progressHandler:(NSURL* url, RCTMultipartDataTaskCallback partHandler, _Nullable RCTMultipartProgressCallback progressHandler);
   public virtual void startTask();
 }
 
@@ -1626,11 +1596,12 @@ interface RCTRootViewFactoryConfiguration : public NSObject {
   public @property (assign) RCTCustomizeRootViewBlock customizeRootView;
   public @property (assign) RCTExtraLazyModuleClassesForBridge extraLazyModuleClassesForBridge;
   public @property (assign) RCTExtraModulesForBridgeBlock extraModulesForBridge;
-  public @property (assign) RCTLoadSourceForBridgeBlock loadSourceForBridge;
   public @property (assign) RCTLoadSourceForBridgeWithProgressBlock loadSourceForBridgeWithProgress;
   public @property (assign) RCTSourceURLForBridgeBlock sourceURLForBridge;
   public @property (weak) id<RCTJSRuntimeConfiguratorProtocol> jsRuntimeConfiguratorDelegate;
+  public virtual instancetype initWithBundleURL:(NSURL* bundleURL);
   public virtual instancetype initWithBundleURL:newArchEnabled:(NSURL* bundleURL, BOOL newArchEnabled);
+  public virtual instancetype initWithBundleURLBlock:(RCTBundleURLBlock bundleURLBlock);
   public virtual instancetype initWithBundleURLBlock:newArchEnabled:(RCTBundleURLBlock bundleURLBlock, BOOL newArchEnabled);
 }
 
@@ -1649,7 +1620,14 @@ interface RCTScheduler : public NSObject {
   public virtual void removeEventListener:(const std::shared_ptr<facebook::react::EventListener>& listener);
   public virtual void reportMount:(facebook::react::SurfaceId surfaceId);
   public virtual void setupAnimationDriver:(const facebook::react::SurfaceHandler& surfaceHandler);
+  public virtual void stopObservingLayoutAnimations();
   public virtual void unregisterSurface:(const facebook::react::SurfaceHandler& surfaceHandler);
+}
+
+interface RCTScrollContentViewComponentView : public RCTViewComponentView {
+  public @property (assign, readonly) UIEdgeInsets contentInsetAdjustment;
+  public @property (assign, readonly) UIEdgeInsets safeAreaPadding;
+  public virtual void setSafeAreaPadding:contentInsetAdjustment:(UIEdgeInsets safeAreaPadding, UIEdgeInsets contentInsetAdjustment);
 }
 
 interface RCTScrollEvent : public NSObject <RCTEvent> {
@@ -1764,6 +1742,14 @@ interface RCTSourceCode : public NSObject <RCTBridgeModule> {
 }
 
 interface RCTSpringAnimation : public NSObject <RCTAnimationDriver> {
+}
+
+interface RCTStatusBarAppearance : public NSObject {
+  public @property (assign, readonly) BOOL hidden;
+  public @property (assign, readonly) UIStatusBarAnimation updateAnimation;
+  public @property (assign, readonly) UIStatusBarStyle style;
+  public virtual static void setHidden:withAnimation:(BOOL hidden, UIStatusBarAnimation animation);
+  public virtual static void setStyle:animated:(UIStatusBarStyle style, BOOL animated);
 }
 
 interface RCTStatusBarManager : public RCTEventEmitter {
@@ -2097,8 +2083,8 @@ interface RCTViewManager : public NSObject <RCTBridgeModule> {
 }
 
 interface RCTViewRegistry : public NSObject {
-  public virtual UIView* viewForReactTag:(NSNumber* reactTag);
-  public virtual void addUIBlock:(RCTViewRegistryUIBlock block);
+  public virtual _Nullable UIView* viewForReactTag:(NSNumber* reactTag);
+  public virtual void addUIBlock:(_Nullable RCTViewRegistryUIBlock block);
   public virtual void setBridgelessComponentViewProvider:(RCTBridgelessComponentViewProvider bridgelessComponentViewProvider);
 }
 
@@ -2153,6 +2139,7 @@ protocol NativeAccessibilityManagerSpec : public NSObjectRCTBridgeModule, public
   public virtual void getCurrentPrefersCrossFadeTransitionsState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
   public virtual void getCurrentReduceMotionState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
   public virtual void getCurrentReduceTransparencyState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
+  public virtual void getCurrentShowBordersState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
   public virtual void getCurrentVoiceOverState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
   public virtual void setAccessibilityContentSizeMultipliers:(JS::NativeAccessibilityManager::SpecSetAccessibilityContentSizeMultipliersJSMultipliers& JSMultipliers);
   public virtual void setAccessibilityFocus:(double reactTag);
@@ -2438,6 +2425,7 @@ protocol NativeSourceCodeSpec : public NSObjectRCTBridgeModule, public RCTTurboM
 }
 
 protocol NativeStatusBarManagerIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+  public virtual NSString* _Nullable getVerticalBarEdge();
   public virtual facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants> getConstants();
   public virtual void addListener:(NSString* eventType);
@@ -2543,7 +2531,6 @@ protocol RCTBackedTextInputViewProtocol : public UITextInput {
 }
 
 protocol RCTBridgeDelegate : public NSObject {
-  public virtual NSURL* _Nullable sourceURLForBridge:(RCTBridge* bridge);
 }
 
 protocol RCTBridgeMethod : public NSObject {
@@ -2553,16 +2540,17 @@ protocol RCTBridgeMethod : public NSObject {
 }
 
 protocol RCTBridgeModule : public NSObject {
+  public @property (copy) NSDictionary* launchOptions;
+  public @property (strong) RCTPerformanceLogger* performanceLogger;
   public @property (strong, readonly) dispatch_queue_t methodQueue;
   public @property (weak) RCTBundleManager* bundleManager;
   public @property (weak) RCTCallableJSModules* callableJSModules;
   public @property (weak) RCTModuleRegistry* moduleRegistry;
   public @property (weak, readonly) RCTBridge* bridge;
-  public virtual NSArray<id<RCTBridgeMethod>>* methodsToExport();
   public virtual NSDictionary* constantsToExport();
+  public virtual _Nullable NSArray<id<RCTBridgeMethod>>* methodsToExport();
   public virtual static BOOL requiresMainQueueSetup();
   public virtual static NSString* moduleName();
-  public virtual void batchDidComplete();
 }
 
 protocol RCTCallInvokerModule : public NSObject {
@@ -2611,10 +2599,6 @@ protocol RCTCustomRefreshControlProtocol {
   public @property (assign, readonly) BOOL refreshing;
   public @property (copy) RCTDirectEventBlock onRefresh;
   public @property (weak) UIScrollView* scrollView;
-}
-
-protocol RCTCxxBridgeDelegate : public RCTBridgeDelegate {
-  public virtual std::unique_ptr<facebook::react::JSExecutorFactory> jsExecutorFactoryForBridge:(RCTBridge* bridge);
 }
 
 protocol RCTDebuggingOverlayViewProtocol : public NSObject {
@@ -2791,10 +2775,6 @@ protocol RCTLocalizationProtocol : public NSObject {
 }
 
 protocol RCTModalHostViewViewProtocol : public NSObject {
-}
-
-protocol RCTModuleDataCallInvokerProvider : public NSObject {
-  public virtual RCTCallInvoker* callInvokerForModuleData:(RCTModuleData* moduleData);
 }
 
 protocol RCTModuleProvider : public NSObjectNSObject {
@@ -3153,7 +3133,7 @@ using facebook::react::ModuleConstants = _RCTTypedModuleConstants<void(^)(typena
 using facebook::react::ActivityIndicatorViewComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::ActivityIndicatorViewShadowNode>;
 using facebook::react::ActivityIndicatorViewShadowNode = facebook::react::ConcreteViewShadowNode<facebook::react::ActivityIndicatorViewComponentName, facebook::react::ActivityIndicatorViewProps, facebook::react::ActivityIndicatorViewEventEmitter, facebook::react::ActivityIndicatorViewState>;
 using facebook::react::ActivityIndicatorViewState = facebook::react::StateData;
-using facebook::react::BackgroundImage = std::variant<facebook::react::LinearGradient, facebook::react::RadialGradient>;
+using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
@@ -3175,6 +3155,7 @@ using facebook::react::DebuggingOverlayComponentDescriptor = facebook::react::Co
 using facebook::react::DebuggingOverlayShadowNode = facebook::react::ConcreteViewShadowNode<facebook::react::DebuggingOverlayComponentName, facebook::react::DebuggingOverlayProps, facebook::react::DebuggingOverlayEventEmitter, facebook::react::DebuggingOverlayState>;
 using facebook::react::DebuggingOverlayState = facebook::react::StateData;
 using facebook::react::EdgeInsets = facebook::react::RectangleEdges<facebook::react::Float>;
+using facebook::react::EdgeMargins = facebook::react::RectangleEdges<facebook::react::MarginValue>;
 using facebook::react::EventEmitterCallback = std::function<void(const std::string&, id)>;
 using facebook::react::EventListener = std::function<bool(const facebook::react::RawEvent& event)>;
 using facebook::react::EventPipe = std::function<void(facebook::jsi::Runtime& runtime, facebook::react::EventTarget* eventTarget, const std::string& type, facebook::react::ReactEventPriority priority, const facebook::react::EventPayload& payload, facebook::react::HighResTimeStamp eventTimestamp)>;
@@ -3255,6 +3236,7 @@ facebook::react::ColorComponents facebook::react::colorComponentsFromColor(faceb
 facebook::react::ColorComponents facebook::react::colorComponentsFromHostPlatformColor(facebook::react::Color color);
 facebook::react::ColorSpace facebook::react::getDefaultColorSpace();
 facebook::react::DisplayType facebook::react::displayTypeFromYGDisplay(YGDisplay display);
+facebook::react::EdgeInsets facebook::react::resolveEdgeMargins(const facebook::react::EdgeMargins& margins, const facebook::react::Size& size) noexcept;
 facebook::react::Float facebook::react::floatFromYogaFloat(float value);
 facebook::react::Float facebook::react::floatFromYogaOptionalFloat(facebook::yoga::FloatOptional value);
 facebook::react::LayoutMetrics facebook::react::layoutMetricsFromYogaNode(facebook::yoga::Node& yogaNode);
@@ -3430,8 +3412,8 @@ class facebook::react::AccessibilityProps {
   public facebook::react::AccessibilityTraits accessibilityTraits;
   public facebook::react::AccessibilityValue accessibilityValue;
   public facebook::react::ImportantForAccessibility importantForAccessibility;
-  public facebook::react::Role role;
   public std::optional<facebook::react::AccessibilityState> accessibilityState;
+  public std::optional<facebook::react::Role> role;
   public std::string accessibilityHint;
   public std::string accessibilityLabel;
   public std::string accessibilityLanguage;
@@ -3999,6 +3981,7 @@ class facebook::react::LayoutableShadowNode : public facebook::react::ShadowNode
   public virtual bool canBeTouchTarget() const;
   public virtual bool canChildrenBeTouchTarget() const;
   public virtual bool getIsLayoutClean() const = 0;
+  public virtual const facebook::react::LayoutableShadowNode* asLayoutable() const override;
   public virtual facebook::react::Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const;
   public virtual facebook::react::Point getContentOriginOffset(bool includeTransform) const;
   public virtual facebook::react::Size measure(const facebook::react::LayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const;
@@ -4015,6 +3998,7 @@ struct facebook::react::LayoutableShadowNode::LayoutInspectingPolicy {
   public bool enableOverflowClipping;
   public bool includeTransform;
   public bool includeViewportOffset;
+  public std::optional<facebook::react::EdgeMargins> clipMargin;
 }
 
 class facebook::react::LongLivedObject {
@@ -4031,6 +4015,7 @@ class facebook::react::LongLivedObjectCollection {
   public static facebook::react::LongLivedObjectCollection& get(facebook::jsi::Runtime& runtime);
   public void add(std::shared_ptr<facebook::react::LongLivedObject> o);
   public void clear();
+  public void clear(facebook::jsi::Runtime& runtime);
   public void operator=(const facebook::react::LongLivedObjectCollection&) = delete;
   public void remove(const facebook::react::LongLivedObject* o);
 }
@@ -4456,6 +4441,7 @@ class facebook::react::SafeAreaViewEventEmitter : public facebook::react::BaseVi
 class facebook::react::SafeAreaViewProps : public facebook::react::HostPlatformViewProps {
   public SafeAreaViewProps() = default;
   public SafeAreaViewProps(const facebook::react::PropsParserContext& context, const facebook::react::SafeAreaViewProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public facebook::react::SafeAreaViewPointerEvents pointerEvents;
 }
 
 class facebook::react::Sealable {
@@ -4493,7 +4479,7 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
   public int getOrderIndex() const;
   public static bool getUseRuntimeShadowNodeReferenceUpdateOnThread();
   public static bool sameFamily(const facebook::react::ShadowNode& first, const facebook::react::ShadowNode& second);
-  public static facebook::react::ShadowNodeTraits BaseTraits();
+  public static constexpr facebook::react::ShadowNodeTraits BaseTraits();
   public static std::shared_ptr<const std::vector<std::shared_ptr<const facebook::react::ShadowNode>>> emptySharedShadowNodeSharedList();
   public static void setUseRuntimeShadowNodeReferenceUpdateOnThread(bool isEnabled);
   public std::shared_ptr<const facebook::react::ContextContainer> getContextContainer() const;
@@ -4501,6 +4487,7 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
   public std::shared_ptr<facebook::react::ShadowNode> cloneMultiple(const std::unordered_set<std::shared_ptr<const facebook::react::ShadowNodeFamily>>& familiesToUpdate, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode, const facebook::react::ShadowNodeFragment& fragment)>& callback) const;
   public std::shared_ptr<facebook::react::ShadowNode> cloneTree(const facebook::react::ShadowNodeFamily& shadowNodeFamily, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode)>& callback) const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
+  public virtual const facebook::react::LayoutableShadowNode* asLayoutable() const;
   public virtual void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& child);
   public virtual void completeClone(const facebook::react::ShadowNode&, const facebook::react::ShadowNodeFragment&);
   public virtual void replaceChild(const facebook::react::ShadowNode& oldChild, const std::shared_ptr<const facebook::react::ShadowNode>& newChild, size_t suggestedIndex = std::numeric_limits<size_t>::max());
@@ -4514,6 +4501,7 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
 
 class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public ShadowNodeFamily(const facebook::react::ShadowNodeFamilyFragment& fragment, facebook::react::SharedEventEmitter eventEmitter, facebook::react::EventDispatcher::Weak eventDispatcher, const facebook::react::ComponentDescriptor& componentDescriptor);
+  public bool hasBeenMounted() const;
   public const facebook::react::ComponentDescriptor& getComponentDescriptor() const;
   public facebook::jsi::Value getInstanceHandle(facebook::jsi::Runtime& runtime) const;
   public facebook::react::ComponentHandle getComponentHandle() const;
@@ -4529,6 +4517,7 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
   public using Weak = std::weak_ptr<facebook::react::ShadowNodeFamily>;
   public void dispatchRawState(facebook::react::StateUpdate&& stateUpdate, facebook::react::EventQueue::UpdateMode updateMode);
+  public void onFamilyDestroyed(std::function<void(const facebook::react::ShadowNodeFamily& family)> callback);
   public void onUnmountedFamilyDestroyed(std::function<void(const facebook::react::ShadowNodeFamily& family)> callback);
   public void setInstanceHandle(facebook::react::InstanceHandle::Shared& instanceHandle);
   public void setMostRecentState(const std::shared_ptr<const facebook::react::State>& state);
@@ -4538,10 +4527,10 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
 }
 
 class facebook::react::ShadowNodeTraits {
-  public bool check(facebook::react::ShadowNodeTraits::Trait traits) const;
-  public facebook::react::ShadowNodeTraits::Trait get() const;
-  public void set(facebook::react::ShadowNodeTraits::Trait trait);
-  public void unset(facebook::react::ShadowNodeTraits::Trait trait);
+  public constexpr bool check(facebook::react::ShadowNodeTraits::Trait traits) const;
+  public constexpr facebook::react::ShadowNodeTraits::Trait get() const;
+  public constexpr void set(facebook::react::ShadowNodeTraits::Trait trait);
+  public constexpr void unset(facebook::react::ShadowNodeTraits::Trait trait);
 }
 
 enum facebook::react::ShadowNodeTraits::Trait : int32_t {
@@ -4550,6 +4539,8 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   ChildrenFormStackingContext,
   DirtyYogaNode,
   ForceFlattenView,
+  FormsContentClip,
+  FormsScrollContainer,
   FormsStackingContext,
   FormsView,
   Hidden,
@@ -4746,6 +4737,12 @@ class facebook::react::YogaStylableProps : public facebook::react::Props {
   public YogaStylableProps() = default;
   public YogaStylableProps(const facebook::react::PropsParserContext& context, const facebook::react::YogaStylableProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public facebook::yoga::Style yogaStyle;
+  public facebook::yoga::Style::Length borderBlockEndWidth;
+  public facebook::yoga::Style::Length borderBlockStartWidth;
+  public facebook::yoga::Style::Length borderBlockWidth;
+  public facebook::yoga::Style::Length borderInlineEndWidth;
+  public facebook::yoga::Style::Length borderInlineStartWidth;
+  public facebook::yoga::Style::Length borderInlineWidth;
   public facebook::yoga::Style::Length insetBlockEnd;
   public facebook::yoga::Style::Length insetBlockStart;
   public facebook::yoga::Style::Length insetInlineEnd;
@@ -5130,6 +5127,13 @@ enum facebook::react::Role : uint8_t {
   Treeitem,
 }
 
+enum facebook::react::SafeAreaViewPointerEvents {
+  Auto,
+  BoxNone,
+  BoxOnly,
+  None,
+}
+
 enum facebook::react::SchedulerPriority : int {
   IdlePriority,
   ImmediatePriority,
@@ -5326,6 +5330,13 @@ struct facebook::react::ColorStop {
   public facebook::react::ValueUnit position;
 }
 
+struct facebook::react::ConicGradient {
+  public bool operator==(const facebook::react::ConicGradient& other) const = default;
+  public facebook::react::Float from;
+  public facebook::react::RadialGradientPosition position;
+  public std::vector<facebook::react::ColorStop> colorStops;
+}
+
 struct facebook::react::CornerRadii {
   public bool operator==(const facebook::react::CornerRadii& other) const = default;
   public float horizontal;
@@ -5412,6 +5423,12 @@ struct facebook::react::LinearGradient {
   public bool operator==(const facebook::react::LinearGradient& other) const = default;
   public facebook::react::GradientDirection direction;
   public std::vector<facebook::react::ColorStop> colorStops;
+}
+
+struct facebook::react::MarginValue {
+  public bool isPercentage;
+  public bool operator==(const facebook::react::MarginValue& rhs) const noexcept = default;
+  public facebook::react::Float value;
 }
 
 struct facebook::react::ModalHostViewSupportedOrientationsMaskWrapped {
@@ -5703,7 +5720,7 @@ template <const char* concreteComponentName, typename ViewPropsT = facebook::rea
 class facebook::react::ConcreteViewShadowNode : public facebook::react::ConcreteShadowNode<concreteComponentName, facebook::react::YogaLayoutableShadowNode, ViewPropsT, ViewEventEmitterT, StateDataT> {
   public ConcreteViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ConcreteViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
-  public static facebook::react::ShadowNodeTraits BaseTraits();
+  public static constexpr facebook::react::ShadowNodeTraits BaseTraits();
   public using BaseShadowNode = facebook::react::ConcreteShadowNode<concreteComponentName, facebook::react::YogaLayoutableShadowNode, ViewPropsT, ViewEventEmitterT, StateDataT>;
   public using ConcreteViewProps = ViewPropsT;
   public virtual bool canBeTouchTarget() const override;
@@ -5718,14 +5735,14 @@ class facebook::react::ConcreteShadowNode : public BaseShadowNodeT {
   public const facebook::react::ConcreteShadowNode::ConcreteEventEmitter& getConcreteEventEmitter() const;
   public const facebook::react::ConcreteShadowNode::ConcreteProps& getConcreteProps() const;
   public const facebook::react::ConcreteShadowNode::ConcreteStateData& getStateData() const;
-  public const std::shared_ptr<const facebook::react::ConcreteShadowNode::ConcreteProps>& getConcreteSharedProps() const;
   public static const facebook::react::ConcreteShadowNode::SharedConcreteProps& defaultSharedProps();
+  public static constexpr facebook::react::ShadowNodeTraits BaseTraits();
   public static facebook::react::ComponentHandle Handle();
   public static facebook::react::ComponentName Name();
   public static facebook::react::ConcreteShadowNode::ConcreteStateData initialStateData(const facebook::react::Props::Shared&, const facebook::react::ShadowNodeFamily::Shared&, const facebook::react::ComponentDescriptor&);
   public static facebook::react::ConcreteShadowNode::UnsharedConcreteProps Props(const facebook::react::Props::Shared& baseProps);
   public static facebook::react::ConcreteShadowNode::UnsharedConcreteProps Props(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const facebook::react::Props::Shared& baseProps = nullptr);
-  public static facebook::react::ShadowNodeTraits BaseTraits();
+  public std::shared_ptr<const facebook::react::ConcreteShadowNode::ConcreteProps> getConcreteSharedProps() const;
   public using ConcreteEventEmitter = EventEmitterT;
   public using ConcreteProps = PropsT;
   public using ConcreteState = facebook::react::ConcreteState<StateDataT>;
@@ -5854,7 +5871,7 @@ struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverEntr
   public bool operator==(const facebook::react::NativeIntersectionObserverNativeIntersectionObserverEntry& other) const;
 }
 
-template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5>
+template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
 struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverObserveOptions {
   public P0 intersectionObserverId;
   public P1 rootShadowNode;
@@ -5862,6 +5879,7 @@ struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverObse
   public P3 thresholds;
   public P4 rootThresholds;
   public P5 rootMargin;
+  public P6 scrollMargin;
   public bool operator==(const facebook::react::NativeIntersectionObserverNativeIntersectionObserverObserveOptions& other) const;
 }
 
@@ -6060,10 +6078,11 @@ class facebook::react::SyncCallback<R(Args...)> {
   public R operator()(Args... args) const;
   public SyncCallback(const facebook::react::SyncCallback&) = delete;
   public SyncCallback(facebook::jsi::Runtime& rt, facebook::jsi::Function function, std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
-  public SyncCallback(facebook::react::SyncCallback&& other) noexcept;
+  public SyncCallback(facebook::react::SyncCallback&&) noexcept = default;
   public facebook::react::SyncCallback& operator=(const facebook::react::SyncCallback&) = delete;
-  public facebook::react::SyncCallback& operator=(facebook::react::SyncCallback&& other) noexcept;
-  public ~SyncCallback();
+  public facebook::react::SyncCallback& operator=(facebook::react::SyncCallback&&) noexcept = default;
+  public void reset(facebook::jsi::Runtime& runtime) noexcept;
+  public ~SyncCallback() = default;
 }
 
 template <typename R, typename... Args>
@@ -6099,6 +6118,27 @@ class facebook::react::ConcreteComponentDescriptor : public facebook::react::Com
 
 template <typename T, typename = void>
 struct facebook::react::Bridging {
+}
+
+template <typename T>
+class facebook::react::LongLivedObjectHandle {
+  public LongLivedObjectHandle() = default;
+  public LongLivedObjectHandle(const facebook::react::LongLivedObjectHandle&) = delete;
+  public LongLivedObjectHandle(facebook::jsi::Runtime& runtime, T value, std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
+  public LongLivedObjectHandle(facebook::react::LongLivedObjectHandle&&) noexcept = default;
+  public bool expired() const noexcept;
+  public facebook::react::LongLivedObjectHandle& operator=(const facebook::react::LongLivedObjectHandle&) = delete;
+  public facebook::react::LongLivedObjectHandle& operator=(facebook::react::LongLivedObjectHandle&& other) noexcept;
+  public std::shared_ptr<facebook::react::CallInvoker> lockInvoker() const noexcept;
+  public std::shared_ptr<facebook::react::LongLivedObjectHandle::Holder> lockJSValue(facebook::jsi::Runtime&) const noexcept;
+  public void reset() noexcept;
+  public void reset(facebook::jsi::Runtime& runtime) noexcept;
+  public ~LongLivedObjectHandle();
+}
+
+struct facebook::react::LongLivedObjectHandle::Holder : public facebook::react::LongLivedObject {
+  public Holder(facebook::jsi::Runtime& runtime, T value);
+  public T value;
 }
 
 template <typename T>
@@ -6439,6 +6479,9 @@ struct facebook::react::CascadedRectangleEdges {
   public facebook::react::CascadedRectangleEdges::OptionalT bottom;
   public facebook::react::CascadedRectangleEdges::OptionalT end;
   public facebook::react::CascadedRectangleEdges::OptionalT horizontal;
+  public facebook::react::CascadedRectangleEdges::OptionalT inlineEnd;
+  public facebook::react::CascadedRectangleEdges::OptionalT inlineStart;
+  public facebook::react::CascadedRectangleEdges::OptionalT inline_;
   public facebook::react::CascadedRectangleEdges::OptionalT left;
   public facebook::react::CascadedRectangleEdges::OptionalT right;
   public facebook::react::CascadedRectangleEdges::OptionalT start;
@@ -6939,7 +6982,7 @@ decltype(facebook::react::Bridging<facebook::react::bridging::remove_cvref_t<Ret
 template <typename ReturnT, typename JSArgT>
 decltype(facebook::react::Bridging<facebook::react::bridging::remove_cvref_t<ReturnT>>::fromJs(rt, facebook::react::bridging::convert(rt, std::forward<JSArgT>(value)), jsInvoker)) facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
 template <typename ReturnT, typename JSArgT>
-decltype(static_cast<ReturnT>(std::move(facebook::react::bridging::convert(rt, std::forward<JSArgT>(value))))) facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>&);
+facebook::react::bridging::remove_cvref_t<decltype(static_cast<ReturnT>(std::move(facebook::react::bridging::convert(rt, std::forward<JSArgT>(value)))))> facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>&);
 template <typename ReturnT, typename... ArgsT>
 constexpr size_t facebook::react::bridging::getParameterCount(ReturnT(*)(ArgsT...));
 template <typename T, std::enable_if_t<is_jsi_v<T>, int> = 0>
@@ -7041,6 +7084,9 @@ struct facebook::react::array_detail::BridgingDynamic {
 
 template <typename T, typename C>
 C facebook::react::detail::memberFunctionClass(T C::*);
+template <typename T>
+void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<T>, std::weak_ptr<facebook::react::CallInvoker>) = delete;
+void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<facebook::react::LongLivedObject> object, std::weak_ptr<facebook::react::CallInvoker> jsInvoker) noexcept;
 
 class facebook::react::detail::OwnedBytesBuffer : public facebook::jsi::MutableBuffer {
   public OwnedBytesBuffer(std::vector<uint8_t> bytes) noexcept;
@@ -8140,7 +8186,7 @@ facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
-facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::Node::LayoutableChildren::Iterator& iterator, size_t lineCount);
+facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
 facebook::yoga::Justify facebook::yoga::resolveChildJustification(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
 facebook::yoga::MeasureMode facebook::yoga::measureMode(facebook::yoga::SizingMode mode);
@@ -8188,13 +8234,13 @@ constexpr bool facebook::yoga::operator>=(facebook::yoga::FloatOptional lhs, fac
 constexpr facebook::yoga::FloatOptional facebook::yoga::operator+(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
 
 class facebook::yoga::Config : public YGConfig {
-  public Config(YGLogger logger);
   public YGNodeRef cloneNode(YGNodeConstRef node, YGNodeConstRef owner, size_t childIndex) const;
   public bool hasErrata(facebook::yoga::Errata errata) const;
   public bool useWebDefaults() const;
+  public constexpr Config(YGLogger logger);
   public facebook::yoga::Errata getErrata() const;
   public float getPointScaleFactor() const;
-  public static const facebook::yoga::Config& getDefault();
+  public static constexpr const facebook::yoga::Config& getDefault();
   public uint32_t getVersion() const noexcept;
   public void addErrata(facebook::yoga::Errata errata);
   public void log(const facebook::yoga::Node* node, facebook::yoga::LogLevel logLevel, const char* format, va_list args) const;
@@ -8244,7 +8290,7 @@ class facebook::yoga::Node : public YGNode {
   public const facebook::yoga::LayoutResults& getLayout() const;
   public const facebook::yoga::Style& style() const;
   public const std::vector<facebook::yoga::Node*>& getChildren() const;
-  public facebook::yoga::Direction resolveDirection(facebook::yoga::Direction ownerDirection);
+  public facebook::yoga::Direction resolveDirection(facebook::yoga::Direction ownerDirection) const;
   public facebook::yoga::FloatOptional getMinContentHeight() const noexcept;
   public facebook::yoga::FloatOptional getMinContentWidth() const noexcept;
   public facebook::yoga::FloatOptional getResolvedDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension dimension, float referenceLength, float ownerWidth) const;
@@ -8268,6 +8314,7 @@ class facebook::yoga::Node : public YGNode {
   public size_t getLineIndex() const;
   public using LayoutableChildren = facebook::yoga::LayoutableChildren<facebook::yoga::Node>;
   public void clearChildren();
+  public void cloneChildIfNeeded(size_t index);
   public void cloneChildrenIfNeeded();
   public void cloneContentsChildrenIfNeeded();
   public void insertChild(facebook::yoga::Node* child, size_t index);
@@ -8310,9 +8357,20 @@ class facebook::yoga::Node : public YGNode {
   public void* getContext() const;
 }
 
+class facebook::yoga::OrderedChildren {
+  public OrderedChildren(const facebook::yoga::Node* node);
+  public OrderedChildren(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren& operator=(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren::Iterator begin() const;
+  public facebook::yoga::OrderedChildren::Iterator end() const;
+  public using Iterator = std::span<facebook::yoga::Node *const>::iterator;
+}
+
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentMargin() const;
+  public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
   public bool inlineEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool inlineStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
@@ -8325,6 +8383,8 @@ class facebook::yoga::Style {
   public bool isInlineStartPositionAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool isInlineStartPositionDefined(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool operator==(const facebook::yoga::Style& other) const;
+  public bool resolvesAgainstOwnerHeight() const;
+  public bool resolvesAgainstOwnerWidth() const;
   public bool verticalInsetsDefined() const;
   public const facebook::yoga::GridLine& gridColumnEnd() const;
   public const facebook::yoga::GridLine& gridColumnStart() const;
@@ -8387,6 +8447,7 @@ class facebook::yoga::Style {
   public float computeInlineStartPosition(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction, float axisSize) const;
   public float computeMarginForAxis(facebook::yoga::FlexDirection axis, float widthSize) const;
   public float computePaddingAndBorderForDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension dimension, float widthSize) const;
+  public int32_t order() const;
   public static constexpr float DefaultFlexGrow;
   public static constexpr float DefaultFlexShrink;
   public static constexpr float WebDefaultFlexShrink;
@@ -8430,6 +8491,7 @@ class facebook::yoga::Style {
   public void setMargin(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setMaxDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
   public void setMinDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
+  public void setOrder(int32_t value);
   public void setOverflow(facebook::yoga::Overflow value);
   public void setPadding(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setPosition(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
@@ -8687,6 +8749,8 @@ struct facebook::yoga::CachedMeasurement {
   public float availableWidth;
   public float computedHeight;
   public float computedWidth;
+  public float ownerHeight;
+  public float ownerWidth;
 }
 
 struct facebook::yoga::Event {
@@ -8820,8 +8884,10 @@ struct facebook::yoga::LayoutData {
 }
 
 struct facebook::yoga::LayoutResults {
+  public YG_EXPORT bool operator==(facebook::yoga::LayoutResults layout) const;
+  public bool computedAutoMinMainSizeResolved() const;
   public bool hadOverflow() const;
-  public bool operator==(facebook::yoga::LayoutResults layout) const;
+  public bool minContentResolvesAgainstOwnerWidth(facebook::yoga::Dimension axis) const;
   public facebook::yoga::CachedMeasurement cachedLayout;
   public facebook::yoga::Direction direction() const;
   public facebook::yoga::Direction lastOwnerDirection;
@@ -8836,16 +8902,21 @@ struct facebook::yoga::LayoutResults {
   public float rawDimension(facebook::yoga::Dimension axis) const;
   public static constexpr int32_t MaxCachedMeasurements;
   public std::array<facebook::yoga::CachedMeasurement, facebook::yoga::LayoutResults::MaxCachedMeasurements> cachedMeasurements;
+  public std::array<float, 2> minContent;
+  public std::array<float, 2> minContentOwnerWidth;
+  public std::array<uint32_t, 2> minContentGeneration;
   public uint32_t computedFlexBasisGeneration;
   public uint32_t configVersion;
   public uint32_t generationCount;
   public uint32_t nextCachedMeasurementsIndex;
   public void setBorder(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
+  public void setComputedAutoMinMainSizeResolved(bool resolved);
   public void setDimension(facebook::yoga::Dimension axis, float dimension);
   public void setDirection(facebook::yoga::Direction direction);
   public void setHadOverflow(bool hadOverflow);
   public void setMargin(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setMeasuredDimension(facebook::yoga::Dimension axis, float dimension);
+  public void setMinContentResolvesAgainstOwnerWidth(facebook::yoga::Dimension axis, bool resolves);
   public void setPadding(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setPosition(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setRawDimension(facebook::yoga::Dimension axis, float dimension);

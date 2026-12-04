@@ -369,8 +369,12 @@ public class ReactImageView(
     // no worth marking as dirty if it already rendered.
   }
 
+  /** Sets the request headers. A change rebuilds the image request on the next update. */
   public fun setHeaders(headers: ReadableMap?) {
-    this.headers = headers
+    if (this.headers != headers) {
+      this.headers = headers
+      isDirty = true
+    }
   }
 
   // Disable rasterizing to offscreen layer in order to preserve background effects like box-shadow
@@ -378,7 +382,7 @@ public class ReactImageView(
   public override fun hasOverlappingRendering(): Boolean = false
 
   public override fun onDraw(canvas: Canvas) {
-    BackgroundStyleApplicator.clipToPaddingBoxWithAntiAliasing(this, canvas) {
+    val drawImage = {
       try {
         super.onDraw(canvas)
       } catch (e: RuntimeException) {
@@ -390,6 +394,13 @@ public class ReactImageView(
           )
         }
       }
+    }
+    // On Android 9 and 10 an avatar-like padding box takes the outline clip, which needs no layer;
+    // anything else is clipped as before.
+    if (BackgroundStyleApplicator.updatePaddingBoxOutlineClip(this, canvas, true)) {
+      drawImage()
+    } else {
+      BackgroundStyleApplicator.clipToPaddingBoxWithAntiAliasing(this, canvas, drawImage)
     }
   }
 

@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: 4-core-ubuntu
+    runs-on: ubuntu-latest
     container:
       image: reactnativecommunity/react-native-android:latest
       env:
@@ -30,14 +30,14 @@ jobs:
       - name: Run yarn
         uses: ./.github/actions/yarn-install
       - name: Download Maven Local
-        uses: actions/download-artifact@v7
+        uses: ./.github/actions/download-artifact
         with:
           name: maven-local
           path: /tmp/react-native-tmp/maven-local
       - name: Download React Native Package
-        uses: actions/download-artifact@v7
+        uses: ./.github/actions/download-artifact
         with:
-          name: react-native-package
+          name: react-native-package-android
           path: /tmp/react-native-tmp
       - name: Build template app
         shell: bash
@@ -58,6 +58,7 @@ jobs:
             --pathToLocalReactNative "$REACT_NATIVE_PKG"
 
           echo -e "\nreact.internal.mavenLocalRepo=$MAVEN_LOCAL" >> /tmp/RNTestProject/android/gradle.properties
+          echo "strictCxxApiEnabled=true" >> /tmp/RNTestProject/android/gradle.properties
 
           CAPITALIZED_FLAVOR=$(echo "${{ matrix.flavor }}" | awk '{print toupper(substr($0, 1, 1)) substr($0, 2)}')
           cd /tmp/RNTestProject/android

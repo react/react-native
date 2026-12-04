@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <type_traits>
@@ -208,6 +209,17 @@ class YG_EXPORT Style {
     pool_.store(minDimensions_[yoga::to_underlying(axis)], value);
   }
 
+  /**
+   * Where a flex item is laid out among its siblings: by ascending `order`,
+   * then in document order (css-display-4 §3).
+   */
+  int32_t order() const {
+    return order_;
+  }
+  void setOrder(int32_t value) {
+    order_ = value;
+  }
+
   // Grid Container Properties
   const GridTrackList& gridTemplateColumns() const {
     return grid_.get().templateColumns;
@@ -339,6 +351,31 @@ class YG_EXPORT Style {
     return value +
         (dimensionPaddingAndBorder.isDefined() ? dimensionPaddingAndBorder
                                                : FloatOptional{0.0});
+  }
+
+  // Percentage margins and paddings resolve against the owner's width on both
+  // axes, and a percentage size or size bound against the owner's size on its
+  // own axis.
+  bool resolvesAgainstOwnerWidth() const {
+    return anyIsPercent(margin_) || anyIsPercent(padding_) ||
+        dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
+        minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();
+  }
+
+  bool resolvesAgainstOwnerHeight() const {
+    return dimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
+        minDimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Height)].isPercent();
+  }
+
+  // Kept out of resolvesAgainstOwnerWidth(), which every cache lookup runs.
+  bool hasPercentMargin() const {
+    return anyIsPercent(margin_);
+  }
+
+  bool hasPercentPadding() const {
+    return anyIsPercent(padding_);
   }
 
   FloatOptional aspectRatio() const {
@@ -653,6 +690,7 @@ class YG_EXPORT Style {
         alignItems_ == other.alignItems_ && alignSelf_ == other.alignSelf_ &&
         positionType_ == other.positionType_ && flexWrap_ == other.flexWrap_ &&
         overflow_ == other.overflow_ && display_ == other.display_ &&
+        boxSizing_ == other.boxSizing_ &&
         numbersEqual(flex_, pool_, other.flex_, other.pool_) &&
         numbersEqual(flexGrow_, pool_, other.flexGrow_, other.pool_) &&
         numbersEqual(flexShrink_, pool_, other.flexShrink_, other.pool_) &&
@@ -668,13 +706,22 @@ class YG_EXPORT Style {
         sizeLengthsEqual(
                maxDimensions_, pool_, other.maxDimensions_, other.pool_) &&
         numbersEqual(aspectRatio_, pool_, other.aspectRatio_, other.pool_) &&
-        grid_ == other.grid_;
+        order_ == other.order_ && grid_ == other.grid_;
   }
 
  private:
   using Dimensions = std::array<StyleValueHandle, ordinalCount<Dimension>()>;
   using Edges = std::array<StyleValueHandle, ordinalCount<Edge>()>;
   using Gutters = std::array<StyleValueHandle, ordinalCount<Gutter>()>;
+
+  template <size_t N>
+  static inline bool anyIsPercent(
+      const std::array<StyleValueHandle, N>& handles) {
+    return std::any_of(
+        handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
+          return handle.isPercent();
+        });
+  }
 
   static inline bool numbersEqual(
       const StyleValueHandle& lhsHandle,
@@ -922,6 +969,7 @@ class YG_EXPORT Style {
   Dimensions minDimensions_{};
   Dimensions maxDimensions_{};
   StyleValueHandle aspectRatio_{};
+  int32_t order_{0};
 
   // Grid properties, allocated only when one of them is set
   GridStyleStorage grid_{};

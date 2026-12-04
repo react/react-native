@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+buildscript { dependencies { classpath(libs.kotlin.metadata.jvm) } }
+
 plugins {
   alias(libs.plugins.nexus.publish)
   alias(libs.plugins.android.library) apply false

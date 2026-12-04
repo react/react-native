@@ -7,9 +7,11 @@
 
 package com.facebook.react.views.text;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.text.LineBreakConfig;
 import android.os.Build;
 import android.text.Layout;
 import android.text.Spannable;
@@ -26,6 +28,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -49,6 +52,7 @@ import com.facebook.react.uimanager.style.LogicalEdge;
 import com.facebook.react.uimanager.style.Overflow;
 import com.facebook.react.util.AndroidVersion;
 import com.facebook.react.views.text.internal.span.CanvasEffectSpan;
+import com.facebook.react.views.text.internal.span.ReactAbsoluteSizeSpan;
 import com.facebook.react.views.text.internal.span.ReactFragmentIndexSpan;
 import com.facebook.react.views.text.internal.span.ReactTagSpan;
 import com.facebook.yoga.YogaMeasureMode;
@@ -81,6 +85,11 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
   private Overflow mOverflow = Overflow.VISIBLE;
 
   private @Nullable Spannable mSpanned;
+  // Fitting the font size to the view shrinks the font size spans of mSpanned in place. These are
+  // the spans it had before the first fit, so that a later fit (when the view's size changes) can
+  // start from the original sizes, and the text can grow back.
+  private @Nullable Spanned mUnfittedSpanned;
+  private @Nullable TextAttributeProps mBaseTextAttributes;
   private @Nullable PreparedLayout mPreparedLayout;
 
   @SuppressWarnings("this-escape")
@@ -140,6 +149,8 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
     mLetterSpacing = 0.f;
     mOverflow = Overflow.VISIBLE;
     mSpanned = null;
+    mUnfittedSpanned = null;
+    mBaseTextAttributes = null;
     mPreparedLayout = null;
     matchLineBreakingToMeasurement();
   }
@@ -195,8 +206,14 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       setFocusable(View.FOCUSABLE_AUTO);
     }
+    // TextView's constructor makes the view important for accessibility
+    setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
     setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      setLineBreakStyle(LineBreakConfig.LINE_BREAK_STYLE_NONE);
+      setLineBreakWordStyle(LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE);
+    }
     updateView(); // call after changing ellipsizeLocation in particular
   }
 
@@ -237,6 +254,13 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
       Spannable spanned = getSpanned();
       if (mAdjustsFontSizeToFit && spanned != null && mShouldAdjustSpannableFontSize) {
         mShouldAdjustSpannableFontSize = false;
+        if (mUnfittedSpanned == null) {
+          mUnfittedSpanned = new SpannableString(spanned);
+        } else {
+          restoreUnfittedFontSizes(spanned, mUnfittedSpanned);
+          // Fitting also scales the paint's text size, so start again from the base attributes.
+          applyBaseTextAttributes(mBaseTextAttributes);
+        }
         TextLayoutManager.adjustSpannableFontToFit(
             spanned,
             getWidth(),
@@ -249,6 +273,8 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
             getIncludeFontPadding(),
             getBreakStrategy(),
             getHyphenationFrequency(),
+            getLineBreakStyleCompat(),
+            getLineBreakWordStyleCompat(),
             // always passing ALIGN_NORMAL here should be fine, since this method doesn't depend on
             // how exactly lines are aligned, just their width
             Layout.Alignment.ALIGN_NORMAL,
@@ -257,12 +283,19 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
         setText(spanned);
       }
 
-      if (mOverflow != Overflow.VISIBLE) {
-        BackgroundStyleApplicator.clipToPaddingBox(this, canvas);
-      }
+      BackgroundStyleApplicator.updatePaddingBoxClip(this, canvas, mOverflow != Overflow.VISIBLE);
 
       if (spanned != null) {
         Layout layout = getLayout();
+        if (layout == null && getWidth() > 0 && getHeight() > 0) {
+          // setText drops the Layout and Fabric re-measures only on a frame change, so a text
+          // update that kept the frame reaches onDraw without one and the effects below would be
+          // skipped. Rebuild it here; TextView.onDraw would build one for the text anyway.
+          measure(
+              MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY),
+              MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.EXACTLY));
+          layout = getLayout();
+        }
         if (layout != null) {
           CanvasEffectSpan[] drawSpans =
               spanned.getSpans(0, spanned.length(), CanvasEffectSpan.class);
@@ -408,11 +441,27 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
     }
   }
 
+  private static void restoreUnfittedFontSizes(Spannable spanned, Spanned unfitted) {
+    for (ReactAbsoluteSizeSpan span :
+        spanned.getSpans(0, spanned.length(), ReactAbsoluteSizeSpan.class)) {
+      spanned.removeSpan(span);
+    }
+    for (ReactAbsoluteSizeSpan span :
+        unfitted.getSpans(0, unfitted.length(), ReactAbsoluteSizeSpan.class)) {
+      spanned.setSpan(
+          span,
+          unfitted.getSpanStart(span),
+          unfitted.getSpanEnd(span),
+          unfitted.getSpanFlags(span));
+    }
+  }
+
   /**
    * Android draws generated ellipses with the view's paint rather than a span, so it must match the
    * base attributes TextLayoutManager measured with.
    */
   private void applyBaseTextAttributes(@Nullable TextAttributeProps baseTextAttributes) {
+    mBaseTextAttributes = baseTextAttributes;
     if (baseTextAttributes == null) {
       return;
     }
@@ -598,6 +647,34 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
   }
 
   @Override
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  public void setLineBreakStyle(int lineBreakStyle) {
+    super.setLineBreakStyle(lineBreakStyle);
+    mShouldAdjustSpannableFontSize = true;
+  }
+
+  @Override
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  public void setLineBreakWordStyle(int lineBreakWordStyle) {
+    super.setLineBreakWordStyle(lineBreakWordStyle);
+    mShouldAdjustSpannableFontSize = true;
+  }
+
+  @SuppressLint("InlinedApi")
+  private int getLineBreakStyleCompat() {
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ? getLineBreakStyle()
+        : LineBreakConfig.LINE_BREAK_STYLE_NONE;
+  }
+
+  @SuppressLint("InlinedApi")
+  private int getLineBreakWordStyleCompat() {
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ? getLineBreakWordStyle()
+        : LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE;
+  }
+
+  @Override
   public void setLetterSpacing(float letterSpacing) {
     if (Float.isNaN(letterSpacing)) {
       return;
@@ -660,6 +737,7 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
 
   public void setSpanned(Spannable spanned) {
     mSpanned = spanned;
+    mUnfittedSpanned = null;
     mShouldAdjustSpannableFontSize = true;
   }
 

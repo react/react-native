@@ -81,7 +81,6 @@ function structuredCloneInternal(value: unknown): unknown {
   }
 
   // Simple object fast path
-  // $FlowFixMe[prop-missing] Why doesn't Flow know about Object.prototype?
   if (Object.getPrototypeOf(value) === ObjectPrototype) {
     const result = {};
     memory.set(value, result);
@@ -308,7 +307,7 @@ function cloneArrayBuffer(value: ArrayBuffer): ArrayBuffer {
   return result;
 }
 
-function cloneTypedArray(value: $TypedArray): $TypedArray {
+function cloneTypedArray(value: $TypedArray<ArrayBuffer>): $TypedArray {
   const buffer = cloneArrayBuffer(value.buffer);
   const {byteOffset, length} = value;
 
@@ -365,7 +364,9 @@ function defineEnumerableProperty(
   });
 }
 
-declare function isTypedArray(value: unknown): implies value is $TypedArray;
+declare function isTypedArray(
+  value: unknown,
+): implies value is $TypedArray<ArrayBuffer>;
 function isTypedArray(value: unknown): boolean {
   return ArrayBuffer.isView(value) && !(value instanceof DataView);
 }
@@ -390,7 +391,6 @@ function createErrorClone(value: Error): Error {
 }
 
 function isNonSerializableObject<T extends interface {}>(obj: T): boolean {
-  // $FlowExpectedError[invalid-in-lhs]
   return NON_SERIALIZABLE_OBJECT_KEY in obj;
 }
 

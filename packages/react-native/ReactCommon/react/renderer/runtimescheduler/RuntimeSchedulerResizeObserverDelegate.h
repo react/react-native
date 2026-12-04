@@ -10,14 +10,19 @@
 #include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <jsi/jsi.h>
+#include <functional>
 
 namespace facebook::react {
 
 class RuntimeSchedulerResizeObserverDelegate {
  public:
+  using CallbackInvoker = std::function<void(const std::function<void()> &)>;
+
   virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 
-  virtual void runResizeObservations(jsi::Runtime &runtime) = 0;
+  // Invocations are synchronous and include callback cleanup. Do not retain
+  // the invoker or use it before the previous author callback has returned.
+  virtual void runResizeObservations(jsi::Runtime &runtime, const CallbackInvoker &invokeCallback) = 0;
 };
 
 } // namespace facebook::react

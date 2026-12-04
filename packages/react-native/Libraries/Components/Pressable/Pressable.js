@@ -362,13 +362,16 @@ function Pressable({
       ref={mergedRef}
       style={typeof style === 'function' ? style({pressed}) : style}
       collapsable={false}>
-      {typeof children === 'function' ? children({pressed}) : children}
+      {
+        // $FlowFixMe[incompatible-use]
+        typeof children === 'function' ? children({pressed}) : children
+      }
       {__DEV__ ? <PressabilityDebugView color="red" hitSlop={hitSlop} /> : null}
     </View>
   );
 }
 
-function usePressState(forcePressed: boolean): [boolean, (boolean) => void] {
+function usePressState(forcePressed: boolean): [boolean, (v: boolean) => void] {
   const [pressed, setPressed] = useState(false);
   return [pressed || forcePressed, setPressed];
 }

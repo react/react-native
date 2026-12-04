@@ -122,7 +122,7 @@ internal object FilterHelper {
     // apply sigmaToRadius (that formula is for HWUI's box-filter BlurMaskFilter, not RenderEffect).
     val pxSigma = PixelUtil.toPixelFromDIP(sigma)
     if (pxSigma <= 0.5f) {
-      return null
+      return chainedEffects
     }
 
     return if (chainedEffects == null) {
