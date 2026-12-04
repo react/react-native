@@ -33,8 +33,10 @@ InterpolationAnimatedNode::InterpolationAnimatedNode(
     inputRanges_.push_back(rangeValue.asDouble());
   }
 
-  const auto outputType = nodeConfig["outputType"].isString()
-      ? nodeConfig["outputType"].asString()
+  const auto* outputTypeValue = nodeConfig.get_ptr("outputType");
+  const auto outputType =
+      outputTypeValue != nullptr && outputTypeValue->isString()
+      ? outputTypeValue->getString()
       : "";
   outputType_ = outputType;
   if (outputType == "color") {
