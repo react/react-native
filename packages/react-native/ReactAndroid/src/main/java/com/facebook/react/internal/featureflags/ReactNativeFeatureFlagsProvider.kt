@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<89f683cb28a7d1ef52c86faa96f1107c>>
+ * @generated SignedSource<<ac154d77fb12cfc516a6a19f0de073fa>>
  */
 
 /**
@@ -108,6 +108,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableInteropViewManagerClassLookUpOptimizationIOS(): Boolean
 
   @DoNotStrip public fun enableIntersectionObserverByDefault(): Boolean
+
+  @DoNotStrip public fun enableJSThreadPerformanceHintAndroid(): Boolean
 
   @DoNotStrip public fun enableKeyEvents(): Boolean
 

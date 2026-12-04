@@ -16,11 +16,25 @@ internal class MessageQueueThreadHandler(
     looper: Looper,
     private val exceptionHandler: QueueThreadExceptionHandler,
 ) : Handler(looper) {
+  /** Observes every message this handler dispatches. */
+  interface DispatchListener {
+    fun onMessageStart()
+
+    fun onMessageEnd()
+  }
+
+  /** Set and read only on the looper's thread. */
+  var dispatchListener: DispatchListener? = null
+
   override fun dispatchMessage(msg: Message) {
+    val listener = dispatchListener
+    listener?.onMessageStart()
     try {
       super.dispatchMessage(msg)
     } catch (e: Exception) {
       exceptionHandler.handleException(e)
+    } finally {
+      listener?.onMessageEnd()
     }
   }
 }

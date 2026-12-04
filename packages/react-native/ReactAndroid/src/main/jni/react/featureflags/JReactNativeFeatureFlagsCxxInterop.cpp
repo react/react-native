@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<407c8e5915db07bb6cc2b9ba4449750a>>
+ * @generated SignedSource<<2428a02bc7801ce295e8fb514f345ac5>>
  */
 
 /**
@@ -294,6 +294,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableIntersectionObserverByDefault() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIntersectionObserverByDefault");
+    return method(javaProvider_);
+  }
+
+  bool enableJSThreadPerformanceHintAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableJSThreadPerformanceHintAndroid");
     return method(javaProvider_);
   }
 
@@ -882,6 +888,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableIntersectionObserverByDefault(
   return ReactNativeFeatureFlags::enableIntersectionObserverByDefault();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableJSThreadPerformanceHintAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableJSThreadPerformanceHintAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableKeyEvents(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableKeyEvents();
@@ -1347,6 +1358,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableIntersectionObserverByDefault",
         JReactNativeFeatureFlagsCxxInterop::enableIntersectionObserverByDefault),
+      makeNativeMethod(
+        "enableJSThreadPerformanceHintAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableJSThreadPerformanceHintAndroid),
       makeNativeMethod(
         "enableKeyEvents",
         JReactNativeFeatureFlagsCxxInterop::enableKeyEvents),

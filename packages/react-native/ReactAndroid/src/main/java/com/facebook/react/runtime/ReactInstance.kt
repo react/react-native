@@ -34,6 +34,7 @@ import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.RuntimeExecutor
 import com.facebook.react.bridge.RuntimeScheduler
 import com.facebook.react.bridge.queue.MessageQueueThread
+import com.facebook.react.bridge.queue.MessageQueueThreadImpl
 import com.facebook.react.bridge.queue.MessageQueueThreadSpec
 import com.facebook.react.bridge.queue.QueueThreadExceptionHandler
 import com.facebook.react.bridge.queue.ReactQueueConfiguration
@@ -128,6 +129,9 @@ internal class ReactInstance(
     FLog.d(TAG, "Calling initializeMessageQueueThreads()")
     context.initializeMessageQueueThreads(reactQueueConfiguration)
     val jsMessageQueueThread = reactQueueConfiguration.getJSQueueThread()
+    if (ReactNativeFeatureFlags.enableJSThreadPerformanceHintAndroid()) {
+      (jsMessageQueueThread as? MessageQueueThreadImpl)?.enablePerformanceHint(context)
+    }
     val nativeModulesMessageQueueThread = reactQueueConfiguration.getNativeModulesQueueThread()
 
     ReactChoreographer.initialize(AndroidChoreographerProvider.getInstance())

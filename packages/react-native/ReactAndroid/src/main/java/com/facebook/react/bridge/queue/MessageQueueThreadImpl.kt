@@ -7,8 +7,11 @@
 
 package com.facebook.react.bridge.queue
 
+import android.content.Context
+import android.os.Build
 import android.os.Looper
 import android.os.Process
+import androidx.annotation.RequiresApi
 import com.facebook.common.logging.FLog
 import com.facebook.proguard.annotations.DoNotStripAny
 import com.facebook.react.bridge.AssertionException
@@ -32,6 +35,8 @@ private constructor(
   private val assertionErrorMessage = "Expected to be called from the '$name' thread!"
 
   @Volatile private var isFinished = false
+
+  @Volatile private var performanceHint: MessageQueueThreadPerformanceHint? = null
 
   /**
    * Runs the given Runnable on this Thread. It will be submitted to the end of the event queue even
@@ -95,13 +100,48 @@ private constructor(
   override fun quitSynchronous() {
     isFinished = true
     looper.quit()
-    if (looper.thread !== Thread.currentThread()) {
-      try {
-        looper.thread.join()
-      } catch (e: InterruptedException) {
-        throw RuntimeException("Got interrupted waiting to join thread $name")
+    try {
+      if (looper.thread !== Thread.currentThread()) {
+        try {
+          looper.thread.join()
+        } catch (e: InterruptedException) {
+          throw RuntimeException("Got interrupted waiting to join thread $name")
+        }
+      }
+    } finally {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        performanceHint?.close()
+        performanceHint = null
       }
     }
+  }
+
+  /**
+   * Reports this thread's bursts of work to Android's performance hint API, so that the system can
+   * run long work faster. Does nothing before Android 12, on the main thread, or on devices without
+   * hint support.
+   */
+  internal fun enablePerformanceHint(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || looper == Looper.getMainLooper()) {
+      return
+    }
+    val appContext = context.applicationContext
+    runOnQueue {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        installPerformanceHint(appContext)
+      }
+    }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.S)
+  private fun installPerformanceHint(context: Context) {
+    if (performanceHint != null || isFinished) {
+      return
+    }
+    val hint =
+        MessageQueueThreadPerformanceHint.createForCurrentThread(context, looper.queue) ?: return
+    performanceHint = hint
+    handler.dispatchListener = hint.burstTracker
   }
 
   public override fun isIdle(): Boolean = looper.queue.isIdle
