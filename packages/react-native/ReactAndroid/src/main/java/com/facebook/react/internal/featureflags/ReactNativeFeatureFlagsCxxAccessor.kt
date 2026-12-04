@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe927f4acf804e05b74dbe606e39746f>>
+ * @generated SignedSource<<4dd3a77d2f30112f4303fdbd336dd666>>
  */
 
 /**
@@ -23,7 +23,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
-  private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
@@ -35,7 +34,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
-  private var enableAndroidTextMeasurementOptimizationsCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -152,15 +150,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     return cached
   }
 
-  override fun defaultTextToOverflowHidden(): Boolean {
-    var cached = defaultTextToOverflowHiddenCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.defaultTextToOverflowHidden()
-      defaultTextToOverflowHiddenCache = cached
-    }
-    return cached
-  }
-
   override fun deferTextInputTruncationIOS(): Boolean {
     var cached = deferTextInputTruncationIOSCache
     if (cached == null) {
@@ -256,15 +245,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableAliasedTextRoleInheritance()
       enableAliasedTextRoleInheritanceCache = cached
-    }
-    return cached
-  }
-
-  override fun enableAndroidTextMeasurementOptimizations(): Boolean {
-    var cached = enableAndroidTextMeasurementOptimizationsCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.enableAndroidTextMeasurementOptimizations()
-      enableAndroidTextMeasurementOptimizationsCache = cached
     }
     return cached
   }

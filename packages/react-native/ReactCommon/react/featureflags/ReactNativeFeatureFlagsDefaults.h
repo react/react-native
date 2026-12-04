@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7a81ab39c483265b1e958b1091a60778>>
+ * @generated SignedSource<<314a94ebfa2b88cb8f789080ccad7d1e>>
  */
 
 /**
@@ -38,10 +38,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool cxxNativeAnimatedEnabled() override {
-    return true;
-  }
-
-  bool defaultTextToOverflowHidden() override {
     return true;
   }
 
@@ -87,10 +83,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableAliasedTextRoleInheritance() override {
     return false;
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    return true;
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {

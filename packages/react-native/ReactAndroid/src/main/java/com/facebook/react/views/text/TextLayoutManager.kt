@@ -853,7 +853,7 @@ internal object TextLayoutManager {
       outputReactTags: IntArray?,
       textEffectRegistry: TextEffectRegistry? = null,
   ): Spannable {
-    if (ReactNativeFeatureFlags.enableAndroidTextMeasurementOptimizations()) {
+    if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
       val spannable =
           buildSpannableFromFragmentsOptimized(
               assets,

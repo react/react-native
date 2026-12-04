@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1b5afe4df88834163a9e8a39ca24dd15>>
+ * @generated SignedSource<<6b824ea61f05ff25f544542b0de1db59>>
  */
 
 /**
@@ -57,11 +57,6 @@ bool NativeReactNativeFeatureFlags::cdpInteractionMetricsEnabled(
 bool NativeReactNativeFeatureFlags::cxxNativeAnimatedEnabled(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::cxxNativeAnimatedEnabled();
-}
-
-bool NativeReactNativeFeatureFlags::defaultTextToOverflowHidden(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::defaultTextToOverflowHidden();
 }
 
 bool NativeReactNativeFeatureFlags::deferTextInputTruncationIOS(
@@ -117,11 +112,6 @@ bool NativeReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid(
 bool NativeReactNativeFeatureFlags::enableAliasedTextRoleInheritance(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
-}
-
-bool NativeReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations();
 }
 
 bool NativeReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(

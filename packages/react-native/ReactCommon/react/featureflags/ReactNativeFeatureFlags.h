@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<814acfb3f7048f8650159d3f23aa715d>>
  */
 
 /**
@@ -55,11 +55,6 @@ class ReactNativeFeatureFlags {
    * Use a C++ implementation of Native Animated instead of the platform implementation.
    */
   RN_EXPORT static bool cxxNativeAnimatedEnabled();
-
-  /**
-   * When enabled, sets the default overflow style for Text components to hidden instead of visible.
-   */
-  RN_EXPORT static bool defaultTextToOverflowHidden();
 
   /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
@@ -115,11 +110,6 @@ class ReactNativeFeatureFlags {
    * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   RN_EXPORT static bool enableAliasedTextRoleInheritance();
-
-  /**
-   * Enables various optimizations throughout the path of measuring text on Android.
-   */
-  RN_EXPORT static bool enableAndroidTextMeasurementOptimizations();
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
