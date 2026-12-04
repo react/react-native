@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a6a61e2cc2bf01a35ab5c3919462ad5>>
+ * @generated SignedSource<<c5b83086594762637e8dcad1e0116543>>
  */
 
 /**
@@ -59,6 +59,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun deferTextInputTruncationIOS(): Boolean = accessor.deferTextInputTruncationIOS()
+
+  /**
+   * When a TextInput requests no keyboard suggestions (e.g. autoCorrect={false}) on Android, do not apply the default composing-text style (an underline) to text the keyboard is still composing. Styling supplied by the keyboard is kept.
+   */
+  @JvmStatic
+  public fun disableDefaultComposingTextStyleWithoutSuggestionsAndroid(): Boolean = accessor.disableDefaultComposingTextStyleWithoutSuggestionsAndroid()
 
   /**
    * Dispatch view commands in mount item order.

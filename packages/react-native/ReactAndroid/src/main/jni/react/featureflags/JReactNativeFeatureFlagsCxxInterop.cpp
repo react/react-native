@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<407c8e5915db07bb6cc2b9ba4449750a>>
+ * @generated SignedSource<<b471103e6a0bb20855625e6901f8b261>>
  */
 
 /**
@@ -66,6 +66,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool deferTextInputTruncationIOS() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("deferTextInputTruncationIOS");
+    return method(javaProvider_);
+  }
+
+  bool disableDefaultComposingTextStyleWithoutSuggestionsAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("disableDefaultComposingTextStyleWithoutSuggestionsAndroid");
     return method(javaProvider_);
   }
 
@@ -692,6 +698,11 @@ bool JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS(
   return ReactNativeFeatureFlags::deferTextInputTruncationIOS();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::disableDefaultComposingTextStyleWithoutSuggestionsAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::disableDefaultComposingTextStyleWithoutSuggestionsAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::disableEarlyViewCommandExecution(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::disableEarlyViewCommandExecution();
@@ -1233,6 +1244,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "deferTextInputTruncationIOS",
         JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS),
+      makeNativeMethod(
+        "disableDefaultComposingTextStyleWithoutSuggestionsAndroid",
+        JReactNativeFeatureFlagsCxxInterop::disableDefaultComposingTextStyleWithoutSuggestionsAndroid),
       makeNativeMethod(
         "disableEarlyViewCommandExecution",
         JReactNativeFeatureFlagsCxxInterop::disableEarlyViewCommandExecution),

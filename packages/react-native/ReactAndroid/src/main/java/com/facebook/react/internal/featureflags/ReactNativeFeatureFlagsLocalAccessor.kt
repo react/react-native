@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<15c65d4497fd9f36f8902efb2812b3b2>>
+ * @generated SignedSource<<a34475a5b2dceb50777f5b7d42d8769e>>
  */
 
 /**
@@ -29,6 +29,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
   private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
+  private var disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
@@ -175,6 +176,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.deferTextInputTruncationIOS()
       accessedFeatureFlags.add("deferTextInputTruncationIOS")
       deferTextInputTruncationIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun disableDefaultComposingTextStyleWithoutSuggestionsAndroid(): Boolean {
+    var cached = disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.disableDefaultComposingTextStyleWithoutSuggestionsAndroid()
+      accessedFeatureFlags.add("disableDefaultComposingTextStyleWithoutSuggestionsAndroid")
+      disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache = cached
     }
     return cached
   }

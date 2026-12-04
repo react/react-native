@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<2a40172b6a5f0a7de9ca5a219a3277da>>
  */
 
 /**
@@ -65,6 +65,11 @@ class ReactNativeFeatureFlags {
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
    */
   RN_EXPORT static bool deferTextInputTruncationIOS();
+
+  /**
+   * When a TextInput requests no keyboard suggestions (e.g. autoCorrect={false}) on Android, do not apply the default composing-text style (an underline) to text the keyboard is still composing. Styling supplied by the keyboard is kept.
+   */
+  RN_EXPORT static bool disableDefaultComposingTextStyleWithoutSuggestionsAndroid();
 
   /**
    * Dispatch view commands in mount item order.

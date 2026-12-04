@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<834b0e9533cbc775a1c12b86140d718d>>
+ * @generated SignedSource<<53b5e5f6c3730d0f17e079d52474318a>>
  */
 
 /**
@@ -32,6 +32,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun defaultTextToOverflowHidden(): Boolean = true
 
   override fun deferTextInputTruncationIOS(): Boolean = false
+
+  override fun disableDefaultComposingTextStyleWithoutSuggestionsAndroid(): Boolean = false
 
   override fun disableEarlyViewCommandExecution(): Boolean = false
 

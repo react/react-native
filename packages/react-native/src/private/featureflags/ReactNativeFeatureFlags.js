@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<581558c9591efde03b925773bbf05e66>>
+ * @generated SignedSource<<e44334c796837f14829a1d45d855b263>>
  * @flow strict
  * @noformat
  */
@@ -54,6 +54,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   cxxNativeAnimatedEnabled: Getter<boolean>,
   defaultTextToOverflowHidden: Getter<boolean>,
   deferTextInputTruncationIOS: Getter<boolean>,
+  disableDefaultComposingTextStyleWithoutSuggestionsAndroid: Getter<boolean>,
   disableEarlyViewCommandExecution: Getter<boolean>,
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
   disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean>,
@@ -249,6 +250,10 @@ export const defaultTextToOverflowHidden: Getter<boolean> = createNativeFlagGett
  * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
  */
 export const deferTextInputTruncationIOS: Getter<boolean> = createNativeFlagGetter('deferTextInputTruncationIOS', false);
+/**
+ * When a TextInput requests no keyboard suggestions (e.g. autoCorrect={false}) on Android, do not apply the default composing-text style (an underline) to text the keyboard is still composing. Styling supplied by the keyboard is kept.
+ */
+export const disableDefaultComposingTextStyleWithoutSuggestionsAndroid: Getter<boolean> = createNativeFlagGetter('disableDefaultComposingTextStyleWithoutSuggestionsAndroid', false);
 /**
  * Dispatch view commands in mount item order.
  */

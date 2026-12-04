@@ -420,6 +420,13 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
               checkNotNull(eventDispatcher),
           )
     }
+    if (
+        inputConnection != null &&
+            (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0 &&
+            ReactNativeFeatureFlags.disableDefaultComposingTextStyleWithoutSuggestionsAndroid()
+    ) {
+      inputConnection = NoDefaultComposingStyleInputConnectionWrapper(inputConnection, this)
+    }
 
     if (isMultiline && (shouldBlurOnReturn() || shouldSubmitOnReturn())) {
       // Remove IME_FLAG_NO_ENTER_ACTION to keep the original IME_OPTION

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7a81ab39c483265b1e958b1091a60778>>
+ * @generated SignedSource<<a03e26ba607ac59bc687f85de38f5053>>
  */
 
 /**
@@ -46,6 +46,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool deferTextInputTruncationIOS() override {
+    return false;
+  }
+
+  bool disableDefaultComposingTextStyleWithoutSuggestionsAndroid() override {
     return false;
   }
 
