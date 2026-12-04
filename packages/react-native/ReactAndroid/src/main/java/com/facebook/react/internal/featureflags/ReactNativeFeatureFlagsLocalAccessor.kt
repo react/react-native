@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bb8da557c69699d91b2a47a5f0b6693d>>
+ * @generated SignedSource<<68b6f17db7175df259683f85ece26f17>>
  */
 
 /**
@@ -33,7 +33,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableImageViewPreallocationAndroidCache: Boolean? = null
   private var disableMountItemReorderingAndroidCache: Boolean? = null
-  private var disableTextLayoutManagerCacheAndroidCache: Boolean? = null
   private var disableViewPreallocationAndroidCache: Boolean? = null
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
@@ -213,16 +212,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.disableMountItemReorderingAndroid()
       accessedFeatureFlags.add("disableMountItemReorderingAndroid")
       disableMountItemReorderingAndroidCache = cached
-    }
-    return cached
-  }
-
-  override fun disableTextLayoutManagerCacheAndroid(): Boolean {
-    var cached = disableTextLayoutManagerCacheAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableTextLayoutManagerCacheAndroid()
-      accessedFeatureFlags.add("disableTextLayoutManagerCacheAndroid")
-      disableTextLayoutManagerCacheAndroidCache = cached
     }
     return cached
   }

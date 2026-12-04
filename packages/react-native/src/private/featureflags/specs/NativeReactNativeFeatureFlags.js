@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<db90e2601a6d0dde166699e4ae905f5e>>
+ * @generated SignedSource<<4ab81bba3cbfc41c0e19cd14286bc8d8>>
  * @flow strict
  * @noformat
  */
@@ -34,7 +34,6 @@ export interface Spec extends TurboModule {
   readonly disableIdleMountItemFrameCallbackRearmAndroid?: () => boolean;
   readonly disableImageViewPreallocationAndroid?: () => boolean;
   readonly disableMountItemReorderingAndroid?: () => boolean;
-  readonly disableTextLayoutManagerCacheAndroid?: () => boolean;
   readonly disableViewPreallocationAndroid?: () => boolean;
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;
