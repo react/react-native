@@ -340,8 +340,17 @@ static void computeFlexBasisForChild(
 
     // The W3C spec doesn't say anything about the 'overflow' property, but all
     // major browsers appear to implement the following logic.
-    if ((!isMainAxisRow && node->style().overflow() == Overflow::Scroll) ||
-        node->style().overflow() != Overflow::Scroll) {
+    // A row that shrinks its items to fit the space available would do so in
+    // this measure too, and its flex base size in a row is its max-content
+    // width (css-flexbox-1 §9.2, step 3E), so measure it without that space.
+    // Other items keep the space, so that text in them wraps to it.
+    const bool isRowThatShrinksToFit = isMainAxisRow &&
+        isRow(child->style().flexDirection()) && !child->hasMeasureFunc() &&
+        !child->hasErrata(Errata::StretchFlexBasis) &&
+        !child->hasErrata(Errata::FitContentRowKeepsMaxContentWidth);
+    if (!isRowThatShrinksToFit &&
+        ((!isMainAxisRow && node->style().overflow() == Overflow::Scroll) ||
+         node->style().overflow() != Overflow::Scroll)) {
       if (yoga::isUndefined(childWidth) && yoga::isDefined(width)) {
         childWidth = width;
         childWidthSizingMode = SizingMode::FitContent;
@@ -2454,18 +2463,39 @@ static void calculateLayoutImpl(
         bool useLegacyStretchBehaviour =
             node->hasErrata(Errata::StretchFlexBasis);
 
-        if (!useLegacyStretchBehaviour &&
-            ((yoga::isDefined(flexLine.layout.totalFlexGrowFactors) &&
-              flexLine.layout.totalFlexGrowFactors == 0) ||
-             (yoga::isDefined(node->resolveFlexGrow()) &&
-              node->resolveFlexGrow() == 0))) {
-          // If we don't have any children to flex or we can't flex the node
-          // itself, space we've used is all space we need. Root node also
-          // should be shrunk to minimum
-          availableInnerMainDim = flexLine.sizeConsumed;
-        }
+        if (!useLegacyStretchBehaviour && isMainAxisRow &&
+            sizingModeMainDim == SizingMode::FitContent &&
+            flexLine.sizeConsumed > availableInnerMainDim &&
+            !node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth)) {
+          // A row sized to fit content that is wider than the space available
+          // is as wide as that space, or as its min-content width if that is
+          // larger, and its items shrink to fit (css-sizing-3 §2.1). A column
+          // keeps its content's height, as it does in browsers.
+          availableInnerMainDim = yoga::maxOrDefined(
+              availableInnerMainDim,
+              computeMinContentMainSize(
+                  node,
+                  mainAxis,
+                  ownerDirection,
+                  ownerWidth,
+                  ownerHeight,
+                  generationCount)
+                      .size -
+                  paddingAndBorderAxisMain);
+        } else {
+          if (!useLegacyStretchBehaviour &&
+              ((yoga::isDefined(flexLine.layout.totalFlexGrowFactors) &&
+                flexLine.layout.totalFlexGrowFactors == 0) ||
+               (yoga::isDefined(node->resolveFlexGrow()) &&
+                node->resolveFlexGrow() == 0))) {
+            // If we don't have any children to flex or we can't flex the node
+            // itself, space we've used is all space we need. Root node also
+            // should be shrunk to minimum
+            availableInnerMainDim = flexLine.sizeConsumed;
+          }
 
-        sizeBasedOnContent = !useLegacyStretchBehaviour;
+          sizeBasedOnContent = !useLegacyStretchBehaviour;
+        }
       }
     }
 
