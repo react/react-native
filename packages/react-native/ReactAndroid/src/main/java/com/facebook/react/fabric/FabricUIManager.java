@@ -1390,8 +1390,7 @@ public class FabricUIManager
    * (e.g. setTextAndSelection) now, so the corrected text is drawn in the same frame.
    */
   private void maybeDispatchViewCommandsOnUiThread() {
-    if (!ReactNativeFeatureFlags.enableSynchronousTextInputChange()
-        || !UiThreadUtil.isOnUiThread()) {
+    if (!UiThreadUtil.isOnUiThread()) {
       return;
     }
     Runnable runnable =

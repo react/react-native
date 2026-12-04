@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0320164ddd2bc43d0745f480a1857a66>>
+ * @generated SignedSource<<b58702a0f594f409c0d20fd497395fde>>
  */
 
 /**
@@ -137,8 +137,6 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableResizeObserverByDefault(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableSwiftUIBasedFilters(): Boolean
-
-  @DoNotStrip @JvmStatic public external fun enableSynchronousTextInputChange(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableViewCulling(): Boolean
 
