@@ -618,6 +618,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'canary',
     },
+    enableSynchronousTextInputChange: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'When enabled, a controlled TextInput dispatches onChange as a synchronous event, so a value that JavaScript changes or rejects is drawn in the same frame as the keystroke.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableViewCulling: {
       defaultValue: false,
       metadata: {

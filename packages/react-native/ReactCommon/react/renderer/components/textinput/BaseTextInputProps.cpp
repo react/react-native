@@ -87,6 +87,12 @@ BaseTextInputProps::BaseTextInputProps(
           "mostRecentEventCount",
           sourceProps.mostRecentEventCount,
           {})),
+      isControlled(convertRawProp(
+          context,
+          rawProps,
+          "isControlled",
+          sourceProps.isControlled,
+          {false})),
       autoFocus(convertRawProp(
           context,
           rawProps,
@@ -211,6 +217,7 @@ void BaseTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(cursorColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(text);
     RAW_SET_PROP_SWITCH_CASE_BASIC(mostRecentEventCount);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(isControlled);
     RAW_SET_PROP_SWITCH_CASE_BASIC(autoCapitalize);
     RAW_SET_PROP_SWITCH_CASE_BASIC(editable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(readOnly);

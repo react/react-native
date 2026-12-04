@@ -33,6 +33,7 @@ import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.events.EventCategoryDef
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.views.text.DefaultStyleValuesUtil.getDefaultTextColorHint
 import com.facebook.react.views.text.ReactTextUpdate
@@ -701,6 +702,33 @@ class ReactTextInputPropertyTest {
     manager.updateProperties(view, buildStyles("borderRadius", null))
     assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
         .isNull()
+  }
+
+  @Test
+  fun testIsControlledProp() {
+    assertThat(view.isControlled).isFalse()
+
+    manager.updateProperties(view, buildStyles("isControlled", true))
+    assertThat(view.isControlled).isTrue()
+
+    manager.updateProperties(view, buildStyles("isControlled", false))
+    assertThat(view.isControlled).isFalse()
+
+    manager.updateProperties(view, buildStyles("isControlled", null))
+    assertThat(view.isControlled).isFalse()
+  }
+
+  @Test
+  fun testReactTextChangedEventSynchronousMetadata() {
+    val asyncEvent = ReactTextChangedEvent(1, 2, "abc", 3, 1, 1, isSynchronous = false)
+    assertThat(asyncEvent.internal_experimental_isSynchronous()).isFalse()
+    assertThat(asyncEvent.canCoalesce()).isTrue()
+    assertThat(asyncEvent.internal_getEventCategory()).isEqualTo(EventCategoryDef.UNSPECIFIED)
+
+    val syncEvent = ReactTextChangedEvent(1, 2, "abc", 3, 1, 1, isSynchronous = true)
+    assertThat(syncEvent.internal_experimental_isSynchronous()).isTrue()
+    assertThat(syncEvent.canCoalesce()).isFalse()
+    assertThat(syncEvent.internal_getEventCategory()).isEqualTo(EventCategoryDef.DISCRETE)
   }
 
   @Test
