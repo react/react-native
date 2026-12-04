@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<834b0e9533cbc775a1c12b86140d718d>>
+ * @generated SignedSource<<28f7a8ffb0692a5e6e2f59d858801f94>>
  */
 
 /**
@@ -146,6 +146,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableViewRecyclingForView(): Boolean = true
 
   override fun enableVirtualViewContainerStateExperimental(): Boolean = false
+
+  override fun enableVirtualizedListMaintainVisibleContentPosition(): Boolean = false
 
   override fun fixBorderlessRippleAndroid(): Boolean = false
 
