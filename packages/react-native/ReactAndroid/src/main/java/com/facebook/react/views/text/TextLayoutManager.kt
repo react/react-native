@@ -247,8 +247,8 @@ internal object TextLayoutManager {
     ) == LayoutDirection.RTL
   }
 
-  private fun getTextDirectionHeuristic(isRTL: Boolean): TextDirectionHeuristic =
-      if (isRTL) TextDirectionHeuristics.FIRSTSTRONG_RTL
+  private fun getTextDirectionHeuristic(isParagraphRTL: Boolean): TextDirectionHeuristic =
+      if (isParagraphRTL) TextDirectionHeuristics.FIRSTSTRONG_RTL
       else TextDirectionHeuristics.FIRSTSTRONG_LTR
 
   private fun getTextAlignmentAttr(attributedString: MapBuffer): String? {
@@ -1320,7 +1320,11 @@ internal object TextLayoutManager {
       height: Float,
       heightYogaMeasureMode: YogaMeasureMode,
   ): CreateLayoutResult {
-    val textDirection = getTextDirectionHeuristic(isRTL(attributedString))
+    // Paragraphs without a strong character follow the direction of the whole text
+    val textDirection =
+        if (getTextDirectionHeuristic(isRTL(attributedString)).isRtl(text, 0, text.length))
+            TextDirectionHeuristics.FIRSTSTRONG_RTL
+        else TextDirectionHeuristics.FIRSTSTRONG_LTR
     var boring = isBoring(text, paint, textDirection)
 
     val textBreakStrategy =

@@ -25,29 +25,31 @@ import org.robolectric.annotation.GraphicsMode
 class TextLayoutManagerTextDirectionTest {
 
   @Test
-  fun `rtl text with only isolated strong characters is laid out right to left`() {
-    val layout = createLayout("⁨Anna⁩ – ⁨Bob⁩", "rtl")
+  fun `isolated text in an rtl layout is laid out right to left`() {
+    val layout = createLayout("\u2068Anna\u2069 \u2013 \u2068Bob\u2069", "rtl")
 
     assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_RIGHT_TO_LEFT)
   }
 
   @Test
-  fun `rtl text without strong characters is laid out right to left`() {
-    val layout = createLayout("1 – 2", "rtl")
+  fun `text without strong characters in an rtl layout is laid out right to left`() {
+    val layout = createLayout("1 \u2013 2", "rtl")
 
     assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_RIGHT_TO_LEFT)
   }
 
   @Test
-  fun `rtl text starting with a left to right character is laid out left to right`() {
-    val layout = createLayout("Anna – Bob", "rtl")
+  fun `text starting with a left to right character in an rtl layout is laid out left to right`() {
+    val layout = createLayout("Anna \u2013 Bob\n1 \u2013 2", "rtl")
 
     assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_LEFT_TO_RIGHT)
+    assertThat(layout.getParagraphDirection(layout.lineCount - 1))
+        .isEqualTo(Layout.DIR_LEFT_TO_RIGHT)
   }
 
   @Test
-  fun `ltr text with only isolated strong characters is laid out left to right`() {
-    val layout = createLayout("⁨Anna⁩ – ⁨Bob⁩", "ltr")
+  fun `isolated text in an ltr layout is laid out left to right`() {
+    val layout = createLayout("\u2068Anna\u2069 \u2013 \u2068Bob\u2069", "ltr")
 
     assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_LEFT_TO_RIGHT)
   }
