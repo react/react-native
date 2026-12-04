@@ -259,4 +259,44 @@ TEST_F(
   localUiManager->setDelegate(nullptr);
 }
 
+TEST_F(AnimationBackendTest, destroyingBackendUnregistersCommitHook) {
+  constexpr SurfaceId kSurfaceId = 2;
+  std::shared_ptr<RootShadowNode> initialRoot;
+  builder.build(
+      Element<RootShadowNode>()
+          .surfaceId(kSurfaceId)
+          .tag(1)
+          .reference(initialRoot));
+
+  auto localUiManager = std::make_shared<UIManager>(
+      [](std::function<void(jsi::Runtime&)>&& /*callback*/) {},
+      contextContainer);
+  RecordingUIManagerDelegate localDelegate;
+  localUiManager->setDelegate(&localDelegate);
+
+  auto shadowTree = std::make_unique<ShadowTree>(
+      kSurfaceId,
+      LayoutConstraints{},
+      LayoutContext{},
+      *localUiManager,
+      *contextContainer);
+  auto* shadowTreePtr = shadowTree.get();
+  localUiManager->startEmptySurface(std::move(shadowTree));
+
+  {
+    auto temporaryBackend = std::make_shared<AnimationBackend>(
+        std::make_shared<TestAnimationChoreographer>(), localUiManager);
+  }
+
+  auto status = shadowTreePtr->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return initialRoot;
+      },
+      {.source = ShadowTreeCommitSource::React});
+  EXPECT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+
+  localUiManager->stopSurface(kSurfaceId);
+  localUiManager->setDelegate(nullptr);
+}
+
 } // namespace facebook::react
