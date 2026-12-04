@@ -5679,19 +5679,19 @@ struct facebook::react::Bridging<std::shared_ptr<T>, std::enable_if_t<std::is_ba
 }
 
 
-constexpr bool facebook::react::detail::isHexDigit(char c);
-constexpr bool facebook::react::detail::isValidHexColor(std::string_view hex);
+constexpr auto facebook::react::detail::hexDigits;
 constexpr float facebook::react::detail::hueToRgb(float p, float q, float t);
 constexpr std::optional<float> facebook::react::detail::normalizeNumberComponent(const std::variant<std::monostate, facebook::react::CSSNumber>& component);
 constexpr uint8_t facebook::react::detail::clamp255Component(float f);
 constexpr uint8_t facebook::react::detail::clampAlpha(std::optional<float> alpha);
-constexpr uint8_t facebook::react::detail::hexToNumeric(std::string_view hex, facebook::react::detail::HexColorType hexType);
 float facebook::react::detail::normalizeHue(float hue);
 std::optional<float> facebook::react::detail::normalizeHueComponent(const std::variant<std::monostate, facebook::react::CSSNumber, facebook::react::CSSAngle>& component);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hslToRgb(float h, float s, float l);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hwbToRgb(float h, float w, float b);
 template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
+template <typename CSSColor, size_t DigitCount>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -5718,11 +5718,6 @@ class facebook::react::detail::OwnedBytesBuffer : public facebook::jsi::MutableB
   public OwnedBytesBuffer(std::vector<uint8_t> bytes) noexcept;
   public virtual size_t size() const override;
   public virtual uint8_t* data() override;
-}
-
-enum facebook::react::detail::HexColorType {
-  Long,
-  Short,
 }
 
 template <CSSDataType AlllowedType1T, CSSDataType AlllowedType2T, CSSMaybeCompoundDataType... RestT>

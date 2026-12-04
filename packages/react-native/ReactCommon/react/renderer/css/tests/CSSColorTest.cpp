@@ -66,6 +66,25 @@ TEST(CSSColor, hex_color_values) {
   EXPECT_EQ(std::get<CSSColor>(hexAlphaTestValue).a, 204);
 }
 
+TEST(CSSColor, hex_color_digit_validation) {
+  constexpr auto shorthand = parseCSSHexColor<CSSColor>("1aB7");
+  static_assert(shorthand == CSSColor{0x11, 0xaa, 0xbb, 0x77});
+  constexpr auto full = parseCSSHexColor<CSSColor>("01aB2398");
+  static_assert(full == CSSColor{0x01, 0xab, 0x23, 0x98});
+
+  for (const auto value :
+       {"12",
+        "12345",
+        "1234567",
+        "g12",
+        "123g",
+        "12345g",
+        "1234567g",
+        "1234567\xff"}) {
+    EXPECT_FALSE(parseCSSHexColor<CSSColor>(value)) << value;
+  }
+}
+
 TEST(CSSColor, named_colors) {
   auto invalidNamedColorTestValue = parseCSSProperty<CSSColor>("redd");
   EXPECT_TRUE(
