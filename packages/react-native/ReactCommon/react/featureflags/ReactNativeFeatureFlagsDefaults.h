@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8090cd7084059525123f22ecc2028a2b>>
+ * @generated SignedSource<<04ad9750d9c462b71fc46a3df704ed4b>>
  */
 
 /**
@@ -210,6 +210,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIntersectionObserverByDefault() override {
+    return false;
+  }
+
+  bool enableJSThreadPerformanceHintAndroid() override {
     return false;
   }
 

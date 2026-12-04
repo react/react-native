@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<edb60812a7b9973d664d971ee6d8662c>>
  */
 
 /**
@@ -459,6 +459,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIntersectionObserverByDefault();
+  }
+
+  bool enableJSThreadPerformanceHintAndroid() override {
+    auto value = values_["enableJSThreadPerformanceHintAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableJSThreadPerformanceHintAndroid();
   }
 
   bool enableKeyEvents() override {

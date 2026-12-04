@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<8f1057fe8d2ea6f8bfb3e171c32afcaa>>
  * @flow strict
  * @noformat
  */
@@ -96,6 +96,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableInteractiveInlineButtons: Getter<boolean>,
   enableInteropViewManagerClassLookUpOptimizationIOS: Getter<boolean>,
   enableIntersectionObserverByDefault: Getter<boolean>,
+  enableJSThreadPerformanceHintAndroid: Getter<boolean>,
   enableKeyEvents: Getter<boolean>,
   enableLayoutAnimationsOnAndroid: Getter<boolean>,
   enableLayoutAnimationsOnIOS: Getter<boolean>,
@@ -427,6 +428,10 @@ export const enableInteropViewManagerClassLookUpOptimizationIOS: Getter<boolean>
  * Enables the IntersectionObserver Web API in React Native.
  */
 export const enableIntersectionObserverByDefault: Getter<boolean> = createNativeFlagGetter('enableIntersectionObserverByDefault', false);
+/**
+ * Reports bursts of work on the JS thread to the Android performance hint API (ADPF), so that the system runs long JS work on faster cores.
+ */
+export const enableJSThreadPerformanceHintAndroid: Getter<boolean> = createNativeFlagGetter('enableJSThreadPerformanceHintAndroid', false);
 /**
  * Enables key up/down/press events to be sent to JS from components
  */

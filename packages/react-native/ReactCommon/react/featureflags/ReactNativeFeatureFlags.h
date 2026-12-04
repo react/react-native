@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<1da01d715fd84d560fb08146c69c4a81>>
  */
 
 /**
@@ -270,6 +270,11 @@ class ReactNativeFeatureFlags {
    * Enables the IntersectionObserver Web API in React Native.
    */
   RN_EXPORT static bool enableIntersectionObserverByDefault();
+
+  /**
+   * Reports bursts of work on the JS thread to the Android performance hint API (ADPF), so that the system runs long JS work on faster cores.
+   */
+  RN_EXPORT static bool enableJSThreadPerformanceHintAndroid();
 
   /**
    * Enables key up/down/press events to be sent to JS from components

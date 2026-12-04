@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<a62a8f69da247f0a3cfb099dd9ea227a>>
  */
 
 /**
@@ -305,6 +305,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIntersectionObserverByDefault(): Boolean = accessor.enableIntersectionObserverByDefault()
+
+  /**
+   * Reports bursts of work on the JS thread to the Android performance hint API (ADPF), so that the system runs long JS work on faster cores.
+   */
+  @JvmStatic
+  public fun enableJSThreadPerformanceHintAndroid(): Boolean = accessor.enableJSThreadPerformanceHintAndroid()
 
   /**
    * Enables key up/down/press events to be sent to JS from components
