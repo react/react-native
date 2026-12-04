@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe927f4acf804e05b74dbe606e39746f>>
+ * @generated SignedSource<<c9de82cb6f5b4320048ccbbfe566f13d>>
  */
 
 /**
@@ -25,6 +25,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
   private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
+  private var disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
@@ -166,6 +167,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.deferTextInputTruncationIOS()
       deferTextInputTruncationIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun disableDefaultComposingTextStyleWithoutSuggestionsAndroid(): Boolean {
+    var cached = disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.disableDefaultComposingTextStyleWithoutSuggestionsAndroid()
+      disableDefaultComposingTextStyleWithoutSuggestionsAndroidCache = cached
     }
     return cached
   }
