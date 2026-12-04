@@ -369,6 +369,25 @@ declare class DOMRectList {
   [index: number]: DOMRect;
 }
 
+// Native readonly nodes are nominally distinct from the browser Node class.
+declare namespace React {
+  interface FragmentInstanceNode {
+    readonly nodeType: number;
+    readonly isConnected: boolean;
+  }
+
+  interface FragmentInstance {
+    compareDocumentPosition(otherNode: FragmentInstanceNode): number;
+    getClientRects(): ReadonlyArray<DOMRectReadOnly>;
+    getRootNode(options?: {
+      composed: boolean,
+      ...
+    }): FragmentInstanceNode | FragmentInstance;
+    observeUsing(observer: IntersectionObserver | ResizeObserver): void;
+    unobserveUsing(observer: IntersectionObserver | ResizeObserver): void;
+  }
+}
+
 declare class MutationRecord {
   // Always an empty NodeList for `attributes` and `characterData` mutations.
   // React Native currently only supports `childList`, so this contains the
