@@ -127,7 +127,8 @@ const getPreset = (src, options, babel) => {
       options.customTransformOptions?.unstable_preserveClassPrivate,
     );
 
-  // Preserve async/await syntax if the experiment is enabled.
+  // Preserve async/await syntax if the experiment is enabled. Async generators
+  // are still lowered: Hermes compiles them only behind a compiler flag.
   const preserveAsync = TRUE_VALS.has(
     options.customTransformOptions?.unstable_preserveAsync,
   );
@@ -212,11 +213,15 @@ const getPreset = (src, options, babel) => {
       {useBuiltIns: true},
     ]);
   }
-  if (!preserveAsync && (isNull || src.indexOf('async') !== -1)) {
+  if (isNull || src.indexOf('async') !== -1) {
     extraPlugins.push([
       require('@babel/plugin-transform-async-generator-functions'),
     ]);
-    extraPlugins.push([require('@babel/plugin-transform-async-to-generator')]);
+    if (!preserveAsync) {
+      extraPlugins.push([
+        require('@babel/plugin-transform-async-to-generator'),
+      ]);
+    }
   }
   if (
     isNull ||
