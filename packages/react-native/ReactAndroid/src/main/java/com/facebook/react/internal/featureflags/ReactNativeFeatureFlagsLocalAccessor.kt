@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<15c65d4497fd9f36f8902efb2812b3b2>>
+ * @generated SignedSource<<b7da90aaed64f2153cf98cb77f7eb756>>
  */
 
 /**
@@ -67,6 +67,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableInteractiveInlineButtonsCache: Boolean? = null
   private var enableInteropViewManagerClassLookUpOptimizationIOSCache: Boolean? = null
   private var enableIntersectionObserverByDefaultCache: Boolean? = null
+  private var enableJSThreadPerformanceHintAndroidCache: Boolean? = null
   private var enableKeyEventsCache: Boolean? = null
   private var enableLayoutAnimationsOnAndroidCache: Boolean? = null
   private var enableLayoutAnimationsOnIOSCache: Boolean? = null
@@ -555,6 +556,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIntersectionObserverByDefault()
       accessedFeatureFlags.add("enableIntersectionObserverByDefault")
       enableIntersectionObserverByDefaultCache = cached
+    }
+    return cached
+  }
+
+  override fun enableJSThreadPerformanceHintAndroid(): Boolean {
+    var cached = enableJSThreadPerformanceHintAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableJSThreadPerformanceHintAndroid()
+      accessedFeatureFlags.add("enableJSThreadPerformanceHintAndroid")
+      enableJSThreadPerformanceHintAndroidCache = cached
     }
     return cached
   }

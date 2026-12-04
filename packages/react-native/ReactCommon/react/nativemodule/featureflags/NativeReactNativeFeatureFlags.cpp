@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1b5afe4df88834163a9e8a39ca24dd15>>
+ * @generated SignedSource<<faf0a264e51233edb8b6ef95d62b6d54>>
  */
 
 /**
@@ -257,6 +257,11 @@ bool NativeReactNativeFeatureFlags::enableInteropViewManagerClassLookUpOptimizat
 bool NativeReactNativeFeatureFlags::enableIntersectionObserverByDefault(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIntersectionObserverByDefault();
+}
+
+bool NativeReactNativeFeatureFlags::enableJSThreadPerformanceHintAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableJSThreadPerformanceHintAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableKeyEvents(
