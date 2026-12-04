@@ -453,6 +453,7 @@ void YogaLayoutableShadowNode::updateYogaProps() {
       break;
     case YGOverflowHidden:
     case YGOverflowScroll:
+    case YGOverflowClip:
       ShadowNode::traits_.set(ShadowNodeTraits::Trait::FormsContentClip);
       break;
   }

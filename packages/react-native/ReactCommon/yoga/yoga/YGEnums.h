@@ -137,7 +137,8 @@ YG_ENUM_DECL(
     YGOverflow,
     YGOverflowVisible,
     YGOverflowHidden,
-    YGOverflowScroll)
+    YGOverflowScroll,
+    YGOverflowClip)
 
 YG_ENUM_DECL(
     YGPositionType,
