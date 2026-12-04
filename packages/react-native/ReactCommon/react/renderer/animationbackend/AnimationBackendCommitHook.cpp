@@ -29,13 +29,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
     return newRootShadowNode;
   }
 
-  const auto& res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
-  auto& surfaceFamilies = res.first;
-  auto& updates = res.second;
-
-  if (surfaceFamilies.empty()) {
+  const auto res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
+  if (!res.first || res.first->empty() || !res.second) {
     return newRootShadowNode;
   }
+  const auto& surfaceFamilies = *res.first;
+  const auto& updates = *res.second;
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,
@@ -48,7 +47,7 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
             if (auto updatesIter = updates.find(shadowNode.getTag());
                 updatesIter != updates.end() &&
                 surfaceFamilies.contains(shadowNode.getFamilyShared())) {
-              auto& snapshot = updatesIter->second;
+              const auto& snapshot = updatesIter->second;
               if (!snapshot->propNames.empty() || snapshot->rawProps) {
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
