@@ -141,6 +141,37 @@ class MountItemDispatcherTest {
     assertThat(followUpItem.executed).isTrue()
   }
 
+  /**
+   * A render that commits before the next frame callback never meets one, so its views can only be
+   * preallocated between frames, in what is left of the last frame's budget.
+   */
+  @Test
+  fun dispatchPreMountItemsBetweenFrames_withinLastFrameBudget_executesPreMountItem() {
+    val item = RecordingMountItem()
+    dispatcher.dispatchPreMountItems(System.nanoTime())
+
+    dispatcher.addPreAllocateMountItem(item)
+    dispatcher.dispatchPreMountItemsBetweenFrames()
+
+    assertThat(item.executed).isTrue()
+  }
+
+  @Test
+  fun dispatchPreMountItemsBetweenFrames_pastLastFrameBudget_leavesItemForNextFrame() {
+    val item = RecordingMountItem()
+    val oneSecondNanos = 1_000_000_000L
+    dispatcher.dispatchPreMountItems(System.nanoTime() - oneSecondNanos)
+
+    dispatcher.addPreAllocateMountItem(item)
+    dispatcher.dispatchPreMountItemsBetweenFrames()
+
+    assertThat(item.executed).isFalse()
+
+    dispatcher.dispatchPreMountItems(System.nanoTime())
+
+    assertThat(item.executed).isTrue()
+  }
+
   private fun enableFollowUpMountItemDispatch() {
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
