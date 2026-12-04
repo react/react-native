@@ -22,6 +22,7 @@ import {
   CAPTURED_PROP_NAME_KEY,
   COMPOSED_PATH_KEY,
   CURRENT_TARGET_KEY,
+  EMPTY_COMPOSED_PATH,
   EVENT_INIT_TIMESTAMP_KEY,
   EVENT_PHASE_KEY,
   IN_PASSIVE_LISTENER_FLAG_KEY,
@@ -71,7 +72,7 @@ export default class Event {
   _defaultPrevented: boolean = false;
   _timeStamp: number;
 
-  [COMPOSED_PATH_KEY]: ReadonlyArray<EventTarget> = [];
+  [COMPOSED_PATH_KEY]: ReadonlyArray<EventTarget> = EMPTY_COMPOSED_PATH;
   [CURRENT_TARGET_KEY]: EventTarget | null = null;
   [EVENT_PHASE_KEY]: EventPhase = Event.NONE;
   [IN_PASSIVE_LISTENER_FLAG_KEY]: boolean = false;
