@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9f2e67fdc5a5e9e452b59c47ceb68411>>
+ * @generated SignedSource<<ffbe62029434a7982a7dc384fb53ad0f>>
  */
 
 /**
@@ -37,7 +37,6 @@ class ReactNativeFeatureFlagsAccessor {
   bool commonTestFlag();
   bool cdpInteractionMetricsEnabled();
   bool cxxNativeAnimatedEnabled();
-  bool defaultTextToOverflowHidden();
   bool deferTextInputTruncationIOS();
   bool disableEarlyViewCommandExecution();
   bool disableIdleEventDispatchFrameCallbackRearmAndroid();
@@ -149,12 +148,11 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 104> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 103> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
   std::atomic<std::optional<bool>> cxxNativeAnimatedEnabled_;
-  std::atomic<std::optional<bool>> defaultTextToOverflowHidden_;
   std::atomic<std::optional<bool>> deferTextInputTruncationIOS_;
   std::atomic<std::optional<bool>> disableEarlyViewCommandExecution_;
   std::atomic<std::optional<bool>> disableIdleEventDispatchFrameCallbackRearmAndroid_;

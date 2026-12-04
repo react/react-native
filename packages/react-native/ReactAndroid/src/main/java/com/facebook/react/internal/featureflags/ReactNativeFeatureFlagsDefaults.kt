@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<834b0e9533cbc775a1c12b86140d718d>>
+ * @generated SignedSource<<b7d74a3f02bd03cdb690692033bfa634>>
  */
 
 /**
@@ -28,8 +28,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun cdpInteractionMetricsEnabled(): Boolean = false
 
   override fun cxxNativeAnimatedEnabled(): Boolean = true
-
-  override fun defaultTextToOverflowHidden(): Boolean = true
 
   override fun deferTextInputTruncationIOS(): Boolean = false
 

@@ -82,17 +82,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
-    defaultTextToOverflowHidden: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2026-02-13',
-        description:
-          'When enabled, sets the default overflow style for Text components to hidden instead of visible.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     deferTextInputTruncationIOS: {
       defaultValue: false,
       metadata: {

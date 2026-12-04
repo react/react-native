@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9829941034a694056c0baf2f2e7e6574>>
+ * @generated SignedSource<<3dd9e477caaf63467b1155c0f87c753b>>
  */
 
 /**
@@ -43,8 +43,6 @@ class NativeReactNativeFeatureFlags
   bool cdpInteractionMetricsEnabled(jsi::Runtime& runtime);
 
   bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
-
-  bool defaultTextToOverflowHidden(jsi::Runtime& runtime);
 
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 

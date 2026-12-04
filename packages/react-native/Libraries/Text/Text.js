@@ -18,7 +18,6 @@ import type {
 import type {NativeTextProps} from './TextNativeComponent';
 import type {PressRetentionOffset, TextProps} from './TextProps';
 
-import * as ReactNativeFeatureFlags from '../../src/private/featureflags/ReactNativeFeatureFlags';
 import {getNativeElementReference} from '../../src/private/webapis/dom/nodes/internals/NodeInternals';
 import NativeDOM from '../../src/private/webapis/dom/nodes/specs/NativeDOM';
 import * as PressabilityDebug from '../Pressability/PressabilityDebug';
@@ -241,9 +240,7 @@ const TextImpl: component(
     }
   }
 
-  if (ReactNativeFeatureFlags.defaultTextToOverflowHidden()) {
-    _style = [styles.default, _style];
-  }
+  _style = [styles.default, _style];
 
   const _nativeID = id ?? nativeID;
 
