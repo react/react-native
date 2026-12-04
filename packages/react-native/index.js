@@ -362,8 +362,17 @@ module.exports = {
   get Dimensions() {
     return require('./Libraries/Utilities/Dimensions').default;
   },
+  /**
+   * @deprecated DynamicColorIOS is deprecated and will be removed in a future release.
+   * Use the 'prefers-color-scheme' and 'prefers-contrast' media queries instead.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get DynamicColorIOS() {
+    warnOnce(
+      'dynamic-color-ios-deprecated',
+      'DynamicColorIOS is deprecated and will be removed in a future release. ' +
+        "Use the 'prefers-color-scheme' and 'prefers-contrast' media queries instead.",
+    );
     return require('./Libraries/StyleSheet/PlatformColorValueTypesIOS')
       .DynamicColorIOS;
   },
