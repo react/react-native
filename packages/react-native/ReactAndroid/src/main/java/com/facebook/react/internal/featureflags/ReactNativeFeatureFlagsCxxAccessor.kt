@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9b5e3dd88d7b506366fe255d80b17d3c>>
+ * @generated SignedSource<<4dd3a77d2f30112f4303fdbd336dd666>>
  */
 
 /**
@@ -34,7 +34,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
-  private var enableAndroidTextMeasurementOptimizationsCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -246,15 +245,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableAliasedTextRoleInheritance()
       enableAliasedTextRoleInheritanceCache = cached
-    }
-    return cached
-  }
-
-  override fun enableAndroidTextMeasurementOptimizations(): Boolean {
-    var cached = enableAndroidTextMeasurementOptimizationsCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.enableAndroidTextMeasurementOptimizations()
-      enableAndroidTextMeasurementOptimizationsCache = cached
     }
     return cached
   }
