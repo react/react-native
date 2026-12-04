@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<581558c9591efde03b925773bbf05e66>>
+ * @generated SignedSource<<67cd90ce3a7ee5f10e7b8aaa242db990>>
  * @flow strict
  * @noformat
  */
@@ -53,6 +53,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   cdpInteractionMetricsEnabled: Getter<boolean>,
   cxxNativeAnimatedEnabled: Getter<boolean>,
   defaultTextToOverflowHidden: Getter<boolean>,
+  deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean>,
   deferTextInputTruncationIOS: Getter<boolean>,
   disableEarlyViewCommandExecution: Getter<boolean>,
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
@@ -245,6 +246,10 @@ export const cxxNativeAnimatedEnabled: Getter<boolean> = createNativeFlagGetter(
  * When enabled, sets the default overflow style for Text components to hidden instead of visible.
  */
 export const defaultTextToOverflowHidden: Getter<boolean> = createNativeFlagGetter('defaultTextToOverflowHidden', true);
+/**
+ * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
+ */
+export const deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean> = createNativeFlagGetter('deferPreparedLayoutReactTagsToMountAndroid', false);
 /**
  * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
  */
