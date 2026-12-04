@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<426c3b0a032da06ae64790ad3a2eaacc>>
+ * @generated SignedSource<<c6268d26c2146a37013fc04abfa1ca47>>
  */
 
 /**
@@ -140,6 +140,11 @@ class ReactNativeFeatureFlags {
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
    */
   RN_EXPORT static bool enableDestroyShadowTreeRevisionAsync();
+
+  /**
+   * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
+   */
+  RN_EXPORT static bool enableDirectSubtreeMutations();
 
   /**
    * When enabled a subset of components will avoid double measurement on Android.

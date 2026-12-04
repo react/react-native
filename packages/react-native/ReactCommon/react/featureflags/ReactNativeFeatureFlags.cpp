@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<da249cc6a0786db45dfe78ea379608a2>>
+ * @generated SignedSource<<57b4bfac2f5c320e0ecfd4195c55a840>>
  */
 
 /**
@@ -104,6 +104,10 @@ bool ReactNativeFeatureFlags::enableCustomFocusSearchOnClippedElementsAndroid() 
 
 bool ReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync() {
   return getAccessor().enableDestroyShadowTreeRevisionAsync();
+}
+
+bool ReactNativeFeatureFlags::enableDirectSubtreeMutations() {
+  return getAccessor().enableDirectSubtreeMutations();
 }
 
 bool ReactNativeFeatureFlags::enableDoubleMeasurementFixAndroid() {
