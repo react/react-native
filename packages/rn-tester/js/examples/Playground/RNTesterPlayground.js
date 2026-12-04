@@ -10,23 +10,48 @@
 
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
 
-import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {StyleSheet, TextInput, View} from 'react-native';
 
 function Playground() {
   return (
     <View style={styles.container}>
-      <RNTesterText>
-        Edit "RNTesterPlayground.js" to change this file
-      </RNTesterText>
+      <TextInput
+        multiline
+        defaultValue="jump back"
+        style={[styles.input, styles.wide]}
+      />
+      <TextInput multiline defaultValue="jump back" style={styles.input} />
+      <TextInput
+        multiline
+        defaultValue="Enjoy your f"
+        style={[styles.input, styles.cursive]}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 10,
+    alignItems: 'flex-start',
+    padding: 24,
+    gap: 16,
+    backgroundColor: 'white',
+  },
+  input: {
+    padding: 0,
+    fontSize: 16,
+    lineHeight: 22,
+    color: 'black',
+    backgroundColor: 'lightblue',
+  },
+  wide: {
+    width: 200,
+  },
+  cursive: {
+    fontFamily: 'cursive',
+    fontSize: 18,
+    lineHeight: 27,
   },
 });
 
