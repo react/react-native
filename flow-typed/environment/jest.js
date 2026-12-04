@@ -1035,11 +1035,33 @@ declare var describe: {
   /**
    * Only run this describe block
    */
-  only(name: JestTestName, fn: () => void): void,
+  only: {
+    (name: JestTestName, fn: () => void): void,
+    each(
+      ...table:
+        | ReadonlyArray<ReadonlyArray<unknown> | unknown>
+        | [ReadonlyArray<string>, string]
+    ): (
+      name: JestTestName,
+      fn?: (...args: ReadonlyArray<any>) => any,
+      timeout?: number,
+    ) => void,
+  },
   /**
    * Skip running this describe block
    */
-  skip(name: JestTestName, fn: () => void): void,
+  skip: {
+    (name: JestTestName, fn: () => void): void,
+    each(
+      ...table:
+        | ReadonlyArray<ReadonlyArray<unknown> | unknown>
+        | [ReadonlyArray<string>, string]
+    ): (
+      name: JestTestName,
+      fn?: (...args: ReadonlyArray<any>) => any,
+      timeout?: number,
+    ) => void,
+  },
   /**
    * each runs this test against array of argument arrays per each run
    *
@@ -1136,11 +1158,7 @@ declare var it: {
   ...
 };
 
-declare function fit(
-  name: JestTestName,
-  fn: JestProvidesCallback,
-  timeout?: number,
-): void;
+declare var fit: typeof it.only;
 /** An individual test unit */
 declare var test: typeof it;
 /** A disabled group of tests */
