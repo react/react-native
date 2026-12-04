@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9829941034a694056c0baf2f2e7e6574>>
+ * @generated SignedSource<<08a45caf88262a160a55fa1465860315>>
  */
 
 /**
@@ -173,6 +173,8 @@ class NativeReactNativeFeatureFlags
   bool fixTextInlineViewLineHeight(jsi::Runtime& runtime);
 
   bool fixTextLayoutOnPixelDensityChange(jsi::Runtime& runtime);
+
+  bool fixVirtualizedListMaintainVisibleContentPosition(jsi::Runtime& runtime);
 
   bool fixYogaFlexBasisFitContentInMainAxis(jsi::Runtime& runtime);
 

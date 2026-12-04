@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe927f4acf804e05b74dbe606e39746f>>
+ * @generated SignedSource<<bb41f9b4f3338293bc666d14989b81a7>>
  */
 
 /**
@@ -88,6 +88,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var fixProgrammaticScrollMomentumEventsIOSCache: Boolean? = null
   private var fixTextInlineViewLineHeightCache: Boolean? = null
   private var fixTextLayoutOnPixelDensityChangeCache: Boolean? = null
+  private var fixVirtualizedListMaintainVisibleContentPositionCache: Boolean? = null
   private var fixYogaFlexBasisFitContentInMainAxisCache: Boolean? = null
   private var fuseboxAssertSingleHostStateCache: Boolean? = null
   private var fuseboxEnabledReleaseCache: Boolean? = null
@@ -733,6 +734,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.fixTextLayoutOnPixelDensityChange()
       fixTextLayoutOnPixelDensityChangeCache = cached
+    }
+    return cached
+  }
+
+  override fun fixVirtualizedListMaintainVisibleContentPosition(): Boolean {
+    var cached = fixVirtualizedListMaintainVisibleContentPositionCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.fixVirtualizedListMaintainVisibleContentPosition()
+      fixVirtualizedListMaintainVisibleContentPositionCache = cached
     }
     return cached
   }

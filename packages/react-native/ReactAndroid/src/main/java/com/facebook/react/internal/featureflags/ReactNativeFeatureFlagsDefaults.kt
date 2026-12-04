@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<834b0e9533cbc775a1c12b86140d718d>>
+ * @generated SignedSource<<d7aac6d10bacf4ae01b6cda76f50af6e>>
  */
 
 /**
@@ -158,6 +158,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun fixTextInlineViewLineHeight(): Boolean = false
 
   override fun fixTextLayoutOnPixelDensityChange(): Boolean = false
+
+  override fun fixVirtualizedListMaintainVisibleContentPosition(): Boolean = false
 
   override fun fixYogaFlexBasisFitContentInMainAxis(): Boolean = false
 

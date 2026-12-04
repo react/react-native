@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<15c65d4497fd9f36f8902efb2812b3b2>>
+ * @generated SignedSource<<7c3d27e67b1f0f10589322c38357e654>>
  */
 
 /**
@@ -92,6 +92,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var fixProgrammaticScrollMomentumEventsIOSCache: Boolean? = null
   private var fixTextInlineViewLineHeightCache: Boolean? = null
   private var fixTextLayoutOnPixelDensityChangeCache: Boolean? = null
+  private var fixVirtualizedListMaintainVisibleContentPositionCache: Boolean? = null
   private var fixYogaFlexBasisFitContentInMainAxisCache: Boolean? = null
   private var fuseboxAssertSingleHostStateCache: Boolean? = null
   private var fuseboxEnabledReleaseCache: Boolean? = null
@@ -805,6 +806,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.fixTextLayoutOnPixelDensityChange()
       accessedFeatureFlags.add("fixTextLayoutOnPixelDensityChange")
       fixTextLayoutOnPixelDensityChangeCache = cached
+    }
+    return cached
+  }
+
+  override fun fixVirtualizedListMaintainVisibleContentPosition(): Boolean {
+    var cached = fixVirtualizedListMaintainVisibleContentPositionCache
+    if (cached == null) {
+      cached = currentProvider.fixVirtualizedListMaintainVisibleContentPosition()
+      accessedFeatureFlags.add("fixVirtualizedListMaintainVisibleContentPosition")
+      fixVirtualizedListMaintainVisibleContentPositionCache = cached
     }
     return cached
   }

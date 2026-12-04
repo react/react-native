@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1b5afe4df88834163a9e8a39ca24dd15>>
+ * @generated SignedSource<<f3824df2e0444e849dbb6a01e16eab37>>
  */
 
 /**
@@ -382,6 +382,11 @@ bool NativeReactNativeFeatureFlags::fixTextInlineViewLineHeight(
 bool NativeReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange();
+}
+
+bool NativeReactNativeFeatureFlags::fixVirtualizedListMaintainVisibleContentPosition(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::fixVirtualizedListMaintainVisibleContentPosition();
 }
 
 bool NativeReactNativeFeatureFlags::fixYogaFlexBasisFitContentInMainAxis(
