@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<224a696e6d9f5af0cc450c8742d565e2>>
+ * @generated SignedSource<<ebbcdc90a9df08bf2b35b1f6c6bbec32>>
  */
 
 /**
@@ -72,15 +72,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
-  }
-
-  bool defaultTextToOverflowHidden() override {
-    auto value = values_["defaultTextToOverflowHidden"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::defaultTextToOverflowHidden();
   }
 
   bool deferTextInputTruncationIOS() override {
