@@ -8,6 +8,7 @@ require 'digest'
 require 'uri'
 require 'net/http'
 
+require_relative "./maven_artifact.rb"
 require_relative "./helpers.rb"
 require_relative "./jsengine.rb"
 
@@ -992,25 +993,10 @@ class ReactNativePodsUtils
     # metadata lookups. The answers should not change within one install, so
     # each request is issued at most once per process and then served from
     # these in-memory caches.
-    @@artifact_exists_cache = {}
     @@get_response_cache = {}
 
-    # Memoized existence probe (HTTP HEAD) for a prebuilt artifact URL.
-    # Only conclusive answers are cached. If curl never got an HTTP status
-    # (DNS failure, no route, ...) the probe is left uncached so that a
-    # transient hiccup doesn't permanently mark the artifact as missing.
     def self.artifact_exists?(tarball_url)
-        unpublished_version = Regexp.escape(UNPUBLISHED_MAVEN_VERSION)
-        return false if tarball_url.match?(%r{/#{unpublished_version}(?:-SNAPSHOT)?/})
-
-        unless @@artifact_exists_cache.key?(tarball_url)
-            # -L is used to follow redirects, useful for the nightlies
-            # The url is wrapped in quotes to avoid escaping & and ?.
-            http_code = `curl -o /dev/null --silent -Iw '%{http_code}' -L "#{tarball_url}"`
-            return false if !$?.success? || http_code == "000"
-            @@artifact_exists_cache[tarball_url] = (http_code == "200")
-        end
-        return @@artifact_exists_cache[tarball_url]
+        !ReactNativeMavenArtifact.find_available([tarball_url]).nil?
     end
 
     # Memoized HTTP GET for small metadata lookups (Maven snapshot metadata).
