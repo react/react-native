@@ -703,6 +703,26 @@ class ReactTextInputPropertyTest {
         .isNull()
   }
 
+  @Test
+  fun testTextWatcherFiresOncePerEdit() {
+    var callCount = 0
+    view.addTextChangedListener(
+        object : android.text.TextWatcher {
+          override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) =
+              Unit
+
+          override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            callCount++
+          }
+
+          override fun afterTextChanged(s: android.text.Editable?) = Unit
+        },
+    )
+
+    view.setText("5")
+    assertThat(callCount).isEqualTo(1)
+  }
+
   private fun buildStyles(vararg keysAndValues: Any?): ReactStylesDiffMap {
     return ReactStylesDiffMap(JavaOnlyMap.of(*keysAndValues))
   }
