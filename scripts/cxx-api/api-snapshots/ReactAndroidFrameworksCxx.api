@@ -782,7 +782,7 @@ size_t facebook::react::attributedStringFragmentHashDisplayWise(const facebook::
 size_t facebook::react::attributedStringFragmentHashLayoutWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringHashDisplayWise(const facebook::react::AttributedString& attributedString);
 size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString);
-size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& textAttributes);
+size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& attributes);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Float> facebook::react::optionalFloatFromYogaValue(const facebook::yoga::Style::Length& length, std::optional<facebook::react::Float> base = {});
@@ -855,6 +855,8 @@ template <typename T>
 T facebook::react::get(const facebook::react::AnimatedPropBase& animatedProp);
 template <typename T>
 T facebook::react::get(const std::unique_ptr<facebook::react::AnimatedPropBase>& animatedProp);
+template <typename T>
+bool facebook::react::exactFloatEquality(T a, T b);
 template <typename T>
 bool facebook::react::floatEquality(T a, T b, T epsilon = static_cast<T>(facebook::react::kDefaultEpsilon));
 template <typename T>
@@ -3145,6 +3147,7 @@ class facebook::react::NativeWebSocketModuleSpecJSI : public facebook::react::Ja
 
 class facebook::react::ParagraphAttributes : public facebook::react::DebugStringConvertible {
   public bool adjustsFontSizeToFit;
+  public bool equalsForTextCache(const facebook::react::ParagraphAttributes& rhs) const;
   public bool includeFontPadding;
   public bool operator==(const facebook::react::ParagraphAttributes& rhs) const;
   public facebook::react::EllipsizeMode ellipsizeMode;
@@ -3942,6 +3945,7 @@ class facebook::react::TelemetryController {
 }
 
 class facebook::react::TextAttributes : public facebook::react::DebugStringConvertible {
+  public bool equalsForTextCache(const facebook::react::TextAttributes& rhs) const;
   public bool operator==(const facebook::react::TextAttributes& rhs) const;
   public facebook::react::Float fontSize;
   public facebook::react::Float fontSizeMultiplier;
@@ -8492,16 +8496,20 @@ void facebook::react::exceptions::throwIfObjectAlreadyConsumed(const T& t, const
 
 
 constexpr auto facebook::react::detail::hexDigits;
+constexpr auto facebook::react::detail::textCacheFloatBits;
 constexpr float facebook::react::detail::hueToRgb(float p, float q, float t);
 constexpr std::optional<float> facebook::react::detail::normalizeNumberComponent(const std::variant<std::monostate, facebook::react::CSSNumber>& component);
 constexpr uint8_t facebook::react::detail::clamp255Component(float f);
 constexpr uint8_t facebook::react::detail::clampAlpha(std::optional<float> alpha);
 float facebook::react::detail::normalizeHue(float hue);
+size_t facebook::react::detail::hashConstrainedTextCacheKey(size_t seed, const facebook::react::ParagraphAttributes& paragraphAttributes, const facebook::react::LayoutConstraints& constraints, facebook::react::Float pointScaleFactor);
 std::optional<float> facebook::react::detail::normalizeHueComponent(const std::variant<std::monostate, facebook::react::CSSNumber, facebook::react::CSSAngle>& component);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hslToRgb(float h, float s, float l);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hwbToRgb(float h, float w, float b);
 template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
+template <bool IncludeDisplayAttributes>
+size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
 template <typename CSSColor, size_t DigitCount>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
 template <typename CSSColor>
@@ -8518,12 +8526,17 @@ template <typename CSSColor>
 std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyHslFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
 std::optional<facebook::react::CSSColor> facebook::react::detail::parseModernHslFunction(facebook::react::CSSValueParser& parser);
+template <typename FloatProjection>
+size_t facebook::react::detail::hashParagraphAttributes(const facebook::react::ParagraphAttributes& attributes, FloatProjection projectFloat);
 template <typename T, typename C>
 C facebook::react::detail::memberFunctionClass(T C::*);
 template <typename T>
 void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<T>, std::weak_ptr<facebook::react::CallInvoker>) = delete;
 template <typename... ComponentT>
 constexpr std::optional<float> facebook::react::detail::normalizeComponent(const std::variant<std::monostate, ComponentT...>& component, float baseValue);
+template <typename... DisplayOptionals>
+void facebook::react::detail::combineTextCacheOptionals(size_t& seed, const facebook::react::TextAttributes& attributes, const DisplayOptionals &... display);
+void facebook::react::detail::combineTextCacheFloatPair(size_t& seed, facebook::react::Float first, facebook::react::Float second);
 void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<facebook::react::LongLivedObject> object, std::weak_ptr<facebook::react::CallInvoker> jsInvoker) noexcept;
 
 class facebook::react::detail::OwnedBytesBuffer : public facebook::jsi::MutableBuffer {
