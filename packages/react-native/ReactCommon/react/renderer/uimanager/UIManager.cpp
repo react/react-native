@@ -55,7 +55,17 @@ UIManager::UIManager(
       leakChecker_(constructLeakCheckerIfNeeded(runtimeExecutor)),
       lazyShadowTreeRevisionConsistencyManager_(
           std::make_unique<LazyShadowTreeRevisionConsistencyManager>(
-              shadowTreeRegistry_)) {}
+              shadowTreeRegistry_,
+              [this](const RootShadowNode::Shared& rootShadowNode) {
+                if (ReactNativeFeatureFlags::useSharedAnimatedBackend() &&
+                    ReactNativeFeatureFlags::
+                        enableAnimatedPropsInLayoutReads() &&
+                    animationBackend_) {
+                  return animationBackend_->getRootShadowNodeWithAnimatedProps(
+                      rootShadowNode);
+                }
+                return rootShadowNode;
+              })) {}
 
 UIManager::~UIManager() {
   LOG(WARNING) << "UIManager::~UIManager() was called (address: " << this
@@ -216,9 +226,22 @@ void UIManager::completeSurface(
   });
 
   if (result == ShadowTree::CommitStatus::Succeeded) {
-    // It's safe to update the visible revision of the shadow tree immediately
-    // after we commit a specific one.
-    lazyShadowTreeRevisionConsistencyManager_->updateCurrentRevision(surfaceId);
+    if (ReactNativeFeatureFlags::useSharedAnimatedBackend() &&
+        ReactNativeFeatureFlags::enableAnimatedPropsInLayoutReads() &&
+        animationBackend_) {
+      // Reads after this commit in the same task must see it, so drop the
+      // revision captured before it. Capturing the new one here would call
+      // AnimatedPropsRegistry::getMap, which moves the pending props into the
+      // map that clearRegistry clears below, and would clone the tree, so
+      // leave it to the next read.
+      lazyShadowTreeRevisionConsistencyManager_->invalidateCurrentRevision(
+          surfaceId);
+    } else {
+      // It's safe to update the visible revision of the shadow tree immediately
+      // after we commit a specific one.
+      lazyShadowTreeRevisionConsistencyManager_->updateCurrentRevision(
+          surfaceId);
+    }
 
     if (ReactNativeFeatureFlags::useSharedAnimatedBackend() &&
         animationBackend_) {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d5a27cf5db5bc3d3a0dd8b40d0fbe9a7>>
+ * @generated SignedSource<<7559bba24988e7f6a9e3339d15d15402>>
  */
 
 /**
@@ -26,6 +26,8 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android : 
   override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = true
 
   override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = true
+
+  override fun enableAnimatedPropsInLayoutReads(): Boolean = true
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = true
 

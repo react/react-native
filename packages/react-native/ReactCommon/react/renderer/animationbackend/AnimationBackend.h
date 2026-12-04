@@ -50,6 +50,8 @@ class AnimationBackend : public UIManagerAnimationBackend {
   void clearRegistry(SurfaceId surfaceId) override;
   void clearRegistryOnSurfaceStop(SurfaceId surfaceId) override;
   void registerJSInvoker(std::shared_ptr<CallInvoker> jsInvoker) override;
+  std::shared_ptr<const RootShadowNode> getRootShadowNodeWithAnimatedProps(
+      const std::shared_ptr<const RootShadowNode> &rootShadowNode) override;
 
   void onAnimationFrame(AnimationTimestamp timestamp) override;
   void trigger() override;
