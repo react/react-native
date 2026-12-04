@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fc376313e5c15a111d04d1a680fe23f5>>
+ * @generated SignedSource<<bb8da557c69699d91b2a47a5f0b6693d>>
  */
 
 /**
@@ -38,7 +38,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
-  private var enableAndroidTextMeasurementOptimizationsCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -264,16 +263,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableAliasedTextRoleInheritance()
       accessedFeatureFlags.add("enableAliasedTextRoleInheritance")
       enableAliasedTextRoleInheritanceCache = cached
-    }
-    return cached
-  }
-
-  override fun enableAndroidTextMeasurementOptimizations(): Boolean {
-    var cached = enableAndroidTextMeasurementOptimizationsCache
-    if (cached == null) {
-      cached = currentProvider.enableAndroidTextMeasurementOptimizations()
-      accessedFeatureFlags.add("enableAndroidTextMeasurementOptimizations")
-      enableAndroidTextMeasurementOptimizationsCache = cached
     }
     return cached
   }
