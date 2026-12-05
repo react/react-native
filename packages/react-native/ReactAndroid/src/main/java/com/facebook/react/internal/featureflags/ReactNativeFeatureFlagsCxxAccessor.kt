@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6b668cbb1ef60126d7e08b2d853b1262>>
+ * @generated SignedSource<<14682373d73e29327ec3c39882e59af5>>
  */
 
 /**
@@ -23,12 +23,10 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
-  private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
-  private var disableImageViewPreallocationAndroidCache: Boolean? = null
   private var disableMountItemReorderingAndroidCache: Boolean? = null
   private var disableTextLayoutManagerCacheAndroidCache: Boolean? = null
   private var disableViewPreallocationAndroidCache: Boolean? = null
@@ -48,6 +46,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
+  private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
@@ -151,15 +150,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     return cached
   }
 
-  override fun defaultTextToOverflowHidden(): Boolean {
-    var cached = defaultTextToOverflowHiddenCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.defaultTextToOverflowHidden()
-      defaultTextToOverflowHiddenCache = cached
-    }
-    return cached
-  }
-
   override fun deferTextInputTruncationIOS(): Boolean {
     var cached = deferTextInputTruncationIOSCache
     if (cached == null) {
@@ -192,15 +182,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.disableIdleMountItemFrameCallbackRearmAndroid()
       disableIdleMountItemFrameCallbackRearmAndroidCache = cached
-    }
-    return cached
-  }
-
-  override fun disableImageViewPreallocationAndroid(): Boolean {
-    var cached = disableImageViewPreallocationAndroidCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.disableImageViewPreallocationAndroid()
-      disableImageViewPreallocationAndroidCache = cached
     }
     return cached
   }
@@ -372,6 +353,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableFlexboxAutoMinSizeInStrictMode()
       enableFlexboxAutoMinSizeInStrictModeCache = cached
+    }
+    return cached
+  }
+
+  override fun enableFlushSync(): Boolean {
+    var cached = enableFlushSyncCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableFlushSync()
+      enableFlushSyncCache = cached
     }
     return cached
   }

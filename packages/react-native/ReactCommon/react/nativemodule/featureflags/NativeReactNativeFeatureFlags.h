@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9d8b1c429f086297c38b67f8db77c566>>
+ * @generated SignedSource<<58aaefb40589a425061f191cc5c6c9c0>>
  */
 
 /**
@@ -44,8 +44,6 @@ class NativeReactNativeFeatureFlags
 
   bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
 
-  bool defaultTextToOverflowHidden(jsi::Runtime& runtime);
-
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 
   bool disableEarlyViewCommandExecution(jsi::Runtime& runtime);
@@ -53,8 +51,6 @@ class NativeReactNativeFeatureFlags
   bool disableIdleEventDispatchFrameCallbackRearmAndroid(jsi::Runtime& runtime);
 
   bool disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime& runtime);
-
-  bool disableImageViewPreallocationAndroid(jsi::Runtime& runtime);
 
   bool disableMountItemReorderingAndroid(jsi::Runtime& runtime);
 
@@ -93,6 +89,8 @@ class NativeReactNativeFeatureFlags
   bool enableFabricLogs(jsi::Runtime& runtime);
 
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
+
+  bool enableFlushSync(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3ca183dbeeb3fdeac98780267df9dff2>>
+ * @generated SignedSource<<d7d3d71a9022be2e753263699b3e2ec0>>
  */
 
 /**
@@ -29,8 +29,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun cxxNativeAnimatedEnabled(): Boolean = true
 
-  override fun defaultTextToOverflowHidden(): Boolean = true
-
   override fun deferTextInputTruncationIOS(): Boolean = false
 
   override fun disableEarlyViewCommandExecution(): Boolean = false
@@ -38,8 +36,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = false
 
   override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = false
-
-  override fun disableImageViewPreallocationAndroid(): Boolean = false
 
   override fun disableMountItemReorderingAndroid(): Boolean = false
 
@@ -78,6 +74,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableFabricLogs(): Boolean = false
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
+
+  override fun enableFlushSync(): Boolean = false
 
   override fun enableFollowUpMountItemDispatchAndroid(): Boolean = false
 

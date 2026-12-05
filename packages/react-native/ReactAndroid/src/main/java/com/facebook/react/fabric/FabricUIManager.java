@@ -60,6 +60,7 @@ import com.facebook.react.fabric.interop.UIBlock;
 import com.facebook.react.fabric.interop.UIBlockViewResolver;
 import com.facebook.react.fabric.mounting.MountItemDispatcher;
 import com.facebook.react.fabric.mounting.MountingManager;
+import com.facebook.react.fabric.mounting.PendingSynchronousProps;
 import com.facebook.react.fabric.mounting.SurfaceMountingManager;
 import com.facebook.react.fabric.mounting.mountitems.BatchMountItem;
 import com.facebook.react.fabric.mounting.mountitems.BatchedAnimatedPropsMountItem;
@@ -229,6 +230,9 @@ public class FabricUIManager
   // from C++ to exceed 9,999 and it should be obvious what's going on when analyzing performance.
   private int mCurrentSynchronousCommitNumber = 10000;
 
+  @ThreadConfined(UI)
+  private final PendingSynchronousProps mPendingSynchronousProps;
+
   private final MountingManager.MountItemExecutor mMountItemExecutor =
       new MountingManager.MountItemExecutor() {
         @Override
@@ -258,6 +262,7 @@ public class FabricUIManager
     mMountingManager = new MountingManager(viewManagerRegistry, mMountItemExecutor);
     mMountItemDispatcher =
         new MountItemDispatcher(mMountingManager, new MountItemDispatchListener());
+    mPendingSynchronousProps = new PendingSynchronousProps(mMountItemDispatcher);
     mEventDispatcher = new FabricEventDispatcher(reactContext, new FabricEventEmitter(this));
     mBatchEventDispatchedListener = batchEventDispatchedListener;
     mReactApplicationContext.addLifecycleEventListener(this);
@@ -475,6 +480,8 @@ public class FabricUIManager
       mReactApplicationContext.internal_registerInteropModule(
           RCTEventEmitter.class, interopEventEmitter);
     }
+    // Last, so that a throw above can't leak the context: invalidate() is never called then.
+    TextLayoutManager.createSpannableCache(mReactApplicationContext);
   }
 
   @Override
@@ -495,6 +502,8 @@ public class FabricUIManager
     }
 
     mDestroyed = true;
+    // Before the teardown hooks below, which can throw and would otherwise leak the context.
+    TextLayoutManager.destroySpannableCache(mReactApplicationContext);
 
     mEventDispatcher.removeBatchEventDispatchedListener(mBatchEventDispatchedListener);
     mEventDispatcher.invalidate();
@@ -675,7 +684,8 @@ public class FabricUIManager
             ? (ReactTextViewManagerCallback) textViewManager
             : null,
         attachmentsPositions,
-        mTextEffectRegistry);
+        mTextEffectRegistry,
+        mReactApplicationContext);
   }
 
   @AnyThread
@@ -830,12 +840,10 @@ public class FabricUIManager
     //    android.view.View.updateDisplayListIfDirty(View.java:20466)
     // 3. A view is deleted while its parent is being drawn, causing a crash.
 
-    MountItem synchronousMountItem = new SynchronousMountItem(reactTag, props);
-
     // If the reactTag exists, we assume that it might at the end of the next
     // batch of MountItems. Otherwise, we try to execute immediately.
     if (!mMountingManager.getViewExists(reactTag)) {
-      mMountItemDispatcher.addMountItem(synchronousMountItem);
+      mPendingSynchronousProps.add(reactTag, props);
       return;
     }
 
@@ -850,7 +858,8 @@ public class FabricUIManager
           (IS_DEVELOPMENT_ENVIRONMENT ? props.toHashMap().toString() : "<hidden>"));
     }
 
-    synchronousMountItem.execute(mMountingManager);
+    new SynchronousMountItem(reactTag, mPendingSynchronousProps.takeMergedWith(reactTag, props))
+        .execute(mMountingManager);
 
     ReactMarker.logFabricMarker(
         ReactMarkerConstants.FABRIC_UPDATE_UI_MAIN_THREAD_END, null, commitNumber);
@@ -878,7 +887,8 @@ public class FabricUIManager
           rawPropsBuffer.length);
     }
 
-    new BatchedAnimatedPropsMountItem(intBuffer, doubleBuffer, rawPropsBuffer, mMountItemDispatcher)
+    new BatchedAnimatedPropsMountItem(
+            intBuffer, doubleBuffer, rawPropsBuffer, mPendingSynchronousProps)
         .execute(mMountingManager);
 
     ReactMarker.logFabricMarker(

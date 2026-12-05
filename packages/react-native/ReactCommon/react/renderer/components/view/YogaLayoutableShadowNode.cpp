@@ -13,7 +13,6 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/view/LayoutConformanceShadowNode.h>
 #include <react/renderer/components/view/ViewProps.h>
-#include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/components/view/conversions.h>
 #include <react/renderer/core/ComponentDescriptor.h>
 #include <react/renderer/core/LayoutConstraints.h>
@@ -454,6 +453,7 @@ void YogaLayoutableShadowNode::updateYogaProps() {
       break;
     case YGOverflowHidden:
     case YGOverflowScroll:
+    case YGOverflowClip:
       ShadowNode::traits_.set(ShadowNodeTraits::Trait::FormsContentClip);
       break;
   }
@@ -501,6 +501,15 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   if (props.paddingBlock.isDefined()) {
     result.setPadding(yoga::Edge::Vertical, props.paddingBlock);
   }
+  // Yoga has no block-start or block-end edge. Setting the physical edges
+  // makes these win over `paddingTop` and `paddingBottom`, as Yoga's `Start`
+  // and `End` win over `Left` and `Right`.
+  if (props.paddingBlockStart.isDefined()) {
+    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
+  }
+  if (props.paddingBlockEnd.isDefined()) {
+    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
+  }
   if (props.borderBlockWidth.isDefined()) {
     result.setBorder(yoga::Edge::Vertical, props.borderBlockWidth);
   }
@@ -526,12 +535,6 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   }
   if (result.margin(yoga::Edge::Bottom).isUndefined()) {
     result.setMargin(yoga::Edge::Bottom, props.marginBlockEnd);
-  }
-  if (result.padding(yoga::Edge::Top).isUndefined()) {
-    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
-  }
-  if (result.padding(yoga::Edge::Bottom).isUndefined()) {
-    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
   }
   if (result.border(yoga::Edge::Top).isUndefined()) {
     result.setBorder(yoga::Edge::Top, props.borderBlockStartWidth);
@@ -892,14 +895,8 @@ Rect YogaLayoutableShadowNode::getContentBounds() const {
 
     auto layoutMetricsWithOverflowInset = childNode.getLayoutMetrics();
     if (layoutMetricsWithOverflowInset.displayType != DisplayType::None) {
-      // ViewShadowNode is final, so comparing component handles is equivalent
-      // to a `dynamic_cast`, without its cost for every non-View child.
-      auto viewChildNode =
-          childNode.getComponentHandle() == ViewShadowNode::Handle()
-          ? static_cast<const ViewShadowNode*>(&childNode)
-          : nullptr;
-      auto hitSlop = viewChildNode != nullptr
-          ? viewChildNode->getConcreteProps().hitSlop
+      auto hitSlop = childNode.getTraits().check(ShadowNodeTraits::ViewKind)
+          ? static_cast<const ViewProps&>(*childNode.getProps()).hitSlop
           : EdgeInsets{};
 
       // The contentBounds should always union with existing child node layout

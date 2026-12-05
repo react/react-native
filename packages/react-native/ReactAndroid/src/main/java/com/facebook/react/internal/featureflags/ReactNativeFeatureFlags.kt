@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9a675a67a9ce5e7ca443dd319e2af91a>>
+ * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
  */
 
 /**
@@ -49,12 +49,6 @@ public object ReactNativeFeatureFlags {
   public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
 
   /**
-   * When enabled, sets the default overflow style for Text components to hidden instead of visible.
-   */
-  @JvmStatic
-  public fun defaultTextToOverflowHidden(): Boolean = accessor.defaultTextToOverflowHidden()
-
-  /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
    */
   @JvmStatic
@@ -77,12 +71,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = accessor.disableIdleMountItemFrameCallbackRearmAndroid()
-
-  /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableImageViewPreallocationAndroid(): Boolean = accessor.disableImageViewPreallocationAndroid()
 
   /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
@@ -197,6 +185,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = accessor.enableFlexboxAutoMinSizeInStrictMode()
+
+  /**
+   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   */
+  @JvmStatic
+  public fun enableFlushSync(): Boolean = accessor.enableFlushSync()
 
   /**
    * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.

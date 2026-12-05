@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14e648942ae5983397e77b3836005a7c>>
+ * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
  */
 
 /**
@@ -74,15 +74,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
   }
 
-  bool defaultTextToOverflowHidden() override {
-    auto value = values_["defaultTextToOverflowHidden"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::defaultTextToOverflowHidden();
-  }
-
   bool deferTextInputTruncationIOS() override {
     auto value = values_["deferTextInputTruncationIOS"];
     if (!value.isNull()) {
@@ -117,15 +108,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableIdleMountItemFrameCallbackRearmAndroid();
-  }
-
-  bool disableImageViewPreallocationAndroid() override {
-    auto value = values_["disableImageViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableImageViewPreallocationAndroid();
   }
 
   bool disableMountItemReorderingAndroid() override {
@@ -297,6 +279,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFlexboxAutoMinSizeInStrictMode();
+  }
+
+  bool enableFlushSync() override {
+    auto value = values_["enableFlushSync"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlushSync();
   }
 
   bool enableFollowUpMountItemDispatchAndroid() override {

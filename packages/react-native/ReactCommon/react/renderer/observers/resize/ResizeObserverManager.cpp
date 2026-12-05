@@ -251,7 +251,9 @@ void ResizeObserverManager::shadowTreeDidCommit(
 
 #pragma mark - RuntimeSchedulerResizeObserverDelegate
 
-void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
+void ResizeObserverManager::runResizeObservations(
+    jsi::Runtime& runtime,
+    const CallbackInvoker& invokeCallback) {
   TraceSection s{"ResizeObserverManager::runResizeObservations"};
 
   // The broadcast below runs JS, which may commit synchronously and re-enter
@@ -288,8 +290,8 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
       break;
     }
 
-    auto shallowest =
-        broadcastActiveResizeObservations(runtime, gathered.activeObservations);
+    auto shallowest = broadcastActiveResizeObservations(
+        runtime, gathered.activeObservations, invokeCallback);
     if (!shallowest.has_value()) {
       break;
     }
@@ -299,7 +301,7 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
 
   // https://w3c.github.io/csswg-drafts/resize-observer/#deliver-resize-loop-error
   if (hasSkippedObservations) {
-    notifyResizeObservers(runtime, true);
+    invokeCallback([&]() { notifyResizeObservers(runtime, true); });
   }
 }
 
@@ -425,7 +427,8 @@ ResizeObserverManager::gatherActiveResizeObservations(size_t depth) {
 
 std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
     jsi::Runtime& runtime,
-    std::vector<ActiveObservation>& active) {
+    std::vector<ActiveObservation>& active,
+    const CallbackInvoker& invokeCallback) {
   TraceSection s{"ResizeObserverManager::broadcastActiveResizeObservations"};
 
   if (active.empty() || notifyResizeObserversFunction_ == nullptr) {
@@ -445,26 +448,41 @@ std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
   });
 
   std::optional<size_t> shallowestDepth;
-  {
-    std::unique_lock lock(pendingEntriesMutex_);
-    pendingEntries_.reserve(pendingEntries_.size() + active.size());
-    for (auto& observation : active) {
-      observation.observer->markAsReported(observation.result);
-      shallowestDepth = shallowestDepth.has_value()
-          ? std::min(shallowestDepth.value(), observation.result.targetDepth)
-          : observation.result.targetDepth;
-      pendingEntries_.push_back(std::move(*observation.result.entry));
-    }
+  std::vector<ResizeObserverEntry> entries;
+  // Instance handles are weak; root their JS identities across checkpoints.
+  std::vector<jsi::Value> targetInstanceHandles;
+  entries.reserve(active.size());
+  targetInstanceHandles.reserve(active.size());
+  for (auto& observation : active) {
+    targetInstanceHandles.push_back(
+        observation.result.entry->shadowNodeFamily->getInstanceHandle(runtime));
+    observation.observer->markAsReported(observation.result);
+    shallowestDepth = shallowestDepth.has_value()
+        ? std::min(shallowestDepth.value(), observation.result.targetDepth)
+        : observation.result.targetDepth;
+    entries.push_back(std::move(*observation.result.entry));
   }
 
-  if (!notifyResizeObservers(runtime, false)) {
-    return std::nullopt;
+  // Snapshot every entry before invoking JS, which can remove any observer.
+  active.clear();
+  auto entry = entries.begin();
+  while (entry != entries.end() && notifyResizeObserversFunction_ != nullptr) {
+    const auto observerId = entry->resizeObserverId;
+    {
+      std::unique_lock lock(pendingEntriesMutex_);
+      do {
+        pendingEntries_.push_back(std::move(*entry));
+        ++entry;
+      } while (entry != entries.end() && entry->resizeObserverId == observerId);
+    }
+
+    invokeCallback([&]() { notifyResizeObservers(runtime, false); });
   }
 
   return shallowestDepth;
 }
 
-bool ResizeObserverManager::notifyResizeObservers(
+void ResizeObserverManager::notifyResizeObservers(
     jsi::Runtime& runtime,
     bool hasResizeLoopError) {
   // Copy the callable: the notification runs JS, and a callback may
@@ -472,14 +490,19 @@ bool ResizeObserverManager::notifyResizeObservers(
   // still executing it.
   auto notifyResizeObserversFunction = notifyResizeObserversFunction_;
   if (notifyResizeObserversFunction == nullptr) {
-    return false;
+    return;
   }
 
   // No lock may be held here. JS pulls the entries with `takeRecords` and the
   // callbacks it then invokes can re-enter `observe`/`unobserve`/`disconnect`,
   // or commit synchronously (which re-enters the commit hook on this thread).
-  notifyResizeObserversFunction(runtime, hasResizeLoopError);
-  return true;
+  try {
+    notifyResizeObserversFunction(runtime, hasResizeLoopError);
+  } catch (...) {
+    std::unique_lock lock(pendingEntriesMutex_);
+    pendingEntries_.clear();
+    throw;
+  }
 }
 
 } // namespace facebook::react

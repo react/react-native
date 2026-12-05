@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6190f5f54c0ccd6946599bb1bbb3c1aa>>
+ * @generated SignedSource<<27553445e099bb9288920bd3bd233c25>>
  */
 
 /**
@@ -59,11 +59,6 @@ bool NativeReactNativeFeatureFlags::cxxNativeAnimatedEnabled(
   return ReactNativeFeatureFlags::cxxNativeAnimatedEnabled();
 }
 
-bool NativeReactNativeFeatureFlags::defaultTextToOverflowHidden(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::defaultTextToOverflowHidden();
-}
-
 bool NativeReactNativeFeatureFlags::deferTextInputTruncationIOS(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::deferTextInputTruncationIOS();
@@ -82,11 +77,6 @@ bool NativeReactNativeFeatureFlags::disableIdleEventDispatchFrameCallbackRearmAn
 bool NativeReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableImageViewPreallocationAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableImageViewPreallocationAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::disableMountItemReorderingAndroid(
@@ -182,6 +172,11 @@ bool NativeReactNativeFeatureFlags::enableFabricLogs(
 bool NativeReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode();
+}
+
+bool NativeReactNativeFeatureFlags::enableFlushSync(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableFlushSync();
 }
 
 bool NativeReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid(

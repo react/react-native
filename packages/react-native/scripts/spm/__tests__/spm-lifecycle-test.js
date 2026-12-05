@@ -71,7 +71,6 @@ const {
   createSpmFixtureApp,
 } = require('./spm-fixture-app');
 const {checkSpmInvariants} = require('./spm-invariants');
-const {DOMParser} = require('@xmldom/xmldom');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -198,19 +197,13 @@ function assertHermesCompilerResolves() {
   }
 }
 
+// The pre-action exits early once the manifest exists; from then on the build
+// phase script runs the same stale check.
 function syncPreActionScript() {
-  const scheme = new DOMParser().parseFromString(
-    fs.readFileSync(app.schemePath, 'utf8'),
-    'text/xml',
+  return fs.readFileSync(
+    path.join(app.appRoot, 'ReactNativeSPM/Scripts/sync-autolinking.sh'),
+    'utf8',
   );
-  const actions = Array.from(scheme.getElementsByTagName('ActionContent'));
-  const preAction = actions.find(
-    action => action.getAttribute('title') === 'Sync SPM Autolinking',
-  );
-  if (preAction == null) {
-    throw new Error('The scheme has no "Sync SPM Autolinking" pre-action');
-  }
-  return preAction.getAttribute('scriptText');
 }
 
 // Runs the scheme pre-action as Xcode would and reports whether its stale
