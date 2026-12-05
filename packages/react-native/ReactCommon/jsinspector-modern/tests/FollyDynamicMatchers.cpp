@@ -7,7 +7,7 @@
 
 #include <folly/dynamic.h>
 #include <folly/json.h>
-#include <folly/json_pointer.h>
+#include <folly/json/json_pointer.h>
 #include <gmock/gmock.h>
 
 #include "FollyDynamicMatchers.h"
