@@ -9,10 +9,12 @@
 
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 
 #include <React/RendererCore.h>
 #include <fbjni/fbjni.h>
+#include <folly/container/F14Map.h>
 #include <react/fabric/JFabricUIManager.h>
 #include <react/renderer/mounting/ShadowView.h>
 
@@ -108,7 +110,17 @@ class FabricMountingManager final {
 
   void preallocateRegisteredView(const ShadowView &shadowView);
 
+  /*
+   * Returns the component name Java looks the view's manager up by. Each name
+   * is one Java string, created on first use and kept for the lifetime of this
+   * FabricMountingManager.
+   */
+  jni::alias_ref<jstring> getPlatformComponentName(const ShadowView &shadowView);
+
   jni::global_ref<JFabricUIManager::javaobject> javaUIManager_;
+
+  folly::F14FastMap<std::string, jni::global_ref<jstring>> componentNames_{};
+  std::mutex componentNamesMutex_;
 
   std::recursive_mutex commitMutex_;
 
