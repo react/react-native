@@ -26,6 +26,30 @@ namespace facebook::react {
 using RawValueMap = std::unordered_map<std::string, RawValue>;
 using RawValueList = std::vector<RawValue>;
 
+// Returns nothing for a missing or non-string uri. An empty uri stays as a
+// layer that draws nothing, like `url("")` on the web.
+static std::optional<URLBackgroundImage> parseURLBackgroundImage(
+    const RawValueMap& rawBackgroundImageMap) {
+  auto uriIt = rawBackgroundImageMap.find("uri");
+  if (uriIt == rawBackgroundImageMap.end() ||
+      !uriIt->second.hasType<std::string>()) {
+    return std::nullopt;
+  }
+  URLBackgroundImage urlBackgroundImage;
+  urlBackgroundImage.uri = (std::string)(uriIt->second);
+  auto widthIt = rawBackgroundImageMap.find("intrinsicWidth");
+  if (widthIt != rawBackgroundImageMap.end() &&
+      widthIt->second.hasType<Float>()) {
+    urlBackgroundImage.intrinsicWidth = (Float)(widthIt->second);
+  }
+  auto heightIt = rawBackgroundImageMap.find("intrinsicHeight");
+  if (heightIt != rawBackgroundImageMap.end() &&
+      heightIt->second.hasType<Float>()) {
+    urlBackgroundImage.intrinsicHeight = (Float)(heightIt->second);
+  }
+  return urlBackgroundImage;
+}
+
 inline GradientKeyword parseGradientKeyword(const std::string& keyword) {
   if (keyword == "to top right") {
     return GradientKeyword::ToTopRight;
@@ -270,6 +294,13 @@ void parseProcessedBackgroundImage(
       }
       conicGradient.colorStops = colorStops;
       backgroundImage.emplace_back(std::move(conicGradient));
+    } else if (type == "url") {
+      auto urlBackgroundImage = parseURLBackgroundImage(rawBackgroundImageMap);
+      if (!urlBackgroundImage) {
+        result = {};
+        return;
+      }
+      backgroundImage.emplace_back(std::move(*urlBackgroundImage));
     }
   }
 
@@ -527,6 +558,13 @@ void parseUnprocessedBackgroundImageList(
       }
       conicGradient.colorStops = colorStops;
       backgroundImage.emplace_back(std::move(conicGradient));
+    } else if (type == "url") {
+      auto urlBackgroundImage = parseURLBackgroundImage(rawBackgroundImageMap);
+      if (!urlBackgroundImage) {
+        result = {};
+        return;
+      }
+      backgroundImage.emplace_back(std::move(*urlBackgroundImage));
     }
   }
 
@@ -641,6 +679,13 @@ void fromCSSConicColorStop(
 
 std::optional<BackgroundImage> fromCSSBackgroundImage(
     const CSSBackgroundImage& cssBackgroundImage) {
+  if (std::holds_alternative<CSSURLFunction>(cssBackgroundImage)) {
+    const auto& urlFunc = std::get<CSSURLFunction>(cssBackgroundImage);
+    URLBackgroundImage urlBackgroundImage;
+    urlBackgroundImage.uri = urlFunc.url;
+    return BackgroundImage{urlBackgroundImage};
+  }
+
   if (std::holds_alternative<CSSConicGradientFunction>(cssBackgroundImage)) {
     const auto& gradient =
         std::get<CSSConicGradientFunction>(cssBackgroundImage);

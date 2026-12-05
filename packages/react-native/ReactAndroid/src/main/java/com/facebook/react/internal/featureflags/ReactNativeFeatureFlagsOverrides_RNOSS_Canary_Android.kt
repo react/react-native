@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4defd7055dabab0a11205742b06bcb7a>>
+ * @generated SignedSource<<54c2134c04459374f27be068279be035>>
  */
 
 /**
@@ -24,6 +24,8 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android : ReactN
   // but that is more expensive than just duplicating the defaults here.
 
   override fun enableAccessibilityOrder(): Boolean = true
+
+  override fun enableImmediateUpdateModeForScrollContentView(): Boolean = true
 
   override fun enableImperativeEvents(): Boolean = true
 

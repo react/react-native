@@ -8,13 +8,18 @@
 #include <gtest/gtest.h>
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackend.h>
+#include <react/renderer/components/root/RootComponentDescriptor.h>
+#include <react/renderer/components/root/RootShadowNode.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/element/ComponentBuilder.h>
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
+#include <react/renderer/mounting/ShadowTree.h>
 #include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/UIManagerDelegate.h>
 #include <react/utils/ContextContainer.h>
+#include <atomic>
+#include <thread>
 
 namespace facebook::react {
 
@@ -136,6 +141,162 @@ TEST_F(AnimationBackendTest, textOnlyMutationIsNotWrittenDirectly) {
   });
 
   EXPECT_TRUE(delegate.synchronousUpdates.empty());
+}
+
+TEST_F(
+    AnimationBackendTest,
+    concurrentCommitsAndRegistryClearDoNotCorruptHeap) {
+  constexpr SurfaceId kSurfaceId = 1;
+  constexpr int kNumViews = 32;
+  constexpr int kIterations = 200;
+
+  std::vector<std::shared_ptr<ViewShadowNode>> views(kNumViews);
+  std::vector<ElementFragment> childElements;
+  childElements.reserve(kNumViews);
+  for (int i = 0; i < kNumViews; ++i) {
+    childElements.push_back(
+        Element<ViewShadowNode>()
+            .surfaceId(kSurfaceId)
+            .tag(100 + i)
+            .reference(views[i]));
+  }
+
+  std::shared_ptr<RootShadowNode> initialRoot;
+  builder.build(
+      Element<RootShadowNode>()
+          .surfaceId(kSurfaceId)
+          .tag(1)
+          .reference(initialRoot)
+          .children(std::move(childElements)));
+
+  auto localUiManager = std::make_shared<UIManager>(
+      [](std::function<void(jsi::Runtime&)>&& /*callback*/) {},
+      contextContainer);
+  RecordingUIManagerDelegate localDelegate;
+  localUiManager->setDelegate(&localDelegate);
+
+  auto shadowTree = std::make_unique<ShadowTree>(
+      kSurfaceId,
+      LayoutConstraints{},
+      LayoutContext{},
+      *localUiManager,
+      *contextContainer);
+  auto* shadowTreePtr = shadowTree.get();
+
+  shadowTree->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return initialRoot;
+      },
+      {.mountSynchronously = true});
+
+  localUiManager->startEmptySurface(std::move(shadowTree));
+  auto localBackend = std::make_shared<AnimationBackend>(
+      std::make_shared<TestAnimationChoreographer>(), localUiManager);
+  localUiManager->unstable_setAnimationBackend(localBackend);
+
+  std::atomic<bool> start{false};
+
+  std::thread mainThread([&]() {
+    while (!start.load(std::memory_order_acquire)) {
+    }
+    for (int iter = 0; iter < kIterations; ++iter) {
+      localBackend->pushAnimationMutations(
+          [&, iter](AnimationTimestamp /*ts*/) {
+            AnimationMutations mutations;
+            for (int i = 0; i < kNumViews; ++i) {
+              AnimatedPropsBuilder propsBuilder;
+              propsBuilder.setOpacity(
+                  static_cast<Float>((iter + i) % 100) / 100.0f);
+              folly::dynamic raw = folly::dynamic::object(
+                  "opacity", (iter + i) % 100 / 100.0)("zIndex", iter + i);
+              propsBuilder.storeDynamic(raw);
+              mutations.batch.push_back(
+                  AnimationMutation{
+                      .tag = views[i]->getTag(),
+                      .family = views[i]->getFamilyShared(),
+                      .props = propsBuilder.get(),
+                      .hasLayoutUpdates = false});
+            }
+            return mutations;
+          });
+
+      shadowTreePtr->commit(
+          [](const RootShadowNode& oldRootShadowNode) {
+            return std::make_shared<RootShadowNode>(
+                oldRootShadowNode, ShadowNodeFragment{});
+          },
+          {
+              .mountSynchronously = true,
+              .source = ShadowTreeCommitSource::ReactRevisionMerge,
+          });
+    }
+  });
+
+  std::thread jsThread([&]() {
+    while (!start.load(std::memory_order_acquire)) {
+    }
+    for (int iter = 0; iter < kIterations * 2; ++iter) {
+      shadowTreePtr->commit(
+          [](const RootShadowNode& oldRootShadowNode) {
+            return std::make_shared<RootShadowNode>(
+                oldRootShadowNode, ShadowNodeFragment{});
+          },
+          {
+              .mountSynchronously = false,
+              .source = (iter % 2 == 0)
+                  ? ShadowTreeCommitSource::React
+                  : ShadowTreeCommitSource::AnimationEndSync,
+          });
+      localBackend->clearRegistry(kSurfaceId);
+    }
+  });
+
+  start.store(true, std::memory_order_release);
+  mainThread.join();
+  jsThread.join();
+
+  localUiManager->stopSurface(kSurfaceId);
+  localUiManager->setDelegate(nullptr);
+}
+
+TEST_F(AnimationBackendTest, destroyingBackendUnregistersCommitHook) {
+  constexpr SurfaceId kSurfaceId = 2;
+  std::shared_ptr<RootShadowNode> initialRoot;
+  builder.build(
+      Element<RootShadowNode>()
+          .surfaceId(kSurfaceId)
+          .tag(1)
+          .reference(initialRoot));
+
+  auto localUiManager = std::make_shared<UIManager>(
+      [](std::function<void(jsi::Runtime&)>&& /*callback*/) {},
+      contextContainer);
+  RecordingUIManagerDelegate localDelegate;
+  localUiManager->setDelegate(&localDelegate);
+
+  auto shadowTree = std::make_unique<ShadowTree>(
+      kSurfaceId,
+      LayoutConstraints{},
+      LayoutContext{},
+      *localUiManager,
+      *contextContainer);
+  auto* shadowTreePtr = shadowTree.get();
+  localUiManager->startEmptySurface(std::move(shadowTree));
+
+  {
+    auto temporaryBackend = std::make_shared<AnimationBackend>(
+        std::make_shared<TestAnimationChoreographer>(), localUiManager);
+  }
+
+  auto status = shadowTreePtr->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return initialRoot;
+      },
+      {.source = ShadowTreeCommitSource::React});
+  EXPECT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+
+  localUiManager->stopSurface(kSurfaceId);
+  localUiManager->setDelegate(nullptr);
 }
 
 } // namespace facebook::react

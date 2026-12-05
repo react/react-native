@@ -55,6 +55,20 @@ describe('<Text>', () => {
       });
     });
 
+    describe('overflow', () => {
+      it('preserves an explicit visible overflow style', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(<Text style={{overflow: 'visible'}}>{TEST_TEXT}</Text>);
+        });
+
+        expect(root.getRenderedOutput({props: ['overflow']}).toJSX()).toEqual(
+          <rn-paragraph>{TEST_TEXT}</rn-paragraph>,
+        );
+      });
+    });
+
     describe('fontVariationSettings', () => {
       it('serializes object settings', () => {
         const root = Fantom.createRoot();

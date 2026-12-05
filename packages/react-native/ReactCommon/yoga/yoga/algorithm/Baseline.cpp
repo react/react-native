@@ -9,6 +9,7 @@
 
 #include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/event/event.h>
 
@@ -32,7 +33,7 @@ float calculateBaseline(const yoga::Node* node) {
   }
 
   yoga::Node* baselineChild = nullptr;
-  for (auto child : node->getLayoutChildren()) {
+  for (auto child : OrderedChildren{node}) {
     // Children that are not flex items take no part in baseline alignment, and
     // their line index is stale: only flex items are assigned to lines.
     if (child->style().positionType() == PositionType::Absolute ||

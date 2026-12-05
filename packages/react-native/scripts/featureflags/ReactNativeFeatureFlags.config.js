@@ -82,17 +82,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
-    defaultTextToOverflowHidden: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2026-02-13',
-        description:
-          'When enabled, sets the default overflow style for Text components to hidden instead of visible.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     deferTextInputTruncationIOS: {
       defaultValue: false,
       metadata: {
@@ -135,17 +124,6 @@ const definitions: FeatureFlagDefinitions = {
         purpose: 'experimentation',
       },
       ossReleaseStage: 'experimental',
-    },
-    disableImageViewPreallocationAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-07',
-        description:
-          'Force disable view preallocation for images triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
     },
     disableMountItemReorderingAndroid: {
       defaultValue: false,
@@ -352,6 +330,16 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'experimental',
     },
+    enableFlushSync: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
+        expectedReleaseValue: true,
+        purpose: 'release',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFollowUpMountItemDispatchAndroid: {
       defaultValue: false,
       metadata: {
@@ -437,7 +425,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'canary',
     },
     enableImperativeEvents: {
       defaultValue: false,
@@ -1210,6 +1198,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-07-02',
         description:
           'Use the deferred cell render update mechanism for focus change in FlatList.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    delayPressInInScrollView: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-27',
+        description:
+          'Delay `onPressIn` of `Pressable` placed inside a `ScrollView`, so press feedback does not show when the touch turns into a scroll.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

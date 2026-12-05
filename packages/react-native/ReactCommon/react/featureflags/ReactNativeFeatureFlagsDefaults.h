@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3f0de97f1127a4c958beb355dd89aa49>>
+ * @generated SignedSource<<fd9e1488fc6f936de946496ad5549e7e>>
  */
 
 /**
@@ -41,10 +41,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return true;
   }
 
-  bool defaultTextToOverflowHidden() override {
-    return true;
-  }
-
   bool deferTextInputTruncationIOS() override {
     return false;
   }
@@ -58,10 +54,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableIdleMountItemFrameCallbackRearmAndroid() override {
-    return false;
-  }
-
-  bool disableImageViewPreallocationAndroid() override {
     return false;
   }
 
@@ -138,6 +130,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableFlexboxAutoMinSizeInStrictMode() override {
+    return false;
+  }
+
+  bool enableFlushSync() override {
     return false;
   }
 

@@ -184,6 +184,20 @@ class LayoutTest : public ::testing::Test {
   }
 };
 
+TEST_F(LayoutTest, overflowClipFormsContentClip) {
+  std::shared_ptr<ViewShadowNode> viewShadowNode;
+  auto element = Element<ViewShadowNode>().reference(viewShadowNode).props([] {
+    auto props = std::make_shared<ViewProps>();
+    props->yogaStyle.setOverflow(yoga::Overflow::Clip);
+    return props;
+  });
+
+  builder_.build(element);
+
+  EXPECT_TRUE(viewShadowNode->getTraits().check(
+      ShadowNodeTraits::Trait::FormsContentClip));
+}
+
 // Test the layout as described above with no extra changes
 TEST_F(LayoutTest, overflowInsetTest) {
   initialize(AS_IS);

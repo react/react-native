@@ -66,4 +66,38 @@ describe('ActivityIndicator', () => {
       root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
     ).toEqual(<rn-androidProgressBar accessibilityLabel="Loading orders" />);
   });
+
+  it('maps aria-hidden to importantForAccessibility', () => {
+    const root = Fantom.createRoot();
+    Fantom.runTask(() => {
+      root.render(<ActivityIndicator aria-hidden={true} />);
+    });
+
+    expect(
+      root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+    ).toEqual(
+      <rn-androidProgressBar importantForAccessibility="no-hide-descendants" />,
+    );
+  });
+
+  it('resets importantForAccessibility when aria-hidden is removed', () => {
+    const root = Fantom.createRoot();
+    Fantom.runTask(() => {
+      root.render(<ActivityIndicator aria-hidden={true} />);
+    });
+
+    expect(
+      root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+    ).toEqual(
+      <rn-androidProgressBar importantForAccessibility="no-hide-descendants" />,
+    );
+
+    Fantom.runTask(() => {
+      root.render(<ActivityIndicator />);
+    });
+
+    expect(
+      root.getRenderedOutput({props: ['importantForAccessibility']}).toJSX(),
+    ).toEqual(<rn-androidProgressBar />);
+  });
 });

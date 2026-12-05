@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
@@ -99,5 +101,81 @@ INSTANTIATE_TEST_SUITE_P(
     AliasedRoleInheritance,
     TextAttributesTest,
     ::testing::Bool());
+
+namespace {
+
+template <typename T, typename V>
+void expectFieldAffectsEquality(
+    const char* fieldName,
+    T TextAttributes::* field,
+    V&& value) {
+  SCOPED_TRACE(fieldName);
+  TextAttributes baseline;
+  TextAttributes changed;
+  changed.*field = std::forward<V>(value);
+
+  EXPECT_FALSE(baseline == changed);
+}
+
+} // namespace
+
+// A field added to TextAttributes belongs in operator== and in this list.
+TEST(TextAttributesEqualityTest, everyFieldAffectsEquality) {
+#define EXPECT_FIELD_AFFECTS_EQUALITY(field, value) \
+  expectFieldAffectsEquality(#field, &TextAttributes::field, value)
+
+  // Color
+  EXPECT_FIELD_AFFECTS_EQUALITY(foregroundColor, blackColor());
+  EXPECT_FIELD_AFFECTS_EQUALITY(backgroundColor, blackColor());
+  EXPECT_FIELD_AFFECTS_EQUALITY(opacity, 0.5);
+
+  // Font
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontFamily, "Menlo");
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontSize, 14);
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontSizeMultiplier, 2);
+  EXPECT_FIELD_AFFECTS_EQUALITY(maxFontSizeMultiplier, 2);
+  EXPECT_FIELD_AFFECTS_EQUALITY(letterSpacing, 1);
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontVariant, FontVariant::SmallCaps);
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontVariationSettings, "'wght' 400");
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontWeight, FontWeight::Bold);
+  EXPECT_FIELD_AFFECTS_EQUALITY(fontStyle, FontStyle::Italic);
+  EXPECT_FIELD_AFFECTS_EQUALITY(allowFontScaling, false);
+  EXPECT_FIELD_AFFECTS_EQUALITY(dynamicTypeRamp, DynamicTypeRamp::Body);
+  EXPECT_FIELD_AFFECTS_EQUALITY(textTransform, TextTransform::Uppercase);
+
+  // Paragraph Styles
+  EXPECT_FIELD_AFFECTS_EQUALITY(lineHeight, 20);
+  EXPECT_FIELD_AFFECTS_EQUALITY(alignment, TextAlignment::Center);
+  EXPECT_FIELD_AFFECTS_EQUALITY(
+      baseWritingDirection, WritingDirection::RightToLeft);
+  EXPECT_FIELD_AFFECTS_EQUALITY(lineBreakStrategy, LineBreakStrategy::Standard);
+  EXPECT_FIELD_AFFECTS_EQUALITY(lineBreakMode, LineBreakMode::Tail);
+
+  // Decoration
+  EXPECT_FIELD_AFFECTS_EQUALITY(textDecorationColor, blackColor());
+  EXPECT_FIELD_AFFECTS_EQUALITY(
+      textDecorationLineType, TextDecorationLineType::Underline);
+  EXPECT_FIELD_AFFECTS_EQUALITY(
+      textDecorationStyle, TextDecorationStyle::Dashed);
+
+  // Shadow
+  EXPECT_FIELD_AFFECTS_EQUALITY(
+      textShadowOffset, (Size{.width = 1, .height = 2}));
+  EXPECT_FIELD_AFFECTS_EQUALITY(textShadowRadius, 1);
+  EXPECT_FIELD_AFFECTS_EQUALITY(textShadowColor, blackColor());
+
+  // Special
+  EXPECT_FIELD_AFFECTS_EQUALITY(isHighlighted, false);
+  EXPECT_FIELD_AFFECTS_EQUALITY(isPressable, false);
+  EXPECT_FIELD_AFFECTS_EQUALITY(layoutDirection, LayoutDirection::RightToLeft);
+  EXPECT_FIELD_AFFECTS_EQUALITY(accessibilityRole, AccessibilityRole::Button);
+  EXPECT_FIELD_AFFECTS_EQUALITY(role, Role::Button);
+
+  // Text Effects
+  EXPECT_FIELD_AFFECTS_EQUALITY(
+      textEffects, (std::vector<TextEffectInfo>{{.name = "effect"}}));
+
+#undef EXPECT_FIELD_AFFECTS_EQUALITY
+}
 
 } // namespace facebook::react

@@ -320,9 +320,9 @@ class HighResTimeStamp {
 
   static HighResDuration computeUnsafeOriginFromUnixTimeStamp() noexcept
   {
-    auto systemNow = std::chrono::system_clock::now();
-    auto steadyNow = std::chrono::steady_clock::now();
-    return HighResDuration(systemNow.time_since_epoch() - steadyNow.time_since_epoch());
+    const auto systemNow = std::chrono::system_clock::now();
+    const auto monotonicNow = platformNow();
+    return HighResDuration(systemNow.time_since_epoch() - monotonicNow.time_since_epoch());
   }
 
 #ifdef __APPLE__
@@ -342,35 +342,33 @@ class HighResTimeStamp {
   }
 #endif
 
+  static std::chrono::steady_clock::time_point platformNow() noexcept
+  {
+#ifdef __APPLE__
+    return machAbsoluteTimeToSteadyClockTimePoint();
+#else
+    return std::chrono::steady_clock::now();
+#endif
+  }
+
 #ifdef REACT_NATIVE_DEBUG
   static std::function<std::chrono::steady_clock::time_point()> &getTimeStampProvider()
   {
     static std::function<std::chrono::steady_clock::time_point()> timeStampProvider = nullptr;
     return timeStampProvider;
   }
+#endif
 
   static std::chrono::steady_clock::time_point chronoNow()
   {
+#ifdef REACT_NATIVE_DEBUG
     auto &timeStampProvider = getTimeStampProvider();
     if (timeStampProvider != nullptr) {
       return timeStampProvider();
     }
-#ifdef __APPLE__
-    return machAbsoluteTimeToSteadyClockTimePoint();
-#else
-    return std::chrono::steady_clock::now();
 #endif
+    return platformNow();
   }
-#else
-  inline static std::chrono::steady_clock::time_point chronoNow()
-  {
-#ifdef __APPLE__
-    return machAbsoluteTimeToSteadyClockTimePoint();
-#else
-    return std::chrono::steady_clock::now();
-#endif
-  }
-#endif
 };
 
 inline constexpr HighResDuration operator-(const HighResTimeStamp &lhs, const HighResTimeStamp &rhs)

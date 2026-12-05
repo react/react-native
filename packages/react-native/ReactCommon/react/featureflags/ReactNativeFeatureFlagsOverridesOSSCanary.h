@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<99ea4b4d982b5149e7400e2ad0a45efd>>
+ * @generated SignedSource<<df03eaffc8bf456e9d9986d94938ea31>>
  */
 
 /**
@@ -30,6 +30,10 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
     ReactNativeFeatureFlagsOverridesOSSCanary() = default;
 
   bool enableAccessibilityOrder() override {
+    return true;
+  }
+
+  bool enableImmediateUpdateModeForScrollContentView() override {
     return true;
   }
 
