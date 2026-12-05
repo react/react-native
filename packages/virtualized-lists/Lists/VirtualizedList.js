@@ -541,22 +541,7 @@ class VirtualizedList extends StateSafePureComponent<
 
     this._fillRateHelper = new FillRateHelper(this._listMetrics);
 
-    if (this.props.viewabilityConfigCallbackPairs) {
-      this._viewabilityTuples = this.props.viewabilityConfigCallbackPairs.map(
-        pair => ({
-          viewabilityHelper: new ViewabilityHelper(pair.viewabilityConfig),
-          onViewableItemsChanged: pair.onViewableItemsChanged,
-        }),
-      );
-    } else {
-      const {onViewableItemsChanged, viewabilityConfig} = this.props;
-      if (onViewableItemsChanged) {
-        this._viewabilityTuples.push({
-          viewabilityHelper: new ViewabilityHelper(viewabilityConfig),
-          onViewableItemsChanged: onViewableItemsChanged,
-        });
-      }
-    }
+    this._syncViewabilityTuples();
 
     const initialRenderRegion = VirtualizedList._initialRenderRegion(props);
 
@@ -1427,6 +1412,7 @@ class VirtualizedList extends StateSafePureComponent<
 
   componentDidUpdate(prevProps: VirtualizedListProps) {
     this._reconcileParentRegistration();
+    this._syncViewabilityTuples();
     const {data, extraData, getItemLayout} = this.props;
     if (data !== prevProps.data || extraData !== prevProps.extraData) {
       // clear the viewableIndices cache to also trigger
@@ -2304,6 +2290,42 @@ class VirtualizedList extends StateSafePureComponent<
 
     return [{first, last}];
   };
+
+  _syncViewabilityTuples() {
+    const {
+      viewabilityConfigCallbackPairs,
+      onViewableItemsChanged,
+      viewabilityConfig,
+    } = this.props;
+    if (viewabilityConfigCallbackPairs) {
+      if (
+        this._viewabilityTuples.length !== viewabilityConfigCallbackPairs.length
+      ) {
+        this._viewabilityTuples = viewabilityConfigCallbackPairs.map(pair => ({
+          viewabilityHelper: new ViewabilityHelper(pair.viewabilityConfig),
+          onViewableItemsChanged: pair.onViewableItemsChanged,
+        }));
+      } else {
+        // Swap only the callback so each helper keeps its viewable-index state.
+        viewabilityConfigCallbackPairs.forEach((pair, i) => {
+          this._viewabilityTuples[i].onViewableItemsChanged =
+            pair.onViewableItemsChanged;
+        });
+      }
+    } else if (onViewableItemsChanged) {
+      if (this._viewabilityTuples.length === 0) {
+        this._viewabilityTuples.push({
+          viewabilityHelper: new ViewabilityHelper(viewabilityConfig),
+          onViewableItemsChanged,
+        });
+      } else {
+        this._viewabilityTuples[0].onViewableItemsChanged =
+          onViewableItemsChanged;
+      }
+    } else {
+      this._viewabilityTuples = [];
+    }
+  }
 
   _updateViewableItems(
     props: CellMetricProps,
