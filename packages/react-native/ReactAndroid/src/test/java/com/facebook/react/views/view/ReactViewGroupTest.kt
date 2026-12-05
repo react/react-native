@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
+import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.R
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.HasElevatedDescendantCache
@@ -210,6 +211,29 @@ class ReactViewGroupTest {
             AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
             AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
         )
+  }
+
+  @Test
+  fun `requestFocusFromJS - focuses a focusable view in touch mode`() {
+    InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    val rvg = attachedView().apply { isFocusable = true }
+    assertThat(rvg.isInTouchMode).isTrue()
+
+    rvg.requestFocusFromJS()
+
+    assertThat(rvg.isFocused).isTrue()
+    assertThat(rvg.isFocusableInTouchMode).isFalse()
+  }
+
+  @Test
+  fun `requestFocusFromJS - does not make a non-focusable view focusable`() {
+    InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    val rvg = attachedView()
+
+    rvg.requestFocusFromJS()
+
+    assertThat(rvg.isFocused).isFalse()
+    assertThat(rvg.isFocusable).isFalse()
   }
 
   @Test
@@ -467,6 +491,13 @@ class ReactViewGroupTest {
         AccessibilityEventRecordingViewGroup(activity).apply { contentDescription = "Button" }
     activity.setContentView(view)
     view.layout(0, 0, 100, 100)
+    return view
+  }
+
+  private fun attachedView(): ReactViewGroup {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val view = ReactViewGroup(activity)
+    activity.setContentView(view)
     return view
   }
 
