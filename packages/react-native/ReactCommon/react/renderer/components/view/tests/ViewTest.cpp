@@ -784,24 +784,44 @@ TEST_F(YogaCloneTest, cloneTreeClonesPathPlusSiblings) {
 static const char FontScaledTextComponentName[] = "FontScaledText";
 // NOLINTNEXTLINE(modernize-avoid-c-arrays)
 static const char FontScaledInputComponentName[] = "FontScaledInput";
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
+static const char FontScaledTextWithoutTraitComponentName[] =
+    "FontScaledTextWithoutTrait";
 
 /*
  * A measurable leaf whose height follows the font scale. With
  * `keepsMeasurementOnClone` it keeps its measurement when cloned without new
  * props, like `ParagraphShadowNode`; without it, every clone dirties it, like
- * a text input.
+ * a text input. Without `connectsThroughTrait` it lacks the
+ * `MeasurableYogaNode` trait and connects its measure function with
+ * `enableMeasurement()`.
  */
-template <const char* ComponentName, bool keepsMeasurementOnClone>
+template <
+    const char* ComponentName,
+    bool keepsMeasurementOnClone,
+    bool connectsThroughTrait = true>
 class FontScaledShadowNode final
     : public ConcreteViewShadowNode<ComponentName> {
  public:
   using Base = ConcreteViewShadowNode<ComponentName>;
   using Base::Base;
 
+  FontScaledShadowNode(
+      const ShadowNodeFragment& fragment,
+      const ShadowNodeFamily::Shared& family,
+      ShadowNodeTraits traits)
+      : Base(fragment, family, traits) {
+    if constexpr (!connectsThroughTrait) {
+      this->enableMeasurement();
+    }
+  }
+
   static ShadowNodeTraits BaseTraits() {
     auto traits = Base::BaseTraits();
     traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
-    traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
+    if constexpr (connectsThroughTrait) {
+      traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
+    }
     return traits;
   }
 
@@ -827,6 +847,8 @@ using FontScaledTextShadowNode =
     FontScaledShadowNode<FontScaledTextComponentName, true>;
 using FontScaledInputShadowNode =
     FontScaledShadowNode<FontScaledInputComponentName, false>;
+using FontScaledTextWithoutTraitShadowNode =
+    FontScaledShadowNode<FontScaledTextWithoutTraitComponentName, true, false>;
 
 // `ModalHostViewShadowNode` needs JNI to create its initial state on Android.
 #ifndef ANDROID
@@ -858,6 +880,9 @@ class FontScaleLayoutTest : public ::testing::Test {
     providerRegistry_.add(
         concreteComponentDescriptorProvider<
             ConcreteComponentDescriptor<FontScaledInputShadowNode>>());
+    providerRegistry_.add(
+        concreteComponentDescriptorProvider<ConcreteComponentDescriptor<
+            FontScaledTextWithoutTraitShadowNode>>());
   }
 
   // Clones the root with a new font scale, as
@@ -962,6 +987,61 @@ TEST_F(FontScaleLayoutTest, fontScaleChangeLaysOutInputLikeNodeWithoutModal) {
   };
 
   auto largerRootShadowNode = layOutWithFontScale(*rootShadowNode, 1.5);
+  expectLaidOutWithFontScale(*largerRootShadowNode, 1.5);
+
+  auto smallerRootShadowNode = layOutWithFontScale(*largerRootShadowNode, 1);
+  expectLaidOutWithFontScale(*smallerRootShadowNode, 1);
+}
+
+// A leaf connected by `enableMeasurement()` without the trait is measured again
+// when its props or the font scale change.
+TEST_F(
+    FontScaleLayoutTest,
+    enableMeasurementNodeIsMeasuredAgainOnPropsAndFontScaleChanges) {
+  auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
+  auto leafShadowNode = std::shared_ptr<FontScaledTextWithoutTraitShadowNode>{};
+
+  // clang-format off
+  auto element =
+      Element<RootShadowNode>()
+        .reference(rootShadowNode)
+        .tag(1)
+        .children({
+          Element<ViewShadowNode>()
+            .tag(2)
+            .children({
+              Element<ViewShadowNode>()
+                .tag(3)
+                .children({
+                  Element<FontScaledTextWithoutTraitShadowNode>()
+                    .reference(leafShadowNode)
+                    .tag(4)
+                })
+            })
+        });
+  // clang-format on
+
+  builder_.build(element);
+  EXPECT_TRUE(rootShadowNode->layoutIfNeeded());
+
+  auto clonedRootShadowNode =
+      std::static_pointer_cast<RootShadowNode>(rootShadowNode->cloneTree(
+          leafShadowNode->getFamily(), [](const ShadowNode& oldShadowNode) {
+            return oldShadowNode.clone(
+                ShadowNodeFragment{.props = std::make_shared<ViewProps>()});
+          }));
+  EXPECT_TRUE(clonedRootShadowNode->layoutIfNeeded());
+
+  auto expectLaidOutWithFontScale = [](const RootShadowNode& root,
+                                       Float fontSizeMultiplier) {
+    const auto& leaf = static_cast<const LayoutableShadowNode&>(
+        *root.getChildren().at(0)->getChildren().at(0)->getChildren().at(0));
+    EXPECT_EQ(leaf.getLayoutMetrics().fontSizeMultiplier, fontSizeMultiplier);
+    EXPECT_EQ(
+        leaf.getLayoutMetrics().frame.size.height, 10 * fontSizeMultiplier);
+  };
+
+  auto largerRootShadowNode = layOutWithFontScale(*clonedRootShadowNode, 1.5);
   expectLaidOutWithFontScale(*largerRootShadowNode, 1.5);
 
   auto smallerRootShadowNode = layOutWithFontScale(*largerRootShadowNode, 1);
