@@ -156,6 +156,7 @@ using facebook::react::EventPipeConclusion = std::function<void(facebook::jsi::R
 using facebook::react::EventTag = unsigned int;
 using facebook::react::GradientDirection = std::variant<Float, facebook::react::GradientKeyword>;
 using facebook::react::ImageSources = std::vector<facebook::react::ImageSource>;
+using facebook::react::JSEvaluationObserver = void(*)(facebook::react::JSEvaluationKind kind, const uint8_t* data, size_t size, const std::string& sourceURL);
 using facebook::react::LayoutConformanceComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::LayoutConformanceShadowNode>;
 using facebook::react::LineMeasureCache = facebook::react::SimpleThreadSafeCache<facebook::react::LineMeasureCacheKey, facebook::react::LinesMeasurements, facebook::react::kSimpleThreadSafeCacheSizeCap>;
 using facebook::react::LinesMeasurements = std::vector<facebook::react::LineMeasurement>;
@@ -445,6 +446,7 @@ uint8_t facebook::react::alphaFromColor(facebook::react::SharedColor color) noex
 uint8_t facebook::react::blueFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::greenFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexcept;
+uint64_t facebook::react::setJSEvaluationObserver(facebook::react::JSEvaluationObserver observer);
 void facebook::react::bindNativeLogger(facebook::jsi::Runtime& runtime, facebook::react::Logger logger);
 void facebook::react::bindNativePerformanceNow(facebook::jsi::Runtime& runtime);
 void facebook::react::cloneProp(facebook::react::BaseViewProps& viewProps, const facebook::react::AnimatedPropBase& animatedProp);
@@ -521,6 +523,7 @@ void facebook::react::fromRawValueShared(const facebook::react::ContextContainer
 void facebook::react::fromString(const std::string& string, facebook::react::AccessibilityTraits& result);
 void facebook::react::g_setNativeAnimatedNowTimestampFunction(facebook::react::TimePointFunction nowFunction);
 void facebook::react::handleJSError(facebook::jsi::Runtime& runtime, const facebook::jsi::JSError& error, bool isFatal);
+void facebook::react::notifyJSEvaluation(facebook::react::JSEvaluationKind kind, const uint8_t* data, size_t size, const std::string& sourceURL);
 void facebook::react::parseProcessedBackgroundImage(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, std::vector<facebook::react::BackgroundImage>& result);
 void facebook::react::parseProcessedFontVariant(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::FontVariant& result);
 void facebook::react::parseUnprocessedBackgroundImageList(const facebook::react::PropsParserContext& context, const std::vector<facebook::react::RawValue>& value, std::vector<facebook::react::BackgroundImage>& result);
@@ -3536,6 +3539,13 @@ enum facebook::react::ImportantForAccessibility : uint8_t {
 enum facebook::react::Isolation {
   Auto,
   Isolate,
+}
+
+enum facebook::react::JSEvaluationKind {
+  Bundle,
+  DevServerEval,
+  SHUnit,
+  Segment,
 }
 
 enum facebook::react::LayoutConformance : uint8_t {
