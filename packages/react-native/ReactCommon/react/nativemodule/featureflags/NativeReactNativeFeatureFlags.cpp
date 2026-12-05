@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<18dbced91993e5e0aa26047753e57c19>>
+ * @generated SignedSource<<27553445e099bb9288920bd3bd233c25>>
  */
 
 /**
@@ -77,11 +77,6 @@ bool NativeReactNativeFeatureFlags::disableIdleEventDispatchFrameCallbackRearmAn
 bool NativeReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableImageViewPreallocationAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableImageViewPreallocationAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::disableMountItemReorderingAndroid(

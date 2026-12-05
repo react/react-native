@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ebbcdc90a9df08bf2b35b1f6c6bbec32>>
+ * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
  */
 
 /**
@@ -108,15 +108,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableIdleMountItemFrameCallbackRearmAndroid();
-  }
-
-  bool disableImageViewPreallocationAndroid() override {
-    auto value = values_["disableImageViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableImageViewPreallocationAndroid();
   }
 
   bool disableMountItemReorderingAndroid() override {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fc376313e5c15a111d04d1a680fe23f5>>
+ * @generated SignedSource<<d09180773543b2c01eeeced9ec2205a7>>
  */
 
 /**
@@ -31,7 +31,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
-  private var disableImageViewPreallocationAndroidCache: Boolean? = null
   private var disableMountItemReorderingAndroidCache: Boolean? = null
   private var disableTextLayoutManagerCacheAndroidCache: Boolean? = null
   private var disableViewPreallocationAndroidCache: Boolean? = null
@@ -194,16 +193,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.disableIdleMountItemFrameCallbackRearmAndroid()
       accessedFeatureFlags.add("disableIdleMountItemFrameCallbackRearmAndroid")
       disableIdleMountItemFrameCallbackRearmAndroidCache = cached
-    }
-    return cached
-  }
-
-  override fun disableImageViewPreallocationAndroid(): Boolean {
-    var cached = disableImageViewPreallocationAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableImageViewPreallocationAndroid()
-      accessedFeatureFlags.add("disableImageViewPreallocationAndroid")
-      disableImageViewPreallocationAndroidCache = cached
     }
     return cached
   }

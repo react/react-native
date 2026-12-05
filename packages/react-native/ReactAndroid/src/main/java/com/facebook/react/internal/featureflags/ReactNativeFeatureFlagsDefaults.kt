@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b7d74a3f02bd03cdb690692033bfa634>>
+ * @generated SignedSource<<d7d3d71a9022be2e753263699b3e2ec0>>
  */
 
 /**
@@ -36,8 +36,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = false
 
   override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = false
-
-  override fun disableImageViewPreallocationAndroid(): Boolean = false
 
   override fun disableMountItemReorderingAndroid(): Boolean = false
 
