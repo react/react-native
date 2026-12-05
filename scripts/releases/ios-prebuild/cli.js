@@ -17,7 +17,7 @@ import type {Dependency, Destination, Platform} from './types';
 
 // CI can't use commas in cache keys, so 'macOS,variant=Mac Catalyst' was creating troubles
 // This map that converts from platforms to valid Xcodebuild destinations.
-const platformToDestination /*: Readonly<{[key: Platform]: Destination}> */ = {
+const platformToDestination /*: Readonly<Record<Platform, Destination>> */ = {
   ios: 'iOS',
   'ios-simulator': 'iOS Simulator',
   macos: 'macOS',
