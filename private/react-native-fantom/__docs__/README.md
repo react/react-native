@@ -81,7 +81,7 @@ file.
 
 The high level structure of Fantom tests is similar to Jest unit tests. However,
 only a subset of Jest's Global API is currently available. For example,
-`test.each` is not yet implemented in Fantom. We are working on adding more Jest
+`test.todo` is not yet implemented in Fantom. We are working on adding more Jest
 APIs. If you are blocked by the lack of a specific API, please reach out to us.
 
 Most of the interesting APIs are available via the `@react-native/fantom`
@@ -351,7 +351,7 @@ expect(root.getRenderedOutput().toJSX()).toEqual(
 ### Limitations
 
 - `Fantom.runTask()` calls cannot be nested — doing so will throw.
-- Only a subset of Jest's Global API is available (e.g. `test.each` is not
+- Only a subset of Jest's Global API is available (e.g. `test.todo` is not
   implemented). Reach out if you're blocked by a specific missing API.
 - Tests must live within `packages/react-native`; Fantom is not currently
   intended for application-specific code.
