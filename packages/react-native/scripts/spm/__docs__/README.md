@@ -24,9 +24,12 @@ npx react-native spm      # add on first run, update thereafter
 ```
 
 On a CocoaPods app, this stops and changes nothing. To convert the app, run
-`npx react-native spm add --deintegrate`. It runs `pod deintegrate` and keeps
-the `Podfile`. It warns about pods that are not part of React Native, because
-they are not installed while the app uses SwiftPM.
+`npx react-native spm add --deintegrate`. It removes the CocoaPods integration
+from the `.xcodeproj` and keeps the `Podfile`. CocoaPods does not need to be
+installed: the command uses `pod deintegrate` when it is, and otherwise removes
+the CocoaPods references from the `.xcodeproj` itself. It warns about pods that
+are not part of React Native, because they are not installed while the app uses
+SwiftPM.
 
 `pod install` on a converted app stops with an error. To go back to CocoaPods,
 run `npx react-native spm deinit`, then `pod install` in `ios/`. If your Podfile
