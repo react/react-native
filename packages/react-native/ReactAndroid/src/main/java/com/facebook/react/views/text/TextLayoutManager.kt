@@ -1155,6 +1155,10 @@ internal object TextLayoutManager {
       paint.letterSpacing = baseTextAttributes.letterSpacing
     }
 
+    if (baseTextAttributes.isColorSet) {
+      baseTextAttributes.color?.let { paint.color = it }
+    }
+
     if (
         baseTextAttributes.fontStyle != ReactConstants.UNSET ||
             baseTextAttributes.fontWeight != ReactConstants.UNSET ||
@@ -1218,6 +1222,7 @@ internal object TextLayoutManager {
     paint.setTypeface(null)
     paint.textSize = textSize
     paint.letterSpacing = 0f
+    paint.color = Color.BLACK
     paint.fontFeatureSettings = null
     paint.isFakeBoldText = false
     paint.textSkewX = 0f
