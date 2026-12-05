@@ -15,13 +15,13 @@ import com.facebook.common.logging.FLog
 import com.facebook.common.references.CloseableReference
 import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
-import com.facebook.drawee.backends.pipeline.Fresco
-import com.facebook.drawee.components.DeferredReleaser
 import com.facebook.fresco.middleware.HasExtraData
 import com.facebook.imagepipeline.common.ImageDecodeOptions
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.image.CloseableStaticBitmap
 import com.facebook.imagepipeline.request.ImageRequestBuilder
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.uimanager.style.BackgroundImageLayer
 import com.facebook.react.views.imagehelper.ImageSource
@@ -115,8 +115,18 @@ internal class BackgroundImageURLLoader(
             ImageDecodeOptions.newBuilder().setForceStaticImage(true).build()
         )
       }
+      val imageRequest =
+          try {
+            requestBuilder.build()
+          } catch (e: RuntimeException) {
+            // `build()` validates the uri, e.g. a `res:` uri must name a resource id.
+            FLog.w(ReactConstants.TAG, e, "Invalid background image uri: %s", uri)
+            return
+          }
       val dataSource =
-          Fresco.getImagePipeline().fetchDecodedImage(requestBuilder.build(), CALLER_CONTEXT)
+          ImagePipelineFactory.getInstance()
+              .imagePipeline
+              .fetchDecodedImage(imageRequest, CALLER_CONTEXT)
       this.dataSource = dataSource
       dataSource.subscribe(
           object : BaseDataSubscriber<CloseableReference<CloseableImage>>() {
@@ -181,9 +191,7 @@ internal class BackgroundImageURLLoader(
       this.imageReference = null
       // The last frame drawn can still use the bitmap, so release it after that frame, like
       // Fresco's drawee.
-      DeferredReleaser.getInstance().scheduleDeferredRelease {
-        CloseableReference.closeSafely(imageReference)
-      }
+      UiThreadUtil.runOnUiThread { CloseableReference.closeSafely(imageReference) }
     }
   }
 }
