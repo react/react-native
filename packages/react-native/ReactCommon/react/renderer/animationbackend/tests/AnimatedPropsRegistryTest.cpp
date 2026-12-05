@@ -360,4 +360,82 @@ TEST_F(AnimatedPropsRegistryTest, concurrentGetMapClearAndSurfaceStop) {
   clearer.join();
 }
 
+std::vector<AnimationMutations> rawMutations(
+    const std::shared_ptr<const ShadowNodeFamily>& family,
+    const folly::dynamic& props) {
+  std::vector<AnimationMutations> batches(1);
+  batches[0].batch.push_back(
+      AnimationMutation{
+          .tag = 10,
+          .family = family,
+          .props = AnimatedProps{
+              .props = {}, .rawProps = std::make_unique<RawProps>(props)}});
+  return batches;
+}
+
+TEST_F(AnimatedPropsRegistryTest, releasedPropsReplacePendingAnimatedValues) {
+  updateRaw(folly::dynamic::object("opacity", 0.2)("borderRadius", 4));
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.6));
+  expectRawProps(folly::dynamic::object("opacity", 0.6)("borderRadius", 4));
+}
+
+TEST_F(AnimatedPropsRegistryTest, releasedPropsReplaceCommittedAnimatedValues) {
+  updateRaw(folly::dynamic::object("opacity", 0.2)("borderRadius", 4));
+  snapshot();
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", nullptr));
+  expectRawProps(folly::dynamic::object("opacity", nullptr)("borderRadius", 4));
+}
+
+TEST_F(AnimatedPropsRegistryTest, releaseWithoutAnimatedValuesStillCommits) {
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 1));
+  auto [families, map] = registry.getMap(1);
+  ASSERT_NE(families, nullptr);
+  EXPECT_TRUE(families->contains(node->getFamilyShared()));
+  expectRawProps(folly::dynamic::object("opacity", 1));
+}
+
+TEST_F(AnimatedPropsRegistryTest, laterUpdatesDropReleasedProps) {
+  updateRaw(folly::dynamic::object("opacity", 0.2));
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.6));
+
+  // A frame computed before the release reaches the registry after it.
+  auto batches = rawMutations(
+      node->getFamilyShared(),
+      folly::dynamic::object("opacity", 0.2)("borderRadius", 4));
+  registry.dropReleasedProps(batches);
+  ASSERT_EQ(batches[0].batch.size(), 1);
+  EXPECT_EQ(
+      batches[0].batch[0].props.rawProps->toDynamic(),
+      folly::dynamic(folly::dynamic::object("borderRadius", 4)));
+  registry.update(batches);
+
+  expectRawProps(folly::dynamic::object("opacity", 0.6)("borderRadius", 4));
+}
+
+TEST_F(AnimatedPropsRegistryTest, updatesWithOnlyReleasedPropsAreRemoved) {
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.6));
+  auto batches = rawMutations(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.2));
+  registry.dropReleasedProps(batches);
+  EXPECT_TRUE(batches[0].batch.empty());
+}
+
+TEST_F(AnimatedPropsRegistryTest, releasedPropsCanBeAnimatedAfterDisconnect) {
+  registry.releaseProps(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.6));
+  registry.onAnimatedNodeDisconnected(node->getFamilyShared());
+
+  auto batches = rawMutations(
+      node->getFamilyShared(), folly::dynamic::object("opacity", 0.3));
+  registry.dropReleasedProps(batches);
+  ASSERT_EQ(batches[0].batch.size(), 1);
+  registry.update(batches);
+  expectRawProps(folly::dynamic::object("opacity", 0.3));
+}
+
 } // namespace facebook::react

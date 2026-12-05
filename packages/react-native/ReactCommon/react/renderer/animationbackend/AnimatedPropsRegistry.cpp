@@ -116,8 +116,11 @@ void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
 std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>>
 AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
-  auto& [pendingMap, map, pendingFamilies, families] =
-      surfaceContexts_[surfaceId];
+  auto& surfaceContext = surfaceContexts_[surfaceId];
+  auto& pendingMap = surfaceContext.pendingMap;
+  auto& map = surfaceContext.map;
+  auto& pendingFamilies = surfaceContext.pendingFamilies;
+  auto& families = surfaceContext.families;
 
   if (!pendingFamilies.empty()) {
     auto nextFamilies = families ? std::make_shared<FamilySet>(*families)
@@ -181,6 +184,122 @@ void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {
     auto& surfaceContext = it->second;
     surfaceContext.families.reset();
     surfaceContext.map.reset();
+  }
+}
+
+namespace {
+
+std::shared_ptr<PropsSnapshot> withReleasedProps(
+    const PropsSnapshot& snapshot,
+    const folly::dynamic& releasedProps) {
+  auto result = std::make_shared<PropsSnapshot>();
+  result->rawProps = snapshot.rawProps
+      ? std::make_unique<folly::dynamic>(*snapshot.rawProps)
+      : std::make_unique<folly::dynamic>(folly::dynamic::object());
+  for (const auto& [key, value] : releasedProps.items()) {
+    (*result->rawProps)[key] = value;
+  }
+  // Animated only writes raw props; typed props are kept.
+  if (snapshot.props) {
+    result->props = std::make_unique<BaseViewProps>(*snapshot.props);
+  }
+  result->propNames = snapshot.propNames;
+  result->text = snapshot.text;
+  return result;
+}
+
+} // namespace
+
+void AnimatedPropsRegistry::releaseProps(
+    const std::shared_ptr<const ShadowNodeFamily>& family,
+    const folly::dynamic& props) {
+  auto lock = std::lock_guard(mutex_);
+  const auto tag = family->getTag();
+  auto contextIt = surfaceContexts_.find(family->getSurfaceId());
+  if (contextIt == surfaceContexts_.end()) {
+    return;
+  }
+  auto& surfaceContext = contextIt->second;
+  auto& releasedPropNames = surfaceContext.releasedPropNames[tag];
+  for (const auto& [key, _] : props.items()) {
+    releasedPropNames.insert(key.asString());
+  }
+  bool found = false;
+  if (auto it = surfaceContext.pendingMap.find(tag);
+      it != surfaceContext.pendingMap.end()) {
+    it->second = withReleasedProps(*it->second, props);
+    found = true;
+  }
+  if (surfaceContext.map) {
+    if (auto it = surfaceContext.map->find(tag);
+        it != surfaceContext.map->end()) {
+      auto nextMap = std::make_shared<SnapshotMap>(*surfaceContext.map);
+      (*nextMap)[tag] = withReleasedProps(*it->second, props);
+      surfaceContext.map = std::move(nextMap);
+      found = true;
+    }
+  }
+  if (!found) {
+    // The animated values were already committed and dropped; commit React's.
+    surfaceContext.pendingMap[tag] = withReleasedProps(PropsSnapshot{}, props);
+    surfaceContext.pendingFamilies.insert(family);
+  }
+}
+
+void AnimatedPropsRegistry::dropReleasedProps(
+    std::vector<AnimationMutations>& batches) {
+  auto lock = std::lock_guard(mutex_);
+  for (auto& mutations : batches) {
+    auto& batch = mutations.batch;
+    for (auto& mutation : batch) {
+      if (!mutation.family || !mutation.props.rawProps) {
+        continue;
+      }
+      auto contextIt = surfaceContexts_.find(mutation.family->getSurfaceId());
+      if (contextIt == surfaceContexts_.end()) {
+        continue;
+      }
+      const auto& releasedByTag = contextIt->second.releasedPropNames;
+      auto releasedIt = releasedByTag.find(mutation.tag);
+      if (releasedIt == releasedByTag.end()) {
+        continue;
+      }
+      const auto& rawProps = *mutation.props.rawProps;
+      auto props = rawProps.getDynamic() != nullptr ? *rawProps.getDynamic()
+                                                    : rawProps.toDynamic();
+      if (!props.isObject()) {
+        continue;
+      }
+      bool dropped = false;
+      for (const auto& propName : releasedIt->second) {
+        if (props.erase(propName) != 0) {
+          dropped = true;
+        }
+      }
+      if (dropped) {
+        mutation.props.rawProps = props.empty()
+            ? nullptr
+            : std::make_unique<RawProps>(std::move(props));
+      }
+    }
+    batch.erase(
+        std::remove_if(
+            batch.begin(),
+            batch.end(),
+            [](const AnimationMutation& mutation) {
+              return !mutation.props.rawProps && mutation.props.props.empty() &&
+                  !mutation.props.text;
+            }),
+        batch.end());
+  }
+}
+
+void AnimatedPropsRegistry::onAnimatedNodeDisconnected(
+    const std::shared_ptr<const ShadowNodeFamily>& family) {
+  auto lock = std::lock_guard(mutex_);
+  auto contextIt = surfaceContexts_.find(family->getSurfaceId());
+  if (contextIt != surfaceContexts_.end()) {
+    contextIt->second.releasedPropNames.erase(family->getTag());
   }
 }
 

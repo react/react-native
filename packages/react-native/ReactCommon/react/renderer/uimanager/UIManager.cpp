@@ -772,6 +772,16 @@ void UIManager::synchronouslyUpdateViewOnUIThread(
   }
 }
 
+void UIManager::clearSynchronousMountPropsOverride(
+    SurfaceId surfaceId,
+    Tag tag,
+    const std::vector<std::string>& propNames) {
+  if (delegate_ != nullptr) {
+    delegate_->uiManagerShouldClearSynchronousMountPropsOverride(
+        surfaceId, tag, propNames);
+  }
+}
+
 void UIManager::synchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
   if (delegate_ != nullptr) {
