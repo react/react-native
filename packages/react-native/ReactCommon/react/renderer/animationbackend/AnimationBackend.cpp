@@ -46,10 +46,13 @@ static inline Props::Shared cloneProps(
         propsParserContext, shadowNode.getProps(), {});
   }
 
-  auto viewProps = std::const_pointer_cast<BaseViewProps>(
-      std::static_pointer_cast<const BaseViewProps>(newProps));
-  for (auto& animatedProp : animatedProps.props) {
-    cloneProp(*viewProps, *animatedProp);
+  if (!animatedProps.props.empty()) {
+    if (auto viewProps = std::const_pointer_cast<BaseViewProps>(
+            std::dynamic_pointer_cast<const BaseViewProps>(newProps))) {
+      for (auto& animatedProp : animatedProps.props) {
+        cloneProp(*viewProps, *animatedProp);
+      }
+    }
   }
   return newProps;
 }
