@@ -24,6 +24,11 @@ import warnOnce from '../../Utilities/warnOnce';
 import * as React from 'react';
 import {cloneElement} from 'react';
 
+/**
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @deprecated
+ */
 export type TouchableHighlightInstance = HostInstance;
 
 type AndroidProps = Readonly<{
@@ -36,7 +41,7 @@ type AndroidProps = Readonly<{
 
 type TouchableHighlightBaseProps = Readonly<{
   /**
-   * Opacity of the wrapped view when touch is active. Requires `underlayColor` to be set.
+   * Opacity of the wrapped view when touch is active.
    *
    * @default `0.85`
    */
@@ -64,7 +69,13 @@ type TouchableHighlightBaseProps = Readonly<{
   hostRef?: React.RefSetter<TouchableHighlightInstance>,
 }>;
 
-/** @build-types emit-as-interface Uniwind compatibility */
+/**
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ * @build-types emit-as-interface Uniwind compatibility
+ */
 export type TouchableHighlightProps = Readonly<{
   ...TouchableWithoutFeedbackProps,
   ...AndroidProps,
@@ -222,13 +233,38 @@ class TouchableHighlightImpl extends React.Component<
     const {onBlur, onFocus, ...eventHandlersWithoutBlurAndFocus} =
       this.state.pressability.getEventHandlers();
 
-    const accessibilityState: ?AccessibilityState =
-      this.props.disabled != null
-        ? {
-            ...this.props.accessibilityState,
-            disabled: this.props.disabled,
-          }
-        : this.props.accessibilityState;
+    const {
+      accessibilityState,
+      'aria-busy': ariaBusy,
+      'aria-checked': ariaChecked,
+      'aria-disabled': ariaDisabled,
+      'aria-expanded': ariaExpanded,
+      'aria-selected': ariaSelected,
+    } = this.props;
+
+    let _accessibilityState: ?AccessibilityState = accessibilityState;
+    if (
+      ariaBusy != null ||
+      ariaChecked != null ||
+      ariaDisabled != null ||
+      ariaExpanded != null ||
+      ariaSelected != null
+    ) {
+      _accessibilityState = {
+        busy: ariaBusy ?? accessibilityState?.busy,
+        checked: ariaChecked ?? accessibilityState?.checked,
+        disabled: ariaDisabled ?? accessibilityState?.disabled,
+        expanded: ariaExpanded ?? accessibilityState?.expanded,
+        selected: ariaSelected ?? accessibilityState?.selected,
+      };
+    }
+
+    if (this.props.disabled != null) {
+      _accessibilityState = {
+        ..._accessibilityState,
+        disabled: this.props.disabled,
+      };
+    }
 
     const accessibilityValue = {
       max: this.props['aria-valuemax'] ?? this.props.accessibilityValue?.max,
@@ -251,7 +287,8 @@ class TouchableHighlightImpl extends React.Component<
         accessibilityHint={this.props.accessibilityHint}
         accessibilityLanguage={this.props.accessibilityLanguage}
         accessibilityRole={this.props.accessibilityRole}
-        accessibilityState={accessibilityState}
+        role={this.props.role}
+        accessibilityState={_accessibilityState}
         accessibilityValue={accessibilityValue}
         accessibilityActions={this.props.accessibilityActions}
         onAccessibilityAction={this.props.onAccessibilityAction}
@@ -330,9 +367,11 @@ class TouchableHighlightImpl extends React.Component<
  *
  * Must have exactly one child (not zero or more than one). If you wish to have several child components, wrap them in a View.
  *
- * If you need more extensive and future-proof touch handling, use `Pressable`.
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
  *
- * @see https://reactnative.dev/docs/touchablehighlight
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
  */
 const TouchableHighlight: component(
   ref?: React.RefSetter<TouchableHighlightInstance>,

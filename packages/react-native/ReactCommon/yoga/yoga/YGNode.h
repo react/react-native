@@ -226,16 +226,20 @@ YG_EXPORT bool YGNodeHasMeasureFunc(YGNodeConstRef node);
  * size along the main axis.
  *
  * The signature mirrors `YGMeasureFunc`. The algorithm calls this with
- * `AtMost 0` along the probed axis and `Undefined` on the other. A
+ * `AtMost 0` along the probed axis and `Undefined` on the other. With
+ * `YGExperimentalFeatureMinContentHeightAtGivenWidth`, it probes a height
+ * with the node's width as an `AtMost` width and an `Undefined` height. A
  * min-content-aware Primitive can return its true minimum (e.g., `Image`
  * and `Collection` along the scroll axis can return 0; text returns its
  * longest-word width; etc.) without doing a full measure pass.
  *
- * When unset, the algorithm falls back to the regular `YGMeasureFunc`
- * invoked with the same `AtMost 0` constraint — preserving today's
- * behavior. Setting this is a perf opt-in for Primitives whose min-content
- * size is cheap to compute or differs from what the regular measure would
- * return.
+ * When unset, the algorithm falls back to the regular `YGMeasureFunc` with
+ * the same arguments. Setting this is a perf opt-in for Primitives whose
+ * min-content size is cheap to compute or differs from what the regular
+ * measure would return. Its results are kept, as a measure function's are,
+ * until the node is marked dirty. With
+ * `YGExperimentalFeatureMinContentHeightAtGivenWidth`, a height result is also
+ * measured again when the width it was measured at changes.
  */
 typedef YGSize (*YGMinContentMeasureFunc)(
     YGNodeConstRef node,
@@ -259,7 +263,8 @@ YG_EXPORT bool YGNodeHasMinContentMeasureFunc(YGNodeConstRef node);
 
 /**
  * Static per-axis min-content size used by the CSS Flexbox §4.5 automatic
- * minimum sizing probe. Pass `YGUndefined` to clear.
+ * minimum sizing probe. Pass `YGUndefined` to clear. A new value marks the node
+ * dirty, as a style change does.
  *
  * When set, the algorithm's probe short-circuits at this node along the
  * matching axis — skipping both the regular `YGMeasureFunc` / `YGMinContent

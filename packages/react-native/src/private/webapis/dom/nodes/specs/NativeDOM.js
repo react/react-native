@@ -11,6 +11,7 @@
 import type {RootTag} from '../../../../../../Libraries/ReactNative/RootTag';
 import type {Node as ShadowNode} from '../../../../../../Libraries/Renderer/shims/ReactNativeTypes';
 import type {TurboModule} from '../../../../../../Libraries/TurboModule/RCTExport';
+import type {TextLayoutLine} from '../../../../../../Libraries/Types/CoreEventTypes';
 import type {InstanceHandle} from '../internals/NodeInternals';
 
 import * as TurboModuleRegistry from '../../../../../../Libraries/TurboModule/TurboModuleRegistry';
@@ -103,6 +104,10 @@ export interface Spec extends TurboModule {
   readonly getTextContent: (
     nativeElementReference: unknown /* NativeElementReference */,
   ) => string;
+
+  readonly getTextLayout?: (
+    nativeElementReference: unknown /* NativeElementReference */,
+  ) => unknown; /* {lines: ReadonlyArray<TextLayoutLine>} */
 
   readonly hasPointerCapture: (
     nativeElementReference: unknown /* NativeElementReference */,
@@ -347,6 +352,16 @@ export interface RefinedSpec {
    * need any traversal.
    */
   readonly getTextContent: (nativeNodeReference: NativeNodeReference) => string;
+
+  /**
+   * A paragraph's last layout, read synchronously, in the shape of the
+   * `onTextLayout` event's `nativeEvent`: `{lines}`. Only paragraphs with an
+   * `onTextLayout` handler measure their lines. `lines` is empty for anything
+   * else, and while new content has not been laid out.
+   */
+  readonly getTextLayout?: (
+    nativeElementReference: NativeElementReference,
+  ) => Readonly<{lines: ReadonlyArray<TextLayoutLine>}>;
 
   readonly hasPointerCapture: (
     nativeElementReference: NativeElementReference,

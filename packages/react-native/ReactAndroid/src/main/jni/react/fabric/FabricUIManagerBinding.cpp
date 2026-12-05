@@ -31,7 +31,6 @@
 #include <react/renderer/scheduler/SchedulerToolbox.h>
 #include <react/renderer/uimanager/primitives.h>
 #include <react/utils/ContextContainer.h>
-#include <string_view>
 
 namespace facebook::react {
 
@@ -609,7 +608,12 @@ void FabricUIManagerBinding::installFabricUIManager(
         globalJavaUiManager);
   };
 
-  contextContainer->insert("FabricUIManager", globalJavaUiManager);
+  auto fabricUIManagerOwner =
+      std::make_shared<jni::global_ref<jobject>>(globalJavaUiManager);
+  // The alias and its owner must stay registered for the container's lifetime.
+  contextContainer->insert("FabricUIManagerOwner", fabricUIManagerOwner);
+  contextContainer->insert(
+      "FabricUIManager", jni::alias_ref<jobject>(*fabricUIManagerOwner));
 
   animationChoreographer_ = std::make_shared<AndroidAnimationChoreographer>();
 
@@ -785,14 +789,7 @@ void FabricUIManagerBinding::mergeReactRevision(SurfaceId surfaceId) {
 
 void FabricUIManagerBinding::schedulerDidRequestPreliminaryViewAllocation(
     const ShadowNode& shadowNode) {
-  using namespace std::literals::string_view_literals;
-
   if (ReactNativeFeatureFlags::disableViewPreallocationAndroid()) {
-    return;
-  }
-
-  if (ReactNativeFeatureFlags::disableImageViewPreallocationAndroid() &&
-      std::string_view(shadowNode.getComponentName()) == "Image"sv) {
     return;
   }
 

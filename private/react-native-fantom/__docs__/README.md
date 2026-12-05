@@ -50,19 +50,34 @@ expect(boundingClientRect.width).toBe(100);
 ```
 
 Fantom is designed to make it possible to test the integration between
-JavaScript, React and React Native core - platform agnostic parts. When you are
-making a change to any of these parts, you should consider writing a Fantom test
-for it. It is geared towards engineers working on React Native.
+JavaScript, React and React Native core - platform agnostic parts. It is geared
+towards engineers working on React Native.
 
 With Fantom you can create scenarios close to those how a real product will
 interact with React Native and observe what effects it has on a mock host
 platform. It exposes fine grained controls over scheduling, making it possible
 to test cases that are hard to reproduce manually.
 
+## Fantom or Jest?
+
+Use Fantom for new tests of React Native runtime logic: JavaScript that runs in
+apps using React Native, such as the code in `packages/react-native/Libraries`
+and `packages/react-native/src`. This includes new test cases for a module that
+already has a Jest test: add them to its Fantom test (or create one) instead of
+extending the Jest test.
+
+Use regular Jest for:
+
+- iOS-specific logic that needs a test, because Fantom runs as
+  `Platform.OS === 'android'`.
+- Code that runs in Node.js rather than in apps, such as build tools, scripts,
+  Codegen, the Babel and Metro configuration, the CLI and the dev server.
+
 ## 🚀 Usage
 
-Create a file with the `-itest.js` suffix anywhere you would normally create a
-Jest unit test file.
+Create a file with the `-itest.js` suffix, or `-itest.ts` or `-itest.tsx` for a
+test written in TypeScript, anywhere you would normally create a Jest unit test
+file.
 
 The high level structure of Fantom tests is similar to Jest unit tests. However,
 only a subset of Jest's Global API is currently available. For example,
@@ -99,6 +114,15 @@ values. If another root is still alive and the new metrics differ from the
 current global dimensions, Fantom applies the new values and emits a warning.
 Call `root.destroy()` when a root is no longer needed.
 
+`root.updateSurfaceConstraints(width, height)` changes native root constraints
+without rendering React or flushing pending work. Use it to test root and
+relative child layout when a native host resizes the surface.
+
+Each root also uses its `fontScale` for native text and text-input measurement,
+including line heights and wrapping. `allowFontScaling={false}` opts a component
+out, and `maxFontSizeMultiplier` caps its scale. Existing roots retain their own
+native font scale when a new root changes the global display metrics.
+
 For a full API reference, please see the [inline documentation](../src/index.js)
 defined for the methods in the `@react-native/fantom` [module](../src/index.js).
 
@@ -118,6 +142,49 @@ Similar to Jest, you can also run Fantom in watch mode using `--watch`:
 ```shell
 yarn fantom <regexForTestFiles> --watch
 ```
+
+### PNG screenshots
+
+`root.takeScreenshot()` captures the currently mounted Fabric revision into an
+immutable `Screenshot`. Capture after `runTask` to include its mounted updates;
+capture itself does not flush pending React work. The bitmap remains usable
+after later updates or root destruction.
+
+```javascript
+const root = Fantom.createRoot();
+Fantom.runTask(() => root.render(<Screen />));
+const screenshot = root.takeScreenshot();
+expect(screenshot).toMatchSnapshot();
+expect(screenshot.isEqual(root.takeScreenshot())).toBe(true);
+```
+
+The headless renderer paints Yoga's mounted frames with CPU Skia. Text uses the
+same layout and bundled fonts as intrinsic measurement, so the measured sizes
+and painted content agree. `isEqual()` compares bitmap dimensions and pixels in
+memory.
+
+`toMatchSnapshot()` compares a SHA-256 hash of the bitmap dimensions and pixels
+with the value in Jest's `.snap` file. The expected PNG is not read for
+comparison. The runner also keeps an inspectable image in
+`__snapshots__/<test-file>.screenshots/`, named from the test, label and
+assertion number. Capture defers PNG encoding until an image must be saved;
+encoded bytes are cached for repeated saves. A matching hash passes even if the
+PNG is missing, and the runner regenerates that image.
+
+`toMatchInlineSnapshot()` embeds the screenshot's type and hash directly in the
+test source. It does not encode or save an image, so inline failures report a
+text diff.
+
+New snapshots are saved during a normal local run. `--updateSnapshot` (`-u`)
+accepts changed hashes and PNGs together; CI requires an existing matching hash.
+A mismatch leaves the baseline unchanged, saves a difference image alongside the
+received image, and reports all three image paths for inspection. Unused images
+are removed only during a successful snapshot update with no skipped or filtered
+tests. Negated snapshot assertions are unsupported.
+
+See [Rendering](rendering.md) for the painting architecture, supported features,
+font selection and the configuration that keeps shared baselines consistent
+across Linux and macOS.
 
 ### Interactive REPL
 
@@ -201,7 +268,8 @@ hi
     that limitation. Prefer a short comment explaining why the internal access
     is necessary.
 - Place test files in `__tests__` directories alongside the code being tested.
-- Benchmark tests use the `-benchmark-itest.js` suffix.
+- Benchmark tests use the `-benchmark-itest.js`, `-benchmark-itest.ts` or
+  `-benchmark-itest.tsx` suffix.
 - Use `Fantom.runTask()` to render and run synchronous operations; it ensures
   the React work is flushed before assertions.
 - Access elements through refs and use `nullthrows` for type-safe access to the
@@ -290,13 +358,21 @@ expect(root.getRenderedOutput().toJSX()).toEqual(
 
 ### Test configuration
 
+Tests run in development (`dev`) mode by default. Keep this default when the
+logic under test does not depend on development versus optimized mode. Do not
+add `@fantom_mode opt` or `@fantom_mode *` just for extra coverage. Override the
+mode only for mode-dependent logic, and use `@fantom_mode *` when both behaviors
+need coverage.
+
+Benchmarks automatically use optimized (`opt`) mode, so they do not need an
+explicit mode pragma.
+
 You can configure certain aspects of the test execution using pragmas in the
 docblock at the top of the file. E.g.:
 
 ```javascript
 /**
  * @fantom_flags jsOnlyTestFlag:true
- * @fantom_mode opt
  */
 ```
 
@@ -338,7 +414,8 @@ Setting `@fantom_mode` is mutually exclusive with setting any of
 
 For all pragmas, except non-boolean feature flags, you can use a wildcard (`*`)
 as value to run the test with all possible values for that pragma. For example,
-this test:
+a test whose logic depends on both `jsOnlyTestFlag` and development versus
+optimized mode could use:
 
 ```javascript
 /**
@@ -607,15 +684,17 @@ change this.
 
 #### Where can I find examples of tests?
 
-Look for files with the `-itest.js` suffix to find existing tests. The Fantom
-test for its public API ([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js))
-has simple examples you can learn from.
+Look for files with the `-itest.js`, `-itest.ts` or `-itest.tsx` suffix to find
+existing tests. The Fantom test for its public API
+([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js)) has simple examples you
+can learn from.
 
 #### Are tests executed on Github CI?
 
-Fantom tests are currently tied to Meta's infrastructure and do not run outside
-of Meta's CI. We are working on migrating Fantom to Github CI. If you submit a
-PR, the tests will run as part of the PR import process.
+Yes. The
+[Test All](https://github.com/react/react-native/blob/main/.github/workflows/test-all.yml)
+workflow builds the Fantom runner and runs the tests on GitHub Actions for every
+PR that changes code. The tests also run as part of the PR import process.
 
 #### Can I gate individual tests within a suite to only run, or not run, with a specific feature flag?
 
@@ -674,8 +753,8 @@ Fantom tests are meant to be written, executed and reported as regular Jests
 tests. To accomplish that, **Fantom is implemented as a Jest test runner**.
 
 Fantom provides a [Jest configuration](../config/jest.config.js) to use
-[its runner](../runner/runner.js) for any tests matching the `-itest.js` suffix
-within the repository.
+[its runner](../runner/runner.js) for any tests matching the `-itest.js`,
+`-itest.ts` or `-itest.tsx` suffix within the repository.
 
 When Jest runs, for every file that matches that configuration, it calls into
 the Fantom runner, which receives the path to the test file along with different

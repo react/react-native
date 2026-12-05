@@ -81,7 +81,7 @@ class DeviceInfoModuleTest {
     fakeLandscapeDisplayMetrics.putInt("height", 100)
 
     displayMetricsHolder = mockStatic(DisplayMetricsHolder::class.java)
-    reactContext = spy(createTestReactApplicationContext(RuntimeEnvironment.getApplication()))
+    reactContext = spy(createTestReactApplicationContext())
     doReturn(true).whenever(reactContext).hasActiveReactInstance()
     doNothing()
         .whenever(reactContext)
@@ -101,7 +101,7 @@ class DeviceInfoModuleTest {
     deviceInfoModule.typedExportedConstants
     deviceInfoModule.emitUpdateDimensionsEvent()
     verify(reactContext, times(0))
-        ?.emitDeviceEvent(ArgumentMatchers.anyString(), ArgumentMatchers.any())
+        .emitDeviceEvent(ArgumentMatchers.anyString(), ArgumentMatchers.any())
   }
 
   @Test
@@ -161,6 +161,38 @@ class DeviceInfoModuleTest {
     assertThat(windowMap.hasKey("scale")).isTrue()
     assertThat(windowMap.hasKey("fontScale")).isTrue()
     assertThat(windowMap.hasKey("densityDpi")).isTrue()
+  }
+
+  @Test
+  fun updateFontScale_emitsTheNewFontScale_whenItChangedWithoutAHostResume() {
+    givenScreenDisplayMetricsFromResources()
+    RuntimeEnvironment.setFontScale(1.0f)
+    deviceInfoModule = spy(DeviceInfoModule(reactContext))
+    deviceInfoModule.typedExportedConstants
+
+    RuntimeEnvironment.setFontScale(1.5f)
+    deviceInfoModule.updateFontScale()
+
+    val captor = ArgumentCaptor.forClass(WritableMap::class.java)
+    verify(reactContext, times(1))
+        .emitDeviceEvent(ArgumentMatchers.eq("didUpdateDimensions"), captor.capture())
+    val windowMap = checkNotNull(captor.value.getMap("windowPhysicalPixels"))
+    val screenMap = checkNotNull(captor.value.getMap("screenPhysicalPixels"))
+    assertThat(windowMap.getDouble("fontScale")).isEqualTo(1.5)
+    assertThat(screenMap.getDouble("fontScale")).isEqualTo(1.5)
+  }
+
+  @Test
+  fun updateFontScale_doesNotEmit_whenTheFontScaleIsUnchanged() {
+    givenScreenDisplayMetricsFromResources()
+    RuntimeEnvironment.setFontScale(1.5f)
+    deviceInfoModule = spy(DeviceInfoModule(reactContext))
+    deviceInfoModule.typedExportedConstants
+
+    deviceInfoModule.updateFontScale()
+
+    verify(reactContext, times(0))
+        .emitDeviceEvent(ArgumentMatchers.anyString(), ArgumentMatchers.any())
   }
 
   @Test
@@ -230,6 +262,12 @@ class DeviceInfoModuleTest {
 
   private fun givenDisplayMetricsHolderContains(fakeDisplayMetrics: WritableMap?) {
     doReturn(fakeDisplayMetrics).whenever(deviceInfoModule).getDisplayMetricsWritableMap()
+  }
+
+  private fun givenScreenDisplayMetricsFromResources() {
+    displayMetricsHolder
+        .`when`<DisplayMetrics> { DisplayMetricsHolder.getScreenDisplayMetrics() }
+        .thenAnswer { reactContext.resources.displayMetrics }
   }
 
   private fun mockCalculator(activity: Activity, bounds: Rect): WindowMetricsCalculator {
