@@ -1192,6 +1192,7 @@ class facebook::react::AndroidTextInputProps : public facebook::react::BaseTextI
   public bool secureTextEntry;
   public bool selectTextOnFocus;
   public bool showSoftInputOnFocus;
+  public facebook::react::AndroidTextInputEvents textInputEvents;
   public facebook::react::AndroidTextInputTextShadowOffsetStruct textShadowOffset;
   public facebook::react::Float fontSize;
   public facebook::react::Float letterSpacing;
@@ -5579,6 +5580,20 @@ struct facebook::react::AccessibilityValue {
 struct facebook::react::ActivePointer {
   public bool shouldLeaveWhenReleased;
   public facebook::react::PointerEvent event;
+}
+
+struct facebook::react::AndroidTextInputEvents {
+  public bool operator==(const facebook::react::AndroidTextInputEvents& rhs) const = default;
+  public constexpr bool operator[](const facebook::react::AndroidTextInputEvents::Offset offset) const;
+  public constexpr void set(const facebook::react::AndroidTextInputEvents::Offset offset, const bool value);
+  public uint8_t bits;
+}
+
+enum facebook::react::AndroidTextInputEvents::Offset : uint8_t {
+  ContentSizeChange,
+  KeyPress,
+  Scroll,
+  SelectionChange,
 }
 
 struct facebook::react::AndroidTextInputTextShadowOffsetStruct {
