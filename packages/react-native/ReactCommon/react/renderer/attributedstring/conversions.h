@@ -405,14 +405,21 @@ inline std::optional<FontVariant> fontVariantFromCSSFontVariant(CSSFontVariant c
     case CSSFontVariant::StylisticTwenty:
       return FontVariant::StylisticTwenty;
     case CSSFontVariant::CommonLigatures:
+      return FontVariant::CommonLigatures;
     case CSSFontVariant::NoCommonLigatures:
+      return FontVariant::NoCommonLigatures;
     case CSSFontVariant::DiscretionaryLigatures:
+      return FontVariant::DiscretionaryLigatures;
     case CSSFontVariant::NoDiscretionaryLigatures:
+      return FontVariant::NoDiscretionaryLigatures;
     case CSSFontVariant::HistoricalLigatures:
+      return FontVariant::HistoricalLigatures;
     case CSSFontVariant::NoHistoricalLigatures:
+      return FontVariant::NoHistoricalLigatures;
     case CSSFontVariant::Contextual:
+      return FontVariant::Contextual;
     case CSSFontVariant::NoContextual:
-      return std::nullopt;
+      return FontVariant::NoContextual;
   }
 }
 
@@ -425,55 +432,71 @@ parseProcessedFontVariant(const PropsParserContext & /*context*/, const RawValue
     auto items = std::vector<std::string>{value};
     for (const auto &item : items) {
       if (item == "small-caps") {
-        result = (FontVariant)((int)result | (int)FontVariant::SmallCaps);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::SmallCaps);
       } else if (item == "oldstyle-nums") {
-        result = (FontVariant)((int)result | (int)FontVariant::OldstyleNums);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::OldstyleNums);
       } else if (item == "lining-nums") {
-        result = (FontVariant)((int)result | (int)FontVariant::LiningNums);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::LiningNums);
       } else if (item == "tabular-nums") {
-        result = (FontVariant)((int)result | (int)FontVariant::TabularNums);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::TabularNums);
       } else if (item == "proportional-nums") {
-        result = (FontVariant)((int)result | (int)FontVariant::ProportionalNums);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::ProportionalNums);
       } else if (item == "stylistic-one") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticOne);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticOne);
       } else if (item == "stylistic-two") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticTwo);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticTwo);
       } else if (item == "stylistic-three") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticThree);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticThree);
       } else if (item == "stylistic-four") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticFour);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticFour);
       } else if (item == "stylistic-five") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticFive);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticFive);
       } else if (item == "stylistic-six") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticSix);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticSix);
       } else if (item == "stylistic-seven") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticSeven);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticSeven);
       } else if (item == "stylistic-eight") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticEight);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticEight);
       } else if (item == "stylistic-nine") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticNine);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticNine);
       } else if (item == "stylistic-ten") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticTen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticTen);
       } else if (item == "stylistic-eleven") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticEleven);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticEleven);
       } else if (item == "stylistic-twelve") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticTwelve);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticTwelve);
       } else if (item == "stylistic-thirteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticThirteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticThirteen);
       } else if (item == "stylistic-fourteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticFourteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticFourteen);
       } else if (item == "stylistic-fifteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticFifteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticFifteen);
       } else if (item == "stylistic-sixteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticSixteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticSixteen);
       } else if (item == "stylistic-seventeen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticSeventeen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticSeventeen);
       } else if (item == "stylistic-eighteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticEighteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticEighteen);
       } else if (item == "stylistic-nineteen") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticNineteen);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticNineteen);
       } else if (item == "stylistic-twenty") {
-        result = (FontVariant)((int)result | (int)FontVariant::StylisticTwenty);
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::StylisticTwenty);
+      } else if (item == "common-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::CommonLigatures);
+      } else if (item == "no-common-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::NoCommonLigatures);
+      } else if (item == "discretionary-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::DiscretionaryLigatures);
+      } else if (item == "no-discretionary-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::NoDiscretionaryLigatures);
+      } else if (item == "historical-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::HistoricalLigatures);
+      } else if (item == "no-historical-ligatures") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::NoHistoricalLigatures);
+      } else if (item == "contextual") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::Contextual);
+      } else if (item == "no-contextual") {
+        result = (FontVariant)((int64_t)result | (int64_t)FontVariant::NoContextual);
       } else {
         LOG(ERROR) << "Unsupported FontVariant value: " << item;
       }
@@ -494,7 +517,7 @@ inline void parseUnprocessedFontVariantString(const std::string &value, FontVari
   result = FontVariant::Default;
   for (const auto &cssVariant : std::get<CSSFontVariantList>(fontVariantList)) {
     if (auto fv = fontVariantFromCSSFontVariant(cssVariant)) {
-      result = (FontVariant)((int)result | (int)*fv);
+      result = (FontVariant)((int64_t)result | (int64_t)*fv);
     }
   }
 }
@@ -521,80 +544,104 @@ inline std::string toString(const FontVariant &fontVariant)
 {
   auto result = std::string{};
   auto separator = std::string{", "};
-  if (((int)fontVariant & (int)FontVariant::SmallCaps) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::SmallCaps) != 0) {
     result += "small-caps" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::OldstyleNums) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::OldstyleNums) != 0) {
     result += "oldstyle-nums" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::LiningNums) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::LiningNums) != 0) {
     result += "lining-nums" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::TabularNums) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::TabularNums) != 0) {
     result += "tabular-nums" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::ProportionalNums) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::ProportionalNums) != 0) {
     result += "proportional-nums" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticOne) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticOne) != 0) {
     result += "stylistic-one" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticTwo) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwo) != 0) {
     result += "stylistic-two" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticThree) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticThree) != 0) {
     result += "stylistic-three" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticFour) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticFour) != 0) {
     result += "stylistic-four" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticFive) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticFive) != 0) {
     result += "stylistic-five" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticSix) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticSix) != 0) {
     result += "stylistic-six" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticSeven) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticSeven) != 0) {
     result += "stylistic-seven" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticEight) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticEight) != 0) {
     result += "stylistic-eight" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticNine) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticNine) != 0) {
     result += "stylistic-nine" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticTen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticTen) != 0) {
     result += "stylistic-ten" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticEleven) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticEleven) != 0) {
     result += "stylistic-eleven" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticTwelve) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwelve) != 0) {
     result += "stylistic-twelve" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticThirteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticThirteen) != 0) {
     result += "stylistic-thirteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticFourteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticFourteen) != 0) {
     result += "stylistic-fourteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticFifteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticFifteen) != 0) {
     result += "stylistic-fifteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticSixteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticSixteen) != 0) {
     result += "stylistic-sixteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticSeventeen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticSeventeen) != 0) {
     result += "stylistic-seventeen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticEighteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticEighteen) != 0) {
     result += "stylistic-eighteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticNineteen) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticNineteen) != 0) {
     result += "stylistic-nineteen" + separator;
   }
-  if (((int)fontVariant & (int)FontVariant::StylisticTwenty) != 0) {
+  if (((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwenty) != 0) {
     result += "stylistic-twenty" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::CommonLigatures) != 0) {
+    result += "common-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::NoCommonLigatures) != 0) {
+    result += "no-common-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::DiscretionaryLigatures) != 0) {
+    result += "discretionary-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::NoDiscretionaryLigatures) != 0) {
+    result += "no-discretionary-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::HistoricalLigatures) != 0) {
+    result += "historical-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::NoHistoricalLigatures) != 0) {
+    result += "no-historical-ligatures" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::Contextual) != 0) {
+    result += "contextual" + separator;
+  }
+  if (((int64_t)fontVariant & (int64_t)FontVariant::NoContextual) != 0) {
+    result += "no-contextual" + separator;
   }
 
   if (!result.empty()) {
@@ -1304,80 +1351,104 @@ inline MapBuffer toMapBuffer(const FontVariant &fontVariant)
 {
   auto builder = MapBufferBuilder();
   int index = 0;
-  if ((int)fontVariant & (int)FontVariant::SmallCaps) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::SmallCaps) {
     builder.putString(index++, "small-caps");
   }
-  if ((int)fontVariant & (int)FontVariant::OldstyleNums) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::OldstyleNums) {
     builder.putString(index++, "oldstyle-nums");
   }
-  if ((int)fontVariant & (int)FontVariant::LiningNums) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::LiningNums) {
     builder.putString(index++, "lining-nums");
   }
-  if ((int)fontVariant & (int)FontVariant::TabularNums) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::TabularNums) {
     builder.putString(index++, "tabular-nums");
   }
-  if ((int)fontVariant & (int)FontVariant::ProportionalNums) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::ProportionalNums) {
     builder.putString(index++, "proportional-nums");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticOne) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticOne) {
     builder.putString(index++, "stylistic-one");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticTwo) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwo) {
     builder.putString(index++, "stylistic-two");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticThree) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticThree) {
     builder.putString(index++, "stylistic-three");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticFour) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticFour) {
     builder.putString(index++, "stylistic-four");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticFive) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticFive) {
     builder.putString(index++, "stylistic-five");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticSix) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticSix) {
     builder.putString(index++, "stylistic-six");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticSeven) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticSeven) {
     builder.putString(index++, "stylistic-seven");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticEight) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticEight) {
     builder.putString(index++, "stylistic-eight");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticNine) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticNine) {
     builder.putString(index++, "stylistic-nine");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticTen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticTen) {
     builder.putString(index++, "stylistic-ten");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticEleven) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticEleven) {
     builder.putString(index++, "stylistic-eleven");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticTwelve) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwelve) {
     builder.putString(index++, "stylistic-twelve");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticThirteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticThirteen) {
     builder.putString(index++, "stylistic-thirteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticFourteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticFourteen) {
     builder.putString(index++, "stylistic-fourteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticFifteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticFifteen) {
     builder.putString(index++, "stylistic-fifteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticSixteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticSixteen) {
     builder.putString(index++, "stylistic-sixteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticSeventeen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticSeventeen) {
     builder.putString(index++, "stylistic-seventeen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticEighteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticEighteen) {
     builder.putString(index++, "stylistic-eighteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticNineteen) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticNineteen) {
     builder.putString(index++, "stylistic-nineteen");
   }
-  if ((int)fontVariant & (int)FontVariant::StylisticTwenty) {
+  if ((int64_t)fontVariant & (int64_t)FontVariant::StylisticTwenty) {
     builder.putString(index++, "stylistic-twenty");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::CommonLigatures) {
+    builder.putString(index++, "common-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::NoCommonLigatures) {
+    builder.putString(index++, "no-common-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::DiscretionaryLigatures) {
+    builder.putString(index++, "discretionary-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::NoDiscretionaryLigatures) {
+    builder.putString(index++, "no-discretionary-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::HistoricalLigatures) {
+    builder.putString(index++, "historical-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::NoHistoricalLigatures) {
+    builder.putString(index++, "no-historical-ligatures");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::Contextual) {
+    builder.putString(index++, "contextual");
+  }
+  if ((int64_t)fontVariant & (int64_t)FontVariant::NoContextual) {
+    builder.putString(index++, "no-contextual");
   }
 
   return builder.build();

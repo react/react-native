@@ -3448,9 +3448,17 @@ enum facebook::react::FontStyle : uint8_t {
   Oblique,
 }
 
-enum facebook::react::FontVariant : int {
+enum facebook::react::FontVariant : int64_t {
+  CommonLigatures,
+  Contextual,
   Default,
+  DiscretionaryLigatures,
+  HistoricalLigatures,
   LiningNums,
+  NoCommonLigatures,
+  NoContextual,
+  NoDiscretionaryLigatures,
+  NoHistoricalLigatures,
   OldstyleNums,
   ProportionalNums,
   SmallCaps,
