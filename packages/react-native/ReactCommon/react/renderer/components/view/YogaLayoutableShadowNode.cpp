@@ -925,6 +925,14 @@ Rect YogaLayoutableShadowNode::getContentBounds() const {
   return contentBounds;
 }
 
+EdgeInsets YogaLayoutableShadowNode::getLayoutMargins() const {
+  return EdgeInsets{
+      floatFromYogaFloat(YGNodeLayoutGetMargin(&yogaNode_, YGEdgeLeft)),
+      floatFromYogaFloat(YGNodeLayoutGetMargin(&yogaNode_, YGEdgeTop)),
+      floatFromYogaFloat(YGNodeLayoutGetMargin(&yogaNode_, YGEdgeRight)),
+      floatFromYogaFloat(YGNodeLayoutGetMargin(&yogaNode_, YGEdgeBottom))};
+}
+
 #pragma mark - Yoga Connectors
 
 YGNodeRef YogaLayoutableShadowNode::yogaNodeCloneCallbackConnector(
