@@ -236,7 +236,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enableCppPropsIteratorSetter: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-09-13',
         description:
