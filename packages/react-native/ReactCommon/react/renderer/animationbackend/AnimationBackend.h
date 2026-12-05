@@ -49,6 +49,9 @@ class AnimationBackend : public UIManagerAnimationBackend {
   void requestAsyncFlushForSurfaces(const std::set<SurfaceId> &surfaces);
   void clearRegistry(SurfaceId surfaceId) override;
   void clearRegistryOnSurfaceStop(SurfaceId surfaceId) override;
+  void releaseAnimatedProps(const std::shared_ptr<const ShadowNodeFamily> &family, const folly::dynamic &props)
+      override;
+  void onAnimatedNodeDisconnected(const std::shared_ptr<const ShadowNodeFamily> &family) override;
   void registerJSInvoker(std::shared_ptr<CallInvoker> jsInvoker) override;
 
   void onAnimationFrame(AnimationTimestamp timestamp) override;

@@ -852,6 +852,18 @@ void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateViewOnUIThread(
   }
 }
 
+void FabricUIManagerBinding::schedulerShouldClearSynchronousMountPropsOverride(
+    SurfaceId surfaceId,
+    Tag tag,
+    const std::vector<std::string>& propNames) {
+  auto mountingManager =
+      getMountingManager("schedulerShouldClearSynchronousMountPropsOverride");
+  if (mountingManager) {
+    mountingManager->clearSynchronousMountPropsOverride(
+        surfaceId, tag, propNames);
+  }
+}
+
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
   auto mountingManager =
