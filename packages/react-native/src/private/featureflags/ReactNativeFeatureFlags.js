@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<19928f42843899212bc6ff3bc8a08ba9>>
+ * @generated SignedSource<<a6ddf958fd79ee279f5a85b44f44a7e8>>
  * @flow strict
  * @noformat
  */
@@ -35,6 +35,7 @@ export type ReactNativeFeatureFlagsJsOnly = Readonly<{
   animatedShouldSyncValueBeforeStartCallback: Getter<boolean>,
   deferFlatListFocusChangeRenderUpdate: Getter<boolean>,
   delayPressInInScrollView: Getter<boolean>,
+  enableRootErrorBoundary: Getter<boolean>,
   externalElementInspectionEnabled: Getter<boolean>,
   fixCrossOrientationNestedListViewability: Getter<boolean>,
   fixVirtualizeListCollapseWindowSize: Getter<boolean>,
@@ -188,6 +189,11 @@ export const deferFlatListFocusChangeRenderUpdate: Getter<boolean> = createJavaS
  * Delay `onPressIn` of `Pressable` placed inside a `ScrollView`, so press feedback does not show when the touch turns into a scroll.
  */
 export const delayPressInInScrollView: Getter<boolean> = createJavaScriptFlagGetter('delayPressInInScrollView', false);
+
+/**
+ * Leave a surface blank and report a non-fatal error when no app error boundary catches a React error in its root component tree.
+ */
+export const enableRootErrorBoundary: Getter<boolean> = createJavaScriptFlagGetter('enableRootErrorBoundary', false);
 
 /**
  * Enable the external inspection API for DevTools to communicate with the Inspector overlay.
