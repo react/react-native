@@ -41,7 +41,7 @@
     "node": "^22.13.0 || ^24.3.0 || >= 26.0.0"
   },
   "dependencies": {
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.1",
     "debug": "^4.4.0",
     "fb-dotslash": "0.5.8"
   },
