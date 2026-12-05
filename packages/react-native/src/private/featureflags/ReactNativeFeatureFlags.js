@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ff9174ad2300bfbda024e33301373672>>
+ * @generated SignedSource<<db4c308f6fc97bf4aa47bf3cb72156ff>>
  * @flow strict
  * @noformat
  */
@@ -52,6 +52,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   commonTestFlagWithoutNativeImplementation: Getter<boolean>,
   cdpInteractionMetricsEnabled: Getter<boolean>,
   cxxNativeAnimatedEnabled: Getter<boolean>,
+  deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean>,
   deferTextInputTruncationIOS: Getter<boolean>,
   disableEarlyViewCommandExecution: Getter<boolean>,
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
@@ -141,6 +142,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean>,
   useAlwaysAvailableJSErrorHandling: Getter<boolean>,
   useFabricInterop: Getter<boolean>,
+  useJavaPreparedLayoutCacheAndroid: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
   useSharedAnimatedBackend: Getter<boolean>,
@@ -239,6 +241,10 @@ export const cdpInteractionMetricsEnabled: Getter<boolean> = createNativeFlagGet
  * Use a C++ implementation of Native Animated instead of the platform implementation.
  */
 export const cxxNativeAnimatedEnabled: Getter<boolean> = createNativeFlagGetter('cxxNativeAnimatedEnabled', true);
+/**
+ * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
+ */
+export const deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean> = createNativeFlagGetter('deferPreparedLayoutReactTagsToMountAndroid', false);
 /**
  * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
  */
@@ -595,6 +601,10 @@ export const useAlwaysAvailableJSErrorHandling: Getter<boolean> = createNativeFl
  * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
  */
 export const useFabricInterop: Getter<boolean> = createNativeFlagGetter('useFabricInterop', true);
+/**
+ * When enabled, PreparedLayout instances are cached in a bounded Java-side LRU cache keyed by opaque ID rather than held via JNI global references from C++.
+ */
+export const useJavaPreparedLayoutCacheAndroid: Getter<boolean> = createNativeFlagGetter('useJavaPreparedLayoutCacheAndroid', false);
 /**
  * When enabled, the native view configs are used in bridgeless mode.
  */

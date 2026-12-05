@@ -82,6 +82,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    deferPreparedLayoutReactTagsToMountAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     deferTextInputTruncationIOS: {
       defaultValue: false,
       metadata: {
@@ -1035,6 +1046,17 @@ const definitions: FeatureFlagDefinitions = {
           'Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.',
         expectedReleaseValue: false,
         purpose: 'operational',
+      },
+      ossReleaseStage: 'none',
+    },
+    useJavaPreparedLayoutCacheAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'When enabled, PreparedLayout instances are cached in a bounded Java-side LRU cache keyed by opaque ID rather than held via JNI global references from C++.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
     },

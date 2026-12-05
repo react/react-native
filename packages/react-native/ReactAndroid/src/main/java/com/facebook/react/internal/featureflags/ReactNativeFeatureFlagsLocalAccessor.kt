@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d09180773543b2c01eeeced9ec2205a7>>
+ * @generated SignedSource<<74fa4b118323e2c7bc3906229e1036a8>>
  */
 
 /**
@@ -27,6 +27,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
+  private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
@@ -116,6 +117,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var updateRuntimeShadowNodeReferencesOnCommitThreadCache: Boolean? = null
   private var useAlwaysAvailableJSErrorHandlingCache: Boolean? = null
   private var useFabricInteropCache: Boolean? = null
+  private var useJavaPreparedLayoutCacheAndroidCache: Boolean? = null
   private var useNativeViewConfigsInBridgelessModeCache: Boolean? = null
   private var useNestedScrollViewAndroidCache: Boolean? = null
   private var useSharedAnimatedBackendCache: Boolean? = null
@@ -153,6 +155,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.cxxNativeAnimatedEnabled()
       accessedFeatureFlags.add("cxxNativeAnimatedEnabled")
       cxxNativeAnimatedEnabledCache = cached
+    }
+    return cached
+  }
+
+  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean {
+    var cached = deferPreparedLayoutReactTagsToMountAndroidCache
+    if (cached == null) {
+      cached = currentProvider.deferPreparedLayoutReactTagsToMountAndroid()
+      accessedFeatureFlags.add("deferPreparedLayoutReactTagsToMountAndroid")
+      deferPreparedLayoutReactTagsToMountAndroidCache = cached
     }
     return cached
   }
@@ -1043,6 +1055,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.useFabricInterop()
       accessedFeatureFlags.add("useFabricInterop")
       useFabricInteropCache = cached
+    }
+    return cached
+  }
+
+  override fun useJavaPreparedLayoutCacheAndroid(): Boolean {
+    var cached = useJavaPreparedLayoutCacheAndroidCache
+    if (cached == null) {
+      cached = currentProvider.useJavaPreparedLayoutCacheAndroid()
+      accessedFeatureFlags.add("useJavaPreparedLayoutCacheAndroid")
+      useJavaPreparedLayoutCacheAndroidCache = cached
     }
     return cached
   }
