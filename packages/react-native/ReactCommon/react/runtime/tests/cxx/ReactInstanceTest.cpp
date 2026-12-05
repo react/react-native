@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <queue>
 #include <utility>
@@ -17,6 +19,7 @@
 #include <jserrorhandler/JsErrorHandler.h>
 #include <jsi/hermes-interfaces.h>
 #include <jsi/jsi.h>
+#include <react/runtime/JSEvaluationObserver.h>
 #include <react/runtime/ReactInstance.h>
 
 using ::testing::_;
@@ -901,6 +904,123 @@ function getCalls() {
                    .getPropertyAsFunction(*runtime_, "getCalls")
                    .call(*runtime_);
   EXPECT_EQ(calls.getNumber(), 0);
+}
+
+namespace {
+
+struct ObservedEvaluation {
+  JSEvaluationKind kind;
+  std::string source;
+  std::string sourceURL;
+  bool sawSegmentRun;
+
+  bool operator==(const ObservedEvaluation& other) const = default;
+};
+
+// Observers are plain functions, so what they record lives in globals.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+std::vector<ObservedEvaluation> observedEvaluations;
+jsi::Runtime* observedRuntime = nullptr;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+void recordEvaluation(
+    JSEvaluationKind kind,
+    const uint8_t* data,
+    size_t size,
+    const std::string& sourceURL) {
+  observedEvaluations.push_back({
+      .kind = kind,
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+      .source = std::string(reinterpret_cast<const char*>(data), size),
+      .sourceURL = sourceURL,
+      .sawSegmentRun =
+          observedRuntime->global().hasProperty(*observedRuntime, "segmentRan"),
+  });
+}
+
+} // namespace
+
+TEST_F(ReactInstanceTest, testEvaluationObserverSeesEachScriptBeforeItRuns) {
+  observedEvaluations.clear();
+  observedRuntime = runtime_;
+  const auto segmentPath =
+      std::filesystem::temp_directory_path() / "ReactInstanceTestSegment.js";
+  std::ofstream(segmentPath) << "var segmentRan = true;";
+  addJSEvaluationObserver(recordEvaluation);
+
+  initializeRuntimeWithScript("var mainRan = true;");
+  instance_->registerSegment(7, segmentPath.string());
+  step();
+  eval(
+      "globalEvalWithSourceUrl('var lazyRan = true;', 'http://localhost:8081/Lazy.bundle')");
+
+  removeJSEvaluationObserver(recordEvaluation);
+  std::filesystem::remove(segmentPath);
+  const std::vector<ObservedEvaluation> expected{
+      {JSEvaluationKind::Bundle, "var mainRan = true;", "", false},
+      {JSEvaluationKind::Segment,
+       "var segmentRan = true;",
+       segmentPath.string(),
+       false},
+      {JSEvaluationKind::DevServerEval,
+       "var lazyRan = true;",
+       "http://localhost:8081/Lazy.bundle",
+       true},
+  };
+  EXPECT_EQ(observedEvaluations, expected);
+}
+
+namespace {
+
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+int firstObserverCalls = 0;
+int secondObserverCalls = 0;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+void countFirstObserverCall(
+    JSEvaluationKind /*kind*/,
+    const uint8_t* /*data*/,
+    size_t /*size*/,
+    const std::string& /*sourceURL*/) {
+  ++firstObserverCalls;
+}
+
+void countSecondObserverCall(
+    JSEvaluationKind /*kind*/,
+    const uint8_t* /*data*/,
+    size_t /*size*/,
+    const std::string& /*sourceURL*/) {
+  ++secondObserverCalls;
+}
+
+} // namespace
+
+TEST_F(ReactInstanceTest, testOnlyAddedEvaluationObserversAreCalled) {
+  firstObserverCalls = 0;
+  secondObserverCalls = 0;
+  initializeRuntimeWithScript("var mainRan = true;");
+
+  addJSEvaluationObserver(countFirstObserverCall);
+  eval("globalEvalWithSourceUrl('var first = true;')");
+  removeJSEvaluationObserver(countFirstObserverCall);
+  addJSEvaluationObserver(countSecondObserverCall);
+  eval("globalEvalWithSourceUrl('var second = true;')");
+  removeJSEvaluationObserver(countSecondObserverCall);
+  eval("globalEvalWithSourceUrl('var third = true;')");
+
+  EXPECT_EQ(
+      std::make_pair(firstObserverCalls, secondObserverCalls),
+      std::make_pair(1, 1));
+}
+
+TEST_F(ReactInstanceTest, testEvaluationsBeforeAnObserverIsAddedAreCounted) {
+  const auto evaluationsBefore = addJSEvaluationObserver(recordEvaluation);
+  removeJSEvaluationObserver(recordEvaluation);
+
+  initializeRuntimeWithScript("var mainRan = true;");
+
+  EXPECT_EQ(addJSEvaluationObserver(recordEvaluation), evaluationsBefore + 1);
+  removeJSEvaluationObserver(recordEvaluation);
 }
 
 } // namespace facebook::react
