@@ -421,6 +421,8 @@ template <typename DestinationTimePointT, typename SourceTimePointT, typename De
 DestinationTimePointT facebook::react::clockCast(SourceTimePointT timePoint);
 template <typename T, typename U = T>
 T facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const char* name, const T& sourceValue, const U& defaultValue);
+template <typename T, typename U = T>
+T facebook::react::convertRawPropValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& rawValue, const char* name, const U& defaultValue);
 template <typename T>
 T facebook::react::get(const facebook::react::AnimatedPropBase& animatedProp);
 template <typename T>
