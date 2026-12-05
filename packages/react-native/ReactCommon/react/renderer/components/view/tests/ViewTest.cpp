@@ -1138,4 +1138,59 @@ TEST_F(
 }
 #endif
 
+TEST(YogaLayoutableShadowNodeTest, layoutMarginsAreResolvedPhysicalEdges) {
+  auto builder = simpleComponentBuilder();
+  std::shared_ptr<RootShadowNode> rootShadowNode;
+
+  // clang-format off
+  auto element =
+      Element<RootShadowNode>()
+        .reference(rootShadowNode)
+        .tag(1)
+        .props([] {
+          auto sharedProps = std::make_shared<RootProps>();
+          auto &props = *sharedProps;
+          props.layoutConstraints = LayoutConstraints{
+              .minimumSize = {.width = 0, .height = 0},
+              .maximumSize = {.width = 300, .height = 200},
+              .layoutDirection = LayoutDirection::RightToLeft};
+          auto &yogaStyle = props.yogaStyle;
+          yogaStyle.setDimension(
+              yoga::Dimension::Width, yoga::StyleSizeLength::points(300));
+          yogaStyle.setDimension(
+              yoga::Dimension::Height, yoga::StyleSizeLength::points(200));
+          return sharedProps;
+        })
+        .children({
+          Element<ViewShadowNode>()
+            .tag(2)
+            .props([] {
+              auto sharedProps = std::make_shared<ViewProps>();
+              auto &yogaStyle = sharedProps->yogaStyle;
+              yogaStyle.setDimension(
+                  yoga::Dimension::Width, yoga::StyleSizeLength::points(100));
+              yogaStyle.setDimension(
+                  yoga::Dimension::Height, yoga::StyleSizeLength::points(100));
+              yogaStyle.setMargin(
+                  yoga::Edge::Start, yoga::StyleLength::points(10));
+              yogaStyle.setMargin(
+                  yoga::Edge::Top, yoga::StyleLength::percent(10));
+              return sharedProps;
+            })
+        });
+  // clang-format on
+
+  builder.build(element);
+  rootShadowNode->layoutIfNeeded();
+
+  // The start margin is the right one in a right-to-left layout, and a
+  // percentage margin resolves against the containing block's width, 300,
+  // not its height, 200.
+  EXPECT_EQ(
+      static_cast<const YogaLayoutableShadowNode&>(
+          *rootShadowNode->getChildren()[0])
+          .getLayoutMargins(),
+      (EdgeInsets{.left = 0, .top = 30, .right = 10, .bottom = 0}));
+}
+
 } // namespace facebook::react
