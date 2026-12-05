@@ -28,4 +28,21 @@ internal class PreparedLayout(
     // (truncated) text; every caller must consciously supply the complete string so accessibility
     // and view-hierarchy consumers never fall back to the truncated text.
     val sourceText: CharSequence,
-)
+) {
+  @DoNotStrip
+  fun withReactTags(reactTags: IntArray): PreparedLayout {
+    if (this.reactTags.contentEquals(reactTags)) {
+      return this
+    }
+    return PreparedLayout(
+        layout,
+        maximumNumberOfLines,
+        verticalOffset,
+        reactTags,
+        textBreakStrategy,
+        justificationMode,
+        baseTextAttributes,
+        sourceText,
+    )
+  }
+}

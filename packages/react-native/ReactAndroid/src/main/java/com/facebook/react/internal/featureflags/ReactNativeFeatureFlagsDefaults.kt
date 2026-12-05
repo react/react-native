@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d7d3d71a9022be2e753263699b3e2ec0>>
+ * @generated SignedSource<<aba57483a16f12555e1de38f3994395e>>
  */
 
 /**
@@ -28,6 +28,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun cdpInteractionMetricsEnabled(): Boolean = false
 
   override fun cxxNativeAnimatedEnabled(): Boolean = true
+
+  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = false
 
   override fun deferTextInputTruncationIOS(): Boolean = false
 
