@@ -1941,6 +1941,7 @@ class facebook::react::EventTarget {
   public facebook::jsi::Value getInstanceHandle(facebook::jsi::Runtime& runtime) const;
   public facebook::react::EventTarget::Tag getTag() const;
   public facebook::react::SurfaceId getSurfaceId() const;
+  public std::optional<uint64_t> getOpaqueHostNodeId() const;
   public using Tag = int32_t;
   public void release(facebook::jsi::Runtime& runtime);
   public void retain(facebook::jsi::Runtime& runtime);
@@ -2273,6 +2274,8 @@ class facebook::react::InstanceHandle {
   public InstanceHandle(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& instanceHandle, facebook::react::Tag tag);
   public facebook::jsi::Value getInstanceHandle(facebook::jsi::Runtime& runtime) const;
   public facebook::react::Tag getTag() const;
+  public static facebook::react::InstanceHandle::Shared createOpaque(facebook::react::Tag tag, uint64_t hostNodeId);
+  public std::optional<uint64_t> getOpaqueHostNodeId() const;
   public using Shared = std::shared_ptr<const facebook::react::InstanceHandle>;
 }
 
