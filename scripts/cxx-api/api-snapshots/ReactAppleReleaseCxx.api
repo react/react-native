@@ -4725,6 +4725,7 @@ class facebook::react::YogaLayoutableShadowNode : public facebook::react::Layout
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
   public virtual void layoutTree(facebook::react::LayoutContext layoutContext, facebook::react::LayoutConstraints layoutConstraints) override;
   public virtual void replaceChild(const facebook::react::ShadowNode& oldChild, const std::shared_ptr<const facebook::react::ShadowNode>& newChild, size_t suggestedIndex = SIZE_MAX) override;
+  public void enableBaseline();
   public void enableMeasurement();
   public void setPadding(facebook::react::RectangleEdges<facebook::react::Float> padding) const;
   public void setPositionType(YGPositionType positionType) const;
