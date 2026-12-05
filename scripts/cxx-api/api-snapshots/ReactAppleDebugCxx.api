@@ -2170,6 +2170,7 @@ protocol NativeAnimatedModuleSpec : public NSObjectRCTBridgeModule, public RCTTu
   public virtual void flattenAnimatedNodeOffset:(double nodeTag);
   public virtual void getValue:saveValueCallback:(double tag, RCTResponseSenderBlock saveValueCallback);
   public virtual void queueAndExecuteBatchedOperations:(NSArray* operationsAndArgs);
+  public virtual void releaseAnimatedProps:props:(NSDictionary* shadowNode, NSDictionary* props);
   public virtual void removeAnimatedEventFromView:eventName:animatedNodeTag:(double viewTag, NSString* eventName, double animatedNodeTag);
   public virtual void removeListeners:(double count);
   public virtual void restoreDefaultValues:(double nodeTag);

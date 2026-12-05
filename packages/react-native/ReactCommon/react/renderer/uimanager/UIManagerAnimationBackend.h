@@ -12,6 +12,7 @@
 #include <React/CallInvoker.h>
 #include <React/RendererCore.h>
 
+#include <folly/dynamic.h>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -35,6 +36,12 @@ class UIManagerAnimationBackend {
   virtual void stop(CallbackId callbackId) = 0;
   virtual void clearRegistry(SurfaceId surfaceId) = 0;
   virtual void clearRegistryOnSurfaceStop(SurfaceId surfaceId) = 0;
+  virtual void onAnimatedNodeDisconnected(const std::shared_ptr<const ShadowNodeFamily> & /*family*/) {}
+  virtual void releaseAnimatedProps(
+      const std::shared_ptr<const ShadowNodeFamily> & /*family*/,
+      const folly::dynamic & /*props*/)
+  {
+  }
   virtual void trigger() = 0;
   virtual void pushAnimationMutations(const Callback &callback) = 0;
   virtual void registerJSInvoker(std::shared_ptr<CallInvoker> jsInvoker) = 0;

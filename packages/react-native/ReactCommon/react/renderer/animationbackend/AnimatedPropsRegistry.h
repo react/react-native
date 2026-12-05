@@ -15,6 +15,8 @@
 #include <folly/dynamic.h>
 #include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/UIManagerCommitHook.h>
+#include <string>
+#include <unordered_set>
 #include "AnimatedProps.h"
 #include "AnimationMutation.h"
 
@@ -36,6 +38,8 @@ struct SurfaceContext {
   std::shared_ptr<const SnapshotMap> map;
   FamilySet pendingFamilies;
   std::shared_ptr<const FamilySet> families;
+  // Kept until the node that drove them disconnects.
+  std::unordered_map<Tag, std::unordered_set<std::string>> releasedPropNames;
 };
 
 /*
@@ -57,6 +61,11 @@ class AnimatedPropsRegistry {
   void initializeSurface(SurfaceId surfaceId);
   void clear(SurfaceId surfaceId);
   void clearOnSurfaceStop(SurfaceId surfaceId);
+  // Replaces animated props no longer driven with React's values (null resets).
+  void releaseProps(const std::shared_ptr<const ShadowNodeFamily> &family, const folly::dynamic &props);
+  // Drops released props from updates computed before the release.
+  void dropReleasedProps(std::vector<AnimationMutations> &batches);
+  void onAnimatedNodeDisconnected(const std::shared_ptr<const ShadowNodeFamily> &family);
   std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>> getMap(SurfaceId surfaceId);
 
  private:

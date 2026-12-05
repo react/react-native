@@ -8,6 +8,7 @@
  * @format
  */
 
+import type {Node} from '../../Renderer/shims/ReactNativeTypes';
 import type {RootTag} from '../../Types/RootTagTypes';
 import type {PlatformConfig} from '../AnimatedPlatformConfig';
 import type {AnimatedNodeConfig} from './AnimatedNode';
@@ -17,6 +18,7 @@ import NativeAnimatedHelper from '../../../src/private/animated/NativeAnimatedHe
 import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
 import {getFabricUIManager} from '../../ReactNative/FabricUIManager';
 import {getNodeFromPublicInstance} from '../../ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
+import {create as createAttributePayload} from '../../ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload';
 import {findNodeHandle} from '../../ReactNative/RendererProxy';
 import flattenStyle from '../../StyleSheet/flattenStyle';
 import {AnimatedEvent} from '../AnimatedEvent';
@@ -308,6 +310,83 @@ export default class AnimatedProps extends AnimatedNode {
     }
 
     invariant(this.__isNative, 'Expected node to be marked as "native"');
+    const shadowNode = this.#getShadowNode(target);
+    if (shadowNode == null) {
+      return;
+    }
+    NativeAnimatedHelper.API.connectAnimatedNodeToShadowNodeFamily(
+      this.__getNativeTag(),
+      shadowNode,
+    );
+  }
+
+  /**
+   * Names of the props (and style props) that this node drives natively.
+   */
+  __getNativePropNames(): Array<string> {
+    const propNames = [];
+    const nodeKeys = this._nodeKeys;
+    const nodes = this._nodes;
+    for (let ii = 0, length = nodes.length; ii < length; ii++) {
+      const node = nodes[ii];
+      if (node instanceof AnimatedStyle) {
+        propNames.push(...node.__getAnimatedKeys());
+      } else {
+        propNames.push(nodeKeys[ii]);
+      }
+    }
+    return propNames;
+  }
+
+  /**
+   * Hands props this node no longer drives back to the values `nextNode` sets.
+   */
+  __releaseNativeProps(
+    propNames: ReadonlyArray<string>,
+    nextNode: AnimatedProps,
+  ): void {
+    const target = this._target;
+    if (
+      !this.__isNative ||
+      target == null ||
+      !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() ||
+      //eslint-disable-next-line
+      !ReactNativeFeatureFlags.useSharedAnimatedBackend()
+    ) {
+      return;
+    }
+    const shadowNode = this.#getShadowNode(target);
+    if (shadowNode == null) {
+      return;
+    }
+    const nextStyleProp = nextNode._props.style;
+    const nextFlatStyle: ?Readonly<{[key: string]: unknown}> =
+      nextStyleProp instanceof AnimatedStyle
+        ? nextStyleProp.__getFlatStyle()
+        : flattenStyle(nextStyleProp as $FlowFixMe);
+    const nextStyle: Readonly<{[key: string]: unknown}> = nextFlatStyle ?? {};
+    const values: {[key: string]: unknown} = {};
+    for (const propName of propNames) {
+      values[propName] = hasOwn(nextNode._props, propName)
+        ? nextNode._props[propName]
+        : nextStyle[propName];
+    }
+    // Processed like React does; props React no longer sets reset to null.
+    // $FlowFixMe[unclear-type] Fabric host instances carry their view config.
+    const instance: any = target.instance;
+    const validAttributes = instance?.__viewConfig?.validAttributes;
+    const payload: {[key: string]: unknown} =
+      validAttributes != null
+        ? (createAttributePayload(values, validAttributes) ?? {})
+        : values;
+    const props: {[key: string]: unknown} = {};
+    for (const propName of propNames) {
+      props[propName] = payload[propName] ?? null;
+    }
+    NativeAnimatedHelper.API.releaseAnimatedProps(shadowNode, props);
+  }
+
+  #getShadowNode(target: TargetView): ?Node {
     // Host components and ScrollView (whose ref is the host instance) resolve a
     // shadow node directly; FlatList/SectionList are class composites that expose
     // the host via getNativeScrollRef().
@@ -333,13 +412,7 @@ export default class AnimatedProps extends AnimatedNode {
           connectedViewTag,
         );
     }
-    if (shadowNode == null) {
-      return;
-    }
-    NativeAnimatedHelper.API.connectAnimatedNodeToShadowNodeFamily(
-      this.__getNativeTag(),
-      shadowNode,
-    );
+    return shadowNode;
   }
 
   #disconnectAnimatedView(target: TargetView): void {

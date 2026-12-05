@@ -93,6 +93,8 @@ class FabricMountingManager final {
 
   void synchronouslyUpdateViewOnUIThread(Tag viewTag, const folly::dynamic &props);
 
+  void clearSynchronousMountPropsOverride(SurfaceId surfaceId, Tag viewTag, const std::vector<std::string> &propNames);
+
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 
   void captureViewSnapshot(Tag tag, SurfaceId surfaceId);

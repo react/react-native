@@ -27,6 +27,10 @@ class PropsAnimatedNode final : public AnimatedNode {
   // Only called when `useSharedAnimatedBackend`==true
   void connectToShadowNodeFamily(ShadowNodeFamily::Weak shadowNodeFamily);
   void disconnectFromShadowNodeFamily();
+  std::shared_ptr<const ShadowNodeFamily> getShadowNodeFamily() const
+  {
+    return shadowNodeFamily_.lock();
+  }
 
   void connectToView(Tag viewTag);
   void disconnectFromView(Tag viewTag);

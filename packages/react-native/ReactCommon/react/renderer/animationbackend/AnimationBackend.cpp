@@ -166,6 +166,7 @@ void AnimationBackend::applySurfaceUpdates(
 }
 
 void AnimationBackend::applyMutations(std::vector<AnimationMutations> batches) {
+  animatedPropsRegistry_->dropReleasedProps(batches);
   animatedPropsRegistry_->update(batches);
   std::unordered_map<SurfaceId, SurfaceUpdates> surfaceUpdates;
   std::set<SurfaceId> asyncFlushSurfaces;
@@ -351,6 +352,29 @@ void AnimationBackend::requestAsyncFlushForSurfaces(
 
 void AnimationBackend::clearRegistry(SurfaceId surfaceId) {
   animatedPropsRegistry_->clear(surfaceId);
+}
+
+void AnimationBackend::releaseAnimatedProps(
+    const std::shared_ptr<const ShadowNodeFamily>& family,
+    const folly::dynamic& props) {
+  animatedPropsRegistry_->releaseProps(family, props);
+  // Android re-applies directly written props on later mounts.
+  if (auto uiManager = uiManager_.lock()) {
+    std::vector<std::string> propNames;
+    propNames.reserve(props.size());
+    for (const auto& [key, _] : props.items()) {
+      propNames.push_back(key.asString());
+    }
+    uiManager->clearSynchronousMountPropsOverride(
+        family->getSurfaceId(), family->getTag(), propNames);
+  }
+  // React doesn't commit when its value is unchanged (e.g. back to 1).
+  requestAsyncFlushForSurfaces({family->getSurfaceId()});
+}
+
+void AnimationBackend::onAnimatedNodeDisconnected(
+    const std::shared_ptr<const ShadowNodeFamily>& family) {
+  animatedPropsRegistry_->onAnimatedNodeDisconnected(family);
 }
 
 void AnimationBackend::clearRegistryOnSurfaceStop(SurfaceId surfaceId) {
