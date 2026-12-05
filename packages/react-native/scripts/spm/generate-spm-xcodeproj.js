@@ -963,6 +963,19 @@ function buildSyncAutolinkingScript(
 ) /*: string */ {
   return `${nodeAndRnDirPreamble(reactNativePath)}
 
+# Xcode applies compilation caching to Swift package targets only through this
+# per-user setting; project and xcconfig build settings do not reach them.
+if [ "\${RCT_SPM_SKIP_COMPILATION_CACHE_SETTING:-}" != "1" ] && [ -n "\${PROJECT_FILE_PATH:-}" ]; then
+  WORKSPACE_SETTINGS="$PROJECT_FILE_PATH/project.xcworkspace/xcuserdata/\${USER:-$(id -un 2>/dev/null || true)}.xcuserdatad/WorkspaceSettings.xcsettings"
+  if [ ! -e "$WORKSPACE_SETTINGS" ]; then
+    { mkdir -p "$(dirname "$WORKSPACE_SETTINGS")" &&
+      echo '<plist version="1.0"><dict><key>CompilationCachingSetting</key><string>Enable</string></dict></plist>' > "$WORKSPACE_SETTINGS"; } 2>/dev/null || true
+  elif ! plutil -extract CompilationCachingSetting xml1 -o - "$WORKSPACE_SETTINGS" >/dev/null 2>&1 &&
+    plutil -lint -s "$WORKSPACE_SETTINGS" >/dev/null 2>&1; then
+    plutil -insert CompilationCachingSetting -string Enable "$WORKSPACE_SETTINGS" >/dev/null 2>&1 || true
+  fi
+fi
+
 AUTOLINKED_MANIFEST="$SRCROOT/build/generated/autolinking/Package.swift"
 OLD_SUM=""
 if [ -f "$AUTOLINKED_MANIFEST" ]; then
