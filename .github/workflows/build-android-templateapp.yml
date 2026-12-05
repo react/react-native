@@ -47,7 +47,7 @@ jobs:
 
           # Stable branches use their matching template branch. All other
           # builds use the template's main branch.
-          BRANCH=${{ github.ref_name }}
+          BRANCH=${{ github.base_ref || github.ref_name }}
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi
