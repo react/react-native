@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<67574a366a99469bcb6498f7910b779d>>
+ * @generated SignedSource<<0a041a9f18ac87683a4d7d207f6a51d2>>
  */
 
 /**
@@ -399,6 +399,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool useFabricInterop() override {
     return true;
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    return false;
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

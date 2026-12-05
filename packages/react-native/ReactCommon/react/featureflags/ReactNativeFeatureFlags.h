@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c62cdc6f58fda49d906ac8b654ba22ac>>
+ * @generated SignedSource<<1215f223cfa673af6d65893d5921c5c1>>
  */
 
 /**
@@ -505,6 +505,11 @@ class ReactNativeFeatureFlags {
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
    */
   RN_EXPORT static bool useFabricInterop();
+
+  /**
+   * When enabled, PreparedLayout instances are cached in a bounded Java-side LRU cache keyed by opaque ID rather than held via JNI global references from C++.
+   */
+  RN_EXPORT static bool useJavaPreparedLayoutCacheAndroid();
 
   /**
    * When enabled, the native view configs are used in bridgeless mode.

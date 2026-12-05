@@ -43,10 +43,27 @@ class TextLayoutManager {
         : ref_(std::make_shared<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>>(std::move(ref)))
     {
     }
+    PreparedTextLayout(
+        int64_t cacheId,
+        AttributedString attributedString,
+        ParagraphAttributes paragraphAttributes,
+        LayoutConstraints cachedConstraints,
+        TextMeasurement cachedMeasurement)
+        : javaCached_(
+              std::make_shared<const JavaCachedLayout>(JavaCachedLayout{
+                  .cacheId = cacheId,
+                  .attributedString = std::move(attributedString),
+                  .paragraphAttributes = std::move(paragraphAttributes),
+                  .cachedConstraints = cachedConstraints,
+                  .cachedMeasurement = std::move(cachedMeasurement)}))
+    {
+    }
 
     PreparedTextLayout withDivergentReactTags() const
     {
-      return {ref_, true};
+      PreparedTextLayout copy(*this);
+      copy.hasDivergentReactTags_ = true;
+      return copy;
     }
 
     JPreparedLayout::javaobject get() const
@@ -54,25 +71,60 @@ class TextLayoutManager {
       return ref_ ? ref_->get() : nullptr;
     }
 
+    int64_t cacheId() const noexcept
+    {
+      return javaCached_ ? javaCached_->cacheId : 0;
+    }
+
+    bool isCachedInJava() const noexcept
+    {
+      return javaCached_ != nullptr;
+    }
+
     bool hasDivergentReactTags() const noexcept
     {
       return hasDivergentReactTags_;
     }
 
+    const TextMeasurement *cachedMeasurementFor(const LayoutConstraints &layoutConstraints) const noexcept
+    {
+      if (javaCached_ && javaCached_->cachedConstraints == layoutConstraints) {
+        return &javaCached_->cachedMeasurement;
+      }
+      return nullptr;
+    }
+
+    const AttributedString *cachedAttributedString() const noexcept
+    {
+      return javaCached_ ? &javaCached_->attributedString : nullptr;
+    }
+
+    const ParagraphAttributes *cachedParagraphAttributes() const noexcept
+    {
+      return javaCached_ ? &javaCached_->paragraphAttributes : nullptr;
+    }
+
+    const LayoutConstraints *cachedConstraints() const noexcept
+    {
+      return javaCached_ ? &javaCached_->cachedConstraints : nullptr;
+    }
+
     explicit operator bool() const noexcept
     {
-      return ref_ && *ref_;
+      return (ref_ && *ref_) || javaCached_ != nullptr;
     }
 
    private:
-    PreparedTextLayout(
-        std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref,
-        bool hasDivergentReactTags)
-        : ref_(std::move(ref)), hasDivergentReactTags_(hasDivergentReactTags)
-    {
-    }
+    struct JavaCachedLayout {
+      int64_t cacheId{0};
+      AttributedString attributedString;
+      ParagraphAttributes paragraphAttributes;
+      LayoutConstraints cachedConstraints{};
+      TextMeasurement cachedMeasurement;
+    };
 
     std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref_;
+    std::shared_ptr<const JavaCachedLayout> javaCached_;
     bool hasDivergentReactTags_{false};
   };
 
@@ -134,6 +186,17 @@ class TextLayoutManager {
   TextMeasurement measurePreparedLayout(
       const PreparedTextLayout &layout,
       const TextLayoutContext &layoutContext,
+      const LayoutConstraints &layoutConstraints) const;
+
+  /**
+   * Resolve a Java-cached PreparedTextLayout into a local JNI reference for
+   * mounting, attaching fragment React tags when divergent and re-preparing on
+   * cache eviction.
+   */
+  jni::local_ref<JPreparedLayout> resolvePreparedLayoutForMount(
+      const PreparedTextLayout &preparedLayout,
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
       const LayoutConstraints &layoutConstraints) const;
 
  private:

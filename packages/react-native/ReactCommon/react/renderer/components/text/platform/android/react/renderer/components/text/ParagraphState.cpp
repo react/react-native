@@ -31,6 +31,18 @@ MapBuffer ParagraphState::getMapBuffer() const {
 }
 
 jni::local_ref<jobject> ParagraphState::getJNIReference() const {
+  if (measuredLayout.preparedTextLayout.isCachedInJava()) {
+    auto manager = layoutManager.lock();
+    if (manager == nullptr) {
+      return nullptr;
+    }
+    return manager->resolvePreparedLayoutForMount(
+        measuredLayout.preparedTextLayout,
+        attributedString,
+        paragraphAttributes,
+        measuredLayout.layoutConstraints);
+  }
+
   auto preparedLayout = measuredLayout.preparedTextLayout.get();
   if (preparedLayout == nullptr ||
       !measuredLayout.preparedTextLayout.hasDivergentReactTags()) {
