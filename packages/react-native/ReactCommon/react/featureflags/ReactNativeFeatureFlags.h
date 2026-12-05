@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<426c3b0a032da06ae64790ad3a2eaacc>>
+ * @generated SignedSource<<8dca25c44632b8b14c5cdac75a3f36f8>>
  */
 
 /**
@@ -75,11 +75,6 @@ class ReactNativeFeatureFlags {
    * Stop re-arming the DISPATCH_UI Choreographer frame callback at vsync rate while no mount items are pending on Android; queueing new items re-arms it
    */
   RN_EXPORT static bool disableIdleMountItemFrameCallbackRearmAndroid();
-
-  /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  RN_EXPORT static bool disableImageViewPreallocationAndroid();
 
   /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread

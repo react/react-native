@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<76de3194871662436634e25b8485341e>>
+ * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
  */
 
 /**
@@ -71,12 +71,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = accessor.disableIdleMountItemFrameCallbackRearmAndroid()
-
-  /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableImageViewPreallocationAndroid(): Boolean = accessor.disableImageViewPreallocationAndroid()
 
   /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
