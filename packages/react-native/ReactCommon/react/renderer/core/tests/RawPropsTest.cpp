@@ -16,9 +16,146 @@
 #include <react/renderer/core/RawPropsParser.h>
 #include <react/renderer/core/ShadowNode.h>
 #include <react/renderer/core/propsConversions.h>
+#include <string>
+#include <string_view>
+#include <utility>
 
 using namespace facebook;
 using namespace facebook::react;
+
+namespace {
+
+template <typename Name>
+concept CanLookUpProp = requires(const RawProps& props, Name&& name) {
+  props.at(std::forward<Name>(name));
+};
+
+template <typename Name>
+concept CanConvertProp = requires(
+    const PropsParserContext& context,
+    const RawProps& props,
+    Name&& name) {
+  convertRawProp(context, props, std::forward<Name>(name), 0, {});
+};
+
+static_assert(CanLookUpProp<decltype("value")>);
+static_assert(CanConvertProp<decltype("value")>);
+static_assert(!CanLookUpProp<std::string>);
+static_assert(!CanConvertProp<std::string>);
+static_assert(!CanLookUpProp<const char*>);
+static_assert(!CanConvertProp<const char*>);
+static_assert(!CanLookUpProp<std::string_view>);
+static_assert(!CanConvertProp<std::string_view>);
+
+constexpr char unterminatedName[] = {'v', 'a', 'l', 'u', 'e'};
+constexpr char paddedName[12] = "value";
+
+struct PropsWithUnterminatedName : Props {
+  PropsWithUnterminatedName(
+      const PropsParserContext& context,
+      const PropsWithUnterminatedName& source,
+      const RawProps& rawProps)
+      : value(convertRawProp(
+            context,
+            rawProps,
+            unterminatedName,
+            source.value,
+            {})) {}
+
+  PropsWithUnterminatedName() = default;
+  int value{};
+};
+
+struct PropsWithComposedNames : Props {
+  PropsWithComposedNames(
+      const PropsParserContext&,
+      const PropsWithComposedNames&,
+      const RawProps& rawProps) {
+    std::string name = "test";
+    name += "PropA";
+    if (const auto* rawValue = rawProps.atRuntime(name)) {
+      first = static_cast<int>(*rawValue);
+    }
+    name.back() = 'B';
+    if (const auto* rawValue = rawProps.atRuntime(name)) {
+      second = static_cast<int>(*rawValue);
+    }
+    if (const auto* rawValue = rawProps.at("Prop", "compat", "Value")) {
+      composed = static_cast<int>(*rawValue);
+    }
+  }
+
+  PropsWithComposedNames() = default;
+  int first{};
+  int second{};
+  int composed{};
+};
+
+// Reads its prop only when props are supplied, so preparing the parser, which
+// passes empty props, registers no names
+struct PropsWithConditionalRead : Props {
+  PropsWithConditionalRead(
+      const PropsParserContext&,
+      const PropsWithConditionalRead&,
+      const RawProps& rawProps) {
+    if (!rawProps.isEmpty()) {
+      unregistered = rawProps.at("value");
+    }
+  }
+
+  PropsWithConditionalRead() = default;
+  const RawValue* unregistered{};
+};
+
+} // namespace
+
+TEST(RawPropsTest, looksUpAnUnterminatedName) {
+  RawPropsParser parser;
+  parser.prepare<PropsWithUnterminatedName>();
+  RawProps raw(folly::dynamic::object("value", 42)("valueExtra", 19));
+  raw.parse(parser);
+
+  ContextContainer contextContainer;
+  PropsParserContext context{-1, contextContainer};
+  EXPECT_EQ(PropsWithUnterminatedName(context, {}, raw).value, 42);
+  const auto* value = raw.at(paddedName);
+  ASSERT_NE(value, nullptr);
+  EXPECT_EQ(static_cast<int>(*value), 42);
+}
+
+TEST(RawPropsTest, copiesComposedNamesWhilePreparing) {
+  const auto parser = [] {
+    RawPropsParser original;
+    original.prepare<PropsWithComposedNames>();
+    return RawPropsParser(original);
+  }();
+  RawProps raw(
+      folly::dynamic::object("testPropA", 42)("testPropB", 19)(
+          "compatPropValue", 7));
+  raw.parse(parser);
+
+  ContextContainer contextContainer;
+  PropsParserContext context{-1, contextContainer};
+  PropsWithComposedNames props(context, {}, raw);
+  EXPECT_EQ(props.first, 42);
+  EXPECT_EQ(props.second, 19);
+  EXPECT_EQ(props.composed, 7);
+  const auto* value = raw.at("compatPropValue", nullptr, nullptr);
+  ASSERT_NE(value, nullptr);
+  EXPECT_EQ(static_cast<int>(*value), 7);
+}
+
+TEST(RawPropsTest, looksUpANameInAParserWithNoNames) {
+  RawPropsParser parser;
+  parser.prepare<PropsWithConditionalRead>();
+  RawProps raw(folly::dynamic::object("value", 42));
+  raw.parse(parser);
+
+  ContextContainer contextContainer;
+  PropsParserContext context{-1, contextContainer};
+  EXPECT_EQ(PropsWithConditionalRead(context, {}, raw).unregistered, nullptr);
+  EXPECT_EQ(raw.at("value"), nullptr);
+}
 
 TEST(RawPropsTest, dynamicSourceIsBorrowed) {
   const auto rawProps = RawProps(folly::dynamic::object("opacity", 0.5));
