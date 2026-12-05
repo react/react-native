@@ -95,6 +95,14 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 
   BOOL _hasInputAccessoryView;
   CGSize _previousContentSize;
+
+  /*
+   * The input's paragraph style, with a wrapping line break mode replaced, when the field draws without its line
+   * height, or nil. TextKit puts a line's extra leading above the glyphs, where CSS splits it equally above and below
+   * them (https://www.w3.org/TR/CSS2/visudet.html#leading). A single-line field gets the CSS placement by drawing
+   * without the line height, because `UITextField` centers a line of the font's own height in the field.
+   */
+  NSParagraphStyle *_omittedParagraphStyle;
 }
 
 #pragma mark - UIView overrides
@@ -156,9 +164,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 
   if (UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
       previousTraitCollection.preferredContentSizeCategory) {
-    const auto &newTextInputProps = static_cast<const TextInputProps &>(*_props);
-    _backedTextInputView.defaultTextAttributes =
-        RCTNSTextAttributesFromTextAttributes(newTextInputProps.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
+    [self _updateDefaultTextAttributesWithProps:static_cast<const TextInputProps &>(*_props)];
   }
 }
 
@@ -327,12 +333,11 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     _backedTextInputView.placeholderColor = RCTUIColorFromSharedColor(newTextInputProps.placeholderTextColor);
   }
 
-  if (newTextInputProps.textAttributes != oldTextInputProps.textAttributes) {
-    NSMutableDictionary<NSAttributedStringKey, id> *defaultAttributes =
-        RCTNSTextAttributesFromTextAttributes(newTextInputProps.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
-    defaultAttributes[RCTAttributedStringEventEmitterKey] =
-        _backedTextInputView.defaultTextAttributes[RCTAttributedStringEventEmitterKey];
-    _backedTextInputView.defaultTextAttributes = defaultAttributes;
+  // Recompute the attributes when `multiline` changes too: only a single-line field omits the line height and
+  // replaces a wrapping line break mode.
+  if (newTextInputProps.textAttributes != oldTextInputProps.textAttributes ||
+      newTextInputProps.multiline != oldTextInputProps.multiline) {
+    [self _updateDefaultTextAttributesWithProps:newTextInputProps];
   }
 
   if (newTextInputProps.selectionColor != oldTextInputProps.selectionColor) {
@@ -820,13 +825,21 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   if (!_state) {
     return;
   }
-  NSAttributedString *attributedString = _backedTextInputView.attributedText;
   auto data = _state->getData();
-  _lastStringStateWasUpdatedWith = attributedString;
-  data.attributedStringBox = RCTAttributedStringBoxFromNSAttributedString(attributedString);
+  _lastStringStateWasUpdatedWith = _backedTextInputView.attributedText;
+  data.attributedStringBox = RCTAttributedStringBoxFromNSAttributedString([self _attributedStringForState]);
   _mostRecentEventCount += _comingFromJS ? 0 : 1;
   data.mostRecentEventCount = _mostRecentEventCount;
   _state->updateState(std::move(data));
+}
+
+// Returns the field's text with the paragraph styles the field draws without, which is the form the state holds.
+- (NSAttributedString *)_attributedStringForState
+{
+  NSAttributedString *attributedString = _backedTextInputView.attributedText;
+  return _omittedParagraphStyle != nil
+      ? RCTAttributedStringByRestoringLineHeight(attributedString, _omittedParagraphStyle)
+      : attributedString;
 }
 
 - (AttributedString::Range)_selectionRange
@@ -860,10 +873,43 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   [_backedTextInputView setSelectedTextRange:range notifyDelegate:YES];
 }
 
+// Sets the field's default text attributes from `props`, and `_omittedParagraphStyle` with them.
+- (void)_updateDefaultTextAttributesWithProps:(const TextInputProps &)props
+{
+  NSMutableDictionary<NSAttributedStringKey, id> *attributes =
+      RCTNSTextAttributesFromTextAttributes(props.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
+  NSParagraphStyle *paragraphStyle = attributes[NSParagraphStyleAttributeName];
+  if (!props.multiline && paragraphStyle != nil) {
+    paragraphStyle = RCTSingleLineParagraphStyle(paragraphStyle);
+    attributes[NSParagraphStyleAttributeName] = paragraphStyle;
+  }
+  // Record the style after that replacement: `_setAttributedString` compares the restored text with a state's
+  // text whose styles are replaced too.
+  _omittedParagraphStyle = !props.multiline && paragraphStyle.maximumLineHeight > 0 ? [paragraphStyle copy] : nil;
+  if (_omittedParagraphStyle != nil) {
+    attributes[NSParagraphStyleAttributeName] = RCTParagraphStyleByOmittingLineHeight(paragraphStyle);
+  }
+  attributes[RCTAttributedStringEventEmitterKey] =
+      _backedTextInputView.defaultTextAttributes[RCTAttributedStringEventEmitterKey];
+  _backedTextInputView.defaultTextAttributes = attributes;
+}
+
 - (void)_setAttributedString:(NSAttributedString *)attributedString
 {
-  if ([self _textOf:attributedString equals:_backedTextInputView.attributedText]) {
+  BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
+                            : [_backedTextInputView isKindOfClass:[UITextView class]];
+  // Compare with the single-line paragraph styles the field's text has. Writing them back to the state doesn't
+  // change layout: a single-line input is measured at unlimited width, where wrapping and truncating agree.
+  if (!isMultiline) {
+    attributedString = RCTAttributedStringWithSingleLineParagraphStyles(attributedString);
+  }
+  // Restore the paragraph styles the field draws without, so that its text can match the state's.
+  NSAttributedString *oldAttributedString = [self _attributedStringForState];
+  if ([self _textOf:attributedString equals:oldAttributedString]) {
     return;
+  }
+  if (_omittedParagraphStyle != nil) {
+    attributedString = RCTAttributedStringByOmittingLineHeight(attributedString, _omittedParagraphStyle);
   }
   UITextRange *selectedRange = _backedTextInputView.selectedTextRange;
   NSInteger oldTextLength = _backedTextInputView.attributedText.string.length;
@@ -871,8 +917,6 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   // A single-line input that is not being edited has no cursor to keep: UIKit places one when editing begins.
   // Restoring it anyway makes UIKit scroll the field editor to it when the text doesn't fit, and the editor keeps
   // that offset after the text fits again, so text typed later in this view (also after recycling) is drawn too high.
-  BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
-                            : [_backedTextInputView isKindOfClass:[UITextView class]];
   if (isMultiline || _backedTextInputView.isFirstResponder) {
     // Updating the UITextView attributedText, for example changing the lineHeight, the color or adding
     // a new paragraph with \n, causes the cursor to move to the end of the Text and scroll.
