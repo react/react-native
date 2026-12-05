@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b6a5b98eda5fd2c8d06bc3812d85fd18>>
+ * @generated SignedSource<<bfbb516d17422a5fcec4eec5b8070b26>>
  */
 
 /**
@@ -54,6 +54,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool cxxNativeAnimatedEnabled() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("cxxNativeAnimatedEnabled");
+    return method(javaProvider_);
+  }
+
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("deferPreparedLayoutReactTagsToMountAndroid");
     return method(javaProvider_);
   }
 
@@ -670,6 +676,11 @@ bool JReactNativeFeatureFlagsCxxInterop::cxxNativeAnimatedEnabled(
   return ReactNativeFeatureFlags::cxxNativeAnimatedEnabled();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::deferTextInputTruncationIOS();
@@ -1205,6 +1216,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "cxxNativeAnimatedEnabled",
         JReactNativeFeatureFlagsCxxInterop::cxxNativeAnimatedEnabled),
+      makeNativeMethod(
+        "deferPreparedLayoutReactTagsToMountAndroid",
+        JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid),
       makeNativeMethod(
         "deferTextInputTruncationIOS",
         JReactNativeFeatureFlagsCxxInterop::deferTextInputTruncationIOS),
