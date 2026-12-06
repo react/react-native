@@ -16,6 +16,7 @@ import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilder
 import com.facebook.drawee.controller.ControllerListener
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.drawee.generic.RoundingParams
+import com.facebook.imagepipeline.common.ResizeOptions
 import com.facebook.imagepipeline.image.ImageInfo
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.react.bridge.Arguments
@@ -479,5 +480,62 @@ class ReactImagePropertyTest {
       verify(eventDispatcher, atLeast(0)).dispatchEvent(events.capture())
       return events.allValues.map { it.eventName }
     }
+  }
+
+  @Test
+  fun testNetworkImagesAreNotResizedByDefault() {
+    assertThat(loadImage("https://example.com/a.jpg").resizeOptions).isNull()
+  }
+
+  @Test
+  fun testNetworkImageResizingFlagResizesNetworkImagesToTheView() {
+    // setup() already read flags, which locks them; start from a fresh accessor.
+    ReactNativeFeatureFlagsForTests.setUp()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun enableNetworkImageResizingAndroid(): Boolean = true
+        },
+    )
+
+    // Network images ask for 4/3 of the 120x80 view, so Fresco's rounding never decodes them
+    // smaller than the view.
+    for (uri in listOf("https://example.com/a.jpg", "http://example.com/a.jpg")) {
+      assertThat(loadImage(uri).resizeOptions).isEqualTo(ResizeOptions(160, 107))
+      assertThat(loadImage(uri, resizeMethod = "auto").resizeOptions)
+          .isEqualTo(ResizeOptions(160, 107))
+      assertThat(loadImage(uri, resizeMultiplier = 2f).resizeOptions)
+          .isEqualTo(ResizeOptions(320, 213))
+      assertThat(loadImage(uri, resizeMethod = "resize").resizeOptions)
+          .isEqualTo(ResizeOptions(120, 80))
+      assertThat(loadImage(uri, resizeMethod = "scale").resizeOptions).isNull()
+      assertThat(loadImage(uri, resizeMethod = "none").resizeOptions).isNull()
+      assertThat(loadImage(uri, resizeMode = "repeat").resizeOptions).isNull()
+    }
+    assertThat(loadImage("data:image/png;base64,AAAA").resizeOptions).isNull()
+    assertThat(loadImage("file:///sdcard/a.jpg").resizeOptions).isEqualTo(ResizeOptions(120, 80))
+  }
+
+  /** Mounts a 120x80 image view with [uri] and returns the image request it made. */
+  private fun loadImage(
+      uri: String,
+      resizeMethod: String? = null,
+      resizeMode: String? = null,
+      resizeMultiplier: Float = 1f,
+  ): ImageRequest {
+    val controllerBuilder = mock<PipelineDraweeControllerBuilder>(defaultAnswer = RETURNS_SELF)
+    val viewManager = ReactImageManager(controllerBuilder)
+    val view = viewManager.createViewInstance(themeContext)
+    viewManager.setResizeMethod(view, resizeMethod)
+    viewManager.setResizeMode(view, resizeMode)
+    viewManager.setResizeMultiplier(view, resizeMultiplier)
+    val sources = Arguments.createArray()
+    sources.pushMap(JavaOnlyMap.of("uri", uri))
+    viewManager.setSource(view, sources)
+    view.maybeUpdateView()
+    view.layout(0, 0, 120, 80)
+
+    val request = argumentCaptor<ImageRequest>()
+    verify(controllerBuilder).setImageRequest(request.capture())
+    return request.firstValue
   }
 }
