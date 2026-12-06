@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c305274be2fc6720b6c0eb75e78bd6b0>>
+ * @generated SignedSource<<d09180773543b2c01eeeced9ec2205a7>>
  */
 
 /**
@@ -27,19 +27,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
   private var cxxNativeAnimatedEnabledCache: Boolean? = null
-  private var defaultTextToOverflowHiddenCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
-  private var disableImageViewPreallocationAndroidCache: Boolean? = null
   private var disableMountItemReorderingAndroidCache: Boolean? = null
-  private var disableSubviewClippingAndroidCache: Boolean? = null
   private var disableTextLayoutManagerCacheAndroidCache: Boolean? = null
   private var disableViewPreallocationAndroidCache: Boolean? = null
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
-  private var enableAndroidAutoOffscreenCompositingForElevationCache: Boolean? = null
+  private var enableAliasedTextRoleInheritanceCache: Boolean? = null
   private var enableAndroidTextMeasurementOptimizationsCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
@@ -53,6 +50,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
+  private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
@@ -60,8 +58,11 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImageTransparentTintColorCache: Boolean? = null
   private var enableImmediateUpdateModeForContentOffsetChangesCache: Boolean? = null
+  private var enableImmediateUpdateModeForScrollContentViewCache: Boolean? = null
   private var enableImperativeEventsCache: Boolean? = null
   private var enableImperativeFocusCache: Boolean? = null
+  private var enableInteractableResponderViewsCache: Boolean? = null
+  private var enableInteractiveInlineButtonsCache: Boolean? = null
   private var enableInteropViewManagerClassLookUpOptimizationIOSCache: Boolean? = null
   private var enableIntersectionObserverByDefaultCache: Boolean? = null
   private var enableKeyEventsCache: Boolean? = null
@@ -85,6 +86,9 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableVirtualViewContainerStateExperimentalCache: Boolean? = null
   private var fixBorderlessRippleAndroidCache: Boolean? = null
   private var fixMappingOfEventPrioritiesBetweenFabricAndReactCache: Boolean? = null
+  private var fixMultilineContentJumpAndroidCache: Boolean? = null
+  private var fixProgrammaticScrollMomentumEventsIOSCache: Boolean? = null
+  private var fixTextInlineViewLineHeightCache: Boolean? = null
   private var fixTextLayoutOnPixelDensityChangeCache: Boolean? = null
   private var fixYogaFlexBasisFitContentInMainAxisCache: Boolean? = null
   private var fuseboxAssertSingleHostStateCache: Boolean? = null
@@ -104,6 +108,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var shouldPressibilityUseW3CPointerEventsForHoverCache: Boolean? = null
   private var shouldTriggerResponderTransferOnScrollAndroidCache: Boolean? = null
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
+  private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
@@ -152,16 +157,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
-  override fun defaultTextToOverflowHidden(): Boolean {
-    var cached = defaultTextToOverflowHiddenCache
-    if (cached == null) {
-      cached = currentProvider.defaultTextToOverflowHidden()
-      accessedFeatureFlags.add("defaultTextToOverflowHidden")
-      defaultTextToOverflowHiddenCache = cached
-    }
-    return cached
-  }
-
   override fun deferTextInputTruncationIOS(): Boolean {
     var cached = deferTextInputTruncationIOSCache
     if (cached == null) {
@@ -202,32 +197,12 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
-  override fun disableImageViewPreallocationAndroid(): Boolean {
-    var cached = disableImageViewPreallocationAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableImageViewPreallocationAndroid()
-      accessedFeatureFlags.add("disableImageViewPreallocationAndroid")
-      disableImageViewPreallocationAndroidCache = cached
-    }
-    return cached
-  }
-
   override fun disableMountItemReorderingAndroid(): Boolean {
     var cached = disableMountItemReorderingAndroidCache
     if (cached == null) {
       cached = currentProvider.disableMountItemReorderingAndroid()
       accessedFeatureFlags.add("disableMountItemReorderingAndroid")
       disableMountItemReorderingAndroidCache = cached
-    }
-    return cached
-  }
-
-  override fun disableSubviewClippingAndroid(): Boolean {
-    var cached = disableSubviewClippingAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableSubviewClippingAndroid()
-      accessedFeatureFlags.add("disableSubviewClippingAndroid")
-      disableSubviewClippingAndroidCache = cached
     }
     return cached
   }
@@ -272,12 +247,12 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
-  override fun enableAndroidAutoOffscreenCompositingForElevation(): Boolean {
-    var cached = enableAndroidAutoOffscreenCompositingForElevationCache
+  override fun enableAliasedTextRoleInheritance(): Boolean {
+    var cached = enableAliasedTextRoleInheritanceCache
     if (cached == null) {
-      cached = currentProvider.enableAndroidAutoOffscreenCompositingForElevation()
-      accessedFeatureFlags.add("enableAndroidAutoOffscreenCompositingForElevation")
-      enableAndroidAutoOffscreenCompositingForElevationCache = cached
+      cached = currentProvider.enableAliasedTextRoleInheritance()
+      accessedFeatureFlags.add("enableAliasedTextRoleInheritance")
+      enableAliasedTextRoleInheritanceCache = cached
     }
     return cached
   }
@@ -412,6 +387,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enableFlushSync(): Boolean {
+    var cached = enableFlushSyncCache
+    if (cached == null) {
+      cached = currentProvider.enableFlushSync()
+      accessedFeatureFlags.add("enableFlushSync")
+      enableFlushSyncCache = cached
+    }
+    return cached
+  }
+
   override fun enableFollowUpMountItemDispatchAndroid(): Boolean {
     var cached = enableFollowUpMountItemDispatchAndroidCache
     if (cached == null) {
@@ -482,6 +467,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enableImmediateUpdateModeForScrollContentView(): Boolean {
+    var cached = enableImmediateUpdateModeForScrollContentViewCache
+    if (cached == null) {
+      cached = currentProvider.enableImmediateUpdateModeForScrollContentView()
+      accessedFeatureFlags.add("enableImmediateUpdateModeForScrollContentView")
+      enableImmediateUpdateModeForScrollContentViewCache = cached
+    }
+    return cached
+  }
+
   override fun enableImperativeEvents(): Boolean {
     var cached = enableImperativeEventsCache
     if (cached == null) {
@@ -498,6 +493,26 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableImperativeFocus()
       accessedFeatureFlags.add("enableImperativeFocus")
       enableImperativeFocusCache = cached
+    }
+    return cached
+  }
+
+  override fun enableInteractableResponderViews(): Boolean {
+    var cached = enableInteractableResponderViewsCache
+    if (cached == null) {
+      cached = currentProvider.enableInteractableResponderViews()
+      accessedFeatureFlags.add("enableInteractableResponderViews")
+      enableInteractableResponderViewsCache = cached
+    }
+    return cached
+  }
+
+  override fun enableInteractiveInlineButtons(): Boolean {
+    var cached = enableInteractiveInlineButtonsCache
+    if (cached == null) {
+      cached = currentProvider.enableInteractiveInlineButtons()
+      accessedFeatureFlags.add("enableInteractiveInlineButtons")
+      enableInteractiveInlineButtonsCache = cached
     }
     return cached
   }
@@ -732,6 +747,36 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun fixMultilineContentJumpAndroid(): Boolean {
+    var cached = fixMultilineContentJumpAndroidCache
+    if (cached == null) {
+      cached = currentProvider.fixMultilineContentJumpAndroid()
+      accessedFeatureFlags.add("fixMultilineContentJumpAndroid")
+      fixMultilineContentJumpAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun fixProgrammaticScrollMomentumEventsIOS(): Boolean {
+    var cached = fixProgrammaticScrollMomentumEventsIOSCache
+    if (cached == null) {
+      cached = currentProvider.fixProgrammaticScrollMomentumEventsIOS()
+      accessedFeatureFlags.add("fixProgrammaticScrollMomentumEventsIOS")
+      fixProgrammaticScrollMomentumEventsIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun fixTextInlineViewLineHeight(): Boolean {
+    var cached = fixTextInlineViewLineHeightCache
+    if (cached == null) {
+      cached = currentProvider.fixTextInlineViewLineHeight()
+      accessedFeatureFlags.add("fixTextInlineViewLineHeight")
+      fixTextInlineViewLineHeightCache = cached
+    }
+    return cached
+  }
+
   override fun fixTextLayoutOnPixelDensityChange(): Boolean {
     var cached = fixTextLayoutOnPixelDensityChangeCache
     if (cached == null) {
@@ -918,6 +963,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.skipActivityIdentityAssertionOnHostPause()
       accessedFeatureFlags.add("skipActivityIdentityAssertionOnHostPause")
       skipActivityIdentityAssertionOnHostPauseCache = cached
+    }
+    return cached
+  }
+
+  override fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean {
+    var cached = skipNativePropsForViewManagerWithDelegateAndroidCache
+    if (cached == null) {
+      cached = currentProvider.skipNativePropsForViewManagerWithDelegateAndroid()
+      accessedFeatureFlags.add("skipNativePropsForViewManagerWithDelegateAndroid")
+      skipNativePropsForViewManagerWithDelegateAndroidCache = cached
     }
     return cached
   }

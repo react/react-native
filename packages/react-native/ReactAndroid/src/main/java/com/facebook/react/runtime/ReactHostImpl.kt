@@ -62,6 +62,7 @@ import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatur
 import com.facebook.react.modules.appearance.AppearanceModule
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.modules.deviceinfo.DeviceInfoModule
 import com.facebook.react.modules.systeminfo.AndroidInfoHelpers
 import com.facebook.react.runtime.internal.bolts.Task
 import com.facebook.react.runtime.internal.bolts.TaskCompletionSource
@@ -733,6 +734,8 @@ public class ReactHostImpl(
   override fun onConfigurationChanged(context: Context) {
     val currentReactContext = this.currentReactContext
     if (currentReactContext != null) {
+      // The context is published before ReactInstance initializes the display metrics.
+      DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(currentReactContext)
       val previousFontScale = PixelUtil.toPixelFromSP(1.0)
       DisplayMetricsHolder.initDisplayMetrics(currentReactContext)
       val newFontScale = PixelUtil.toPixelFromSP(1.0)
@@ -742,6 +745,7 @@ public class ReactHostImpl(
           attachedSurfaces.forEach { surface -> surface.view?.requestLayout() }
         }
       }
+      currentReactContext.getNativeModule(DeviceInfoModule::class.java)?.updateFontScale()
 
       val appearanceModule = currentReactContext.getNativeModule(AppearanceModule::class.java)
       appearanceModule?.onConfigurationChanged(context)

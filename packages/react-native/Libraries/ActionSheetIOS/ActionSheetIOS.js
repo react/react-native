@@ -16,6 +16,10 @@ import RCTActionSheetManager from './NativeActionSheetManager';
 const processColor = require('../StyleSheet/processColor').default;
 const invariant = require('invariant');
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ActionSheetIOSOptions = Readonly<{
   title?: ?string,
   message?: ?string,
@@ -30,6 +34,10 @@ export type ActionSheetIOSOptions = Readonly<{
   disabledButtonIndices?: Array<number>,
 }>;
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ShareActionSheetIOSOptions = Readonly<{
   message?: ?string,
   url?: ?string,
@@ -46,10 +54,13 @@ export type ShareActionSheetIOSOptions = Readonly<{
   userInterfaceStyle?: ?string,
 }>;
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ShareActionSheetError = Readonly<{
   domain: string,
   code: string,
-  // $FlowFixMe[unclear-type]
   userInfo?: ?Object,
   message: string,
 }>;
@@ -57,8 +68,11 @@ export type ShareActionSheetError = Readonly<{
 /**
  * Displays native iOS action sheets and share sheets.
  *
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ *
  * @see https://reactnative.dev/docs/actionsheetios
  * @platform ios
+ * @deprecated
  */
 const ActionSheetIOS = {
   /**
@@ -127,11 +141,8 @@ const ActionSheetIOS = {
     RCTActionSheetManager.showActionSheetWithOptions(
       {
         ...remainingOptions,
-        // $FlowFixMe[incompatible-type]
         tintColor: processedTintColor,
-        // $FlowFixMe[incompatible-type]
         cancelButtonTintColor: processedCancelButtonTintColor,
-        // $FlowFixMe[incompatible-type]
         disabledButtonTintColor: processedDisabledButtonTintColor,
         destructiveButtonIndices,
       },
@@ -156,9 +167,7 @@ const ActionSheetIOS = {
    */
   showShareActionSheetWithOptions(
     options: ShareActionSheetIOSOptions,
-    // $FlowFixMe[unclear-type]
     failureCallback: Function | ((error: ShareActionSheetError) => void),
-    // $FlowFixMe[unclear-type]
     successCallback: Function | ((success: boolean, method: ?string) => void),
   ) {
     invariant(

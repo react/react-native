@@ -107,12 +107,17 @@ class TextAttributes : public DebugStringConvertible {
 #pragma mark - Operators
 
   bool operator==(const TextAttributes &rhs) const;
+  bool equalsForTextCache(const TextAttributes &rhs) const;
 
 #pragma mark - DebugStringConvertible
 
 #if RN_DEBUG_STRING_CONVERTIBLE
   SharedDebugStringConvertibleList getDebugProps() const override;
 #endif
+
+ private:
+  template <bool Exact>
+  bool equals(const TextAttributes &rhs) const;
 };
 
 } // namespace facebook::react

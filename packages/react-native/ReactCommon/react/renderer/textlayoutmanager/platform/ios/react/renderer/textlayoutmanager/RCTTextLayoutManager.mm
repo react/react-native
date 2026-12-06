@@ -21,6 +21,9 @@
 
 using namespace facebook::react;
 
+@interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
+@end
+
 @implementation RCTTextLayoutManager {
   SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _cache;
 }
@@ -39,6 +42,18 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   }
 }
 
+// Text is laid out with an unbounded height, as during measurement, so that lines and attachments end up where
+// measurement placed them. A container clamped to the frame height makes TextKit squeeze the remaining content into
+// the last line that fits. The paragraph view clips the drawing to its bounds.
+static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAttributes &paragraphAttributes)
+{
+  if (paragraphAttributes.adjustsFontSizeToFit) {
+    // Font scaling shrinks the text until it fits the frame height.
+    return frameSize;
+  }
+  return CGSize{frameSize.width, CGFLOAT_MAX};
+}
+
 - (TextMeasurement)measureNSAttributedString:(NSAttributedString *)attributedString
                          paragraphAttributes:(ParagraphAttributes)paragraphAttributes
                                layoutContext:(TextLayoutContext)layoutContext
@@ -51,6 +66,8 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
     return {};
   }
 
+  // Only the maximum width is read here. TextLayoutManager::measure relies on that: its cache key leaves out the
+  // minimum size and the maximum height.
   CGSize maximumSize = CGSize{layoutConstraints.maximumSize.width, CGFLOAT_MAX};
   NSTextStorage *textStorage = [self _textStorageAndLayoutManagerWithAttributesString:attributedString
                                                                   paragraphAttributes:paragraphAttributes
@@ -136,7 +153,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   NSTextStorage *textStorage = [self
       _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
                                    paragraphAttributes:paragraphAttributes
-                                                  size:frame.size];
+                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 
@@ -445,6 +462,10 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
 
   NSLayoutManager *layoutManager = [NSLayoutManager new];
   layoutManager.usesFontLeading = NO;
+  if (ReactNativeFeatureFlags::fixTextInlineViewLineHeight() &&
+      [attributedString containsAttachmentsInRange:NSMakeRange(0, attributedString.length)]) {
+    layoutManager.delegate = self;
+  }
   [layoutManager addTextContainer:textContainer];
 
   NSTextStorage *textStorage = [[NSTextStorage alloc] initWithAttributedString:attributedString];
@@ -467,6 +488,47 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   return textStorage;
 }
 
+#pragma mark - NSLayoutManagerDelegate
+
+- (BOOL)layoutManager:(NSLayoutManager *)layoutManager
+    shouldSetLineFragmentRect:(inout CGRect *)lineFragmentRect
+         lineFragmentUsedRect:(inout CGRect *)lineFragmentUsedRect
+               baselineOffset:(inout CGFloat *)baselineOffset
+              inTextContainer:(NSTextContainer *)textContainer
+                forGlyphRange:(NSRange)glyphRange
+{
+  NSTextStorage *textStorage = layoutManager.textStorage;
+  NSRange characterRange = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:nil];
+
+  // Tallest space any attachment on this line needs above the baseline, counting the NSBaselineOffset lift that
+  // RCTApplyBaselineOffset gives the text.
+  __block CGFloat requiredAscent = 0;
+  [textStorage enumerateAttribute:NSAttachmentAttributeName
+                          inRange:characterRange
+                          options:0
+                       usingBlock:^(NSTextAttachment *attachment, NSRange range, __unused BOOL *stop) {
+                         if (attachment == nil) {
+                           return;
+                         }
+                         CGFloat baselineShift = [[textStorage attribute:NSBaselineOffsetAttributeName
+                                                                 atIndex:range.location
+                                                          effectiveRange:nil] doubleValue];
+                         requiredAscent = MAX(attachment.bounds.size.height + baselineShift, requiredAscent);
+                       }];
+
+  // maximumLineHeight (from lineHeight) caps the line even when an attachment is taller.
+  // Inline views aren't subject to lineHeight, so add the missing height above the baseline.
+  CGFloat missingHeight = requiredAscent - *baselineOffset;
+  if (missingHeight <= 0) {
+    return NO;
+  }
+
+  lineFragmentRect->size.height += missingHeight;
+  lineFragmentUsedRect->size.height += missingHeight;
+  *baselineOffset += missingHeight;
+  return YES;
+}
+
 - (std::shared_ptr<const EventEmitter>)getEventEmitterWithAttributeString:(const AttributedString &)attributedString
                                                       paragraphAttributes:(ParagraphAttributes)paragraphAttributes
                                                                     frame:(CGRect)frame
@@ -475,7 +537,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   NSTextStorage *textStorage = [self
       _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
                                    paragraphAttributes:paragraphAttributes
-                                                  size:frame.size];
+                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 
@@ -506,7 +568,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   NSTextStorage *textStorage = [self
       _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
                                    paragraphAttributes:paragraphAttributes
-                                                  size:frame.size];
+                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
 
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
@@ -642,15 +704,12 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
                   CGSize attachmentSize = attachment.bounds.size;
                   CGRect glyphRect = [layoutManager boundingRectForGlyphRange:range inTextContainer:textContainer];
 
-                  CGRect frame;
-                  UIFont *font = [[textStorage attributedSubstringFromRange:range] attribute:NSFontAttributeName
-                                                                                     atIndex:0
-                                                                              effectiveRange:nil];
-                  frame = {
-                      .origin =
-                          {glyphRect.origin.x,
-                           glyphRect.origin.y + glyphRect.size.height - attachmentSize.height + font.descender},
-                      .size = attachmentSize};
+                  CGRect lineFragmentRect = [layoutManager lineFragmentRectForGlyphAtIndex:attachmentGlyphRange.location
+                                                                            effectiveRange:nil];
+                  CGFloat baseline = lineFragmentRect.origin.y +
+                      [layoutManager locationForGlyphAtIndex:attachmentGlyphRange.location].y;
+                  CGRect frame = {
+                      .origin = {glyphRect.origin.x, baseline - attachmentSize.height}, .size = attachmentSize};
 
                   auto rect = facebook::react::Rect{
                       .origin = facebook::react::Point{.x = frame.origin.x, .y = frame.origin.y},
