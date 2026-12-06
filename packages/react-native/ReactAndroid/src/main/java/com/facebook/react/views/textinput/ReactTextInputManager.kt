@@ -339,6 +339,11 @@ public open class ReactTextInputManager public constructor() :
     view.setOnKeyPress(onKeyPress)
   }
 
+  @ReactProp(name = "isControlled", defaultBoolean = false)
+  public fun setIsControlled(view: ReactEditText, isControlled: Boolean) {
+    view.isControlled = isControlled
+  }
+
   // Sets the letter spacing as an absolute point size.
   // This extra handling is required for the
   // correct display of spacing in placeholder (hint) text.

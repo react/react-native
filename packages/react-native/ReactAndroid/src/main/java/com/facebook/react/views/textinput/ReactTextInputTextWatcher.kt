@@ -71,6 +71,7 @@ internal class ReactTextInputTextWatcher(
             editText.incrementAndGetEventCounter(),
             editText.selectionStart,
             editText.selectionEnd,
+            editText.isControlled,
         ),
     )
   }

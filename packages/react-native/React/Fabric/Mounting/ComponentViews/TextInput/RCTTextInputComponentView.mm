@@ -575,7 +575,13 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 
   if (_eventEmitter) {
     const auto &textInputEventEmitter = static_cast<const TextInputEventEmitter &>(*_eventEmitter);
-    textInputEventEmitter.onChange([self _textInputMetrics]);
+    const auto &props = static_cast<const TextInputProps &>(*_props);
+    // Marked text (IME composition) keeps the asynchronous path.
+    if (props.isControlled && _backedTextInputView.markedTextRange == nil) {
+      textInputEventEmitter.onChangeSync([self _textInputMetrics]);
+    } else {
+      textInputEventEmitter.onChange([self _textInputMetrics]);
+    }
   }
 }
 
