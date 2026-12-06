@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<f2ea724dadc2e989531aea81441b6f68>>
  * @flow strict
  * @noformat
  */
@@ -36,6 +36,7 @@ export type ReactNativeFeatureFlagsJsOnly = Readonly<{
   deferFlatListFocusChangeRenderUpdate: Getter<boolean>,
   delayPressInInScrollView: Getter<boolean>,
   enableStableFabricTextIdentity: Getter<boolean>,
+  enableVirtualizedListDirectionalWindow: Getter<boolean>,
   externalElementInspectionEnabled: Getter<boolean>,
   fixCrossOrientationNestedListViewability: Getter<boolean>,
   fixVirtualizeListCollapseWindowSize: Getter<boolean>,
@@ -196,6 +197,11 @@ export const delayPressInInScrollView: Getter<boolean> = createJavaScriptFlagGet
  * Preserve Fabric text node identity when the text contents change.
  */
 export const enableStableFabricTextIdentity: Getter<boolean> = createJavaScriptFlagGetter('enableStableFabricTextIdentity', false);
+
+/**
+ * VirtualizedList splits its window by scroll direction instead of half on each side: with the default windowSize, up to 3 viewports of cells ahead of the scroll direction and 1 behind it; with a windowSize set by the app, its overscan split 3/4 ahead and 1/4 behind. Cells are refilled in chunks, and the scroll range extends past the last measured cell by an estimate of one lead, so that flings do not stop there.
+ */
+export const enableVirtualizedListDirectionalWindow: Getter<boolean> = createJavaScriptFlagGetter('enableVirtualizedListDirectionalWindow', false);
 
 /**
  * Enable the external inspection API for DevTools to communicate with the Inspector overlay.

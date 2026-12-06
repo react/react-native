@@ -1258,6 +1258,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableVirtualizedListDirectionalWindow: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-09',
+        description:
+          'VirtualizedList splits its window by scroll direction instead of half on each side: with the default windowSize, up to 3 viewports of cells ahead of the scroll direction and 1 behind it; with a windowSize set by the app, its overscan split 3/4 ahead and 1/4 behind. Cells are refilled in chunks, and the scroll range extends past the last measured cell by an estimate of one lead, so that flings do not stop there.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     externalElementInspectionEnabled: {
       defaultValue: true,
       metadata: {

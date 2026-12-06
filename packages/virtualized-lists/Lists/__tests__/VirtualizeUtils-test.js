@@ -292,3 +292,80 @@ describe('computeWindowedRenderLimits', function () {
     expect(result).toEqual({first: 0, last: 4});
   });
 });
+
+describe('computeWindowedRenderLimits with a directional window', function () {
+  // 1,000 items of 100 each; the viewport (500) shows items 500-504. A cell that
+  // touches a window edge counts as inside the window.
+  const props: Partial<CellMetricProps> = {
+    getItemCount: () => 1000,
+    getItem: (_, index) => ({key: `test_${index}`}),
+    getItemLayout: (_, index) => ({index, length: 100, offset: index * 100}),
+  };
+  const scrollMetrics = {
+    dt: 16,
+    dOffset: 0,
+    offset: 50000,
+    timestamp: 0,
+    velocity: 0,
+    visibleLength: 500,
+    zoomScale: 1,
+  };
+
+  function limits(
+    directionalWindow: ?{
+      direction: number,
+      leadViewports: number,
+      trailViewports: number,
+    },
+    windowSize: number = 21,
+  ) {
+    return computeWindowedRenderLimits(
+      // $FlowFixMe[incompatible-type]
+      props,
+      1000,
+      windowSize,
+      {first: 500, last: 504},
+      new ListMetricsAggregator(),
+      scrollMetrics,
+      directionalWindow,
+    );
+  }
+
+  it('keeps half the window on each side without a directional window', function () {
+    expect(limits(null)).toEqual({first: 449, last: 554});
+  });
+
+  it('keeps the lead ahead of the scroll direction and the trail behind it', function () {
+    const forward = {direction: 1, leadViewports: 3, trailViewports: 1};
+    expect(limits(forward)).toEqual({first: 494, last: 519});
+
+    const backward = {direction: -1, leadViewports: 3, trailViewports: 1};
+    expect(limits(backward)).toEqual({first: 484, last: 509});
+  });
+
+  it('keeps the lead on both sides while the direction is unknown', function () {
+    const unknown = {direction: 0, leadViewports: 3, trailViewports: 1};
+    expect(limits(unknown)).toEqual({first: 484, last: 519});
+  });
+
+  it('never renders more than the overscan of the window in total', function () {
+    const forward = {direction: 1, leadViewports: 3, trailViewports: 1};
+    // windowSize 3 allows two viewports of overscan: both go to the lead.
+    expect(limits(forward, 3)).toEqual({first: 499, last: 514});
+    // windowSize 4 allows three: the lead takes them all.
+    expect(limits(forward, 4)).toEqual({first: 499, last: 519});
+  });
+
+  it('splits the overscan evenly while the direction is unknown', function () {
+    // windowSize 5 allows 4 viewports of overscan: 2 on each side, not the
+    // 3-viewport lead on both.
+    const unknown = {direction: 0, leadViewports: 3, trailViewports: 1};
+    expect(limits(unknown, 5)).toEqual({first: 489, last: 514});
+  });
+
+  it('splits an app-set window 3/4 ahead and 1/4 behind', function () {
+    // What VirtualizedList passes for windowSize 9: 8 viewports of overscan.
+    const forward = {direction: 1, leadViewports: 6, trailViewports: 2};
+    expect(limits(forward, 9)).toEqual({first: 489, last: 534});
+  });
+});
