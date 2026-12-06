@@ -1315,15 +1315,13 @@ public class FabricUIManager
         // add() returns true only if there are no equivalent events already in the set
         boolean firstEventForFrame =
             mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
-        if (firstEventForFrame) {
+        // An event that cannot be coalesced (e.g. a TextInput change) must not be dropped. Each
+        // one is dispatched synchronously: this only queues it and requests a synchronous beat,
+        // so JS still runs once for all of them.
+        if (firstEventForFrame || !canCoalesceEvent) {
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
-          return;
         }
-        if (canCoalesceEvent) {
-          return;
-        }
-        // An event that cannot be coalesced must not be dropped. It is queued below and runs in
-        // the same synchronous beat as the first event.
+        return;
       }
     }
 
@@ -1388,17 +1386,23 @@ public class FabricUIManager
   /**
    * A synchronous TextInput change event runs JS on the UI thread. Run the view commands it sends
    * (e.g. setTextAndSelection) now, so the corrected text is drawn in the same frame.
+   *
+   * <p>Only view commands run here, as on iOS. Other mount items wait for the DISPATCH_UI frame
+   * callback, because this can be called at any point of the UI thread call stack.
    */
   private void maybeDispatchViewCommandsOnUiThread() {
     if (!ReactNativeFeatureFlags.enableSynchronousTextInputChange()
-        || !UiThreadUtil.isOnUiThread()) {
+        || ReactNativeFeatureFlags.disableEarlyViewCommandExecution()
+        || !UiThreadUtil.isOnUiThread()
+        || mDestroyed
+        || !mDispatchUIFrameCallback.mIsMountingEnabled) {
       return;
     }
     Runnable runnable =
         new GuardedRunnable(mReactApplicationContext) {
           @Override
           public void runGuarded() {
-            mMountItemDispatcher.tryDispatchMountItems();
+            mMountItemDispatcher.dispatchViewCommandMountItems();
           }
         };
     runnable.run();
