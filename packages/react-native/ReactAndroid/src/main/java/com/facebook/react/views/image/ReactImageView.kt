@@ -108,6 +108,10 @@ public class ReactImageView(
   private var tilePostprocessor: TilePostprocessor? = null
   private var iterativeBoxBlurPostProcessor: IterativeBoxBlurPostProcessor? = null
   private var downloadListener: ReactImageDownloadListener<ImageInfo>? = null
+  // Bits (1 shl event type) of the load events that JS has handlers for, valid once JS has set any
+  // load event handler prop. Until then, every load event is sent.
+  private var loadEventHandlers = 0
+  private var hasLoadEventHandlerProps = false
   private var controllerForTesting: ControllerListener<ImageInfo>? = null
   private var fadeDurationMs = -1
   private var progressiveRenderingEnabled = false
@@ -128,6 +132,25 @@ public class ReactImageView(
     }
   }
 
+  internal fun setHasLoadEventHandler(
+      @ImageLoadEvent.ImageEventType eventType: Int,
+      hasHandler: Boolean,
+  ) {
+    hasLoadEventHandlerProps = true
+    loadEventHandlers =
+        if (hasHandler) {
+          loadEventHandlers or (1 shl eventType)
+        } else {
+          loadEventHandlers and (1 shl eventType).inv()
+        }
+  }
+
+  // Each event that JS gets runs React's event dispatch, even when nothing listens to it.
+  private fun shouldDispatchLoadEvent(@ImageLoadEvent.ImageEventType eventType: Int): Boolean =
+      !ReactNativeFeatureFlags.skipUnhandledImageLoadEventsAndroid() ||
+          !hasLoadEventHandlerProps ||
+          (loadEventHandlers and (1 shl eventType)) != 0
+
   public fun setShouldNotifyLoadEvents(shouldNotify: Boolean) {
     // Skip update if shouldNotify is already in sync with the download listener
     if (shouldNotify == (downloadListener != null)) {
@@ -142,7 +165,11 @@ public class ReactImageView(
           object : ReactImageDownloadListener<ImageInfo>() {
             override fun onProgressChange(loaded: Int, total: Int) {
               // TODO: Somehow get image size and convert `loaded` and `total` to image bytes.
-              if (eventDispatcher == null || imageSource == null) {
+              if (
+                  eventDispatcher == null ||
+                      imageSource == null ||
+                      !shouldDispatchLoadEvent(ImageLoadEvent.ON_PROGRESS)
+              ) {
                 return
               }
               // TODO: Somehow get image size and convert `loaded` and `total` to image bytes.
@@ -158,7 +185,9 @@ public class ReactImageView(
             }
 
             override fun onSubmit(id: String, callerContext: Any?) {
-              if (eventDispatcher == null) {
+              if (
+                  eventDispatcher == null || !shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD_START)
+              ) {
                 return
               }
               eventDispatcher.dispatchEvent(
@@ -172,23 +201,30 @@ public class ReactImageView(
                 animatable: Animatable?,
             ) {
               if (imageInfo != null && imageSource != null && eventDispatcher != null) {
-                eventDispatcher.dispatchEvent(
-                    createLoadEvent(
-                        UIManagerHelper.getSurfaceId(this@ReactImageView),
-                        getId(),
-                        imageSource?.source,
-                        imageInfo.width,
-                        imageInfo.height,
-                    ),
-                )
-                eventDispatcher.dispatchEvent(
-                    createLoadEndEvent(UIManagerHelper.getSurfaceId(this@ReactImageView), getId()),
-                )
+                if (shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD)) {
+                  eventDispatcher.dispatchEvent(
+                      createLoadEvent(
+                          UIManagerHelper.getSurfaceId(this@ReactImageView),
+                          getId(),
+                          imageSource?.source,
+                          imageInfo.width,
+                          imageInfo.height,
+                      ),
+                  )
+                }
+                if (shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD_END)) {
+                  eventDispatcher.dispatchEvent(
+                      createLoadEndEvent(
+                          UIManagerHelper.getSurfaceId(this@ReactImageView),
+                          getId(),
+                      ),
+                  )
+                }
               }
             }
 
             override fun onFailure(id: String, throwable: Throwable) {
-              if (eventDispatcher == null) {
+              if (eventDispatcher == null || !shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
                 return
               }
               eventDispatcher.dispatchEvent(
@@ -387,7 +423,7 @@ public class ReactImageView(
         super.onDraw(canvas)
       } catch (e: RuntimeException) {
         // Only provide updates if downloadListener is set (shouldNotify is true)
-        if (downloadListener != null) {
+        if (downloadListener != null && shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
           val eventDispatcher = UIManagerHelper.getEventDispatcher(context as ReactContext)
           eventDispatcher?.dispatchEvent(
               createErrorEvent(UIManagerHelper.getSurfaceId(this), id, e),

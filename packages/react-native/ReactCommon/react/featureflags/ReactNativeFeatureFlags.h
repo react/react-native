@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8dca25c44632b8b14c5cdac75a3f36f8>>
+ * @generated SignedSource<<856161a8f9bec02f307387139179b3b9>>
  */
 
 /**
@@ -470,6 +470,11 @@ class ReactNativeFeatureFlags {
    * When a node changes, the differ leaves out its children that are unchanged in both trees instead of describing and comparing them.
    */
   RN_EXPORT static bool skipUnchangedChildrenInDifferentiator();
+
+  /**
+   * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+   */
+  RN_EXPORT static bool skipUnhandledImageLoadEventsAndroid();
 
   /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden

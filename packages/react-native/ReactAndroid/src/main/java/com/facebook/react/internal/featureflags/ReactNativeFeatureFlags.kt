@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
+ * @generated SignedSource<<87b8dc95b7ffef680d4b89431ad2aaf4>>
  */
 
 /**
@@ -545,6 +545,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun skipUnchangedChildrenInDifferentiator(): Boolean = accessor.skipUnchangedChildrenInDifferentiator()
+
+  /**
+   * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+   */
+  @JvmStatic
+  public fun skipUnhandledImageLoadEventsAndroid(): Boolean = accessor.skipUnhandledImageLoadEventsAndroid()
 
   /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden
