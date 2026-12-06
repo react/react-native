@@ -654,6 +654,23 @@ describe('react-native-babel-preset transform snapshots', () => {
           const response = await fetch('/api');
           return response.json();
         }
+        const fetchJson = async url => (await fetch(url)).json();
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+        customTransformOptions: {
+          unstable_preserveAsync: true,
+        },
+      });
+      expect(result).toContain('async function fetchData');
+      expect(result).toContain('await fetch');
+      expect(result).toContain('async url =>');
+      expect(result).not.toContain('_asyncToGenerator');
+    });
+
+    it('lowers async generators with unstable_preserveAsync', () => {
+      const code = `
         async function* asyncGen() {
           yield await Promise.resolve(1);
           yield await Promise.resolve(2);
@@ -666,11 +683,9 @@ describe('react-native-babel-preset transform snapshots', () => {
           unstable_preserveAsync: true,
         },
       });
-      expect(result).toContain('async function fetchData');
-      expect(result).toContain('await fetch');
-      expect(result).toContain('async function* asyncGen');
+      expect(result).not.toMatch(/async\s+function\s*\*/);
+      expect(result).toContain('_wrapAsyncGenerator');
       expect(result).not.toContain('_asyncToGenerator');
-      expect(result).not.toContain('_wrapAsyncGenerator');
     });
 
     it('transforms async/await without unstable_preserveAsync', () => {
