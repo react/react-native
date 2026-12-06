@@ -208,11 +208,11 @@ internal fun drawSpannedDecoration(
   val endLine = layout.getLineForOffset(clampedEnd)
   for (line in startLine..endLine) {
     val baseline = layout.getLineBaseline(line).toFloat()
-    val rawX1 =
-        if (line == startLine) layout.getPrimaryHorizontal(clampedStart)
-        else layout.getLineLeft(line)
-    val rawX2 =
-        if (line == endLine) layout.getPrimaryHorizontal(clampedEnd) else layout.getLineRight(line)
+    val rtl = layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+    val lineStartX = if (rtl) layout.getLineRight(line) else layout.getLineLeft(line)
+    val lineEndX = if (rtl) layout.getLineLeft(line) else layout.getLineRight(line)
+    val rawX1 = if (line == startLine) layout.getPrimaryHorizontal(clampedStart) else lineStartX
+    val rawX2 = if (line == endLine) layout.getPrimaryHorizontal(clampedEnd) else lineEndX
     // Normalize for RTL text where start may be to the right of end.
     val x1 = min(rawX1, rawX2)
     val x2 = max(rawX1, rawX2)
