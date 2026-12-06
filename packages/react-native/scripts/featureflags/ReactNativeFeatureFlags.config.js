@@ -976,6 +976,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipUnhandledImageLoadEventsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     syncAndroidClipBoundsWithOverflow: {
       defaultValue: false,
       metadata: {

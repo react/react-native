@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14682373d73e29327ec3c39882e59af5>>
+ * @generated SignedSource<<fe46ceac940cf3ea453a53d710152ac7>>
  */
 
 /**
@@ -106,6 +106,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
+  private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
@@ -893,6 +894,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.skipUnchangedChildrenInDifferentiator()
       skipUnchangedChildrenInDifferentiatorCache = cached
+    }
+    return cached
+  }
+
+  override fun skipUnhandledImageLoadEventsAndroid(): Boolean {
+    var cached = skipUnhandledImageLoadEventsAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.skipUnhandledImageLoadEventsAndroid()
+      skipUnhandledImageLoadEventsAndroidCache = cached
     }
     return cached
   }
