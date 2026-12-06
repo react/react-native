@@ -60,6 +60,11 @@ jobs:
             --currentBranch "$BRANCH" \
             --directory /tmp/RNTestProject \
             --pathToLocalReactNative "$REACT_NATIVE_PKG"
+
+          # Fixture and source edits for the fast-refresh flow
+          node ./scripts/e2e/fast-refresh/prepare-project.js /tmp/RNTestProject
+          mkdir -p /tmp/MaestroLogs
+          node ./scripts/e2e/fast-refresh/edit-server.js /tmp/RNTestProject > /tmp/MaestroLogs/fast-refresh-edit-server.log 2>&1 &
       - name: Download template app APK
         uses: ./.github/actions/download-artifact
         with:
@@ -97,6 +102,7 @@ jobs:
           emulator-api-level: '35'
           emulator-target: google_apis
           emulator-arch: x86_64
+          exclude-tags: ${{ matrix.flavor == 'release' && 'debug-only' || '' }}
       - name: Store per-flow test state
         if: always()
         uses: ./.github/actions/upload-artifact
