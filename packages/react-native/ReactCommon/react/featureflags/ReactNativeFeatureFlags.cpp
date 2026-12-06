@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<81cd9f64e05f8e5d59eb79c0ecfeda86>>
+ * @generated SignedSource<<65fd5a3e3ba2a8ce7ea11d5648eb48a7>>
  */
 
 /**
@@ -216,6 +216,10 @@ bool ReactNativeFeatureFlags::enableMutationObserverByDefault() {
 
 bool ReactNativeFeatureFlags::enableNativeCSSParsing() {
   return getAccessor().enableNativeCSSParsing();
+}
+
+bool ReactNativeFeatureFlags::enableNetworkImageResizingAndroid() {
+  return getAccessor().enableNetworkImageResizingAndroid();
 }
 
 bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
