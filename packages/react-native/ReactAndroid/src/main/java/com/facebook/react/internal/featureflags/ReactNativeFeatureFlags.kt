@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3b15dda7ba7486dbc778fd1d6390a4ff>>
+ * @generated SignedSource<<4df06b6cd3bd70ba75273cd14f38c462>>
  */
 
 /**
@@ -221,6 +221,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableImagePrefetchingAndroid(): Boolean = accessor.enableImagePrefetchingAndroid()
+
+  /**
+   * When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.
+   */
+  @JvmStatic
+  public fun enableImagePrepareForDisplayIOS(): Boolean = accessor.enableImagePrepareForDisplayIOS()
 
   /**
    * When enabled, Image `tintColor` is handled as a true optional: any defined color is applied as a tint — including `transparent` (alpha 0), which renders the image invisible — and an unset value clears a previously applied tint. When disabled, the prior behavior is preserved, where a transparent `tintColor` is treated as unassigned and the image renders untinted.

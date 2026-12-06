@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
+ * @generated SignedSource<<c7f10a84495b2961f77fb66d7736d159>>
  */
 
 /**
@@ -333,6 +333,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableImagePrefetchingAndroid();
+  }
+
+  bool enableImagePrepareForDisplayIOS() override {
+    auto value = values_["enableImagePrepareForDisplayIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableImagePrepareForDisplayIOS();
   }
 
   bool enableImageTransparentTintColor() override {

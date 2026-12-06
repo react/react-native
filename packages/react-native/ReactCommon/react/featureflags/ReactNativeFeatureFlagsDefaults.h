@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd9e1488fc6f936de946496ad5549e7e>>
+ * @generated SignedSource<<b523c6906492cfaf0be7d14ee1b1a844>>
  */
 
 /**
@@ -154,6 +154,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImagePrefetchingAndroid() override {
+    return false;
+  }
+
+  bool enableImagePrepareForDisplayIOS() override {
     return false;
   }
 

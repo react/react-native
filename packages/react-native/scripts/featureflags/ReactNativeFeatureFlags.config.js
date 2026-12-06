@@ -394,6 +394,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableImagePrepareForDisplayIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImageTransparentTintColor: {
       defaultValue: false,
       metadata: {

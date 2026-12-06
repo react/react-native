@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<81cd9f64e05f8e5d59eb79c0ecfeda86>>
+ * @generated SignedSource<<bb9122184dc3cfed487c311f71e2c489>>
  */
 
 /**
@@ -152,6 +152,10 @@ bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
 
 bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {
   return getAccessor().enableImagePrefetchingAndroid();
+}
+
+bool ReactNativeFeatureFlags::enableImagePrepareForDisplayIOS() {
+  return getAccessor().enableImagePrepareForDisplayIOS();
 }
 
 bool ReactNativeFeatureFlags::enableImageTransparentTintColor() {
