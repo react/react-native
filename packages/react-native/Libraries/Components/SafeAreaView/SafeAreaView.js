@@ -11,11 +11,32 @@
 import type {HostInstance} from '../../../src/private/types/HostInstance';
 import type {ViewProps} from '../View/ViewPropTypes';
 
+import resolveAriaProps from '../../../src/private/components/view/resolveAriaProps';
 import Platform from '../../Utilities/Platform';
 import View from '../View/View';
 import * as React from 'react';
 
 export type SafeAreaViewInstance = HostInstance;
+
+/**
+ * On iOS the native component is rendered directly, not through `View`, so
+ * the `aria-*`, `id` and `tabIndex` props have to be resolved here.
+ */
+component SafeAreaViewIOS(
+  ref?: React.RefSetter<SafeAreaViewInstance>,
+  ...props: ViewProps
+) {
+  const RCTSafeAreaViewNativeComponent =
+    require('./RCTSafeAreaViewNativeComponent').default;
+  return (
+    <RCTSafeAreaViewNativeComponent
+      {...resolveAriaProps({...props})}
+      ref={ref}
+    />
+  );
+}
+
+SafeAreaViewIOS.displayName = 'SafeAreaView';
 
 /**
  * Renders content within the safe area boundaries of a device. Currently only applicable to iOS devices with iOS version 11 or later. Automatically applies padding to reflect the portion of the view not covered by navigation bars, tab bars, toolbars, and other ancestor views.
@@ -28,7 +49,7 @@ const SafeAreaView: component(
   ref?: React.RefSetter<SafeAreaViewInstance>,
   ...props: ViewProps
 ) = Platform.select({
-  ios: require('./RCTSafeAreaViewNativeComponent').default,
+  ios: SafeAreaViewIOS,
   default: View,
 });
 
