@@ -14,11 +14,13 @@ import android.text.InputFilter.AllCaps
 import android.text.InputType
 import android.text.Layout
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import androidx.autofill.HintConstants
@@ -729,6 +731,22 @@ class ReactTextInputPropertyTest {
     assertThat(syncEvent.internal_experimental_isSynchronous()).isTrue()
     assertThat(syncEvent.canCoalesce()).isFalse()
     assertThat(syncEvent.internal_getEventCategory()).isEqualTo(EventCategoryDef.DISCRETE)
+  }
+
+  @Test
+  fun testCanDispatchSynchronously() {
+    val text = SpannableStringBuilder("abc")
+    assertThat(ReactTextInputTextWatcher.canDispatchSynchronously(view, text)).isFalse()
+
+    view.isControlled = true
+    assertThat(ReactTextInputTextWatcher.canDispatchSynchronously(view, text)).isTrue()
+
+    // Composing text keeps the asynchronous path.
+    BaseInputConnection.setComposingSpans(text)
+    assertThat(ReactTextInputTextWatcher.canDispatchSynchronously(view, text)).isFalse()
+
+    BaseInputConnection.removeComposingSpans(text)
+    assertThat(ReactTextInputTextWatcher.canDispatchSynchronously(view, text)).isTrue()
   }
 
   @Test
