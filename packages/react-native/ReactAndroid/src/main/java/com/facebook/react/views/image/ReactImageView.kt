@@ -93,7 +93,7 @@ public class ReactImageView(
     private val draweeControllerBuilder: AbstractDraweeControllerBuilder<*, *, *, *>,
     private val globalImageLoadListener: GlobalImageLoadListener?,
     private var callerContext: Any?,
-) : GenericDraweeView(context, buildHierarchy(context)) {
+) : GenericDraweeView(context, GenericDraweeHierarchyBuilder(context.resources).build()) {
 
   private val sources: MutableList<ImageSource> = mutableListOf()
   internal var imageSource: ImageSource? = null
@@ -446,15 +446,18 @@ public class ReactImageView(
       hierarchy.setPlaceholderImage(loadingDrawable, ScalingUtils.ScaleType.CENTER)
     }
 
-    val roundingParams = hierarchy.roundingParams
-    if (roundingParams != null) {
-      if (overlayColor != Color.TRANSPARENT) {
-        roundingParams.setOverlayColor(overlayColor)
-      } else {
-        // make sure the default rounding method is used.
-        roundingParams.setRoundingMethod(RoundingParams.RoundingMethod.BITMAP_ONLY)
+    // Border radius is clipped by BackgroundStyleApplicator, so the Fresco corner radius is
+    // always 0 and rounding params are only kept for overlayColor. Without them, Fresco doesn't
+    // wrap each layer of the hierarchy in a rounded drawable.
+    if (overlayColor != Color.TRANSPARENT) {
+      if (hierarchy.roundingParams?.overlayColor != overlayColor) {
+        hierarchy.roundingParams =
+            RoundingParams.fromCornersRadius(0f)
+                .setPaintFilterBitmap(true)
+                .setOverlayColor(overlayColor)
       }
-      hierarchy.roundingParams = roundingParams
+    } else if (hierarchy.roundingParams != null) {
+      hierarchy.roundingParams = null
     }
     hierarchy.fadeDuration =
         when {
@@ -750,13 +753,5 @@ public class ReactImageView(
     // Fresco lacks support for repeating images, see https://github.com/facebook/fresco/issues/1575
     // We implement it here as a postprocessing step.
     private val tileMatrix = Matrix()
-
-    // We can't specify rounding in XML, so have to do so here
-    private fun buildHierarchy(context: Context) =
-        GenericDraweeHierarchyBuilder(context.resources)
-            .setRoundingParams(
-                RoundingParams.fromCornersRadius(0f).apply { setPaintFilterBitmap(true) },
-            )
-            .build()
   }
 }
