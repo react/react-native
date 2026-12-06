@@ -85,9 +85,13 @@ void ImageShadowNode::updateStateIfNeeded() {
     const auto& resizeMethod = imageProps.resizeMethod;
     const auto& uri = newImageSource.uri;
     bool shouldResize = (resizeMethod == "resize") ||
-        // Only resize for local content/file URIs
+        // Only resize for local content/file URIs, and network URIs behind a
+        // flag (except for tiled images), like ReactImageView.shouldResize
         (resizeMethod == "auto" &&
-         (uri.starts_with("content://") || uri.starts_with("file://")));
+         (uri.starts_with("content://") || uri.starts_with("file://") ||
+          (ReactNativeFeatureFlags::enableNetworkImageResizingAndroid() &&
+           imageProps.resizeMode != ImageResizeMode::Repeat &&
+           (uri.starts_with("http://") || uri.starts_with("https://")))));
     // If we would resize but have no dimensions, skip creating the request
     if (shouldResize &&
         (newImageSource.size.width == 0 || newImageSource.size.height == 0 ||

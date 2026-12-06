@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6655d8d2060699a5ecedebc670b3e104>>
+ * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
  * @flow strict
  * @noformat
  */
@@ -103,6 +103,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableMountingCoordinatorPullModelAndroid: Getter<boolean>,
   enableMutationObserverByDefault: Getter<boolean>,
   enableNativeCSSParsing: Getter<boolean>,
+  enableNetworkImageResizingAndroid: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
   enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
@@ -454,6 +455,10 @@ export const enableMutationObserverByDefault: Getter<boolean> = createNativeFlag
  * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
  */
 export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('enableNativeCSSParsing', false);
+/**
+ * When enabled, an Android Image with `resizeMethod` 'auto' (the default) asks Fresco to downscale http and https images towards the size of the view when decoding, as it already does for local files and as iOS does. Tiled images (`resizeMode` 'repeat') are not resized. When disabled, only local file and content images are resized.
+ */
+export const enableNetworkImageResizingAndroid: Getter<boolean> = createNativeFlagGetter('enableNetworkImageResizingAndroid', false);
 /**
  * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
  */

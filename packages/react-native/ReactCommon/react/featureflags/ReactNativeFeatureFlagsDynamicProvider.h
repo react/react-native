@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2fd75a4f5f414f0fb42ffebc143e6974>>
+ * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
  */
 
 /**
@@ -522,6 +522,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableNativeCSSParsing();
+  }
+
+  bool enableNetworkImageResizingAndroid() override {
+    auto value = values_["enableNetworkImageResizingAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableNetworkImageResizingAndroid();
   }
 
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
