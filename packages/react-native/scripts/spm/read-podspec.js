@@ -236,22 +236,22 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   // Matches:
   //   s.<field> = ["a", "b"]            (array)
   //   s.<field> = "single"              (single value treated as 1-element array)
+  //   s.<field> = "a", "b"              (Ruby builds an array from the list)
   function getArrayField(name /*: string */) /*: Array<string> */ {
     const reArr = new RegExp(`(?:s|spec)\\.${name}\\s*=\\s*\\[([^\\]]*)\\]`);
-    const mArr = content.match(reArr);
-    if (mArr != null) {
-      const inner = mArr[1];
-      const out /*: Array<string> */ = [];
-      const itemRe = /["']([^"']+)["']/g;
-      while (true) {
-        const m = itemRe.exec(inner);
-        if (m == null) break;
-        out.push(m[1]);
-      }
-      return out;
+    const reList = new RegExp(
+      `(?:s|spec)\\.${name}\\s*=\\s*((?:["'][^"']+["']\\s*,\\s*)*["'][^"']+["'])`,
+    );
+    const m = content.match(reArr) ?? content.match(reList);
+    if (m == null) return [];
+    const out /*: Array<string> */ = [];
+    const itemRe = /["']([^"']+)["']/g;
+    while (true) {
+      const im = itemRe.exec(m[1]);
+      if (im == null) break;
+      out.push(im[1]);
     }
-    const single = getStringField(name);
-    return single != null ? [single] : [];
+    return out;
   }
 
   // Matches:  s.dependency "Name"  (with optional version constraint)
@@ -269,6 +269,7 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   // Matches:
   //   s.framework "X"          → ["X"]
   //   s.framework = "X"        → ["X"]
+  //   s.frameworks = "X", "Y"  → ["X","Y"]
   //   s.frameworks = ["X","Y"] → ["X","Y"]
   function getFrameworks(weak /*: boolean */) /*: Array<string> */ {
     const prefix = weak ? 'weak_framework' : 'framework';
