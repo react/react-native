@@ -156,7 +156,7 @@ public abstract class Event<T : Event<T>> {
 
   /**
    * NOTE: This is a transitional method that allows accessing event data from outside the
-   * sublcasses, but inside the package.
+   * subclasses, but inside the package.
    */
   internal fun internal_getEventData(): WritableMap? = getEventData()
 
@@ -164,7 +164,7 @@ public abstract class Event<T : Event<T>> {
 
   /**
    * NOTE: This is a transitional method that allows accessing event category from outside the
-   * sublcasses, but inside the package.
+   * subclasses, but inside the package.
    */
   internal fun internal_getEventCategory(): Int = getEventCategory()
 
@@ -172,7 +172,7 @@ public abstract class Event<T : Event<T>> {
 
   /**
    * NOTE: This is a transitional method that allows accessing event category from outside the
-   * sublcasses, but inside the package.
+   * subclasses, but inside the package.
    */
   internal fun internal_experimental_isSynchronous(): Boolean = experimental_isSynchronous()
 
