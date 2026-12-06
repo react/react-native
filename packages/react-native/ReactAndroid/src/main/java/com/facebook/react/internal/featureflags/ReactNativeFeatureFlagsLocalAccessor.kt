@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d09180773543b2c01eeeced9ec2205a7>>
+ * @generated SignedSource<<ba75759d0fc154338f91a67cccb11956>>
  */
 
 /**
@@ -72,6 +72,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
+  private var enableNetworkImageResizingAndroidCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
@@ -603,6 +604,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableNativeCSSParsing()
       accessedFeatureFlags.add("enableNativeCSSParsing")
       enableNativeCSSParsingCache = cached
+    }
+    return cached
+  }
+
+  override fun enableNetworkImageResizingAndroid(): Boolean {
+    var cached = enableNetworkImageResizingAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableNetworkImageResizingAndroid()
+      accessedFeatureFlags.add("enableNetworkImageResizingAndroid")
+      enableNetworkImageResizingAndroidCache = cached
     }
     return cached
   }
