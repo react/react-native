@@ -82,6 +82,30 @@ public object ReactScrollViewHelper {
     emitScrollEvent(scrollView, ScrollEventType.SCROLL, xVelocity, yVelocity, true)
   }
 
+  /**
+   * With a scroll event throttle, the last scroll positions before scrolling stops can be dropped,
+   * leaving JS with a stale offset (e.g. a missed onEndReached). Called once scrolling has settled
+   * to send the final position.
+   */
+  @JvmStatic
+  internal fun <T> emitFinalScrollEventIfThrottled(scrollView: T)
+      where T : HasScrollEventThrottle?, T : ViewGroup {
+    if (
+        scrollView.scrollEventThrottle >= 17 &&
+            lastDispatchedScrollPositions[scrollView] !=
+                packScrollPosition(scrollView.scrollX, scrollView.scrollY)
+    ) {
+      emitScrollEventNoThrottle(scrollView, 0f, 0f)
+    }
+  }
+
+  // The position of the last scroll event dispatched for each scroll view, so that the final event
+  // is only sent when the throttle actually dropped a newer position.
+  private val lastDispatchedScrollPositions = java.util.WeakHashMap<ViewGroup, Long>()
+
+  private fun packScrollPosition(x: Int, y: Int): Long =
+      (x.toLong() shl 32) or (y.toLong() and 0xffffffffL)
+
   @JvmStatic
   public fun <T> emitScrollBeginDragEvent(scrollView: T)
       where T : HasScrollEventThrottle?, T : ViewGroup {
@@ -165,6 +189,8 @@ public object ReactScrollViewHelper {
       )
       if (scrollEventType == ScrollEventType.SCROLL) {
         scrollView.lastScrollDispatchTime = now
+        lastDispatchedScrollPositions[scrollView] =
+            packScrollPosition(scrollView.scrollX, scrollView.scrollY)
       }
     }
   }
