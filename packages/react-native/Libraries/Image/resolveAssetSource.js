@@ -17,6 +17,7 @@ import type {ImageSource} from './ImageSource';
 import SourceCode from '../NativeModules/specs/NativeSourceCode';
 
 const {AssetRegistry} = require('../../src/private/assets/AssetRegistry');
+const PixelRatio = require('../Utilities/PixelRatio').default;
 const AssetSourceResolver: AssetSourceResolverT =
   require('./AssetSourceResolver').default;
 const {pickScale} = require('./AssetUtils');
@@ -26,6 +27,15 @@ type CustomSourceTransformer = (
 ) => ?ResolvedAssetSource;
 
 let _customSourceTransformers: Array<CustomSourceTransformer> = [];
+
+// Sources resolved for asset IDs. A resolved source depends only on the asset,
+// the platform, the pixel ratio and the script URL, and only the pixel ratio
+// can change, so it is stored with the source.
+const _resolvedAssetSources: Map<
+  number,
+  {pixelRatio: number, source: ResolvedAssetSource},
+> = new Map();
+
 let _serverURL: ?string;
 let _scriptURL: ?string;
 let _sourceCodeScriptURL: ?string;
@@ -120,6 +130,18 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
     return null;
   }
 
+  // A custom source transformer can return a different source on each call, so
+  // resolved sources are only reused while there is none.
+  const canReuse = _customSourceTransformers.length === 0;
+  const pixelRatio = canReuse ? PixelRatio.get() : 0;
+  if (canReuse) {
+    const reused = _resolvedAssetSources.get(source);
+    if (reused != null && reused.pixelRatio === pixelRatio) {
+      // A copy, so that a caller that changes it doesn't change it for others.
+      return {...reused.source};
+    }
+  }
+
   const resolver = new AssetSourceResolver(
     getDevServerURL(),
     getScriptURL(),
@@ -136,7 +158,12 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
     }
   }
 
-  return resolver.defaultAsset();
+  const resolved = resolver.defaultAsset();
+  if (canReuse) {
+    _resolvedAssetSources.set(source, {pixelRatio, source: resolved});
+    return {...resolved};
+  }
+  return resolved;
 }
 
 resolveAssetSource.pickScale = pickScale;
