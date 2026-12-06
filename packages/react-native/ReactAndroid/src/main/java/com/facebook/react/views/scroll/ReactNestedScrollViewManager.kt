@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<acbc1716191446a5c496c66dfa368b52>>
+ * @generated SignedSource<<49e282da02616b49b7b37e9d0cbc2446>>
  */
 
 /**
@@ -243,6 +243,8 @@ constructor(private val fpsListener: FpsListener? = null) :
       scrollView.reactSmoothScrollTo(data.mDestX, data.mDestY)
     } else {
       scrollView.scrollTo(data.mDestX, data.mDestY)
+      // A throttle may have dropped the scroll event of this jump; send the new position.
+      ReactScrollViewHelper.emitFinalScrollEventIfThrottled(scrollView)
     }
   }
 

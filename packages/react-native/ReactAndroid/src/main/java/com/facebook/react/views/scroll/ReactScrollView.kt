@@ -856,6 +856,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
 
               if (stableFrames >= 3) {
                 postTouchRunnable = null
+                ReactScrollViewHelper.emitFinalScrollEventIfThrottled(this@ReactScrollView)
                 if (momentumEndPending) {
                   momentumEndPending = false
                   ReactScrollViewHelper.emitScrollMomentumEndEvent(this@ReactScrollView)
