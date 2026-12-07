@@ -1845,10 +1845,10 @@ interface RCTSurfaceView : public UIView {
 }
 
 interface RCTSwiftUIContainerViewWrapper : public NSObject {
-  public virtual void beginFilterUpdates();
-  public virtual void commitFilterUpdates();
   public virtual UIView* _Nullable contentView();
   public virtual UIView* _Nullable hostingView();
+  public virtual void beginFilterUpdates();
+  public virtual void commitFilterUpdates();
   public virtual void resetStyles();
   public virtual void updateBlurRadius:(NSNumber* radius);
   public virtual void updateContentView:(UIView* view);
