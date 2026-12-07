@@ -38,3 +38,34 @@ test('matches a running dev server for a project root that needs URL encoding', 
     await new Promise(resolve => server.close(() => resolve()));
   }
 });
+
+test('matches a running dev server on an IPv6 host', async () => {
+  const projectRoot = '/root';
+  const app = connect().use('/status', statusMiddleware({projectRoot}));
+  const server = http.createServer(app);
+  const isListening = await new Promise(resolve => {
+    server.once('error', () => resolve(false));
+    server.listen(0, '::1', () => resolve(true));
+  });
+  if (!isListening) {
+    // IPv6 is not available on this machine.
+    return;
+  }
+  try {
+    const address = server.address();
+    if (address == null || typeof address === 'string') {
+      throw new Error('Expected the server to listen on a TCP port');
+    }
+    const devServerUrl = `http://[::1]:${address.port}`;
+
+    expect(await isDevServerRunning(devServerUrl, projectRoot)).toBe(
+      'matched_server_running',
+    );
+    expect(await isDevServerRunning(devServerUrl, '/other/root')).toBe(
+      'port_taken',
+    );
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(() => resolve()));
+  }
+});
