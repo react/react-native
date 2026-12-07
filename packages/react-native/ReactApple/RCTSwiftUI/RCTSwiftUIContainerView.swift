@@ -39,10 +39,12 @@ import UIKit
     return containerViewModel.contentView
   }
 
+  // Starts a new filter list. The `add*` calls that follow append to it, and
+  // `commitFilterUpdates` replaces the current filters with it.
   @objc public func beginFilterUpdates() {
     if !isBatchingFilterUpdates {
       isBatchingFilterUpdates = true
-      pendingFilters = containerViewModel.filters
+      pendingFilters.removeAll()
     }
   }
 
@@ -65,34 +67,34 @@ import UIKit
     }
   }
 
-  @objc public func updateBlurRadius(_ radius: NSNumber) {
+  @objc public func addBlurRadius(_ radius: NSNumber) {
     appendFilter(.blur(radius: CGFloat(radius.floatValue)))
   }
 
-  @objc public func updateGrayscale(_ grayscale: NSNumber) {
+  @objc public func addGrayscale(_ grayscale: NSNumber) {
     appendFilter(.grayscale(amount: CGFloat(grayscale.floatValue)))
   }
 
-  @objc public func updateDropShadow(standardDeviation: NSNumber, x: NSNumber, y: NSNumber, color: UIColor) {
+  @objc public func addDropShadow(standardDeviation: NSNumber, x: NSNumber, y: NSNumber, color: UIColor) {
     appendFilter(
       .dropShadow(
         radius: CGFloat(standardDeviation.floatValue),
         x: CGFloat(x.floatValue),
         y: CGFloat(y.floatValue),
-        color: Color(color)
+        color: color
       )
     )
   }
 
-  @objc public func updateSaturation(_ saturation: NSNumber) {
+  @objc public func addSaturation(_ saturation: NSNumber) {
     appendFilter(.saturation(amount: CGFloat(saturation.floatValue)))
   }
 
-  @objc public func updateContrast(_ contrast: NSNumber) {
+  @objc public func addContrast(_ contrast: NSNumber) {
     appendFilter(.contrast(amount: CGFloat(contrast.floatValue)))
   }
 
-  @objc public func updateHueRotate(_ degrees: NSNumber) {
+  @objc public func addHueRotate(_ degrees: NSNumber) {
     appendFilter(.hueRotation(degrees: CGFloat(degrees.floatValue)))
   }
 
@@ -113,7 +115,9 @@ import UIKit
 enum SwiftUIFilter: Equatable {
   case blur(radius: CGFloat)
   case grayscale(amount: CGFloat)
-  case dropShadow(radius: CGFloat, x: CGFloat, y: CGFloat, color: Color)
+  // `UIColor` compares by value, so an unchanged shadow color does not make
+  // `commitFilterUpdates` publish a new filter list.
+  case dropShadow(radius: CGFloat, x: CGFloat, y: CGFloat, color: UIColor)
   case saturation(amount: CGFloat)
   case contrast(amount: CGFloat)
   case hueRotation(degrees: CGFloat)
@@ -130,11 +134,12 @@ struct SwiftUIContainerView: View {
   var body: some View {
     if let contentView = viewModel.contentView {
       let filters = viewModel.filters
-      // The view type must not depend on the filters. If it does, a change to the
-      // filter types, order or count makes SwiftUI rebuild the view tree, which
-      // removes the content view from the window for a moment (a focused
+      // The view's identity must not depend on the filters. If it does, a change
+      // to the filter types, order or count makes SwiftUI rebuild the view tree,
+      // which removes the content view from the window for a moment (a focused
       // TextInput loses focus). So the first filters go into a fixed number of
-      // slots, and only the filters after the last slot change the view type.
+      // slots, and only the filters after the last slot can change the view's
+      // identity.
       UIViewWrapper(view: contentView)
         .modifier(FilterSlot(filter: filters.element(at: 0)))
         .modifier(FilterSlot(filter: filters.element(at: 1)))
@@ -171,7 +176,7 @@ private struct FilterSlot: ViewModifier {
       shadowRadius = radius
       shadowX = x
       shadowY = y
-      shadowColor = color
+      shadowColor = Color(color)
     case let .saturation(amount):
       saturation = amount
     case let .contrast(amount):
@@ -193,8 +198,9 @@ private struct FilterSlot: ViewModifier {
   }
 }
 
-// Applies the filters after the last slot. These change the view type, so a
-// change to them rebuilds the view tree.
+// Applies the filters after the last slot. A change in the number of these
+// filters switches between the `if` and `else` branches, which changes the
+// view's identity and rebuilds the view tree.
 private struct OverflowFilters: ViewModifier {
   let filters: ArraySlice<SwiftUIFilter>
 
