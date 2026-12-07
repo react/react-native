@@ -1333,6 +1333,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper beginFilterUpdates];
     [_swiftUIWrapper resetStyles];
   }
   self.layer.opacity = (float)_props->opacity;
@@ -1398,6 +1399,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _filterLayer.zPosition = CGFLOAT_MAX;
       [layer addSublayer:_filterLayer];
     }
+  }
+  if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper commitFilterUpdates];
   }
 
   // background image

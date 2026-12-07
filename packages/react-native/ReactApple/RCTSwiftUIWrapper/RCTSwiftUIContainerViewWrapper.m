@@ -38,6 +38,16 @@
   [self.swiftContainerView resetStyles];
 }
 
+- (void)beginFilterUpdates
+{
+  [self.swiftContainerView beginFilterUpdates];
+}
+
+- (void)commitFilterUpdates
+{
+  [self.swiftContainerView commitFilterUpdates];
+}
+
 - (void)updateContentView:(UIView *)view
 {
   return [self.swiftContainerView updateContentView:view];

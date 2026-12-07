@@ -22,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)updateContentView:(UIView *)view;
 - (UIView *_Nullable)hostingView;
 - (void)resetStyles;
+- (void)beginFilterUpdates;
+- (void)commitFilterUpdates;
 - (void)updateLayoutWithBounds:(CGRect)bounds;
 
 @end
