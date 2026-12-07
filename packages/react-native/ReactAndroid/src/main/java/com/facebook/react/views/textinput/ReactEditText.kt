@@ -315,7 +315,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (DEBUG_MODE) {
       FLog.e(TAG, "finalize[$id] delete cached spannable")
     }
-    TextLayoutManager.deleteCachedSpannableForTag(id)
+    TextLayoutManager.deleteCachedSpannableForTag(UIManagerHelper.getReactContext(this), id)
   }
 
   // After the text changes inside an EditText, TextView checks if a layout() has been requested.
@@ -361,7 +361,14 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             }
           }
     }
-    return super.onTouchEvent(ev)
+    return try {
+      super.onTouchEvent(ev)
+    } catch (e: IndexOutOfBoundsException) {
+      // AOSP Editor can query a stale Layout line when the text shrinks during a cursor or
+      // selection handle drag (e.g. Editor.performCursorDrag -> DynamicLayout.getLineStart).
+      logSoftException(TAG, e)
+      true
+    }
   }
 
   private fun canScrollInGestureDirection(deltaX: Float, deltaY: Float): Boolean {
@@ -1281,7 +1288,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         sb.length,
         Spannable.SPAN_INCLUSIVE_INCLUSIVE,
     )
-    TextLayoutManager.setCachedSpannableForTag(id, sb)
+    TextLayoutManager.setCachedSpannableForTag(UIManagerHelper.getReactContext(this), id, sb)
   }
 
   public fun setEventDispatcher(eventDispatcher: EventDispatcher?) {

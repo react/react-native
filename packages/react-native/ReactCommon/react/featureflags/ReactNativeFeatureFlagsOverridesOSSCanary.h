@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a1bae43cd758186d0ef2bd0bbc0784ee>>
+ * @generated SignedSource<<99ea4b4d982b5149e7400e2ad0a45efd>>
  */
 
 /**
@@ -38,6 +38,10 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
   }
 
   bool enableIntersectionObserverByDefault() override {
+    return true;
+  }
+
+  bool enableResizeObserverByDefault() override {
     return true;
   }
 

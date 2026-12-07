@@ -121,6 +121,8 @@ const char* YGErrataToString(const YGErrata value) {
       return "min-size-undefined-instead-of-auto";
     case YGErrataFlexFirstPassUsesRunningTotals:
       return "flex-first-pass-uses-running-totals";
+    case YGErrataFitContentRowKeepsMaxContentWidth:
+      return "fit-content-row-keeps-max-content-width";
     case YGErrataAll:
       return "all";
     case YGErrataClassic:
@@ -135,6 +137,8 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
+    case YGExperimentalFeatureMinContentHeightAtGivenWidth:
+      return "min-content-height-at-given-width";
   }
   return "unknown";
 }
@@ -255,6 +259,8 @@ const char* YGOverflowToString(const YGOverflow value) {
       return "hidden";
     case YGOverflowScroll:
       return "scroll";
+    case YGOverflowClip:
+      return "clip";
   }
   return "unknown";
 }

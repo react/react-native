@@ -107,7 +107,11 @@ AnimationBackend::AnimationBackend(
   }
 }
 
-AnimationBackend::~AnimationBackend() = default;
+AnimationBackend::~AnimationBackend() {
+  if (auto uiManager = uiManager_.lock()) {
+    uiManager->unregisterCommitHook(*commitHook_);
+  }
+}
 
 void AnimationBackend::unpackMutations(
     AnimationMutations& mutations,

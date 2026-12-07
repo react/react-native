@@ -1623,7 +1623,10 @@ declare module 'fs' {
     cache?: any,
     callback?: (err: ?ErrnoError, resolvedPath: string) => void,
   ): void;
-  declare function realpathSync(path: string, cache?: any): string;
+  declare var realpathSync: {
+    (path: string, cache?: any): string,
+    native(path: string): string,
+  };
   declare function unlink(
     path: string,
     callback?: (err: ?ErrnoError) => void,
@@ -2282,7 +2285,7 @@ declare module 'fs' {
     read(): Promise<?Dirent>;
     read(cb: (err?: Error, dirent: ?Dirent) => void): void;
     readSync(): ?Dirent;
-    @@asyncIterator(): AsyncIterator<Dirent>;
+    [Symbol.asyncIterator](): AsyncIterator<Dirent>;
   }
   type AppendOrWriteToFileHandle = (
     data:
@@ -3561,7 +3564,7 @@ declare class readline$Interface extends events$EventEmitter {
       ...
     },
   ): void;
-  @@asyncIterator(): AsyncIterator<string>;
+  [Symbol.asyncIterator](): AsyncIterator<string>;
 }
 
 declare module 'readline' {
@@ -3654,7 +3657,7 @@ declare class stream$Readable extends stream$Stream {
   _read(size: number): void;
   _destroy(error: ?Error, callback: (error?: Error) => void): void;
   push(chunk: ?(Buffer | Uint8Array | string), encoding?: string): boolean;
-  @@asyncIterator(): AsyncIterator<string | Buffer>;
+  [Symbol.asyncIterator](): AsyncIterator<string | Buffer>;
 }
 
 type writableStreamOptions = {
@@ -4336,7 +4339,7 @@ declare module 'url' {
     options?: Readonly<{windows?: boolean}>,
   ): string;
   declare class URLSearchParams {
-    @@iterator(): Iterator<[string, string]>;
+    [Symbol.iterator](): Iterator<[string, string]>;
 
     size: number;
 

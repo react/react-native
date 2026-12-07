@@ -363,7 +363,7 @@ declare class DOMRect extends DOMRectReadOnly {
 }
 
 declare class DOMRectList {
-  @@iterator(): Iterator<DOMRect>;
+  [Symbol.iterator](): Iterator<DOMRect>;
   item(index: number): DOMRect;
   length: number;
   [index: number]: DOMRect;
@@ -436,6 +436,7 @@ declare type IntersectionObserverCallback = (
 declare type IntersectionObserverOptions = {
   root?: Node | null,
   rootMargin?: string,
+  scrollMargin?: string,
   threshold?: number | Array<number>,
   // React Native-specific extension. Thresholds expressed as a fraction of the
   // root's size (instead of the target's size).
@@ -443,8 +444,8 @@ declare type IntersectionObserverOptions = {
   ...
 };
 
-// The `delay`, `scrollMargin` and `trackVisibility` options are not supported
-// in React Native and will throw if provided.
+// The `delay` and `trackVisibility` options are not supported in React Native
+// and will throw if provided.
 declare class IntersectionObserver {
   constructor(
     callback: IntersectionObserverCallback,
@@ -454,6 +455,7 @@ declare class IntersectionObserver {
   observe(target: Element): void;
   readonly root: Element | null;
   readonly rootMargin: string;
+  readonly scrollMargin: string;
   // React Native-specific extension. The thresholds expressed as a fraction of
   // the root's size (set via the `rnRootThreshold` option).
   readonly rnRootThresholds: ReadonlyArray<number> | null;
@@ -592,7 +594,7 @@ type HeadersInit =
 // TODO Heades and URLSearchParams are almost the same thing.
 // Could it somehow be abstracted away?
 declare class Headers {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
   append(name: string, value: string): void;
   constructor(init?: HeadersInit): void;
   delete(name: string): void;
@@ -614,7 +616,7 @@ declare class Headers {
 }
 
 declare class URLSearchParams {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
 
   append(name: string, value: string): void;
 
@@ -844,7 +846,7 @@ declare class FileSystemDirectoryHandle extends FileSystemHandle {
   resolve(possibleDescendant: FileSystemHandle): Promise<Array<string> | null>;
 
   // Async iterator functions
-  @@asyncIterator(): AsyncIterator<[string, FileSystemHandle]>;
+  [Symbol.asyncIterator](): AsyncIterator<[string, FileSystemHandle]>;
   entries(): AsyncIterator<[string, FileSystemHandle]>;
   keys(): AsyncIterator<string>;
   values(): AsyncIterator<FileSystemHandle>;
