@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8dca25c44632b8b14c5cdac75a3f36f8>>
+ * @generated SignedSource<<33315e02536511caa688476d20c2163e>>
  */
 
 /**
@@ -172,7 +172,7 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableFlexboxAutoMinSizeInStrictMode();
 
   /**
-   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
    */
   RN_EXPORT static bool enableFlushSync();
 

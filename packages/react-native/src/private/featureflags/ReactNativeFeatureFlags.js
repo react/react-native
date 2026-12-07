@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ff9174ad2300bfbda024e33301373672>>
+ * @generated SignedSource<<39246afe1c953eb13f87ed6dfd83a029>>
  * @flow strict
  * @noformat
  */
@@ -332,7 +332,7 @@ export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableF
  */
 export const enableFlexboxAutoMinSizeInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexboxAutoMinSizeInStrictMode', false);
 /**
- * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+ * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
  */
 export const enableFlushSync: Getter<boolean> = createNativeFlagGetter('enableFlushSync', false);
 /**

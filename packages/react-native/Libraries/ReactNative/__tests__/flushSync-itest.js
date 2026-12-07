@@ -18,7 +18,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef, startTransition, useLayoutEffect, useState} from 'react';
-import {View, unstable_flushSync as maybeFlushSync} from 'react-native';
+import {View, flushSync as maybeFlushSync} from 'react-native';
 
 let log: Array<string> = [];
 let setN: (n: number) => void = () => {};

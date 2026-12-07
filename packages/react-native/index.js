@@ -376,8 +376,8 @@ module.exports = {
     return require('./Libraries/ReactNative/RendererProxy').findNodeHandle;
   },
   // $FlowFixMe[unsafe-getters-setters]
-  get unstable_flushSync() {
-    // Only available when the `enableFlushSync` feature flag is enabled.
+  get flushSync() {
+    // Only available in the canary and experimental release levels for now.
     if (
       !require('./src/private/featureflags/ReactNativeFeatureFlags').enableFlushSync()
     ) {
