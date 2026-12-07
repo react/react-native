@@ -376,6 +376,22 @@ TEST_F(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
 
   EXPECT_FALSE(
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+
+  /*
+   * Changing only one dimension *must* dirty the Yoga node too.
+   */
+  auto setHeightOnly = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setSize({.width = 100, .height = 250});
+    return newShadowNode;
+  };
+
+  auto resizedRootShadowNode = newRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), setHeightOnly);
+
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*resizedRootShadowNode).layoutIfNeeded());
 }
 
 TEST_F(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
