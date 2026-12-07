@@ -29,7 +29,8 @@ class FantomTextInputProps : public BaseTextInputProps {
 #if RN_DEBUG_STRING_CONVERTIBLE
   SharedDebugStringConvertibleList getDebugProps() const override
   {
-    return BaseTextInputProps::getDebugProps() +
+    // BaseTextInputProps inherits getDebugProps() from both ViewProps and BaseTextProps.
+    return ViewProps::getDebugProps() +
         SharedDebugStringConvertibleList{debugStringConvertibleItem("isControlled", isControlled, false)};
   }
 #endif
