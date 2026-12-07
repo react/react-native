@@ -5510,7 +5510,9 @@ declare class HTMLSelectElement extends HTMLElement {
   setCustomValidity(error: string): void;
 }
 
+// $FlowFixMe[incompatible-variance]
 declare class HTMLOptionsCollection extends HTMLCollection<HTMLOptionElement> {
+  // $FlowFixMe[incompatible-type]
   selectedIndex: number;
   add(
     element: HTMLOptionElement | HTMLOptGroupElement,
