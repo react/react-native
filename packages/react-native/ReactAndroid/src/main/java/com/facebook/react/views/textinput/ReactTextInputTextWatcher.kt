@@ -8,7 +8,9 @@
 package com.facebook.react.views.textinput
 
 import android.text.Editable
+import android.text.Spannable
 import android.text.TextWatcher
+import android.view.inputmethod.BaseInputConnection
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.WritableNativeMap
@@ -63,6 +65,9 @@ internal class ReactTextInputTextWatcher(
     }
 
     // The event that contains the event counter and updates it must be sent first.
+    val isSynchronous =
+        ReactNativeFeatureFlags.enableSynchronousTextInputChange() &&
+            canDispatchSynchronously(editText, s)
     eventDispatcher?.dispatchEvent(
         ReactTextChangedEvent(
             surfaceId,
@@ -71,6 +76,7 @@ internal class ReactTextInputTextWatcher(
             editText.incrementAndGetEventCounter(),
             editText.selectionStart,
             editText.selectionEnd,
+            isSynchronous,
         ),
     )
   }
@@ -103,4 +109,15 @@ internal class ReactTextInputTextWatcher(
       val lineCount = editText.layout?.lineCount
       return editText.isMultiline && lineCount != null && lineCount != previousLineCount
     }
+
+  internal companion object {
+    /**
+     * A change of a controlled input can be dispatched synchronously, so a value that JS changes or
+     * rejects is drawn in the same frame. Composing text (IME composition, e.g. CJK input) keeps
+     * the asynchronous path, as on iOS.
+     */
+    internal fun canDispatchSynchronously(editText: ReactEditText, text: CharSequence): Boolean =
+        editText.isControlled &&
+            !(text is Spannable && BaseInputConnection.getComposingSpanStart(text) != -1)
+  }
 }

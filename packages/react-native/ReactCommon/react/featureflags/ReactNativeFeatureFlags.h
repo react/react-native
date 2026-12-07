@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8dca25c44632b8b14c5cdac75a3f36f8>>
+ * @generated SignedSource<<e8bc692c4fd76001e92c8ca59391816a>>
  */
 
 /**
@@ -305,6 +305,11 @@ class ReactNativeFeatureFlags {
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.
    */
   RN_EXPORT static bool enableSwiftUIBasedFilters();
+
+  /**
+   * When enabled, a controlled TextInput dispatches onChange as a synchronous event, so a value that JavaScript changes or rejects is drawn in the same frame as the keystroke.
+   */
+  RN_EXPORT static bool enableSynchronousTextInputChange();
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

@@ -210,6 +210,30 @@ class RewriteInvalidCharactersAndClearExample extends React.Component<
   }
 }
 
+function RewriteVisibleCharactersExample(): React.Node {
+  const [digits, setDigits] = useState('');
+  const [upper, setUpper] = useState('');
+  return (
+    <View>
+      <RNTesterText>Digits only (letters are rejected)</RNTesterText>
+      <ExampleTextInput
+        testID="rewrite_digits_only_input"
+        autoCorrect={false}
+        onChangeText={text => setDigits(text.replace(/[^0-9]/g, ''))}
+        value={digits}
+      />
+      <RNTesterText>Uppercase</RNTesterText>
+      <ExampleTextInput
+        testID="rewrite_uppercase_input"
+        autoCorrect={false}
+        autoCapitalize="none"
+        onChangeText={text => setUpper(text.toUpperCase())}
+        value={upper}
+      />
+    </View>
+  );
+}
+
 type ExampleRef = {current: null | React.ElementRef<typeof ExampleTextInput>};
 
 class SubmitBehaviorExample extends React.Component<{...}> {
@@ -857,6 +881,13 @@ module.exports = [
     title: 'Live Re-Write (no spaces allowed) and clear',
     render: function (): React.Node {
       return <RewriteInvalidCharactersAndClearExample />;
+    },
+  },
+  {
+    name: 'rewriteVisibleCharacters',
+    title: 'Live Re-Write (digits only, uppercase)',
+    render: function (): React.Node {
+      return <RewriteVisibleCharactersExample />;
     },
   },
   {

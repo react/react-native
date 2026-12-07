@@ -11,6 +11,7 @@
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
 #include <react/renderer/core/ConcreteComponentDescriptor.h>
 #include <react/renderer/core/propsConversions.h>
+#include <react/renderer/debug/debugStringConvertibleUtils.h>
 #include "../render/TextLayout.h"
 
 namespace facebook::react {
@@ -24,6 +25,15 @@ class FantomTextInputProps : public BaseTextInputProps {
   {
   }
   bool secureTextEntry{};
+
+#if RN_DEBUG_STRING_CONVERTIBLE
+  SharedDebugStringConvertibleList getDebugProps() const override
+  {
+    // BaseTextInputProps inherits getDebugProps() from both ViewProps and BaseTextProps.
+    return ViewProps::getDebugProps() +
+        SharedDebugStringConvertibleList{debugStringConvertibleItem("isControlled", isControlled, false)};
+  }
+#endif
 };
 
 // NOLINTNEXTLINE(facebook-hte-CArray, modernize-avoid-c-arrays)
