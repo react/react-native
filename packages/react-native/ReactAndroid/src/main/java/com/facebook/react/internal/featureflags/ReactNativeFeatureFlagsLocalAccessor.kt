@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d09180773543b2c01eeeced9ec2205a7>>
+ * @generated SignedSource<<dee0e134a4372923b75966dd5d4c42c5>>
  */
 
 /**
@@ -56,6 +56,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
+  private var enableImagePrepareForDisplayIOSCache: Boolean? = null
   private var enableImageTransparentTintColorCache: Boolean? = null
   private var enableImmediateUpdateModeForContentOffsetChangesCache: Boolean? = null
   private var enableImmediateUpdateModeForScrollContentViewCache: Boolean? = null
@@ -443,6 +444,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableImagePrefetchingAndroid()
       accessedFeatureFlags.add("enableImagePrefetchingAndroid")
       enableImagePrefetchingAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enableImagePrepareForDisplayIOS(): Boolean {
+    var cached = enableImagePrepareForDisplayIOSCache
+    if (cached == null) {
+      cached = currentProvider.enableImagePrepareForDisplayIOS()
+      accessedFeatureFlags.add("enableImagePrepareForDisplayIOS")
+      enableImagePrepareForDisplayIOSCache = cached
     }
     return cached
   }
