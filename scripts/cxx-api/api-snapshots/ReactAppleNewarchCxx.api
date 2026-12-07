@@ -1847,15 +1847,17 @@ interface RCTSurfaceView : public UIView {
 interface RCTSwiftUIContainerViewWrapper : public NSObject {
   public virtual UIView* _Nullable contentView();
   public virtual UIView* _Nullable hostingView();
+  public virtual void addBlurRadius:(NSNumber* radius);
+  public virtual void addContrast:(NSNumber* contrast);
+  public virtual void addDropShadow:x:y:color:(NSNumber* standardDeviation, NSNumber* x, NSNumber* y, UIColor* color);
+  public virtual void addGrayscale:(NSNumber* grayscale);
+  public virtual void addHueRotate:(NSNumber* degrees);
+  public virtual void addSaturation:(NSNumber* saturation);
+  public virtual void beginFilterUpdates();
+  public virtual void commitFilterUpdates();
   public virtual void resetStyles();
-  public virtual void updateBlurRadius:(NSNumber* radius);
   public virtual void updateContentView:(UIView* view);
-  public virtual void updateContrast:(NSNumber* contrast);
-  public virtual void updateDropShadow:x:y:color:(NSNumber* standardDeviation, NSNumber* x, NSNumber* y, UIColor* color);
-  public virtual void updateGrayscale:(NSNumber* grayscale);
-  public virtual void updateHueRotate:(NSNumber* degrees);
   public virtual void updateLayoutWithBounds:(CGRect bounds);
-  public virtual void updateSaturation:(NSNumber* saturation);
 }
 
 interface RCTSwitchComponentView : public RCTViewComponentView {
