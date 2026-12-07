@@ -65,6 +65,7 @@ const {
   MissingTypeParameterGenericParserError,
   MoreThanOneTypeParameterGenericParserError,
   UnnamedFunctionParamParserError,
+  UnsupportedFunctionRestParamParserError,
   UnsupportedObjectDirectRecursivePropertyParserError,
 } = require('./errors');
 const {
@@ -342,6 +343,16 @@ function translateFunctionTypeAnnotation(
 ): NativeModuleFunctionTypeAnnotation {
   type Param = NamedShape<Nullable<NativeModuleParamTypeAnnotation>>;
   const params: Array<Param> = [];
+
+  const restParam = parser.getFunctionTypeAnnotationRestParameter(
+    functionTypeAnnotation,
+  );
+  if (restParam != null) {
+    throw new UnsupportedFunctionRestParamParserError(
+      hasteModuleName,
+      restParam,
+    );
+  }
 
   for (const param of parser.getFunctionTypeAnnotationParameters(
     functionTypeAnnotation,
