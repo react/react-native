@@ -362,6 +362,9 @@ class KeyboardAvoidingView extends React.Component<
           keyboardVerticalOffset={keyboardVerticalOffset}
           onKeyboardInsetChange={this._onKeyboardInsetChange}
           onLayout={onLayout}
+          pointerEvents={
+            behavior === 'translate-with-padding' ? 'box-none' : undefined
+          }
           style={[
             style,
             behavior === 'height' && {maxHeight: this._keyboardMaxHeight},
@@ -374,6 +377,7 @@ class KeyboardAvoidingView extends React.Component<
           {...props}>
           {behavior === 'position' ? (
             <Animated.View
+              pointerEvents="box-none"
               style={[contentContainerStyle, {bottom: this._keyboardInset}]}>
               {children}
             </Animated.View>
