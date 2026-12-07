@@ -9,6 +9,7 @@ package com.facebook.react.views.text.internal.span
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
 import android.text.Layout
 import com.facebook.react.views.text.TextDecorationStyle
 import com.facebook.react.views.text.drawSpannedDecoration
@@ -28,8 +29,14 @@ internal class ReactUnderlineSpan(
 ) : CanvasEffectSpan(), ReactSpan {
 
   override fun onDraw(start: Int, end: Int, canvas: Canvas, layout: Layout) {
-    drawSpannedDecoration(start, end, canvas, layout, color, style) { _, baseline, thickness ->
-      baseline + thickness + 1f
+    drawSpannedDecoration(start, end, canvas, layout, color, style) { paint, baseline, thickness ->
+      // Use the font's underline position (top edge of the line) so the stroke sits where
+      // the platform UnderlineSpan put it; the stroke is centred on y, hence thickness / 2.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        baseline + paint.underlinePosition + thickness / 2f
+      } else {
+        baseline + thickness + 1f
+      }
     }
   }
 }
