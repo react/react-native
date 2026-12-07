@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
+ * @generated SignedSource<<bf3a62e3d211d9c3b11d1bfa876c913a>>
  */
 
 /**
@@ -513,6 +513,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableResizeObserverByDefault();
+  }
+
+  bool enableScrollStateUpdateThrottling() override {
+    auto value = values_["enableScrollStateUpdateThrottling"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableScrollStateUpdateThrottling();
   }
 
   bool enableSwiftUIBasedFilters() override {

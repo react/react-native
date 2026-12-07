@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14682373d73e29327ec3c39882e59af5>>
+ * @generated SignedSource<<16bc52cc4dbb39bd0f6d669c8372ab12>>
  */
 
 /**
@@ -72,6 +72,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
+  private var enableScrollStateUpdateThrottlingCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
@@ -587,6 +588,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableResizeObserverByDefault()
       enableResizeObserverByDefaultCache = cached
+    }
+    return cached
+  }
+
+  override fun enableScrollStateUpdateThrottling(): Boolean {
+    var cached = enableScrollStateUpdateThrottlingCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableScrollStateUpdateThrottling()
+      enableScrollStateUpdateThrottlingCache = cached
     }
     return cached
   }

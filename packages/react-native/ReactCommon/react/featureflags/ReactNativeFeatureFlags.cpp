@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<81cd9f64e05f8e5d59eb79c0ecfeda86>>
+ * @generated SignedSource<<552c7481723caa6958a076dd7591577e>>
  */
 
 /**
@@ -232,6 +232,10 @@ bool ReactNativeFeatureFlags::enablePropsUpdateReconciliationAndroid() {
 
 bool ReactNativeFeatureFlags::enableResizeObserverByDefault() {
   return getAccessor().enableResizeObserverByDefault();
+}
+
+bool ReactNativeFeatureFlags::enableScrollStateUpdateThrottling() {
+  return getAccessor().enableScrollStateUpdateThrottling();
 }
 
 bool ReactNativeFeatureFlags::enableSwiftUIBasedFilters() {

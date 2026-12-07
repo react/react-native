@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd9e1488fc6f936de946496ad5549e7e>>
+ * @generated SignedSource<<4f97a03c90e960400ff4e7035718f9ca>>
  */
 
 /**
@@ -234,6 +234,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableResizeObserverByDefault() override {
+    return false;
+  }
+
+  bool enableScrollStateUpdateThrottling() override {
     return false;
   }
 

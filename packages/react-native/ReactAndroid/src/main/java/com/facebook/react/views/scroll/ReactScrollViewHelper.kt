@@ -12,6 +12,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Point
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.OverScroller
@@ -24,6 +25,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.fabric.FabricUIManager
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.PixelUtil.toDIPFromPixel
 import com.facebook.react.uimanager.PixelUtil.toPixelFromDIP
 import com.facebook.react.uimanager.ReactClippingViewGroup
@@ -45,6 +47,10 @@ public object ReactScrollViewHelper {
   private const val CONTENT_OFFSET_TOP = "contentOffsetTop"
   private const val SCROLL_AWAY_PADDING_TOP = "scrollAwayPaddingTop"
   private const val SCROLL_AWAY_PADDING_BOTTOM = "scrollAwayPaddingBottom"
+
+  // With `enableScrollStateUpdateThrottling`, the shortest time between two scroll state updates
+  // sent while scrolling.
+  private const val SCROLL_STATE_UPDATE_INTERVAL_MS: Long = 100
 
   public const val MOMENTUM_DELAY: Long = 20
   public const val OVER_SCROLL_ALWAYS: String = "always"
@@ -370,6 +376,9 @@ public object ReactScrollViewHelper {
       return
     }
     val scrollState = scrollView.reactScrollViewScrollState
+    // Any update makes a scheduled one unnecessary. See `updateFabricScrollStateWhileScrolling`.
+    scrollState.lastStateUpdateTimeMs = SystemClock.uptimeMillis()
+    scrollState.isStateUpdateScheduled = false
 
     // User driven scrolling should disable scroll state updates coming from Fabric
     scrollState.isUpdatedByScroll = true
@@ -464,12 +473,53 @@ public object ReactScrollViewHelper {
           T : HasScrollState?,
           T : HasStateWrapper?,
           T : ViewGroup {
-    // Race an UpdateState with every onScroll. This makes it more likely that, in Fabric,
-    // when JS processes the scroll event, the C++ ShadowNode representation will have a
-    // "more correct" scroll position. It will frequently be /incorrect/ but this decreases
-    // the error as much as possible.
-    updateFabricScrollState(scrollView, scrollView.scrollX, scrollView.scrollY)
+    if (
+        ReactNativeFeatureFlags.enableScrollStateUpdateThrottling() &&
+            !ReactNativeFeatureFlags.enableViewCulling() &&
+            !ReactNativeFeatureFlags.useTraitHiddenOnAndroid()
+    ) {
+      updateFabricScrollStateWhileScrolling(scrollView)
+    } else {
+      // Race an UpdateState with every onScroll. This makes it more likely that, in Fabric,
+      // when JS processes the scroll event, the C++ ShadowNode representation will have a
+      // "more correct" scroll position. It will frequently be /incorrect/ but this decreases
+      // the error as much as possible.
+      updateFabricScrollState(scrollView, scrollView.scrollX, scrollView.scrollY)
+    }
     emitScrollEvent(scrollView, xVelocity, yVelocity)
+  }
+
+  /**
+   * Each scroll state update commits the shadow tree, then diffs and mounts it. While the content
+   * scrolls, this sends the scroll position to the state at most every
+   * [SCROLL_STATE_UPDATE_INTERVAL_MS], with a trailing update so the state is never further behind.
+   * The places that update the state when a scroll ends or a `scrollTo` runs call
+   * [updateFabricScrollState] directly: they are not throttled and drop the trailing update. Unlike
+   * iOS, this also throttles scroll changes that don't come from a touch, such as one caused by a
+   * layout change. View Culling reads the position from the state to decide which views to mount,
+   * so it keeps an update on every scroll event.
+   */
+  private fun <T> updateFabricScrollStateWhileScrolling(scrollView: T)
+      where T : HasScrollState?, T : HasStateWrapper?, T : ViewGroup {
+    val scrollState = scrollView.reactScrollViewScrollState
+    val elapsed = SystemClock.uptimeMillis() - scrollState.lastStateUpdateTimeMs
+    if (elapsed >= SCROLL_STATE_UPDATE_INTERVAL_MS) {
+      updateFabricScrollState(scrollView, scrollView.scrollX, scrollView.scrollY)
+      return
+    }
+    if (scrollState.isStateUpdateScheduled) {
+      return
+    }
+    scrollState.isStateUpdateScheduled = true
+    scrollView.postOnAnimationDelayed(
+        {
+          // The view may have been given another scroll state since.
+          if (scrollView.reactScrollViewScrollState.isStateUpdateScheduled) {
+            updateFabricScrollState(scrollView, scrollView.scrollX, scrollView.scrollY)
+          }
+        },
+        SCROLL_STATE_UPDATE_INTERVAL_MS - elapsed,
+    )
   }
 
   public fun <T> registerFlingAnimator(scrollView: T)
@@ -682,6 +732,12 @@ public object ReactScrollViewHelper {
       /** Get true if the component submitted the state through user scrolling */
       var isUpdatedByScroll: Boolean = false,
   ) {
+    /** Uptime of the last scroll state update, in milliseconds */
+    internal var lastStateUpdateTimeMs: Long = 0
+
+    /** Get true if a trailing scroll state update is posted */
+    internal var isStateUpdateScheduled: Boolean = false
+
     /** Set the final scroll position after scrolling animation is finished */
     public fun setFinalAnimatedPositionScroll(
         finalAnimatedPositionScrollX: Int,

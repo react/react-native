@@ -38,6 +38,10 @@ static const CGFloat kClippingLeeway = 44.0;
 // Well past UIKit's fixed-duration `setContentOffset:animated:` animation.
 static const NSTimeInterval kProgrammaticScrollEndFallbackDelay = 1.0;
 
+// With `enableScrollStateUpdateThrottling`, the shortest time between two content offset state updates while the user
+// scrolls the content.
+static const NSTimeInterval kContentOffsetStateUpdateInterval = 0.1;
+
 static UIScrollViewKeyboardDismissMode RCTUIKeyboardDismissModeFromProps(const ScrollViewProps &props)
 {
   switch (props.keyboardDismissMode) {
@@ -165,6 +169,11 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   BOOL _avoidAdjustmentForMaintainVisibleContentPosition;
 
   RCTVirtualViewContainerState *_virtualViewContainerState;
+
+  // When the content offset state was last updated, and whether a trailing update is scheduled.
+  // See `_updateStateWithContentOffsetWhileScrolling`.
+  NSTimeInterval _lastContentOffsetStateUpdateTime;
+  BOOL _isContentOffsetStateUpdateScheduled;
 }
 
 + (RCTScrollViewComponentView *_Nullable)findScrollViewComponentViewForView:(UIView *)view
@@ -743,11 +752,51 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   return [super focusItemsInRect:rect];
 }
 
+// Each content offset state update commits the shadow tree, then diffs and mounts it. With
+// `enableScrollStateUpdateThrottling`, while the user scrolls the content (a drag, its momentum or a scroll to top),
+// the offset reaches the state at most every `kContentOffsetStateUpdateInterval`, with a trailing update so it is never
+// further behind. The end of a drag, of momentum and of a scroll to top still update it at once, and programmatic
+// scrolls are not throttled. View Culling reads the offset from the state to decide which views to mount, so it keeps
+// an update on every frame.
+- (void)_updateStateWithContentOffsetWhileScrolling
+{
+  if (!_isUserTriggeredScrolling || !ReactNativeFeatureFlags::enableScrollStateUpdateThrottling() ||
+      ReactNativeFeatureFlags::enableViewCulling()) {
+    [self _updateStateWithContentOffset];
+    return;
+  }
+
+  NSTimeInterval elapsed = CACurrentMediaTime() - _lastContentOffsetStateUpdateTime;
+  if (elapsed >= kContentOffsetStateUpdateInterval) {
+    [self _updateStateWithContentOffset];
+    return;
+  }
+
+  if (_isContentOffsetStateUpdateScheduled) {
+    return;
+  }
+  _isContentOffsetStateUpdateScheduled = YES;
+  __weak __typeof(self) weakSelf = self;
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)((kContentOffsetStateUpdateInterval - elapsed) * NSEC_PER_SEC)),
+      dispatch_get_main_queue(),
+      ^{
+        __typeof(self) strongSelf = weakSelf;
+        if (strongSelf && strongSelf->_isContentOffsetStateUpdateScheduled) {
+          [strongSelf _updateStateWithContentOffset];
+        }
+      });
+}
+
 - (void)_updateStateWithContentOffset
 {
   if (!_state) {
     return;
   }
+
+  // Any update makes a scheduled one unnecessary.
+  _lastContentOffsetStateUpdateTime = CACurrentMediaTime();
+  _isContentOffsetStateUpdateScheduled = NO;
 
   BOOL enableImmediateUpdateModeForContentOffsetChanges =
       ReactNativeFeatureFlags::enableImmediateUpdateModeForContentOffsetChanges();
@@ -810,6 +859,8 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   _firstVisibleView = nil;
   _firstVisibleViewTag = 0;
   _virtualViewContainerState = nil;
+  _lastContentOffsetStateUpdateTime = 0;
+  _isContentOffsetStateUpdateScheduled = NO;
   _scrollView.frame = self.bounds;
 }
 
@@ -846,7 +897,7 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 {
   auto scrollMetrics = [self _scrollViewMetrics];
 
-  [self _updateStateWithContentOffset];
+  [self _updateStateWithContentOffsetWhileScrolling];
 
   NSTimeInterval now = CACurrentMediaTime();
   if ((_lastScrollEventDispatchTime == 0) || (now - _lastScrollEventDispatchTime > _scrollEventThrottle)) {

@@ -17,6 +17,8 @@
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #import <react/renderer/components/scrollview/ScrollContentViewState.h>
+#import <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
+#import <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
 #import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/components/view/TouchEventEmitter.h>
@@ -62,6 +64,9 @@ using facebook::react::RuntimeScheduler;
 using facebook::react::ScrollContentViewComponentDescriptor;
 using facebook::react::ScrollContentViewShadowNode;
 using facebook::react::ScrollContentViewState;
+using facebook::react::ScrollViewComponentDescriptor;
+using facebook::react::ScrollViewEventEmitter;
+using facebook::react::ScrollViewState;
 using facebook::react::ShadowNodeFamily;
 using facebook::react::SharedTouchEventEmitter;
 using facebook::react::State;
@@ -92,6 +97,106 @@ class ScopedScrollContentFeatureFlags {
   {
     ReactNativeFeatureFlags::dangerouslyReset();
   }
+};
+
+class ScrollStateUpdateFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  ScrollStateUpdateFeatureFlags(bool throttling, bool viewCulling) : throttling_(throttling), viewCulling_(viewCulling)
+  {
+  }
+
+  bool enableScrollStateUpdateThrottling() override
+  {
+    return throttling_;
+  }
+
+  bool enableViewCulling() override
+  {
+    return viewCulling_;
+  }
+
+ private:
+  bool throttling_;
+  bool viewCulling_;
+};
+
+class ScopedScrollStateUpdateFeatureFlags {
+ public:
+  explicit ScopedScrollStateUpdateFeatureFlags(bool throttling, bool viewCulling = false)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    ReactNativeFeatureFlags::override(std::make_unique<ScrollStateUpdateFeatureFlags>(throttling, viewCulling));
+  }
+
+  ~ScopedScrollStateUpdateFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+// Records the content offset state updates of a scroll view, and gives it an event emitter whose events are dropped.
+class ScrollViewStateDispatch {
+ public:
+  ScrollViewStateDispatch() : runtimeScheduler_([](std::function<void(facebook::jsi::Runtime &)> && /*callback*/) {})
+  {
+    StatePipe statePipe = [this](const StateUpdate &update) {
+      if (update.family != scrollViewFamily_) {
+        return;
+      }
+      auto data = update.callback(latestData_);
+      if (data) {
+        latestData_ = std::static_pointer_cast<const ScrollViewState>(data);
+        stateUpdates++;
+      }
+    };
+    auto ownerBox = std::make_shared<EventBeat::OwnerBox>();
+    dispatcher_ = std::make_shared<EventDispatcher>(
+        EventQueueProcessor({}, {}, statePipe, {}),
+        std::make_unique<EventBeat>(ownerBox, runtimeScheduler_),
+        statePipe,
+        std::weak_ptr<EventLogger>{});
+    ownerBox->owner = dispatcher_;
+    // Return true to keep the event out of the queue, which needs a JavaScript runtime to drain
+    dispatcher_->addListener(std::make_shared<const EventListener>([](const RawEvent & /*event*/) { return true; }));
+    descriptor_ = std::make_unique<ScrollViewComponentDescriptor>(ComponentDescriptorParameters{
+        .eventDispatcher = dispatcher_, .contextContainer = std::make_shared<ContextContainer>(), .flavor = nullptr});
+    scrollViewFamily_ = descriptor_->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr});
+    flushFamily_ = descriptor_->createFamily({.tag = 2, .surfaceId = 1, .instanceHandle = nullptr});
+    state_ = descriptor_->createInitialState(ScrollViewShadowNode::defaultSharedProps(), scrollViewFamily_);
+    latestData_ = std::make_shared<const ScrollViewState>();
+    eventEmitter = std::make_shared<ScrollViewEventEmitter>(nullptr, dispatcher_);
+  }
+
+  const State::Shared &state() const
+  {
+    return state_;
+  }
+
+  void flushQueuedState()
+  {
+    // A distinct-family legacy immediate update drains the dispatcher's private queue without a JavaScript runtime.
+    dispatcher_->dispatchStateUpdate(
+        {.family = flushFamily_,
+         .callback = [](const StateData::Shared &oldData) -> StateData::Shared { return oldData; }},
+        EventQueue::UpdateMode::unstable_Immediate);
+  }
+
+  CGFloat latestContentOffsetY() const
+  {
+    return latestData_->contentOffset.y;
+  }
+
+  unsigned stateUpdates{0};
+  std::shared_ptr<ScrollViewEventEmitter> eventEmitter;
+
+ private:
+  RuntimeScheduler runtimeScheduler_;
+  std::unique_ptr<ScrollViewComponentDescriptor> descriptor_;
+  std::shared_ptr<EventDispatcher> dispatcher_;
+  ShadowNodeFamily::Shared scrollViewFamily_;
+  ShadowNodeFamily::Shared flushFamily_;
+  State::Shared state_;
+  std::shared_ptr<const ScrollViewState> latestData_;
 };
 
 class ScrollContentStateDispatch {
@@ -676,6 +781,111 @@ class TouchEventRecorder {
   XCTAssertEqual(stateDispatch.unrelatedStateChanges, 1u);
   XCTAssertEqual(stateDispatch.latestUnrelatedData.safeAreaPadding.top, 99);
 }
+
+- (RCTScrollViewComponentView *)_scrollViewWithStateDispatch:(ScrollViewStateDispatch &)stateDispatch
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  [view updateState:stateDispatch.state() oldState:nullptr];
+  [view updateEventEmitter:stateDispatch.eventEmitter];
+  view.scrollView.contentSize = CGSizeMake(100, 1000);
+  return view;
+}
+
+// Scrolls to `y`, then counts the state updates the scroll view has sent.
+- (unsigned)_scrollView:(RCTScrollViewComponentView *)view
+                    toY:(CGFloat)y
+      withStateDispatch:(ScrollViewStateDispatch &)stateDispatch
+{
+  view.scrollView.contentOffset = CGPointMake(0, y);
+  stateDispatch.flushQueuedState();
+  return stateDispatch.stateUpdates;
+}
+
+- (void)_waitForTrailingStateUpdate
+{
+  [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+}
+
+- (void)testDragUpdatesStateOnEveryScrollByDefault
+{
+  ScopedScrollStateUpdateFeatureFlags flags(false);
+  ScrollViewStateDispatch stateDispatch;
+  RCTScrollViewComponentView *view = [self _scrollViewWithStateDispatch:stateDispatch];
+
+  [(id<UIScrollViewDelegate>)view scrollViewWillBeginDragging:view.scrollView];
+
+  XCTAssertEqual([self _scrollView:view toY:10 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:20 withStateDispatch:stateDispatch], 2u);
+  XCTAssertEqual([self _scrollView:view toY:30 withStateDispatch:stateDispatch], 3u);
+}
+
+- (void)testDragUpdatesStateAtMostEveryIntervalWithThrottling
+{
+  ScopedScrollStateUpdateFeatureFlags flags(true);
+  ScrollViewStateDispatch stateDispatch;
+  RCTScrollViewComponentView *view = [self _scrollViewWithStateDispatch:stateDispatch];
+
+  [(id<UIScrollViewDelegate>)view scrollViewWillBeginDragging:view.scrollView];
+
+  XCTAssertEqual([self _scrollView:view toY:10 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:20 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:30 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual(stateDispatch.latestContentOffsetY(), 10);
+
+  [self _waitForTrailingStateUpdate];
+  stateDispatch.flushQueuedState();
+
+  XCTAssertEqual(stateDispatch.stateUpdates, 2u);
+  XCTAssertEqual(stateDispatch.latestContentOffsetY(), 30);
+}
+
+- (void)testEndOfDragUpdatesStateAtOnceWithThrottling
+{
+  ScopedScrollStateUpdateFeatureFlags flags(true);
+  ScrollViewStateDispatch stateDispatch;
+  RCTScrollViewComponentView *view = [self _scrollViewWithStateDispatch:stateDispatch];
+
+  [(id<UIScrollViewDelegate>)view scrollViewWillBeginDragging:view.scrollView];
+  XCTAssertEqual([self _scrollView:view toY:10 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:20 withStateDispatch:stateDispatch], 1u);
+
+  [(id<UIScrollViewDelegate>)view scrollViewDidEndDragging:view.scrollView willDecelerate:NO];
+  stateDispatch.flushQueuedState();
+
+  XCTAssertEqual(stateDispatch.stateUpdates, 2u);
+  XCTAssertEqual(stateDispatch.latestContentOffsetY(), 20);
+
+  // The end of the drag also cancels the trailing update and ends the throttling.
+  [self _waitForTrailingStateUpdate];
+  stateDispatch.flushQueuedState();
+  XCTAssertEqual(stateDispatch.stateUpdates, 2u);
+  XCTAssertEqual([self _scrollView:view toY:30 withStateDispatch:stateDispatch], 3u);
+}
+
+- (void)testProgrammaticScrollUpdatesStateOnEveryScrollWithThrottling
+{
+  ScopedScrollStateUpdateFeatureFlags flags(true);
+  ScrollViewStateDispatch stateDispatch;
+  RCTScrollViewComponentView *view = [self _scrollViewWithStateDispatch:stateDispatch];
+
+  XCTAssertEqual([self _scrollView:view toY:10 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:20 withStateDispatch:stateDispatch], 2u);
+  XCTAssertEqual([self _scrollView:view toY:30 withStateDispatch:stateDispatch], 3u);
+}
+
+- (void)testDragUpdatesStateOnEveryScrollWithThrottlingAndViewCulling
+{
+  ScopedScrollStateUpdateFeatureFlags flags(true, true);
+  ScrollViewStateDispatch stateDispatch;
+  RCTScrollViewComponentView *view = [self _scrollViewWithStateDispatch:stateDispatch];
+
+  [(id<UIScrollViewDelegate>)view scrollViewWillBeginDragging:view.scrollView];
+
+  XCTAssertEqual([self _scrollView:view toY:10 withStateDispatch:stateDispatch], 1u);
+  XCTAssertEqual([self _scrollView:view toY:20 withStateDispatch:stateDispatch], 2u);
+  XCTAssertEqual([self _scrollView:view toY:30 withStateDispatch:stateDispatch], 3u);
+}
+
 // NOLINTEND(cppcoreguidelines-pro-type-vararg, misc-throw-by-value-catch-by-reference)
 
 @end

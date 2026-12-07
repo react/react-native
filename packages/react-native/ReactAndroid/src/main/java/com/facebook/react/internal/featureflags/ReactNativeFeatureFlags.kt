@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
+ * @generated SignedSource<<e96a42e620cad1bf23a9410df0647e32>>
  */
 
 /**
@@ -341,6 +341,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableResizeObserverByDefault(): Boolean = accessor.enableResizeObserverByDefault()
+
+  /**
+   * While a touch or its momentum scrolls a ScrollView, sends its content offset to the shadow tree state at most every 100 ms instead of on every frame. Has no effect while View Culling is enabled, nor on Android while useTraitHiddenOnAndroid is enabled.
+   */
+  @JvmStatic
+  public fun enableScrollStateUpdateThrottling(): Boolean = accessor.enableScrollStateUpdateThrottling()
 
   /**
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8dca25c44632b8b14c5cdac75a3f36f8>>
+ * @generated SignedSource<<2745525e214efe1c9abfccb4fce30ee0>>
  */
 
 /**
@@ -300,6 +300,11 @@ class ReactNativeFeatureFlags {
    * Enables the ResizeObserver Web API in React Native.
    */
   RN_EXPORT static bool enableResizeObserverByDefault();
+
+  /**
+   * While a touch or its momentum scrolls a ScrollView, sends its content offset to the shadow tree state at most every 100 ms instead of on every frame. Has no effect while View Culling is enabled, nor on Android while useTraitHiddenOnAndroid is enabled.
+   */
+  RN_EXPORT static bool enableScrollStateUpdateThrottling();
 
   /**
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.

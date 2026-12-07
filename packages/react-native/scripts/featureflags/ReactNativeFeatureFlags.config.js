@@ -607,6 +607,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'canary',
     },
+    enableScrollStateUpdateThrottling: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-07',
+        description:
+          'While a touch or its momentum scrolls a ScrollView, sends its content offset to the shadow tree state at most every 100 ms instead of on every frame. Has no effect while View Culling is enabled, nor on Android while useTraitHiddenOnAndroid is enabled.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableSwiftUIBasedFilters: {
       defaultValue: false,
       metadata: {
