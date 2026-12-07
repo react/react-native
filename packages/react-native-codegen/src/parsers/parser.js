@@ -186,6 +186,15 @@ export interface Parser {
   ): ReadonlyArray<$FlowFixMe>;
 
   /**
+   * Given a FunctionTypeAnnotation, it returns its rest parameter, if any.
+   * @parameter functionTypeAnnotation: a FunctionTypeAnnotation
+   * @returns: the rest parameter of the FunctionTypeAnnotation, or null when it has none.
+   */
+  getFunctionTypeAnnotationRestParameter(
+    functionTypeAnnotation: $FlowFixMe,
+  ): ?$FlowFixMe;
+
+  /**
    * Given a parameter, it returns the function name of the parameter.
    * @parameter parameter: a parameter of a FunctionTypeAnnotation.
    * @returns: the function name of the parameter.
