@@ -1,5 +1,112 @@
 # Changelog
 
+## v0.88.2
+
+### Breaking
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Added
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Changed
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Deprecated
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Removed
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Fixed
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+- Fix a crash in `NativeDeviceInfo.getConstants` caused by a data race on the cached constants ([5534fd964f](https://github.com/react/react-native/commit/5534fd964feacff2e3b681e344ce0812f0497d85) by [@lazerg](https://github.com/lazerg))
+
+### Security
+
+
+
+#### Android specific
+
+
+
+#### iOS specific
+
+
+
+### Unknown
+
+- Release 0.88.2 ([6a619b0c87](https://github.com/react/react-native/commit/6a619b0c87067440f6641c1a81b555b157263610) by [@react-native-bot](https://github.com/react-native-bot))
+- Fix view transition test compilation on 0.88-stable ([f38c020727](https://github.com/react/react-native/commit/f38c02072728d744c78e396aee3fac8268f00b7e) by [@cortinico](https://github.com/cortinico))
+- Encode fetch responses for DevTools only when a debugger is attached ([fc9c8a7bc6](https://github.com/react/react-native/commit/fc9c8a7bc64cfb065fabcae8b09c3c92d21f0913) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- Bump Podfile.lock ([0a83e72f67](https://github.com/react/react-native/commit/0a83e72f67d737569c2ac4bf3605126bbc79245a) by [@react-native-bot](https://github.com/react-native-bot))
+- Release 0.88.1 ([c30b7f8685](https://github.com/react/react-native/commit/c30b7f86850d47422637a64c70508e7411dbd8ea) by [@react-native-bot](https://github.com/react-native-bot))
+
+#### Android Unknown
+
+- Use the PR base branch to pick the template in template app workflows ([6a7a2d862d](https://github.com/react/react-native/commit/6a7a2d862dd18ee943d7d0aa3164b9b5da9aeb77) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+#### iOS Unknown
+
+- Fix truncated non-ASCII text response bodies ([07403bffbe](https://github.com/react/react-native/commit/07403bffbe4c659314b7103a280f2d27badbce4c) by [@huntie](https://github.com/huntie))
+
+#### Failed to parse
+
+
+
+
 ## v0.89.0-rc.5
 
 ### Fixed
