@@ -143,32 +143,46 @@ const parseBackgroundPositionCSSString = (
       const token1 = t1.toLowerCase().trim();
       const token2 = t2.toLowerCase().trim();
       const token3 = t3.toLowerCase().trim();
-      // e.g. center top 40%
+      // e.g. center top 40%, center left 40%
       if (token1 === 'center') {
-        left = '50%';
         const value = getPositionFromCSSValue(token3);
         if (value == null) {
           return [];
         }
         if (token2 === 'top') {
+          left = '50%';
           top = value;
         } else if (token2 === 'bottom') {
+          left = '50%';
           bottom = value;
+        } else if (token2 === 'left') {
+          top = '50%';
+          left = value;
+        } else if (token2 === 'right') {
+          top = '50%';
+          right = value;
         } else {
           return [];
         }
       }
-      // e.g. left 40% center
+      // e.g. left 40% center, top 40% center
       else if (token3 === 'center') {
-        top = '50%';
         const value = getPositionFromCSSValue(token2);
         if (value == null) {
           return [];
         }
         if (token1 === 'left') {
+          top = '50%';
           left = value;
         } else if (token1 === 'right') {
+          top = '50%';
           right = value;
+        } else if (token1 === 'top') {
+          left = '50%';
+          top = value;
+        } else if (token1 === 'bottom') {
+          left = '50%';
+          bottom = value;
         } else {
           return [];
         }
@@ -183,6 +197,7 @@ const parseBackgroundPositionCSSString = (
             if (value == null) {
               return [];
             }
+            // An offset is only valid directly after an edge keyword
             const previousToken = tokens[i - 1];
             if (previousToken === 'left') {
               left = value;
@@ -192,6 +207,8 @@ const parseBackgroundPositionCSSString = (
               top = value;
             } else if (previousToken === 'bottom') {
               bottom = value;
+            } else {
+              return [];
             }
           } else {
             if (token === 'left') {
