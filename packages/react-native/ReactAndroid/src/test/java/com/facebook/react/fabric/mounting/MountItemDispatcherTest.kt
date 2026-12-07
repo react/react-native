@@ -180,6 +180,28 @@ class MountItemDispatcherTest {
     assertThat(dispatcher.hasPendingItems()).isTrue()
   }
 
+  @Test
+  fun dispatchViewCommandMountItems_duringDispatch_executesCommandInFollowUpPass() {
+    enableFollowUpMountItemDispatch()
+    val command = RecordingCommandMountItem()
+    var commandExecutedDuringDispatch = true
+    val mountItem =
+        RecordingMountItem(
+            onExecute = {
+              dispatcher.addViewCommandMountItem(command)
+              dispatcher.dispatchViewCommandMountItems()
+              commandExecutedDuringDispatch = command.executed
+            }
+        )
+
+    dispatcher.addMountItem(mountItem)
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(commandExecutedDuringDispatch).isFalse()
+    assertThat(command.executed).isTrue()
+    assertThat(dispatcher.hasPendingItems()).isFalse()
+  }
+
   private fun enableFollowUpMountItemDispatch() {
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {

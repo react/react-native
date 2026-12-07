@@ -151,7 +151,11 @@ internal class MountItemDispatcher(
   @UiThread
   @ThreadConfined(UI)
   fun dispatchViewCommandMountItems() {
+    // As in [tryDispatchMountItems]: during a dispatch, the command runs in the follow-up pass.
     if (inDispatch) {
+      if (ReactNativeFeatureFlags.enableFollowUpMountItemDispatchAndroid()) {
+        followUpDispatchRequired = true
+      }
       return
     }
     val commands = getAndResetViewCommandMountItems() ?: return

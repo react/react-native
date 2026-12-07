@@ -1312,13 +1312,12 @@ public class FabricUIManager
       UiThreadUtil.assertOnUiThread();
       EventEmitterWrapper eventEmitter = mMountingManager.getEventEmitter(surfaceId, reactTag);
       if (eventEmitter != null) {
-        // add() returns true only if there are no equivalent events already in the set
-        boolean firstEventForFrame =
-            mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
         // An event that cannot be coalesced (e.g. a TextInput change) must not be dropped. Each
         // one is dispatched synchronously: this only queues it and requests a synchronous beat,
         // so JS still runs once for all of them.
-        if (firstEventForFrame || !canCoalesceEvent) {
+        // add() returns true only if there are no equivalent events already in the set
+        if (!canCoalesceEvent
+            || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName))) {
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
