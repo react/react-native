@@ -946,7 +946,7 @@ TEST_F(ReactInstanceTest, testEvaluationObserverSeesEachScriptBeforeItRuns) {
   const auto segmentPath =
       std::filesystem::temp_directory_path() / "ReactInstanceTestSegment.js";
   std::ofstream(segmentPath) << "var segmentRan = true;";
-  setJSEvaluationObserver(recordEvaluation);
+  addJSEvaluationObserver(recordEvaluation);
 
   initializeRuntimeWithScript("var mainRan = true;");
   instance_->registerSegment(7, segmentPath.string());
@@ -954,7 +954,7 @@ TEST_F(ReactInstanceTest, testEvaluationObserverSeesEachScriptBeforeItRuns) {
   eval(
       "globalEvalWithSourceUrl('var lazyRan = true;', 'http://localhost:8081/Lazy.bundle')");
 
-  setJSEvaluationObserver(nullptr);
+  removeJSEvaluationObserver(recordEvaluation);
   std::filesystem::remove(segmentPath);
   const std::vector<ObservedEvaluation> expected{
       {JSEvaluationKind::Bundle, "var mainRan = true;", "", false},
@@ -995,16 +995,17 @@ void countSecondObserverCall(
 
 } // namespace
 
-TEST_F(ReactInstanceTest, testOnlyTheCurrentEvaluationObserverIsCalled) {
+TEST_F(ReactInstanceTest, testOnlyAddedEvaluationObserversAreCalled) {
   firstObserverCalls = 0;
   secondObserverCalls = 0;
   initializeRuntimeWithScript("var mainRan = true;");
 
-  setJSEvaluationObserver(countFirstObserverCall);
+  addJSEvaluationObserver(countFirstObserverCall);
   eval("globalEvalWithSourceUrl('var first = true;')");
-  setJSEvaluationObserver(countSecondObserverCall);
+  removeJSEvaluationObserver(countFirstObserverCall);
+  addJSEvaluationObserver(countSecondObserverCall);
   eval("globalEvalWithSourceUrl('var second = true;')");
-  setJSEvaluationObserver(nullptr);
+  removeJSEvaluationObserver(countSecondObserverCall);
   eval("globalEvalWithSourceUrl('var third = true;')");
 
   EXPECT_EQ(
@@ -1012,12 +1013,14 @@ TEST_F(ReactInstanceTest, testOnlyTheCurrentEvaluationObserverIsCalled) {
       std::make_pair(1, 1));
 }
 
-TEST_F(ReactInstanceTest, testEvaluationsWithoutObserverAreCounted) {
-  const auto missedBefore = setJSEvaluationObserver(nullptr);
+TEST_F(ReactInstanceTest, testEvaluationsBeforeAnObserverIsAddedAreCounted) {
+  const auto evaluationsBefore = addJSEvaluationObserver(recordEvaluation);
+  removeJSEvaluationObserver(recordEvaluation);
 
   initializeRuntimeWithScript("var mainRan = true;");
 
-  EXPECT_EQ(setJSEvaluationObserver(nullptr), missedBefore + 1);
+  EXPECT_EQ(addJSEvaluationObserver(recordEvaluation), evaluationsBefore + 1);
+  removeJSEvaluationObserver(recordEvaluation);
 }
 
 } // namespace facebook::react

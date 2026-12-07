@@ -7,22 +7,44 @@
 
 #include "JSEvaluationObserver.h"
 
-#include <atomic>
+#include <algorithm>
+#include <mutex>
+#include <vector>
 
 namespace facebook::react {
 
 namespace {
 
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<JSEvaluationObserver> observer{nullptr};
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<uint64_t> unobservedEvaluations{0};
+struct JSEvaluationObservers {
+  std::mutex mutex;
+  std::vector<JSEvaluationObserver> observers;
+  uint64_t evaluations{0};
+};
+
+// Constructed on first use, so an observer added from a static initializer in
+// another library finds it ready.
+JSEvaluationObservers& jsEvaluationObservers() {
+  static auto* observers = new JSEvaluationObservers();
+  return *observers;
+}
 
 } // namespace
 
-uint64_t setJSEvaluationObserver(JSEvaluationObserver newObserver) {
-  observer.store(newObserver);
-  return unobservedEvaluations.load();
+uint64_t addJSEvaluationObserver(JSEvaluationObserver observer) {
+  auto& state = jsEvaluationObservers();
+  const std::lock_guard lock(state.mutex);
+  if (observer != nullptr &&
+      std::find(state.observers.begin(), state.observers.end(), observer) ==
+          state.observers.end()) {
+    state.observers.push_back(observer);
+  }
+  return state.evaluations;
+}
+
+void removeJSEvaluationObserver(JSEvaluationObserver observer) {
+  auto& state = jsEvaluationObservers();
+  const std::lock_guard lock(state.mutex);
+  std::erase(state.observers, observer);
 }
 
 void notifyJSEvaluation(
@@ -30,10 +52,19 @@ void notifyJSEvaluation(
     const uint8_t* data,
     size_t size,
     const std::string& sourceURL) {
-  if (auto current = observer.load()) {
-    current(kind, data, size, sourceURL);
-  } else {
-    unobservedEvaluations.fetch_add(1);
+  std::vector<JSEvaluationObserver> observers;
+  {
+    auto& state = jsEvaluationObservers();
+    const std::lock_guard lock(state.mutex);
+    ++state.evaluations;
+    observers = state.observers;
+  }
+  for (auto observer : observers) {
+    try {
+      observer(kind, data, size, sourceURL);
+    } catch (...) {
+      // An observer must not stop JavaScript from loading.
+    }
   }
 }
 

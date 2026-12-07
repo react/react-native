@@ -38,17 +38,22 @@ enum class JSEvaluationKind {
 /// and `size` is 0 for `SHUnit`) and where they came from: the URL a host
 /// loaded, a segment's file path, or the URL passed to
 /// `globalEvalWithSourceUrl`. Development tooling uses it to tell which
-/// JavaScript a process ran. It must not call into the runtime.
+/// JavaScript a process ran. It must not call into the runtime. An exception
+/// it throws is ignored, so an observer cannot stop JavaScript from loading.
 using JSEvaluationObserver =
     void (*)(JSEvaluationKind kind, const uint8_t *data, size_t size, const std::string &sourceURL);
 
-/// Installs the process-wide observer, replacing any earlier one; nullptr
-/// removes it. Returns how many evaluations happened while no observer was
-/// installed, so an observer installed late can tell that it missed some.
-RN_EXPORT uint64_t setJSEvaluationObserver(JSEvaluationObserver observer);
+/// Starts calling `observer` before each evaluation, in every `ReactInstance`
+/// in the process. Returns how many evaluations React Native had
+/// already made in the process, so an observer added after JavaScript ran can
+/// tell it missed some. Adding an observer twice has no effect.
+RN_EXPORT uint64_t addJSEvaluationObserver(JSEvaluationObserver observer);
 
-/// Reports an evaluation to the installed observer. Called by React Native's
-/// script loading paths.
+/// Stops calling `observer` for evaluations reported after this returns. An
+/// evaluation another thread is already reporting may still call it, so an
+/// observer must not depend on state its owner frees right after removing it.
+RN_EXPORT void removeJSEvaluationObserver(JSEvaluationObserver observer);
+
 RN_EXPORT void
 notifyJSEvaluation(JSEvaluationKind kind, const uint8_t *data, size_t size, const std::string &sourceURL);
 
