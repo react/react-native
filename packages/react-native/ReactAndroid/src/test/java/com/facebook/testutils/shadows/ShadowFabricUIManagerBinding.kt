@@ -34,4 +34,14 @@ class ShadowFabricUIManagerBinding {
   }
 
   @Implementation fun drainPreallocateViewsQueue() = Unit
+
+  var driveCxxAnimationsCount = 0
+  /** Stands in for the C++ animation tick. */
+  var onDriveCxxAnimations: () -> Unit = {}
+
+  @Implementation
+  fun driveCxxAnimations() {
+    driveCxxAnimationsCount++
+    onDriveCxxAnimations()
+  }
 }

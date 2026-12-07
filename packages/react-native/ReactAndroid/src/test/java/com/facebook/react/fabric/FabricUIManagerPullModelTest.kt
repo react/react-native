@@ -122,10 +122,6 @@ class FabricUIManagerPullModelTest {
 
           override fun disableEarlyViewCommandExecution(): Boolean =
               disableEarlyViewCommandExecution
-
-          // C++ Native Animated keeps the frame callback armed every frame, which disables the
-          // idle disarm these tests cover.
-          override fun cxxNativeAnimatedEnabled(): Boolean = false
         },
     )
   }
@@ -134,7 +130,9 @@ class FabricUIManagerPullModelTest {
    * Runs [block] with the frame callback that disarms at idle. The test drives its frames; the
    * mocked Choreographer only records that one is scheduled.
    */
-  private fun withIdleFrameCallback(block: (frameCallback: GuardedFrameCallback) -> Unit) {
+  private fun withIdleFrameCallback(
+      block: (frameCallback: GuardedFrameCallback) -> Unit,
+  ) {
     overrideFeatureFlags(disableIdleMountItemFrameCallbackRearm = true)
     val originalChoreographer = ReactChoreographer.overrideInstanceForTest(mock())
     try {
@@ -469,5 +467,31 @@ class FabricUIManagerPullModelTest {
     dispatcher.tryDispatchMountItems()
 
     assertThat(log).containsExactly("0->1", "commandBeforeCommit", "commandAfterCommit")
+  }
+
+  @Test
+  fun onDemandCxxNativeAnimated_drivesFramesOnlyWhileActive() {
+    withIdleFrameCallback { frameCallback ->
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.driveCxxAnimationsCount).isEqualTo(0)
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+
+      underTest.setCxxNativeAnimatedActive(true)
+
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.driveCxxAnimationsCount).isEqualTo(1)
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+
+      // C++ Animated stops its render callback from inside the tick that finds no animation.
+      shadowBinding.onDriveCxxAnimations = { underTest.setCxxNativeAnimatedActive(false) }
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.driveCxxAnimationsCount).isEqualTo(2)
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+    }
   }
 }

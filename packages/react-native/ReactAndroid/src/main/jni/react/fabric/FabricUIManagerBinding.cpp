@@ -615,7 +615,25 @@ void FabricUIManagerBinding::installFabricUIManager(
   contextContainer->insert(
       "FabricUIManager", jni::alias_ref<jobject>(*fabricUIManagerOwner));
 
-  animationChoreographer_ = std::make_shared<AndroidAnimationChoreographer>();
+  // Starts and stops driving C++ Animated from the DISPATCH_UI frame callback.
+  std::function<void(bool)> setCxxNativeAnimatedActive;
+  if (ReactNativeFeatureFlags::
+          disableIdleMountItemFrameCallbackRearmAndroid()) {
+    setCxxNativeAnimatedActive = [weakMountingManager =
+                                      std::weak_ptr<FabricMountingManager>(
+                                          mountingManager_)](bool active) {
+      if (auto mountingManager = weakMountingManager.lock()) {
+        mountingManager->setCxxNativeAnimatedActive(active);
+      }
+    };
+    // Read by NativeAnimatedNodesManagerProvider when the shared animation
+    // backend is off.
+    contextContainer->insert(
+        "CxxNativeAnimatedSetActive", setCxxNativeAnimatedActive);
+  }
+
+  animationChoreographer_ = std::make_shared<AndroidAnimationChoreographer>(
+      setCxxNativeAnimatedActive);
 
   auto toolbox = SchedulerToolbox{};
   toolbox.contextContainer = contextContainer;

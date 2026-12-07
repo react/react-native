@@ -92,6 +92,21 @@ NativeAnimatedNodesManagerProvider::getOrCreate(
       }
     };
 
+    // Android drives onRender from FabricUIManager's frame callback; this
+    // tells it when to keep ticking instead of ticking on every vsync.
+    if (startOnRenderCallback_ == nullptr) {
+      if (auto setActive =
+              uiManager->getContextContainer()->find<std::function<void(bool)>>(
+                  "CxxNativeAnimatedSetActive")) {
+        startOnRenderCallback_ = [setActive = *setActive](
+                                     std::function<void()>&& /*onRender*/,
+                                     bool /*isAsync*/) { setActive(true); };
+        stopOnRenderCallback_ = [setActive = *setActive](bool /*isAsync*/) {
+          setActive(false);
+        };
+      }
+    }
+
     nativeAnimatedNodesManager_ = std::make_shared<NativeAnimatedNodesManager>(
         std::move(directManipulationCallback),
         std::move(fabricCommitCallback),

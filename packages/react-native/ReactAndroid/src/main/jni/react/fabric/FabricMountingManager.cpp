@@ -1356,6 +1356,14 @@ void FabricMountingManager::onAllAnimationsComplete() {
   allAnimationsCompleteJNI(javaUIManager_);
 }
 
+void FabricMountingManager::setCxxNativeAnimatedActive(bool active) {
+  static auto setCxxNativeAnimatedActiveJNI =
+      JFabricUIManager::javaClassStatic()->getMethod<void(jboolean)>(
+          "setCxxNativeAnimatedActive");
+
+  setCxxNativeAnimatedActiveJNI(javaUIManager_, static_cast<jboolean>(active));
+}
+
 void FabricMountingManager::synchronouslyUpdateViewOnUIThread(
     Tag viewTag,
     const folly::dynamic& props) {

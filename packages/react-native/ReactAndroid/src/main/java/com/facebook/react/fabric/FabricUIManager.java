@@ -216,6 +216,8 @@ public class FabricUIManager
 
   private volatile boolean mDriveCxxAnimations = false;
 
+  private volatile boolean mDriveCxxNativeAnimated = false;
+
   private @Nullable ViewTransitionSnapshotManager mViewTransitionSnapshotManager;
 
   private long mDispatchViewUpdatesTime = 0l;
@@ -1528,6 +1530,15 @@ public class FabricUIManager
     mDriveCxxAnimations = false;
   }
 
+  // Called from Binding.cpp when C++ Animated starts or stops needing per-frame ticks.
+  @AnyThread
+  public void setCxxNativeAnimatedActive(boolean active) {
+    mDriveCxxNativeAnimated = active;
+    if (active) {
+      mDispatchUIFrameCallback.schedule();
+    }
+  }
+
   @Override
   public Map<String, Long> getPerformanceCounters() {
     HashMap<String, Long> performanceCounters = new HashMap<>();
@@ -1728,7 +1739,11 @@ public class FabricUIManager
       }
 
       // Drive any animations from C++.
-      if ((mDriveCxxAnimations || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled())
+      boolean disableIdleRearm =
+          ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid();
+      if ((mDriveCxxAnimations
+              || mDriveCxxNativeAnimated
+              || (ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() && !disableIdleRearm))
           && mBinding != null) {
         mBinding.driveCxxAnimations();
       }
@@ -1753,14 +1768,12 @@ public class FabricUIManager
         // Keep the Choreographer armed while items remain pending or a C++ animation driver
         // needs per-frame ticks from this callback (driveCxxAnimations and
         // driveAnimationBackend run here). Queueing new items re-arms it via
-        // MountItemDispatcher.onItemsQueued, and onAnimationStarted re-arms it when the C++
-        // side begins an animation session. The two flags below drive animations from this
-        // callback unconditionally, so they disable the idle optimization entirely.
-        if (!ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()
+        // MountItemDispatcher.onItemsQueued, LayoutAnimation via onAnimationStarted, and C++
+        // Animated / shared animation backend via setCxxNativeAnimatedActive.
+        if (!disableIdleRearm
             || mMountItemDispatcher.hasPendingItems()
             || mDriveCxxAnimations
-            || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
-            || ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+            || mDriveCxxNativeAnimated) {
           schedule();
         }
       }

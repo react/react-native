@@ -9,19 +9,31 @@
 
 #include <react/renderer/animationbackend/AnimationChoreographer.h>
 #include <atomic>
+#include <functional>
 
 namespace facebook::react {
 
 class AndroidAnimationChoreographer : public AnimationChoreographer {
  public:
+  explicit AndroidAnimationChoreographer(std::function<void(bool)> onActiveChanged = nullptr)
+      : onActiveChanged_(std::move(onActiveChanged))
+  {
+  }
+
   void resume() override
   {
     active_.store(true);
+    if (onActiveChanged_) {
+      onActiveChanged_(true);
+    }
   }
 
   void pause() override
   {
     active_.store(false);
+    if (onActiveChanged_) {
+      onActiveChanged_(false);
+    }
   }
 
   void onAnimationFrameIfActive(AnimationTimestamp timestamp) const
@@ -33,6 +45,7 @@ class AndroidAnimationChoreographer : public AnimationChoreographer {
 
  private:
   std::atomic_bool active_{false};
+  std::function<void(bool)> onActiveChanged_;
 };
 
 } // namespace facebook::react

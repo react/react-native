@@ -1160,6 +1160,16 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
   } else {
     // There is no active animation. Stop the render callback.
     stopRenderCallbackIfNeeded(false);
+    // A task queued after the swap above saw the callback still started and
+    // did not start it, so restart it for that task.
+    bool hasQueuedTasks = false;
+    {
+      std::lock_guard<std::mutex> lock(uiTasksMutex_);
+      hasQueuedTasks = !operations_.empty();
+    }
+    if (hasQueuedTasks) {
+      startRenderCallbackIfNeeded(false);
+    }
   }
   shouldRequestAsyncFlush_.clear();
   return mutations;
@@ -1249,6 +1259,16 @@ void NativeAnimatedNodesManager::onRender() {
   } else {
     // There is no active animation. Stop the render callback.
     stopRenderCallbackIfNeeded(false);
+    // A task queued after the swap above saw the callback still started and
+    // did not start it, so restart it for that task.
+    bool hasQueuedTasks = false;
+    {
+      std::lock_guard<std::mutex> lock(uiTasksMutex_);
+      hasQueuedTasks = !operations_.empty();
+    }
+    if (hasQueuedTasks) {
+      startRenderCallbackIfNeeded(false);
+    }
   }
 }
 
