@@ -395,7 +395,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableImagePrepareForDisplayIOS: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-12-06',
         description:
