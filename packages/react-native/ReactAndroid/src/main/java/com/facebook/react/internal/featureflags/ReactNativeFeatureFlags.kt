@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0128ee1e6f9a35114e76a548f1ccc8ab>>
+ * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
  */
 
 /**
@@ -49,12 +49,6 @@ public object ReactNativeFeatureFlags {
   public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
 
   /**
-   * When enabled, sets the default overflow style for Text components to hidden instead of visible.
-   */
-  @JvmStatic
-  public fun defaultTextToOverflowHidden(): Boolean = accessor.defaultTextToOverflowHidden()
-
-  /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
    */
   @JvmStatic
@@ -79,22 +73,10 @@ public object ReactNativeFeatureFlags {
   public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = accessor.disableIdleMountItemFrameCallbackRearmAndroid()
 
   /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableImageViewPreallocationAndroid(): Boolean = accessor.disableImageViewPreallocationAndroid()
-
-  /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   @JvmStatic
   public fun disableMountItemReorderingAndroid(): Boolean = accessor.disableMountItemReorderingAndroid()
-
-  /**
-   * Force disable subview clipping for ReactViewGroup on Android
-   */
-  @JvmStatic
-  public fun disableSubviewClippingAndroid(): Boolean = accessor.disableSubviewClippingAndroid()
 
   /**
    * Turns off the global measurement cache used by TextLayoutManager on Android.
@@ -119,6 +101,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = accessor.enableAccumulatedUpdatesInRawPropsAndroid()
+
+  /**
+   * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
+   */
+  @JvmStatic
+  public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
 
   /**
    * Enables various optimizations throughout the path of measuring text on Android.
@@ -199,6 +187,12 @@ public object ReactNativeFeatureFlags {
   public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = accessor.enableFlexboxAutoMinSizeInStrictMode()
 
   /**
+   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   */
+  @JvmStatic
+  public fun enableFlushSync(): Boolean = accessor.enableFlushSync()
+
+  /**
    * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
    */
   @JvmStatic
@@ -263,6 +257,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableInteractableResponderViews(): Boolean = accessor.enableInteractableResponderViews()
+
+  /**
+   * When enabled, inline text with a button role produces a ClickableSpan (like a link).
+   */
+  @JvmStatic
+  public fun enableInteractiveInlineButtons(): Boolean = accessor.enableInteractiveInlineButtons()
 
   /**
    * This is to fix the issue with interop view manager where component descriptor lookup is causing ViewManager to preload.
@@ -401,6 +401,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean = accessor.fixMappingOfEventPrioritiesBetweenFabricAndReact()
+
+  /**
+   * Flushes TextInput state updates synchronously on Android when a multiline input changes line count, so the new height mounts in the same frame instead of the content jumping. Pairs with enableFollowUpMountItemDispatchAndroid for updates that happen during mount dispatch.
+   */
+  @JvmStatic
+  public fun fixMultilineContentJumpAndroid(): Boolean = accessor.fixMultilineContentJumpAndroid()
 
   /**
    * Dispatches `onMomentumScrollBegin` and `onMomentumScrollEnd` as an ordered pair for animated programmatic scrolls on iOS, and neither for non-animated programmatic scrolls.

@@ -324,6 +324,9 @@ export type {EasingFunction} from './Libraries/Animated/Easing';
 export {default as Easing} from './Libraries/Animated/Easing';
 
 export {findNodeHandle} from './Libraries/ReactNative/RendererProxy';
+import {flushSync as RendererProxyFlushSync} from './Libraries/ReactNative/RendererProxy';
+// Only available when the `enableFlushSync` feature flag is enabled.
+declare export const unstable_flushSync: ?typeof RendererProxyFlushSync;
 
 export {default as I18nManager} from './Libraries/ReactNative/I18nManager';
 

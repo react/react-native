@@ -9,6 +9,7 @@
  */
 
 import VirtualizedList from '../VirtualizedList';
+import CellRenderer from '../VirtualizedListCellRenderer';
 import {format} from 'node:util';
 import * as React from 'react';
 import {createElement, createRef} from 'react';
@@ -44,6 +45,59 @@ describe('VirtualizedList', () => {
       );
     });
     expect(component).toMatchSnapshot();
+  });
+
+  it('keeps cell refs stable when the list re-renders', async () => {
+    const listRef = createRef();
+    const renderItem = jest.fn(({item}) => <item value={item.key} />);
+    const props = {
+      data: [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}],
+      renderItem,
+      getItem: (data, index) => data[index],
+      getItemCount: data => data.length,
+    };
+    let component;
+    await act(() => {
+      component = create(
+        <VirtualizedList ref={listRef} {...props} style={{opacity: 1}} />,
+      );
+    });
+
+    const cellRefs = {...listRef.current._cellRefs};
+    expect(Object.keys(cellRefs)).toEqual(['i1', 'i2', 'i3']);
+    const refWrites = jest.fn();
+    listRef.current._cellRefs = new Proxy(listRef.current._cellRefs, {
+      set(target, key, value) {
+        refWrites(key, value);
+        target[key] = value;
+        return true;
+      },
+    });
+    for (const [key, ref] of Object.entries(cellRefs)) {
+      let current = ref.current;
+      Object.defineProperty(ref, 'current', {
+        get: () => current,
+        set: value => {
+          refWrites(key, value);
+          current = value;
+        },
+      });
+    }
+    renderItem.mockClear();
+
+    // Re-render the list with a prop that doesn't affect the cells.
+    await act(() => {
+      component.update(
+        <VirtualizedList ref={listRef} {...props} style={{opacity: 0.5}} />,
+      );
+    });
+
+    expect(renderItem).not.toHaveBeenCalled();
+    expect(refWrites).not.toHaveBeenCalled();
+    for (const key of ['i1', 'i2', 'i3']) {
+      expect(listRef.current._cellRefs[key]).toBe(cellRefs[key]);
+      expect(cellRefs[key].current).toBeInstanceOf(CellRenderer);
+    }
   });
 
   it('renders simple list using ListItemComponent', async () => {
@@ -373,7 +427,7 @@ describe('VirtualizedList', () => {
     expect(result).toBe(fragment);
   });
 
-  it('empty component clones the element and adds onLayout and style props if not a Fragment', () => {
+  it('empty component clones the element and adds the style prop if not a Fragment', () => {
     const listRef = createRef();
     const element = <div>Test</div>;
     const inversionStyle = {transform: [{scaleY: -1}]};
@@ -396,14 +450,14 @@ describe('VirtualizedList', () => {
       inversionStyle,
     );
 
-    // The result should be a cloned element with additional props
+    // The result should be a cloned element with the inversion style
     expect(result).not.toBe(element);
     expect(result.props).toEqual(
       expect.objectContaining({
-        onLayout: expect.any(Function),
         style: inversionStyle,
       }),
     );
+    expect(result.props.onLayout).toBeUndefined();
   });
 
   it('empty component preserves original onLayout handler if present', () => {
@@ -433,8 +487,37 @@ describe('VirtualizedList', () => {
     // Call the onLayout handler
     result.props.onLayout({nativeEvent: {layout: {width: 100, height: 100}}});
 
-    // Both the original and the new onLayout should be called
+    // The original onLayout should still be called
     expect(originalOnLayout).toHaveBeenCalled();
+  });
+
+  it('does not call onLayout with the layout of ListEmptyComponent', () => {
+    const listRef = createRef();
+    const onLayout = jest.fn();
+    const emptyOnLayout = jest.fn();
+    const element = <div onLayout={emptyOnLayout}>Empty</div>;
+
+    act(() => {
+      create(
+        <VirtualizedList
+          ref={listRef}
+          data={[]}
+          onLayout={onLayout}
+          ListEmptyComponent={element}
+          getItem={(data, index) => data[index]}
+          getItemCount={data => data.length}
+          renderItem={({item}) => <item value={item.key} />}
+        />,
+      );
+    });
+
+    const result = listRef.current._renderEmptyComponent(element, null);
+    result.props.onLayout({
+      nativeEvent: {layout: {x: 24, y: 24, width: 338, height: 66}},
+    });
+
+    expect(emptyOnLayout).toHaveBeenCalledTimes(1);
+    expect(onLayout).not.toHaveBeenCalled();
   });
 
   it('returns the viewableItems correctly in the onViewableItemsChanged callback after changing the data', async () => {
@@ -2534,7 +2617,7 @@ it('calls _onCellLayout properly', async () => {
       />,
     );
   });
-  const cell = virtualList._cellRefs.i4;
+  const cell = virtualList._cellRefs.i4.current;
   const event = {
     nativeEvent: {layout: {x: 0, y: 0, width: 50, height: 50}, zoomScale: 1},
   };

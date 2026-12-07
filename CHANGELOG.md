@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.89.0-rc.5
+
+### Fixed
+
+#### iOS specific
+- Packager `reload` command keeps working after the first reload, and reloads each host once ([3e5889abaa](https://github.com/react/react-native/commit/3e5889abaa1d6a5520414e449053fdee76db0e40) by [@vonovak](https://github.com/vonovak))
+- **React Native DevTools**: Fix potential crash when truncating preview for text response bodies with non-ASCII characters ([6857b59667](https://github.com/react/react-native/commit/6857b59667c81304471cf8b5fee5fed3dadebb8b) by [@huntie](https://github.com/huntie))
+- Restore RCTBridge enqueueJSCall compatibility for external libraries ([aedc2e739a](https://github.com/react/react-native/commit/aedc2e739ab8362bc0a4982d233cb00dc2854197) by [@cipolleschi](https://github.com/cipolleschi))
+- **SwiftPM**: A native library added after setup is now compiled on the next build, without a clean build ([36f4251ce5](https://github.com/react/react-native/commit/36f4251ce5fa9627daf8cfd21991d61e52cac439) by [@chrfalch](https://github.com/chrfalch))
+
+## v0.89.0-rc.4
+
+### Fixed
+- **React Native DevTools**: Fix a data race when concurrent requests buffer response bodies ([00ee1f50dd](https://github.com/react/react-native/commit/00ee1f50ddaf88882ad46a6d77db832c8261f880) by [@huntie](https://github.com/huntie))
+- **React Native DevTools**: Fix decoded body size always showing 0 for image network requests in the Performance panel ([15f78844e0](https://github.com/react/react-native/commit/15f78844e09f61fc57f52e9b001a7a28360e0b6a) by [@robhogan](https://github.com/robhogan))
+
+#### iOS specific
+- Prevent a queued view command from accessing a destroyed scheduler delegate during a normal bridgeless reload ([bfea95fb4c](https://github.com/react/react-native/commit/bfea95fb4cc68e7fc5e4528afaee9eaf7cebc167) by [@sorinc03](https://github.com/sorinc03))
+
 ## v0.89.0-rc.3
 
 ### Fixed

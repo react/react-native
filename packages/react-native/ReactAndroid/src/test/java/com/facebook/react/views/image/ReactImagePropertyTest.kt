@@ -13,6 +13,7 @@ import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilder
 import com.facebook.drawee.drawable.ScalingUtils
+import com.facebook.drawee.generic.RoundingParams
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.JavaOnlyMap
@@ -44,6 +45,7 @@ import org.mockito.Mockito.anyString
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -112,6 +114,71 @@ class ReactImagePropertyTest {
     viewManager.setOverlayColor(mockView, Color.argb(50, 0, 0, 255))
     verify(mockView).setOverlayColor(Color.argb(50, 0, 0, 255))
     reset(mockView)
+  }
+
+  private fun otherSources() =
+      Arguments.createArray().apply {
+        pushMap(JavaOnlyMap.of("uri", "https://example.com/other.png"))
+      }
+
+  @Test
+  fun testNewViewHasNoRoundingParams() {
+    val view = ReactImageManager().createViewInstance(themeContext)
+
+    assertThat(view.hierarchy.roundingParams).isNull()
+  }
+
+  @Test
+  fun testOverlayColorAddsAndRemovesRoundingParams() {
+    val controllerBuilder = mock<PipelineDraweeControllerBuilder>(defaultAnswer = RETURNS_SELF)
+    val viewManager = ReactImageManager(controllerBuilder)
+    val view = viewManager.createViewInstance(themeContext)
+    val sources = Arguments.createArray()
+    sources.pushMap(JavaOnlyMap.of("uri", "https://example.com/image.png"))
+    viewManager.setSource(view, sources)
+    view.maybeUpdateView()
+    assertThat(view.hierarchy.roundingParams).isNull()
+
+    viewManager.setOverlayColor(view, Color.argb(50, 0, 0, 255))
+    view.maybeUpdateView()
+    val roundingParams = view.hierarchy.roundingParams
+    assertThat(roundingParams?.roundingMethod)
+        .isEqualTo(RoundingParams.RoundingMethod.OVERLAY_COLOR)
+    assertThat(roundingParams?.overlayColor).isEqualTo(Color.argb(50, 0, 0, 255))
+
+    // The same overlay keeps the rounding params, so Fresco doesn't wrap the layers again.
+    viewManager.setSource(view, otherSources())
+    view.maybeUpdateView()
+    assertThat(view.hierarchy.roundingParams).isSameAs(roundingParams)
+
+    viewManager.setOverlayColor(view, Color.argb(50, 255, 0, 0))
+    view.maybeUpdateView()
+    assertThat(view.hierarchy.roundingParams?.overlayColor).isEqualTo(Color.argb(50, 255, 0, 0))
+
+    viewManager.setOverlayColor(view, null)
+    view.maybeUpdateView()
+    assertThat(view.hierarchy.roundingParams).isNull()
+  }
+
+  @Test
+  fun testLoadEventsDoNotMakeFrescoRoundTheProgressBar() {
+    val controllerBuilder = mock<PipelineDraweeControllerBuilder>(defaultAnswer = RETURNS_SELF)
+    val viewManager = ReactImageManager(controllerBuilder)
+    val view = viewManager.createViewInstance(themeContext)
+    view.setShouldNotifyLoadEvents(true)
+    val sources = Arguments.createArray()
+    sources.pushMap(JavaOnlyMap.of("uri", "https://example.com/image.png"))
+    viewManager.setSource(view, sources)
+    view.maybeUpdateView()
+    viewManager.setSource(view, otherSources())
+    view.maybeUpdateView()
+
+    // Fresco's WrappingUtils logs this when it applies rounding to a drawable it can't round, such
+    // as the progress bar drawable that load events install.
+    flogMock.verify(
+        { FLog.w(anyString(), eq("Don't know how to round that drawable: %s"), any<Any>()) },
+        never(),
+    )
   }
 
   @Test

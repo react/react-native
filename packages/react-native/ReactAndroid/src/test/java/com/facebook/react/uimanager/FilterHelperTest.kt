@@ -16,9 +16,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Tests for [FilterHelper]. */
 @RunWith(RobolectricTestRunner::class)
 class FilterHelperTest {
+
+  @Test
+  fun `parseFilters keeps earlier filters when blur is too small to draw`() {
+    val filters = JavaOnlyArray.of(JavaOnlyMap.of("grayscale", 1.0), JavaOnlyMap.of("blur", 0.0))
+
+    assertThat(FilterHelper.parseFilters(filters)).isNotNull()
+  }
 
   @Test
   fun parseColorMatrixFilters_appliesFiltersInOrder() {

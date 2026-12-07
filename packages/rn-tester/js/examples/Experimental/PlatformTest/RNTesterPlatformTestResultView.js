@@ -26,6 +26,7 @@ import {memo, useCallback, useMemo, useState} from 'react';
 import {
   Button,
   FlatList,
+  I18nManager,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -39,7 +40,7 @@ import {
 
 type ViewStyleProp = NonNullable<React.PropOf<View, 'style'>>;
 
-const DISPLAY_STATUS_MAPPING: {[key: PlatformTestResultStatus]: string} = {
+const DISPLAY_STATUS_MAPPING: Record<PlatformTestResultStatus, string> = {
   PASS: 'Pass',
   FAIL: 'Fail',
   ERROR: 'Error',
@@ -241,6 +242,20 @@ export default function RNTesterPlatformTestResultView(
     },
     [],
   );
+  const safeAreaPaddingStyle = useMemo(() => {
+    if (safeAreaInsets == null) {
+      return null;
+    }
+    // Insets are physical edges, but Yoga treats paddingLeft/paddingRight as
+    // start/end when swapLeftAndRightInRTL is on.
+    const swap = I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL;
+    return {
+      paddingTop: safeAreaInsets.top,
+      paddingRight: swap ? safeAreaInsets.left : safeAreaInsets.right,
+      paddingBottom: safeAreaInsets.bottom,
+      paddingLeft: swap ? safeAreaInsets.right : safeAreaInsets.left,
+    };
+  }, [safeAreaInsets]);
 
   const handleReset = useCallback(() => {
     setFilterFailStatus(false);
@@ -285,12 +300,7 @@ export default function RNTesterPlatformTestResultView(
               height: '100%',
               flexDirection: 'column',
             },
-            safeAreaInsets != null && {
-              paddingTop: safeAreaInsets.top,
-              paddingRight: safeAreaInsets.right,
-              paddingBottom: safeAreaInsets.bottom,
-              paddingLeft: safeAreaInsets.left,
-            },
+            safeAreaPaddingStyle,
           ]}>
           <View style={styles.resultsHeader}>
             <View style={styles.titleContainer}>
@@ -487,10 +497,9 @@ const styles = StyleSheet.create({
   },
 });
 
-const STATUS_TEXT_STYLE_MAPPING: {[key: PlatformTestResultStatus]: TextStyle} =
-  {
-    PASS: styles.passText,
-    FAIL: styles.failText,
-    ERROR: styles.errorText,
-    SKIPPED: styles.skippedText,
-  };
+const STATUS_TEXT_STYLE_MAPPING: Record<PlatformTestResultStatus, TextStyle> = {
+  PASS: styles.passText,
+  FAIL: styles.failText,
+  ERROR: styles.errorText,
+  SKIPPED: styles.skippedText,
+};
