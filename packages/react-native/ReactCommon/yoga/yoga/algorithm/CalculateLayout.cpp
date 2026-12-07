@@ -2850,6 +2850,14 @@ static void calculateLayoutImpl(
           continue;
         }
         if (child->style().positionType() != PositionType::Absolute) {
+          const float marginStart = child->style().computeFlexStartMargin(
+              crossAxis, direction, availableInnerWidth);
+          const float marginEnd = child->style().computeFlexEndMargin(
+              crossAxis, direction, availableInnerWidth);
+          // The start of the line, shifted by the item's relative offset
+          const float lineStart = currentLead +
+              child->relativePosition(
+                  crossAxis, direction, availableInnerCrossDim);
           switch (resolveChildAlignment(node, child)) {
             case Align::Start:
             case Align::End:
@@ -2857,37 +2865,29 @@ static void calculateLayoutImpl(
               break;
             case Align::FlexStart: {
               child->setLayoutPosition(
-                  currentLead +
-                      child->style().computeFlexStartPosition(
-                          crossAxis, direction, availableInnerWidth),
-                  flexStartEdge(crossAxis));
+                  lineStart + marginStart, flexStartEdge(crossAxis));
               break;
             }
             case Align::FlexEnd: {
               child->setLayoutPosition(
-                  currentLead + lineHeight -
-                      child->style().computeFlexEndMargin(
-                          crossAxis, direction, availableInnerWidth) -
+                  lineStart + lineHeight - marginEnd -
                       child->getLayout().measuredDimension(
                           dimension(crossAxis)),
                   flexStartEdge(crossAxis));
               break;
             }
             case Align::Center: {
-              float childHeight =
+              const float outerSize = marginStart + marginEnd +
                   child->getLayout().measuredDimension(dimension(crossAxis));
 
               child->setLayoutPosition(
-                  currentLead + (lineHeight - childHeight) / 2,
+                  lineStart + marginStart + (lineHeight - outerSize) / 2,
                   flexStartEdge(crossAxis));
               break;
             }
             case Align::Stretch: {
               child->setLayoutPosition(
-                  currentLead +
-                      child->style().computeFlexStartMargin(
-                          crossAxis, direction, availableInnerWidth),
-                  flexStartEdge(crossAxis));
+                  lineStart + marginStart, flexStartEdge(crossAxis));
 
               // Remeasure child with the line height as it as been only
               // measured with the owners height yet.
@@ -2933,12 +2933,8 @@ static void calculateLayoutImpl(
             }
             case Align::Baseline: {
               child->setLayoutPosition(
-                  currentLead + maxAscentForCurrentLine -
-                      calculateBaseline(child) +
-                      child->style().computeFlexStartPosition(
-                          FlexDirection::Column,
-                          direction,
-                          availableInnerCrossDim),
+                  lineStart + maxAscentForCurrentLine -
+                      calculateBaseline(child),
                   PhysicalEdge::Top);
 
               break;
@@ -3052,15 +3048,27 @@ static void calculateLayoutImpl(
   // As we only wrapped in normal direction yet, we need to reverse the
   // positions on wrap-reverse.
   if (performLayout && node->style().flexWrap() == Wrap::WrapReverse) {
+    const float trailingPaddingAndBorderCross =
+        paddingAndBorderAxisCross - leadingPaddingAndBorderCross;
     for (auto child : node->getLayoutChildren()) {
       // Skip hidden children because their measured size is NaN, and their
       // position must stay zeroed out
       if (child->style().display() != Display::None &&
           child->style().positionType() != PositionType::Absolute) {
+        // Mirror the item's margin box about the middle of the node's
+        // content box, and keep its relative offset on the side it was on.
+        const float marginStart = child->style().computeFlexStartMargin(
+            crossAxis, direction, availableInnerWidth);
+        const float marginEnd = child->style().computeFlexEndMargin(
+            crossAxis, direction, availableInnerWidth);
+        const float relativeOffset = child->relativePosition(
+            crossAxis, direction, availableInnerCrossDim);
         child->setLayoutPosition(
             node->getLayout().measuredDimension(dimension(crossAxis)) -
                 child->getLayout().position(flexStartEdge(crossAxis)) -
-                child->getLayout().measuredDimension(dimension(crossAxis)),
+                child->getLayout().measuredDimension(dimension(crossAxis)) +
+                marginStart - marginEnd + 2 * relativeOffset +
+                leadingPaddingAndBorderCross - trailingPaddingAndBorderCross,
             flexStartEdge(crossAxis));
       }
     }
