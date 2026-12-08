@@ -70,6 +70,7 @@ YG_ENUM_DECL(
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
     YGErrataFlexFirstPassUsesRunningTotals = 16,
     YGErrataFitContentRowKeepsMaxContentWidth = 32,
+    YGErrataFlexFromClampedFlexBasis = 256,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)

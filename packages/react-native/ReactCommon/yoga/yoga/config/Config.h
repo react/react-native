@@ -89,7 +89,8 @@ class YG_EXPORT Config : public ::YGConfig {
   ExperimentalFeatureSet experimentalFeatures_{};
   Errata errata_ = Errata::MinSizeUndefinedInsteadOfAuto |
       Errata::FlexFirstPassUsesRunningTotals |
-      Errata::FitContentRowKeepsMaxContentWidth;
+      Errata::FitContentRowKeepsMaxContentWidth |
+      Errata::FlexFromClampedFlexBasis;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };
