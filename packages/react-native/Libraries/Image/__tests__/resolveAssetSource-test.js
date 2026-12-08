@@ -390,12 +390,20 @@ describe('resolveAssetSource', () => {
       }));
       // $FlowFixMe[incompatible-type] - Platform.OS needs to be read-only.
       Platform.OS = 'android';
+      const AssetSourceResolver = require('../AssetSourceResolver').default;
+      const defaultAsset = jest.spyOn(
+        AssetSourceResolver.prototype,
+        'defaultAsset',
+      );
       const assetId = AssetRegistry.registerAsset(asset);
 
       const first = resolveAssetSource(assetId);
+      const second = resolveAssetSource(assetId);
 
       expect(first?.uri).toBe('module_a_logo');
-      expect(resolveAssetSource(assetId)).toEqual(first);
+      expect(second).toEqual(first);
+      expect(second).not.toBe(first);
+      expect(defaultAsset).toHaveBeenCalledTimes(1);
     });
 
     it('uses a custom source transformer added after a source was reused', () => {

@@ -28,13 +28,12 @@ type CustomSourceTransformer = (
 
 let _customSourceTransformers: Array<CustomSourceTransformer> = [];
 
-// Sources resolved for asset IDs. A resolved source depends only on the asset,
-// the platform, the pixel ratio and the script URL, and only the pixel ratio
-// can change, so it is stored with the source.
-const _resolvedAssetSources: Map<
-  number,
-  {pixelRatio: number, source: ResolvedAssetSource},
-> = new Map();
+// Sources resolved for asset IDs while no custom source transformer is
+// installed. A resolved source depends only on the asset, the platform, the
+// pixel ratio and the script URL, and only the pixel ratio can change, so the
+// map is cleared when it does.
+const _resolvedAssetSources: Map<number, ResolvedAssetSource> = new Map();
+let _resolvedAssetSourcesPixelRatio: ?number;
 
 let _serverURL: ?string;
 let _scriptURL: ?string;
@@ -102,6 +101,7 @@ function setCustomSourceTransformer(
   transformer: CustomSourceTransformer,
 ): void {
   _customSourceTransformers = [transformer];
+  _resolvedAssetSources.clear();
 }
 
 /**
@@ -112,6 +112,7 @@ function addCustomSourceTransformer(
   transformer: CustomSourceTransformer,
 ): void {
   _customSourceTransformers.push(transformer);
+  _resolvedAssetSources.clear();
 }
 
 /**
@@ -133,12 +134,16 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
   // A custom source transformer can return a different source on each call, so
   // resolved sources are only reused while there is none.
   const canReuse = _customSourceTransformers.length === 0;
-  const pixelRatio = canReuse ? PixelRatio.get() : 0;
   if (canReuse) {
+    const pixelRatio = PixelRatio.get();
+    if (pixelRatio !== _resolvedAssetSourcesPixelRatio) {
+      _resolvedAssetSources.clear();
+      _resolvedAssetSourcesPixelRatio = pixelRatio;
+    }
     const reused = _resolvedAssetSources.get(source);
-    if (reused != null && reused.pixelRatio === pixelRatio) {
+    if (reused != null) {
       // A copy, so that a caller that changes it doesn't change it for others.
-      return {...reused.source};
+      return {...reused};
     }
   }
 
@@ -160,7 +165,7 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
 
   const resolved = resolver.defaultAsset();
   if (canReuse) {
-    _resolvedAssetSources.set(source, {pixelRatio, source: resolved});
+    _resolvedAssetSources.set(source, resolved);
     return {...resolved};
   }
   return resolved;
