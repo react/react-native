@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<645bbaafbd4dda8901a33f05ee42e4a6>>
+ * @generated SignedSource<<d1ab5abf90827325c5e8946f55da01a7>>
  */
 
 /**
@@ -198,6 +198,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean = false
 
   override fun skipUnchangedChildrenInDifferentiator(): Boolean = false
+
+  override fun skipUnhandledImageLoadEventsAndroid(): Boolean = false
 
   override fun syncAndroidClipBoundsWithOverflow(): Boolean = false
 
