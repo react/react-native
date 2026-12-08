@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3354730162e75c2aacd99b74317ab5f3>>
+ * @generated SignedSource<<d9c43d47d2a4e5b918b73c92d742654e>>
  */
 
 /**
@@ -720,6 +720,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::keepTimersRunningWhileHostPausedAndroid();
+  }
+
+  double maxImageRequestsPerHostAndroid() override {
+    auto value = values_["maxImageRequestsPerHostAndroid"];
+    if (!value.isNull()) {
+      return value.getDouble();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::maxImageRequestsPerHostAndroid();
   }
 
   bool optimizedAnimatedPropUpdates() override {

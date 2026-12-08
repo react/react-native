@@ -858,6 +858,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    maxImageRequestsPerHostAndroid: {
+      defaultValue: 5,
+      metadata: {
+        dateAdded: '2026-12-08',
+        description:
+          'How many image downloads the default Fresco image client runs at once per host on Android (1-64). 5 is the OkHttp default. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.',
+        expectedReleaseValue: 10,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     optimizedAnimatedPropUpdates: {
       defaultValue: false,
       metadata: {

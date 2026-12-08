@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<363e508aa9a8d596af44176aab566a4f>>
+ * @generated SignedSource<<c78f26351fcfcfb4f9e13e441bea801d>>
  */
 
 /**
@@ -479,6 +479,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun keepTimersRunningWhileHostPausedAndroid(): Boolean = accessor.keepTimersRunningWhileHostPausedAndroid()
+
+  /**
+   * How many image downloads the default Fresco image client runs at once per host on Android (1-64). 5 is the OkHttp default. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+   */
+  @JvmStatic
+  public fun maxImageRequestsPerHostAndroid(): Double = accessor.maxImageRequestsPerHostAndroid()
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
