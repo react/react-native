@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bc00d443a9beee0ff06d669216867194>>
+ * @generated SignedSource<<74582c867d74854e065b02e10f53e66e>>
  * @flow strict
  * @noformat
  */
@@ -137,6 +137,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
   skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean>,
   skipUnchangedChildrenInDifferentiator: Getter<boolean>,
+  skipUnhandledImageLoadEventsAndroid: Getter<boolean>,
   syncAndroidClipBoundsWithOverflow: Getter<boolean>,
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
@@ -581,6 +582,10 @@ export const skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean> =
  * When a node changes, the differ leaves out its children that are unchanged in both trees instead of describing and comparing them.
  */
 export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNativeFlagGetter('skipUnchangedChildrenInDifferentiator', false);
+/**
+ * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+ */
+export const skipUnhandledImageLoadEventsAndroid: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsAndroid', false);
 /**
  * Override getClipBounds on Android views to return the padding box when overflow is hidden
  */

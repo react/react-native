@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4620b47990c1a373537fb788d4e36294>>
+ * @generated SignedSource<<e6ee53d3afe6975ed2c8c7b2fd0fa2b2>>
  */
 
 /**
@@ -112,6 +112,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
+  private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
@@ -1005,6 +1006,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.skipUnchangedChildrenInDifferentiator()
       accessedFeatureFlags.add("skipUnchangedChildrenInDifferentiator")
       skipUnchangedChildrenInDifferentiatorCache = cached
+    }
+    return cached
+  }
+
+  override fun skipUnhandledImageLoadEventsAndroid(): Boolean {
+    var cached = skipUnhandledImageLoadEventsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.skipUnhandledImageLoadEventsAndroid()
+      accessedFeatureFlags.add("skipUnhandledImageLoadEventsAndroid")
+      skipUnhandledImageLoadEventsAndroidCache = cached
     }
     return cached
   }

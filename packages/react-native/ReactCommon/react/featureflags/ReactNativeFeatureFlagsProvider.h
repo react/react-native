@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5fcfb6eafb6c0631227193f4bfd8a36e>>
+ * @generated SignedSource<<61c3dc7ae89f7c7249258d9b6b6e5ee1>>
  */
 
 /**
@@ -115,6 +115,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool skipActivityIdentityAssertionOnHostPause() = 0;
   virtual bool skipNativePropsForViewManagerWithDelegateAndroid() = 0;
   virtual bool skipUnchangedChildrenInDifferentiator() = 0;
+  virtual bool skipUnhandledImageLoadEventsAndroid() = 0;
   virtual bool syncAndroidClipBoundsWithOverflow() = 0;
   virtual bool traceTurboModulePromiseRejectionsOnAndroid() = 0;
   virtual bool updateRuntimeShadowNodeReferencesOnCommit() = 0;

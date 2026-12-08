@@ -8,18 +8,23 @@
 package com.facebook.react.views.image
 
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilder
+import com.facebook.drawee.controller.ControllerListener
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.drawee.generic.RoundingParams
+import com.facebook.imagepipeline.image.ImageInfo
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.fresco.ReactNetworkImageRequest
 import com.facebook.react.uimanager.BackgroundStyleApplicator
@@ -28,6 +33,9 @@ import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.events.Event
+import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.util.RNLog
 import com.facebook.react.views.imagehelper.ImageSource
@@ -45,12 +53,14 @@ import org.mockito.Mockito.anyString
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -367,5 +377,107 @@ class ReactImagePropertyTest {
     assertThat(requests.firstValue.sourceUri).isEqualTo(requests.secondValue.sourceUri)
     assertThat((requests.secondValue as ReactNetworkImageRequest).headers)
         .isEqualTo(JavaOnlyMap.of("Authorization", "token-2"))
+  }
+
+  @Test
+  fun testOnlyLoadEventsWithHandlersAreSent() {
+    enableSkipUnhandledImageLoadEvents()
+    assertThat(loadEvents(handlers = listOf("onLoad"))).containsExactly("topLoad")
+    assertThat(loadEvents(handlers = listOf("onLoadStart", "onLoadEnd")))
+        .containsExactly("topLoadStart", "topLoadEnd")
+    assertThat(loadEvents(handlers = listOf("onProgress", "onError")))
+        .containsExactly("topProgress", "topError")
+  }
+
+  @Test
+  fun testAllLoadEventsAreSentWithoutHandlerProps() {
+    enableSkipUnhandledImageLoadEvents()
+    assertThat(loadEvents(handlers = emptyList()))
+        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd", "topError")
+  }
+
+  @Test
+  fun testAllLoadEventsAreSentWhenTheFlagIsOff() {
+    assertThat(loadEvents(handlers = listOf("onLoad")))
+        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd", "topError")
+  }
+
+  @Test
+  fun testRemovedLoadEventHandlerStopsItsEvent() {
+    enableSkipUnhandledImageLoadEvents()
+    // The raw props path removes a handler with null, and the Props 2.0 diff with false.
+    for (removed in listOf(null, false)) {
+      assertThat(
+              loadEvents(
+                  handlers = listOf("onLoad", "onLoadEnd"),
+                  removedHandlers = listOf("onLoadEnd"),
+                  removedValue = removed,
+              ),
+          )
+          .containsExactly("topLoad")
+    }
+  }
+
+  @Test
+  fun testRemovingEveryLoadEventHandlerSendsNoEvents() {
+    enableSkipUnhandledImageLoadEvents()
+    assertThat(loadEvents(handlers = listOf("onLoad"), removedHandlers = listOf("onLoad")))
+        .isEmpty()
+  }
+
+  private fun enableSkipUnhandledImageLoadEvents() {
+    // setup() already read flags, which locks them; start from a fresh accessor.
+    ReactNativeFeatureFlagsForTests.setUp()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun skipUnhandledImageLoadEventsAndroid(): Boolean = true
+        },
+    )
+  }
+
+  /**
+   * Mounts an image with [handlers] (then sets [removedHandlers] to [removedValue]), runs a load
+   * that reports progress, finishes and then fails, and returns the names of the events sent.
+   */
+  private fun loadEvents(
+      handlers: List<String>,
+      removedHandlers: List<String> = emptyList(),
+      removedValue: Boolean? = null,
+  ): List<String> {
+    val eventDispatcher = mock<EventDispatcher>()
+    mockStatic(UIManagerHelper::class.java).use { uiManagerHelper ->
+      uiManagerHelper
+          .`when`<EventDispatcher?> { UIManagerHelper.getEventDispatcher(any()) }
+          .thenReturn(eventDispatcher)
+      val controllerBuilder = mock<PipelineDraweeControllerBuilder>(defaultAnswer = RETURNS_SELF)
+      val viewManager = ReactImageManager(controllerBuilder)
+      val view = viewManager.createViewInstance(themeContext)
+      // Through the prop setters, as JS sets them.
+      for (handler in handlers) {
+        viewManager.updateProperties(view, buildStyles(handler, true))
+      }
+      for (handler in removedHandlers) {
+        viewManager.updateProperties(view, buildStyles(handler, removedValue))
+      }
+      viewManager.setLoadHandlersRegistered(view, true)
+      val sources = Arguments.createArray()
+      sources.pushMap(JavaOnlyMap.of("uri", "https://example.com/image.png"))
+      viewManager.setSource(view, sources)
+      view.maybeUpdateView()
+
+      val listener = argumentCaptor<ControllerListener<ImageInfo>>()
+      verify(controllerBuilder).setControllerListener(listener.capture())
+      val imageInfo = mock<ImageInfo>()
+      whenever(imageInfo.width).thenReturn(10)
+      whenever(imageInfo.height).thenReturn(10)
+      listener.firstValue.onSubmit("id", null)
+      (listener.firstValue as Drawable).level = 5000
+      listener.firstValue.onFinalImageSet("id", imageInfo, null)
+      listener.firstValue.onFailure("id", RuntimeException("failed"))
+
+      val events = argumentCaptor<Event<*>>()
+      verify(eventDispatcher, atLeast(0)).dispatchEvent(events.capture())
+      return events.allValues.map { it.eventName }
+    }
   }
 }

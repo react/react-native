@@ -2130,6 +2130,11 @@ class facebook::react::ImageManager {
 class facebook::react::ImageProps : public facebook::react::HostPlatformViewProps {
   public ImageProps() = default;
   public ImageProps(const facebook::react::PropsParserContext& context, const facebook::react::ImageProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public bool onError;
+  public bool onLoad;
+  public bool onLoadEnd;
+  public bool onLoadStart;
+  public bool onProgress;
   public bool shouldNotifyLoadEvents;
   public facebook::react::EdgeInsets capInsets;
   public facebook::react::Float blurRadius;
