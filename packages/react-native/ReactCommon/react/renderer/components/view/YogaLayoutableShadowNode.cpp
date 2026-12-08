@@ -670,11 +670,21 @@ YogaLayoutableShadowNode& YogaLayoutableShadowNode::cloneChildInPlace(
 void YogaLayoutableShadowNode::setSize(Size size) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
-  style.setDimension(
-      yoga::Dimension::Width, yoga::StyleSizeLength::points(size.width));
-  style.setDimension(
-      yoga::Dimension::Height, yoga::StyleSizeLength::points(size.height));
+  auto width = yoga::StyleSizeLength::points(size.width);
+  auto height = yoga::StyleSizeLength::points(size.height);
+
+  // Component descriptors call this from `adopt`, which runs on every clone.
+  // Dirtying the node when nothing changed would make every commit that clones
+  // it re-run layout over the whole tree.
+  const auto& currentStyle = yogaNode_.style();
+  if (width == currentStyle.dimension(yoga::Dimension::Width) &&
+      height == currentStyle.dimension(yoga::Dimension::Height)) {
+    return;
+  }
+
+  auto style = currentStyle;
+  style.setDimension(yoga::Dimension::Width, width);
+  style.setDimension(yoga::Dimension::Height, height);
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);
 }
@@ -708,7 +718,12 @@ void YogaLayoutableShadowNode::setPositionType(
     YGPositionType positionType) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
+  const auto& currentStyle = yogaNode_.style();
+  if (currentStyle.positionType() == yoga::scopedEnum(positionType)) {
+    return;
+  }
+
+  auto style = currentStyle;
   style.setPositionType(yoga::scopedEnum(positionType));
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);
