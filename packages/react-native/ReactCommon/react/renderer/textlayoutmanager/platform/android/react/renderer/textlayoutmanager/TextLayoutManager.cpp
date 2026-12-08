@@ -355,6 +355,10 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   }();
 
   if (needsNewReactTags) {
+    if (ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid()) {
+      return preparedText->withDivergentReactTags();
+    }
+
     std::vector<int> reactTags(fragments.size());
     for (size_t i = 0; i < reactTags.size(); i++) {
       reactTags[i] = fragments[i].parentShadowView.tag;

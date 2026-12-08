@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c05c1a4f5b6d741c0ed38564a1849a7a>>
+ * @generated SignedSource<<8282054fe47d587a2f9281e222e45e1a>>
  */
 
 /**
@@ -57,6 +57,11 @@ bool NativeReactNativeFeatureFlags::cdpInteractionMetricsEnabled(
 bool NativeReactNativeFeatureFlags::cxxNativeAnimatedEnabled(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::cxxNativeAnimatedEnabled();
+}
+
+bool NativeReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::deferTextInputTruncationIOS(
