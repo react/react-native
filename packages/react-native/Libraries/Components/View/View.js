@@ -36,10 +36,39 @@ export type ViewInstance = HostInstance;
  *
  * @see https://reactnative.dev/docs/view
  */
-component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
+const View: component(
+  ref?: React.RefSetter<ViewInstance>,
+  ...props: ViewProps
+) = (props: {...ViewProps, ref?: React.RefSetter<ViewInstance>}) => {
   const hasTextAncestor = use(TextAncestorContext);
 
+  if (
+    !hasTextAncestor &&
+    props.accessibilityState === undefined &&
+    props.accessibilityValue === undefined &&
+    props['aria-busy'] === undefined &&
+    props['aria-checked'] === undefined &&
+    props['aria-disabled'] === undefined &&
+    props['aria-expanded'] === undefined &&
+    props['aria-hidden'] === undefined &&
+    props['aria-label'] === undefined &&
+    props['aria-labelledby'] === undefined &&
+    props['aria-live'] === undefined &&
+    props['aria-modal'] === undefined &&
+    props['aria-selected'] === undefined &&
+    props['aria-valuemax'] === undefined &&
+    props['aria-valuemin'] === undefined &&
+    props['aria-valuenow'] === undefined &&
+    props['aria-valuetext'] === undefined &&
+    props.id === undefined &&
+    props.tabIndex === undefined &&
+    (!__DEV__ || props.experimental_onSafeAreaInsetsChange == null)
+  ) {
+    return <ViewNativeComponent {...props} />;
+  }
+
   const {
+    ref,
     accessibilityState,
     accessibilityValue,
     'aria-busy': ariaBusy,
@@ -150,7 +179,7 @@ component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
     );
   }
   return actualView;
-}
+};
 
 View.displayName = 'View';
 

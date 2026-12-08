@@ -22,7 +22,6 @@ import {getNativeElementReference} from '../../src/private/webapis/dom/nodes/int
 import NativeDOM from '../../src/private/webapis/dom/nodes/specs/NativeDOM';
 import * as PressabilityDebug from '../Pressability/PressabilityDebug';
 import usePressability from '../Pressability/usePressability';
-import flattenStyle from '../StyleSheet/flattenStyle';
 import processColor from '../StyleSheet/processColor';
 import StyleSheet from '../StyleSheet/StyleSheet';
 import Platform from '../Utilities/Platform';
@@ -74,48 +73,138 @@ export type {TextProps} from './TextProps';
 const TextImpl: component(
   ref?: React.RefSetter<TextInstance>,
   ...props: TextProps
-) = ({
-  ref: forwardedRef,
-  accessible,
-  accessibilityLabel,
-  accessibilityRole,
-  accessibilityState,
-  allowFontScaling,
-  'aria-busy': ariaBusy,
-  'aria-checked': ariaChecked,
-  'aria-disabled': ariaDisabled,
-  'aria-expanded': ariaExpanded,
-  'aria-hidden': ariaHidden,
-  'aria-label': ariaLabel,
-  'aria-live': ariaLive,
-  'aria-selected': ariaSelected,
-  children,
-  ellipsizeMode,
-  disabled,
-  id,
-  nativeID,
-  numberOfLines,
-  onLongPress,
-  onPress,
-  onPressIn,
-  onPressOut,
-  onResponderGrant,
-  onResponderMove,
-  onResponderRelease,
-  onResponderTerminate,
-  onResponderTerminationRequest,
-  onStartShouldSetResponder,
-  pressRetentionOffset,
-  role,
-  selectable,
-  selectionColor,
-  suppressHighlighting,
-  style,
-  ...restProps
-}: {
-  ref?: React.RefSetter<TextInstance>,
-  ...TextProps,
-}) => {
+) = (props: {...TextProps, ref?: React.RefSetter<TextInstance>}) => {
+  const hasTextAncestor = useContext(TextAncestorContext);
+
+  // Fast path: no prop that `Text` must remove, remap, or process is set, so
+  // the props are forwarded with one copy. The checks must match what the
+  // full path below removes from the props, so both paths render the same.
+  if (
+    props.onPress == null &&
+    props.onLongPress == null &&
+    props.onStartShouldSetResponder == null &&
+    props.onPressIn === undefined &&
+    props.onPressOut === undefined &&
+    props.onResponderGrant === undefined &&
+    props.onResponderMove === undefined &&
+    props.onResponderRelease === undefined &&
+    props.onResponderTerminate === undefined &&
+    props.onResponderTerminationRequest === undefined &&
+    props.pressRetentionOffset === undefined &&
+    props.suppressHighlighting === undefined &&
+    props['aria-busy'] === undefined &&
+    props['aria-checked'] === undefined &&
+    props['aria-disabled'] === undefined &&
+    props['aria-expanded'] === undefined &&
+    props['aria-hidden'] === undefined &&
+    props['aria-label'] === undefined &&
+    props['aria-live'] === undefined &&
+    props['aria-selected'] === undefined &&
+    props.accessibilityState === undefined &&
+    props.disabled === undefined &&
+    props.id === undefined &&
+    props.selectionColor === undefined &&
+    props.selectable === undefined &&
+    (props.numberOfLines == null || props.numberOfLines >= 0)
+  ) {
+    let _style: ?TextStyleProp = props.style;
+    let _selectable: ?boolean;
+
+    const styleResult = getTextStyleOverrides(_style);
+    if (styleResult != null) {
+      _selectable = styleResult.selectable;
+      if (styleResult.overrides != null) {
+        _style = [_style, styleResult.overrides];
+      }
+    }
+
+    _style = applyDefaultOverflowHidden(_style);
+
+    // `props.selectable` and `props.selectionColor` are undefined here:
+    // `selectable={_selectable}` only sets a value that comes from
+    // `userSelect`, and `selectionColor={undefined}` only changes the type of
+    // the prop to the native one.
+    if (hasTextAncestor) {
+      // The full path removes these props from a nested `Text`.
+      if (
+        props.accessible === undefined &&
+        props.allowFontScaling === undefined &&
+        props.ellipsizeMode === undefined
+      ) {
+        return (
+          <NativeVirtualText
+            {...props}
+            selectable={_selectable}
+            selectionColor={undefined}
+            style={_style}
+          />
+        );
+      }
+    } else {
+      const _accessible =
+        Platform.OS === 'ios'
+          ? props.accessible !== false
+          : Platform.OS === 'android'
+            ? (props.accessible ?? false)
+            : props.accessible;
+      const NativeTextComponent =
+        _selectable === true ? NativeSelectableText : NativeText;
+
+      return wrapWithTextAncestorContext(
+        props.children,
+        <NativeTextComponent
+          {...props}
+          accessible={_accessible}
+          allowFontScaling={props.allowFontScaling !== false}
+          ellipsizeMode={props.ellipsizeMode ?? 'tail'}
+          ref={getTextRef(props.ref)}
+          selectable={_selectable}
+          selectionColor={undefined}
+          style={_style}
+        />,
+      );
+    }
+  }
+
+  const {
+    ref: forwardedRef,
+    accessible,
+    accessibilityLabel,
+    accessibilityRole,
+    accessibilityState,
+    allowFontScaling,
+    'aria-busy': ariaBusy,
+    'aria-checked': ariaChecked,
+    'aria-disabled': ariaDisabled,
+    'aria-expanded': ariaExpanded,
+    'aria-hidden': ariaHidden,
+    'aria-label': ariaLabel,
+    'aria-live': ariaLive,
+    'aria-selected': ariaSelected,
+    children,
+    ellipsizeMode,
+    disabled,
+    id,
+    nativeID,
+    numberOfLines,
+    onLongPress,
+    onPress,
+    onPressIn,
+    onPressOut,
+    onResponderGrant,
+    onResponderMove,
+    onResponderRelease,
+    onResponderTerminate,
+    onResponderTerminationRequest,
+    onStartShouldSetResponder,
+    pressRetentionOffset,
+    role,
+    selectable,
+    selectionColor,
+    suppressHighlighting,
+    style,
+    ...restProps
+  } = props;
   const processedProps = restProps as {
     ...NativeTextProps,
   };
@@ -173,12 +262,14 @@ const TextImpl: component(
       ariaLive === 'off' ? 'none' : ariaLive;
   }
 
-  const _accessible = Platform.select({
-    ios: accessible !== false,
-    android:
-      accessible == null ? onPress != null || onLongPress != null : accessible,
-    default: accessible,
-  });
+  const _accessible =
+    Platform.OS === 'ios'
+      ? accessible !== false
+      : Platform.OS === 'android'
+        ? accessible == null
+          ? onPress != null || onLongPress != null
+          : accessible
+        : accessible;
 
   const isPressable =
     (onPress != null ||
@@ -212,35 +303,17 @@ const TextImpl: component(
 
   let _selectable = selectable;
 
-  let processedStyle = flattenStyle<TextStyleProp>(_style);
-  if (processedStyle != null) {
-    let overrides: ?{...TextStyle} = null;
-    if (typeof processedStyle.fontWeight === 'number') {
-      overrides = overrides || ({} as {...TextStyle});
-      overrides.fontWeight =
-        // $FlowFixMe[incompatible-type]
-        String(processedStyle.fontWeight) as TextStyle['fontWeight'];
+  const styleResult = getTextStyleOverrides(_style);
+  if (styleResult != null) {
+    if (styleResult.hasUserSelect) {
+      _selectable = styleResult.selectable;
     }
-
-    if (processedStyle.userSelect != null) {
-      _selectable = userSelectToSelectableMap[processedStyle.userSelect];
-      overrides = overrides || ({} as {...TextStyle});
-      overrides.userSelect = undefined;
-    }
-
-    if (processedStyle.verticalAlign != null) {
-      overrides = overrides || ({} as {...TextStyle});
-      overrides.textAlignVertical =
-        verticalAlignToTextAlignVerticalMap[processedStyle.verticalAlign];
-      overrides.verticalAlign = undefined;
-    }
-
-    if (overrides != null) {
-      _style = [_style, overrides];
+    if (styleResult.overrides != null) {
+      _style = [_style, styleResult.overrides];
     }
   }
 
-  _style = [styles.default, _style];
+  _style = applyDefaultOverflowHidden(_style);
 
   const _nativeID = id ?? nativeID;
 
@@ -290,7 +363,6 @@ const TextImpl: component(
     };
   }
 
-  const hasTextAncestor = useContext(TextAncestorContext);
   if (hasTextAncestor) {
     processedProps.disabled = disabled;
     processedProps.children = children;
@@ -335,32 +407,7 @@ const TextImpl: component(
       );
   }
 
-  if (children == null) {
-    return nativeText;
-  }
-
-  // If the children do not contain a JSX element it would not be possible to have a
-  // nested `Text` component so we can skip adding the `TextAncestorContext` context wrapper
-  // which has a performance overhead. Since we do this for performance reasons we need
-  // to keep the check simple to avoid regressing overall perf. For this reason the
-  // `children.length` constant is set to `3`, this should be a reasonable tradeoff
-  // to capture the majority of `Text` uses but also not make this check too expensive.
-  if (Array.isArray(children) && children.length <= 3) {
-    let hasNonTextChild = false;
-    for (let child of children) {
-      if (child != null && typeof child === 'object') {
-        hasNonTextChild = true;
-        break;
-      }
-    }
-    if (!hasNonTextChild) {
-      return nativeText;
-    }
-  } else if (typeof children !== 'object') {
-    return nativeText;
-  }
-
-  return <TextAncestorContext value={true}>{nativeText}</TextAncestorContext>;
+  return wrapWithTextAncestorContext(children, nativeText);
 };
 
 TextImpl.displayName = 'Text';
@@ -667,5 +714,158 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
+
+const defaultOverflowStyleCache: WeakMap<
+  {...},
+  ReadonlyArray<TextStyleProp>,
+> = new WeakMap();
+
+function applyDefaultOverflowHidden(style: ?TextStyleProp): TextStyleProp {
+  if (style == null || style === false) {
+    return styles.default;
+  }
+  if (typeof style === 'object' && !Array.isArray(style)) {
+    let cached = defaultOverflowStyleCache.get(style);
+    if (cached === undefined) {
+      cached = [styles.default, style];
+      defaultOverflowStyleCache.set(style, cached);
+    }
+    return cached;
+  }
+  return [styles.default, style];
+}
+
+type StyleScanState = {
+  fontWeight: unknown,
+  userSelect: unknown,
+  verticalAlign: unknown,
+};
+
+const styleScanScratch: StyleScanState = {
+  fontWeight: undefined,
+  userSelect: undefined,
+  verticalAlign: undefined,
+};
+
+function scanTextStyleArray(
+  style: ReadonlyArray<TextStyleProp>,
+  state: StyleScanState,
+): void {
+  for (let i = 0; i < style.length; i++) {
+    const item = style[i];
+    if (item == null || typeof item !== 'object') {
+      continue;
+    }
+    if (Array.isArray(item)) {
+      scanTextStyleArray(item, state);
+    } else {
+      const obj = item as TextStyle;
+      if ('fontWeight' in obj) {
+        state.fontWeight = obj.fontWeight;
+      }
+      if ('userSelect' in obj) {
+        state.userSelect = obj.userSelect;
+      }
+      if ('verticalAlign' in obj) {
+        state.verticalAlign = obj.verticalAlign;
+      }
+    }
+  }
+}
+
+function getTextStyleOverrides(style: ?TextStyleProp): ?{
+  overrides: ?{...TextStyle},
+  hasUserSelect: boolean,
+  selectable: ?boolean,
+} {
+  if (style == null || typeof style !== 'object') {
+    return null;
+  }
+
+  let fontWeight: unknown;
+  let userSelect: unknown;
+  let verticalAlign: unknown;
+
+  if (Array.isArray(style)) {
+    styleScanScratch.fontWeight = undefined;
+    styleScanScratch.userSelect = undefined;
+    styleScanScratch.verticalAlign = undefined;
+    scanTextStyleArray(style, styleScanScratch);
+    fontWeight = styleScanScratch.fontWeight;
+    userSelect = styleScanScratch.userSelect;
+    verticalAlign = styleScanScratch.verticalAlign;
+  } else {
+    const obj = style as TextStyle;
+    fontWeight = obj.fontWeight;
+    userSelect = obj.userSelect;
+    verticalAlign = obj.verticalAlign;
+  }
+
+  if (
+    typeof fontWeight !== 'number' &&
+    userSelect == null &&
+    verticalAlign == null
+  ) {
+    return null;
+  }
+
+  let overrides: ?{...TextStyle} = null;
+  let selectable: ?boolean;
+
+  if (typeof fontWeight === 'number') {
+    overrides = {} as {...TextStyle};
+    // $FlowFixMe[incompatible-type]
+    overrides.fontWeight = String(fontWeight) as TextStyle['fontWeight'];
+  }
+
+  if (userSelect != null) {
+    // $FlowFixMe[invalid-computed-prop]
+    selectable = userSelectToSelectableMap[userSelect];
+    overrides = overrides || ({} as {...TextStyle});
+    overrides.userSelect = undefined;
+  }
+
+  if (verticalAlign != null) {
+    overrides = overrides || ({} as {...TextStyle});
+    overrides.textAlignVertical =
+      // $FlowFixMe[invalid-computed-prop]
+      verticalAlignToTextAlignVerticalMap[verticalAlign];
+    overrides.verticalAlign = undefined;
+  }
+
+  return {overrides, hasUserSelect: userSelect != null, selectable};
+}
+
+function wrapWithTextAncestorContext(
+  children: React.Node,
+  nativeText: React.MixedElement,
+): React.MixedElement {
+  if (children == null) {
+    return nativeText;
+  }
+
+  // If the children do not contain a JSX element it would not be possible to have a
+  // nested `Text` component so we can skip adding the `TextAncestorContext` context wrapper
+  // which has a performance overhead. Since we do this for performance reasons we need
+  // to keep the check simple to avoid regressing overall perf. For this reason the
+  // `children.length` constant is set to `3`, this should be a reasonable tradeoff
+  // to capture the majority of `Text` uses but also not make this check too expensive.
+  if (Array.isArray(children) && children.length <= 3) {
+    let hasNonTextChild = false;
+    for (let child of children) {
+      if (child != null && typeof child === 'object') {
+        hasNonTextChild = true;
+        break;
+      }
+    }
+    if (!hasNonTextChild) {
+      return nativeText;
+    }
+  } else if (typeof children !== 'object') {
+    return nativeText;
+  }
+
+  return <TextAncestorContext value={true}>{nativeText}</TextAncestorContext>;
+}
 
 export default TextImpl;
