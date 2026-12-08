@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0c3c82b0d3987145d462522a75ea3d46>>
+ * @generated SignedSource<<f95f6239e0f89b0791ee3a6f3e3f6152>>
  */
 
 /**
@@ -102,6 +102,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableDestroyShadowTreeRevisionAsync() override {
+    return false;
+  }
+
+  bool enableDirectSubtreeMutations() override {
     return false;
   }
 

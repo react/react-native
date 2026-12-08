@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3304b8643a79aece8917d2605c3e7184>>
+ * @generated SignedSource<<388e59bdf77a520235dd53603d393146>>
  */
 
 /**
@@ -60,6 +60,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = true
 
   override fun enableDestroyShadowTreeRevisionAsync(): Boolean = false
+
+  override fun enableDirectSubtreeMutations(): Boolean = false
 
   override fun enableDoubleMeasurementFixAndroid(): Boolean = false
 
