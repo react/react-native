@@ -108,6 +108,16 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 }
 #endif
 
+static BOOL RCTIsFabricChildView(UIView *view)
+{
+  if ([view isKindOfClass:[RCTViewComponentView class]]) {
+    return YES;
+  }
+  // UIView itself conforms to RCTComponentViewProtocol. Fabric classes supply their own descriptor provider.
+  return [view.class methodForSelector:@selector(componentDescriptorProvider)] !=
+      [UIView methodForSelector:@selector(componentDescriptorProvider)];
+}
+
 @implementation RCTViewComponentView {
   UIColor *_backgroundColor;
   CALayer *_backgroundColorLayer;
@@ -239,7 +249,27 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   if (_removeClippedSubviews) {
     [_reactSubviews insertObject:childComponentView atIndex:index];
   } else {
-    [self.currentContainerView insertSubview:childComponentView atIndex:index];
+    UIView *containerView = self.currentContainerView;
+    NSArray<CALayer *> *layers = containerView.layer.sublayers;
+    NSUInteger end = layers.count;
+    // A view is its backing layer's delegate. Trailing layers without a delegate
+    // cannot shift the insertion index of a Fabric child.
+    while (index > 0 && end > (NSUInteger)index && layers[end - 1].delegate == nil) {
+      --end;
+    }
+    if (index > 0 && (NSUInteger)index < end && RCTIsFabricChildView(childComponentView)) {
+      NSInteger fabricIndex = 0;
+      for (CALayer *layer in layers) {
+        UIView *subview = (UIView *)layer.delegate;
+        BOOL isPlainFabricView = object_getClass(subview) == [RCTViewComponentView class];
+        if ((isPlainFabricView || ([subview isKindOfClass:[UIView class]] && RCTIsFabricChildView(subview))) &&
+            subview.layer == layer && subview.superview == containerView && ++fabricIndex == index) {
+          [containerView insertSubview:childComponentView aboveSubview:subview];
+          return;
+        }
+      }
+    }
+    [containerView insertSubview:childComponentView atIndex:index];
   }
 }
 
@@ -266,6 +296,12 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         @([childComponentView.superview tag]));
 #ifndef NS_BLOCK_ASSERTIONS
     NSArray<UIView *> *containerSubviews = containerView.subviews;
+    if (RCTIsFabricChildView(childComponentView)) {
+      containerSubviews = [containerSubviews
+          filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UIView *view, NSDictionary *) {
+            return RCTIsFabricChildView(view);
+          }]];
+    }
     BOOL isIndexInBounds = index >= 0 && (NSUInteger)index < containerSubviews.count;
     RCTAssert(
         isIndexInBounds && [containerSubviews objectAtIndex:index] == childComponentView,
