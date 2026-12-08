@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9b04e72ff698076962a5ae6fbd50fd51>>
+ * @generated SignedSource<<797f5eef2e0a6b5bd8e504c67795d5dd>>
  */
 
 /**
@@ -39,6 +39,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool cxxNativeAnimatedEnabled() override {
     return true;
+  }
+
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    return false;
   }
 
   bool deferTextInputTruncationIOS() override {
@@ -399,6 +403,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool useFabricInterop() override {
     return true;
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    return false;
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

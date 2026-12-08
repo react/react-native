@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b58f81e32d69ffd82bb2cc068d2d8b44>>
+ * @generated SignedSource<<3bf84c185f038c82cff4777f0c0db955>>
  */
 
 /**
@@ -43,6 +43,8 @@ class NativeReactNativeFeatureFlags
   bool cdpInteractionMetricsEnabled(jsi::Runtime& runtime);
 
   bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
+
+  bool deferPreparedLayoutReactTagsToMountAndroid(jsi::Runtime& runtime);
 
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 
@@ -223,6 +225,8 @@ class NativeReactNativeFeatureFlags
   bool useAlwaysAvailableJSErrorHandling(jsi::Runtime& runtime);
 
   bool useFabricInterop(jsi::Runtime& runtime);
+
+  bool useJavaPreparedLayoutCacheAndroid(jsi::Runtime& runtime);
 
   bool useNativeViewConfigsInBridgelessMode(jsi::Runtime& runtime);
 
