@@ -10366,8 +10366,8 @@ template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
 template <bool IncludeDisplayAttributes>
 size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
-template <typename CSSColor, size_t DigitCount>
-constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(std::string_view value, bool hasAlpha);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
