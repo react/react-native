@@ -11,7 +11,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -19,14 +21,17 @@ import com.facebook.react.FBRNTesterEndToEndHelper
 import com.facebook.react.ReactActivity
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.facebook.react.devsupport.DevMenuConfiguration
+import com.facebook.react.interfaces.fabric.ReactSurface
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
 internal open class RNTesterActivity : ReactActivity() {
+  private var companionSurface: ReactSurface? = null
+
   class RNTesterActivityDelegate(val activity: ReactActivity, mainComponentName: String) :
       DefaultReactActivityDelegate(activity, mainComponentName) {
     private val PARAM_ROUTE = "route"
-    private lateinit var initialProps: Bundle
+    private val initialProps = Bundle()
 
     override fun onCreate(savedInstanceState: Bundle?) {
       // Get remote param before calling super which uses it
@@ -34,14 +39,21 @@ internal open class RNTesterActivity : ReactActivity() {
 
       if (bundle != null && bundle.containsKey(PARAM_ROUTE)) {
         val routeUri = "rntester://example/${bundle.getString(PARAM_ROUTE)}Example"
-        initialProps = Bundle().apply { putString("exampleFromAppetizeParams", routeUri) }
+        initialProps.putString("exampleFromAppetizeParams", routeUri)
+      }
+      bundle?.getString("fabricRenderer")?.let { renderer ->
+        initialProps.putString("fabricSkiaBackend", bundle.getString("fabricSkiaBackend"))
+        initialProps.putString("fabricRenderer", if (renderer == "both") "native" else renderer)
       }
       FBRNTesterEndToEndHelper.onCreate(activity.application)
       super.onCreate(savedInstanceState)
     }
 
-    override fun getLaunchOptions() =
-        if (this::initialProps.isInitialized) initialProps else Bundle()
+    override fun getMainComponentName(): String? =
+        if (activity.intent.hasExtra("fabricRenderer")) "SkiaSurfaceExample"
+        else super.getMainComponentName()
+
+    override fun getLaunchOptions(): Bundle = initialProps
   }
 
   // set background color so it will show below transparent system bars on forced edge-to-edge
@@ -92,7 +104,35 @@ internal open class RNTesterActivity : ReactActivity() {
         WindowInsetsCompat.CONSUMED
       }
       ViewCompat.setOnApplyWindowInsetsListener(rootView, windowInsetsListener)
+      if (intent.getStringExtra("fabricRenderer") == "both") {
+        val host = reactDelegate?.reactHost ?: return@let
+        val secondary =
+            host.createSurface(
+                this,
+                "SkiaSurfaceExample",
+                Bundle().apply {
+                  putString("fabricRenderer", "skia")
+                  putString("fabricSkiaBackend", intent.getStringExtra("fabricSkiaBackend"))
+                },
+            )
+        companionSurface = secondary
+        (rootView.parent as? ViewGroup)?.removeView(rootView)
+        val stack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (child in listOfNotNull(rootView, secondary.view)) {
+          val slot = FrameLayout(this)
+          slot.addView(child, FrameLayout.LayoutParams(-1, -1))
+          stack.addView(slot, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        setContentView(stack)
+        secondary.start()
+      }
     }
+  }
+
+  override fun onDestroy() {
+    companionSurface?.stop()
+    companionSurface = null
+    super.onDestroy()
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

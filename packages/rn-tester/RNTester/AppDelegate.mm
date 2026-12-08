@@ -7,6 +7,28 @@
 
 #import "AppDelegate.h"
 
+#import "../NativeComponentExample/cpp/CanvasExampleComponentDescriptor.h"
+#import <React/RCTComponentViewFactory.h>
+#import <React/RCTViewComponentView.h>
+
+@interface RNTCanvasExampleComponentView : RCTViewComponentView
+@end
+
+@implementation RNTCanvasExampleComponentView
+- (instancetype)initWithFrame:(CGRect)frame
+{
+  if (self = [super initWithFrame:frame]) {
+    _props = facebook::react::CanvasExampleNode::defaultSharedProps();
+  }
+  return self;
+}
+
++ (facebook::react::ComponentDescriptorProvider)componentDescriptorProvider
+{
+  return facebook::react::concreteComponentDescriptorProvider<facebook::react::CanvasExampleDescriptor>();
+}
+@end
+
 #if !TARGET_OS_TV
 #import <React/RCTPushNotificationManager.h>
 #import <UserNotifications/UserNotifications.h>
@@ -24,6 +46,7 @@
 #if !TARGET_OS_TV
   [[UNUserNotificationCenter currentNotificationCenter] setDelegate:self];
 #endif
+  [[RCTComponentViewFactory currentComponentViewFactory] registerComponentViewClass:RNTCanvasExampleComponentView.class];
   return YES;
 }
 

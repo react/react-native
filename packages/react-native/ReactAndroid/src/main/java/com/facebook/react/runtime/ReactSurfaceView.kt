@@ -9,20 +9,27 @@
 
 package com.facebook.react.runtime
 
+import android.annotation.TargetApi
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.os.Build
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewParent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.ReactRootView
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.config.ReactFeatureFlags
+import com.facebook.react.fabric.SkiaFrame
+import com.facebook.react.fabric.mounting.SurfaceMountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.IllegalViewOperationException
 import com.facebook.react.uimanager.JSKeyDispatcher
@@ -40,6 +47,65 @@ import kotlin.math.max
 @OptIn(FrameworkAPI::class, UnstableReactNativeAPI::class)
 public class ReactSurfaceView(context: Context?, internal val surface: ReactSurfaceImpl) :
     ReactRootView(context) {
+  private var skiaFrame: SkiaFrame? = null
+
+  @JvmName("attachSkiaFrame")
+  internal fun attachSkiaFrame(id: Int, mountingManager: SurfaceMountingManager) {
+    UiThreadUtil.runOnUiThread {
+      if (!mountingManager.isStopped && skiaFrame?.belongsTo(mountingManager) != true) {
+        skiaFrame?.removePortal()
+        skiaFrame =
+            SkiaFrame(this, id, id, mountingManager) { canvas, child, time ->
+              super.drawChild(canvas, child, time)
+            }
+        invalidate()
+      }
+    }
+  }
+
+  internal fun detachSkiaFrame(mountingManager: SurfaceMountingManager) {
+    UiThreadUtil.assertOnUiThread()
+    // A restarted surface may already own this root when the old manager finishes stopping.
+    if (skiaFrame?.belongsTo(mountingManager) == true) {
+      skiaFrame?.removePortal()
+      skiaFrame = null
+      invalidate()
+    }
+  }
+
+  @TargetApi(Build.VERSION_CODES.O)
+  override fun onDescendantInvalidated(child: View, target: View) {
+    super.onDescendantInvalidated(child, target)
+    skiaFrame?.invalidateDirectDrawing()
+  }
+
+  @Suppress("DEPRECATION")
+  override fun invalidateChildInParent(location: IntArray?, dirty: Rect?): ViewParent? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) skiaFrame?.invalidateDirectDrawing()
+    return super.invalidateChildInParent(location, dirty)
+  }
+
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    if (visibility != VISIBLE) skiaFrame?.onWindowHidden()
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    if (skiaFrame?.drawSurface(canvas) != true) super.dispatchDraw(canvas)
+  }
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+      skiaFrame?.dispatchTouch(event) { super.dispatchTouchEvent(it) }
+          ?: super.dispatchTouchEvent(event)
+
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+      skiaFrame?.hover(event) == true || super.dispatchHoverEvent(event)
+
+  override fun getAccessibilityNodeProvider():
+      android.view.accessibility.AccessibilityNodeProvider? =
+      skiaFrame?.takeIf { it.providesAccessibilityNodes() }?.accessibilityProvider()
+          ?: super.getAccessibilityNodeProvider()
+
   private val jsTouchDispatcher: JSTouchDispatcher = JSTouchDispatcher(this)
   private var jsPointerDispatcher: JSPointerDispatcher? = null
   private var jsKeyDispatcher: JSKeyDispatcher? = null
@@ -130,6 +196,7 @@ public class ReactSurfaceView(context: Context?, internal val surface: ReactSurf
   }
 
   override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+    skiaFrame?.disallowEmbeddedIntercept(disallowIntercept)
     // Override in order to still receive events to onInterceptTouchEvent even when some other
     // views disallow that, but propagate it up the tree if possible.
     parent?.requestDisallowInterceptTouchEvent(disallowIntercept)

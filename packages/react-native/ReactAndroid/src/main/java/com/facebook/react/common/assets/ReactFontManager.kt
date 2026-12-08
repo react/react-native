@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(FrameworkAPI::class)
+
 package com.facebook.react.common.assets
 
 import android.content.Context
@@ -15,6 +17,7 @@ import android.util.Log
 import android.util.SparseArray
 import androidx.core.content.res.ResourcesCompat
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.common.build.ReactBuildConfig
 import java.util.concurrent.ConcurrentHashMap
 
@@ -90,6 +93,7 @@ public class ReactFontManager {
    */
   public fun addCustomFont(context: Context, fontFamily: String, fontId: Int) {
     addCustomFont(fontFamily, ResourcesCompat.getFont(context, fontId))
+    com.facebook.react.fabric.SkiaFonts.register(fontFamily, context.resources, fontId)
   }
 
   /**
@@ -98,6 +102,7 @@ public class ReactFontManager {
    */
   public fun addCustomFont(fontFamily: String, font: Typeface?) {
     if (font != null) {
+      com.facebook.react.fabric.SkiaFonts.removeResource(fontFamily)
       customTypefaceCache[fontFamily] = font
     }
   }

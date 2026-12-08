@@ -49,7 +49,8 @@ void SurfaceHandlerBinding::setLayoutConstraints(
     jboolean doLeftAndRightSwapInRTL,
     jboolean isRTL,
     jfloat pixelDensity,
-    jfloat fontScale) {
+    jfloat fontScale,
+    jboolean usesSkia) {
   LayoutConstraints constraints = {};
   constraints.minimumSize = {.width = minWidth, .height = minHeight};
   constraints.maximumSize = {.width = maxWidth, .height = maxHeight};
@@ -62,6 +63,7 @@ void SurfaceHandlerBinding::setLayoutConstraints(
   context.viewportOffset = {.x = offsetX, .y = offsetY};
   context.viewportSize = {.width = maxWidth, .height = maxHeight};
   context.fontSizeMultiplier = fontScale;
+  context.updateSharedPixelGrid = usesSkia != 0;
 
   surfaceHandler_.constraintLayout(constraints, context);
 }

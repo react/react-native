@@ -29,6 +29,10 @@ ShadowViewMutationList MountingTransaction::getMutations() && {
   return std::move(mutations_);
 }
 
+const std::vector<size_t>& MountingTransaction::getMergedMutationOffsets() const {
+  return mergedMutationOffsets_;
+}
+
 TransactionTelemetry& MountingTransaction::getTelemetry() const {
   return telemetry_;
 }
@@ -44,6 +48,13 @@ Number MountingTransaction::getNumber() const {
 void MountingTransaction::mergeWith(MountingTransaction&& transaction) {
   react_native_assert(transaction.getSurfaceId() == surfaceId_);
   number_ = transaction.getNumber();
+  const auto offset = mutations_.size();
+  if (offset != 0 && !transaction.mutations_.empty()) {
+    mergedMutationOffsets_.push_back(offset);
+  }
+  for (auto incomingOffset : transaction.mergedMutationOffsets_) {
+    mergedMutationOffsets_.push_back(offset + incomingOffset);
+  }
   mutations_.insert(
       mutations_.end(),
       std::make_move_iterator(transaction.mutations_.begin()),

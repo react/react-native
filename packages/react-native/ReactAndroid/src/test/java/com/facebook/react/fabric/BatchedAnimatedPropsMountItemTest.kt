@@ -293,7 +293,7 @@ class BatchedAnimatedPropsMountItemTest {
         .execute(manager)
     verify(dispatcher).addMountItem(org.mockito.kotlin.any())
     verify(manager).updateAnimatedPropsSynchronously(12, second)
-    verify(manager, org.mockito.kotlin.never()).getViewExists(org.mockito.kotlin.any())
+    verify(manager, org.mockito.kotlin.never()).hasSynchronousPropsTarget(org.mockito.kotlin.any())
   }
 
   @Test

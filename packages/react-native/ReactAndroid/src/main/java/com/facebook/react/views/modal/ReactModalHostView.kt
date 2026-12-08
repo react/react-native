@@ -513,6 +513,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
    * styleHeight on the LayoutShadowNode to be the window size. This is done through the
    * UIManagerModule, and will then cause the children to layout as if they can fill the window.
    */
+  @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
   public class DialogRootViewGroup internal constructor(context: Context) :
       ReactViewGroup(context), RootView {
 
@@ -585,6 +586,11 @@ public class ReactModalHostView(context: ThemedReactContext) :
     override fun handleException(t: Throwable) {
       reactContext.reactApplicationContext.handleException(RuntimeException(t))
     }
+
+    private val modalTouch = com.facebook.react.fabric.SkiaFrame.ModalTouchDispatcher()
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        modalTouch.dispatch(this, event) { super.dispatchTouchEvent(it) }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
       eventDispatcher?.let { eventDispatcher ->

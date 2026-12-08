@@ -13,6 +13,7 @@
 #import <React/RCTViewComponentView.h>
 
 #import "RCTConversions.h"
+#import "Surface/RCTSkiaFabricInternals.h"
 #import "RCTTouchableComponentViewProtocol.h"
 
 #if !TARGET_OS_TV
@@ -452,6 +453,7 @@ struct PointerHasher {
    * The view whose touches were cancelled last.
    */
   __weak UIView *_cancelledTouchesView;
+  NSHashTable<UITouch *> *_cancelledSceneTouches;
 
   /*
    * We hold the view weakly to prevent a retain cycle.
@@ -669,6 +671,14 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 {
   [super touchesBegan:touches withEvent:event];
 
+  touches = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+    RCTSkiaScene *scene = [RCTSkiaScene sceneContainingView:touch.view withinRoot:self->_rootComponentView];
+    if ([scene suppressesTouch:touch]) {
+      [self rememberCancelledSceneTouch:touch];
+      return NO;
+    }
+    return YES;
+  }];
   touches = [self _touchesWithoutTouchesBeganInCancelledView:touches];
   [self _registerTouches:touches withEvent:event];
   [self _dispatchActivePointers:[self _activePointersFromTouches:touches] eventType:RCTPointerEventTypeStart];
@@ -750,6 +760,26 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
   return NO;
 }
 
+- (void)rememberCancelledSceneTouch:(UITouch *)touch
+{
+  if (!_cancelledSceneTouches)
+    _cancelledSceneTouches = [NSHashTable weakObjectsHashTable];
+  [_cancelledSceneTouches addObject:touch];
+}
+
+- (void)cancelScenePointers:(NSSet<UITouch *> *)touches
+{
+  NSSet<UITouch *> *active = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+    return self->_activePointers.count(touch) && ![self->_cancelledSceneTouches containsObject:touch];
+  }];
+  if (active.count) {
+    for (UITouch *touch in active)
+      [self rememberCancelledSceneTouch:touch];
+    [self _dispatchActivePointers:[self _activePointersFromTouches:active] eventType:RCTPointerEventTypeCancel];
+    [self _unregisterTouches:active];
+  }
+}
+
 - (void)cancelPointersInView:(UIView *)view
 {
   NSMutableSet<UITouch *> *touches = [NSMutableSet new];
@@ -793,12 +823,17 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 
 - (NSSet<UITouch *> *)_touchesWithoutCancelledTouches:(NSSet<UITouch *> *)touches forgettingThem:(BOOL)forgettingThem
 {
-  if (_cancelledTouches.empty()) {
+  if (_cancelledTouches.empty() && !_cancelledSceneTouches.count) {
     return touches;
   }
 
   NSMutableSet<UITouch *> *remainingTouches = [NSMutableSet setWithCapacity:touches.count];
   for (UITouch *touch in touches) {
+    if ([_cancelledSceneTouches containsObject:touch]) {
+      if (forgettingThem)
+        [_cancelledSceneTouches removeObject:touch];
+      continue;
+    }
     auto iterator = _cancelledTouches.find(touch);
     if (iterator == _cancelledTouches.end()) {
       [remainingTouches addObject:touch];

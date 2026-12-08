@@ -6,6 +6,7 @@
  */
 
 #import "RCTComponentViewRegistry.h"
+#import "../Surface/RCTSkiaFabricInternals.h"
 
 #import <Foundation/NSMapTable.h>
 #import <React/RCTAssert.h>
@@ -64,8 +65,17 @@ const NSInteger RCTComponentViewRegistryRecyclePoolMaxSize = 1024;
   RCTAssert(
       _registry.find(tag) != _registry.end(), @"RCTComponentViewRegistry: Attempt to enqueue unregistered component.");
 
+  BOOL reusable = [RCTSkiaScene prepareToRecycleComponentView:componentViewDescriptor.view];
   _registry.erase(tag);
   componentViewDescriptor.view.tag = 0;
+  // A detached UIControl can finish tracking asynchronously. Reusing the same
+  // instance would deliver the old action to the next component's emitter.
+  if (!reusable) {
+    if (componentViewDescriptor.shouldBeRecycled)
+      [componentViewDescriptor.view prepareForRecycle];
+    [componentViewDescriptor.view invalidate];
+    return;
+  }
   [self _enqueueComponentViewWithComponentHandle:componentHandle componentViewDescriptor:componentViewDescriptor];
 }
 

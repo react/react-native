@@ -40,7 +40,8 @@ class SurfaceHandlerBinding : public jni::HybridClass<SurfaceHandlerBinding> {
       jboolean doLeftAndRightSwapInRTL,
       jboolean isRTL,
       jfloat pixelDensity,
-      jfloat fontScale);
+      jfloat fontScale,
+      jboolean usesSkia);
 
   void setProps(NativeMap *props);
 

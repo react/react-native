@@ -31,6 +31,13 @@ import com.facebook.react.uiapp.component.MyNativeViewManager
 import com.facebook.react.uiapp.component.ReportFullyDrawnViewManager
 import com.facebook.react.uimanager.ReactShadowNode
 import com.facebook.react.uimanager.ViewManager
+import com.facebook.react.views.view.ReactViewManager
+
+// The platform renderer mounts an ordinary view when the optional Skia
+// backend is omitted from RNTester.
+private class CanvasExampleViewManager : ReactViewManager() {
+  override fun getName(): String = "RNTCanvasExample"
+}
 
 internal class RNTesterApplication : Application(), ReactApplication {
   override val reactHost: ReactHost by
@@ -83,6 +90,7 @@ internal class RNTesterApplication : Application(), ReactApplication {
                         reactContext: ReactApplicationContext,
                     ) =
                         listOf(
+                            "RNTCanvasExample",
                             "RNTMyNativeView",
                             "RNTMyLegacyNativeView",
                             "RNTReportFullyDrawnView",
@@ -92,6 +100,7 @@ internal class RNTesterApplication : Application(), ReactApplication {
                         reactContext: ReactApplicationContext,
                     ): List<ViewManager<*, *>> =
                         listOf(
+                            CanvasExampleViewManager(),
                             MyNativeViewManager(),
                             MyLegacyViewManager(reactContext),
                             ReportFullyDrawnViewManager(),
@@ -102,6 +111,7 @@ internal class RNTesterApplication : Application(), ReactApplication {
                         viewManagerName: String,
                     ): ViewManager<*, out ReactShadowNode<*>>? =
                         when (viewManagerName) {
+                          "RNTCanvasExample" -> CanvasExampleViewManager()
                           "RNTMyNativeView" -> MyNativeViewManager()
                           "RNTMyLegacyNativeView" -> MyLegacyViewManager(reactContext)
                           "RNTReportFullyDrawnView" -> ReportFullyDrawnViewManager()

@@ -5,13 +5,23 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(FrameworkAPI::class)
+
 package com.facebook.react.fabric
 
 import com.facebook.jni.HybridClassBase
 import com.facebook.react.bridge.NativeMap
+import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.fabric.mounting.LayoutMetricsConversions
 
 internal open class SurfaceHandlerBinding(moduleName: String) : HybridClassBase() {
+
+  var usesSkia: Boolean = false
+    set(value) {
+      field = value && SkiaRaster.isAvailable()
+    }
+
+  var usesSkiaGpu: Boolean = false
 
   val surfaceId: Int
     get() = _getSurfaceId()
@@ -55,6 +65,7 @@ internal open class SurfaceHandlerBinding(moduleName: String) : HybridClassBase(
         isRTL,
         pixelDensity,
         fontScale,
+        usesSkia,
     )
   }
 
@@ -69,6 +80,7 @@ internal open class SurfaceHandlerBinding(moduleName: String) : HybridClassBase(
       isRTL: Boolean,
       pixelDensity: Float,
       fontScale: Float,
+      usesSkia: Boolean,
   )
 
   external fun setProps(props: NativeMap?)

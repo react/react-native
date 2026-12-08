@@ -2,6 +2,8 @@
 
 The RNTester showcases React Native views and modules.
 
+To compare native and Skia surfaces on Android and iOS, see the [Skia example](../../scripts/skia/README.md).
+
 ## Running this app
 
 Before running the app, make sure you ran:

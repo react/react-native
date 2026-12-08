@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include "../../../../../NativeComponentExample/cpp/CanvasExampleComponentDescriptor.h"
+
 #include <DefaultComponentsRegistry.h>
 #include <DefaultTurboModuleManagerDelegate.h>
 #include <FBReactNativeSpec.h>
@@ -24,6 +26,7 @@ namespace facebook::react {
 
 void registerComponents(
     std::shared_ptr<const ComponentDescriptorProviderRegistry> registry) {
+  registry->add(concreteComponentDescriptorProvider<CanvasExampleDescriptor>());
 #ifdef REACT_NATIVE_APP_COMPONENT_REGISTRATION
   REACT_NATIVE_APP_COMPONENT_REGISTRATION(registry);
 #endif

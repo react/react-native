@@ -283,6 +283,14 @@ target_link_libraries(reactnative
             yogacore
 )
 
+if(REACT_NATIVE_ENABLE_SKIA)
+  foreach(lib skparagraph skshaper skunicode_icu skunicode_core skia)
+    target_link_libraries(reactnative PRIVATE "${REACT_COMMON_DIR}/skia-vendor/android/${ANDROID_ABI}/lib${lib}.a")
+  endforeach()
+  target_link_libraries(reactnative PRIVATE EGL GLESv2 android)
+endif()
+target_link_libraries(reactnative PRIVATE jnigraphics)
+
 target_compile_reactnative_options(reactnative PRIVATE)
 
 target_include_directories(reactnative
@@ -380,3 +388,8 @@ if(${CMAKE_BUILD_TYPE} MATCHES Debug OR REACT_NATIVE_DEBUG_OPTIMIZED)
           -DREACT_NATIVE_DEBUGGER_ENABLED_DEVONLY=1
   )
 endif ()
+
+option(REACT_NATIVE_ENABLE_SKIA_TESTS "Build the standalone Skia regression executable" OFF)
+if(REACT_NATIVE_ENABLE_SKIA_TESTS)
+  add_subdirectory("${REACT_COMMON_DIR}/../../../scripts/skia/android" skia-regressions)
+endif()

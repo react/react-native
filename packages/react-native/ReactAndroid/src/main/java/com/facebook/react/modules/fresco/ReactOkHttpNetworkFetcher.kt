@@ -16,6 +16,7 @@ import okhttp3.CacheControl
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 
 internal class ReactOkHttpNetworkFetcher(okHttpClient: OkHttpClient) :
     OkHttpNetworkFetcher(okHttpClient) {
@@ -61,13 +62,29 @@ internal class ReactOkHttpNetworkFetcher(okHttpClient: OkHttpClient) :
     @Suppress("DEPRECATION_ERROR") // Conflicting okhttp versions
     val headers = Headers.of(requestHeaders ?: emptyMap())
 
+    val imageRequest = fetchState.context.imageRequest as? ReactNetworkImageRequest
+    val method = imageRequest?.method ?: "GET"
+    val body =
+        imageRequest?.body
+            ?: if (method in setOf("POST", "PUT", "PATCH", "PROPPATCH", "REPORT")) "" else null
+    // Fresco partitions private responses. A separate HTTP cache can key solely on the URL.
+    if (imageRequest?.customCacheKey != null) cacheControlBuilder.noCache().noStore()
     val request =
-        Request.Builder()
-            .headers(headers)
-            .cacheControl(cacheControlBuilder.build())
-            .url(uri.toString())
-            .get()
-            .build()
+        try {
+          @Suppress("DEPRECATION_ERROR")
+          Request.Builder()
+              .headers(headers)
+              .cacheControl(cacheControlBuilder.build())
+              .url(uri.toString())
+              .method(
+                  method,
+                  body?.let { RequestBody.create(null, it.toByteArray(Charsets.UTF_8)) },
+              )
+              .build()
+        } catch (error: IllegalArgumentException) {
+          callback.onFailure(error)
+          return
+        }
     fetchWithRequest(fetchState, callback, request)
   }
 }

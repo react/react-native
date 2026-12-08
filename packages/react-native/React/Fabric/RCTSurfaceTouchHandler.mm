@@ -5,12 +5,14 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <react/renderer/components/text/SkiaSurface.h>
 #import "RCTSurfaceTouchHandler+Internal.h"
 
 #import <React/RCTIdentifierPool.h>
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
 #import <React/RCTViewComponentView.h>
+#import "Surface/RCTSkiaFabricInternals.h"
 
 #import "RCTConversions.h"
 #import "RCTSurfacePointerHandler+Internal.h"
@@ -147,11 +149,14 @@ struct PointerHasher {
    * The view whose touches were cancelled last.
    */
   __weak UIView *_cancelledTouchesView;
+  NSHashTable<UITouch *> *_cancelledSceneTouches;
 
   /*
    * We hold the view weakly to prevent a retain cycle.
    */
   __weak UIView *_rootComponentView;
+  NSMutableDictionary<NSNumber *, UITouch *> *_virtualTouches;
+  NSMapTable<UITouch *, RCTSkiaScene *> *_touchScenes;
   RCTIdentifierPool<17> _identifierPool;
 
   RCTSurfacePointerHandler *_pointerHandler;
@@ -315,9 +320,110 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 
 #pragma mark - `UIResponder`-ish touch-delivery methods
 
+- (void)observeSceneTouches:(NSSet<UITouch *> *)touches
+{
+  for (UITouch *touch in touches) {
+    RCTSkiaScene *scene = [_touchScenes objectForKey:touch];
+    if (!scene && touch.phase == UITouchPhaseBegan) {
+      scene = [RCTSkiaScene sceneContainingView:touch.view withinRoot:_rootComponentView];
+      if (scene) {
+        if (!_touchScenes)
+          _touchScenes = [NSMapTable weakToWeakObjectsMapTable];
+        [_touchScenes setObject:scene forKey:touch];
+      }
+    }
+    if (scene)
+      [scene observeNativeTouches:[NSSet setWithObject:touch]];
+  }
+}
+
+- (BOOL)isVirtualTouch:(UITouch *)touch
+{
+  RCTSkiaScene *scene = [_touchScenes objectForKey:touch];
+  return scene && _virtualTouches[@(scene.surfaceId)] == touch;
+}
+
+- (NSSet<UITouch *> *)endSceneTouches:(NSSet<UITouch *> *)touches phase:(skia::TouchPhase)phase
+{
+  NSMutableSet<UITouch *> *native = nil;
+  for (UITouch *touch in touches) {
+    RCTSkiaScene *scene = [_touchScenes objectForKey:touch];
+    if ([self isVirtualTouch:touch]) {
+      if (!native)
+        native = [touches mutableCopy];
+      [native removeObject:touch];
+      [_virtualTouches removeObjectForKey:@(scene.surfaceId)];
+      [self sendSceneTouch:touch phase:phase];
+    } else if (scene) {
+      // A native ancestor can scroll after the last move, even while the finger stays still.
+      [scene observeNativeTouches:[NSSet setWithObject:touch]];
+    }
+    [_touchScenes removeObjectForKey:touch];
+    if (scene)
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [scene endNativeTouches:[NSSet setWithObject:touch]];
+      });
+  }
+  return native ?: touches;
+}
+
+- (BOOL)sendSceneTouch:(UITouch *)touch phase:(skia::TouchPhase)phase
+{
+  RCTSkiaScene *scene = [_touchScenes objectForKey:touch];
+  UIView *host = scene.gestureHost;
+  if (!host)
+    return NO;
+  CGPoint eventPage = [touch locationInView:_rootComponentView];
+  eventPage.x += _viewOriginOffset.x;
+  eventPage.y += _viewOriginOffset.y;
+  if (phase == skia::TouchPhase::Start)
+    return touch.view == host && [scene beginVirtualTouch:touch pagePoint:eventPage];
+
+  CGPoint page = [touch locationInView:host];
+  CGPoint screen = [touch locationInView:nil];
+  return skia::touch(
+             scene.surfaceId,
+             (Tag)host.tag,
+             phase,
+             {page.x, page.y},
+             {screen.x, screen.y},
+             touch.timestamp * 1000,
+             false,
+             {},
+             {eventPage.x, eventPage.y}) != skia::TouchResult::Ignored;
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
   [super touchesBegan:touches withEvent:event];
+  [self observeSceneTouches:touches];
+  touches = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+    if ([[self->_touchScenes objectForKey:touch] suppressesTouch:touch]) {
+      [self rememberCancelledSceneTouch:touch];
+      return NO;
+    }
+    return YES;
+  }];
+  if (_touchScenes.count) {
+    touches = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+      RCTSkiaScene *scene = [self->_touchScenes objectForKey:touch];
+      if (!scene || touch.view != scene.gestureHost || self->_virtualTouches[@(scene.surfaceId)])
+        return YES;
+      // A surface owns one Skia gesture stream. Other surfaces can share
+      // this UIKit recognizer without competing for that stream.
+      for (const auto &pair : self->_activeTouches) {
+        RCTSkiaScene *activeScene = [self->_touchScenes objectForKey:pair.first];
+        if (activeScene && activeScene.surfaceId == scene.surfaceId)
+          return YES;
+      }
+      if (![self sendSceneTouch:touch phase:skia::TouchPhase::Start])
+        return YES;
+      if (!self->_virtualTouches)
+        self->_virtualTouches = [NSMutableDictionary new];
+      self->_virtualTouches[@(scene.surfaceId)] = touch;
+      return NO;
+    }];
+  }
 
   touches = [self _touchesWithoutTouchesBeganInCancelledView:touches];
   [self _registerTouches:touches];
@@ -333,6 +439,15 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
   [super touchesMoved:touches withEvent:event];
+  [self observeSceneTouches:touches];
+  if (_virtualTouches.count) {
+    touches = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+      if (![self isVirtualTouch:touch])
+        return YES;
+      [self sendSceneTouch:touch phase:skia::TouchPhase::Move];
+      return NO;
+    }];
+  }
 
   touches = [self _touchesWithoutCancelledTouches:touches forgettingThem:NO];
   [self _updateTouches:touches];
@@ -344,7 +459,7 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
   [super touchesEnded:touches withEvent:event];
-
+  touches = [self endSceneTouches:touches phase:skia::TouchPhase::End];
   touches = [self _touchesWithoutCancelledTouches:touches forgettingThem:YES];
   [self _updateTouches:touches];
   [self _dispatchActiveTouches:[self _activeTouchesFromTouches:touches] eventType:RCTTouchEventTypeTouchEnd];
@@ -360,7 +475,7 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
   [super touchesCancelled:touches withEvent:event];
-
+  touches = [self endSceneTouches:touches phase:skia::TouchPhase::Cancel];
   touches = [self _touchesWithoutCancelledTouches:touches forgettingThem:YES];
   [self _updateTouches:touches];
   [self _dispatchActiveTouches:[self _activeTouchesFromTouches:touches] eventType:RCTTouchEventTypeTouchCancel];
@@ -376,6 +491,10 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 - (void)reset
 {
   [super reset];
+  if (_touchScenes.count) {
+    [self endSceneTouches:[NSSet setWithArray:_touchScenes.keyEnumerator.allObjects] phase:skia::TouchPhase::Cancel];
+  }
+  [_virtualTouches removeAllObjects];
 
   _cancelledTouches.clear();
 
@@ -428,8 +547,43 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 
 #pragma mark -
 
+- (void)rememberCancelledSceneTouch:(UITouch *)touch
+{
+  if (!_cancelledSceneTouches)
+    _cancelledSceneTouches = [NSHashTable weakObjectsHashTable];
+  [_cancelledSceneTouches addObject:touch];
+}
+
+- (void)cancelSceneTouches:(NSSet<UITouch *> *)touches
+{
+  for (UITouch *touch in touches) {
+    if ([self isVirtualTouch:touch]) {
+      [_virtualTouches removeObjectForKey:@([_touchScenes objectForKey:touch].surfaceId)];
+      [self rememberCancelledSceneTouch:touch];
+      [self sendSceneTouch:touch phase:skia::TouchPhase::Cancel];
+    }
+  }
+  NSSet<UITouch *> *active = [touches objectsPassingTest:^BOOL(UITouch *touch, BOOL *stop) {
+    return self->_activeTouches.count(touch) && ![self->_cancelledSceneTouches containsObject:touch];
+  }];
+  if (active.count) {
+    for (UITouch *touch in active)
+      [self rememberCancelledSceneTouch:touch];
+    [self _dispatchActiveTouches:[self _activeTouchesFromTouches:active] eventType:RCTTouchEventTypeTouchCancel];
+    [self _unregisterTouches:active];
+  }
+  [_pointerHandler cancelScenePointers:touches];
+}
+
 - (void)cancelTouchesInView:(UIView *)view
 {
+  for (UITouch *touch in _virtualTouches.allValues) {
+    if ([touch.view isDescendantOfView:view]) {
+      [_virtualTouches removeObjectForKey:@([_touchScenes objectForKey:touch].surfaceId)];
+      _cancelledTouches.insert(touch);
+      [self sendSceneTouch:touch phase:skia::TouchPhase::Cancel];
+    }
+  }
   NSMutableSet<UITouch *> *touches = [NSMutableSet new];
   for (const auto &pair : _activeTouches) {
     if ([pair.second.componentView isDescendantOfView:view]) {
@@ -473,12 +627,17 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 
 - (NSSet<UITouch *> *)_touchesWithoutCancelledTouches:(NSSet<UITouch *> *)touches forgettingThem:(BOOL)forgettingThem
 {
-  if (_cancelledTouches.empty()) {
+  if (_cancelledTouches.empty() && !_cancelledSceneTouches.count) {
     return touches;
   }
 
   NSMutableSet<UITouch *> *remainingTouches = [NSMutableSet setWithCapacity:touches.count];
   for (UITouch *touch in touches) {
+    if ([_cancelledSceneTouches containsObject:touch]) {
+      if (forgettingThem)
+        [_cancelledSceneTouches removeObject:touch];
+      continue;
+    }
     auto iterator = _cancelledTouches.find(touch);
     if (iterator == _cancelledTouches.end()) {
       [remainingTouches addObject:touch];

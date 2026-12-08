@@ -21,7 +21,6 @@ import android.graphics.Shader
 import android.graphics.Shader.TileMode
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
-import android.net.Uri
 import com.facebook.common.internal.Supplier
 import com.facebook.common.references.CloseableReference
 import com.facebook.common.util.UriUtil
@@ -79,6 +78,7 @@ import com.facebook.react.views.image.ImageResizeMode.defaultValue
 import com.facebook.react.views.image.MultiPostprocessor.Companion.from
 import com.facebook.react.views.imagehelper.ImageSource
 import com.facebook.react.views.imagehelper.ImageSource.Companion.getTransparentBitmapImageSource
+import com.facebook.react.views.imagehelper.MultiSourceHelper
 import com.facebook.react.views.imagehelper.MultiSourceHelper.getBestSourceForSize
 import com.facebook.react.views.imagehelper.ResourceDrawableIdHelper
 import kotlin.math.abs
@@ -280,39 +280,7 @@ public class ReactImageView(
   }
 
   public fun setSource(sources: ReadableArray?) {
-    val tmpSources = mutableListOf<ImageSource>()
-
-    if (sources == null || sources.size() == 0) {
-      tmpSources.add(getTransparentBitmapImageSource(context))
-    } else if (sources.size() == 1) {
-      // Optimize for the case where we have just one uri, case in which we don't need the sizes
-      val source = checkNotNull(sources.getMap(0))
-      val cacheControl = computeCacheControl(source.getString("cache"))
-      var imageSource = ImageSource(context, source.getString("uri"), cacheControl = cacheControl)
-      if (Uri.EMPTY == imageSource.uri) {
-        warnImageSource(source.getString("uri"))
-        imageSource = getTransparentBitmapImageSource(context)
-      }
-      tmpSources.add(imageSource)
-    } else {
-      for (idx in 0 until sources.size()) {
-        val source = sources.getMap(idx) ?: continue
-        val cacheControl = computeCacheControl(source.getString("cache"))
-        var imageSource =
-            ImageSource(
-                context,
-                source.getString("uri"),
-                source.getDouble("width"),
-                source.getDouble("height"),
-                cacheControl,
-            )
-        if (Uri.EMPTY == imageSource.uri) {
-          warnImageSource(source.getString("uri"))
-          imageSource = getTransparentBitmapImageSource(context)
-        }
-        tmpSources.add(imageSource)
-      }
-    }
+    val tmpSources = ReactImageRequests.sources(context, sources, ::warnImageSource)
 
     // Don't reset sources and dirty node if sources haven't changed
     if (this.sources == tmpSources) {
@@ -322,24 +290,6 @@ public class ReactImageView(
     this.sources.clear()
     this.sources.addAll(tmpSources)
     isDirty = true
-  }
-
-  private fun computeCacheControl(cacheControl: String?): ImageCacheControl {
-    return when (cacheControl) {
-      null,
-      "default" -> ImageCacheControl.DEFAULT
-      "reload" -> ImageCacheControl.RELOAD
-      "force-cache" -> ImageCacheControl.FORCE_CACHE
-      "only-if-cached" -> ImageCacheControl.ONLY_IF_CACHED
-      else -> ImageCacheControl.DEFAULT
-    }
-  }
-
-  private fun computeRequestLevel(cacheControl: ImageCacheControl): RequestLevel {
-    return when (cacheControl) {
-      ImageCacheControl.ONLY_IF_CACHED -> RequestLevel.DISK_CACHE
-      else -> RequestLevel.FULL_FETCH
-    }
   }
 
   public fun setDefaultSource(name: String?) {
@@ -474,9 +424,6 @@ public class ReactImageView(
   private fun maybeUpdateViewFromRequest(doResize: Boolean) {
     val imageSource = this.imageSource ?: return
     val uri = imageSource.uri
-    val cacheControl = imageSource.cacheControl
-    val requestLevel = computeRequestLevel(cacheControl)
-
     val postprocessorList = mutableListOf<Postprocessor>()
     iterativeBoxBlurPostProcessor?.let { postprocessorList.add(it) }
     tilePostprocessor?.let { postprocessorList.add(it) }
@@ -485,24 +432,13 @@ public class ReactImageView(
     val resizeOptions = if (doResize) resizeOptions else null
 
     val imagePipeline = Fresco.getImagePipeline()
-    if (cacheControl == ImageCacheControl.RELOAD) {
-      imagePipeline.evictFromCache(uri)
-    }
-
-    val imageRequestBuilder =
-        ImageRequestBuilder.newBuilderWithSource(uri)
-            .setPostprocessor(postprocessor)
-            .setResizeOptions(resizeOptions)
-            .setRotationOptions(RotationOptions.autoRotate())
-            .setProgressiveRenderingEnabled(progressiveRenderingEnabled)
-            .setLowestPermittedRequestLevel(requestLevel)
-
-    if (resizeMethod == ImageResizeMethod.NONE) {
-      imageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
-    }
-
-    val imageRequest: ImageRequest =
-        ReactNetworkImageRequest.fromBuilderWithHeaders(imageRequestBuilder, headers, cacheControl)
+    val imageRequest =
+        ReactImageRequests.request(imageSource, headers) {
+          setPostprocessor(postprocessor)
+          setResizeOptions(resizeOptions)
+          setProgressiveRenderingEnabled(progressiveRenderingEnabled)
+          if (resizeMethod == ImageResizeMethod.NONE) setDownsampleOverride(DownsampleMode.NEVER)
+        }
 
     globalImageLoadListener?.onLoadAttempt(uri)
 
@@ -527,6 +463,7 @@ public class ReactImageView(
         cachedImageSource?.let { cachedSource ->
           val cachedImageRequestBuilder =
               ImageRequestBuilder.newBuilderWithSource(cachedSource.uri)
+                  .setLowestPermittedRequestLevel(RequestLevel.DISK_CACHE)
                   .setPostprocessor(postprocessor)
                   .setResizeOptions(resizeOptions)
                   .setRotationOptions(RotationOptions.autoRotate())
@@ -534,7 +471,11 @@ public class ReactImageView(
           if (resizeMethod == ImageResizeMethod.NONE) {
             cachedImageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
           }
-          cachedImageRequestBuilder.build()
+          ReactNetworkImageRequest.fromBuilderWithHeaders(
+              cachedImageRequestBuilder,
+              headers,
+              cachedSource.cacheControl,
+          )
         }
 
     if (diskCacheProbeCandidates.isEmpty()) {
@@ -665,6 +606,14 @@ public class ReactImageView(
     if (sources.isEmpty()) {
       sources.add(getTransparentBitmapImageSource(context))
     } else if (hasMultipleSources()) {
+      // URI-only preview probes cannot identify an authenticated representation.
+      if (
+          headers?.keySetIterator()?.hasNextKey() == true ||
+              sources.any(ReactImageRequests::hasRequestMetadata)
+      ) {
+        imageSource = MultiSourceHelper.findBestSourceForSize(width, height, sources, 1.0)
+        return
+      }
       val asyncDiskCacheCheckEnabled =
           ReactNativeFeatureFlags.enableAsyncDiskCacheCheckInMultiSourceImageAndroid()
       val multiSource =
@@ -676,6 +625,7 @@ public class ReactImageView(
               checkDiskCache = !asyncDiskCacheCheckEnabled,
           )
       imageSource = multiSource.bestResult
+      if (imageSource?.cacheControl == ImageCacheControl.ONLY_IF_CACHED) return
       cachedImageSource = multiSource.bestResultInCache
       diskCacheProbeCandidates = multiSource.diskCacheProbeCandidates
       return

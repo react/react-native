@@ -19,8 +19,8 @@ namespace facebook::yoga {
 struct CachedMeasurement {
   float availableWidth{-1};
   float availableHeight{-1};
-  SizingMode widthSizingMode{SizingMode::MaxContent};
-  SizingMode heightSizingMode{SizingMode::MaxContent};
+  SizingMode widthSizingMode : 4 = SizingMode::MaxContent;
+  SizingMode heightSizingMode : 4 = SizingMode::MaxContent;
 
   float computedWidth{-1};
   float computedHeight{-1};

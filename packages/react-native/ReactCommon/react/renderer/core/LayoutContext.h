@@ -66,6 +66,9 @@ struct LayoutContext {
    * Viewport size is size of the React Native's root view.
    */
   Size viewportSize{};
+
+  // Skia consumes rounded geometry even for otherwise shared Fabric subtrees.
+  bool updateSharedPixelGrid{false};
 };
 
 inline bool operator==(const LayoutContext &lhs, const LayoutContext &rhs)
@@ -76,14 +79,16 @@ inline bool operator==(const LayoutContext &lhs, const LayoutContext &rhs)
              lhs.swapLeftAndRightInRTL,
              lhs.fontSizeMultiplier,
              lhs.viewportOffset,
-             lhs.viewportSize) ==
+             lhs.viewportSize,
+             lhs.updateSharedPixelGrid) ==
       std::tie(
              rhs.pointScaleFactor,
              rhs.affectedNodes,
              rhs.swapLeftAndRightInRTL,
              rhs.fontSizeMultiplier,
              rhs.viewportOffset,
-             rhs.viewportSize);
+             rhs.viewportSize,
+             rhs.updateSharedPixelGrid);
 }
 
 } // namespace facebook::react

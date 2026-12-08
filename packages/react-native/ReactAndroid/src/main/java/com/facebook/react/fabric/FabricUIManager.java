@@ -269,6 +269,7 @@ public class FabricUIManager
 
     mViewManagerRegistry = viewManagerRegistry;
     mReactApplicationContext.registerComponentCallbacks(viewManagerRegistry);
+    mReactApplicationContext.registerComponentCallbacks(mMountingManager);
   }
 
   /**
@@ -411,9 +412,57 @@ public class FabricUIManager
     ThemedReactContext reactContext =
         new ThemedReactContext(
             mReactApplicationContext, context, surfaceHandler.getModuleName(), rootTag);
-    mMountingManager.startSurface(rootTag, reactContext, rootView);
+    SurfaceMountingManager mountingSurface =
+        mMountingManager.startSurface(rootTag, reactContext, rootView);
     Assertions.assertNotNull(mBinding, "Binding in FabricUIManager is null");
+    if (surfaceHandler.getUsesSkia()) {
+      mountingSurface.setUsesSkia(true);
+      if (surfaceHandler.getUsesSkiaGpu() && android.os.Build.VERSION.SDK_INT >= 29) {
+        mountingSurface.setSkiaGpuRaster(new SkiaGpuRaster());
+      }
+      new SkiaRaster(
+              context,
+              () ->
+                  UiThreadUtil.runOnUiThread(
+                      () -> {
+                        SurfaceMountingManager surface =
+                            mMountingManager.getSurfaceManager(rootTag);
+                        if (surface != null
+                            && !surface.isStopped()
+                            && surface.getViewExists(rootTag)) {
+                          surface.getView(rootTag).postInvalidateOnAnimation();
+                        }
+                      }))
+          .attach(rootTag);
+      if (rootView instanceof com.facebook.react.runtime.ReactSurfaceView) {
+        ((com.facebook.react.runtime.ReactSurfaceView) rootView)
+            .attachSkiaFrame(rootTag, mountingSurface);
+      }
+    }
     mBinding.startSurfaceWithSurfaceHandler(rootTag, surfaceHandler, rootView != null);
+  }
+
+  private void invalidateSkiaSurface(int surfaceId, @Nullable int[] deletedTags) {
+    UiThreadUtil.runOnUiThread(
+        () -> {
+          SurfaceMountingManager surface = mMountingManager.getSurfaceManager(surfaceId);
+          if (surface != null && !surface.isStopped() && surface.getViewExists(surfaceId)) {
+            if (deletedTags != null) {
+              SkiaTileCache.DEFAULT_BUDGET.removeDeletedTags(
+                  surfaceId, deletedTags, SkiaRaster::isCurrentRasterRevision);
+            }
+            View root = surface.getView(surfaceId);
+            root.postInvalidateOnAnimation();
+            if (!ReactNativeFeatureFlags.enableMountingCoordinatorPullModelAndroid()) {
+              root.post(
+                  () -> {
+                    final FabricUIManagerBinding binding = mBinding;
+                    if (binding != null && !mDestroyed && !surface.isStopped())
+                      binding.reportMount(surfaceId);
+                  });
+            }
+          }
+        });
   }
 
   public void attachRootView(final SurfaceHandlerBinding surfaceHandler, final View rootView) {
@@ -425,6 +474,14 @@ public class FabricUIManager
             surfaceHandler.getSurfaceId());
     mMountingManager.attachRootView(surfaceHandler.getSurfaceId(), rootView, reactContext);
 
+    if (surfaceHandler.getUsesSkia()
+        && rootView instanceof com.facebook.react.runtime.ReactSurfaceView) {
+      ((com.facebook.react.runtime.ReactSurfaceView) rootView)
+          .attachSkiaFrame(
+              surfaceHandler.getSurfaceId(),
+              mMountingManager.getSurfaceManagerEnforced(
+                  surfaceHandler.getSurfaceId(), "attachSkiaFrame"));
+    }
     surfaceHandler.setMountable(true);
   }
 
@@ -508,6 +565,7 @@ public class FabricUIManager
     mEventDispatcher.removeBatchEventDispatchedListener(mBatchEventDispatchedListener);
     mEventDispatcher.invalidate();
 
+    mReactApplicationContext.unregisterComponentCallbacks(mMountingManager);
     mReactApplicationContext.unregisterComponentCallbacks(mViewManagerRegistry);
     mViewManagerRegistry.invalidate();
 
@@ -842,7 +900,7 @@ public class FabricUIManager
 
     // If the reactTag exists, we assume that it might at the end of the next
     // batch of MountItems. Otherwise, we try to execute immediately.
-    if (!mMountingManager.getViewExists(reactTag)) {
+    if (!mMountingManager.hasSynchronousPropsTarget(reactTag)) {
       mPendingSynchronousProps.add(reactTag, props);
       return;
     }
@@ -971,12 +1029,17 @@ public class FabricUIManager
   @AnyThread
   @ThreadConfined(ANY)
   private MountItem createIntBufferBatchMountItem(
-      int rootTag, @Nullable int[] intBuffer, @Nullable Object[] objBuffer, int commitNumber) {
+      int rootTag,
+      @Nullable int[] intBuffer,
+      @Nullable Object[] objBuffer,
+      int commitNumber,
+      long nativeTicket) {
     return MountItemFactory.createIntBufferBatchMountItem(
         rootTag,
         intBuffer == null ? new int[0] : intBuffer,
         objBuffer == null ? new Object[0] : objBuffer,
-        commitNumber);
+        commitNumber,
+        nativeTicket == 0 ? null : () -> SkiaRaster.acknowledgeNativeMount(rootTag, nativeTicket));
   }
 
   /**

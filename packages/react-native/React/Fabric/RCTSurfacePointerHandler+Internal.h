@@ -17,6 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
  * nor, until they have all ended, for a touch that begins inside `view`.
  */
 - (void)cancelPointersInView:(UIView *)view;
+- (void)cancelScenePointers:(NSSet<UITouch *> *)touches;
 
 @end
 

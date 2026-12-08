@@ -82,7 +82,7 @@ internal object MultiSourceHelper {
       best: ImageSource?,
       bestCached: ImageSource?,
   ): List<ImageSource> {
-    val viewArea = width * height * multiplier
+    val viewArea = width.toDouble() * height * multiplier
     val bestCachedPrecision = bestCached?.let { source -> abs(1.0 - source.size / viewArea) }
     val diskCacheProbeSources = ArrayList<ImageSource>(sources.size)
     for (source in sources) {
@@ -101,13 +101,13 @@ internal object MultiSourceHelper {
     return diskCacheProbeSources
   }
 
-  private fun findBestSourceForSize(
+  internal fun findBestSourceForSize(
       width: Int,
       height: Int,
       sources: List<ImageSource>,
       multiplier: Double,
   ): ImageSource? {
-    val viewArea = width * height * multiplier
+    val viewArea = width.toDouble() * height * multiplier
     return sources.minByOrNull { source -> abs(1.0 - source.size / viewArea) }
   }
 
@@ -118,7 +118,7 @@ internal object MultiSourceHelper {
       multiplier: Double,
       isCached: (ImageSource) -> Boolean,
   ): ImageSource? {
-    val viewArea = width * height * multiplier
+    val viewArea = width.toDouble() * height * multiplier
     var bestCached: ImageSource? = null
     var bestCachePrecision = Double.MAX_VALUE
     for (source in sources) {

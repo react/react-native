@@ -26,4 +26,6 @@ void roundLayoutResultsToPixelGrid(
     double absoluteLeft,
     double absoluteTop);
 
+void updatePixelGridForSharedChildren(Node* root);
+
 } // namespace facebook::yoga

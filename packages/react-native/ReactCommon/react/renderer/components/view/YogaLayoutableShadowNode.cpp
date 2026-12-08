@@ -20,6 +20,7 @@
 #include <react/renderer/debug/DebugStringConvertibleItem.h>
 #include <react/utils/FloatComparison.h>
 #include <yoga/Yoga.h>
+#include <yoga/algorithm/CalculateLayout.h>
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -801,7 +802,12 @@ void YogaLayoutableShadowNode::layoutTree(
 
   {
     TraceSection s3("YogaLayoutableShadowNode::YGNodeCalculateLayout");
-    YGNodeCalculateLayout(&yogaNode_, ownerWidth, ownerHeight, direction);
+    if (layoutContext.updateSharedPixelGrid) {
+      yoga::calculateLayoutWithPixelGridUpdates(
+          &yogaNode_, ownerWidth, ownerHeight, yoga::scopedEnum(direction));
+    } else {
+      YGNodeCalculateLayout(&yogaNode_, ownerWidth, ownerHeight, direction);
+    }
   }
 
   // Update layout metrics for root node. Updated for children in

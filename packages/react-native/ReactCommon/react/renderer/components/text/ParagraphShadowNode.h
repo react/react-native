@@ -85,6 +85,8 @@ class ParagraphShadowNode
       const override;
 
  private:
+  using SkiaMeasurement = std::shared_ptr<const skia::MeasuredParagraph>;
+  mutable SkiaMeasurement skiaMeasurement_;
   void initialize() noexcept;
   /*
    * Builds (if needed) and returns a reference to a `Content` object.
@@ -112,13 +114,18 @@ class ParagraphShadowNode
    * `TextLayoutManager`) if needed.
    */
   template <typename ParagraphStateT>
-  void updateStateIfNeeded(const Content &content, const MeasuredPreparedTextLayout &layout);
+  void updateStateIfNeeded(
+      const Content& content,
+      const MeasuredPreparedTextLayout& layout,
+      const SkiaMeasurement& measurement = {});
 
   /*
    * Creates a `State` object (with `AttributedText`, `TextLayoutManager` and,
    * outside of Android, the size of the content frame) if needed.
    */
-  void updateStateIfNeeded(const Content &content);
+  void updateStateIfNeeded(
+      const Content& content,
+      const SkiaMeasurement& measurement = {});
 
   /**
    * Returns any previously prepared layout, generated for measurement, which
