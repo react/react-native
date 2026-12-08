@@ -49,6 +49,69 @@ describe('<Modal>', () => {
         </rn-modalHostView>,
       );
     });
+
+    describe('contentSized', () => {
+      it('forwards content sizing and resets when removed', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal contentSized={true} />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['contentSized']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView contentSized="true">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['contentSized']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('does not apply the default container style', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal contentSized={true} />);
+        });
+
+        expect(
+          root
+            .getRenderedOutput({
+              props: ['backgroundColor', 'flex', 'left', 'top'],
+            })
+            .toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('keeps a style backgroundColor', () => {
+        Fantom.runTask(() => {
+          root.render(
+            <Modal contentSized={true} style={{backgroundColor: 'red'}} />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['backgroundColor']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view backgroundColor="rgba(255, 0, 0, 1)" />
+          </rn-modalHostView>,
+        );
+      });
+    });
+
     describe('animationType', () => {
       it('renders a Modal with animationType="none" by default', () => {
         Fantom.runTask(() => {
