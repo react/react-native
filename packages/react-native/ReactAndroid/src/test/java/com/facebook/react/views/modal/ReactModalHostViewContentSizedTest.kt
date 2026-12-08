@@ -8,8 +8,12 @@
 package com.facebook.react.views.modal
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.DialogInterface
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.WindowManager
 import android.widget.FrameLayout
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
@@ -144,6 +148,77 @@ class ReactModalHostViewContentSizedTest {
     assertThat(host.isAttachedToWindow).isTrue()
     host.layout(0, 0, 160, 100)
     assertThat(host.dialog).isNull()
+  }
+
+  @Test
+  fun completedOutsideTapRequestsCloseWithoutDismissing() {
+    val dialog = showContentSizedDialog()
+    var closeRequests = 0
+    host.onRequestCloseListener = ReactModalHostView.OnRequestCloseListener { closeRequests++ }
+    host.dismissOnClickOutside = true
+    val down = SystemClock.uptimeMillis()
+
+    assertThat(dialog.sendTouch(down, MotionEvent.ACTION_DOWN)).isTrue()
+    assertThat(closeRequests).isZero()
+    assertThat(dialog.sendTouch(down, MotionEvent.ACTION_UP)).isTrue()
+
+    assertThat(closeRequests).isEqualTo(1)
+    assertThat(dialog.isShowing).isTrue()
+  }
+
+  @Test
+  fun outsideNotificationsAndCanceledOrDraggedGesturesDoNotRequestClose() {
+    val dialog = showContentSizedDialog()
+    var closeRequests = 0
+    host.onRequestCloseListener = ReactModalHostView.OnRequestCloseListener { closeRequests++ }
+    host.dismissOnClickOutside = true
+
+    val canceledDown = SystemClock.uptimeMillis()
+    dialog.sendTouch(canceledDown, MotionEvent.ACTION_DOWN)
+    dialog.sendTouch(canceledDown, MotionEvent.ACTION_CANCEL)
+    dialog.sendTouch(canceledDown, MotionEvent.ACTION_OUTSIDE)
+
+    val dragDown = canceledDown + 100
+    dialog.sendTouch(dragDown, MotionEvent.ACTION_DOWN)
+    dialog.sendTouch(dragDown, MotionEvent.ACTION_MOVE, x = 10f)
+    dialog.sendTouch(dragDown, MotionEvent.ACTION_UP)
+
+    assertThat(closeRequests).isZero()
+    assertThat(dialog.isShowing).isTrue()
+  }
+
+  @Test
+  fun disablingOutsideDismissalKeepsDialogTouchModal() {
+    val dialog = showContentSizedDialog()
+    var closeRequests = 0
+    host.onRequestCloseListener = ReactModalHostView.OnRequestCloseListener { closeRequests++ }
+    val down = SystemClock.uptimeMillis()
+
+    assertThat(dialog.sendTouch(down, MotionEvent.ACTION_DOWN)).isTrue()
+    assertThat(dialog.sendTouch(down, MotionEvent.ACTION_UP)).isTrue()
+    val flags = checkNotNull(dialog.window).attributes.flags
+    assertThat(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).isZero()
+    assertThat(closeRequests).isZero()
+    assertThat(dialog.isShowing).isTrue()
+  }
+
+  private fun showContentSizedDialog(): Dialog {
+    host.layoutParams = FrameLayout.LayoutParams(120, 80)
+    host.layout(0, 0, 120, 80)
+    shadowOf(Looper.getMainLooper()).idle()
+    val dialog = checkNotNull(host.dialog)
+    val decor = checkNotNull(dialog.window).decorView
+    decor.layout(0, 0, 120, 80)
+    return dialog
+  }
+
+  private fun Dialog.sendTouch(down: Long, action: Int, x: Float = -40f): Boolean {
+    val event = MotionEvent.obtain(down, down + 10, action, x, 40f, 0)
+    try {
+      return dispatchTouchEvent(event)
+    } finally {
+      event.recycle()
+    }
   }
 
   @Test

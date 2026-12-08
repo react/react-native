@@ -105,6 +105,13 @@ export interface ModalPropsAndroid {
   contentSized?: boolean | undefined;
 
   /**
+   * Invokes `onRequestClose` for a completed outside tap on a content-sized window.
+   * Outside taps do not reach the presenting screen, even when dismissal is disabled.
+   * @platform android
+   */
+  dismissOnClickOutside?: boolean | undefined;
+
+  /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */
   hardwareAccelerated?: boolean | undefined;

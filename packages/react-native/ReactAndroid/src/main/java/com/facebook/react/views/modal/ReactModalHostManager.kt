@@ -74,6 +74,11 @@ internal class ReactModalHostManager :
     view.contentSized = value
   }
 
+  @ReactProp(name = "dismissOnClickOutside", defaultBoolean = false)
+  override fun setDismissOnClickOutside(view: ReactModalHostView, value: Boolean) {
+    view.dismissOnClickOutside = value
+  }
+
   @ReactProp(name = "presentationStyle")
   override fun setPresentationStyle(view: ReactModalHostView, value: String?): Unit = Unit
 

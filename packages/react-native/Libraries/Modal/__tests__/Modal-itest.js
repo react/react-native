@@ -50,6 +50,34 @@ describe('<Modal>', () => {
       );
     });
 
+    describe('dismissOnClickOutside', () => {
+      it('forwards outside-press dismissal and resets when removed', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal dismissOnClickOutside={true} />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['dismissOnClickOutside']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView dismissOnClickOutside="true">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['dismissOnClickOutside']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+    });
+
     describe('contentSized', () => {
       it('forwards content sizing and resets when removed', () => {
         Fantom.runTask(() => {
