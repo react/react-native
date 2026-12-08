@@ -2,7 +2,6 @@
 
 exports[`LogBoxInspectorStackFrame should render collapsed stack frame with dimmed text 1`] = `
 <rn-view
-  accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
   accessible="true"
   flex="1"
   paddingHorizontal="10"
@@ -44,7 +43,6 @@ exports[`LogBoxInspectorStackFrame should render collapsed stack frame with dimm
 
 exports[`LogBoxInspectorStackFrame should render stack frame 1`] = `
 <rn-view
-  accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
   accessible="true"
   flex="1"
   paddingHorizontal="10"
@@ -86,7 +84,6 @@ exports[`LogBoxInspectorStackFrame should render stack frame 1`] = `
 
 exports[`LogBoxInspectorStackFrame should render stack frame without press feedback 1`] = `
 <rn-view
-  accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
   accessible="true"
   flex="1"
   paddingHorizontal="10"
