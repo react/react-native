@@ -117,8 +117,9 @@ describe('TypeScript Module Parser', () => {
         `);
 
       expect(parser).not.toThrow();
-      const [arg, single] = parser().spec.methods[0].typeAnnotation.params;
-      expect(arg.typeAnnotation).toEqual({
+      const params = unwrapNullable(parser().spec.methods[0].typeAnnotation)[0]
+        .params;
+      expect(params[0].typeAnnotation).toEqual({
         type: 'UnionTypeAnnotation',
         types: [
           {type: 'NumberLiteralTypeAnnotation', value: -1},
@@ -126,7 +127,7 @@ describe('TypeScript Module Parser', () => {
           {type: 'NumberLiteralTypeAnnotation', value: 1},
         ],
       });
-      expect(single.typeAnnotation).toEqual({
+      expect(params[1].typeAnnotation).toEqual({
         type: 'NumberLiteralTypeAnnotation',
         value: -2.5,
       });
