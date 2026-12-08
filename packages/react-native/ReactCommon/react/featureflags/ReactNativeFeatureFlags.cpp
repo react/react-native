@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<99a19864a049f3eff2598416eb210616>>
+ * @generated SignedSource<<29e81490c4a533f2b67db5ff73b1cae9>>
  */
 
 /**
@@ -400,6 +400,10 @@ bool ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling() {
 
 bool ReactNativeFeatureFlags::useFabricInterop() {
   return getAccessor().useFabricInterop();
+}
+
+bool ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid() {
+  return getAccessor().useJavaPreparedLayoutCacheAndroid();
 }
 
 bool ReactNativeFeatureFlags::useNativeViewConfigsInBridgelessMode() {

@@ -4040,6 +4040,7 @@ class facebook::react::TextLayoutManager {
   public facebook::react::TextMeasurement measure(const facebook::react::AttributedStringBox& attributedStringBox, const facebook::react::ParagraphAttributes& paragraphAttributes, const facebook::react::TextLayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const;
   public facebook::react::TextMeasurement measureCachedSpannableById(int64_t cacheId, const facebook::react::ParagraphAttributes& paragraphAttributes, const facebook::react::TextLayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const;
   public facebook::react::TextMeasurement measurePreparedLayout(const facebook::react::TextLayoutManager::PreparedTextLayout& layout, const facebook::react::TextLayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const;
+  public jni::local_ref<facebook::react::JPreparedLayout> resolvePreparedLayoutForMount(const facebook::react::TextLayoutManager::PreparedTextLayout& preparedLayout, const facebook::react::AttributedString& attributedString) const;
 }
 
 class facebook::react::TextLayoutManager::PreparedTextLayout {
@@ -4047,6 +4048,7 @@ class facebook::react::TextLayoutManager::PreparedTextLayout {
   public PreparedTextLayout() = default;
   public PreparedTextLayout(jni::global_ref<facebook::react::JPreparedLayout> ref);
   public bool hasDivergentReactTags() const noexcept;
+  public bool isCachedInJava() const noexcept;
   public facebook::react::TextLayoutManager::PreparedTextLayout withDivergentReactTags() const;
   public operator bool() const noexcept;
 }

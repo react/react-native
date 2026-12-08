@@ -5,6 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <span>
 #include <utility>
 
@@ -26,6 +29,65 @@ static_assert(TextLayoutManagerExtended::supportsLineMeasurement());
 static_assert(TextLayoutManagerExtended::supportsPreparedTextLayout());
 
 namespace {
+
+jni::local_ref<jni::JArrayInt> makeReactTagsArray(
+    const AttributedString& attributedString) {
+  const auto& fragments = attributedString.getFragments();
+  constexpr size_t kInlineTagCapacity = 8;
+  std::array<int, kInlineTagCapacity> inlineTags{};
+  std::vector<int> heapTags;
+  std::span<int> tagSpan{inlineTags};
+  if (fragments.size() > kInlineTagCapacity) {
+    heapTags.resize(fragments.size());
+    tagSpan = heapTags;
+  }
+  for (size_t i = 0; i < fragments.size(); i++) {
+    tagSpan[i] = fragments[i].parentShadowView.tag;
+  }
+
+  auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
+  javaReactTags->setRegion(
+      0, static_cast<jsize>(fragments.size()), tagSpan.data());
+  return javaReactTags;
+}
+
+TextMeasurement parseMeasurementsArray(
+    jni::alias_ref<jni::JArrayFloat> measurementsArr) {
+  react_native_assert(measurementsArr != nullptr);
+  auto measurements = measurementsArr->getRegion(
+      0, static_cast<jsize>(measurementsArr->size()));
+
+  react_native_assert(measurementsArr->size() >= 2);
+  react_native_assert((measurementsArr->size() - 2) % 4 == 0);
+
+  TextMeasurement textMeasurement;
+  textMeasurement.size.width = measurements[0];
+  textMeasurement.size.height = measurements[1];
+
+  if (measurementsArr->size() > 2) {
+    textMeasurement.attachments.reserve((measurementsArr->size() - 2) / 4);
+    for (size_t i = 2; i < measurementsArr->size(); i += 4) {
+      auto top = measurements[i];
+      auto left = measurements[i + 1];
+      auto width = measurements[i + 2];
+      auto height = measurements[i + 3];
+
+      if (std::isnan(top) || std::isnan(left)) {
+        textMeasurement.attachments.push_back(
+            TextMeasurement::Attachment{.frame = Rect{}, .isClipped = true});
+      } else {
+        textMeasurement.attachments.push_back(
+            TextMeasurement::Attachment{
+                .frame =
+                    {.origin = {.x = left, .y = top},
+                     .size = {.width = width, .height = height}},
+                .isClipped = false});
+      }
+    }
+  }
+
+  return textMeasurement;
+}
 
 int countAttachments(const AttributedString& attributedString) {
   int count = 0;
@@ -156,8 +218,19 @@ TextLayoutManager::TextLayoutManager(
       textMeasureCache_(kSimpleThreadSafeCacheSizeCap),
       lineMeasureCache_(kSimpleThreadSafeCacheSizeCap),
       preparedTextCache_(
-          static_cast<size_t>(
-              ReactNativeFeatureFlags::preparedTextCacheSize())) {}
+          ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid()
+              ? 0
+              : static_cast<size_t>(std::max(
+                    0.0,
+                    ReactNativeFeatureFlags::preparedTextCacheSize()))),
+      javaPreparedTextCache_(
+          ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid()
+              ? static_cast<size_t>(std::max(
+                    0.0,
+                    ReactNativeFeatureFlags::preparedTextCacheSize()))
+              : 0),
+      pendingReleaseQueue_(
+          std::make_shared<PreparedTextLayout::PendingReleaseQueue>()) {}
 
 TextMeasurement TextLayoutManager::measure(
     const AttributedStringBox& attributedStringBox,
@@ -292,11 +365,99 @@ LinesMeasurements TextLayoutManager::measureLines(
             std::move(doMeasureLines));
 }
 
+jni::local_ref<jni::JArrayLong> TextLayoutManager::drainPendingEvictions()
+    const {
+  if (!pendingReleaseQueue_->hasPending.load(std::memory_order_acquire)) {
+    return nullptr;
+  }
+
+  std::vector<int64_t> ids;
+  {
+    std::lock_guard<std::mutex> lock(pendingReleaseQueue_->mutex);
+    if (pendingReleaseQueue_->ids.empty()) {
+      pendingReleaseQueue_->hasPending.store(false, std::memory_order_release);
+      return nullptr;
+    }
+    ids.swap(pendingReleaseQueue_->ids);
+    pendingReleaseQueue_->hasPending.store(false, std::memory_order_release);
+  }
+
+  static_assert(sizeof(int64_t) == sizeof(jlong));
+  auto javaIds = jni::JArrayLong::newArray(ids.size());
+  javaIds->setRegion(
+      0,
+      static_cast<jsize>(ids.size()),
+      reinterpret_cast<const jlong*>(ids.data()));
+  return javaIds;
+}
+
 TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
     const AttributedString& attributedString,
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
+  if (ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid()) {
+    static auto prepareAndMeasureTextLayoutToCache =
+        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+            ->getMethod<jni::JArrayFloat(
+                jlong,
+                JReadableMapBuffer::javaobject,
+                JReadableMapBuffer::javaobject,
+                jfloat,
+                jfloat,
+                jfloat,
+                jfloat,
+                jlongArray)>("prepareAndMeasureTextLayoutToCache");
+
+    static std::atomic<int64_t> nextPreparedLayoutCacheId{0};
+
+    const auto [key, preparedText] = javaPreparedTextCache_.getOrCreate(
+        attributedString,
+        paragraphAttributes,
+        layoutConstraints,
+        layoutContext.pointScaleFactor,
+        [&]() {
+          auto fabricUIManager =
+              contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
+          auto attributedStringMB = JReadableMapBuffer::createWithContents(
+              toMapBuffer(attributedString));
+          auto paragraphAttributesMB = JReadableMapBuffer::createWithContents(
+              toMapBuffer(paragraphAttributes));
+          auto evictIds = drainPendingEvictions();
+
+          auto minimumSize = layoutConstraints.minimumSize;
+          auto maximumSize = layoutConstraints.maximumSize;
+          const auto cacheId = nextPreparedLayoutCacheId.fetch_add(
+                                   1, std::memory_order_relaxed) +
+              1;
+          auto measurementsArr = prepareAndMeasureTextLayoutToCache(
+              fabricUIManager,
+              cacheId,
+              attributedStringMB.get(),
+              paragraphAttributesMB.get(),
+              minimumSize.width,
+              maximumSize.width,
+              minimumSize.height,
+              maximumSize.height,
+              evictIds.get());
+          return PreparedTextLayout{
+              cacheId,
+              layoutConstraints,
+              parseMeasurementsArray(measurementsArr),
+              pendingReleaseQueue_};
+        });
+
+    const auto& fragments = attributedString.getFragments();
+    const auto& cacheKeyFragments = key->attributedString.getFragments();
+    for (size_t i = 0; i < fragments.size(); i++) {
+      if (fragments[i].parentShadowView.tag !=
+          cacheKeyFragments[i].parentShadowView.tag) {
+        return preparedText.withDivergentReactTags();
+      }
+    }
+    return preparedText;
+  }
+
   static auto prepareTextLayout =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
           ->getMethod<JPreparedLayout::javaobject(
@@ -359,14 +520,7 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
       return preparedText->withDivergentReactTags();
     }
 
-    std::vector<int> reactTags(fragments.size());
-    for (size_t i = 0; i < reactTags.size(); i++) {
-      reactTags[i] = fragments[i].parentShadowView.tag;
-    }
-
-    auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
-    javaReactTags->setRegion(
-        0, static_cast<jsize>(reactTags.size()), reactTags.data());
+    auto javaReactTags = makeReactTagsArray(attributedString);
 
     auto fabricUIManager =
         contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
@@ -382,17 +536,42 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
     const PreparedTextLayout& preparedLayout,
     const TextLayoutContext& /*layoutContext*/,
     const LayoutConstraints& layoutConstraints) const {
+  if (const auto* cached =
+          preparedLayout.cachedMeasurementFor(layoutConstraints)) {
+    return *cached;
+  }
+
   auto fabricUIManager =
       contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
+
+  auto minimumSize = layoutConstraints.minimumSize;
+  auto maximumSize = layoutConstraints.maximumSize;
+
+  if (preparedLayout.isCachedInJava()) {
+    static auto measurePreparedLayoutById =
+        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+            ->getMethod<jni::JArrayFloat(
+                jlong, jfloat, jfloat, jfloat, jfloat)>(
+                "measurePreparedLayoutById");
+
+    auto measurementsArr = measurePreparedLayoutById(
+        fabricUIManager,
+        preparedLayout.cacheId(),
+        minimumSize.width,
+        maximumSize.width,
+        minimumSize.height,
+        maximumSize.height);
+    if (measurementsArr == nullptr) {
+      return {};
+    }
+    return parseMeasurementsArray(measurementsArr);
+  }
 
   static auto measurePreparedLayout =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
           ->getMethod<jni::JArrayFloat(
               JPreparedLayout::javaobject, jfloat, jfloat, jfloat, jfloat)>(
               "measurePreparedLayout");
-
-  auto minimumSize = layoutConstraints.minimumSize;
-  auto maximumSize = layoutConstraints.maximumSize;
 
   auto measurementsArr = measurePreparedLayout(
       fabricUIManager,
@@ -401,40 +580,32 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
       maximumSize.width,
       minimumSize.height,
       maximumSize.height);
-  auto measurements = measurementsArr->getRegion(
-      0, static_cast<jsize>(measurementsArr->size()));
+  return parseMeasurementsArray(measurementsArr);
+}
 
-  react_native_assert(measurementsArr->size() >= 2);
-  react_native_assert((measurementsArr->size() - 2) % 4 == 0);
+jni::local_ref<JPreparedLayout>
+TextLayoutManager::resolvePreparedLayoutForMount(
+    const PreparedTextLayout& preparedLayout,
+    const AttributedString& attributedString) const {
+  auto fabricUIManager =
+      contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
-  TextMeasurement textMeasurement;
+  static auto getPreparedLayoutFromCache =
+      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+          ->getMethod<JPreparedLayout::javaobject(
+              jlong, jintArray, jlongArray)>("getPreparedLayoutFromCache");
 
-  textMeasurement.size.width = measurements[0];
-  textMeasurement.size.height = measurements[1];
-
-  if (measurementsArr->size() > 2) {
-    textMeasurement.attachments.reserve((measurementsArr->size() - 2) / 4);
-    for (size_t i = 2; i < measurementsArr->size(); i += 4) {
-      auto top = measurements[i];
-      auto left = measurements[i + 1];
-      auto width = measurements[i + 2];
-      auto height = measurements[i + 3];
-
-      if (std::isnan(top) || std::isnan(left)) {
-        textMeasurement.attachments.push_back(
-            TextMeasurement::Attachment{.frame = Rect{}, .isClipped = true});
-      } else {
-        textMeasurement.attachments.push_back(
-            TextMeasurement::Attachment{
-                .frame =
-                    {.origin = {.x = left, .y = top},
-                     .size = {.width = width, .height = height}},
-                .isClipped = false});
-      }
-    }
+  jni::local_ref<jni::JArrayInt> javaReactTags;
+  if (preparedLayout.hasDivergentReactTags()) {
+    javaReactTags = makeReactTagsArray(attributedString);
   }
+  auto evictIds = drainPendingEvictions();
 
-  return textMeasurement;
+  return getPreparedLayoutFromCache(
+      fabricUIManager,
+      preparedLayout.cacheId(),
+      javaReactTags.get(),
+      evictIds.get());
 }
 
 } // namespace facebook::react

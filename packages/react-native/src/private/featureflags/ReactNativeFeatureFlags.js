@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bc00d443a9beee0ff06d669216867194>>
+ * @generated SignedSource<<98d736284451fea449316b7d712eca24>>
  * @flow strict
  * @noformat
  */
@@ -143,6 +143,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean>,
   useAlwaysAvailableJSErrorHandling: Getter<boolean>,
   useFabricInterop: Getter<boolean>,
+  useJavaPreparedLayoutCacheAndroid: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
   useSharedAnimatedBackend: Getter<boolean>,
@@ -605,6 +606,10 @@ export const useAlwaysAvailableJSErrorHandling: Getter<boolean> = createNativeFl
  * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
  */
 export const useFabricInterop: Getter<boolean> = createNativeFlagGetter('useFabricInterop', true);
+/**
+ * When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.
+ */
+export const useJavaPreparedLayoutCacheAndroid: Getter<boolean> = createNativeFlagGetter('useJavaPreparedLayoutCacheAndroid', false);
 /**
  * When enabled, the native view configs are used in bridgeless mode.
  */
