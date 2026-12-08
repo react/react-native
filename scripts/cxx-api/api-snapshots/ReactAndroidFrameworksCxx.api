@@ -4046,6 +4046,8 @@ class facebook::react::TextLayoutManager::PreparedTextLayout {
   public JPreparedLayout::javaobject get() const;
   public PreparedTextLayout() = default;
   public PreparedTextLayout(jni::global_ref<facebook::react::JPreparedLayout> ref);
+  public bool hasDivergentReactTags() const noexcept;
+  public facebook::react::TextLayoutManager::PreparedTextLayout withDivergentReactTags() const;
   public operator bool() const noexcept;
 }
 

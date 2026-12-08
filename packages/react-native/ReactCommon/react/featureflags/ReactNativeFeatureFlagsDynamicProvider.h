@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7b563fe41ae9ff67ffd9e96a27da7153>>
+ * @generated SignedSource<<e466180815999f38034f734694acc83c>>
  */
 
 /**
@@ -72,6 +72,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
+  }
+
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    auto value = values_["deferPreparedLayoutReactTagsToMountAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::deferPreparedLayoutReactTagsToMountAndroid();
   }
 
   bool deferTextInputTruncationIOS() override {
