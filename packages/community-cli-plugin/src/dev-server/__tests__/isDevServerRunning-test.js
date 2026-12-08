@@ -43,7 +43,7 @@ test('matches a running dev server on an IPv6 host', async () => {
   const projectRoot = '/root';
   const app = connect().use('/status', statusMiddleware({projectRoot}));
   const server = http.createServer(app);
-  const isListening = await new Promise(resolve => {
+  const isListening = await new Promise<boolean>(resolve => {
     server.once('error', () => resolve(false));
     server.listen(0, '::1', () => resolve(true));
   });
