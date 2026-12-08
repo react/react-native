@@ -42,10 +42,9 @@ internal class ReactKeyboardAvoidingView(context: Context) : ReactViewGroup(cont
 
   // All values below are in dp.
   private var keyboardInset = 0f
+  private var maxHeight = Float.POSITIVE_INFINITY
   // Changes once per keyboard animation: at its end, or at the start of a hide.
   private var settledInset = 0f
-  // `height` shrinks this view, so measure it while the keyboard doesn't overlap.
-  private var heightWithoutKeyboard = 0f
 
   private val updateRunnable = Runnable {
     isUpdateScheduled = false
@@ -80,7 +79,7 @@ internal class ReactKeyboardAvoidingView(context: Context) : ReactViewGroup(cont
                   settledInset != 0f &&
                   (!isAvoidanceEnabled || keyboardOverlap(currentKeyboardHeight()) == 0f)
           ) {
-            dispatchInsetChange(keyboardInset, 0f)
+            dispatchInsetChange(keyboardInset, 0f, maxHeight)
           }
           return bounds
         }
@@ -144,29 +143,38 @@ internal class ReactKeyboardAvoidingView(context: Context) : ReactViewGroup(cont
     return insets.getInsets(WindowInsetsCompat.Type.ime()).bottom.toFloat().pxToDp()
   }
 
+  private fun keyboardY(keyboardHeight: Float): Float =
+      rootView.height.toFloat().pxToDp() - keyboardHeight - keyboardVerticalOffset
+
   private fun keyboardOverlap(keyboardHeight: Float): Float {
     if (keyboardHeight <= 0f) {
       return 0f
     }
 
-    val frameY = top.toFloat().pxToDp()
-    val keyboardY = rootView.height.toFloat().pxToDp() - keyboardHeight - keyboardVerticalOffset
-    return maxOf(frameY + heightWithoutKeyboard - keyboardY, 0f)
+    return maxOf(bottom.toFloat().pxToDp() - keyboardY(keyboardHeight), 0f)
+  }
+
+  // `height` shrinks this view, so the cap doesn't use its height. A cap has no effect while the
+  // view fits.
+  private fun maxHeightAboveKeyboard(keyboardHeight: Float): Float {
+    if (keyboardHeight <= 0f) {
+      return Float.POSITIVE_INFINITY
+    }
+
+    return maxOf(keyboardY(keyboardHeight) - top.toFloat().pxToDp(), 0f)
   }
 
   @UiThread
   private fun updateKeyboardInset(keyboardHeight: Float) {
-    if (keyboardInset == 0f) {
-      heightWithoutKeyboard = height.toFloat().pxToDp()
-    }
-
     val inset = if (isAvoidanceEnabled) keyboardOverlap(keyboardHeight) else 0f
-    dispatchInsetChange(inset, if (!isAnimating || inset == 0f) inset else settledInset)
+    val maxHeight =
+        if (isAvoidanceEnabled) maxHeightAboveKeyboard(keyboardHeight) else Float.POSITIVE_INFINITY
+    dispatchInsetChange(inset, if (!isAnimating || inset == 0f) inset else settledInset, maxHeight)
   }
 
   @UiThread
-  private fun dispatchInsetChange(inset: Float, settled: Float) {
-    if (inset == keyboardInset && settled == settledInset) {
+  private fun dispatchInsetChange(inset: Float, settled: Float, maxHeight: Float) {
+    if (inset == keyboardInset && settled == settledInset && maxHeight == this.maxHeight) {
       return
     }
 
@@ -175,9 +183,7 @@ internal class ReactKeyboardAvoidingView(context: Context) : ReactViewGroup(cont
 
     keyboardInset = inset
     settledInset = settled
-
-    val maxHeight =
-        if (inset > 0f) maxOf(heightWithoutKeyboard - inset, 0f) else Float.POSITIVE_INFINITY
+    this.maxHeight = maxHeight
 
     eventDispatcher.dispatchEvent(
         KeyboardInsetChangeEvent(

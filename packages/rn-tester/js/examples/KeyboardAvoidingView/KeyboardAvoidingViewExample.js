@@ -97,7 +97,11 @@ const BehaviorPicker = (props: {
 }) => {
   return (
     <View>
-      <View style={{flexDirection: 'row', justifyContent: 'center'}}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'center',
+        }}>
         {BEHAVIORS.map(behavior => {
           const selected = props.behavior === behavior;
           return (

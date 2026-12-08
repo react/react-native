@@ -282,38 +282,15 @@ class KeyboardAvoidingView extends React.Component<
     if (enabled && this._bottom !== prevState.bottom) {
       this.setState({bottom: this._bottom});
     }
-    this._updateSubscriptions();
+    if (shouldUseNative(this.props)) {
+      this._frame = null;
+    }
   }
 
   componentDidMount(): void {
     if (!Keyboard.isVisible()) {
       this._keyboardEvent = null;
       this._setBottom(0);
-    }
-    this._updateSubscriptions();
-  }
-
-  _updateSubscriptions(): void {
-    const shouldSubscribe = !shouldUseNative(this.props);
-
-    if (shouldSubscribe === this._subscriptions.length > 0) {
-      return;
-    }
-
-    if (!shouldSubscribe) {
-      this._subscriptions.forEach(subscription => {
-        subscription.remove();
-      });
-
-      this._subscriptions = [];
-      // The last event goes stale while unsubscribed.
-      this._keyboardEvent = null;
-
-      if (this._bottom !== 0) {
-        this._setBottom(0);
-      }
-
-      return;
     }
 
     if (Platform.OS === 'ios') {

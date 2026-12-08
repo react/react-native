@@ -38,6 +38,7 @@ using namespace facebook::react;
   BOOL _isUpdateScheduled;
   CGFloat _guideOwnerBottomSafeArea;
   CGFloat _keyboardInset;
+  CGFloat _maxHeight;
   CGFloat _minTrackingHeight;
   CGSize _guideOwnerSize;
   NSUInteger _keyboardAnimationCount;
@@ -45,8 +46,6 @@ using namespace facebook::react;
 
   // The window guide never updates, and the guide of this view moves on resize.
   __weak UIView *_guideOwnerView;
-  // `height` shrinks this view, so measure it while the keyboard doesn't overlap.
-  CGFloat _heightWithoutKeyboard;
   // Changes once per keyboard animation: at its end, or at the start of a hide.
   CGFloat _settledInset;
   // Window subview, so no other code manages it and its frames are in window coordinates.
@@ -57,6 +56,7 @@ using namespace facebook::react;
 {
   if (self = [super initWithFrame:frame]) {
     _props = KeyboardAvoidingViewShadowNode::defaultSharedProps();
+    _maxHeight = INFINITY;
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(_keyboardWillChangeFrame:)
@@ -228,28 +228,28 @@ using namespace facebook::react;
 
   const auto &props = static_cast<const KeyboardAvoidingViewProps &>(*_props);
 
-  if (_keyboardInset == 0) {
-    _heightWithoutKeyboard = _layoutMetrics.frame.size.height;
-  }
-
   CGFloat inset = 0;
+  CGFloat maxHeight = INFINITY;
   BOOL isKeyboardVisible = _trackingView.bounds.size.height > [self _hiddenKeyboardTrackingHeight];
 
   if (props.enabled && isKeyboardVisible) {
+    const auto &frame = _layoutMetrics.frame;
     CGFloat keyboardY = CGRectGetMinY(_trackingView.frame) - props.keyboardVerticalOffset;
-    inset = MAX(_layoutMetrics.frame.origin.y + _heightWithoutKeyboard - keyboardY, 0);
+    inset = MAX(frame.getMaxY() - keyboardY, 0);
+    // `height` shrinks this view, so the cap doesn't use its height. A cap has no effect while the view fits.
+    maxHeight = MAX(keyboardY - frame.getMinY(), 0);
   }
 
   // During an animation, `inset` is already the end value.
   CGFloat settledInset = (_keyboardAnimationCount == 0 || inset == 0) ? inset : _settledInset;
 
-  if (inset == _keyboardInset && settledInset == _settledInset) {
+  if (inset == _keyboardInset && settledInset == _settledInset && maxHeight == _maxHeight) {
     return;
   }
 
   _keyboardInset = inset;
+  _maxHeight = maxHeight;
   _settledInset = settledInset;
-  CGFloat maxHeight = inset > 0 ? MAX(_heightWithoutKeyboard - inset, 0) : INFINITY;
 
   // A `folly::dynamic` payload, which C++ Native Animated can read.
   _eventEmitter->dispatchUniqueEvent(
@@ -275,8 +275,8 @@ using namespace facebook::react;
 {
   [super prepareForRecycle];
   _keyboardInset = 0;
+  _maxHeight = INFINITY;
   _settledInset = 0;
-  _heightWithoutKeyboard = 0;
 }
 
 @end
