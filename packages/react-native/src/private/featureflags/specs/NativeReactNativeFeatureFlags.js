@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<076770cf835be5a33f11965a1c9b66cb>>
+ * @generated SignedSource<<7ae57e665f09a24e86e202921798055e>>
  * @flow strict
  * @noformat
  */
@@ -38,7 +38,6 @@ export interface Spec extends TurboModule {
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;
   readonly enableAliasedTextRoleInheritance?: () => boolean;
-  readonly enableAndroidTextMeasurementOptimizations?: () => boolean;
   readonly enableAsyncDiskCacheCheckInMultiSourceImageAndroid?: () => boolean;
   readonly enableBridgelessArchitecture?: () => boolean;
   readonly enableCppPropsIteratorSetter?: () => boolean;

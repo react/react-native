@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f255b37adf5cc3ac4782d3ec6023fdae>>
+ * @generated SignedSource<<291e7c99e169892b43130a5afb14b748>>
  */
 
 /**
@@ -107,12 +107,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
-
-  /**
-   * Enables various optimizations throughout the path of measuring text on Android.
-   */
-  @JvmStatic
-  public fun enableAndroidTextMeasurementOptimizations(): Boolean = accessor.enableAndroidTextMeasurementOptimizations()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.

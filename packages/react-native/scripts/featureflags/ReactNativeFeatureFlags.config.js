@@ -192,17 +192,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    enableAndroidTextMeasurementOptimizations: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2025-07-01',
-        description:
-          'Enables various optimizations throughout the path of measuring text on Android.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     enableAsyncDiskCacheCheckInMultiSourceImageAndroid: {
       defaultValue: false,
       metadata: {
