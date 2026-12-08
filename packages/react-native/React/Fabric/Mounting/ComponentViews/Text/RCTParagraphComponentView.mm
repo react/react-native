@@ -304,7 +304,6 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   if ([elements count] > 0) {
     elements[0].isAccessibilityElement =
         elements[0].accessibilityTraits & UIAccessibilityTraitLink || ![self isAccessibilityCoopted];
-    // The provider creates its own elements, so the `testID` set on this view would not reach them.
     elements[0].accessibilityIdentifier = self.accessibilityIdentifier;
   }
   return elements;
