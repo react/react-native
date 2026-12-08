@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cd916032b65503de2e21d88b395b3e5f>>
+ * @generated SignedSource<<5bcb282a080a3989a8517b9d1a655a0a>>
  */
 
 /**
@@ -67,9 +67,6 @@ class JReactNativeFeatureFlagsCxxInterop
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool enableAliasedTextRoleInheritance(
-    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
-
-  static bool enableAndroidTextMeasurementOptimizations(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid(

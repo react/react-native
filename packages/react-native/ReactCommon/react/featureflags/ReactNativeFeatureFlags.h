@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<035d1615a3b98c19cede2e63324d27ae>>
+ * @generated SignedSource<<402b440a2ca01910cddfec39bd9ac852>>
  */
 
 /**
@@ -105,11 +105,6 @@ class ReactNativeFeatureFlags {
    * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   RN_EXPORT static bool enableAliasedTextRoleInheritance();
-
-  /**
-   * Enables various optimizations throughout the path of measuring text on Android.
-   */
-  RN_EXPORT static bool enableAndroidTextMeasurementOptimizations();
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
