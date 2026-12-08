@@ -43,7 +43,9 @@ export interface ModalBaseProps {
 
   /**
    * The `backdropColor` props sets the background color of the modal's container.
-   * Defaults to `white` if not provided and transparent is `false`. Ignored if `transparent` is `true`.
+   * Defaults to `white` if not provided and transparent is `false`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color. Ignored if `transparent` is `true`.
    */
   backdropColor?: ColorValue | undefined;
 
