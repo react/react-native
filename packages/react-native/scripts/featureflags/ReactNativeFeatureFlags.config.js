@@ -1247,6 +1247,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableStableFabricTextIdentity: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-02',
+        description:
+          'Preserve Fabric text node identity when the text contents change.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     externalElementInspectionEnabled: {
       defaultValue: true,
       metadata: {

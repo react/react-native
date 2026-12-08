@@ -4,8 +4,8 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<74582c867d74854e065b02e10f53e66e>>
- * @flow strict
+ * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @flow strictc
  * @noformat
  */
 
@@ -35,6 +35,7 @@ export type ReactNativeFeatureFlagsJsOnly = Readonly<{
   animatedShouldSyncValueBeforeStartCallback: Getter<boolean>,
   deferFlatListFocusChangeRenderUpdate: Getter<boolean>,
   delayPressInInScrollView: Getter<boolean>,
+  enableStableFabricTextIdentity: Getter<boolean>,
   externalElementInspectionEnabled: Getter<boolean>,
   fixCrossOrientationNestedListViewability: Getter<boolean>,
   fixVirtualizeListCollapseWindowSize: Getter<boolean>,
@@ -190,6 +191,11 @@ export const deferFlatListFocusChangeRenderUpdate: Getter<boolean> = createJavaS
  * Delay `onPressIn` of `Pressable` placed inside a `ScrollView`, so press feedback does not show when the touch turns into a scroll.
  */
 export const delayPressInInScrollView: Getter<boolean> = createJavaScriptFlagGetter('delayPressInInScrollView', false);
+
+/**
+ * Preserve Fabric text node identity when the text contents change.
+ */
+export const enableStableFabricTextIdentity: Getter<boolean> = createJavaScriptFlagGetter('enableStableFabricTextIdentity', false);
 
 /**
  * Enable the external inspection API for DevTools to communicate with the Inspector overlay.
