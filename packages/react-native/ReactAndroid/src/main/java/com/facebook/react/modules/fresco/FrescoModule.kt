@@ -137,7 +137,7 @@ constructor(
     public const val NAME: String = "FrescoModule"
 
     /** OkHttp's default number of requests per host. */
-    private const val DEFAULT_MAX_REQUESTS_PER_HOST = 5
+    private const val DEFAULT_MAX_REQUESTS_PER_HOST = ImageRequestLimiter.DEFAULT_REQUESTS_PER_HOST
 
     /** OkHttp's default number of requests at once across all hosts. */
     private const val MAX_REQUESTS = 64
@@ -180,7 +180,8 @@ constructor(
     ): ImagePipelineConfig.Builder {
       val requestListeners = HashSet<RequestListener>()
       requestListeners.add(SystraceRequestListener())
-      val client = createImageClient(maxRequestsPerHost)
+      val requestsPerHost = imageRequestsPerHost(maxRequestsPerHost)
+      val client = createImageClient(requestsPerHost)
 
       // make sure to forward cookies for any requests via the okHttpClient
       // so that image requests to endpoints that use cookies still work
@@ -192,12 +193,27 @@ constructor(
       container.setCookieJar(JavaNetCookieJar(handler))
       val builder =
           OkHttpImagePipelineConfigFactory.newBuilder(context.applicationContext, client)
-              .setNetworkFetcher(ReactOkHttpNetworkFetcher(client))
+              .setNetworkFetcher(ReactOkHttpNetworkFetcher(client, requestsPerHost))
               .setDownsampleMode(DownsampleMode.AUTO)
               .setRequestListeners(requestListeners)
       builder.experiment().setBinaryXmlEnabled(true)
       return builder
     }
+
+    /**
+     * The image client's limit of downloads at once per host: [maxRequestsPerHost] capped at
+     * OkHttp's overall limit of 64, or OkHttp's default of 5 when it isn't above 5 or the app
+     * provides its own `OkHttpClientFactory` client.
+     */
+    private fun imageRequestsPerHost(maxRequestsPerHost: Int): Int =
+        if (
+            maxRequestsPerHost <= DEFAULT_MAX_REQUESTS_PER_HOST ||
+                OkHttpClientProvider.factory != null
+        ) {
+          DEFAULT_MAX_REQUESTS_PER_HOST
+        } else {
+          maxRequestsPerHost.coerceAtMost(MAX_REQUESTS)
+        }
 
     /**
      * Creates the client for image downloads. OkHttp runs at most 5 requests per host at once, so a
@@ -209,14 +225,10 @@ constructor(
      */
     @VisibleForTesting
     internal fun createImageClient(maxRequestsPerHost: Int): OkHttpClient {
-      if (
-          maxRequestsPerHost <= 0 ||
-              maxRequestsPerHost == DEFAULT_MAX_REQUESTS_PER_HOST ||
-              OkHttpClientProvider.factory != null
-      ) {
+      val limit = imageRequestsPerHost(maxRequestsPerHost)
+      if (limit == DEFAULT_MAX_REQUESTS_PER_HOST) {
         return OkHttpClientProvider.createClient()
       }
-      val limit = maxRequestsPerHost.coerceAtMost(MAX_REQUESTS)
       val dispatcher = Dispatcher()
       dispatcher.maxRequestsPerHost = limit
       return OkHttpClientProvider.createClientBuilder()

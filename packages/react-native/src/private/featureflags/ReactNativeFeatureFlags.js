@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f006c0b989a4c77358d567ae8729d568>>
+ * @generated SignedSource<<e1db58589fdf4def00aa761d04b076c5>>
  * @flow strict
  * @noformat
  */
@@ -538,7 +538,7 @@ export const fuseboxWebSocketEventsEnabled: Getter<boolean> = createNativeFlagGe
  */
 export const keepTimersRunningWhileHostPausedAndroid: Getter<boolean> = createNativeFlagGetter('keepTimersRunningWhileHostPausedAndroid', false);
 /**
- * How many image downloads the default Fresco image client runs at once per host on Android (1-64). 5 is the OkHttp default. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+ * Most image downloads at once per host on Android (6-64; lower values keep the OkHttp default of 5). Each host starts at 5 and gets this limit after it returns an image of at most 256 KB with a known size; a larger image sets it back to 5. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
  */
 export const maxImageRequestsPerHostAndroid: Getter<number> = createNativeFlagGetter('maxImageRequestsPerHostAndroid', 5);
 /**

@@ -14,6 +14,7 @@ import android.net.Uri
 import com.facebook.imagepipeline.backends.okhttp3.OkHttpNetworkFetcher
 import com.facebook.imagepipeline.producers.NetworkFetcher
 import com.facebook.imagepipeline.producers.ProducerContext
+import com.facebook.imagepipeline.producers.ProducerContextCallbacks
 import java.util.concurrent.ExecutorService
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -25,6 +26,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
@@ -135,5 +137,44 @@ class ReactOkHttpNetworkFetcherTest {
           .isEqualTo("max-stale=${Integer.MAX_VALUE}, only-if-cached")
       assertThat(capturedRequest.headers().size()).isEqualTo(1)
     }
+  }
+
+  @Test
+  fun testDefaultLimitStartsEveryRequest() {
+    whenever(imageRequest.cacheControl).thenReturn(ImageCacheControl.DEFAULT)
+
+    repeat(8) { fetcher.fetch(fetchState, callback) }
+
+    verify(httpClient, times(8)).newCall(any())
+  }
+
+  @Test
+  fun testRaisedLimitStartsEachHostAtDefault() {
+    whenever(imageRequest.cacheControl).thenReturn(ImageCacheControl.DEFAULT)
+    val limitedFetcher = ReactOkHttpNetworkFetcher(httpClient, maxRequestsPerHost = 10)
+
+    repeat(8) { limitedFetcher.fetch(fetchState, callback) }
+
+    // Until the host returns a small image, only the default 5 requests start.
+    verify(httpClient, times(5)).newCall(any())
+  }
+
+  @Test
+  fun testCancellingQueuedRequestNeverStartsIt() {
+    whenever(imageRequest.cacheControl).thenReturn(ImageCacheControl.DEFAULT)
+    val limitedFetcher = ReactOkHttpNetworkFetcher(httpClient, maxRequestsPerHost = 10)
+    repeat(5) { limitedFetcher.fetch(fetchState, mock()) }
+    val queuedCallback = mock<NetworkFetcher.Callback>()
+    val contextCallbacks = argumentCaptor<ProducerContextCallbacks>()
+
+    limitedFetcher.fetch(fetchState, queuedCallback)
+    // Fresco also registers callbacks for each started request; the last one is the queued
+    // request's.
+    verify(fetchState.context, atLeastOnce()).addCallbacks(contextCallbacks.capture())
+    contextCallbacks.lastValue.onCancellationRequested()
+    contextCallbacks.lastValue.onCancellationRequested()
+
+    verify(queuedCallback, times(1)).onCancellation()
+    verify(httpClient, times(5)).newCall(any())
   }
 }

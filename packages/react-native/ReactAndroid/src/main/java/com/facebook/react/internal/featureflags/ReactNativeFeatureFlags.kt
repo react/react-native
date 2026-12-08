@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c78f26351fcfcfb4f9e13e441bea801d>>
+ * @generated SignedSource<<6d0841dcff57ddbab450610eb1a74cab>>
  */
 
 /**
@@ -481,7 +481,7 @@ public object ReactNativeFeatureFlags {
   public fun keepTimersRunningWhileHostPausedAndroid(): Boolean = accessor.keepTimersRunningWhileHostPausedAndroid()
 
   /**
-   * How many image downloads the default Fresco image client runs at once per host on Android (1-64). 5 is the OkHttp default. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+   * Most image downloads at once per host on Android (6-64; lower values keep the OkHttp default of 5). Each host starts at 5 and gets this limit after it returns an image of at most 256 KB with a known size; a larger image sets it back to 5. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
    */
   @JvmStatic
   public fun maxImageRequestsPerHostAndroid(): Double = accessor.maxImageRequestsPerHostAndroid()
