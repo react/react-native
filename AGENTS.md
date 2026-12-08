@@ -8,8 +8,8 @@ React Native is a monorepo: the `react-native` package, the packages published a
 
 | Path | Contents |
 | --- | --- |
-| `packages/react-native/Libraries` | JavaScript source (Flow) — the legacy location, with code gradually moving to `src/private` |
-| `packages/react-native/src/private` | JavaScript source (Flow) |
+| `packages/react-native/Libraries` | Legacy JavaScript source (Flow); existing modules can be updated in place |
+| `packages/react-native/src/private` | JavaScript source (Flow) — add new module files here, even when most of the subsystem still lives in `Libraries` |
 | `packages/react-native/ReactCommon` | Shared C++ — Fabric renderer, TurboModules, JSI, Yoga, `jsinspector-modern` |
 | `packages/react-native/ReactAndroid` | Android runtime (Kotlin, Java, JNI) |
 | `packages/react-native/{React,ReactApple}` | Apple runtime (Objective-C++, Swift) |
@@ -17,6 +17,11 @@ React Native is a monorepo: the `react-native` package, the packages published a
 | `packages/*` | Other published packages — Metro config, Codegen, ESLint config, dev-middleware, React Native DevTools frontend |
 | `private/*` | Unpublished — the `helloworld` sample app, the `react-native-fantom` test runner |
 | `scripts/*` | Repository tooling — build, test, release, and CI scripts |
+
+See the [JavaScript source layout guide](packages/react-native/src/private/__docs__/README.md)
+for how to choose a directory for a new module. Extend an existing test suite
+when it covers the behavior, even if it's still under `Libraries`; don't split
+it just because a new module lives in `src/private`.
 
 Architecture notes live in `__docs__` directories beside the code they describe, indexed by [`__docs__/README.md`](__docs__/README.md). Treat them as reference for the subsystem you are working in, not as required reading.
 
