@@ -48,7 +48,7 @@ runs:
           "${{ inputs.device-os }}"
     - name: Installing Maestro
       shell: bash
-      run: export MAESTRO_VERSION=2.6.1; curl -Ls "https://get.maestro.mobile.dev" | bash
+      run: export MAESTRO_VERSION=2.13.0; curl -Ls "https://get.maestro.mobile.dev" | bash
     - name: Set up JDK 17
       uses: actions/setup-java@v5
       with:
