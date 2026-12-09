@@ -116,16 +116,9 @@ const getPreset = (src, options, babel) => {
     transformProfile === 'hermes-stable' ||
     transformProfile === 'hermes-canary';
 
-  // Preserve class syntax and related features for Hermes V1 profiles.
+  // Preserve class syntax, including fields, private elements and static
+  // blocks, for Hermes V1 profiles.
   const preserveClasses = isHermesProfile;
-
-  // Private fields can only be preserved when the surrounding class syntax is
-  // also preserved. Babel's class transform requires the private transforms.
-  const preserveClassPrivate =
-    preserveClasses &&
-    TRUE_VALS.has(
-      options.customTransformOptions?.unstable_preserveClassPrivate,
-    );
 
   // Preserve async/await syntax if the experiment is enabled. Async generators
   // are still lowered: Hermes compiles them only behind a compiler flag.
@@ -283,10 +276,8 @@ const getPreset = (src, options, babel) => {
             : [[require('@babel/plugin-transform-block-scoping')]]),
           ...(preserveClasses
             ? []
-            : [[require('@babel/plugin-transform-class-properties'), {loose}]]),
-          ...(preserveClassPrivate
-            ? []
             : [
+                [require('@babel/plugin-transform-class-properties'), {loose}],
                 [require('@babel/plugin-transform-class-static-block')],
                 [require('@babel/plugin-transform-private-methods'), {loose}],
                 [

@@ -20,8 +20,6 @@
 import _inherits from "@babel/runtime/helpers/inherits";
 import _setPrototypeOf from "@babel/runtime/helpers/setPrototypeOf";
 import _asyncToGenerator from "@babel/runtime/helpers/asyncToGenerator";
-import _classPrivateFieldLooseBase from "@babel/runtime/helpers/classPrivateFieldLooseBase";
-import _classPrivateFieldLooseKey from "@babel/runtime/helpers/classPrivateFieldLooseKey";
 import _awaitAsyncGenerator from "@babel/runtime/helpers/awaitAsyncGenerator";
 import _wrapAsyncGenerator from "@babel/runtime/helpers/wrapAsyncGenerator";
 function _wrapRegExp() { _wrapRegExp = function (e, r) { return new BabelRegExp(e, void 0, r); }; var e = RegExp.prototype, r = new WeakMap(); function BabelRegExp(e, t, p) { var o = RegExp(e, t); return r.set(o, p || r.get(e)), _setPrototypeOf(o, BabelRegExp.prototype); } function buildGroups(e, t) { var p = r.get(t); return Object.keys(p).reduce(function (r, t) { var o = p[t]; if ("number" == typeof o) r[t] = e[o];else { for (var i = 0; void 0 === e[o[i]] && i + 1 < o.length;) i++; r[t] = e[o[i]]; } return r; }, Object.create(null)); } return _inherits(BabelRegExp, RegExp), BabelRegExp.prototype.exec = function (r) { var t = e.exec.call(this, r); if (t) { t.groups = buildGroups(t, this); var p = t.indices; p && (p.groups = buildGroups(p, this)); } return t; }, BabelRegExp.prototype[Symbol.replace] = function (t, p) { if ("string" == typeof p) { var o = r.get(this); return e[Symbol.replace].call(this, t, p.replace(/\$<([^>]+)(>|$)/g, function (e, r, t) { if ("" === t) return e; var p = o[r]; return Array.isArray(p) ? "$" + p.join("$") : "number" == typeof p ? "$" + p : ""; })); } if ("function" == typeof p) { var i = this; return e[Symbol.replace].call(this, t, function () { var e = arguments; return "object" != typeof e[e.length - 1] && (e = [].slice.call(e)).push(buildGroups(e, i)), p.apply(this, e); }); } return e[Symbol.replace].call(this, t, p); }, _wrapRegExp.apply(this, arguments); }
@@ -29,37 +27,25 @@ import * as React from 'react';
 import { useEffect, useState } from 'react';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 var Status = require("flow-enums-runtime").Mirrored(["Active", "Inactive", "Pending"]);
-var _count = _classPrivateFieldLooseKey("count");
-var _instances = _classPrivateFieldLooseKey("instances");
-var _increment = _classPrivateFieldLooseKey("increment");
 class Counter {
+  #count = 0;
+  static #instances = 0;
   constructor() {
-    Object.defineProperty(this, _increment, {
-      value: _increment2
-    });
-    Object.defineProperty(this, _count, {
-      writable: true,
-      value: 0
-    });
-    _classPrivateFieldLooseBase(Counter, _instances)[_instances]++;
+    Counter.#instances++;
+  }
+  #increment() {
+    this.#count++;
   }
   get value() {
-    return _classPrivateFieldLooseBase(this, _count)[_count];
+    return this.#count;
   }
   increment() {
-    _classPrivateFieldLooseBase(this, _increment)[_increment]();
+    this.#increment();
   }
   static get instanceCount() {
-    return _classPrivateFieldLooseBase(Counter, _instances)[_instances];
+    return Counter.#instances;
   }
 }
-function _increment2() {
-  _classPrivateFieldLooseBase(this, _count)[_count]++;
-}
-Object.defineProperty(Counter, _instances, {
-  writable: true,
-  value: 0
-});
 function asyncNumberGenerator(_x) {
   return _asyncNumberGenerator.apply(this, arguments);
 }
