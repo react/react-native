@@ -3,6 +3,7 @@ name: E2E iOS Template App
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 on:
   workflow_call:
@@ -34,8 +35,8 @@ on:
 
 jobs:
   test:
-    # Standard arm64 runner: run the simulator natively, as RNTester does.
-    runs-on: macos-26
+    # The tests drive a simulator on a remote macOS host, as RNTester's do.
+    runs-on: ubuntu-latest
     outputs:
       debug-result: ${{ steps.report-status.outputs.debug-result }}
       release-result: ${{ steps.report-status.outputs.release-result }}

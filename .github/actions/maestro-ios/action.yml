@@ -39,6 +39,16 @@ runs:
   using: composite
   # Expects Node.js to be set up by the calling job.
   steps:
+    - name: Install sim-remote
+      uses: software-mansion-labs/argent-cloud-actions/install@v2
+    - name: Acquire remote simulator
+      # Logs in with the job's OIDC id token; released in the post step.
+      uses: software-mansion-labs/argent-cloud-actions/acquire@v2
+      with:
+        label: react-native-e2e
+    # Stand-ins for xcrun and friends, which the steps below call.
+    - name: Install Maestro shims
+      uses: software-mansion-labs/argent-cloud-actions/maestro-shims@v2
     # Booting takes a couple of minutes; it finishes while the next steps run.
     - name: Boot simulator
       shell: bash

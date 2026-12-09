@@ -3,6 +3,7 @@ name: E2E iOS RNTester
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 on:
   workflow_call:
@@ -23,10 +24,8 @@ on:
 
 jobs:
   test:
-    # Standard arm64 runner: the simulator runs natively, and standard runners
-    # aren't billed for public repositories. RNTesterApp is built for both
-    # x86_64 and arm64 simulators.
-    runs-on: macos-26
+    # The tests drive a simulator on a remote macOS host, so Linux is enough.
+    runs-on: ubuntu-latest
     outputs:
       # Matrix legs only keep the last value written to an output name, so each
       # flavor writes its own.
