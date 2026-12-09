@@ -88,6 +88,7 @@ Never hand-edit generated output — change the source and regenerate. CI valida
 ## Contributing guidelines
 
 - Keep each change focused — no unrelated refactors, formatting, or dependency updates.
+- When creating a commit, use `git commit -s` to add your own `Signed-off-by` trailer and comply with the Developer Certificate of Origin (DCO).
 - Complete the pull request template — the motivation and the user-visible effect, and a [changelog entry](https://reactnative.dev/contributing/changelogs-in-pull-requests) with its category and type tags.
 - In the test plan, give the exact commands you ran and their results, plus screenshots or a video for user-interface changes. Say which checks you could not run.
 
