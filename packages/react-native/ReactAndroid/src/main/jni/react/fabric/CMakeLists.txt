@@ -59,3 +59,8 @@ target_link_libraries(
 )
 
 target_compile_reactnative_options(fabricjni PRIVATE)
+
+if(REACT_NATIVE_ENABLE_SKIA)
+  target_compile_definitions(fabricjni PRIVATE REACT_NATIVE_SKIA_GPU=1)
+  target_include_directories(fabricjni SYSTEM PRIVATE "${REACT_COMMON_DIR}/skia-vendor/headers")
+endif()

@@ -37,6 +37,7 @@ internal class IntBufferBatchMountItem(
     private val intBuffer: IntArray,
     private val objBuffer: Array<Any?>,
     private val commitNumber: Int,
+    private val onMounted: Runnable? = null,
 ) : BatchMountItem {
   private val intBufferLen = intBuffer.size
   private val objBufferLen = objBuffer.size
@@ -186,6 +187,7 @@ internal class IntBufferBatchMountItem(
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
     }
     endMarkers()
+    onMounted?.run()
   }
 
   override fun getSurfaceId(): Int = surfaceId

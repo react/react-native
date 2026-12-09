@@ -24,6 +24,10 @@ AppRegistry.registerComponent('SetPropertiesExampleApp', () =>
 AppRegistry.registerComponent('RootViewSizeFlexibilityExampleApp', () =>
   require('./examples/RootViewSizeFlexibilityExample/RootViewSizeFlexibilityExampleApp'),
 );
+AppRegistry.registerComponent(
+  'SkiaSurfaceExample',
+  () => require('./examples/SkiaSurface/SkiaSurfaceExample').default,
+);
 AppRegistry.registerComponent('RNTesterApp', () => RNTesterApp);
 
 // Register suitable examples for snapshot tests

@@ -99,6 +99,9 @@ class ShadowNodeTraits {
 
     // Scroll container for descendant views, independent of user scrolling.
     FormsScrollContainer = 1 << 16,
+
+    // The native component mounts its children in a separate holder or window.
+    HostsChildrenSeparately = 1 << 17,
   };
 
   /*

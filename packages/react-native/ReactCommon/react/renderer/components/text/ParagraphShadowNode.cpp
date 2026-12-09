@@ -6,6 +6,7 @@
  */
 
 #include "ParagraphShadowNode.h"
+#include "SkiaSurface.h"
 
 #include <cmath>
 
@@ -79,6 +80,11 @@ ParagraphShadowNode::ParagraphShadowNode(
     const ShadowNodeFragment& fragment)
     : ConcreteViewShadowNode(sourceShadowNode, fragment) {
   initialize();
+  const auto& source =
+      static_cast<const ParagraphShadowNode&>(sourceShadowNode);
+  // Skia checks the rebuilt text and layout inputs before reusing this result,
+  // including on a clone whose only change is an accessibility prop.
+  skiaMeasurement_ = std::atomic_load(&source.skiaMeasurement_);
   // A revision with neither new props nor new children (e.g. one Yoga cloned
   // because a sibling changed) renders the same content, so keep the
   // attributed string and the layouts measured for it instead of rebuilding
@@ -89,8 +95,6 @@ ParagraphShadowNode::ParagraphShadowNode(
   // content was built from, and `layout` replaces those children with laid-out
   // clones, so in a later revision the pointers would outlive the nodes.
   if (fragment.props == nullptr && fragment.children == nullptr) {
-    const auto& source =
-        static_cast<const ParagraphShadowNode&>(sourceShadowNode);
     // The lines measured for the source describe the same content. A clone
     // with new props or children waits for its own layout, which a hidden
     // paragraph never gets.
@@ -224,7 +228,8 @@ void ParagraphShadowNode::setTextLayoutManager(
 template <typename ParagraphStateT>
 void ParagraphShadowNode::updateStateIfNeeded(
     const Content& content,
-    const MeasuredPreparedTextLayout& layout) {
+    const MeasuredPreparedTextLayout& layout,
+    const SkiaMeasurement& measurement) {
   ensureUnsealed();
 
   auto& state = static_cast<const ParagraphStateT&>(getStateData());
@@ -235,51 +240,56 @@ void ParagraphShadowNode::updateStateIfNeeded(
       ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange() &&
       state.measuredLayout.pointScaleFactor != layout.pointScaleFactor;
 
-  if (!pointScaleFactorChanged &&
+  if (state.skiaMeasurement == measurement && !pointScaleFactorChanged &&
       state.measuredLayout.measurement.size == layout.measurement.size &&
       state.attributedString == content.attributedString &&
       state.paragraphAttributes == content.paragraphAttributes) {
     return;
   }
 
-  setStateData(
-      ParagraphStateT{
-          content.attributedString,
-          content.paragraphAttributes,
-          textLayoutManager_,
-          layout});
+  ParagraphStateT next{
+      content.attributedString,
+      content.paragraphAttributes,
+      textLayoutManager_,
+      layout};
+  next.skiaMeasurement = measurement;
+  setStateData(std::move(next));
 }
 
-void ParagraphShadowNode::updateStateIfNeeded(const Content& content) {
+void ParagraphShadowNode::updateStateIfNeeded(
+    const Content& content,
+    const SkiaMeasurement& measurement) {
   ensureUnsealed();
 
   auto& state = getStateData();
 
   react_native_assert(textLayoutManager_);
 #ifdef ANDROID
-  if (state.attributedString == content.attributedString) {
+  if (state.skiaMeasurement == measurement &&
+      state.attributedString == content.attributedString) {
     return;
   }
 
-  setStateData(
-      ParagraphState{
-          content.attributedString,
-          content.paragraphAttributes,
-          textLayoutManager_});
+  ParagraphState next{
+      content.attributedString,
+      content.paragraphAttributes,
+      textLayoutManager_};
 #else
   auto layoutSize = getLayoutMetrics().getContentFrame().size;
-  if (state.attributedString == content.attributedString &&
+  if (state.skiaMeasurement == measurement &&
+      state.attributedString == content.attributedString &&
       state.layoutSize == layoutSize) {
     return;
   }
 
-  setStateData(
-      ParagraphState{
-          .attributedString = content.attributedString,
-          .paragraphAttributes = content.paragraphAttributes,
-          .layoutManager = textLayoutManager_,
-          .layoutSize = layoutSize});
+  ParagraphState next{
+      .attributedString = content.attributedString,
+      .paragraphAttributes = content.paragraphAttributes,
+      .layoutManager = textLayoutManager_,
+      .layoutSize = layoutSize};
 #endif
+  next.skiaMeasurement = measurement;
+  setStateData(std::move(next));
 }
 
 const MeasuredPreparedTextLayout* ParagraphShadowNode::findUsableLayout(
@@ -332,6 +342,23 @@ Size ParagraphShadowNode::measureContent(
   // content, so drop them first if that content no longer applies.
   dropContentBuiltForAnotherContext(layoutContext);
 
+#if defined(__ANDROID__) || \
+    defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+  if (skia::contains(getSurfaceId())) {
+    auto content =
+        getContentWithMeasuredAttachments(layoutContext, layoutConstraints);
+    if (auto result = skia::measure(
+            getSurfaceId(),
+            content.attributedString,
+            content.paragraphAttributes,
+            layoutConstraints,
+            nullptr,
+            layoutContext.pointScaleFactor,
+            &skiaMeasurement_,
+            getConcreteProps().onTextLayout))
+      return result->size;
+  }
+#endif
   if constexpr (TextLayoutManagerExtended::supportsPreparedTextLayout()) {
     // Layouts carried over from a previous revision may have been prepared
     // at another pixel density, which they can't be reused for.
@@ -398,6 +425,19 @@ Float ParagraphShadowNode::baseline(
   auto content =
       getContentWithMeasuredAttachments(layoutContext, layoutConstraints);
 
+#if defined(__ANDROID__) || \
+    defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+  if (skia::contains(getSurfaceId())) {
+    return skia::baseline(
+        getSurfaceId(),
+        content.attributedString,
+        content.paragraphAttributes,
+        layoutConstraints,
+        layoutContext.pointScaleFactor,
+        &skiaMeasurement_,
+        getConcreteProps().onTextLayout);
+  }
+#endif
   AttributedStringBox attributedStringBox{std::move(content.attributedString)};
 
   if constexpr (TextLayoutManagerExtended::supportsLineMeasurement()) {
@@ -422,6 +462,12 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
       ? rawContentSize()
       : layoutMetrics.getContentFrame().size;
 
+#if defined(__ANDROID__) || \
+    defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+  if (skia::contains(getSurfaceId())) {
+    size = layoutMetrics.getContentFrame().size;
+  }
+#endif
   LayoutConstraints layoutConstraints{
       .minimumSize = size,
       .maximumSize = size,
@@ -429,6 +475,27 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
   auto content =
       getContentWithMeasuredAttachments(layoutContext, layoutConstraints);
 
+  LinesMeasurements sceneLines;
+  SkiaMeasurement preparedParagraph;
+#if defined(__ANDROID__) || \
+    defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+  preparedParagraph = std::atomic_load(&skiaMeasurement_);
+  auto sceneMeasurement = skia::measure(
+      getSurfaceId(),
+      content.attributedString,
+      content.paragraphAttributes,
+      layoutConstraints,
+      getConcreteProps().onTextLayout ? &sceneLines : nullptr,
+      layoutContext.pointScaleFactor,
+      &preparedParagraph,
+      false);
+  if (sceneMeasurement)
+    std::atomic_store(&skiaMeasurement_, preparedParagraph);
+  else
+    preparedParagraph.reset();
+#else
+  std::optional<TextMeasurement> sceneMeasurement;
+#endif
   auto measuredLayout = findUsableLayout(layoutContext.pointScaleFactor);
 
   if constexpr (
@@ -439,7 +506,8 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
           decltype(content.paragraphAttributes),
           decltype(textLayoutManager_),
           decltype(*measuredLayout)>) {
-    if (ReactNativeFeatureFlags::enablePreparedTextLayout()) {
+    if (!sceneMeasurement &&
+        ReactNativeFeatureFlags::enablePreparedTextLayout()) {
       // We may not have a reusable layout, like if Yoga knew exact dimensions
       // for the paragraph. Measure now, if this is the case.
       // T223634461: This would ideally happen lazily, in case the view may be
@@ -460,12 +528,13 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
     } else if (ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange()) {
       MeasuredPreparedTextLayout unpreparedLayout;
       unpreparedLayout.pointScaleFactor = layoutContext.pointScaleFactor;
-      updateStateIfNeeded<ParagraphState>(content, unpreparedLayout);
+      updateStateIfNeeded<ParagraphState>(
+          content, unpreparedLayout, preparedParagraph);
     } else {
-      updateStateIfNeeded(content);
+      updateStateIfNeeded(content, preparedParagraph);
     }
   } else {
-    updateStateIfNeeded(content);
+    updateStateIfNeeded(content, preparedParagraph);
   }
 
   TextLayoutContext textLayoutContext{
@@ -477,7 +546,11 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
   AttributedStringBox attributedStringBox{std::move(content.attributedString)};
 
   if (getConcreteProps().onTextLayout) {
-    if constexpr (TextLayoutManagerExtended::supportsLineMeasurement()) {
+    if (sceneMeasurement) {
+      linesMeasurements_ =
+          std::make_shared<const LinesMeasurements>(std::move(sceneLines));
+      getConcreteEventEmitter().onTextLayout(*linesMeasurements_);
+    } else if constexpr (TextLayoutManagerExtended::supportsLineMeasurement()) {
       linesMeasurements_ = std::make_shared<const LinesMeasurements>(
           TextLayoutManagerExtended(*textLayoutManager_)
               .measureLines(
@@ -494,13 +567,13 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
   }
 
   // Only measure if attachments are not empty.
-  auto measurement = (measuredLayout != nullptr)
-      ? measuredLayout->measurement
-      : textLayoutManager_->measure(
-            attributedStringBox,
-            content.paragraphAttributes,
-            textLayoutContext,
-            layoutConstraints);
+  auto measurement = sceneMeasurement ? *sceneMeasurement
+      : (measuredLayout != nullptr)   ? measuredLayout->measurement
+                                      : textLayoutManager_->measure(
+                                          attributedStringBox,
+                                          content.paragraphAttributes,
+                                          textLayoutContext,
+                                          layoutConstraints);
 
   //  Iterating on attachments, we clone shadow nodes and moving
   //  `paragraphShadowNode` that represents clones of `this` object.

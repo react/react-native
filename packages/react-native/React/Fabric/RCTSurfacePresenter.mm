@@ -6,6 +6,7 @@
  */
 
 #import "RCTSurfacePresenter.h"
+#import "Surface/RCTSkiaFabricInternals.h"
 
 #import <mutex>
 #import <shared_mutex>
@@ -205,12 +206,10 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
     return;
   }
 
-  UIView<RCTComponentViewProtocol> *componentView =
-      [_mountingManager.componentViewRegistry findComponentViewWithTag:tag];
-  if (componentView == nil) {
-    return; // This view probably isn't managed by Fabric
+  ComponentHandle handle = [_mountingManager componentHandleForMountedTag:tag];
+  if (!handle) {
+    return;
   }
-  ComponentHandle handle = [[componentView class] componentDescriptorProvider].handle;
   auto *componentDescriptor = [scheduler findComponentDescriptorByHandle_DO_NOT_USE_THIS_IS_BROKEN:handle];
 
   if (!componentDescriptor) {
@@ -420,7 +419,7 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   NSString *commandStr = [[NSString alloc] initWithUTF8String:commandName.c_str()];
   NSArray *argsArray = convertFollyDynamicToId(args);
 
-  [_mountingManager dispatchCommand:tag commandName:commandStr args:argsArray];
+  [_mountingManager dispatchCommand:tag surfaceId:shadowView.surfaceId commandName:commandStr args:argsArray];
 }
 
 - (void)schedulerDidSendAccessibilityEvent:(const facebook::react::ShadowView &)shadowView
@@ -429,7 +428,7 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   ReactTag tag = shadowView.tag;
   NSString *eventTypeStr = [[NSString alloc] initWithUTF8String:eventType.c_str()];
 
-  [_mountingManager sendAccessibilityEvent:tag eventType:eventTypeStr];
+  [_mountingManager sendAccessibilityEvent:tag surfaceId:shadowView.surfaceId eventType:eventTypeStr];
 }
 
 - (void)schedulerDidSetIsJSResponder:(BOOL)isJSResponder

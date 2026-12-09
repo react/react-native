@@ -646,6 +646,9 @@ android {
       cmake {
         arguments(
             "-DREACT_COMMON_DIR=${reactNativeRootDir}/ReactCommon",
+            "-DREACT_NATIVE_ENABLE_SKIA=${providers.gradleProperty("reactNativeSkiaEnabled").getOrElse("false")}",
+            "-DREACT_NATIVE_ENABLE_SKIA_TESTS=${providers.gradleProperty("reactNativeSkiaTestsEnabled").getOrElse("false")}",
+            "-DSKIA_GTEST_ROOT=${providers.gradleProperty("reactNativeSkiaGoogleTestDir").getOrElse("")}",
             "-DREACT_ANDROID_DIR=$projectDir",
             "-DREACT_BUILD_DIR=$buildDir",
             "-DANDROID_STL=c++_shared",
@@ -658,6 +661,11 @@ android {
             "jsi",
             "hermestooling",
         )
+        if (
+            providers.gradleProperty("reactNativeSkiaTestsEnabled").getOrElse("false").toBoolean()
+        ) {
+          targets("skia_regression_tests")
+        }
       }
     }
     ndk { abiFilters.addAll(reactNativeArchitectures()) }

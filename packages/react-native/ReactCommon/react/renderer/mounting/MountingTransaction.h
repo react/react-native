@@ -61,6 +61,9 @@ class MountingTransaction final {
   const ShadowViewMutationList &getMutations() const &;
   ShadowViewMutationList getMutations() &&;
 
+  // Start indices of subsequent nonempty commits in a merged mutation list.
+  const std::vector<size_t> &getMergedMutationOffsets() const;
+
   /*
    * Returns telemetry associated with this transaction.
    */
@@ -89,6 +92,7 @@ class MountingTransaction final {
   SurfaceId surfaceId_;
   Number number_;
   ShadowViewMutationList mutations_;
+  std::vector<size_t> mergedMutationOffsets_;
   mutable TransactionTelemetry telemetry_;
 };
 

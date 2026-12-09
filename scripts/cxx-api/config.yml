@@ -1,4 +1,7 @@
 exclude_patterns:
+  - '*/ReactCommon/skia-vendor/*'
+  # Doxygen otherwise merges these private class extensions into the public UIKit classes.
+  - '*/Fabric/Surface/RCTSkiaFabricInternals.h'
   - '*/ReactCommon/react/nativemodule/fantomtestspecificmethods/*'
   - '*/ReactCommon/react/nativemodule/featureflags/*'
   - '*/ReactCommon/react/featureflags/*'

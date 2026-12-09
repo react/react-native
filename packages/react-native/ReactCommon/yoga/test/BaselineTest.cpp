@@ -16,6 +16,7 @@
 
 #include <yoga/Yoga.h>
 #include <yoga/algorithm/Baseline.h>
+#include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/enums/Align.h>
 #include <yoga/enums/Dimension.h>
 #include <yoga/enums/FlexDirection.h>
@@ -401,6 +402,60 @@ TEST(MinContentTest, testLeafPercentagePaddingFollowsNewWidth) {
   EXPECT_FLOAT_EQ(45.0f, YGNodeLayoutGetWidth(item));
 
   YGNodeFreeRecursive(root);
+  YGConfigFree(config);
+}
+
+TEST(PixelGridTest, reprojectsSharedChildrenWhenParentMovesHalfAPoint) {
+  auto config = YGConfigNew();
+  YGConfigSetPointScaleFactor(config, 1.5f);
+  auto root = YGNodeNewWithConfig(config);
+  auto row = YGNodeNewWithConfig(config);
+  auto fractional = YGNodeNewWithConfig(config);
+  auto aligned = YGNodeNewWithConfig(config);
+  YGNodeStyleSetJustifyContent(root, YGJustifyCenter);
+  YGNodeStyleSetFlexDirection(row, YGFlexDirectionRow);
+  YGNodeStyleSetHeight(row, 8);
+  YGNodeStyleSetHeight(fractional, 3);
+  YGNodeStyleSetHeight(aligned, 2);
+  YGNodeInsertChild(root, row, 0);
+  YGNodeInsertChild(row, fractional, 0);
+  YGNodeInsertChild(row, aligned, 1);
+  calculateLayoutWithPixelGridUpdates(resolveRef(root), 10, 8, Direction::LTR);
+  for (auto node : {root, row, fractional, aligned}) {
+    YGNodeSetHasNewLayout(node, false);
+  }
+
+  auto copy = YGNodeClone(root);
+  calculateLayoutWithPixelGridUpdates(resolveRef(copy), 10, 9, Direction::LTR);
+  auto movedRow = YGNodeGetChild(copy, 0);
+  auto movedChild = YGNodeGetChild(movedRow, 0);
+
+  // At y=0 the 4.5px child spans pixels [0, 5). Moving the row 0.75px
+  // changes those rounded edges to [1, 5), even though its raw size is fixed.
+  EXPECT_FLOAT_EQ(4.0f / 1.5f, YGNodeLayoutGetHeight(movedChild));
+  EXPECT_FLOAT_EQ(5.0f / 1.5f, YGNodeLayoutGetHeight(fractional));
+  EXPECT_TRUE(YGNodeGetHasNewLayout(movedRow));
+  EXPECT_TRUE(YGNodeGetHasNewLayout(movedChild));
+  EXPECT_FALSE(YGNodeGetHasNewLayout(fractional));
+  EXPECT_EQ(aligned, YGNodeGetChild(movedRow, 1));
+
+  // Fabric descriptors can change the cloned node's style during adoption.
+  YGConfigSetCloneNodeFunc(
+      config, [](YGNodeConstRef old, YGNodeConstRef, size_t) {
+        auto clone = YGNodeClone(old);
+        if (YGNodeGetChildCount(old) == 0) {
+          YGNodeStyleSetHeight(clone, 4);
+        }
+        return clone;
+      });
+  auto adopted = YGNodeClone(root);
+  calculateLayoutWithPixelGridUpdates(
+      resolveRef(adopted), 10, 9, Direction::LTR);
+  auto adoptedChild = YGNodeGetChild(YGNodeGetChild(adopted, 0), 0);
+  EXPECT_FALSE(YGNodeIsDirty(adoptedChild));
+  EXPECT_FLOAT_EQ(4.0f, YGNodeLayoutGetHeight(adoptedChild));
+
+  freeTreesSharingNodes({adopted, copy, root});
   YGConfigFree(config);
 }
 

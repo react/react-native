@@ -128,6 +128,10 @@ struct LayoutResults {
 
   void setPosition(PhysicalEdge physicalEdge, float dimension) {
     position_[yoga::to_underlying(physicalEdge)] = dimension;
+    if (physicalEdge == PhysicalEdge::Left ||
+        physicalEdge == PhysicalEdge::Top) {
+      rawOrigin_[yoga::to_underlying(physicalEdge)] = dimension;
+    }
   }
 
   float margin(PhysicalEdge physicalEdge) const {
@@ -157,6 +161,19 @@ struct LayoutResults {
   YG_EXPORT bool operator==(LayoutResults layout) const;
 
  private:
+  friend struct PixelGridProjection;
+
+  // Consecutive 1/256-pixel bins where translating the parent preserves
+  // every rounded size below this node. A count of 255 covers all phases.
+  struct GridWindow {
+    uint8_t first = 0;
+    uint8_t count = 0;
+  };
+  GridWindow gridX, gridY;
+  float gridScale = -1;
+  float lastGridParentLeft = YGUndefined;
+  float lastGridParentTop = YGUndefined;
+
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
   bool hadOverflow_ : 1 = false;
   bool computedAutoMinMainSizeResolved_ : 1 = false;
@@ -166,6 +183,7 @@ struct LayoutResults {
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> rawDimensions_ = {{YGUndefined, YGUndefined}};
+  std::array<float, 2> rawOrigin_ = {};
   std::array<float, 4> position_ = {};
   std::array<float, 4> margin_ = {};
   std::array<float, 4> border_ = {};

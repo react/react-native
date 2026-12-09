@@ -17,6 +17,10 @@
 
 namespace facebook::react {
 
+namespace skia {
+struct MeasuredParagraph;
+}
+
 /*
  * State for <Paragraph> component.
  * Represents what to render and how to render.
@@ -48,6 +52,9 @@ class ParagraphState final {
    * to keep line breaks stable.
    */
   Size layoutSize;
+
+  // Layout chosen for this revision of a Skia-backed paragraph.
+  std::shared_ptr<const skia::MeasuredParagraph> skiaMeasurement{};
 };
 
 } // namespace facebook::react

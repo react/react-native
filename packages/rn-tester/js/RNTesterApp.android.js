@@ -11,6 +11,10 @@
 import RNTesterApp from './RNTesterAppShared';
 import {AppRegistry} from 'react-native';
 
+AppRegistry.registerComponent(
+  'SkiaSurfaceExample',
+  () => require('./examples/SkiaSurface/SkiaSurfaceExample').default,
+);
 AppRegistry.registerComponent('RNTesterApp', () => RNTesterApp);
 
 module.exports = RNTesterApp;

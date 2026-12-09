@@ -278,9 +278,7 @@ public constructor(
 
   @ReactProp(name = "headers")
   public fun setHeaders(view: ReactImageView, headers: ReadableMap?) {
-    if (headers != null) {
-      view.setHeaders(headers)
-    }
+    view.setHeaders(headers)
   }
 
   public override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =

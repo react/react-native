@@ -18,11 +18,14 @@ end
 
 react_native_path = ".."
 
+skia_enabled = ENV["RCT_ENABLE_SKIA"] == "1"
 header_search_path = [
   "\"$(PODS_TARGET_SRCROOT)/ReactCommon\"",
   "\"$(PODS_ROOT)/Headers/Private/Yoga\"",
   "\"$(PODS_TARGET_SRCROOT)\"",
 ]
+
+header_search_path << '"$(PODS_TARGET_SRCROOT)/skia-vendor/headers"' if skia_enabled
 
 if ENV['USE_FRAMEWORKS']
   header_search_path = header_search_path + [
@@ -54,6 +57,10 @@ Pod::Spec.new do |s|
   s.homepage               = "https://reactnative.dev/"
   s.license                = package["license"]
   s.author                 = "Meta Platforms, Inc. and its affiliates"
+  if skia_enabled
+    s.ios.vendored_frameworks = %w[skia skparagraph skshaper skunicode_core skunicode_libgrapheme].map { |lib| "skia-vendor/ios/lib#{lib}.xcframework" }
+    s.ios.frameworks = %w[CoreText CoreGraphics CoreFoundation Metal MetalKit ImageIO CoreVideo]
+  end
   s.platforms              = min_supported_versions
   s.source                 = source
   s.source_files           = podspec_sources("dummyFile.cpp", "")
@@ -80,6 +87,7 @@ Pod::Spec.new do |s|
   s.dependency "Yoga"
 
   add_dependency(s, "React-RCTFBReactNativeSpec")
+  add_dependency(s, "React-FabricImage") if skia_enabled
   add_dependency(s, "React-rendererdebug")
   add_dependency(s, "React-graphics", :additional_framework_paths => ["react/renderer/graphics/platform/ios"])
   add_dependency(s, "React-ImageManager", :additional_framework_paths => ["react/renderer/imagemanager/platform/ios"])
@@ -115,10 +123,18 @@ Pod::Spec.new do |s|
     end
 
     ss.subspec "text" do |sss|
-      sss.source_files         = podspec_sources(["react/renderer/components/text/*.{m,mm,cpp,h}",
-                                  "react/renderer/components/text/platform/cxx/**/*.{m,mm,cpp,h}"],
-                                  ["react/renderer/components/text/*.h",
-                                  "react/renderer/components/text/platform/cxx/**/*.h"])
+      text_dir = "react/renderer/components/text"
+      sources = ["#{text_dir}/*.{m,mm,cpp,h}", "#{text_dir}/platform/cxx/**/*.{m,mm,cpp,h}"]
+      excluded = ["#{text_dir}/SkiaAndroidFonts.h"]
+      if skia_enabled
+        sources << "#{text_dir}/platform/skia/*.{cpp,h}"
+        sss.private_header_files = "#{text_dir}/platform/skia/*.h"
+      else
+        excluded.concat(["#{text_dir}/SkiaSurface.cpp", "#{text_dir}/SkiaCanvas.cpp", "#{text_dir}/SkiaRasterLedger.cpp", "#{text_dir}/SkiaImagePixels.cpp", "#{text_dir}/SkiaRenderRecord.cpp"])
+        sources << "#{text_dir}/platform/native/SkiaSurfaceFallback.cpp"
+      end
+      sss.exclude_files = excluded
+      sss.source_files = podspec_sources(sources, ["#{text_dir}/*.h", "#{text_dir}/platform/cxx/**/*.h"])
       sss.header_dir           = "react/renderer/components/text"
     end
 

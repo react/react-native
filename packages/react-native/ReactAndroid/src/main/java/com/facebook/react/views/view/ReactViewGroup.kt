@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(FrameworkAPI::class)
 @file:Suppress("DEPRECATION")
 
 package com.facebook.react.views.view
@@ -23,9 +24,11 @@ import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.view.ViewStructure
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import com.facebook.common.logging.FLog
 import com.facebook.react.R
 import com.facebook.react.bridge.ReactNoCrashSoftException
@@ -35,6 +38,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.UiThreadUtil.assertOnUiThread
 import com.facebook.react.bridge.UiThreadUtil.runOnUiThread
 import com.facebook.react.common.ReactConstants.TAG
+import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.config.ReactFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.OnInterceptTouchEventListener
@@ -186,6 +190,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
    * ReactViewGroup is recycled.
    */
   private fun initView() {
+    skiaSurface = null
+    hasAnimatedSkiaTransform = false
     clipChildren = false
 
     _removeClippedSubviews = false
@@ -211,6 +217,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   internal open fun recycleView() {
+    portalFrame?.removePortal()
+    portalFrame = null
     recycleCount++
 
     // Remove dangling listeners
@@ -728,6 +736,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
+    if (hasAnimatedSkiaTransform) {
+      skiaSurface?.let { com.facebook.react.fabric.SkiaFrame.resizeAnimatedGroup(it, this) }
+    }
     if (_removeClippedSubviews) {
       updateClippingRect()
     }
@@ -1065,9 +1076,91 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
   }
 
+  private var skiaSurface: Int? = null
+  private var hasAnimatedSkiaTransform = false
+  private var portalFrame: com.facebook.react.fabric.SkiaFrame? = null
+
+  @FrameworkAPI public fun getSkiaPortalFrame(): com.facebook.react.fabric.SkiaFrame? = portalFrame
+
+  internal fun updateSkiaAnimatedProps(surface: Int, props: ReadableMap) {
+    val updated = com.facebook.react.fabric.SkiaFrame.updateAnimated(surface, id, props, this)
+    if (updated && (props.hasKey("transform") || props.hasKey("transformOrigin"))) {
+      // A synchronous update may precede insertion and the first layout.
+      skiaSurface = surface
+      hasAnimatedSkiaTransform = getTag(R.id.transform) != null
+    }
+  }
+
+  internal fun setSkiaPortal(
+      mountingManager: com.facebook.react.fabric.mounting.SurfaceMountingManager,
+      surface: Int,
+      tag: Int,
+      redirected: Boolean,
+  ) {
+    if (skiaSurface != surface) hasAnimatedSkiaTransform = false
+    skiaSurface = surface
+    val needsPortal = com.facebook.react.fabric.SkiaRaster.portal(surface, tag, redirected)
+    if (!needsPortal && portalFrame == null) return
+    portalFrame?.removePortal()
+    portalFrame =
+        if (needsPortal) {
+          com.facebook.react.fabric.SkiaFrame(this, surface, tag, mountingManager, ::drawSkiaChild)
+        } else {
+          null
+        }
+    invalidate()
+  }
+
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+      portalFrame?.hover(event) == true || super.dispatchHoverEvent(event)
+
+  override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+    portalFrame?.disallowEmbeddedIntercept(disallowIntercept)
+    super.requestDisallowInterceptTouchEvent(disallowIntercept)
+  }
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+      portalFrame?.dispatchTouch(event) { super.dispatchTouchEvent(it) }
+          ?: super.dispatchTouchEvent(event)
+
+  override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+    super.onInitializeAccessibilityNodeInfo(info)
+    if (skiaSurface != null && portalFrame == null) {
+      com.facebook.react.fabric.SkiaFrame.addAccessibilityChildren(this, info)
+    }
+  }
+
+  override fun getAccessibilityNodeProvider():
+      android.view.accessibility.AccessibilityNodeProvider? =
+      portalFrame?.takeIf { it.providesAccessibilityNodes() }?.accessibilityProvider()
+          ?: super.getAccessibilityNodeProvider()
+
+  @TargetApi(Build.VERSION_CODES.O)
+  override fun onDescendantInvalidated(child: View, target: View) {
+    super.onDescendantInvalidated(child, target)
+    portalFrame?.invalidateDirectDrawing()
+  }
+
+  @Suppress("DEPRECATION")
+  override fun invalidateChildInParent(location: IntArray?, dirty: Rect?): ViewParent? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) portalFrame?.invalidateDirectDrawing()
+    return super.invalidateChildInParent(location, dirty)
+  }
+
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    if (visibility != VISIBLE) portalFrame?.onWindowHidden()
+  }
+
   override fun dispatchDraw(canvas: Canvas) {
+    if (portalFrame?.draw(canvas) == true) return
     updatePaddingBoxClip(this, canvas, _overflow != Overflow.VISIBLE || getTag(R.id.filter) != null)
     super.dispatchDraw(canvas)
+  }
+
+  @JvmName("drawSkiaChild")
+  internal fun drawSkiaChild(canvas: Canvas, child: View, drawingTime: Long) {
+    super.drawChild(canvas, child, drawingTime)
   }
 
   override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
@@ -1094,7 +1187,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
       }
     }
 
+    val clip = com.facebook.react.fabric.SkiaEmbeddedClip.apply(canvas, child)
     val result = super.drawChild(canvas, child, drawingTime)
+    if (clip != 0) canvas.restoreToCount(clip)
 
     if (mixBlendMode != null) {
       canvas.restore()

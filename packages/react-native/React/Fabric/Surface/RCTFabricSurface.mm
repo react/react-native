@@ -6,6 +6,8 @@
  */
 
 #import "RCTFabricSurface.h"
+#import "RCTSkiaFabricInternals.h"
+#import <react/renderer/components/text/SkiaSurface.h>
 
 #import <mutex>
 
@@ -39,6 +41,8 @@ using namespace facebook::react;
 
   std::mutex _surfaceMutex;
   BOOL _startPending;
+  BOOL _usesSkia;
+  BOOL _usesMetal;
 
   // Can be accessed from the main thread only.
   RCTSurfaceView *_Nullable _view;
@@ -55,6 +59,8 @@ using namespace facebook::react;
 {
   if (self = [super init]) {
     _surfacePresenter = surfacePresenter;
+    _usesSkia = [initialProperties[@"fabricRenderer"] isEqual:@"skia"] && skia::available();
+    _usesMetal = _usesSkia && [initialProperties[@"fabricSkiaBackend"] isEqual:@"gpu"];
 
     _surfaceHandler.emplace(RCTStringFromNSString(moduleName), getNextRootViewTag());
     _surfaceHandler->setProps(convertIdToFollyDynamic(initialProperties));
@@ -112,7 +118,9 @@ using namespace facebook::react;
       // We need to register a root view component here synchronously because right after
       // we start a surface, it can initiate an update that can query the root component.
       [self->_surfacePresenter.mountingManager attachSurfaceToView:self.view
-                                                         surfaceId:self->_surfaceHandler->getSurfaceId()];
+                                                         surfaceId:self->_surfaceHandler->getSurfaceId()
+                                                           useSkia:self->_usesSkia
+                                                          useMetal:self->_usesMetal];
       self->_surfaceHandler->start();
       self->_startPending = NO;
 
@@ -220,6 +228,7 @@ using namespace facebook::react;
   auto layoutConstraints = _surfaceHandler->getLayoutConstraints();
   auto layoutContext = _surfaceHandler->getLayoutContext();
 
+  layoutContext.updateSharedPixelGrid = _usesSkia;
   layoutConstraints.minimumSize = RCTSizeFromCGSize(minimumSize);
   layoutConstraints.maximumSize = RCTSizeFromCGSize(maximumSize);
 

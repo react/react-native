@@ -9,9 +9,11 @@ package com.facebook.react.runtime
 
 import android.app.Activity
 import android.content.Context
+import android.os.Looper
 import android.view.View
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.fabric.SurfaceHandlerBinding
+import com.facebook.react.fabric.mounting.SurfaceMountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlagsDefaults
@@ -31,6 +33,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowInstrumentation
 
@@ -64,6 +67,35 @@ class ReactSurfaceTest {
 
     reactSurface = ReactSurfaceImpl(surfaceHandler, context)
     reactSurface.attachView(ReactSurfaceView(context, reactSurface))
+  }
+
+  @Test
+  fun skiaFrameFollowsItsMountingManagerAcrossRestarts() {
+    val root = reactSurface.view as ReactSurfaceView
+    val first = mock<SurfaceMountingManager>()
+    val next = mock<SurfaceMountingManager>()
+    val platformProvider = root.accessibilityNodeProvider
+
+    root.attachSkiaFrame(1, first)
+    shadowOf(Looper.getMainLooper()).idle()
+    val firstProvider = root.accessibilityNodeProvider
+    Assertions.assertThat(firstProvider).isNotNull().isNotSameAs(platformProvider)
+    root.attachSkiaFrame(1, first)
+    shadowOf(Looper.getMainLooper()).idle()
+    Assertions.assertThat(root.accessibilityNodeProvider).isSameAs(firstProvider)
+
+    root.attachSkiaFrame(11, next)
+    shadowOf(Looper.getMainLooper()).idle()
+    val nextProvider = root.accessibilityNodeProvider
+    Assertions.assertThat(nextProvider).isNotNull().isNotSameAs(firstProvider)
+    root.detachSkiaFrame(first)
+    root.attachSkiaFrame(1, first)
+    whenever(first.isStopped).thenReturn(true)
+    shadowOf(Looper.getMainLooper()).idle()
+    Assertions.assertThat(root.accessibilityNodeProvider).isSameAs(nextProvider)
+
+    root.detachSkiaFrame(next)
+    Assertions.assertThat(root.accessibilityNodeProvider).isSameAs(platformProvider)
   }
 
   @Test

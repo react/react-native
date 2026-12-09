@@ -20,6 +20,13 @@ void calculateLayout(
     float ownerHeight,
     Direction ownerDirection);
 
+// Includes pixel-grid changes in copy-on-write layout updates.
+YG_EXPORT void calculateLayoutWithPixelGridUpdates(
+    Node* node,
+    float ownerWidth,
+    float ownerHeight,
+    Direction ownerDirection);
+
 bool calculateLayoutInternal(
     yoga::Node* node,
     float availableWidth,

@@ -25,6 +25,11 @@ header_search_paths = [
   "\"$(PODS_ROOT)/Headers/Public/ReactCodegen\"",
 ]
 
+if ENV['RCT_ENABLE_SKIA'] == '1'
+  header_search_paths << '"$(PODS_TARGET_SRCROOT)/../ReactCommon/skia-vendor/headers"'
+  new_arch_flags += ' -DRCT_SKIA_METAL=1'
+end
+
 if ENV['USE_FRAMEWORKS']
   create_header_search_path_for_frameworks("React-RCTFabric", :framework_name => "RCTFabric")
     .each { |search_path| header_search_paths << "\"#{search_path}\""}
@@ -43,6 +48,7 @@ Pod::Spec.new do |s|
   s.platforms              = min_supported_versions
   s.source                 = source
   s.source_files           = podspec_sources("Fabric/**/*.{c,h,m,mm,S,cpp}", "Fabric/**/*.{h}")
+  s.private_header_files   = %w[RCTSkiaFabricInternals RCTSkiaImageLoader RCTSkiaMetalBudget RCTSkiaMetalRenderer RCTSkiaNativeTouchGeometry RCTSkiaScrollViewport RCTSkiaFrameGeometry RCTSkiaCPUFramePlan RCTSkiaFrameInputState RCTSkiaFrameDrawPlan].map { |name| "Fabric/Surface/#{name}.h" }
   s.exclude_files          = "**/tests/*",
                              "**/android/*",
   s.compiler_flags         = new_arch_flags

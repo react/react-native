@@ -7,6 +7,7 @@
 
 #import "RCTViewComponentView.h"
 #import <React/RCTSurfaceHostingProxyRootView.h>
+#import "../../../Surface/RCTSkiaFabricInternals.h"
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
@@ -826,6 +827,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
 - (void)didMoveToWindow
 {
   [super didMoveToWindow];
+  [_skiaScene invalidate];
   if ([self _observesSafeAreaInsets]) {
     [self setNeedsLayout];
   }
@@ -869,6 +871,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
+  _skiaScene = nil;
 
   // If view was managed by animated, its props need to align with UIView's properties.
   const auto &props = static_cast<const ViewProps &>(*_props);
@@ -951,7 +954,12 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   }
 
   for (UIView *subview in [currentContainerView.subviews reverseObjectEnumerator]) {
-    UIView *hitView = [subview hitTest:[subview convertPoint:point fromView:currentContainerView] withEvent:event];
+    CGPoint localPoint = [subview convertPoint:point fromView:currentContainerView];
+    CALayer *mask = subview.layer.mask;
+    if (mask && ![RCTSkiaScene clipMask:mask containsLocalPoint:localPoint]) {
+      continue;
+    }
+    UIView *hitView = [subview hitTest:localPoint withEvent:event];
     if (hitView) {
       return hitView;
     }
@@ -963,14 +971,18 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
 {
   switch (_props->pointerEvents) {
-    case PointerEventsMode::Auto:
-      return [self betterHitTest:point withEvent:event];
+    case PointerEventsMode::Auto: {
+      UIView *view = [self betterHitTest:point withEvent:event];
+      return _skiaScene && view ? [_skiaScene hitTest:point withEvent:event defaultView:view] : view;
+    }
     case PointerEventsMode::None:
       return nil;
     case PointerEventsMode::BoxOnly:
       return [self pointInside:point withEvent:event] ? self : nil;
     case PointerEventsMode::BoxNone:
       UIView *view = [self betterHitTest:point withEvent:event];
+      if (_skiaScene && view)
+        return [_skiaScene hitTest:point withEvent:event defaultView:view == self ? nil : view];
       return view != self ? view : nil;
   }
 }
@@ -1651,6 +1663,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
 - (void)didMoveToSuperview
 {
+  [_skiaScene invalidate];
   // At this point we are guaranteed to have subviews, if we are going to have them
   if (ReactNativeFeatureFlags::enableAccessibilityOrder()) {
     [self updateAccessibilityElements];

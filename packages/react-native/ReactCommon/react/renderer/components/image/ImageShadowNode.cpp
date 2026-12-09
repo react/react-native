@@ -99,11 +99,21 @@ void ImageShadowNode::updateStateIfNeeded() {
   }
 #endif
 
-  ImageState state{
-      newImageSource,
-      imageManager_->requestImage(
-          newImageSource, getSurfaceId(), newImageRequestParams, getTag()),
-      newImageRequestParams};
+  auto request = [&] {
+#ifdef ANDROID
+    // Android's speculative loader takes one URI. Let the presentation request
+    // select its source and apply credentials and cache policy before any I/O.
+    if (imageProps.sources.size() > 1 || !newImageSource.headers.empty() ||
+        !newImageSource.body.empty() ||
+        (!newImageSource.method.empty() && newImageSource.method != "GET") ||
+        newImageSource.cache != ImageSource::CacheStategy::Default) {
+      return ImageRequest(newImageSource, nullptr, {});
+    }
+#endif
+    return imageManager_->requestImage(
+        newImageSource, getSurfaceId(), newImageRequestParams, getTag());
+  }();
+  ImageState state{newImageSource, std::move(request), newImageRequestParams};
   setStateData(std::move(state));
 }
 

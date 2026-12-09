@@ -6,6 +6,8 @@
  */
 
 #import "RCTMountingManager.h"
+#import <react/renderer/components/text/SkiaSurface.h>
+#import "../Surface/RCTSkiaFabricInternals.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -26,6 +28,7 @@
 #import <React/RCTComponentViewRegistry.h>
 #import <React/RCTConversions.h>
 #import <React/RCTMountingTransactionObserverCoordinator.h>
+#import <React/RCTRootComponentView.h>
 
 using namespace facebook::react;
 
@@ -142,6 +145,7 @@ static void RCTPerformMountInstructions(
 }
 
 @implementation RCTMountingManager {
+  NSMutableDictionary<NSNumber *, RCTSkiaScene *> *_skiaScenes;
   RCTMountingTransactionObserverCoordinator _observerCoordinator;
   BOOL _transactionInFlight;
   BOOL _followUpTransactionRequired;
@@ -152,6 +156,7 @@ static void RCTPerformMountInstructions(
 {
   if (self = [super init]) {
     _componentViewRegistry = [RCTComponentViewRegistry new];
+    _skiaScenes = [NSMutableDictionary new];
   }
 
   return self;
@@ -170,6 +175,11 @@ static void RCTPerformMountInstructions(
 
 - (void)attachSurfaceToView:(UIView *)view surfaceId:(SurfaceId)surfaceId
 {
+  [self attachSurfaceToView:view surfaceId:surfaceId useSkia:NO useMetal:NO];
+}
+
+- (void)attachSurfaceToView:(UIView *)view surfaceId:(SurfaceId)surfaceId useSkia:(BOOL)useSkia useMetal:(BOOL)useMetal
+{
   RCTAssertMainQueue();
 
   RCTAssert(view.subviews.count == 0, @"The view must not have any subviews.");
@@ -177,13 +187,28 @@ static void RCTPerformMountInstructions(
   RCTComponentViewDescriptor rootViewDescriptor =
       [_componentViewRegistry dequeueComponentViewWithComponentHandle:RootShadowNode::Handle() tag:surfaceId];
   [view addSubview:rootViewDescriptor.view];
+  if (useSkia) {
+    _skiaScenes[@(surfaceId)] = [[RCTSkiaScene alloc] initWithRoot:rootViewDescriptor.view
+                                                          registry:_componentViewRegistry
+                                                         surfaceId:surfaceId
+                                                          useMetal:useMetal];
+    if ([rootViewDescriptor.view isKindOfClass:[RCTRootComponentView class]])
+      ((RCTRootComponentView *)rootViewDescriptor.view).skiaScene = _skiaScenes[@(surfaceId)];
+  }
 }
 
 - (void)detachSurfaceFromView:(UIView *)view surfaceId:(SurfaceId)surfaceId
 {
   RCTAssertMainQueue();
+  // A queued detach can arrive after this ID has moved to another viewport.
+  UIView *rootView = [_componentViewRegistry findComponentViewWithTag:surfaceId];
+  if (!rootView || rootView.superview != view) {
+    return;
+  }
   RCTComponentViewDescriptor rootViewDescriptor = [_componentViewRegistry componentViewDescriptorWithTag:surfaceId];
 
+  [_skiaScenes[@(surfaceId)] stop];
+  [_skiaScenes removeObjectForKey:@(surfaceId)];
   [rootViewDescriptor.view removeFromSuperview];
 
   [_componentViewRegistry enqueueComponentViewWithComponentHandle:RootShadowNode::Handle()
@@ -210,31 +235,44 @@ static void RCTPerformMountInstructions(
 
 - (void)dispatchCommand:(ReactTag)reactTag commandName:(NSString *)commandName args:(NSArray *)args
 {
-  if (RCTIsMainQueue()) {
-    // Already on the proper thread, so:
-    // * No need to do a thread jump;
-    // * No need to allocate a block.
-    [self synchronouslyDispatchCommandOnUIThread:reactTag commandName:commandName args:args];
-    return;
-  }
-
-  RCTExecuteOnMainQueue(^{
-    [self synchronouslyDispatchCommandOnUIThread:reactTag commandName:commandName args:args];
-  });
+  [self dispatchCommand:reactTag surfaceId:0 commandName:commandName args:args];
 }
 
-- (void)sendAccessibilityEvent:(ReactTag)reactTag eventType:(NSString *)eventType
+- (void)dispatchCommand:(ReactTag)reactTag
+              surfaceId:(SurfaceId)surfaceId
+            commandName:(NSString *)commandName
+                   args:(NSArray *)args
 {
   if (RCTIsMainQueue()) {
     // Already on the proper thread, so:
     // * No need to do a thread jump;
     // * No need to allocate a block.
-    [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag eventType:eventType];
+    [self synchronouslyDispatchCommandOnUIThread:reactTag surfaceId:surfaceId commandName:commandName args:args];
     return;
   }
 
   RCTExecuteOnMainQueue(^{
-    [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag eventType:eventType];
+    [self synchronouslyDispatchCommandOnUIThread:reactTag surfaceId:surfaceId commandName:commandName args:args];
+  });
+}
+
+- (void)sendAccessibilityEvent:(ReactTag)reactTag eventType:(NSString *)eventType
+{
+  [self sendAccessibilityEvent:reactTag surfaceId:0 eventType:eventType];
+}
+
+- (void)sendAccessibilityEvent:(ReactTag)reactTag surfaceId:(SurfaceId)surfaceId eventType:(NSString *)eventType
+{
+  if (RCTIsMainQueue()) {
+    // Already on the proper thread, so:
+    // * No need to do a thread jump;
+    // * No need to allocate a block.
+    [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag surfaceId:surfaceId eventType:eventType];
+    return;
+  }
+
+  RCTExecuteOnMainQueue(^{
+    [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag surfaceId:surfaceId eventType:eventType];
   });
 }
 
@@ -269,8 +307,19 @@ static void RCTPerformMountInstructions(
         _observerCoordinator.notifyObserversMountingTransactionWillMount(transaction, surfaceTelemetry);
       },
       [&](const MountingTransaction &transaction, const SurfaceTelemetry &surfaceTelemetry) {
+        ShadowViewMutationList nativeMutations;
+        uint64_t nativeTicket;
+        bool usesSkia = skia::mount(transaction, nativeMutations, nativeTicket);
+        RCTSkiaScene *scene = usesSkia ? _skiaScenes[@(surfaceId)] : nil;
+        [scene willMount];
         RCTPerformMountInstructions(
-            transaction.getMutations(), _componentViewRegistry, _observerCoordinator, surfaceId);
+            usesSkia ? nativeMutations : transaction.getMutations(),
+            _componentViewRegistry,
+            _observerCoordinator,
+            surfaceId);
+        if (nativeTicket)
+          skia::acknowledgeNativeMount(surfaceId, nativeTicket);
+        [scene didMount];
       },
       [&](const MountingTransaction &transaction, const SurfaceTelemetry &surfaceTelemetry) {
         _observerCoordinator.notifyObserversMountingTransactionDidMount(transaction, surfaceTelemetry);
@@ -289,6 +338,19 @@ static void RCTPerformMountInstructions(
   });
 }
 
+- (ComponentHandle)componentHandleForMountedTag:(ReactTag)tag
+{
+  UIView<RCTComponentViewProtocol> *view = [_componentViewRegistry findComponentViewWithTag:tag];
+  if (view)
+    return [[view class] componentDescriptorProvider].handle;
+  for (NSNumber *surface in _skiaScenes) {
+    auto handle = skia::virtualComponentHandle(surface.intValue, tag);
+    if (handle)
+      return handle;
+  }
+  return {};
+}
+
 - (void)synchronouslyUpdateViewOnUIThread:(ReactTag)reactTag
                              changedProps:(folly::dynamic)props
                       componentDescriptor:(const ComponentDescriptor &)componentDescriptor
@@ -299,6 +361,15 @@ static void RCTPerformMountInstructions(
 
   UIView<RCTComponentViewProtocol> *componentView = [_componentViewRegistry findComponentViewWithTag:reactTag];
   if (!componentView) {
+    for (NSNumber *surface in _skiaScenes) {
+      auto previous = skia::virtualProps(surface.intValue, reactTag);
+      if (!previous)
+        continue;
+      auto updated = componentDescriptor.cloneProps(
+          PropsParserContext{surface.intValue, *_contextContainer}, previous, RawProps(std::move(props)));
+      skia::setVirtualProps(surface.intValue, reactTag, std::move(updated));
+      return;
+    }
     RCTLogWarn(@"Attempted to update view with tag %ld, but it no longer exists", (long)reactTag);
     return;
   }
@@ -338,19 +409,47 @@ static void RCTPerformMountInstructions(
 }
 
 - (void)synchronouslyDispatchCommandOnUIThread:(ReactTag)reactTag
+                                     surfaceId:(SurfaceId)surfaceId
                                    commandName:(NSString *)commandName
                                           args:(NSArray *)args
 {
   RCTAssertMainQueue();
   UIView<RCTComponentViewProtocol> *componentView = [_componentViewRegistry findComponentViewWithTag:reactTag];
+  if (!componentView) {
+    BOOL end = [commandName isEqualToString:@"scrollToEnd"] && args.count == 1;
+    BOOL position = [commandName isEqualToString:@"scrollTo"] && args.count == 3;
+    if (end || position) {
+      facebook::react::Point offset = end
+          ? facebook::react::Point{}
+          : facebook::react::Point{(Float)[args[0] doubleValue], (Float)[args[1] doubleValue]};
+      if (surfaceId != 0) {
+        if (_skiaScenes[@(surfaceId)]) {
+          skia::scrollTo(surfaceId, reactTag, offset, end, [args.lastObject boolValue]);
+        }
+        return;
+      }
+      for (NSNumber *surface in _skiaScenes) {
+        if (skia::scrollTo(surface.intValue, reactTag, offset, end, [args.lastObject boolValue]))
+          return;
+      }
+    }
+  }
   [componentView handleCommand:commandName args:args];
 }
 
-- (void)synchronouslyDispatchAccessbilityEventOnUIThread:(ReactTag)reactTag eventType:(NSString *)eventType
+- (void)synchronouslyDispatchAccessbilityEventOnUIThread:(ReactTag)reactTag
+                                               surfaceId:(SurfaceId)surfaceId
+                                               eventType:(NSString *)eventType
 {
   if ([@"focus" isEqualToString:eventType]) {
     UIView<RCTComponentViewProtocol> *componentView = [_componentViewRegistry findComponentViewWithTag:reactTag];
-    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, componentView);
+    id target = componentView;
+    if (!target && surfaceId != 0) {
+      target = [_skiaScenes[@(surfaceId)] accessibilityElementForTag:reactTag];
+      if (!target)
+        return;
+    }
+    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, target);
   }
 }
 

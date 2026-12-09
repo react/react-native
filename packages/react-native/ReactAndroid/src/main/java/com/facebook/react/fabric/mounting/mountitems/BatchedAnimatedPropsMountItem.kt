@@ -27,7 +27,10 @@ internal class BatchedAnimatedPropsMountItem(
     decode { viewTag, props ->
       try {
         val effectiveProps =
-            if (pendingProps.hasPending(viewTag) && mountingManager.getViewExists(viewTag)) {
+            if (
+                pendingProps.hasPending(viewTag) &&
+                    mountingManager.hasSynchronousPropsTarget(viewTag)
+            ) {
               pendingProps.takeMergedWith(viewTag, props)
             } else {
               props

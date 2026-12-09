@@ -2813,6 +2813,7 @@ class facebook::react::MountingTransaction {
   public MountingTransaction(facebook::react::MountingTransaction&& mountingTransaction) noexcept = default;
   public MountingTransaction(facebook::react::SurfaceId surfaceId, facebook::react::MountingTransaction::Number number, facebook::react::ShadowViewMutationList&& mutations, facebook::react::TransactionTelemetry telemetry);
   public const facebook::react::ShadowViewMutationList& getMutations() const;
+  public const std::vector<size_t>& getMergedMutationOffsets() const;
   public facebook::react::MountingTransaction& operator=(const facebook::react::MountingTransaction& other) = delete;
   public facebook::react::MountingTransaction& operator=(facebook::react::MountingTransaction&& other) = default;
   public facebook::react::MountingTransaction::Number getNumber() const;
@@ -3205,6 +3206,7 @@ class facebook::react::ParagraphState {
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public folly::dynamic getDynamic() const;
   public jni::local_ref<jobject> getJNIReference() const;
+  public std::shared_ptr<const skia::MeasuredParagraph> skiaMeasurement;
   public std::weak_ptr<const facebook::react::TextLayoutManager> layoutManager;
 }
 
@@ -3727,6 +3729,7 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   FormsStackingContext,
   FormsView,
   Hidden,
+  HostsChildrenSeparately,
   KeyboardFocusable,
   LeafYogaNode,
   MeasurableYogaNode,
@@ -3877,7 +3880,7 @@ class facebook::react::SurfaceHandlerBinding : public jni::HybridClass<facebook:
   public static constexpr char* const kJavaDescriptor;
   public static void registerNatives();
   public void setDisplayMode(jint mode);
-  public void setLayoutConstraints(jfloat minWidth, jfloat maxWidth, jfloat minHeight, jfloat maxHeight, jfloat offsetX, jfloat offsetY, jboolean doLeftAndRightSwapInRTL, jboolean isRTL, jfloat pixelDensity, jfloat fontScale);
+  public void setLayoutConstraints(jfloat minWidth, jfloat maxWidth, jfloat minHeight, jfloat maxHeight, jfloat offsetX, jfloat offsetY, jboolean doLeftAndRightSwapInRTL, jboolean isRTL, jfloat pixelDensity, jfloat fontScale, jboolean usesSkia);
   public void setProps(facebook::react::NativeMap* props);
 }
 
@@ -6351,6 +6354,7 @@ struct facebook::react::LayoutConstraints {
 
 struct facebook::react::LayoutContext {
   public bool swapLeftAndRightInRTL;
+  public bool updateSharedPixelGrid;
   public facebook::react::Float fontSizeMultiplier;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::Point viewportOffset;
@@ -8510,6 +8514,61 @@ struct facebook::react::Bridging<std::shared_ptr<T>, std::enable_if_t<std::is_ba
 bool facebook::react::HostPlatformViewTraitsInitializer::formsStackingContext(const facebook::react::ViewProps& viewProps);
 bool facebook::react::HostPlatformViewTraitsInitializer::formsView(const facebook::react::ViewProps& viewProps);
 bool facebook::react::HostPlatformViewTraitsInitializer::isKeyboardFocusable(const facebook::react::ViewProps& viewProps);
+
+
+class facebook::react::skia::Canvas {
+  public virtual bool fillPath(std::string_view path, facebook::react::SharedColor color) = 0;
+  public virtual bool strokePath(std::string_view path, facebook::react::SharedColor color, facebook::react::Float width) = 0;
+  public virtual void clipRect(facebook::react::Rect rect) = 0;
+  public virtual void fillRect(facebook::react::Rect rect, facebook::react::SharedColor color) = 0;
+  public virtual void restore() = 0;
+  public virtual void save() = 0;
+  public virtual void scale(facebook::react::Float x, facebook::react::Float y) = 0;
+  public virtual void translate(facebook::react::Point offset) = 0;
+  public virtual ~Canvas() = default;
+}
+
+class facebook::react::skia::CanvasState {
+  public CanvasState() = default;
+  public CanvasState(const facebook::react::skia::CanvasState& previous, folly::dynamic);
+  public folly::dynamic getDynamic() const;
+  public static facebook::react::skia::CanvasState record(facebook::react::Size viewport, const std::function<void(facebook::react::skia::Canvas&)>& draw);
+  public void replay(SkCanvas& canvas, const facebook::react::Rect& destination) const;
+}
+
+struct facebook::react::skia::ImagePixelUsage {
+  public uint64_t decodedBytes;
+  public uint64_t derivedBytes;
+}
+
+struct facebook::react::skia::RasterWorkingSet {
+  public facebook::react::skia::ImagePixelUsage images;
+  public size_t availableBytes() const;
+  public static constexpr size_t budgetBytes;
+  public uint64_t blurWorkspaceBytes;
+  public uint64_t cachedMetalTargetBytes;
+  public uint64_t cachedTileBytes;
+  public uint64_t cpuRasterBytes;
+  public uint64_t platformReservationBytes;
+  public uint64_t recordBytes;
+  public uint64_t stagedTileBytes;
+}
+
+
+constexpr size_t facebook::react::skia::detail::imageBlurBudget;
+bool facebook::react::skia::detail::blurImageBands(const uint8_t* source, size_t sourceStride, uint8_t* output, int width, int height, uint32_t radius, int bandRows, bool separateAxes, const std::function<bool()>& cancelled);
+bool facebook::react::skia::detail::blurImagePixels(const uint8_t* source, size_t sourceStride, uint8_t* output, int width, int height, uint32_t radius, bool separateAxes, const facebook::react::skia::detail::ImageBlurWorkspace& layout, const std::function<bool()>& cancelled);
+facebook::react::skia::detail::ImageBlurWorkspace facebook::react::skia::detail::imageBlurWorkspace(int width, int height, uint32_t radius, size_t available = facebook::react::skia::detail::imageBlurBudget);
+template <size_t channels = 4, size_t sourceStep = channels, size_t outputStep = channels>
+bool facebook::react::skia::detail::imageBoxBlurPass(const uint8_t* source, size_t sourceStride, uint8_t* output, int width, int height, uint32_t radius, bool horizontal, bool vertical, const std::function<bool()>& cancelled = {});
+template <size_t channels>
+bool facebook::react::skia::detail::blurChannels(const uint8_t* sourceBytes, size_t sourceStride, uint8_t* output, uint8_t* scratch, int width, int height, uint32_t radius, bool separateAxes, const std::function<bool()>& cancelled);
+
+struct facebook::react::skia::detail::ImageBlurWorkspace {
+  public int bandRows;
+  public size_t channelsPerPass;
+  public size_t reservation;
+}
 
 
 const char* facebook::react::exceptions::gUnexpectedNativeTypeExceptionClass;
@@ -11054,6 +11113,7 @@ concept facebook::yoga::Enumeration = std::is_enum_v<EnumT>;
 template <typename EnumT>
 concept facebook::yoga::HasOrdinality = (facebook::yoga::ordinalCount<EnumT>()> 0);
 YGLogger facebook::yoga::getDefaultLogger();
+YG_EXPORT void facebook::yoga::calculateLayoutWithPixelGridUpdates(facebook::yoga::Node* node, float ownerWidth, float ownerHeight, facebook::yoga::Direction ownerDirection);
 bool facebook::yoga::calculateLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 bool facebook::yoga::canUseCachedMeasurement(facebook::yoga::SizingMode widthMode, float availableWidth, facebook::yoga::SizingMode heightMode, float availableHeight, facebook::yoga::SizingMode lastWidthMode, float lastAvailableWidth, facebook::yoga::SizingMode lastHeightMode, float lastAvailableHeight, float lastComputedWidth, float lastComputedHeight, float marginRow, float marginColumn, const facebook::yoga::Config* config);
 bool facebook::yoga::configUpdateInvalidatesLayout(const facebook::yoga::Config& oldConfig, const facebook::yoga::Config& newConfig);
@@ -11191,6 +11251,7 @@ void facebook::yoga::log(const facebook::yoga::Node* node, facebook::yoga::LogLe
 void facebook::yoga::log(facebook::yoga::LogLevel level, const char* format, ...) noexcept;
 void facebook::yoga::roundLayoutResultsToPixelGrid(facebook::yoga::Node* node, double absoluteLeft, double absoluteTop);
 void facebook::yoga::setChildTrailingPosition(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const facebook::yoga::FlexDirection axis);
+void facebook::yoga::updatePixelGridForSharedChildren(facebook::yoga::Node* root);
 void facebook::yoga::zeroOutLayoutRecursively(facebook::yoga::Node *const node);
 constexpr bool facebook::yoga::operator<(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
 constexpr bool facebook::yoga::operator<=(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);

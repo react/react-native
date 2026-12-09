@@ -3544,18 +3544,18 @@ static uint32_t nextGenerationCount() {
   return next;
 }
 
-void calculateLayout(
+static void calculateLayout(
     yoga::Node* const node,
     const float ownerWidth,
     const float ownerHeight,
-    const Direction ownerDirection) {
+    const Direction ownerDirection,
+    bool updateSharedChildren) {
   Event::publish<Event::LayoutPassStart>(node);
   LayoutData markerData = {};
 
   // Increment the generation count. This will force the recursive routine to
   // visit all dirty nodes at least once. Subsequent visits will be skipped if
   // the input parameters don't change.
-  const uint32_t currentGenerationCount = nextGenerationCount();
   node->processDimensions();
   const Direction direction = node->resolveDirection(ownerDirection);
   float width = YGUndefined;
@@ -3612,35 +3612,58 @@ void calculateLayout(
     heightSizingMode = yoga::isUndefined(height) ? SizingMode::MaxContent
                                                  : SizingMode::StretchFit;
   }
-  const uint32_t generationCount =
-      node->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::FixFlexBasisFitContent)
-      ? currentGenerationCount
-      : gCurrentGenerationCount.load(std::memory_order_relaxed);
-  const bool didLayout = calculateLayoutInternal(
-      node,
-      width,
-      height,
-      ownerDirection,
-      widthSizingMode,
-      heightSizingMode,
-      ownerWidth,
-      ownerHeight,
-      true,
-      LayoutPassReason::kInitial,
-      markerData,
-      0, // tree root
-      generationCount);
+  // A clone callback can change the cloned child's style. Its parent then
+  // schedules another pass before Fabric consumes the new layout metrics.
+  do {
+    const uint32_t currentGenerationCount = nextGenerationCount();
+    const uint32_t generationCount =
+        node->getConfig()->isExperimentalFeatureEnabled(
+            ExperimentalFeature::FixFlexBasisFitContent)
+        ? currentGenerationCount
+        : gCurrentGenerationCount.load(std::memory_order_relaxed);
+    const bool didLayout = calculateLayoutInternal(
+        node,
+        width,
+        height,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        true,
+        LayoutPassReason::kInitial,
+        markerData,
+        0, // tree root
+        generationCount);
 
-  // Round even when a root was answered from its cache: that also resets its
-  // layout size to the measured, unrounded size. A node with an owner that was
-  // answered from its cache keeps the position its owner's layout gave it.
-  if (didLayout || node->getOwner() == nullptr) {
-    node->setPosition(node->getLayout().direction(), ownerWidth, ownerHeight);
-    roundLayoutResultsToPixelGrid(node, 0.0f, 0.0f);
-  }
+    // Cached roots still need their measured size rounded to the pixel grid.
+    if (didLayout || node->getOwner() == nullptr) {
+      node->setPosition(node->getLayout().direction(), ownerWidth, ownerHeight);
+      if (updateSharedChildren) {
+        updatePixelGridForSharedChildren(node);
+      } else {
+        roundLayoutResultsToPixelGrid(node, 0.0f, 0.0f);
+      }
+    }
+  } while (updateSharedChildren && node->isDirty());
 
   Event::publish<Event::LayoutPassEnd>(node, {&markerData});
+}
+
+void calculateLayout(
+    Node* node,
+    float width,
+    float height,
+    Direction direction) {
+  calculateLayout(node, width, height, direction, false);
+}
+
+void calculateLayoutWithPixelGridUpdates(
+    Node* node,
+    float width,
+    float height,
+    Direction direction) {
+  calculateLayout(node, width, height, direction, true);
 }
 
 } // namespace facebook::yoga

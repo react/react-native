@@ -63,10 +63,12 @@ internal object MountItemFactory {
    *   the int[] and Object[] received by parameter
    */
   @JvmStatic
+  @JvmOverloads
   fun createIntBufferBatchMountItem(
       surfaceId: Int,
       intBuf: IntArray,
       objBuf: Array<Any?>,
       commitNumber: Int,
-  ): MountItem = IntBufferBatchMountItem(surfaceId, intBuf, objBuf, commitNumber)
+      onMounted: Runnable? = null,
+  ): MountItem = IntBufferBatchMountItem(surfaceId, intBuf, objBuf, commitNumber, onMounted)
 }

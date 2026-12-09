@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
  * a gesture away from JavaScript calls this.
  */
 - (void)cancelTouchesInView:(UIView *)view;
+- (void)cancelSceneTouches:(NSSet<UITouch *> *)touches;
 
 @end
 

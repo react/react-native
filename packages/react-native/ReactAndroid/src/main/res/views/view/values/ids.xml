@@ -2,4 +2,5 @@
 <resources>
   <!-- tag used to store state of ReactViewGroup subview clipping -->
   <item type="id" name="view_clipped"/>
+  <item type="id" name="skia_embedded_clip" />
 </resources>

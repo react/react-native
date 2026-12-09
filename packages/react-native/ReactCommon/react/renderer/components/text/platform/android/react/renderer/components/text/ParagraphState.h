@@ -23,6 +23,10 @@
 
 namespace facebook::react {
 
+namespace skia {
+struct MeasuredParagraph;
+}
+
 // constants for Text State serialization
 constexpr static MapBuffer::Key TX_STATE_KEY_ATTRIBUTED_STRING = 0;
 constexpr static MapBuffer::Key TX_STATE_KEY_PARAGRAPH_ATTRIBUTES = 1;
@@ -88,6 +92,9 @@ class ParagraphState final {
   folly::dynamic getDynamic() const;
   MapBuffer getMapBuffer() const;
   jni::local_ref<jobject> getJNIReference() const;
+
+  // Layout chosen for this revision of a Skia-backed paragraph.
+  std::shared_ptr<const skia::MeasuredParagraph> skiaMeasurement{};
 };
 
 } // namespace facebook::react

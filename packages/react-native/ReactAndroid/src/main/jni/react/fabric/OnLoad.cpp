@@ -7,10 +7,12 @@
 
 #include <fbjni/fbjni.h>
 
+#include <react/renderer/components/text/SkiaSurface.h>
 #include "ComponentFactory.h"
 #include "EventBeatManager.h"
 #include "EventEmitterWrapper.h"
 #include "FabricUIManagerBinding.h"
+#include "SkiaRaster.h"
 #include "StateWrapperImpl.h"
 #include "SurfaceHandlerBinding.h"
 
@@ -22,5 +24,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*unused*/) {
     facebook::react::StateWrapperImpl::registerNatives();
     facebook::react::ComponentFactory::registerNatives();
     facebook::react::SurfaceHandlerBinding::registerNatives();
+    facebook::react::SkiaRaster::registerNatives();
+    facebook::react::skia::registerFonts();
   });
 }

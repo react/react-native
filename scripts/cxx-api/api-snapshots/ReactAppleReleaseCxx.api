@@ -1738,6 +1738,57 @@ interface RCTShadowView : public NSObject <RCTComponent> {
   public virtual void setLocalData:(NSObject* localData);
 }
 
+interface RCTSkiaFrameGeometry : public NSObject {
+  public virtual BOOL applyTransform:zPosition:center:forView:(CATransform3D transform, CGFloat zPosition, _Nullable const CGPoint* center, UIView* view);
+  public virtual BOOL convertRect:fromView:toView:result:(CGRect rect, UIView* source, UIView* target, CGRect* result);
+  public virtual BOOL getPosition:transform:forView:(CGPoint* position, CATransform3D* transform, UIView* view);
+  public virtual _Nullable instancetype initWithRoot:views:captures:(UIView* root, NSArray<UIView*>* views, NSArray<RCTSkiaNativeTouchGeometry*>* captures);
+}
+
+interface RCTSkiaFrameInputState : public NSObject {
+  public @property (assign, readonly) BOOL unknown;
+  public @property (assign, readonly) NSUInteger historyCount;
+  public @property (assign, readonly) NSUInteger submittedCount;
+  public @property (strong, readonly) RCTSkiaInputReceipt* latestPublishedReceipt;
+  public virtual BOOL applyCPU:atTime:(RCTSkiaInputReceipt* candidate, NSTimeInterval time);
+  public virtual BOOL presentMetal:atTime:(RCTSkiaInputReceipt* candidate, NSTimeInterval time);
+  public virtual BOOL submitMetal:(RCTSkiaInputReceipt* candidate);
+  public virtual NSArray<RCTSkiaInputCancellation*>* changeOwnerEpoch:(uint64_t ownerEpoch);
+  public virtual NSArray<RCTSkiaInputCancellation*>* detach();
+  public virtual NSArray<RCTSkiaInputCancellation*>* enterUnknown();
+  public virtual NSArray<RCTSkiaInputCancellation*>* timeoutMetal:(RCTSkiaInputReceipt* candidate);
+  public virtual NSTimeInterval publicationTimeForReceipt:(RCTSkiaInputReceipt* receipt);
+  public virtual RCTSkiaInputDecision* beginTouch:disposition:selectedReceipt:(id touchKey, RCTSkiaInputDisposition disposition, _Nullable RCTSkiaInputReceipt* receipt);
+  public virtual RCTSkiaInputDecision* continueTouch:(id touchKey);
+  public virtual RCTSkiaInputDecision* terminalTouch:(id touchKey);
+  public virtual RCTSkiaInputPublication publicationForReceipt:(RCTSkiaInputReceipt* receipt);
+  public virtual _Nullable RCTSkiaInputReceipt* prepareFrame:(_Nullable id frame);
+  public virtual _Nullable RCTSkiaInputReceipt* publishedReceiptAtTime:(NSTimeInterval time);
+  public virtual instancetype initWithOwnerEpoch:(uint64_t ownerEpoch);
+  public virtual void recognizerDidReset();
+  public virtual void retireMetalSubmissions();
+}
+
+interface RCTSkiaInputCancellation : public NSObject {
+  public @property (assign, readonly) BOOL nativeRequiresHostCancellation;
+  public @property (assign, readonly) RCTSkiaInputDisposition disposition;
+  public @property (strong, readonly) RCTSkiaInputReceipt* receipt;
+  public @property (strong, readonly) id touchKey;
+}
+
+interface RCTSkiaInputDecision : public NSObject {
+  public @property (assign, readonly) BOOL consume;
+  public @property (assign, readonly) RCTSkiaInputDisposition disposition;
+  public @property (strong, readonly) RCTSkiaInputReceipt* receipt;
+}
+
+interface RCTSkiaInputReceipt : public NSObject {
+  public @property (assign, readonly) uint64_t failureEpoch;
+  public @property (assign, readonly) uint64_t ownerEpoch;
+  public @property (assign, readonly) uint64_t sequence;
+  public @property (strong, readonly) id frame;
+}
+
 interface RCTSource : public NSObject {
   public @property (assign, readonly) NSInteger filesChangedCount;
   public @property (assign, readonly) NSUInteger length;
@@ -4555,6 +4606,7 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   FormsStackingContext,
   FormsView,
   Hidden,
+  HostsChildrenSeparately,
   KeyboardFocusable,
   LeafYogaNode,
   MeasurableYogaNode,
@@ -5407,6 +5459,7 @@ struct facebook::react::LayoutConstraints {
 
 struct facebook::react::LayoutContext {
   public bool swapLeftAndRightInRTL;
+  public bool updateSharedPixelGrid;
   public facebook::react::Float fontSizeMultiplier;
   public facebook::react::Float pointScaleFactor;
   public facebook::react::Point viewportOffset;
@@ -6962,6 +7015,171 @@ bool facebook::react::HostPlatformViewTraitsInitializer::formsView(const faceboo
 bool facebook::react::HostPlatformViewTraitsInitializer::isKeyboardFocusable(const facebook::react::ViewProps&);
 
 
+constexpr size_t facebook::react::skia::composition::kMetalTargetBudget;
+using facebook::react::skia::composition::Operation = std::variant<facebook::react::skia::composition::NativeOperation, facebook::react::skia::composition::DrawOperation, facebook::react::skia::composition::NativeBoundary>;
+
+class facebook::react::skia::composition::FrameDrawPlan {
+  public CGFloat scale() const;
+  public CGRect rootBounds() const;
+  public CGRect rootClip() const;
+  public bool hasMetalViewports() const;
+  public bool isCurrent() const;
+  public const facebook::react::skia::FrameHandle& token() const;
+  public const std::vector<facebook::react::skia::composition::Operation>& operations() const;
+  public facebook::react::SurfaceId surface() const;
+  public facebook::react::Tag host() const;
+  public static std::unique_ptr<facebook::react::skia::composition::FrameDrawPlan> capture(facebook::react::SurfaceId surface, facebook::react::Tag host, facebook::react::skia::FrameHandle token, const std::vector<int32_t>& entries, UIView* root, NSDictionary<NSNumber*, UIView*>* nativeViews, NSArray<RCTSkiaNativeTouchGeometry*>* captures, CGRect clip, CGFloat scale, facebook::react::skia::composition::Backend backend = {});
+  public std::function<bool()> currentGuard() const;
+  public std::optional<facebook::react::skia::composition::MetalFrameContents> metalContents(const facebook::react::skia::composition::MetalBatch& batch) const;
+  public std::optional<std::vector<facebook::react::skia::composition::MetalBatch>> metalBatches(size_t maxBatches, size_t maxBytes) const;
+}
+
+class facebook::react::skia::composition::Paths {
+  public NSArray<UIBezierPath*>* copyPaths() const;
+  public size_t size() const;
+  public static facebook::react::skia::composition::Paths snapshot(NSArray<UIBezierPath*>* paths);
+}
+
+struct facebook::react::skia::composition::Backend {
+  public std::function<bool()> current;
+  public std::function<std::optional<facebook::react::skia::composition::NativeState>(UIView*)> nativeState;
+}
+
+struct facebook::react::skia::composition::DrawOperation {
+  public CGAffineTransform world;
+  public CGRect paintBounds;
+  public CGRect visible;
+  public bool needsFullReplay;
+  public facebook::react::skia::composition::Placement placement;
+  public int revision;
+  public int tag;
+}
+
+struct facebook::react::skia::composition::MetalBatch {
+  public CGRect frame;
+  public CGSize pixels;
+  public NSInteger z;
+  public UIView* __strong owner;
+  public bool independent;
+  public std::vector<size_t> draws;
+}
+
+struct facebook::react::skia::composition::MetalDrawState {
+  public CGAffineTransform world;
+  public CGRect paintBounds;
+  public CGRect visible;
+  public bool matches(const facebook::react::skia::composition::MetalDrawState& other) const;
+  public bool needsFullReplay;
+  public float opacity;
+  public int revision;
+  public int tag;
+}
+
+struct facebook::react::skia::composition::MetalFrameContents {
+  public CGFloat scale;
+  public CGRect changedPixels(const facebook::react::skia::composition::MetalFrameContents& next) const;
+  public CGRect frame;
+  public facebook::react::skia::FrameHandle token;
+  public std::vector<facebook::react::skia::composition::MetalDrawState> draws;
+}
+
+struct facebook::react::skia::composition::NativeBoundary {
+  public CGRect ownerBounds;
+  public UIView* __strong view;
+  public facebook::react::skia::composition::NativeBoundary::Kind kind;
+  public std::optional<CGRect> ownerViewport;
+}
+
+enum facebook::react::skia::composition::NativeBoundary::Kind {
+  Enter,
+  Exit,
+}
+
+struct facebook::react::skia::composition::NativeOperation {
+  public CGPoint center;
+  public UIView* __strong view;
+  public bool setCenter;
+  public facebook::react::skia::composition::NativeState state;
+  public facebook::react::skia::composition::Placement placement;
+}
+
+struct facebook::react::skia::composition::NativeState {
+  public CATransform3D projectedTransform;
+  public CATransform3D transform;
+  public CGFloat zPosition;
+  public float opacity;
+  public float projectedOpacity;
+}
+
+struct facebook::react::skia::composition::Placement {
+  public CGAffineTransform clipLocal;
+  public CGRect ownerBounds;
+  public NSInteger z;
+  public UIView* __strong owner;
+  public bool applyClip;
+  public facebook::react::skia::composition::Paths paths;
+  public float opacity;
+  public std::optional<CGRect> ownerViewport;
+}
+
+
+using facebook::react::skia::cpu::Image = std::shared_ptr<CGImage>;
+using facebook::react::skia::cpu::NativeState = facebook::react::skia::composition::NativeState;
+using facebook::react::skia::cpu::Operation = std::variant<facebook::react::skia::cpu::NativeOperation, facebook::react::skia::cpu::RasterOperation>;
+
+class facebook::react::skia::cpu::FramePlan {
+  public bool visit(const std::function<void(const facebook::react::skia::cpu::Operation&)>& visitor) const;
+  public static std::unique_ptr<facebook::react::skia::cpu::FramePlan> prepare(facebook::react::SurfaceId surface, facebook::react::Tag host, facebook::react::skia::FrameHandle token, const std::vector<int32_t>& entries, UIView* root, NSDictionary<NSNumber*, UIView*>* nativeViews, NSArray<RCTSkiaNativeTouchGeometry*>* captures, CGRect clip, CGFloat scale, facebook::react::skia::cpu::Backend backend = {});
+  public static std::unique_ptr<facebook::react::skia::cpu::FramePlan> prepareFromIR(const facebook::react::skia::composition::FrameDrawPlan& ir, facebook::react::skia::cpu::Backend backend = {});
+}
+
+struct facebook::react::skia::cpu::Backend {
+  public std::function<CGContextRef(size_t, size_t)> bitmap;
+  public std::function<CGImageRef(CGContextRef)> image;
+  public std::function<bool()> current;
+  public std::function<bool(const facebook::react::skia::FrameHandle&, const facebook::react::skia::FrameHandle&)> sameScene;
+  public std::function<bool(int, int, CGContextRef, CGFloat, CGRect)> raster;
+  public std::function<std::optional<facebook::react::skia::cpu::CacheRecord>(int)> cache;
+  public std::function<std::optional<facebook::react::skia::cpu::NativeState>(UIView*)> nativeState;
+}
+
+struct facebook::react::skia::cpu::CacheRecord {
+  public CGFloat scale;
+  public CGRect bounds;
+  public facebook::react::skia::FrameHandle scene;
+  public facebook::react::skia::cpu::Image image;
+  public int revision;
+}
+
+struct facebook::react::skia::cpu::NativeOperation {
+  public CGPoint center;
+  public UIView* __strong view;
+  public bool setCenter;
+  public facebook::react::skia::cpu::NativeState state;
+  public facebook::react::skia::cpu::Placement placement;
+}
+
+struct facebook::react::skia::cpu::Placement {
+  public CGAffineTransform clipLocal;
+  public NSArray<UIBezierPath*>* __strong paths;
+  public NSInteger z;
+  public UIView* __strong owner;
+  public bool applyClip;
+  public float opacity;
+}
+
+struct facebook::react::skia::cpu::RasterOperation {
+  public CGAffineTransform world;
+  public CGFloat scale;
+  public CGRect pixels;
+  public CGRect rasterBounds;
+  public facebook::react::skia::cpu::Image image;
+  public facebook::react::skia::cpu::Placement placement;
+  public int revision;
+  public int tag;
+}
+
+
 facebook::jsi::Value facebook::react::TurboModuleConvertUtils::convertObjCObjectToJSIValue(facebook::jsi::Runtime& runtime, id value);
 id facebook::react::TurboModuleConvertUtils::convertJSIValueToObjCObject(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker, BOOL useNSNull = NO, BOOL mustCopyBytes = YES);
 
@@ -8106,6 +8324,7 @@ concept facebook::yoga::Enumeration = std::is_enum_v<EnumT>;
 template <typename EnumT>
 concept facebook::yoga::HasOrdinality = (facebook::yoga::ordinalCount<EnumT>()> 0);
 YGLogger facebook::yoga::getDefaultLogger();
+YG_EXPORT void facebook::yoga::calculateLayoutWithPixelGridUpdates(facebook::yoga::Node* node, float ownerWidth, float ownerHeight, facebook::yoga::Direction ownerDirection);
 bool facebook::yoga::calculateLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 bool facebook::yoga::canUseCachedMeasurement(facebook::yoga::SizingMode widthMode, float availableWidth, facebook::yoga::SizingMode heightMode, float availableHeight, facebook::yoga::SizingMode lastWidthMode, float lastAvailableWidth, facebook::yoga::SizingMode lastHeightMode, float lastAvailableHeight, float lastComputedWidth, float lastComputedHeight, float marginRow, float marginColumn, const facebook::yoga::Config* config);
 bool facebook::yoga::configUpdateInvalidatesLayout(const facebook::yoga::Config& oldConfig, const facebook::yoga::Config& newConfig);
@@ -8243,6 +8462,7 @@ void facebook::yoga::log(const facebook::yoga::Node* node, facebook::yoga::LogLe
 void facebook::yoga::log(facebook::yoga::LogLevel level, const char* format, ...) noexcept;
 void facebook::yoga::roundLayoutResultsToPixelGrid(facebook::yoga::Node* node, double absoluteLeft, double absoluteTop);
 void facebook::yoga::setChildTrailingPosition(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const facebook::yoga::FlexDirection axis);
+void facebook::yoga::updatePixelGridForSharedChildren(facebook::yoga::Node* root);
 void facebook::yoga::zeroOutLayoutRecursively(facebook::yoga::Node *const node);
 constexpr bool facebook::yoga::operator<(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
 constexpr bool facebook::yoga::operator<=(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);

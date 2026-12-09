@@ -65,8 +65,21 @@ end
 target 'RNTesterUnitTests' do
   pods('RNTesterUnitTests')
   pod 'OCMock', '~> 3.9.1'
+  if ENV['RCT_ENABLE_SKIA_TESTS'] == '1'
+    raise 'Skia regression tests require RCT_ENABLE_SKIA=1 and RCT_USE_PREBUILT_RNCORE=0' unless
+      ENV['RCT_ENABLE_SKIA'] == '1' && ENV['RCT_USE_PREBUILT_RNCORE'] == '0'
+    pod 'RNSkiaGoogleTest', :podspec => '../react-native/third-party-podspecs/RNSkiaGoogleTest.podspec'
+    pod 'React-SkiaTests', :path => '../react-native', :testspecs => ['Regression']
+  end
 end
 
 post_install do |installer|
   react_native_post_install(installer, @prefix_path, :mac_catalyst_enabled => false)
+  skia_tests = installer.target_installation_results.pod_target_installation_results['React-SkiaTests']
+  skia_tests&.test_native_targets&.each do |target|
+    target.build_configurations.each do |config|
+      # Let the device XCTest bundle inherit the development signing identity.
+      config.build_settings.delete('CODE_SIGN_IDENTITY[sdk=iphoneos*]')
+    end
+  end
 end
