@@ -363,8 +363,7 @@ describe('resolveAssetSource', () => {
       }
       const uri = first.uri;
 
-      // $FlowFixMe[cannot-write]
-      first.uri = 'changed';
+      expect(Reflect.set(first, 'uri', 'changed')).toBe(true);
 
       expect(resolveAssetSource(assetId)?.uri).toBe(uri);
     });
