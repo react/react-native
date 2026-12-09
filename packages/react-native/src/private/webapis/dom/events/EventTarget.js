@@ -225,6 +225,8 @@ export default class EventTarget {
    * `event.type` is the event type. `isCapture` distinguishes the capture pass
    * from the bubble pass — it cannot be derived from `event.eventPhase`,
    * which is `AT_TARGET` during both passes through the target node.
+   * `event.currentTarget` and `event.eventPhase` are not yet set for this
+   * target when this is called.
    */
   // $FlowFixMe[illegal-key]
   [EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY](
@@ -311,35 +313,42 @@ function dispatch(
     ? {hasError: false, error: undefined}
     : null;
 
-  for (let i = eventPath.length - 1; i >= 0; i--) {
-    if (getStopPropagationFlag(event)) {
-      break;
-    }
+  // Only listeners can stop propagation, so check the flag before the first
+  // target and then only after a target that ran a listener.
+  let stopped = getStopPropagationFlag(event);
+  const eventType = event.type;
 
+  for (let i = eventPath.length - 1; i >= 0 && !stopped; i--) {
     const target = eventPath[i];
-    setEventPhase(
-      event,
-      target === eventTarget ? Event.AT_TARGET : Event.CAPTURING_PHASE,
-    );
-    invoke(target, event, Event.CAPTURING_PHASE, errorState);
+    stopped =
+      invoke(
+        target,
+        event,
+        true,
+        target === eventTarget ? Event.AT_TARGET : Event.CAPTURING_PHASE,
+        eventType,
+        errorState,
+      ) && getStopPropagationFlag(event);
   }
 
-  for (const target of eventPath) {
-    if (getStopPropagationFlag(event)) {
-      break;
-    }
-
+  const bubbles = event.bubbles;
+  for (let i = 0; i < eventPath.length && !stopped; i++) {
+    const target = eventPath[i];
     // If the event does NOT bubble, we only dispatch the event to the
     // target in the bubbling phase.
-    if (!event.bubbles && target !== eventTarget) {
+    if (!bubbles && target !== eventTarget) {
       break;
     }
 
-    setEventPhase(
-      event,
-      target === eventTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE,
-    );
-    invoke(target, event, Event.BUBBLING_PHASE, errorState);
+    stopped =
+      invoke(
+        target,
+        event,
+        false,
+        target === eventTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE,
+        eventType,
+        errorState,
+      ) && getStopPropagationFlag(event);
   }
 
   setEventPhase(event, Event.NONE);
@@ -390,17 +399,17 @@ function getEventPath(
 /**
  * Implements the event listener invoke concept
  * (see https://dom.spec.whatwg.org/#concept-event-listener-invoke).
+ * Sets `eventPhase` and `currentTarget` only when the target has a listener,
+ * and returns whether it had one.
  */
 function invoke(
   eventTarget: EventTarget,
   event: Event,
+  isCapture: boolean,
   eventPhase: EventPhase,
+  eventType: string,
   errorState: ListenerErrorState | null,
-) {
-  const isCapture = eventPhase === Event.CAPTURING_PHASE;
-
-  setCurrentTarget(event, eventTarget);
-
+): boolean {
   // Resolve the prop-based listener. Pass the event so subclasses can read
   // its `type` and any pre-resolved internal slots; pass `isCapture`
   // separately because it can't be derived from `event.eventPhase` (which
@@ -411,14 +420,16 @@ function invoke(
   ](event, isCapture);
 
   const listenersByType = getListenersForPhase(eventTarget, isCapture);
-  const maybeListeners = listenersByType?.get(event.type);
+  const maybeListeners = listenersByType?.get(eventType);
 
   // Fast path: only a prop listener (no `addEventListener` listeners).
   // This is the overwhelmingly common case for React-driven dispatch.
-  if (maybeListeners == null) {
+  if (maybeListeners == null || maybeListeners.size === 0) {
     if (propListener == null) {
-      return;
+      return false;
     }
+    setEventPhase(event, eventPhase);
+    setCurrentTarget(event, eventTarget);
     const currentEvent = global.event;
     global.event = event;
     try {
@@ -427,10 +438,12 @@ function invoke(
       handleListenerError(error, errorState);
     }
     global.event = currentEvent;
-    return;
+    return true;
   }
 
   // Slow path: combine prop listener + addEventListener listeners.
+  setEventPhase(event, eventPhase);
+  setCurrentTarget(event, eventTarget);
   const listeners: Array<EventListenerRegistration> = [];
   if (propListener != null) {
     listeners.push({
@@ -444,6 +457,7 @@ function invoke(
     listeners.push(registration);
   }
   invokeListeners(eventTarget, event, listeners, isCapture, errorState);
+  return true;
 }
 
 function invokeListeners(
