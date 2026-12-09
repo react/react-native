@@ -94,7 +94,6 @@ function throwIfUnsupportedEventEmitterPayload(
   }
 }
 
-
 module.exports = {
   createAliasResolver,
   getModules,

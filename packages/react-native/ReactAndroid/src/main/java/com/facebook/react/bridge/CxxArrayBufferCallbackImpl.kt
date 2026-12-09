@@ -44,7 +44,8 @@ internal class CxxArrayBufferCallbackImpl @DoNotStrip private constructor() :
                 null,
                 "expected an ArrayBuffer that owns its bytes; the bytes of a non-owning one are " +
                     "no longer valid by the time the Promise resolves. Copy them with " +
-                    "ArrayBuffer.arrayBufferWithCopiedBytes().")
+                    "ArrayBuffer.arrayBufferWithCopiedBytes().",
+            )
           }
       else -> nativeInvoke(null, "expected an ArrayBuffer or null, got ${arg.javaClass.name}")
     }

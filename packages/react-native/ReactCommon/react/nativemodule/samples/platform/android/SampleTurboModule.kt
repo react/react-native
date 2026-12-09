@@ -266,7 +266,8 @@ public class SampleTurboModule(private val context: ReactApplicationContext) :
     if (!size.isFinite() || size < 0.0 || size > Int.MAX_VALUE.toDouble()) {
       promise.reject(
           "invalid_size",
-          "getAsyncBuffer: size must be a finite value in [0, ${Int.MAX_VALUE}], got $size")
+          "getAsyncBuffer: size must be a finite value in [0, ${Int.MAX_VALUE}], got $size",
+      )
       return
     }
     val buffer = ArrayBuffer(size.toInt())
