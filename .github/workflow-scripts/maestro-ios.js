@@ -231,6 +231,18 @@ function getFlowKey(flow) {
     .join('/');
 }
 
+// Each failed attempt's error is kept even after a later attempt passes, so
+// flaky flows can be told apart by why they failed. `error` is the latest one.
+const MAX_FAILURE_LENGTH = 1000;
+
+function recordFailure(result, error) {
+  result.error = error;
+  result.failures = [
+    ...(result.failures ?? []),
+    {attempt: result.attempts, error: error.slice(0, MAX_FAILURE_LENGTH)},
+  ];
+}
+
 function createEmptyState() {
   return {version: STATE_VERSION, flows: {}};
 }
@@ -462,7 +474,7 @@ async function executeFlowSuite({
       if (passed) {
         delete result.error;
       } else {
-        result.error = error;
+        recordFailure(result, error);
       }
     }
     saveState(statePath, state);
@@ -487,7 +499,10 @@ async function executeFlowSuite({
         result.status = 'passed';
         delete result.error;
       } catch (error) {
-        result.error = error instanceof Error ? error.message : String(error);
+        recordFailure(
+          result,
+          error instanceof Error ? error.message : String(error),
+        );
       } finally {
         saveState(statePath, state);
       }
