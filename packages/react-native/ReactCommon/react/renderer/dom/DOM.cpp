@@ -485,6 +485,10 @@ DOMBorderWidthRounded getBorderWidth(
 }
 
 std::string getTagName(const ShadowNode& shadowNode) {
+  if (auto tagName = shadowNode.getProps()->getTagName()) {
+    return std::string{*tagName};
+  }
+
   std::string canonicalComponentName = shadowNode.getComponentName();
 
   // FIXME(T162807327): Remove Android-specific prefixes and unify
