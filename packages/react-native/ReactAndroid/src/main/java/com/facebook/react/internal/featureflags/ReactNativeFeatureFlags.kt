@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<576ba9d36415b6398cb7fc90affc40a8>>
+ * @generated SignedSource<<77f074492945e761e3747ff72494b0ad>>
  */
 
 /**
@@ -323,6 +323,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableNativeCSSParsing(): Boolean = accessor.enableNativeCSSParsing()
+
+  /**
+   * On iOS, scroll views delay touches to their content, as UIKit scroll views do by default, and do not cancel touches in views that conform to RCTDragGestureOwnership and own the drag.
+   */
+  @JvmStatic
+  public fun enableNativeGestureRecognizers(): Boolean = accessor.enableNativeGestureRecognizers()
 
   /**
    * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
