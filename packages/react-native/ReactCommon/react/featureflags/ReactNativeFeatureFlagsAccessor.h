@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5154ef40d42fb12acf476d81e6736530>>
+ * @generated SignedSource<<de49f719eb590cb001d8562b04ba917b>>
  */
 
 /**
@@ -129,6 +129,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool skipActivityIdentityAssertionOnHostPause();
   bool skipNativePropsForViewManagerWithDelegateAndroid();
   bool skipUnchangedChildrenInDifferentiator();
+  bool skipUnchangedYogaChildrenOnClone();
   bool skipUnhandledImageLoadEventsAndroid();
   bool syncAndroidClipBoundsWithOverflow();
   bool traceTurboModulePromiseRejectionsOnAndroid();
@@ -157,7 +158,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 112> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 113> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -254,6 +255,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> skipActivityIdentityAssertionOnHostPause_;
   std::atomic<std::optional<bool>> skipNativePropsForViewManagerWithDelegateAndroid_;
   std::atomic<std::optional<bool>> skipUnchangedChildrenInDifferentiator_;
+  std::atomic<std::optional<bool>> skipUnchangedYogaChildrenOnClone_;
   std::atomic<std::optional<bool>> skipUnhandledImageLoadEventsAndroid_;
   std::atomic<std::optional<bool>> syncAndroidClipBoundsWithOverflow_;
   std::atomic<std::optional<bool>> traceTurboModulePromiseRejectionsOnAndroid_;

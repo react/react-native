@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ac714285e56d9bd0791f894ce1509013>>
+ * @generated SignedSource<<3de91a38401fb4b48c85b260902aae6f>>
  */
 
 /**
@@ -119,6 +119,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
+  private var skipUnchangedYogaChildrenOnCloneCache: Boolean? = null
   private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
@@ -1083,6 +1084,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.skipUnchangedChildrenInDifferentiator()
       accessedFeatureFlags.add("skipUnchangedChildrenInDifferentiator")
       skipUnchangedChildrenInDifferentiatorCache = cached
+    }
+    return cached
+  }
+
+  override fun skipUnchangedYogaChildrenOnClone(): Boolean {
+    var cached = skipUnchangedYogaChildrenOnCloneCache
+    if (cached == null) {
+      cached = currentProvider.skipUnchangedYogaChildrenOnClone()
+      accessedFeatureFlags.add("skipUnchangedYogaChildrenOnClone")
+      skipUnchangedYogaChildrenOnCloneCache = cached
     }
     return cached
   }
