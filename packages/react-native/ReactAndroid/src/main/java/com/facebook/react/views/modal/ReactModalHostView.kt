@@ -313,6 +313,12 @@ public class ReactModalHostView(context: ThemedReactContext) :
     newDialog.setOnKeyListener(
         object : DialogInterface.OnKeyListener {
           override fun onKey(dialog: DialogInterface, keyCode: Int, event: KeyEvent): Boolean {
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ESCAPE) {
+              // On Android 15 (API 35+), Dialog.onKeyDown cancels the dialog immediately on
+              // KEYCODE_ESCAPE before ACTION_UP arrives. Consume ACTION_DOWN so the subsequent
+              // ACTION_UP delegates dismissal to JS via handleCloseAction().
+              return true
+            }
             if (event.action == KeyEvent.ACTION_UP) {
               // We need to stop the BACK button and ESCAPE key from closing the dialog by default
               // so we capture that event and instead inform JS so that it can make the decision as
