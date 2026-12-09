@@ -47,11 +47,12 @@ To try a flow locally, build and install RNTester Release on a simulator or emul
 ```sh
 maestro test \
   -e APP_ID=com.meta.RNTester.localDevelopment \
-  -e VISUAL_OUTPUT_DIR=/tmp/visual \
+  -e VISUAL_OUTPUT_DIR=visual \
+  --test-output-dir /tmp/visual \
   packages/rn-tester/visual-tests/flows/text-width-mode.yml
 ```
 
-Use `com.facebook.react.uiapp` as the `APP_ID` on Android. Local screenshots are only useful for checking the flow and the crop - they won't match CI's pixel for pixel unless you use the same device and OS image.
+Maestro only writes screenshots inside its own output folder, so they land in `/tmp/visual/<timestamp>/<flow>/takeScreenshot/visual/`. Use `com.facebook.react.uiapp` as the `APP_ID` on Android. Local screenshots are only useful for checking the flow and the crop - they won't match CI's pixel for pixel unless you use the same device and OS image.
 
 ## When a check fails
 
