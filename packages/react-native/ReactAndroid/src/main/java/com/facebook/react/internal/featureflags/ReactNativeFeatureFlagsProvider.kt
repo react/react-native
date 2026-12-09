@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<84d32759d5e5264f225fa5122af16b0d>>
+ * @generated SignedSource<<e68d32c0f7d141a178324dc2aad55c66>>
  */
 
 /**
@@ -172,6 +172,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun fuseboxWebSocketEventsEnabled(): Boolean
 
   @DoNotStrip public fun keepTimersRunningWhileHostPausedAndroid(): Boolean
+
+  @DoNotStrip public fun maxConcurrentImageLoadsIOS(): Double
 
   @DoNotStrip public fun optimizedAnimatedPropUpdates(): Boolean
 

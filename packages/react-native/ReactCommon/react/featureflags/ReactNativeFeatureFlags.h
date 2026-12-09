@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<680e6854021aa086082229502f82bdfd>>
+ * @generated SignedSource<<107ce9149d51f6f3c737373f4ec7ab58>>
  */
 
 /**
@@ -415,6 +415,11 @@ class ReactNativeFeatureFlags {
    * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
    */
   RN_EXPORT static bool keepTimersRunningWhileHostPausedAndroid();
+
+  /**
+   * How many network images RCTImageLoader loads at once on iOS for small views (up to 300 x 300 pt). Above 4, loads share a budget: up to this many images for small views load at once, but only 4 for larger views or without a view size, as before. Does not apply when the app sets maxConcurrentLoadingTasks.
+   */
+  RN_EXPORT static double maxConcurrentImageLoadsIOS();
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.

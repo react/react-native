@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2318dc24ba3ff25ea36ba3053b9b87c2>>
+ * @generated SignedSource<<bed8e9da1a6db7ff5e7867830a62d786>>
  */
 
 /**
@@ -324,6 +324,10 @@ bool ReactNativeFeatureFlags::fuseboxWebSocketEventsEnabled() {
 
 bool ReactNativeFeatureFlags::keepTimersRunningWhileHostPausedAndroid() {
   return getAccessor().keepTimersRunningWhileHostPausedAndroid();
+}
+
+double ReactNativeFeatureFlags::maxConcurrentImageLoadsIOS() {
+  return getAccessor().maxConcurrentImageLoadsIOS();
 }
 
 bool ReactNativeFeatureFlags::optimizedAnimatedPropUpdates() {

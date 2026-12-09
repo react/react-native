@@ -21,6 +21,7 @@
 #import <React/RCTLog.h>
 #import <React/RCTNetworking.h>
 #import <React/RCTUtils.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 #import "RCTImagePlugins.h"
 
@@ -33,6 +34,13 @@ static NSInteger RCTImageBytesForImage(UIImage *image)
 }
 
 static constinit auto currentRequestCount = std::atomic<uint64_t>(0);
+
+// Default for `maxConcurrentLoadingTasks`.
+static const NSUInteger RCTDefaultMaxConcurrentLoadingTasks = 4;
+
+// Images for views up to this area (300 x 300 pt) count as small: thumbnails, avatars and feed
+// cards, which are usually small files.
+static const CGFloat RCTSmallImageViewArea = 300 * 300;
 
 static NSError *addResponseHeadersToError(NSError *originalError, NSHTTPURLResponse *response)
 {
@@ -82,6 +90,15 @@ static NSError *addResponseHeadersToError(NSError *originalError, NSHTTPURLRespo
   NSMutableArray *_pendingDecodes;
   NSInteger _scheduledDecodes;
   NSUInteger _activeBytes;
+  // Set when `maxConcurrentImageLoadsIOS` raises the load limit to `_budgetLoads`. Loads then share a
+  // budget of 4 x `_budgetLoads` units: a load for a small view costs 4 units, any other load costs
+  // `_budgetLoads` units. So up to `_budgetLoads` small images load at once, but only 4 large ones,
+  // as before.
+  BOOL _budgetsLoadsByViewSize;
+  NSInteger _budgetLoads;
+  NSInteger _activeLoadCost;
+  NSMapTable<RCTNetworkTask *, NSNumber *> *_loadCosts;
+  NSHashTable<RCTNetworkTask *> *_startedLoads;
   __weak id<RCTImageRedirectProtocol> _redirectDelegate;
 }
 
@@ -127,7 +144,15 @@ RCT_EXPORT_MODULE()
   std::lock_guard<std::mutex> guard(_setupLock);
   if (!_didSetup) {
     // Set defaults
-    _maxConcurrentLoadingTasks = _maxConcurrentLoadingTasks ?: 4;
+    NSUInteger flagLoads = (NSUInteger)MIN(MAX([self maxConcurrentImageLoadsFeatureFlag], 0.0), 64.0);
+    if (_maxConcurrentLoadingTasks == 0 && flagLoads > RCTDefaultMaxConcurrentLoadingTasks) {
+      _maxConcurrentLoadingTasks = flagLoads;
+      _budgetsLoadsByViewSize = YES;
+      _budgetLoads = (NSInteger)flagLoads;
+      _loadCosts = [NSMapTable strongToStrongObjectsMapTable];
+      _startedLoads = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+    }
+    _maxConcurrentLoadingTasks = _maxConcurrentLoadingTasks ?: RCTDefaultMaxConcurrentLoadingTasks;
     _maxConcurrentDecodingTasks = _maxConcurrentDecodingTasks ?: 2;
     _maxConcurrentDecodingBytes = _maxConcurrentDecodingBytes ?: 30 * 1024 * 1024; // 30MB
 
@@ -437,7 +462,42 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
   };
 }
 
+// The `maxConcurrentImageLoadsIOS` feature flag. A method so that tests can override it.
+- (double)maxConcurrentImageLoadsFeatureFlag
+{
+  return facebook::react::ReactNativeFeatureFlags::maxConcurrentImageLoadsIOS();
+}
+
 #pragma mark - Private Downloader Methods
+
+// The share of the load budget a load takes: 4 units for an image shown in a small view, which is
+// usually a small file, and `_budgetLoads` units otherwise (large views, and loads without a view
+// size such as prefetches).
+- (NSInteger)loadCostForViewSize:(CGSize)size
+{
+  BOOL small = size.width > 0 && size.height > 0 && size.width * size.height <= RCTSmallImageViewArea;
+  return small ? (NSInteger)RCTDefaultMaxConcurrentLoadingTasks : _budgetLoads;
+}
+
+// Whether loads are budgeted by view size. Not when the app has changed `maxConcurrentLoadingTasks`
+// since setup: its limit then applies as a plain count.
+- (BOOL)budgetsLoadsByViewSize
+{
+  return _budgetsLoadsByViewSize && _maxConcurrentLoadingTasks == (NSUInteger)_budgetLoads;
+}
+
+// Called on _URLRequestQueue when a load leaves the queue (finished, failed or cancelled).
+- (void)finishedLoadForTask:(RCTNetworkTask *)task
+{
+  if (!_budgetsLoadsByViewSize) {
+    return;
+  }
+  if ([_startedLoads containsObject:task]) {
+    [_startedLoads removeObject:task];
+    _activeLoadCost -= [[_loadCosts objectForKey:task] integerValue];
+  }
+  [_loadCosts removeObjectForKey:task];
+}
 
 - (void)dequeueTasks
 {
@@ -452,6 +512,7 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
           }
           [tasksToRemove addObject:task];
           self->_activeTasks--;
+          [self finishedLoadForTask:task];
           break;
         case RCTNetworkTaskPending:
           break;
@@ -464,6 +525,7 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
             }
             [tasksToRemove addObject:task];
             self->_activeTasks--;
+            [self finishedLoadForTask:task];
             [task cancel];
           }
           break;
@@ -489,11 +551,29 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
     }
 
     // Start queued tasks
+    BOOL budgetsLoads = [self budgetsLoadsByViewSize];
     for (RCTNetworkTask *task in self->_pendingTasks) {
-      if (MAX(self->_activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
+      if (budgetsLoads) {
+        // Queued decodes still pause loading at the default limit, so decoded images don't take
+        // more memory than before.
+        if (self->_scheduledDecodes >= (NSInteger)RCTDefaultMaxConcurrentLoadingTasks) {
+          break;
+        }
+      } else if (MAX(self->_activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
         break;
       }
       if (task.status == RCTNetworkTaskPending) {
+        if (budgetsLoads && ![self->_startedLoads containsObject:task]) {
+          NSInteger cost = [[self->_loadCosts objectForKey:task] integerValue];
+          // Loads start in order: one that doesn't fit waits, and so do the ones behind it, so a
+          // stream of small loads can't hold back a large one.
+          if (self->_activeLoadCost > 0 &&
+              self->_activeLoadCost + cost > (NSInteger)RCTDefaultMaxConcurrentLoadingTasks * self->_budgetLoads) {
+            break;
+          }
+          self->_activeLoadCost += cost;
+          [self->_startedLoads addObject:task];
+        }
         [task start];
         self->_activeTasks++;
       }
@@ -688,6 +768,7 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
         // Use networking module to load image
         dispatch_block_t cancelLoadLocal =
             [strongSelf _loadURLRequest:request
+                                   size:size
                           progressBlock:progressHandler
                         completionBlock:^(NSError *error, id imageOrData, NSURLResponse *response) {
                           completionHandler(error, imageOrData, nil, response);
@@ -717,6 +798,7 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
 }
 
 - (RCTImageLoaderCancellationBlock)_loadURLRequest:(NSURLRequest *)request
+                                              size:(CGSize)size
                                      progressBlock:(RCTImageLoaderProgressBlock)progressHandler
                                    completionBlock:(void (^)(NSError *error, id imageOrData, NSURLResponse *response))
                                                        completionHandler
@@ -800,6 +882,10 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
                              [strongSelf dequeueTasks];
                            });
                          }];
+
+  if (task && _budgetsLoadsByViewSize) {
+    [_loadCosts setObject:@([self loadCostForViewSize:size]) forKey:task];
+  }
 
   task.downloadProgressBlock = ^(int64_t progress, int64_t total) {
     if (progressHandler) {

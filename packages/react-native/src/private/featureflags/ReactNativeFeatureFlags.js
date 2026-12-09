@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<106cee5092a9454353ad00003f1f4ba6>>
  * @flow strict
  * @noformat
  */
@@ -125,6 +125,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   fuseboxScreenshotCaptureEnabled: Getter<boolean>,
   fuseboxWebSocketEventsEnabled: Getter<boolean>,
   keepTimersRunningWhileHostPausedAndroid: Getter<boolean>,
+  maxConcurrentImageLoadsIOS: Getter<number>,
   optimizedAnimatedPropUpdates: Getter<boolean>,
   overrideBySynchronousMountPropsAtMountingAndroid: Getter<boolean>,
   perfIssuesEnabled: Getter<boolean>,
@@ -536,6 +537,10 @@ export const fuseboxWebSocketEventsEnabled: Getter<boolean> = createNativeFlagGe
  * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
  */
 export const keepTimersRunningWhileHostPausedAndroid: Getter<boolean> = createNativeFlagGetter('keepTimersRunningWhileHostPausedAndroid', false);
+/**
+ * How many network images RCTImageLoader loads at once on iOS for small views (up to 300 x 300 pt). Above 4, loads share a budget: up to this many images for small views load at once, but only 4 for larger views or without a view size, as before. Does not apply when the app sets maxConcurrentLoadingTasks.
+ */
+export const maxConcurrentImageLoadsIOS: Getter<number> = createNativeFlagGetter('maxConcurrentImageLoadsIOS', 4);
 /**
  * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
  */

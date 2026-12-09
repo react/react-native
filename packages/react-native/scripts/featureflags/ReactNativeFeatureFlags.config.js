@@ -858,6 +858,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    maxConcurrentImageLoadsIOS: {
+      defaultValue: 4,
+      metadata: {
+        dateAdded: '2026-12-08',
+        description:
+          'How many network images RCTImageLoader loads at once on iOS for small views (up to 300 x 300 pt). Above 4, loads share a budget: up to this many images for small views load at once, but only 4 for larger views or without a view size, as before. Does not apply when the app sets maxConcurrentLoadingTasks.',
+        expectedReleaseValue: 8,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     optimizedAnimatedPropUpdates: {
       defaultValue: false,
       metadata: {

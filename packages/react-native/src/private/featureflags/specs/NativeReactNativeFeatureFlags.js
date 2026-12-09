@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<43c1fd5b31d179cf264d4bdc8c3f8eed>>
+ * @generated SignedSource<<cc9bfe2590dfacdf0ddd9d1e797462a4>>
  * @flow strict
  * @noformat
  */
@@ -100,6 +100,7 @@ export interface Spec extends TurboModule {
   readonly fuseboxScreenshotCaptureEnabled?: () => boolean;
   readonly fuseboxWebSocketEventsEnabled?: () => boolean;
   readonly keepTimersRunningWhileHostPausedAndroid?: () => boolean;
+  readonly maxConcurrentImageLoadsIOS?: () => number;
   readonly optimizedAnimatedPropUpdates?: () => boolean;
   readonly overrideBySynchronousMountPropsAtMountingAndroid?: () => boolean;
   readonly perfIssuesEnabled?: () => boolean;

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d1ab5abf90827325c5e8946f55da01a7>>
+ * @generated SignedSource<<e69c03ee6b25baaeae849addea328242>>
  */
 
 /**
@@ -172,6 +172,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun fuseboxWebSocketEventsEnabled(): Boolean = true
 
   override fun keepTimersRunningWhileHostPausedAndroid(): Boolean = false
+
+  override fun maxConcurrentImageLoadsIOS(): Double = 4.0
 
   override fun optimizedAnimatedPropUpdates(): Boolean = false
 
