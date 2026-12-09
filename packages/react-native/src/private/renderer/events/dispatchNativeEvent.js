@@ -33,13 +33,12 @@ import {
  * 1. Responder negotiation (touch handling, grant/release lifecycle)
  * 2. Normal event dispatch via dispatchTrustedEvent (capture/bubble phases)
  *
- * Called from the React renderer's dispatchEvent when
- * enableNativeEventTargetEventDispatching is enabled.
+ * Called from the React renderer's dispatchEvent.
  */
 export default function dispatchNativeEvent(
   target: ?EventTarget,
   type: string,
-  payload: {[string]: unknown},
+  payload: {[key: string]: unknown},
 ): void {
   // $FlowFixMe[incompatible-type] The global is backed by this implementation.
   const internalTarget = target as ?InternalEventTarget;

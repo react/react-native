@@ -26,14 +26,19 @@ struct PropsSnapshot {
   std::unique_ptr<BaseViewProps> props;
   std::unordered_set<PropName> propNames;
   std::unique_ptr<folly::dynamic> rawProps;
+  std::optional<std::string> text;
 };
+
+using FamilySet = std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>;
+using PendingSnapshotMap = std::unordered_map<Tag, std::shared_ptr<PropsSnapshot>>;
+using SnapshotMap = std::unordered_map<Tag, std::shared_ptr<const PropsSnapshot>>;
 
 struct SurfaceContext {
-  std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>> pendingMap, map;
-  std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> pendingFamilies, families;
+  PendingSnapshotMap pendingMap;
+  std::shared_ptr<const SnapshotMap> map;
+  FamilySet pendingFamilies;
+  std::shared_ptr<const FamilySet> families;
 };
-
-using SnapshotMap = std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>>;
 
 /*
  * Merges raw animated props per key, like the props merged by the animation
@@ -41,19 +46,26 @@ using SnapshotMap = std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>>;
  */
 void mergeAnimatedRawProps(folly::dynamic &target, const folly::dynamic &source);
 
+/*
+ * The children to clone `shadowNode` with so that its first RawText child shows
+ * `text`. React can replace a RawText, so it is looked up on every clone.
+ */
+std::shared_ptr<const std::vector<std::shared_ptr<const ShadowNode>>>
+childrenWithText(const ShadowNode &shadowNode, const ShadowNodeFragment &fragment, const std::string &text);
+
 class AnimatedPropsRegistry {
  public:
   void update(const std::vector<AnimationMutations> &batches);
   void initializeSurface(SurfaceId surfaceId);
   void clear(SurfaceId surfaceId);
   void clearOnSurfaceStop(SurfaceId surfaceId);
+  std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>> getMap(SurfaceId surfaceId);
 
   /*
    * Returns the tags of the views that have (pending or applied) entries in
    * the registry for the given surface.
    */
   std::vector<Tag> getTags(SurfaceId surfaceId);
-  std::pair<std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> &, SnapshotMap &> getMap(SurfaceId surfaceId);
 
  private:
   std::unordered_map<SurfaceId, SurfaceContext> surfaceContexts_;

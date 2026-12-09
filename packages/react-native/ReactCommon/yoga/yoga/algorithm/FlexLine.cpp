@@ -21,7 +21,8 @@ FlexLine calculateFlexLine(
     const float mainAxisOwnerSize,
     const float availableInnerWidth,
     const float availableInnerMainDim,
-    Node::LayoutableChildren::Iterator& iterator,
+    OrderedChildren::Iterator& iterator,
+    const OrderedChildren::Iterator childrenEnd,
     const size_t lineCount) {
   std::vector<yoga::Node*> itemsInFlow;
   itemsInFlow.reserve(node->getChildCount());
@@ -40,7 +41,6 @@ FlexLine calculateFlexLine(
   const float gap =
       node->style().computeGapForAxis(mainAxis, availableInnerMainDim);
 
-  const auto childrenEnd = node->getLayoutChildren().end();
   // Add items to the current line until it's full or we run out of items.
   for (; iterator != childrenEnd; iterator++) {
     auto child = *iterator;

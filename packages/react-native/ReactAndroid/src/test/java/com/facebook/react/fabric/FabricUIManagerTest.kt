@@ -13,14 +13,17 @@ import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.events.BatchEventDispatchedListener
+import com.facebook.react.views.text.TextLayoutManager
 import com.facebook.testutils.fakes.FakeBatchEventDispatchedListener
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -60,5 +63,19 @@ class FabricUIManagerTest {
     // DispatchIntCommandMountItem is package private so we can `as` check it.
     val className = command::class.java.name.substringAfterLast(".")
     assertThat(className).isEqualTo("DispatchIntCommandMountItem")
+  }
+
+  @Test
+  fun initializeAndInvalidate_createAndDestroySpannableCache() {
+    val originalChoreographer = ReactChoreographer.overrideInstanceForTest(mock())
+    try {
+      underTest.initialize()
+      assertThat(TextLayoutManager.getSpannableCache(reactContext)).isNotNull()
+
+      underTest.invalidate()
+      assertThat(TextLayoutManager.getSpannableCache(reactContext)).isNull()
+    } finally {
+      ReactChoreographer.overrideInstanceForTest(originalChoreographer)
+    }
   }
 }

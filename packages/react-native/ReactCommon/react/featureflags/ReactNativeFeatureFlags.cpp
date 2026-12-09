@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<dd720962e5733cb34e1b9c0358aceed0>>
+ * @generated SignedSource<<b8ae0ca5d199f6d7dd751101f8511b61>>
  */
 
 /**
@@ -38,8 +38,8 @@ bool ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() {
   return getAccessor().cxxNativeAnimatedEnabled();
 }
 
-bool ReactNativeFeatureFlags::defaultTextToOverflowHidden() {
-  return getAccessor().defaultTextToOverflowHidden();
+bool ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid() {
+  return getAccessor().deferPreparedLayoutReactTagsToMountAndroid();
 }
 
 bool ReactNativeFeatureFlags::deferTextInputTruncationIOS() {
@@ -58,16 +58,8 @@ bool ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid() {
   return getAccessor().disableIdleMountItemFrameCallbackRearmAndroid();
 }
 
-bool ReactNativeFeatureFlags::disableImageViewPreallocationAndroid() {
-  return getAccessor().disableImageViewPreallocationAndroid();
-}
-
 bool ReactNativeFeatureFlags::disableMountItemReorderingAndroid() {
   return getAccessor().disableMountItemReorderingAndroid();
-}
-
-bool ReactNativeFeatureFlags::disableSubviewClippingAndroid() {
-  return getAccessor().disableSubviewClippingAndroid();
 }
 
 bool ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid() {
@@ -86,12 +78,8 @@ bool ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid() {
   return getAccessor().enableAccumulatedUpdatesInRawPropsAndroid();
 }
 
-bool ReactNativeFeatureFlags::enableAndroidAutoOffscreenCompositingForElevation() {
-  return getAccessor().enableAndroidAutoOffscreenCompositingForElevation();
-}
-
-bool ReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations() {
-  return getAccessor().enableAndroidTextMeasurementOptimizations();
+bool ReactNativeFeatureFlags::enableAliasedTextRoleInheritance() {
+  return getAccessor().enableAliasedTextRoleInheritance();
 }
 
 bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid() {
@@ -112,6 +100,10 @@ bool ReactNativeFeatureFlags::enableCustomFocusSearchOnClippedElementsAndroid() 
 
 bool ReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync() {
   return getAccessor().enableDestroyShadowTreeRevisionAsync();
+}
+
+bool ReactNativeFeatureFlags::enableDirectSubtreeMutations() {
+  return getAccessor().enableDirectSubtreeMutations();
 }
 
 bool ReactNativeFeatureFlags::enableDoubleMeasurementFixAndroid() {
@@ -142,6 +134,10 @@ bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {
   return getAccessor().enableFlexboxAutoMinSizeInStrictMode();
 }
 
+bool ReactNativeFeatureFlags::enableFlushSync() {
+  return getAccessor().enableFlushSync();
+}
+
 bool ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid() {
   return getAccessor().enableFollowUpMountItemDispatchAndroid();
 }
@@ -162,6 +158,10 @@ bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {
   return getAccessor().enableImagePrefetchingAndroid();
 }
 
+bool ReactNativeFeatureFlags::enableImagePrepareForDisplayIOS() {
+  return getAccessor().enableImagePrepareForDisplayIOS();
+}
+
 bool ReactNativeFeatureFlags::enableImageTransparentTintColor() {
   return getAccessor().enableImageTransparentTintColor();
 }
@@ -170,12 +170,24 @@ bool ReactNativeFeatureFlags::enableImmediateUpdateModeForContentOffsetChanges()
   return getAccessor().enableImmediateUpdateModeForContentOffsetChanges();
 }
 
+bool ReactNativeFeatureFlags::enableImmediateUpdateModeForScrollContentView() {
+  return getAccessor().enableImmediateUpdateModeForScrollContentView();
+}
+
 bool ReactNativeFeatureFlags::enableImperativeEvents() {
   return getAccessor().enableImperativeEvents();
 }
 
 bool ReactNativeFeatureFlags::enableImperativeFocus() {
   return getAccessor().enableImperativeFocus();
+}
+
+bool ReactNativeFeatureFlags::enableInteractableResponderViews() {
+  return getAccessor().enableInteractableResponderViews();
+}
+
+bool ReactNativeFeatureFlags::enableInteractiveInlineButtons() {
+  return getAccessor().enableInteractiveInlineButtons();
 }
 
 bool ReactNativeFeatureFlags::enableInteropViewManagerClassLookUpOptimizationIOS() {
@@ -274,6 +286,18 @@ bool ReactNativeFeatureFlags::fixMappingOfEventPrioritiesBetweenFabricAndReact()
   return getAccessor().fixMappingOfEventPrioritiesBetweenFabricAndReact();
 }
 
+bool ReactNativeFeatureFlags::fixMultilineContentJumpAndroid() {
+  return getAccessor().fixMultilineContentJumpAndroid();
+}
+
+bool ReactNativeFeatureFlags::fixProgrammaticScrollMomentumEventsIOS() {
+  return getAccessor().fixProgrammaticScrollMomentumEventsIOS();
+}
+
+bool ReactNativeFeatureFlags::fixTextInlineViewLineHeight() {
+  return getAccessor().fixTextInlineViewLineHeight();
+}
+
 bool ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange() {
   return getAccessor().fixTextLayoutOnPixelDensityChange();
 }
@@ -350,8 +374,16 @@ bool ReactNativeFeatureFlags::skipActivityIdentityAssertionOnHostPause() {
   return getAccessor().skipActivityIdentityAssertionOnHostPause();
 }
 
+bool ReactNativeFeatureFlags::skipNativePropsForViewManagerWithDelegateAndroid() {
+  return getAccessor().skipNativePropsForViewManagerWithDelegateAndroid();
+}
+
 bool ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator() {
   return getAccessor().skipUnchangedChildrenInDifferentiator();
+}
+
+bool ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid() {
+  return getAccessor().skipUnhandledImageLoadEventsAndroid();
 }
 
 bool ReactNativeFeatureFlags::syncAndroidClipBoundsWithOverflow() {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e36243d9a174bbb6abafbfdd7e31b1f8>>
+ * @generated SignedSource<<c34bcbd25ff4e4fd0c7196cc67e9615e>>
  */
 
 /**
@@ -38,11 +38,11 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool cxxNativeAnimatedEnabled() override {
-    return false;
+    return true;
   }
 
-  bool defaultTextToOverflowHidden() override {
-    return true;
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    return false;
   }
 
   bool deferTextInputTruncationIOS() override {
@@ -61,15 +61,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
-  bool disableImageViewPreallocationAndroid() override {
-    return false;
-  }
-
   bool disableMountItemReorderingAndroid() override {
-    return false;
-  }
-
-  bool disableSubviewClippingAndroid() override {
     return false;
   }
 
@@ -89,12 +81,8 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
-  bool enableAndroidAutoOffscreenCompositingForElevation() override {
+  bool enableAliasedTextRoleInheritance() override {
     return false;
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    return true;
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
@@ -114,6 +102,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableDestroyShadowTreeRevisionAsync() override {
+    return false;
+  }
+
+  bool enableDirectSubtreeMutations() override {
     return false;
   }
 
@@ -145,6 +137,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableFlushSync() override {
+    return false;
+  }
+
   bool enableFollowUpMountItemDispatchAndroid() override {
     return false;
   }
@@ -165,6 +161,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableImagePrepareForDisplayIOS() override {
+    return true;
+  }
+
   bool enableImageTransparentTintColor() override {
     return false;
   }
@@ -173,11 +173,23 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableImmediateUpdateModeForScrollContentView() override {
+    return false;
+  }
+
   bool enableImperativeEvents() override {
     return false;
   }
 
   bool enableImperativeFocus() override {
+    return false;
+  }
+
+  bool enableInteractableResponderViews() override {
+    return false;
+  }
+
+  bool enableInteractiveInlineButtons() override {
     return false;
   }
 
@@ -277,6 +289,18 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool fixMultilineContentJumpAndroid() override {
+    return false;
+  }
+
+  bool fixProgrammaticScrollMomentumEventsIOS() override {
+    return false;
+  }
+
+  bool fixTextInlineViewLineHeight() override {
+    return false;
+  }
+
   bool fixTextLayoutOnPixelDensityChange() override {
     return false;
   }
@@ -294,7 +318,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool fuseboxFrameRecordingEnabled() override {
-    return false;
+    return true;
   }
 
   bool fuseboxScreenshotCaptureEnabled() override {
@@ -302,7 +326,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool fuseboxWebSocketEventsEnabled() override {
-    return false;
+    return true;
   }
 
   bool keepTimersRunningWhileHostPausedAndroid() override {
@@ -353,7 +377,15 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool skipNativePropsForViewManagerWithDelegateAndroid() override {
+    return false;
+  }
+
   bool skipUnchangedChildrenInDifferentiator() override {
+    return false;
+  }
+
+  bool skipUnhandledImageLoadEventsAndroid() override {
     return false;
   }
 

@@ -22,6 +22,10 @@ namespace facebook::react {
 static inline Props::Shared cloneProps(
     AnimatedProps& animatedProps,
     const ShadowNode& shadowNode) {
+  if (!animatedProps.rawProps && animatedProps.props.empty()) {
+    return ShadowNodeFragment::propsPlaceholder();
+  }
+
   PropsParserContext propsParserContext{
       shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
   Props::Shared newProps;
@@ -42,10 +46,13 @@ static inline Props::Shared cloneProps(
         propsParserContext, shadowNode.getProps(), {});
   }
 
-  auto viewProps = std::const_pointer_cast<BaseViewProps>(
-      std::static_pointer_cast<const BaseViewProps>(newProps));
-  for (auto& animatedProp : animatedProps.props) {
-    cloneProp(*viewProps, *animatedProp);
+  if (!animatedProps.props.empty()) {
+    if (auto viewProps = std::const_pointer_cast<BaseViewProps>(
+            std::dynamic_pointer_cast<const BaseViewProps>(newProps))) {
+      for (auto& animatedProp : animatedProps.props) {
+        cloneProp(*viewProps, *animatedProp);
+      }
+    }
   }
   return newProps;
 }
@@ -66,6 +73,9 @@ static void mergeMutation(
     } else {
       props.rawProps = std::move(incoming.props.rawProps);
     }
+  }
+  if (incoming.props.text) {
+    props.text = std::move(incoming.props.text);
   }
   existing.hasLayoutUpdates |= incoming.hasLayoutUpdates;
 }
@@ -100,7 +110,11 @@ AnimationBackend::AnimationBackend(
   }
 }
 
-AnimationBackend::~AnimationBackend() = default;
+AnimationBackend::~AnimationBackend() {
+  if (auto uiManager = uiManager_.lock()) {
+    uiManager->unregisterCommitHook(*commitHook_);
+  }
+}
 
 void AnimationBackend::unpackMutations(
     AnimationMutations& mutations,
@@ -126,7 +140,7 @@ void AnimationBackend::applySurfaceUpdates(
     SurfaceUpdates layoutUpdates;
     std::unordered_map<Tag, AnimatedProps> directProps;
     for (auto& [tag, mutation] : updates) {
-      if (mutation.hasLayoutUpdates) {
+      if (mutation.hasLayoutUpdates || mutation.props.text) {
         layoutUpdates.emplace(tag, std::move(mutation));
       } else {
         directProps.emplace(tag, std::move(mutation.props));
@@ -134,11 +148,14 @@ void AnimationBackend::applySurfaceUpdates(
     }
     if (!layoutUpdates.empty()) {
       // A platform may re-apply a view's earlier direct writes when mounting
-      // it, so committed views are written directly too.
+      // it, so committed views are written directly too. A mutation that only
+      // carries text has nothing to write directly.
       if (auto uiManager = uiManager_.lock()) {
         for (const auto& [tag, mutation] : layoutUpdates) {
-          uiManager->synchronouslyUpdateViewOnUIThread(
-              tag, animationbackend::packAnimatedProps(mutation.props));
+          auto props = animationbackend::packAnimatedProps(mutation.props);
+          if (!props.empty()) {
+            uiManager->synchronouslyUpdateViewOnUIThread(tag, props);
+          }
         }
       }
       commitUpdates(surfaceId, layoutUpdates);
@@ -249,15 +266,20 @@ void AnimationBackend::commitUpdates(
                           const ShadowNode& shadowNode,
                           const ShadowNodeFragment& fragment) {
                         auto newProps = ShadowNodeFragment::propsPlaceholder();
+                        auto children = fragment.children;
                         if (surfaceFamilies.contains(
                                 shadowNode.getFamilyShared())) {
                           auto& animatedProps =
                               surfaceUpdates.at(shadowNode.getTag()).props;
                           newProps = cloneProps(animatedProps, shadowNode);
+                          if (animatedProps.text) {
+                            children = childrenWithText(
+                                shadowNode, fragment, *animatedProps.text);
+                          }
                         }
                         return shadowNode.clone(
                             {.props = newProps,
-                             .children = fragment.children,
+                             .children = children,
                              .state = shadowNode.getState()});
                       }));
             },

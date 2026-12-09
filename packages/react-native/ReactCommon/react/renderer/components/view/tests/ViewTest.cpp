@@ -27,6 +27,27 @@
 
 namespace facebook::react {
 
+TEST(ViewTest, constexprBaseTraits) {
+  constexpr auto viewTraits = ViewShadowNode::BaseTraits();
+  constexpr auto rootTraits = RootShadowNode::BaseTraits();
+  constexpr auto modalTraits = ModalHostViewShadowNode::BaseTraits();
+
+  static_assert(viewTraits.check(ShadowNodeTraits::Trait::ViewKind));
+  static_assert(rootTraits.check(ShadowNodeTraits::Trait::RootNodeKind));
+  static_assert(modalTraits.check(ShadowNodeTraits::Trait::RootNodeKind));
+  static_assert(
+      modalTraits.check(ShadowNodeTraits::Trait::Unstable_uncullableView));
+
+  EXPECT_EQ(
+      rootTraits.get(),
+      ShadowNodeTraits::Trait(
+          viewTraits.get() | ShadowNodeTraits::Trait::RootNodeKind));
+  EXPECT_EQ(
+      modalTraits.get(),
+      ShadowNodeTraits::Trait(
+          rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
+}
+
 class YogaDirtyFlagTest : public ::testing::Test {
  protected:
   ComponentBuilder builder_;
@@ -328,6 +349,79 @@ TEST_F(YogaDirtyFlagTest, showingHiddenNodeMustDirtyItAndLayOutItsChildren) {
   EXPECT_EQ(child->getLayoutMetrics().frame.size.width, 42);
 }
 
+TEST_F(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
+  /*
+   * Component descriptors call `setSize` from `adopt`, which runs on every
+   * clone. Setting the size a node already has must *not* dirty its Yoga node,
+   * otherwise every commit that clones it re-runs layout.
+   */
+  auto setSize = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setSize({.width = 100, .height = 200});
+    return newShadowNode;
+  };
+
+  auto sizedRootShadowNode =
+      rootShadowNode_->cloneTree(innerShadowNode_->getFamily(), setSize);
+
+  /*
+   * Changing the size *must* dirty the Yoga node.
+   */
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*sizedRootShadowNode).layoutIfNeeded());
+
+  auto newRootShadowNode =
+      sizedRootShadowNode->cloneTree(innerShadowNode_->getFamily(), setSize);
+
+  EXPECT_FALSE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+
+  /*
+   * Changing only one dimension *must* dirty the Yoga node too.
+   */
+  auto setHeightOnly = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setSize({.width = 100, .height = 250});
+    return newShadowNode;
+  };
+
+  auto resizedRootShadowNode = newRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), setHeightOnly);
+
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*resizedRootShadowNode).layoutIfNeeded());
+}
+
+TEST_F(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
+  /*
+   * Setting the position type a node already has must *not* dirty its Yoga
+   * node.
+   */
+  auto setPositionType = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setPositionType(YGPositionTypeAbsolute);
+    return newShadowNode;
+  };
+
+  auto absoluteRootShadowNode = rootShadowNode_->cloneTree(
+      innerShadowNode_->getFamily(), setPositionType);
+
+  /*
+   * Changing the position type *must* dirty the Yoga node.
+   */
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*absoluteRootShadowNode).layoutIfNeeded());
+
+  auto newRootShadowNode = absoluteRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), setPositionType);
+
+  EXPECT_FALSE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+}
+
 TEST_F(YogaDirtyFlagTest, clonedPropsPreserveAspectRatio) {
   ContextContainer contextContainer{};
   PropsParserContext parserContext{-1, contextContainer};
@@ -536,6 +630,59 @@ TEST_F(YogaCloneTest, newChildrenCloneReflectsNewList) {
           ->getLayoutMetrics()
           .frame.origin.x,
       100);
+}
+
+// A clone that is handed its children must not keep its layout when a child,
+// although clean and styled the same, carries a different computed layout.
+// That is the case for a child revision zeroed out under a `display: none`
+// clone of the parent, which React can hold through runtime shadow node
+// reference updates while it keeps cloning from the visible parent.
+TEST_F(YogaCloneTest, newChildrenWithDifferentLayoutDirtyTheClone) {
+  auto hiddenRoot = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto hiddenProps = std::make_shared<ViewProps>();
+        auto& yogaStyle = hiddenProps->yogaStyle;
+        yogaStyle.setFlexDirection(yoga::FlexDirection::Row);
+        yogaStyle.setDimension(
+            yoga::Dimension::Width, yoga::StyleSizeLength::points(300));
+        yogaStyle.setDimension(
+            yoga::Dimension::Height, yoga::StyleSizeLength::points(100));
+        yogaStyle.setDisplay(yoga::Display::None);
+        return oldShadowNode.clone({.props = hiddenProps});
+      });
+  static_cast<RootShadowNode&>(*hiddenRoot).layoutIfNeeded();
+
+  auto zeroedChildA = hiddenRoot->getChildren()[0]->getChildren()[0];
+  ASSERT_EQ(
+      yogaNodeOf(*zeroedChildA).getLayout().dimension(yoga::Dimension::Width),
+      0);
+  ASSERT_FALSE(yogaNodeOf(*zeroedChildA).isDirty());
+
+  auto newChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              zeroedChildA->clone({}),
+              parentShadowNode_->getChildren()[1],
+              parentShadowNode_->getChildren()[2]});
+
+  auto clonedParent = parentShadowNode_->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = newChildren});
+
+  EXPECT_FALSE(
+      static_cast<const YogaLayoutableShadowNode&>(*clonedParent)
+          .getIsLayoutClean());
+
+  auto newRootShadowNode = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(),
+      [&](const ShadowNode& /*oldShadowNode*/) { return clonedParent; });
+  static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded();
+
+  const auto& laidOutChildA =
+      yogaNodeOf(*newRootShadowNode->getChildren()[0]->getChildren()[0])
+          .getLayout();
+  EXPECT_EQ(laidOutChildA.dimension(yoga::Dimension::Width), 100);
+  EXPECT_EQ(laidOutChildA.dimension(yoga::Dimension::Height), 100);
 }
 
 // Successive prop-only clones (the animation commit pattern) must each

@@ -57,6 +57,8 @@ class LayoutableShadowNode : public ShadowNode {
   struct LayoutInspectingPolicy {
     bool includeTransform{true};
     bool includeViewportOffset{false};
+    // Clip against every node with the FormsContentClip trait on the way up
+    // from the measured node.
     bool enableOverflowClipping{false};
     // When enableOverflowClipping is true, also clip against the ancestor
     // passed as the reference node. IntersectionObserver sets this false:
@@ -66,6 +68,11 @@ class LayoutableShadowNode : public ShadowNode {
     // Optional source of transforms that override `getTransform()` of the
     // inspected nodes (see `TransformOverrideProvider`). Not owned.
     const TransformOverrideProvider *transformOverrideProvider{nullptr};
+    // When enableOverflowClipping is true, expand the clip rect of every
+    // scroll container ancestor (FormsScrollContainer) by these margins
+    // before clipping (not the measured node's own clip). Percentages resolve
+    // against each clip rect. This is IntersectionObserver's `scrollMargin`.
+    std::optional<EdgeMargins> clipMargin{};
   };
 
   using UnsharedList = std::vector<LayoutableShadowNode *>;

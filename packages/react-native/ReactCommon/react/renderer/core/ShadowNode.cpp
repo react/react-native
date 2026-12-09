@@ -139,29 +139,34 @@ std::shared_ptr<ShadowNode> ShadowNode::clone(
   const auto& family = *family_;
   const auto& componentDescriptor = family.componentDescriptor_;
 
-  std::optional<RawProps> propsOverride;
-  {
-    std::lock_guard<std::mutex> lock(family.nativePropsMutex);
-    if (family.nativeProps_DEPRECATED != nullptr) {
+  std::shared_ptr<const Props> props;
+  if (auto* holder = family.getNativePropsHolder(); holder != nullptr) {
+    std::lock_guard<std::mutex> lock(holder->mutex);
+    const auto& nativeProps = holder->nativeProps;
+    if (nativeProps != nullptr) {
       if (fragment.props == ShadowNodeFragment::propsPlaceholder()) {
-        propsOverride.emplace(*family.nativeProps_DEPRECATED);
+        // Props that already include the native props don't need them
+        // applied again.
+        if (nativeProps->appliedProps != props_) {
+          // Clone existing `props_` with the family's native props to apply
+          // previously set props via `setNativeProps` API.
+          auto propsParserContext =
+              PropsParserContext{family_->getSurfaceId(), {}};
+          props = componentDescriptor.cloneProps(
+              propsParserContext, props_, RawProps(nativeProps->props));
+          nativeProps->appliedProps = props;
+        }
       } else {
-        // TODO: We might need to merge fragment.props with
-        // `family.nativeProps_DEPRECATED`.
+        // TODO: We might need to merge fragment.props with the family's
+        // native props.
       }
     }
   }
 
-  if (propsOverride) {
-    // Clone existing `props_` with `family.nativeProps_DEPRECATED` to
-    // apply previously set props via `setNativeProps` API. The parsed
-    // result escapes the lock so the rest of the clone work runs
-    // unblocked.
-    auto propsParserContext = PropsParserContext{family_->getSurfaceId(), {}};
+  if (props) {
     return componentDescriptor.cloneShadowNode(
         *this,
-        {.props = componentDescriptor.cloneProps(
-             propsParserContext, props_, std::move(*propsOverride)),
+        {.props = std::move(props),
          .children = fragment.children,
          .state = fragment.state});
   }

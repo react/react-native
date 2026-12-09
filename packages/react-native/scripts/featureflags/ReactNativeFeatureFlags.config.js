@@ -72,7 +72,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     cxxNativeAnimatedEnabled: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-03-14',
         description:
@@ -80,14 +80,14 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
-    defaultTextToOverflowHidden: {
-      defaultValue: true,
+    deferPreparedLayoutReactTagsToMountAndroid: {
+      defaultValue: false,
       metadata: {
-        dateAdded: '2026-02-13',
+        dateAdded: '2026-12-04',
         description:
-          'When enabled, sets the default overflow style for Text components to hidden instead of visible.',
+          'When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -136,17 +136,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'experimental',
     },
-    disableImageViewPreallocationAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-07',
-        description:
-          'Force disable view preallocation for images triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     disableMountItemReorderingAndroid: {
       defaultValue: false,
       metadata: {
@@ -154,17 +143,6 @@ const definitions: FeatureFlagDefinitions = {
         description:
           'Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread',
         expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    disableSubviewClippingAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-05',
-        description:
-          'Force disable subview clipping for ReactViewGroup on Android',
-        expectedReleaseValue: false,
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
@@ -214,23 +192,12 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    enableAndroidAutoOffscreenCompositingForElevation: {
+    enableAliasedTextRoleInheritance: {
       defaultValue: false,
       metadata: {
-        dateAdded: '2026-08-31',
+        dateAdded: '2026-10-30',
         description:
-          'When enabled, a View with reduced opacity that contains an elevated descendant is composited offscreen so the elevation shadow fades uniformly instead of rendering as banded per-primitive alpha.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    enableAndroidTextMeasurementOptimizations: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2025-07-01',
-        description:
-          'Enables various optimizations throughout the path of measuring text on Android.',
+          'When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -284,6 +251,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-04-29',
         description:
           'Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableDirectSubtreeMutations: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -363,6 +341,16 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'experimental',
     },
+    enableFlushSync: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
+        expectedReleaseValue: true,
+        purpose: 'release',
+      },
+      ossReleaseStage: 'canary',
+    },
     enableFollowUpMountItemDispatchAndroid: {
       defaultValue: false,
       metadata: {
@@ -417,6 +405,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableImagePrepareForDisplayIOS: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImageTransparentTintColor: {
       defaultValue: false,
       metadata: {
@@ -439,6 +438,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableImmediateUpdateModeForScrollContentView: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-17',
+        description:
+          'Apply ScrollContentView state updates synchronously on the main thread.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImperativeEvents: {
       defaultValue: false,
       metadata: {
@@ -455,6 +465,28 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2024-09-13',
         description:
           'Enable ref.focus() and ref.blur() for all views, not just TextInput.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableInteractableResponderViews: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-08-07',
+        description:
+          'Android views that declare a gesture-responder handler (e.g. PanResponder) register a no-op touch listener so they can be recognized as interactable.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableInteractiveInlineButtons: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-30',
+        description:
+          'When enabled, inline text with a button role produces a ClickableSpan (like a link).',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -595,7 +627,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'canary',
     },
     enableSwiftUIBasedFilters: {
       defaultValue: false,
@@ -718,6 +750,39 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    fixMultilineContentJumpAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-27',
+        description:
+          'Flushes TextInput state updates synchronously on Android when a multiline input changes line count, so the new height mounts in the same frame instead of the content jumping. Pairs with enableFollowUpMountItemDispatchAndroid for updates that happen during mount dispatch.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    fixProgrammaticScrollMomentumEventsIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-11',
+        description:
+          'Dispatches `onMomentumScrollBegin` and `onMomentumScrollEnd` as an ordered pair for animated programmatic scrolls on iOS, and neither for non-animated programmatic scrolls.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'canary',
+    },
+    fixTextInlineViewLineHeight: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-20',
+        description:
+          'Grows lines of text with `lineHeight` to fit taller inline views instead of letting them overflow, keeps lines after an inline view at `lineHeight` on Android, and aligns inline views with the text baseline on iOS.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'canary',
+    },
     fixTextLayoutOnPixelDensityChange: {
       defaultValue: false,
       metadata: {
@@ -761,7 +826,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     fuseboxFrameRecordingEnabled: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-03-05',
         description:
@@ -769,7 +834,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     fuseboxScreenshotCaptureEnabled: {
       defaultValue: true,
@@ -783,7 +848,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'stable',
     },
     fuseboxWebSocketEventsEnabled: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-07-11',
         description:
@@ -791,7 +856,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     keepTimersRunningWhileHostPausedAndroid: {
       defaultValue: false,
@@ -813,7 +878,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'canary',
     },
     overrideBySynchronousMountPropsAtMountingAndroid: {
       defaultValue: true,
@@ -922,12 +987,34 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipNativePropsForViewManagerWithDelegateAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-21',
+        description:
+          'Skip native prop metadata generation on Android for view managers with custom delegates. Requires their components to use static view configs.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     skipUnchangedChildrenInDifferentiator: {
       defaultValue: false,
       metadata: {
         dateAdded: '2026-10-20',
         description:
           'When a node changes, the differ leaves out its children that are unchanged in both trees instead of describing and comparing them.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    skipUnhandledImageLoadEventsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -1026,7 +1113,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'experimental',
+      ossReleaseStage: 'canary',
     },
     useTraitHiddenOnAndroid: {
       defaultValue: false,
@@ -1160,12 +1247,23 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    enableNativeEventTargetEventDispatching: {
-      defaultValue: true,
+    delayPressInInScrollView: {
+      defaultValue: false,
       metadata: {
-        dateAdded: '2026-04-13',
+        dateAdded: '2026-11-27',
         description:
-          'When enabled, the React Native renderer dispatches events through the W3C EventTarget API (addEventListener/dispatchEvent) instead of the legacy plugin-based system.',
+          'Delay `onPressIn` of `Pressable` placed inside a `ScrollView`, so press feedback does not show when the touch turns into a scroll.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableStableFabricTextIdentity: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-02',
+        description:
+          'Preserve Fabric text node identity when the text contents change.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

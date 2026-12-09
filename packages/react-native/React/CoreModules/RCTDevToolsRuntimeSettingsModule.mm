@@ -10,6 +10,8 @@
 
 #import "CoreModulesPlugins.h"
 
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED_DEVONLY
+
 struct Config {
   bool shouldReloadAndProfile = false;
   bool recordChangeDescriptions = false;
@@ -35,7 +37,11 @@ RCT_EXPORT_MODULE(ReactDevToolsRuntimeSettingsModule)
   }
 }
 
+#if !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(getReloadAndProfileConfig)
+#else
+- (id)getReloadAndProfileConfig
+#endif
 {
   return @{
     @"shouldReloadAndProfile" : @(_config.shouldReloadAndProfile),
@@ -51,7 +57,13 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(getReloadAndProfileConfig)
 
 @end
 
+#endif // REACT_NATIVE_DEBUGGER_ENABLED_DEVONLY
+
 Class RCTDevToolsRuntimeSettingsCls(void)
 {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED_DEVONLY
   return RCTDevToolsRuntimeSettingsModule.class;
+#else
+  return nil;
+#endif
 }

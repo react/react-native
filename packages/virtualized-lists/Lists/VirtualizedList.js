@@ -430,7 +430,7 @@ class VirtualizedList extends StateSafePureComponent<
       return false;
     }
 
-    const cell = this._cellRefs[cellKey];
+    const cell = this._cellRefs[cellKey]?.current;
     if (cell == null) {
       return null;
     }
@@ -612,7 +612,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     if (__DEV__ && !this._hasWarned.flexWrap) {
-      // $FlowFixMe[underconstrained-implicit-instantiation]
       const flatStyles = StyleSheet.flatten(this.props.contentContainerStyle);
       if (flatStyles != null && flatStyles.flexWrap === 'wrap') {
         console.warn(
@@ -904,18 +903,26 @@ class VirtualizedList extends StateSafePureComponent<
     // first and last could be stale (e.g. if a new, shorter items props is passed in), so we make
     // sure we're rendering a reasonable range here.
     const itemCount = newProps.getItemCount(newProps.data);
-    if (itemCount === prevState.renderMask.numCells()) {
-      return prevState;
-    }
-
-    let maintainVisibleContentPositionAdjustment: ?number = null;
     const prevFirstVisibleItemKey = prevState.firstVisibleItemKey;
     const minIndexForVisible =
       newProps.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
     const newFirstVisibleItemKey =
-      newProps.getItemCount(newProps.data) > minIndexForVisible
+      itemCount > minIndexForVisible
         ? VirtualizedList._getItemKey(newProps, minIndexForVisible)
         : null;
+    // React applies queued state updaters before getDerivedStateFromProps, so
+    // `_updateCellsToRender` may have already sized `renderMask` for the new
+    // data. An unchanged count then doesn't rule out a prepend, so with
+    // maintainVisibleContentPosition the key must be unchanged as well.
+    if (
+      itemCount === prevState.renderMask.numCells() &&
+      (newProps.maintainVisibleContentPosition == null ||
+        newFirstVisibleItemKey === prevFirstVisibleItemKey)
+    ) {
+      return prevState;
+    }
+
+    let maintainVisibleContentPositionAdjustment: ?number = null;
     if (
       newProps.maintainVisibleContentPosition != null &&
       prevFirstVisibleItemKey != null &&
@@ -1017,9 +1024,7 @@ class VirtualizedList extends StateSafePureComponent<
           onUpdateSeparators={this._onUpdateSeparators}
           onCellFocusCapture={this._onCellFocusCapture}
           onUnmount={this._onCellUnmount}
-          ref={ref => {
-            this._cellRefs[key] = ref;
-          }}
+          ref={this._getCellRef(key)}
           renderItem={renderItem}
           {...(shouldListenForLayout && {
             onCellLayout: this._onCellLayout,
@@ -1053,8 +1058,8 @@ class VirtualizedList extends StateSafePureComponent<
 
   _onUpdateSeparators = (keys: Array<?string>, newProps: any) => {
     keys.forEach(key => {
-      const ref = key != null && this._cellRefs[key];
-      ref && ref.updateSeparatorProps(newProps);
+      const cell = key != null ? this._cellRefs[key]?.current : null;
+      cell?.updateSeparatorProps(newProps);
     });
   };
 
@@ -1152,13 +1157,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     return cloneElement(element, {
-      onLayout: (event: LayoutChangeEvent) => {
-        this._onLayoutEmpty(event);
-        // $FlowFixMe[prop-missing] React.Element internal inspection
-        if (element.props.onLayout) {
-          element.props.onLayout(event);
-        }
-      },
       // $FlowFixMe[prop-missing] React.Element internal inspection
       style: StyleSheet.compose(inversionStyle, element.props.style),
     });
@@ -1191,7 +1189,6 @@ class VirtualizedList extends StateSafePureComponent<
         ListHeaderComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListHeaderComponent />
       );
       cells.push(
@@ -1225,7 +1222,6 @@ class VirtualizedList extends StateSafePureComponent<
           ListEmptyComponent
         ) : (
           // $FlowFixMe[not-a-component]
-          // $FlowFixMe[incompatible-type]
           <ListEmptyComponent />
         )
       ) as any;
@@ -1314,7 +1310,6 @@ class VirtualizedList extends StateSafePureComponent<
         ListFooterComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListFooterComponent />
       );
       cells.push(
@@ -1471,7 +1466,9 @@ class VirtualizedList extends StateSafePureComponent<
     }
   }
 
-  _cellRefs: {[string]: null | CellRenderer<any>} = {};
+  // One ref object per cell key, kept across renders so React doesn't detach
+  // and re-attach every cell's ref on each commit.
+  _cellRefs: {[key: string]: {current: null | CellRenderer<any>}} = {};
   _fillRateHelper: FillRateHelper;
   _listMetrics: ListMetricsAggregator = new ListMetricsAggregator();
   _footerLength = 0;
@@ -1479,7 +1476,7 @@ class VirtualizedList extends StateSafePureComponent<
   _hasTriggeredInitialScrollToIndex = false;
   _hasInteracted = false;
   _hasMore = false;
-  _hasWarned: {[string]: boolean} = {};
+  _hasWarned: {[key: string]: boolean} = {};
   _headerLength = 0;
   _hiPriInProgress: boolean = false; // flag to prevent infinite hiPri cell limit update
   _hiPriUpdateId: number = 0;
@@ -1553,14 +1550,11 @@ class VirtualizedList extends StateSafePureComponent<
           '`',
       );
       return (
-        // $FlowFixMe[prop-missing] Invalid prop usage
-        // $FlowFixMe[incompatible-use]
         <ScrollView
           {...props}
           refreshControl={
             props.refreshControl == null ? (
               <RefreshControl
-                // $FlowFixMe[incompatible-type]
                 refreshing={props.refreshing}
                 onRefresh={onRefresh}
                 progressViewOffset={props.progressViewOffset}
@@ -1572,8 +1566,6 @@ class VirtualizedList extends StateSafePureComponent<
         />
       );
     } else {
-      // $FlowFixMe[prop-missing] Invalid prop usage
-      // $FlowFixMe[incompatible-use]
       return <ScrollView {...props} />;
     }
   };
@@ -1609,6 +1601,15 @@ class VirtualizedList extends StateSafePureComponent<
       this._updateCellsToRender();
     }
   };
+
+  _getCellRef(cellKey: string): {current: null | CellRenderer<any>} {
+    let ref = this._cellRefs[cellKey];
+    if (ref == null) {
+      ref = {current: null};
+      this._cellRefs[cellKey] = ref;
+    }
+    return ref;
+  }
 
   _onCellUnmount = (cellKey: string) => {
     delete this._cellRefs[cellKey];
@@ -1661,6 +1662,7 @@ class VirtualizedList extends StateSafePureComponent<
             this._notifyCrossOrientationChildren();
           }
         },
+        // $FlowFixMe[missing-local-annot]
         error => {
           console.warn(
             "VirtualizedList: Encountered an error while measuring a list's" +
@@ -1693,10 +1695,6 @@ class VirtualizedList extends StateSafePureComponent<
     this.props.onLayout && this.props.onLayout(e);
     this._scheduleCellsToRenderUpdate();
     this._maybeCallOnEdgeReached();
-  };
-
-  _onLayoutEmpty = (e: LayoutChangeEvent) => {
-    this.props.onLayout && this.props.onLayout(e);
   };
 
   _getFooterCellKey(): string {
@@ -2263,13 +2261,13 @@ class VirtualizedList extends StateSafePureComponent<
     // Keep a viewport's worth of content around the last focused cell to allow
     // random navigation around it without any blanking. E.g. tabbing from one
     // focused item out of viewport to another.
-    if (!(
-      this._lastFocusedCellKey && this._cellRefs[this._lastFocusedCellKey]
-    )) {
+    const lastFocusedCellRenderer =
+      this._lastFocusedCellKey != null
+        ? this._cellRefs[this._lastFocusedCellKey]?.current
+        : null;
+    if (lastFocusedCellRenderer == null) {
       return [];
     }
-
-    const lastFocusedCellRenderer = this._cellRefs[this._lastFocusedCellKey];
     const focusedCellIndex = lastFocusedCellRenderer.props.index;
     const itemCount = props.getItemCount(props.data);
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @fantom_flags enableResizeObserverByDefault:true
+ * @fantom_flags enableResizeObserverByDefault:true enableFabricCommitBranching:* enableFlushSync:true
  * @flow strict-local
  * @format
  */
@@ -17,11 +17,13 @@ import type ResizeObserverSizeType from '../ResizeObserverSize';
 import type {HostInstance} from 'react-native';
 
 import {createShadowNodeReferenceCountingRef} from '../../../__tests__/utilities/ShadowNodeReferenceCounter';
+// Queue-idle assertions have no public Fantom wrapper.
+import NativeFantom from '../../../testing/fantom/specs/NativeFantom';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {createRef} from 'react';
-import {View} from 'react-native';
+import {createRef, useLayoutEffect, useState} from 'react';
+import {View, flushSync} from 'react-native';
 
 declare const ResizeObserver: Class<ResizeObserverType>;
 declare const ResizeObserverEntry: Class<ResizeObserverEntryType>;
@@ -1561,7 +1563,397 @@ describe('ResizeObserver', () => {
     });
   });
 
+  describe('native layout updates', () => {
+    it('should not enqueue a wake when a native commit has no dirty observed family', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const callback = jest.fn();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 50, height: 40}}>
+            <View style={{width: 50, height: 40}} ref={nodeRef} />
+          </View>,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(node);
+      });
+      NativeFantom.validateEmptyMessageQueue();
+
+      Fantom.runOnUIThread(() => root.updateSurfaceConstraints(200, 160));
+      NativeFantom.validateEmptyMessageQueue();
+      expect(callback).toHaveBeenCalledTimes(1);
+      Fantom.runTask(() => {
+        const rect = node.getBoundingClientRect();
+        expect([rect.x, rect.y, rect.width, rect.height]).toEqual([
+          0, 0, 50, 40,
+        ]);
+      });
+    });
+
+    it('should not notify when only the observed target position changes', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const callback = jest.fn();
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'flex-end',
+              justifyContent: 'flex-end',
+            }}>
+            <View style={{width: 50, height: 40}} ref={nodeRef} />
+          </View>,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(node);
+      });
+      NativeFantom.validateEmptyMessageQueue();
+      Fantom.runOnUIThread(() => root.updateSurfaceConstraints(200, 160));
+      Fantom.runWorkLoop();
+      expect(callback).toHaveBeenCalledTimes(1);
+      Fantom.runTask(() => {
+        const rect = node.getBoundingClientRect();
+        expect([rect.x, rect.y, rect.width, rect.height]).toEqual([
+          150, 120, 50, 40,
+        ]);
+      });
+    });
+
+    it('should not notify when a native padding change preserves the observed border box', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const callback = jest.fn();
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{width: 100, height: 60, padding: '10%'}}
+            ref={nodeRef}
+          />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(node, {box: 'border-box'});
+      });
+      NativeFantom.validateEmptyMessageQueue();
+      Fantom.runOnUIThread(() => root.updateSurfaceConstraints(200, 160));
+      Fantom.runWorkLoop();
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wake when a native padding change resizes the observed content box', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const widths: Array<number> = [];
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{width: 100, height: 60, padding: '10%'}}
+            ref={nodeRef}
+          />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries =>
+          widths.push(entries[0].contentRect.width),
+        );
+        observer.observe(node);
+      });
+      expect(widths).toEqual([80]);
+      Fantom.runOnUIThread(() => root.updateSurfaceConstraints(200, 160));
+      expect(widths).toEqual([80]);
+      Fantom.runWorkLoop();
+      expect(widths).toEqual([80, 60]);
+    });
+
+    it('should deliver a native resize without onLayout or an unrelated JS task', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const sizes: Array<[number, number]> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: '100%', height: '100%'}} ref={nodeRef} />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          sizes.push([
+            entries[0].contentRect.width,
+            entries[0].contentRect.height,
+          ]);
+        });
+        observer.observe(node);
+      });
+
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+      });
+      expect(sizes).toEqual([[100, 80]]);
+      Fantom.runWorkLoop();
+      expect(sizes).toEqual([
+        [100, 80],
+        [200, 160],
+      ]);
+    });
+
+    it('should dispatch ResizeObserver before onLayout for a native resize', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{width: '100%', height: '100%'}}
+            ref={nodeRef}
+            onLayout={event =>
+              events.push(`layout:${event.nativeEvent.layout.width}`)
+            }
+          />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          events.push(`resize:${entries[0].contentRect.width}`);
+        });
+        observer.observe(node);
+      });
+      events.length = 0;
+
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+      });
+      expect(events).toEqual([]);
+      Fantom.runWorkLoop();
+      expect(events).toEqual(['resize:200', 'layout:200']);
+    });
+
+    it('should preserve an onLayout task queued before observation starts', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{width: '100%', height: '100%'}}
+            ref={nodeRef}
+            onLayout={event => {
+              events.push(`layout:${event.nativeEvent.layout.width}`);
+            }}
+          />,
+        );
+      });
+      events.length = 0;
+      const node = nullthrows(nodeRef.current);
+
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+      });
+      // Register without flushing the already queued native event task.
+      observer = new ResizeObserver(entries => {
+        events.push(`resize:${entries[0].contentRect.width}`);
+      });
+      observer.observe(node);
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(300, 240);
+      });
+      expect(events).toEqual([]);
+      Fantom.runWorkLoop();
+      // Events queued before observe() retain their place in the task queue.
+      expect(events).toEqual(['layout:300', 'resize:300']);
+    });
+
+    it('should coalesce native resizes before dispatching onLayout', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            style={{width: '100%', height: '100%'}}
+            ref={nodeRef}
+            onLayout={event =>
+              events.push(`layout:${event.nativeEvent.layout.width}`)
+            }
+          />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          events.push(`resize:${entries[0].contentRect.width}`);
+        });
+        observer.observe(node);
+      });
+      events.length = 0;
+
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+        root.updateSurfaceConstraints(300, 240);
+      });
+      expect(events).toEqual([]);
+      Fantom.runWorkLoop();
+      expect(events).toEqual(['resize:300', 'layout:300']);
+    });
+
+    it('should not schedule a resize notification for an unobserved surface', () => {
+      const observedRef = createRef<HostInstance>();
+      const observedRoot = Fantom.createRoot();
+      const otherRoot = Fantom.createRoot();
+      const callback = jest.fn();
+
+      Fantom.runTask(() => {
+        observedRoot.render(<View ref={observedRef} />);
+        otherRoot.render(<View style={{width: '100%', height: '100%'}} />);
+      });
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(nullthrows(observedRef.current));
+      });
+      expect(callback).toHaveBeenCalledTimes(1);
+      NativeFantom.validateEmptyMessageQueue();
+
+      Fantom.runOnUIThread(() => {
+        otherRoot.updateSurfaceConstraints(200, 160);
+      });
+      NativeFantom.validateEmptyMessageQueue();
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it('should handle reconnecting before a disconnected wake is drained', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const firstCallback = jest.fn();
+      const secondCallback = jest.fn();
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: '100%', height: '100%'}} ref={nodeRef} />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(firstCallback);
+        observer.observe(node);
+      });
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+      });
+      observer.disconnect();
+      // Reconnect while the previous connection's wake is still queued.
+      observer = new ResizeObserver(secondCallback);
+      observer.observe(node);
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(300, 240);
+      });
+      Fantom.runWorkLoop();
+      expect(firstCallback).toHaveBeenCalledTimes(1);
+      expect(secondCallback).toHaveBeenCalledTimes(1);
+      expect(secondCallback.mock.lastCall[0][0].contentRect.width).toBe(300);
+    });
+
+    it('should discard a queued resize after disconnect and allow reconnecting', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot({viewportWidth: 100, viewportHeight: 80});
+      const sizes: Array<number> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: '100%', height: '100%'}} ref={nodeRef} />,
+        );
+      });
+      const node = nullthrows(nodeRef.current);
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries =>
+          sizes.push(entries[0].contentRect.width),
+        );
+        observer.observe(node);
+      });
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(200, 160);
+      });
+      observer.disconnect();
+      Fantom.runWorkLoop();
+      expect(sizes).toEqual([100]);
+
+      Fantom.runTask(() => observer.observe(node));
+      expect(sizes).toEqual([100, 200]);
+      Fantom.runOnUIThread(() => {
+        root.updateSurfaceConstraints(300, 240);
+      });
+      Fantom.runWorkLoop();
+      expect(sizes).toEqual([100, 200, 300]);
+    });
+  });
+
   describe('delivery timing', () => {
+    it('should report the committed size when observing from a ref callback', () => {
+      const root = Fantom.createRoot();
+      const sizes: Array<[number, number]> = [];
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          const entry = entries[0];
+          sizes.push([
+            entry.contentRect.width,
+            entry.target.getBoundingClientRect().width,
+          ]);
+        });
+        root.render(
+          <View
+            style={{width: 100, height: 50}}
+            ref={node => {
+              if (node != null) {
+                observer.observe(node);
+              }
+            }}
+          />,
+        );
+      });
+      expect(sizes).toEqual([[100, 100]]);
+    });
+
+    it('should report the committed size when observing from a layout effect', () => {
+      const root = Fantom.createRoot();
+      const nodeRef = createRef<HostInstance>();
+      const sizes: Array<[number, number]> = [];
+      component Box(width: number) {
+        useLayoutEffect(() => {
+          const node = nullthrows(nodeRef.current);
+          observer.observe(node);
+          return () => observer.unobserve(node);
+        }, []);
+        return <View ref={nodeRef} style={{width, height: 50}} />;
+      }
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          const entry = entries[0];
+          sizes.push([
+            entry.contentRect.width,
+            entry.target.getBoundingClientRect().width,
+          ]);
+        });
+        root.render(<Box width={100} />);
+      });
+      expect(sizes).toEqual([[100, 100]]);
+      Fantom.runTask(() => root.render(<Box width={200} />));
+      expect(sizes).toEqual([
+        [100, 100],
+        [200, 200],
+      ]);
+    });
+
     it('should deliver observations before a task scheduled from the same tick', () => {
       const nodeRef = createRef<HostInstance>();
       const root = Fantom.createRoot();
@@ -1588,6 +1980,440 @@ describe('ResizeObserver', () => {
       });
 
       expect(events).toEqual(['callback', 'task']);
+    });
+
+    it('should drain callback microtasks without requiring another task', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(<View ref={nodeRef} style={{width: 100, height: 50}} />);
+      });
+
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(async () => {
+          events.push('callback:start');
+          queueMicrotask(() => {
+            events.push('microtask');
+            queueMicrotask(() => events.push('nested microtask'));
+          });
+          const reaction = Promise.resolve().then(() => {
+            events.push('promise reaction');
+          });
+          events.push('callback:end');
+          await Promise.resolve();
+          events.push('await continuation');
+          await reaction;
+        });
+        observer.observe(nullthrows(nodeRef.current));
+      });
+
+      expect(events).toEqual([
+        'callback:start',
+        'callback:end',
+        'microtask',
+        'promise reaction',
+        'await continuation',
+        'nested microtask',
+      ]);
+    });
+
+    it('should drain microtasks between observer callbacks in the same broadcast', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(<View ref={nodeRef} style={{width: 100, height: 50}} />);
+      });
+
+      observer = new ResizeObserver(() => {
+        events.push('first callback');
+        queueMicrotask(() => events.push('microtask'));
+        return Promise.resolve().then(() => {
+          events.push('promise reaction');
+        });
+      });
+      const secondObserver = new ResizeObserver(() => {
+        events.push('second callback');
+      });
+
+      try {
+        Fantom.runTask(() => {
+          const node = nullthrows(nodeRef.current);
+          observer.observe(node);
+          secondObserver.observe(node);
+          Fantom.scheduleTask(() => {
+            events.push('task');
+          });
+        });
+
+        expect(events).toEqual([
+          'first callback',
+          'microtask',
+          'promise reaction',
+          'second callback',
+          'task',
+        ]);
+      } finally {
+        Fantom.runTask(() => secondObserver.disconnect());
+      }
+    });
+
+    it('should not drain microtasks inside a synchronous measure callback', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(<View ref={nodeRef} style={{width: 100, height: 50}} />);
+      });
+
+      Fantom.runTask(() => {
+        events.push('task:start');
+        queueMicrotask(() => events.push('task microtask'));
+        nullthrows(nodeRef.current).measure(() => {
+          events.push('measure callback');
+          queueMicrotask(() => events.push('measure microtask'));
+        });
+        events.push('task:end');
+      });
+
+      expect(events).toEqual([
+        'task:start',
+        'measure callback',
+        'task:end',
+        'task microtask',
+        'measure microtask',
+      ]);
+    });
+
+    it('should finish nested native callbacks and the current microtask before draining more jobs', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(<View ref={nodeRef} style={{width: 100, height: 50}} />);
+      });
+      const node = nullthrows(nodeRef.current);
+
+      observer = new ResizeObserver(() => {
+        events.push('observer:start');
+        queueMicrotask(() => {
+          events.push('first microtask:start');
+          node.measure(() => {
+            events.push('microtask measure callback');
+            queueMicrotask(() => events.push('nested microtask'));
+          });
+          events.push('first microtask:end');
+        });
+        node.measure(() => {
+          events.push('observer measure callback');
+          queueMicrotask(() => events.push('second microtask'));
+        });
+        events.push('observer:end');
+      });
+      const secondObserver = new ResizeObserver(() => {
+        events.push('second observer');
+      });
+
+      try {
+        Fantom.runTask(() => {
+          observer.observe(node);
+          secondObserver.observe(node);
+        });
+        expect(events).toEqual([
+          'observer:start',
+          'observer measure callback',
+          'observer:end',
+          'first microtask:start',
+          'microtask measure callback',
+          'first microtask:end',
+          'second microtask',
+          'nested microtask',
+          'second observer',
+        ]);
+      } finally {
+        Fantom.runTask(() => secondObserver.disconnect());
+      }
+    });
+
+    it('should let a microtask disconnect a later observer before its callback', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(<View ref={nodeRef} style={{width: 100, height: 50}} />);
+      });
+
+      observer = new ResizeObserver(() => {
+        events.push('first observer');
+        queueMicrotask(() => {
+          events.push('disconnect');
+          secondObserver.disconnect();
+        });
+      });
+      const secondObserver = new ResizeObserver(() => {
+        events.push('second observer');
+      });
+      try {
+        Fantom.runTask(() => {
+          const node = nullthrows(nodeRef.current);
+          observer.observe(node);
+          secondObserver.observe(node);
+        });
+        expect(events).toEqual(['first observer', 'disconnect']);
+      } finally {
+        Fantom.runTask(() => secondObserver.disconnect());
+      }
+    });
+
+    it('should retain a later observer target across removal and garbage collection in a checkpoint', () => {
+      const firstRef = createRef<HostInstance>();
+      const removedRef = createRef<HostInstance>();
+      const remainingRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(
+          <>
+            <View key="first" ref={firstRef} style={{width: 50, height: 10}} />
+            <View
+              key="removed"
+              ref={removedRef}
+              style={{width: 70, height: 10}}
+            />
+            <View
+              key="remaining"
+              ref={remainingRef}
+              style={{width: 80, height: 10}}
+            />
+          </>,
+        );
+      });
+      let removedTarget: ?HostInstance = nullthrows(removedRef.current);
+      let weakTarget: ?WeakRef<HostInstance> = null;
+      let deliveredTarget: ?HostInstance = null;
+      observer = new ResizeObserver(entries => {
+        if (entries[0].contentRect.width === 0) {
+          events.push('first observer');
+          secondObserver.unobserve(nullthrows(removedTarget));
+          removedTarget = null;
+          queueMicrotask(() => {
+            global.gc();
+            events.push('gc');
+          });
+        }
+      });
+      const secondObserver = new ResizeObserver(entries => {
+        if (entries[0].contentRect.width === 0) {
+          events.push('second observer');
+          expect(entries).toHaveLength(1);
+          deliveredTarget = entries[0].target;
+        }
+      });
+
+      try {
+        Fantom.runTask(() => {
+          weakTarget = new WeakRef(nullthrows(removedTarget));
+          observer.observe(nullthrows(firstRef.current));
+          secondObserver.observe(nullthrows(removedTarget));
+          secondObserver.observe(nullthrows(remainingRef.current));
+        });
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              key="remaining"
+              ref={remainingRef}
+              style={{width: 80, height: 10}}
+            />,
+          );
+        });
+        expect(events).toEqual(['first observer', 'gc', 'second observer']);
+        Fantom.runTask(() => {
+          expect(deliveredTarget).toBe(
+            nullthrows(nullthrows(weakTarget).deref()),
+          );
+        });
+        expect(nullthrows(deliveredTarget).isConnected).toBe(false);
+      } finally {
+        Fantom.runTask(() => secondObserver.disconnect());
+      }
+    });
+
+    it('should retain fatal cleanup for an uncaught observer microtask error', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            ref={nodeRef}
+            style={{width: 100, height: 50}}
+          />,
+        );
+      });
+
+      observer = new ResizeObserver(entries => {
+        if (entries[0].contentRect.width === 200) {
+          events.push('first observer');
+          queueMicrotask(() => {
+            events.push('throwing microtask');
+            throw new Error('resize microtask failed');
+          });
+          queueMicrotask(() => events.push('later microtask'));
+          Fantom.scheduleTask(() => {
+            events.push('later task');
+          });
+        }
+      });
+      const secondObserver = new ResizeObserver(entries => {
+        if (entries[0].contentRect.width === 200) {
+          events.push('second observer');
+        }
+      });
+
+      try {
+        Fantom.runTask(() => {
+          const node = nullthrows(nodeRef.current);
+          observer.observe(node);
+          secondObserver.observe(node);
+        });
+        expect(() => {
+          Fantom.runTask(() => {
+            root.render(
+              <View
+                collapsable={false}
+                ref={nodeRef}
+                style={{width: 200, height: 50}}
+              />,
+            );
+          });
+        }).toThrow('resize microtask failed');
+        expect(events).toEqual(['first observer', 'throwing microtask']);
+        expect(
+          root
+            .getRenderedOutput({
+              includeLayoutMetrics: true,
+              props: ['layoutMetrics-frame'],
+            })
+            .toJSX(),
+        ).toEqual(
+          <rn-view layoutMetrics-frame="{x:0,y:0,width:100,height:50}" />,
+        );
+      } finally {
+        Fantom.runTask(() => secondObserver.disconnect());
+      }
+    });
+
+    it('should run callback microtasks before mounting the reported resize', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<[string, React.Node]> = [];
+      const readMountedOutput = () =>
+        root
+          .getRenderedOutput({
+            includeLayoutMetrics: true,
+            props: ['layoutMetrics-frame'],
+          })
+          .toJSX();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            ref={nodeRef}
+            style={{width: 100, height: 50}}
+          />,
+        );
+      });
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          if (entries[0].contentRect.width !== 200) {
+            return;
+          }
+          events.push(['callback', readMountedOutput()]);
+          queueMicrotask(() => {
+            events.push(['microtask', readMountedOutput()]);
+          });
+          Fantom.scheduleTask(() => {
+            events.push(['task', readMountedOutput()]);
+          });
+        });
+        observer.observe(nullthrows(nodeRef.current));
+      });
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            ref={nodeRef}
+            style={{width: 200, height: 50}}
+          />,
+        );
+      });
+
+      // Fantom exposes mounting, not a physical display's paint boundary.
+      expect(events).toEqual([
+        [
+          'callback',
+          <rn-view layoutMetrics-frame="{x:0,y:0,width:100,height:50}" />,
+        ],
+        [
+          'microtask',
+          <rn-view layoutMetrics-frame="{x:0,y:0,width:100,height:50}" />,
+        ],
+        [
+          'task',
+          <rn-view layoutMetrics-frame="{x:0,y:0,width:200,height:50}" />,
+        ],
+      ]);
+      expect(readMountedOutput()).toEqual(
+        <rn-view layoutMetrics-frame="{x:0,y:0,width:200,height:50}" />,
+      );
+    });
+
+    it('should gather a deeper target observed in a microtask before the next task', () => {
+      const parentRef = createRef<HostInstance>();
+      const childRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View ref={parentRef} style={{width: 100, height: 50}}>
+            <View ref={childRef} style={{width: 80, height: 40}} />
+          </View>,
+        );
+      });
+
+      Fantom.runTask(() => {
+        const parent = nullthrows(parentRef.current);
+        const child = nullthrows(childRef.current);
+        observer = new ResizeObserver(entries => {
+          if (entries[0].target === parent) {
+            events.push('parent callback');
+            queueMicrotask(() => {
+              events.push('microtask');
+              observer.observe(child);
+            });
+          } else {
+            events.push('child callback');
+          }
+        });
+        observer.observe(parent);
+        Fantom.scheduleTask(() => {
+          events.push('task');
+        });
+      });
+
+      expect(events).toEqual([
+        'parent callback',
+        'microtask',
+        'child callback',
+        'task',
+      ]);
     });
 
     it('should let a callback read the committed layout it is reporting on', () => {
@@ -1623,6 +2449,86 @@ describe('ResizeObserver', () => {
       // its layout reads must still resolve to the commit it reports on.
       expect(observed).toEqual(['100:100', '200:200']);
     });
+
+    describe('updates from the callback', () => {
+      function renderBoxReactingToResize(
+        updateChild: (update: () => void) => void,
+      ): {
+        root: Fantom.Root,
+        resizeAndGetMountedLogsAfterPaint: () => ReadonlyArray<string>,
+      } {
+        const root = Fantom.createRoot();
+        const nodeRef = createRef<HostInstance>();
+        let setShowChild: (showChild: boolean) => void = () => {};
+
+        component Box(width: number) {
+          const [showChild, _setShowChild] = useState(false);
+          setShowChild = _setShowChild;
+          return (
+            <View ref={nodeRef} nativeID="box" style={{width, height: 50}}>
+              {showChild ? <View nativeID="child" /> : null}
+            </View>
+          );
+        }
+
+        Fantom.runTask(() => {
+          root.render(<Box width={100} />);
+        });
+
+        let logsAfterPaint: ?ReadonlyArray<string> = null;
+        Fantom.runTask(() => {
+          observer = new ResizeObserver(entries => {
+            if (entries[0].contentRect.width !== 200) {
+              return;
+            }
+            // Scheduled before the update, so it runs right after the paint
+            // for this layout pass (and before any React task it schedules).
+            Fantom.scheduleTask(() => {
+              logsAfterPaint = root.takeMountingManagerLogs();
+            });
+            updateChild(() => setShowChild(true));
+          });
+          observer.observe(nullthrows(nodeRef.current));
+        });
+        root.takeMountingManagerLogs();
+
+        return {
+          root,
+          resizeAndGetMountedLogsAfterPaint: () => {
+            Fantom.runTask(() => {
+              root.render(<Box width={200} />);
+            });
+            return nullthrows(logsAfterPaint);
+          },
+        };
+      }
+
+      it('should paint updates flushed with flushSync in the same layout pass', () => {
+        const {root, resizeAndGetMountedLogsAfterPaint} =
+          renderBoxReactingToResize(update => nullthrows(flushSync)(update));
+
+        const logsAfterPaint = resizeAndGetMountedLogsAfterPaint();
+
+        expect(logsAfterPaint).toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+        expect(root.takeMountingManagerLogs()).toEqual([]);
+      });
+
+      it('should paint updates not flushed with flushSync in a later layout pass', () => {
+        const {root, resizeAndGetMountedLogsAfterPaint} =
+          renderBoxReactingToResize(update => update());
+
+        const logsAfterPaint = resizeAndGetMountedLogsAfterPaint();
+
+        expect(logsAfterPaint).not.toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+        expect(root.takeMountingManagerLogs()).toContain(
+          'Create {type: "View", nativeID: "child"}',
+        );
+      });
+    });
   });
 
   describe('callback error handling', () => {
@@ -1635,10 +2541,13 @@ describe('ResizeObserver', () => {
       });
 
       const node = nullthrows(nodeRef.current);
+      const events: Array<string> = [];
       const callback1: ResizeObserverMockCallback = jest.fn(() => {
+        events.push('throwing observer');
+        queueMicrotask(() => events.push('microtask'));
         throw new Error('observer 1 failed');
       });
-      const callback2 = jest.fn();
+      const callback2 = jest.fn(() => events.push('second observer'));
       let observer1: ResizeObserver;
       let observer2: ResizeObserver;
 
@@ -1657,6 +2566,11 @@ describe('ResizeObserver', () => {
 
         expect(callback1).toHaveBeenCalledTimes(1);
         expect(callback2).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          'throwing observer',
+          'microtask',
+          'second observer',
+        ]);
         expect(errorSpy).toHaveBeenCalled();
       } finally {
         // $FlowExpectedError[cannot-write]
@@ -1665,6 +2579,108 @@ describe('ResizeObserver', () => {
           observer1.disconnect();
           observer2.disconnect();
         });
+      }
+    });
+
+    it('should abort pending work when reporting an observer error throws', () => {
+      const firstRef = createRef<HostInstance>();
+      const childRef = createRef<HostInstance>();
+      const secondRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+      const events: Array<string> = [];
+
+      component Boxes(width: number) {
+        return (
+          <>
+            <View
+              collapsable={false}
+              ref={firstRef}
+              style={{width, height: 50}}>
+              <View
+                collapsable={false}
+                ref={childRef}
+                style={{width: 40, height: 20}}
+              />
+            </View>
+            <View
+              collapsable={false}
+              ref={secondRef}
+              style={{width, height: 50}}
+            />
+          </>
+        );
+      }
+
+      Fantom.runTask(() => root.render(<Boxes width={100} />));
+      const child = nullthrows(childRef.current);
+      observer = new ResizeObserver(entries => {
+        const entry = entries[0];
+        if (entry.target === child) {
+          events.push('child delivery');
+          return;
+        }
+        if (entry.contentRect.width !== 200) {
+          return;
+        }
+        events.push('first observer');
+        queueMicrotask(() => {
+          events.push('microtask');
+          observer.observe(child);
+        });
+        Fantom.scheduleTask(() => {
+          events.push('later task');
+        });
+        throw new Error('observer callback failed');
+      });
+      const secondObserver = new ResizeObserver(entries => {
+        if (entries[0].contentRect.width === 200) {
+          events.push('second observer');
+        }
+      });
+      const originalConsoleError = console.error;
+      try {
+        Fantom.runTask(() => {
+          observer.observe(nullthrows(firstRef.current));
+          secondObserver.observe(nullthrows(secondRef.current));
+        });
+        Object.defineProperty(console, 'error', {
+          value: () => {
+            throw new Error('observer error reporter failed');
+          },
+        });
+
+        expect(() => {
+          Fantom.runTask(() => root.render(<Boxes width={200} />));
+        }).toThrow('observer error reporter failed');
+        expect(events).toEqual(['first observer']);
+        expect(
+          root
+            .getRenderedOutput({
+              includeLayoutMetrics: true,
+              props: ['layoutMetrics-frame'],
+            })
+            .toJSON(),
+        ).toEqual([
+          {
+            type: 'View',
+            props: {'layoutMetrics-frame': '{x:0,y:0,width:100,height:50}'},
+            children: [
+              {
+                type: 'View',
+                props: {'layoutMetrics-frame': '{x:0,y:0,width:40,height:20}'},
+                children: [],
+              },
+            ],
+          },
+          {
+            type: 'View',
+            props: {'layoutMetrics-frame': '{x:0,y:50,width:100,height:50}'},
+            children: [],
+          },
+        ]);
+      } finally {
+        Object.defineProperty(console, 'error', {value: originalConsoleError});
+        Fantom.runTask(() => secondObserver.disconnect());
       }
     });
 
@@ -2050,7 +3066,7 @@ describe('ResizeObserver', () => {
   describe('state updates scheduled from callbacks', () => {
     it('should process a state update scheduled from a callback in a separate task, after the callback returns', () => {
       const nodeRef = createRef<HostInstance>();
-      const setWidthRef: {current: ?(number) => void} = {current: null};
+      const setWidthRef: {current: ?(v: number) => void} = {current: null};
       const events: Array<string> = [];
       const root = Fantom.createRoot();
 
@@ -2074,6 +3090,11 @@ describe('ResizeObserver', () => {
           setWidth(200);
         }
         events.push('afterSetState');
+        if (entries[0].contentRect.width === 100) {
+          Fantom.scheduleTask(() => {
+            events.push('task before React render');
+          });
+        }
       });
 
       Fantom.runTask(() => {
@@ -2081,7 +3102,7 @@ describe('ResizeObserver', () => {
         observer.observe(node);
       });
 
-      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenCalledTimes(2);
       expect(callback.mock.calls[0][0][0].contentRect.width).toBe(100);
 
       Fantom.runTask(() => {});
@@ -2095,6 +3116,10 @@ describe('ResizeObserver', () => {
       expect(events.indexOf('afterSetState')).toBeLessThan(
         events.indexOf('render:200'),
       );
+      expect(events).toContain('task before React render');
+      expect(events.indexOf('task before React render')).toBeLessThan(
+        events.indexOf('render:200'),
+      );
     });
 
     // Without `flushSync` the update is not visible to the callback that
@@ -2102,7 +3127,7 @@ describe('ResizeObserver', () => {
     // about. This is the gap that prevents same-frame reactions.
     it('should not apply a state update before the callback that scheduled it returns', () => {
       const nodeRef = createRef<HostInstance>();
-      const setWidthRef: {current: ?(number) => void} = {current: null};
+      const setWidthRef: {current: ?(v: number) => void} = {current: null};
       const root = Fantom.createRoot();
       let widthMeasuredAfterSetState = -1;
 
@@ -2137,10 +3162,11 @@ describe('ResizeObserver', () => {
     // calls produce one re-render and therefore one follow-up observation.
     it('should batch multiple state updates from a single callback into one re-render', () => {
       const nodeRef = createRef<HostInstance>();
-      const setSizeRef: {current: ?({width: number, height: number}) => void} =
-        {
-          current: null,
-        };
+      const setSizeRef: {
+        current: ?(v: {width: number, height: number}) => void,
+      } = {
+        current: null,
+      };
       const root = Fantom.createRoot();
       let renderCount = 0;
 
@@ -2164,18 +3190,17 @@ describe('ResizeObserver', () => {
         }
       });
 
+      const renderCountBeforeObserving = renderCount;
       Fantom.runTask(() => {
         observer = new ResizeObserver(callback);
         observer.observe(node);
       });
 
-      const renderCountAfterInitialDelivery = renderCount;
-
       Fantom.runTask(() => {});
 
       // One extra render for both updates, and one extra delivery reporting the
       // final size.
-      expect(renderCount).toBe(renderCountAfterInitialDelivery + 1);
+      expect(renderCount).toBe(renderCountBeforeObserving + 1);
       expect(callback).toHaveBeenCalledTimes(2);
       expectEntrySizes(callback.mock.lastCall[0][0], {
         contentWidth: 200,
@@ -2188,8 +3213,8 @@ describe('ResizeObserver', () => {
     it('should batch state updates scheduled from different observer callbacks', () => {
       const nodeARef = createRef<HostInstance>();
       const nodeBRef = createRef<HostInstance>();
-      const setWidthARef: {current: ?(number) => void} = {current: null};
-      const setWidthBRef: {current: ?(number) => void} = {current: null};
+      const setWidthARef: {current: ?(v: number) => void} = {current: null};
+      const setWidthBRef: {current: ?(v: number) => void} = {current: null};
       const root = Fantom.createRoot();
       let renderCount = 0;
 
@@ -2228,6 +3253,7 @@ describe('ResizeObserver', () => {
       let observerA: ResizeObserver;
       let observerB: ResizeObserver;
 
+      const renderCountBeforeObserving = renderCount;
       Fantom.runTask(() => {
         observerA = new ResizeObserver(callbackA);
         observerB = new ResizeObserver(callbackB);
@@ -2235,13 +3261,10 @@ describe('ResizeObserver', () => {
         observerB.observe(nodeB);
       });
 
-      const renderCountAfterInitialDelivery = renderCount;
-
       Fantom.runTask(() => {});
 
-      // Both callbacks scheduled an update in the same tick, so React renders
-      // once for both.
-      expect(renderCount).toBe(renderCountAfterInitialDelivery + 1);
+      // Both callbacks schedule default-priority work before React renders.
+      expect(renderCount).toBe(renderCountBeforeObserving + 1);
       expect(callbackA).toHaveBeenCalledTimes(2);
       expect(callbackB).toHaveBeenCalledTimes(2);
 
@@ -2294,7 +3317,7 @@ describe('ResizeObserver', () => {
       });
 
       expect(callbackA).toHaveBeenCalledTimes(1);
-      expect(callbackB).toHaveBeenCalledTimes(1);
+      expect(callbackB).toHaveBeenCalledTimes(2);
 
       Fantom.runTask(() => {
         sizesRef.a = 110;
@@ -2339,7 +3362,7 @@ describe('ResizeObserver', () => {
 
       const callbackA: ResizeObserverMockCallback = jest.fn(() => {
         deliveryOrder.push('A');
-        sizesRef.b = 90;
+        sizesRef.b = sizesRef.a - 10;
         root.render(<Boxes />);
       });
       const callbackB: ResizeObserverMockCallback = jest.fn(() => {
@@ -2363,6 +3386,7 @@ describe('ResizeObserver', () => {
       });
 
       expect(deliveryOrder).toEqual(['A', 'B']);
+      expect(callbackB.mock.lastCall[0][0].contentRect.width).toBe(100);
 
       Fantom.runTask(() => {
         observerA.disconnect();
@@ -2423,14 +3447,14 @@ describe('ResizeObserver', () => {
       });
 
       expect(callbackA).toHaveBeenCalledTimes(1);
-      expect(callbackB).toHaveBeenCalledTimes(1);
+      expect(callbackB).toHaveBeenCalledTimes(2);
 
       Fantom.runTask(() => {
         sizesRef.a = 110;
         root.render(<Boxes />);
       });
 
-      // A is notified once more for its own resize; B twice more as it follows A
+      // A is notified once more for its own resize; B once more as it follows A
       // up to 110. Then neither side has anything left to change, so the cycle
       // ends with both boxes at 110 rather than growing forever.
       expect(callbackA).toHaveBeenCalledTimes(2);
@@ -2787,6 +3811,125 @@ describe('ResizeObserver', () => {
       expect(() => {
         observer.disconnect();
       }).not.toThrow();
+    });
+  });
+
+  describe('large observation sets', () => {
+    it('preserves target order and hidden/removal deliveries for many siblings', () => {
+      const root = Fantom.createRoot();
+      const refs = Array.from({length: 64}, () => createRef<HostInstance>());
+      const callback = jest.fn();
+      const render = (hidden: boolean) => (
+        <View style={{display: hidden ? 'none' : 'flex'}}>
+          {refs.map((ref, index) => (
+            <View key={index} ref={ref} style={{width: 100, height: 10}} />
+          ))}
+        </View>
+      );
+      Fantom.runTask(() => root.render(render(false)));
+      const targets = refs.map(ref => nullthrows(ref.current)).reverse();
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        for (const target of targets) {
+          observer.observe(target);
+        }
+      });
+      const expectDelivery = (width: number) => {
+        const [entries] = callback.mock.lastCall;
+        expect(entries.map(entry => entry.target)).toEqual(targets);
+        expect(
+          entries.map(entry => entry.contentBoxSize[0].inlineSize),
+        ).toEqual(targets.map(() => width));
+      };
+      expectDelivery(100);
+      Fantom.runTask(() => root.render(render(true)));
+      expectDelivery(0);
+      Fantom.runTask(() => root.render(render(false)));
+      expectDelivery(100);
+      Fantom.runTask(() => root.render(<></>));
+      expectDelivery(0);
+      expect(callback).toHaveBeenCalledTimes(4);
+      Fantom.runTask(() => {});
+      expect(callback).toHaveBeenCalledTimes(4);
+      observer.disconnect();
+      root.destroy();
+    });
+
+    it('can disconnect and re-observe many targets inside the callback', () => {
+      const root = Fantom.createRoot();
+      const refs = Array.from({length: 64}, () => createRef<HostInstance>());
+      Fantom.runTask(() => {
+        root.render(
+          <View>
+            {refs.map((ref, index) => (
+              <View key={index} ref={ref} style={{width: 100, height: 10}} />
+            ))}
+          </View>,
+        );
+      });
+      const targets = refs.map(ref => nullthrows(ref.current));
+      let deliveries = 0;
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          deliveries++;
+          expect(entries.map(entry => entry.target)).toEqual(targets);
+          if (deliveries === 1) {
+            observer.disconnect();
+            for (const target of targets) {
+              observer.observe(target);
+            }
+            // Same-depth observations are delivered in a later rendering tick.
+            Fantom.scheduleTask(() => {});
+          }
+        });
+        for (const target of targets) {
+          observer.observe(target);
+        }
+      });
+      expect(deliveries).toBe(2);
+      Fantom.runTask(() => {});
+      expect(deliveries).toBe(2);
+      observer.disconnect();
+      root.destroy();
+    });
+
+    it('disconnects all targets of the last observer and permits re-observation', () => {
+      const root = Fantom.createRoot({viewportWidth: 200});
+      const refs = Array.from({length: 64}, () => createRef<HostInstance>());
+      const callback = jest.fn();
+      Fantom.runTask(() => {
+        root.render(
+          <View>
+            {refs.map((ref, index) => (
+              <View key={index} ref={ref} style={{width: '50%', height: 10}} />
+            ))}
+          </View>,
+        );
+      });
+      const targets = refs.map(ref => nullthrows(ref.current));
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        for (const target of targets) {
+          observer.observe(target);
+        }
+      });
+      expect(callback).toHaveBeenCalledTimes(1);
+      Fantom.runTask(() => observer.disconnect());
+      Fantom.runTask(() => root.updateSurfaceConstraints(400, 200));
+      expect(callback).toHaveBeenCalledTimes(1);
+      Fantom.runTask(() => {
+        for (const target of targets) {
+          observer.observe(target);
+        }
+      });
+      expect(callback).toHaveBeenCalledTimes(2);
+      const [entries] = callback.mock.lastCall;
+      expect(entries.map(entry => entry.target)).toEqual(targets);
+      expect(entries.map(entry => entry.contentBoxSize[0].inlineSize)).toEqual(
+        targets.map(() => 200),
+      );
+      observer.disconnect();
+      root.destroy();
     });
   });
 

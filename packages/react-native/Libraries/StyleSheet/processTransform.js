@@ -13,8 +13,11 @@
 const stringifySafe = require('../Utilities/stringifySafe').default;
 const invariant = require('invariant');
 
-type TransformObject = {[string]: unknown, ...};
+type TransformObject = {[key: string]: unknown, ...};
 type TransformArray = Array<TransformObject>;
+
+const TRANSFORM_FUNCTION_REGEX = /(\w+)\(([^)]+)\)/g;
+const ARGS_WITH_UNITS_REGEX = /([+-]?(?:\d+(?:\.\d*)?|\.\d+))([a-zA-Z]+|%)?/g;
 
 /**
  * Generate a transform matrix based on the provided transforms, and use that
@@ -27,11 +30,11 @@ type TransformArray = Array<TransformObject>;
 function processTransform(transform: TransformArray | string): TransformArray {
   let normalizedTransform;
   if (typeof transform === 'string') {
-    const regex = new RegExp(/(\w+)\(([^)]+)\)/g);
+    TRANSFORM_FUNCTION_REGEX.lastIndex = 0;
     const transformArray: TransformArray = [];
     let matches;
 
-    while ((matches = regex.exec(transform))) {
+    while ((matches = TRANSFORM_FUNCTION_REGEX.exec(transform))) {
       const {key, value} = _getKeyAndValueFromCSSTransform(
         matches[1],
         matches[2],
@@ -60,9 +63,8 @@ const _getKeyAndValueFromCSSTransform: (
   key,
   args,
 ) => {
-  const argsWithUnitsRegex = new RegExp(
-    /([+-]?(?:\d+(?:\.\d*)?|\.\d+))([a-zA-Z]+|%)?/g,
-  );
+  ARGS_WITH_UNITS_REGEX.lastIndex = 0;
+  const argsWithUnitsRegex = ARGS_WITH_UNITS_REGEX;
 
   switch (key) {
     case 'matrix':
@@ -152,7 +154,7 @@ const _getKeyAndValueFromCSSTransform: (
       };
 
     default:
-      return {key, value: !isNaN(args) ? Number(args) : args};
+      return {key, value: !isNaN(Number(args)) ? Number(args) : args};
   }
 };
 

@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -19,6 +20,7 @@
 namespace facebook::react {
 
 class ComponentDescriptor;
+class Props;
 class ShadowNode;
 class State;
 
@@ -122,13 +124,17 @@ class ShadowNodeFamily final : public jsi::NativeState {
    */
   void dispatchRawState(StateUpdate &&stateUpdate, EventQueue::UpdateMode updateMode);
 
-  /*
-   * Holds currently applied native props. `nullptr` if setNativeProps API is
-   * not used. It is used to backport setNativeProps API from the old
-   * architecture and will be removed in the future.
-   */
-  mutable std::unique_ptr<folly::dynamic> nativeProps_DEPRECATED;
-  mutable std::mutex nativePropsMutex;
+  struct NativeProps_DEPRECATED {
+    explicit NativeProps_DEPRECATED(folly::dynamic props) : props(std::move(props)) {}
+
+    folly::dynamic props;
+
+    /*
+     * The props of a shadow node that already include `props`, so that
+     * cloning that node doesn't apply them again.
+     */
+    std::shared_ptr<const Props> appliedProps = nullptr;
+  };
 
   /**
    * @return tag for the ShadowNodeFamily.
@@ -147,6 +153,24 @@ class ShadowNodeFamily final : public jsi::NativeState {
  private:
   friend ShadowNode;
   friend State;
+  friend class UIManager;
+
+  /*
+   * Holds the props set with `setNativeProps`, which is backported from the
+   * old architecture and will be removed in the future. The first
+   * `setNativeProps` call on the family creates the holder, and the holder
+   * lives until the family is destroyed: clones use it through a raw pointer,
+   * so nothing may free or replace it earlier. `nativeProps` is guarded by
+   * `mutex`.
+   */
+  struct NativePropsHolder {
+    std::mutex mutex;
+    std::unique_ptr<NativeProps_DEPRECATED> nativeProps;
+  };
+
+  NativePropsHolder *getNativePropsHolder() const noexcept;
+  NativePropsHolder &getOrCreateNativePropsHolder() const;
+  mutable std::atomic<NativePropsHolder *> nativePropsHolder_{nullptr};
 
   /*
    * Returns the most recent state if the given `state` is obsolete,

@@ -62,7 +62,7 @@ interface Console {
     trackName?: string,
     trackGroup?: string,
     color?: DevToolsColor,
-    detail?: {[string]: unknown},
+    detail?: {[key: string]: unknown},
   ): void;
   createTask(label: string): ConsoleTask;
 }
@@ -93,7 +93,7 @@ declare class PerformanceEntry {
   entryType: string;
   name: string;
   startTime: DOMHighResTimeStamp;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 // https://w3c.github.io/user-timing/#performancemark
@@ -112,7 +112,7 @@ declare class PerformanceServerTiming {
   description: string;
   duration: DOMHighResTimeStamp;
   name: string;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 // https://www.w3.org/TR/resource-timing-2/#sec-performanceresourcetiming
@@ -209,7 +209,7 @@ declare class Performance {
     endMark?: string,
   ): PerformanceMeasure;
   now(): DOMHighResTimeStamp;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 declare var performance: Performance;
@@ -363,10 +363,29 @@ declare class DOMRect extends DOMRectReadOnly {
 }
 
 declare class DOMRectList {
-  @@iterator(): Iterator<DOMRect>;
+  [Symbol.iterator](): Iterator<DOMRect>;
   item(index: number): DOMRect;
   length: number;
   [index: number]: DOMRect;
+}
+
+// Native readonly nodes are nominally distinct from the browser Node class.
+declare namespace React {
+  interface FragmentInstanceNode {
+    readonly nodeType: number;
+    readonly isConnected: boolean;
+  }
+
+  interface FragmentInstance {
+    compareDocumentPosition(otherNode: FragmentInstanceNode): number;
+    getClientRects(): ReadonlyArray<DOMRectReadOnly>;
+    getRootNode(options?: {
+      composed: boolean,
+      ...
+    }): FragmentInstanceNode | FragmentInstance;
+    observeUsing(observer: IntersectionObserver | ResizeObserver): void;
+    unobserveUsing(observer: IntersectionObserver | ResizeObserver): void;
+  }
 }
 
 declare class MutationRecord {
@@ -436,6 +455,7 @@ declare type IntersectionObserverCallback = (
 declare type IntersectionObserverOptions = {
   root?: Node | null,
   rootMargin?: string,
+  scrollMargin?: string,
   threshold?: number | Array<number>,
   // React Native-specific extension. Thresholds expressed as a fraction of the
   // root's size (instead of the target's size).
@@ -443,8 +463,8 @@ declare type IntersectionObserverOptions = {
   ...
 };
 
-// The `delay`, `scrollMargin` and `trackVisibility` options are not supported
-// in React Native and will throw if provided.
+// The `delay` and `trackVisibility` options are not supported in React Native
+// and will throw if provided.
 declare class IntersectionObserver {
   constructor(
     callback: IntersectionObserverCallback,
@@ -454,6 +474,7 @@ declare class IntersectionObserver {
   observe(target: Element): void;
   readonly root: Element | null;
   readonly rootMargin: string;
+  readonly scrollMargin: string;
   // React Native-specific extension. The thresholds expressed as a fraction of
   // the root's size (set via the `rnRootThreshold` option).
   readonly rnRootThresholds: ReadonlyArray<number> | null;
@@ -592,7 +613,7 @@ type HeadersInit =
 // TODO Heades and URLSearchParams are almost the same thing.
 // Could it somehow be abstracted away?
 declare class Headers {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
   append(name: string, value: string): void;
   constructor(init?: HeadersInit): void;
   delete(name: string): void;
@@ -614,7 +635,7 @@ declare class Headers {
 }
 
 declare class URLSearchParams {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
 
   append(name: string, value: string): void;
 
@@ -623,7 +644,7 @@ declare class URLSearchParams {
       | string
       | URLSearchParams
       | Array<[string, string]>
-      | {[string]: string, ...},
+      | {[key: string]: string, ...},
   ): void;
   delete(name: string, value?: string): void;
   entries(): Iterator<[string, string]>;
@@ -821,9 +842,9 @@ declare class FileSystemFileHandle extends FileSystemHandle {
 
   getFile(): Promise<File>;
   createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle>;
-  createWritable(options?: {|
+  createWritable(options?: {
     keepExistingData?: boolean,
-  |}): Promise<FileSystemWritableFileStream>;
+  }): Promise<FileSystemWritableFileStream>;
 }
 
 // https://fs.spec.whatwg.org/#api-filesystemdirectoryhandle
@@ -834,17 +855,17 @@ declare class FileSystemDirectoryHandle extends FileSystemHandle {
 
   getDirectoryHandle(
     name: string,
-    options?: {|create?: boolean|},
+    options?: {create?: boolean},
   ): Promise<FileSystemDirectoryHandle>;
   getFileHandle(
     name: string,
-    options?: {|create?: boolean|},
+    options?: {create?: boolean},
   ): Promise<FileSystemFileHandle>;
-  removeEntry(name: string, options?: {|recursive?: boolean|}): Promise<void>;
+  removeEntry(name: string, options?: {recursive?: boolean}): Promise<void>;
   resolve(possibleDescendant: FileSystemHandle): Promise<Array<string> | null>;
 
   // Async iterator functions
-  @@asyncIterator(): AsyncIterator<[string, FileSystemHandle]>;
+  [Symbol.asyncIterator](): AsyncIterator<[string, FileSystemHandle]>;
   entries(): AsyncIterator<[string, FileSystemHandle]>;
   keys(): AsyncIterator<string>;
   values(): AsyncIterator<FileSystemHandle>;
@@ -855,9 +876,9 @@ declare class FileSystemSyncAccessHandle {
   close(): void;
   flush(): void;
   getSize(): number;
-  read(buffer: ArrayBuffer, options?: {|at: number|}): number;
+  read(buffer: ArrayBuffer, options?: {at: number}): number;
   truncate(newSize: number): void;
-  write(buffer: ArrayBuffer, options?: {|at: number|}): number;
+  write(buffer: ArrayBuffer, options?: {at: number}): number;
 }
 
 declare class MediaStream {}
@@ -867,6 +888,6 @@ declare class FileSystemWritableFileStream {}
 
 type PermissionState = 'granted' | 'denied' | 'prompt';
 
-type FileSystemHandlePermissionDescriptor = {|
+type FileSystemHandlePermissionDescriptor = {
   mode: 'read' | 'readwrite',
-|};
+};

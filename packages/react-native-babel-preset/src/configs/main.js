@@ -116,22 +116,12 @@ const getPreset = (src, options, babel) => {
     transformProfile === 'hermes-stable' ||
     transformProfile === 'hermes-canary';
 
-  // Preserve class syntax and related features for Hermes V1 profiles.
+  // Preserve class syntax, including fields, private elements and static
+  // blocks, for Hermes V1 profiles.
   const preserveClasses = isHermesProfile;
 
-  // Hermes V1 compiles `u` flag regexes natively, including Unicode property
-  // escapes, which Babel would otherwise expand into explicit character ranges.
-  const preserveUnicodeRegex = isHermesProfile;
-
-  // Private fields can only be preserved when the surrounding class syntax is
-  // also preserved. Babel's class transform requires the private transforms.
-  const preserveClassPrivate =
-    preserveClasses &&
-    TRUE_VALS.has(
-      options.customTransformOptions?.unstable_preserveClassPrivate,
-    );
-
-  // Preserve async/await syntax if the experiment is enabled.
+  // Preserve async/await syntax if the experiment is enabled. Async generators
+  // are still lowered: Hermes compiles them only behind a compiler flag.
   const preserveAsync = TRUE_VALS.has(
     options.customTransformOptions?.unstable_preserveAsync,
   );
@@ -216,11 +206,15 @@ const getPreset = (src, options, babel) => {
       {useBuiltIns: true},
     ]);
   }
-  if (!preserveAsync && (isNull || src.indexOf('async') !== -1)) {
+  if (isNull || src.indexOf('async') !== -1) {
     extraPlugins.push([
       require('@babel/plugin-transform-async-generator-functions'),
     ]);
-    extraPlugins.push([require('@babel/plugin-transform-async-to-generator')]);
+    if (!preserveAsync) {
+      extraPlugins.push([
+        require('@babel/plugin-transform-async-to-generator'),
+      ]);
+    }
   }
   if (
     isNull ||
@@ -232,11 +226,6 @@ const getPreset = (src, options, babel) => {
 
   if (dev && !options.disableDeepImportWarnings) {
     firstPartyPlugins.push([require('../plugin-warn-on-deep-imports.js')]);
-  }
-
-  if (dev && !options.useTransformReactJSXExperimental) {
-    extraPlugins.push([require('@babel/plugin-transform-react-jsx-source')]);
-    extraPlugins.push([require('@babel/plugin-transform-react-jsx-self')]);
   }
 
   if (enableBabelRuntime !== false) {
@@ -267,7 +256,10 @@ const getPreset = (src, options, babel) => {
       // the flow strip types plugin must go BEFORE class properties!
       // there'll be a test case that fails if you don't.
       {
-        plugins: [require('@babel/plugin-transform-flow-strip-types')],
+        plugins: [
+          [require('babel-plugin-transform-flow-enums')],
+          [require('@babel/plugin-transform-flow-strip-types')],
+        ],
       },
       {
         plugins: [
@@ -279,16 +271,14 @@ const getPreset = (src, options, babel) => {
               ...options.hermesParserOptions,
             },
           ],
-          [require('babel-plugin-transform-flow-enums')],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),
           ...(preserveClasses
             ? []
-            : [[require('@babel/plugin-transform-class-properties'), {loose}]]),
-          ...(preserveClassPrivate
-            ? []
             : [
+                [require('@babel/plugin-transform-class-properties'), {loose}],
+                [require('@babel/plugin-transform-class-static-block')],
                 [require('@babel/plugin-transform-private-methods'), {loose}],
                 [
                   require('@babel/plugin-transform-private-property-in-object'),
@@ -298,8 +288,8 @@ const getPreset = (src, options, babel) => {
           [require('@babel/plugin-syntax-dynamic-import')],
           [require('@babel/plugin-syntax-export-default-from')],
           ...passthroughSyntaxPlugins,
-          ...(preserveUnicodeRegex
-            ? []
+          ...(isHermesProfile
+            ? [[require('@babel/plugin-transform-unicode-property-regex')]]
             : [[require('@babel/plugin-transform-unicode-regex')]]),
         ],
       },
