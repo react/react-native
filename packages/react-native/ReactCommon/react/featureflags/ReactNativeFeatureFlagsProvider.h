@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<61c3dc7ae89f7c7249258d9b6b6e5ee1>>
+ * @generated SignedSource<<c3d0c5eddba2388fe36c4db4741804f6>>
  */
 
 /**
@@ -102,6 +102,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool fuseboxScreenshotCaptureEnabled() = 0;
   virtual bool fuseboxWebSocketEventsEnabled() = 0;
   virtual bool keepTimersRunningWhileHostPausedAndroid() = 0;
+  virtual double maxConcurrentImageLoadsIOS() = 0;
   virtual bool optimizedAnimatedPropUpdates() = 0;
   virtual bool overrideBySynchronousMountPropsAtMountingAndroid() = 0;
   virtual bool perfIssuesEnabled() = 0;

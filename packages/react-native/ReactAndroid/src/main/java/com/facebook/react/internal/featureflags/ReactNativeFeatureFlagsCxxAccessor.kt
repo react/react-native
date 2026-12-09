@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<70ee9cc33819285ed1d730cc8fc858e9>>
+ * @generated SignedSource<<85ee7f3e7a7a56864aa8aa051e407670>>
  */
 
 /**
@@ -95,6 +95,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var fuseboxScreenshotCaptureEnabledCache: Boolean? = null
   private var fuseboxWebSocketEventsEnabledCache: Boolean? = null
   private var keepTimersRunningWhileHostPausedAndroidCache: Boolean? = null
+  private var maxConcurrentImageLoadsIOSCache: Double? = null
   private var optimizedAnimatedPropUpdatesCache: Boolean? = null
   private var overrideBySynchronousMountPropsAtMountingAndroidCache: Boolean? = null
   private var perfIssuesEnabledCache: Boolean? = null
@@ -797,6 +798,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.keepTimersRunningWhileHostPausedAndroid()
       keepTimersRunningWhileHostPausedAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun maxConcurrentImageLoadsIOS(): Double {
+    var cached = maxConcurrentImageLoadsIOSCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.maxConcurrentImageLoadsIOS()
+      maxConcurrentImageLoadsIOSCache = cached
     }
     return cached
   }
