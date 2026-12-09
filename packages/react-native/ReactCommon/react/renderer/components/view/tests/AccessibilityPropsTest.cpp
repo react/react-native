@@ -5,7 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <functional>
+
 #include <gtest/gtest.h>
+#include <hermes/hermes.h>
+#include <jsi/jsi.h>
 
 #include <react/renderer/components/view/AccessibilityPrimitives.h>
 #include <react/renderer/components/view/ViewProps.h>
@@ -30,6 +34,27 @@ ViewProps parse(
   raw.parse(parser);
 
   return {parserContext, sourceProps, raw};
+}
+
+// Parses props the way they arrive from JS on device: as JSI values rather
+// than folly::dynamic.
+ViewProps parseFromJsi(
+    jsi::Runtime& runtime,
+    const std::function<void(jsi::Object&)>& setAccessibilityState) {
+  ContextContainer contextContainer{};
+  PropsParserContext parserContext{-1, contextContainer};
+
+  auto accessibilityState = jsi::Object(runtime);
+  setAccessibilityState(accessibilityState);
+  auto props = jsi::Object(runtime);
+  props.setProperty(runtime, "accessibilityState", accessibilityState);
+
+  auto raw = RawProps(runtime, jsi::Value(runtime, props));
+  auto parser = RawPropsParser();
+  parser.prepare<ViewProps>();
+  raw.parse(parser);
+
+  return {parserContext, ViewProps(), raw};
 }
 
 bool hasTrait(AccessibilityTraits traits, AccessibilityTraits expected) {
@@ -197,6 +222,80 @@ TEST(AccessibilityPropsTest, unset_selected_omits_selected_trait) {
   EXPECT_TRUE(hasTrait(props.accessibilityTraits, AccessibilityTraits::Button));
   EXPECT_FALSE(
       hasTrait(props.accessibilityTraits, AccessibilityTraits::Selected));
+}
+
+// JS may pass `null` (or a value of the wrong type) for any of the boolean
+// accessibilityState fields. Such a value must be ignored on its own rather
+// than failing the whole conversion, which would drop the sibling fields too.
+TEST(AccessibilityPropsTest, null_bool_state_fields_are_ignored) {
+  auto props = parse(
+      folly::dynamic::object(
+          "accessibilityState",
+          folly::dynamic::object("selected", nullptr)("disabled", true)(
+              "busy", nullptr)("expanded", nullptr)("checked", true)));
+
+  ASSERT_TRUE(props.accessibilityState.has_value());
+  EXPECT_FALSE(props.accessibilityState->selected.has_value());
+  EXPECT_TRUE(props.accessibilityState->disabled);
+  EXPECT_FALSE(props.accessibilityState->busy);
+  EXPECT_FALSE(props.accessibilityState->expanded.has_value());
+  EXPECT_EQ(props.accessibilityState->checked, AccessibilityState::Checked);
+}
+
+TEST(AccessibilityPropsTest, null_disabled_keeps_other_state_fields) {
+  auto props = parse(
+      folly::dynamic::object(
+          "accessibilityState",
+          folly::dynamic::object("disabled", nullptr)("selected", true)(
+              "busy", true)("expanded", false)));
+
+  ASSERT_TRUE(props.accessibilityState.has_value());
+  EXPECT_FALSE(props.accessibilityState->disabled);
+  EXPECT_EQ(props.accessibilityState->selected, std::optional(true));
+  EXPECT_TRUE(props.accessibilityState->busy);
+  EXPECT_EQ(props.accessibilityState->expanded, std::optional(false));
+}
+
+TEST(AccessibilityPropsTest, wrongly_typed_bool_state_fields_are_ignored) {
+  auto props = parse(
+      folly::dynamic::object(
+          "accessibilityState",
+          folly::dynamic::object("selected", "yes")("disabled", 1)(
+              "busy", "true")("expanded", 0)("checked", "mixed")));
+
+  ASSERT_TRUE(props.accessibilityState.has_value());
+  EXPECT_FALSE(props.accessibilityState->selected.has_value());
+  EXPECT_FALSE(props.accessibilityState->disabled);
+  EXPECT_FALSE(props.accessibilityState->busy);
+  EXPECT_FALSE(props.accessibilityState->expanded.has_value());
+  EXPECT_EQ(props.accessibilityState->checked, AccessibilityState::Mixed);
+}
+
+// An `undefined` field (e.g. `disabled: props.disabled` with no prop passed)
+// is dropped during the JSI conversion and never reaches the parser, so it
+// behaves like an omitted field.
+TEST(AccessibilityPropsTest, jsi_undefined_bool_state_field_is_omitted) {
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto props = parseFromJsi(*runtime, [&](jsi::Object& state) {
+    state.setProperty(*runtime, "disabled", jsi::Value::undefined());
+    state.setProperty(*runtime, "selected", true);
+  });
+
+  ASSERT_TRUE(props.accessibilityState.has_value());
+  EXPECT_FALSE(props.accessibilityState->disabled);
+  EXPECT_EQ(props.accessibilityState->selected, std::optional(true));
+}
+
+TEST(AccessibilityPropsTest, jsi_null_bool_state_field_keeps_siblings) {
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto props = parseFromJsi(*runtime, [&](jsi::Object& state) {
+    state.setProperty(*runtime, "disabled", jsi::Value::null());
+    state.setProperty(*runtime, "selected", true);
+  });
+
+  ASSERT_TRUE(props.accessibilityState.has_value());
+  EXPECT_FALSE(props.accessibilityState->disabled);
+  EXPECT_EQ(props.accessibilityState->selected, std::optional(true));
 }
 
 } // namespace facebook::react
