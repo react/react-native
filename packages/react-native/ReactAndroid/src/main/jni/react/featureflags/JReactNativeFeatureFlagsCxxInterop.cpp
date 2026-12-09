@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<600616791129a09463278ad8c61f0bcf>>
+ * @generated SignedSource<<714f2aadc8ddadc14d39620029011402>>
  */
 
 /**
@@ -555,6 +555,12 @@ class ReactNativeFeatureFlagsJavaProvider
     return method(javaProvider_);
   }
 
+  bool skipUnchangedYogaChildrenOnClone() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipUnchangedYogaChildrenOnClone");
+    return method(javaProvider_);
+  }
+
   bool skipUnhandledImageLoadEventsAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipUnhandledImageLoadEventsAndroid");
@@ -1085,6 +1091,11 @@ bool JReactNativeFeatureFlagsCxxInterop::skipUnchangedChildrenInDifferentiator(
   return ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::skipUnchangedYogaChildrenOnClone(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::skipUnchangedYogaChildrenOnClone();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid();
@@ -1454,6 +1465,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "skipUnchangedChildrenInDifferentiator",
         JReactNativeFeatureFlagsCxxInterop::skipUnchangedChildrenInDifferentiator),
+      makeNativeMethod(
+        "skipUnchangedYogaChildrenOnClone",
+        JReactNativeFeatureFlagsCxxInterop::skipUnchangedYogaChildrenOnClone),
       makeNativeMethod(
         "skipUnhandledImageLoadEventsAndroid",
         JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid),

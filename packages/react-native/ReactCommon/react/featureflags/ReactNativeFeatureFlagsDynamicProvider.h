@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14a710c2bffe47a9b6f7243ed2c9d880>>
+ * @generated SignedSource<<d43fce4332bf3db3cb4dd86f81a3dab1>>
  */
 
 /**
@@ -819,6 +819,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::skipUnchangedChildrenInDifferentiator();
+  }
+
+  bool skipUnchangedYogaChildrenOnClone() override {
+    auto value = values_["skipUnchangedYogaChildrenOnClone"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::skipUnchangedYogaChildrenOnClone();
   }
 
   bool skipUnhandledImageLoadEventsAndroid() override {
