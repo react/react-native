@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0f8ec59ee132ede02c669158eafc5587>>
+ * @generated SignedSource<<55fb6c27c4e922aae0a77b680e4df6a9>>
  * @flow strict
  * @noformat
  */
@@ -114,6 +114,7 @@ export interface Spec extends TurboModule {
   readonly skipActivityIdentityAssertionOnHostPause?: () => boolean;
   readonly skipNativePropsForViewManagerWithDelegateAndroid?: () => boolean;
   readonly skipUnchangedChildrenInDifferentiator?: () => boolean;
+  readonly skipUnchangedYogaChildrenOnClone?: () => boolean;
   readonly skipUnhandledImageLoadEventsAndroid?: () => boolean;
   readonly syncAndroidClipBoundsWithOverflow?: () => boolean;
   readonly traceTurboModulePromiseRejectionsOnAndroid?: () => boolean;
