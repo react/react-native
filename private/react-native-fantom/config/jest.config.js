@@ -52,6 +52,10 @@ module.exports = {
   ] /*:: as ReadonlyArray<string> */,
   testRegex: FANTOM_TEST_REGEX,
   testPathIgnorePatterns: baseConfig.testPathIgnorePatterns,
+  modulePathIgnorePatterns: [
+    ...baseConfig.modulePathIgnorePatterns,
+    '<rootDir>/private/react-native-fantom/build/',
+  ] /*:: as ReadonlyArray<string> */,
   transformIgnorePatterns: ['.*'],
   testRunner: '<rootDir>/private/react-native-fantom/runner/index.js',
   reporters: ['<rootDir>/private/react-native-fantom/reporter/index.js'],
