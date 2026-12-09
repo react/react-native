@@ -34,6 +34,9 @@ inputs:
     required: false
     default: ''
     description: Comma-separated flow tags to exclude from the test run
+  argent-label:
+    required: true
+    description: Label the calling workflow is registered under on Argent Cloud; the job logs in as it
 
 runs:
   using: composite
@@ -45,7 +48,7 @@ runs:
       # Logs in with the job's OIDC id token; released in the post step.
       uses: software-mansion-labs/argent-cloud-actions/acquire@v2
       with:
-        label: react-native-e2e
+        label: ${{ inputs.argent-label }}
     # Stand-ins for xcrun and friends, which the steps below call.
     - name: Install Maestro shims
       uses: software-mansion-labs/argent-cloud-actions/maestro-shims@v2
