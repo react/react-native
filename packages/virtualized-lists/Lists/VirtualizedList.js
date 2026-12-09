@@ -70,6 +70,40 @@ export type {ListRenderItemInfo, ListRenderItem, Separators};
 
 const ON_EDGE_REACHED_EPSILON = 0.001;
 
+// Directional window (enableVirtualizedListDirectionalWindow): viewports kept ahead of and behind
+// the scroll direction. With the default windowSize, the window is cut to at most
+// DIRECTIONAL_LEAD_VIEWPORTS ahead and DIRECTIONAL_TRAIL_VIEWPORTS behind. The overscan of a
+// windowSize set by the app is split by direction instead, DIRECTIONAL_APP_WINDOW_LEAD_SHARE of it
+// ahead and the rest behind.
+const DIRECTIONAL_LEAD_VIEWPORTS = 3;
+const DIRECTIONAL_TRAIL_VIEWPORTS = 1;
+const DIRECTIONAL_APP_WINDOW_LEAD_SHARE = 0.75;
+// Refill: the window is only recomputed once less than this share of the lead is rendered ahead,
+// so that each update renders a chunk of cells instead of a few.
+const DIRECTIONAL_REFILL_LEAD_SHARE = 0.5;
+// A refill adds this share of maxToRenderPerBatch: a full batch of short rows took longer than a
+// frame on the JS thread. Below DIRECTIONAL_LOW_LEAD_SHARE of the lead, a refill adds a full batch,
+// so that a fast scroll does not outrun the window.
+const DIRECTIONAL_REFILL_BATCH_SHARE = 2 / 3;
+const DIRECTIONAL_LOW_LEAD_SHARE = 0.25;
+
+function directionalViewports(props: VirtualizedListProps): {
+  leadViewports: number,
+  trailViewports: number,
+} {
+  if (props.windowSize == null) {
+    return {
+      leadViewports: DIRECTIONAL_LEAD_VIEWPORTS,
+      trailViewports: DIRECTIONAL_TRAIL_VIEWPORTS,
+    };
+  }
+  const overscan = Math.max(0, props.windowSize - 1);
+  return {
+    leadViewports: overscan * DIRECTIONAL_APP_WINDOW_LEAD_SHARE,
+    trailViewports: overscan * (1 - DIRECTIONAL_APP_WINDOW_LEAD_SHARE),
+  };
+}
+
 let _usedIndexForKey = false;
 let _keylessItemComponentName: string = '';
 
@@ -833,13 +867,39 @@ class VirtualizedList extends StateSafePureComponent<
           : cellsAroundViewport;
       }
 
+      let maxToRenderPerBatch = maxToRenderPerBatchOrDefault(
+        props.maxToRenderPerBatch,
+      );
+      let directionalWindow = null;
+      if (this._useDirectionalWindow(props)) {
+        const {leadViewports, trailViewports} = directionalViewports(props);
+        const viewportsAhead = this._directionalViewportsAhead(
+          props,
+          cellsAroundViewport,
+        );
+        if (viewportsAhead >= leadViewports * DIRECTIONAL_REFILL_LEAD_SHARE) {
+          return cellsAroundViewport;
+        }
+        if (viewportsAhead >= leadViewports * DIRECTIONAL_LOW_LEAD_SHARE) {
+          maxToRenderPerBatch = Math.ceil(
+            maxToRenderPerBatch * DIRECTIONAL_REFILL_BATCH_SHARE,
+          );
+        }
+        directionalWindow = {
+          direction: this._scrollDirection,
+          leadViewports,
+          trailViewports,
+        };
+      }
+
       newCellsAroundViewport = computeWindowedRenderLimits(
         props,
-        maxToRenderPerBatchOrDefault(props.maxToRenderPerBatch),
+        maxToRenderPerBatch,
         windowSizeOrDefault(props.windowSize),
         cellsAroundViewport,
         this._listMetrics,
         this._scrollMetrics,
+        directionalWindow,
       );
       invariant(
         newCellsAroundViewport.last < getItemCount(data),
@@ -1163,6 +1223,12 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   render(): React.Node {
+    // Gaps of unmeasured cells only appear with the estimated scroll range, which is not used for
+    // nested lists of the same orientation or horizontal RTL lists.
+    this._listMetrics.setGapEstimateEnabled(
+      this._useDirectionalWindow(this.props) &&
+        !this._isNestedWithSameOrientation(),
+    );
     this._checkProps(this.props);
     const {ListEmptyComponent, ListFooterComponent, ListHeaderComponent} =
       this.props;
@@ -1261,7 +1327,7 @@ class VirtualizedList extends StateSafePureComponent<
             ? clamp(
                 section.first - 1,
                 section.last,
-                this._listMetrics.getHighestMeasuredCellIndex(),
+                this._lastCellInScrollRange(),
               )
             : section.last;
 
@@ -1496,6 +1562,11 @@ class VirtualizedList extends StateSafePureComponent<
   _hasPendingStateUpdate: boolean = false;
   _pendingViewabilityUpdate: boolean = false;
   _prevParentOffset: number = 0;
+  // Scroll direction for the directional window: 1 towards the end, -1 towards the start, 0 when
+  // unknown. It changes only after the list moved half a viewport the other way, is kept while the
+  // list is at rest, and is reset at either end of the content.
+  _scrollDirection: number = 0;
+  _scrollTravel: number = 0;
   _scrollMetrics: {
     crossAxisLength: number,
     dOffset: number,
@@ -1977,6 +2048,121 @@ class VirtualizedList extends StateSafePureComponent<
     this._onScroll(e);
   }
 
+  // Takes props explicitly: it is also called from state updaters, where this.props is off limits.
+  _useDirectionalWindow(props: VirtualizedListProps): boolean {
+    // Horizontal RTL derives offsets from the content size, which the estimated tail changes.
+    return (
+      ReactNativeFeatureFlags.enableVirtualizedListDirectionalWindow() &&
+      !(horizontalOrDefault(props.horizontal) && I18nManager.isRTL)
+    );
+  }
+
+  // How many viewports of rendered cells lie ahead of the viewport in the scroll direction, or -1
+  // when the rendered cells do not cover the viewport. Takes props explicitly (called from state
+  // updaters).
+  _directionalViewportsAhead(
+    props: VirtualizedListProps,
+    cellsAroundViewport: {first: number, last: number},
+  ): number {
+    const {first, last} = cellsAroundViewport;
+    // Cell metrics are unscaled; compare them with the unscaled viewport, as
+    // computeWindowedRenderLimits does.
+    const zoomScale = this._scrollMetrics.zoomScale || 1;
+    const offset = this._scrollMetrics.offset / zoomScale;
+    const visibleLength = this._scrollMetrics.visibleLength / zoomScale;
+    if (
+      last < first ||
+      last >= props.getItemCount(props.data) ||
+      visibleLength <= 0
+    ) {
+      return -1;
+    }
+    const firstMetrics = this._listMetrics.getCellMetricsApprox(first, props);
+    const lastMetrics = this._listMetrics.getCellMetricsApprox(last, props);
+    const renderedBegin = firstMetrics.offset;
+    const renderedEnd = lastMetrics.offset + lastMetrics.length;
+    const visibleEnd = offset + visibleLength;
+    if (renderedBegin > offset || renderedEnd < visibleEnd) {
+      return -1;
+    }
+    const ahead =
+      this._scrollDirection < 0
+        ? offset - renderedBegin
+        : renderedEnd - visibleEnd;
+    return ahead / visibleLength;
+  }
+
+  _updateScrollDirection(
+    dOffset: number,
+    offset: number,
+    visibleLength: number,
+    contentLength: number,
+  ): void {
+    // At either end the list can only move away from it: drop the direction, so that the window
+    // is not kept towards an end that has nothing more to render. The end of the content only
+    // counts once the last cell is rendered: before that, it can be the end of the estimated
+    // scroll range (or of a nested list's measured cells), in the middle of the data.
+    const {first, last} = this.state.cellsAroundViewport;
+    if (
+      (this._scrollDirection < 0 && offset <= 0 && first === 0) ||
+      (this._scrollDirection > 0 &&
+        offset + visibleLength >= contentLength &&
+        last === this.props.getItemCount(this.props.data) - 1)
+    ) {
+      this._scrollDirection = 0;
+      this._scrollTravel = 0;
+      return;
+    }
+    // A pending scroll update (e.g. a maintainVisibleContentPosition correction) moves the offset
+    // without the user scrolling, so it says nothing about the direction.
+    if (dOffset === 0 || this.state.pendingScrollUpdateCount > 0) {
+      return;
+    }
+    const sign = dOffset > 0 ? 1 : -1;
+    this._scrollTravel =
+      Math.sign(this._scrollTravel) === sign
+        ? this._scrollTravel + dOffset
+        : dOffset;
+    if (Math.abs(this._scrollTravel) > visibleLength / 2) {
+      this._scrollDirection = sign;
+    }
+  }
+
+  // Without getItemLayout, the tail spacer ends at the last measured cell, so content can not be
+  // scrolled into unmeasured area. With the directional window the lead is short, so a fling
+  // would hit that end; let the range extend past the rendered window by an estimate of one lead
+  // (at most DIRECTIONAL_LEAD_VIEWPORTS).
+  // A scroll that outruns rendering can then leave a gap of unmeasured cells of at most about that
+  // length, whose offsets ListMetricsAggregator estimates.
+  _lastCellInScrollRange(): number {
+    const highestMeasured = this._listMetrics.getHighestMeasuredCellIndex();
+    if (
+      !this._useDirectionalWindow(this.props) ||
+      this._isNestedWithSameOrientation()
+    ) {
+      // A nested list's estimate would inflate the parent's measured cell length.
+      return highestMeasured;
+    }
+    const averageLength = this._listMetrics.getAverageCellLength();
+    if (averageLength <= 0) {
+      return highestMeasured;
+    }
+    // Cell lengths are unscaled; so is the viewport here.
+    const visibleLength =
+      this._scrollMetrics.visibleLength / (this._scrollMetrics.zoomScale || 1);
+    // At most DIRECTIONAL_LEAD_VIEWPORTS, also when a large windowSize set by the app gives a
+    // longer lead: the range is what a scroll can outrun rendering by.
+    const lead =
+      Math.min(
+        directionalViewports(this.props).leadViewports,
+        DIRECTIONAL_LEAD_VIEWPORTS,
+      ) * visibleLength;
+    return (
+      Math.max(highestMeasured, this.state.cellsAroundViewport.last) +
+      Math.ceil(lead / averageLength)
+    );
+  }
+
   _onScroll = (e: any) => {
     this._nestedChildLists.forEach(childList => {
       childList._onScroll(e);
@@ -2029,6 +2215,7 @@ class VirtualizedList extends StateSafePureComponent<
 
     // For invalid negative values (w/ RTL), set this to 1.
     const zoomScale = e.nativeEvent.zoomScale < 0 ? 1 : e.nativeEvent.zoomScale;
+    this._updateScrollDirection(dOffset, offset, visibleLength, contentLength);
     this._scrollMetrics = {
       crossAxisLength,
       dt,
