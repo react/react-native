@@ -476,6 +476,7 @@ let reactFabric = RNTarget(
     "animations/tests",
     "attributedstring/tests",
     "core/tests",
+    "dom/tests",
     "components/view/tests",
     "components/view/platform/android",
     "components/view/platform/windows",
