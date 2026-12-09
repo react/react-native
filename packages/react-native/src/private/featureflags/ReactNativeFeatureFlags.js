@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
- * @flow strictc
+ * @flow strict
  * @noformat
  */
 
