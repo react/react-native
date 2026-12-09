@@ -140,16 +140,16 @@ std::shared_ptr<ShadowNode> ShadowNode::clone(
   const auto& componentDescriptor = family.componentDescriptor_;
 
   std::shared_ptr<const Props> props;
-  {
-    std::lock_guard<std::mutex> lock(family.nativePropsMutex);
-    const auto& nativeProps = family.nativeProps_DEPRECATED;
+  if (auto* holder = family.getNativePropsHolder(); holder != nullptr) {
+    std::lock_guard<std::mutex> lock(holder->mutex);
+    const auto& nativeProps = holder->nativeProps;
     if (nativeProps != nullptr) {
       if (fragment.props == ShadowNodeFragment::propsPlaceholder()) {
-        // Props that already include `nativeProps_DEPRECATED` don't need
-        // them applied again.
+        // Props that already include the native props don't need them
+        // applied again.
         if (nativeProps->appliedProps != props_) {
-          // Clone existing `props_` with `family.nativeProps_DEPRECATED` to
-          // apply previously set props via `setNativeProps` API.
+          // Clone existing `props_` with the family's native props to apply
+          // previously set props via `setNativeProps` API.
           auto propsParserContext =
               PropsParserContext{family_->getSurfaceId(), {}};
           props = componentDescriptor.cloneProps(
@@ -157,8 +157,8 @@ std::shared_ptr<ShadowNode> ShadowNode::clone(
           nativeProps->appliedProps = props;
         }
       } else {
-        // TODO: We might need to merge fragment.props with
-        // `family.nativeProps_DEPRECATED`.
+        // TODO: We might need to merge fragment.props with the family's
+        // native props.
       }
     }
   }
