@@ -5,9 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <react/renderer/components/scrollview/ScrollEvent.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
 
 #include <gtest/gtest.h>
+#include <hermes/hermes.h>
+#include <jsi/jsi.h>
 
 namespace facebook::react {
 
@@ -89,6 +92,34 @@ TEST(ScrollViewStateTest, zeroSizeContentBoundingRect) {
   Size contentSize = state.getContentSize();
   EXPECT_EQ(contentSize.width, 0.0f);
   EXPECT_EQ(contentSize.height, 0.0f);
+}
+
+TEST(ScrollEventPayloadTest, publishesPropertiesOnDistinctRuntimes) {
+  ScrollEndDragEvent event{};
+  event.contentOffset = {10, 20};
+  event.contentInset = {1, 2, 3, 4};
+  event.contentSize = {300, 900};
+  event.containerSize = {300, 600};
+  event.zoomScale = 1.5;
+  event.targetContentOffset = {12, 24};
+  event.velocity = {0.5, -1.25};
+
+  auto firstRuntime = hermes::makeHermesRuntime();
+  auto secondRuntime = hermes::makeHermesRuntime();
+  for (auto* runtime :
+       {firstRuntime.get(), secondRuntime.get(), firstRuntime.get()}) {
+    auto object = event.asJSIValue(*runtime).asObject(*runtime);
+    auto offset =
+        object.getProperty(*runtime, "contentOffset").asObject(*runtime);
+    EXPECT_EQ(offset.getProperty(*runtime, "x").asNumber(), 10);
+    EXPECT_EQ(offset.getProperty(*runtime, "y").asNumber(), 20);
+    auto target =
+        object.getProperty(*runtime, "targetContentOffset").asObject(*runtime);
+    EXPECT_EQ(target.getProperty(*runtime, "y").asNumber(), 24);
+    auto velocity = object.getProperty(*runtime, "velocity").asObject(*runtime);
+    EXPECT_EQ(velocity.getProperty(*runtime, "x").asNumber(), 0.5);
+    EXPECT_EQ(object.getProperty(*runtime, "zoomScale").asNumber(), 1.5);
+  }
 }
 
 } // namespace facebook::react
