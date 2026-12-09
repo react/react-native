@@ -54,7 +54,10 @@ class TouchableHighlightBox extends React.Component<{...}, $FlowFixMe> {
             style={styles.wrapper}
             testID="touchable_highlight_image_button"
             onPress={this.touchableOnPress}>
-            <Image source={remoteImage} style={styles.image} />
+            <Image
+              source={require('../../assets/like.png')}
+              style={styles.image}
+            />
           </TouchableHighlight>
           <TouchableHighlight
             style={styles.wrapper}
@@ -488,10 +491,6 @@ function CustomRippleRadius() {
     </View>
   );
 }
-
-const remoteImage = {
-  uri: 'https://www.facebook.com/favicon.ico',
-};
 
 const TouchableHighlightUnderlayMethods = () => {
   const [underlayVisible, setUnderlayVisible] = useState(
