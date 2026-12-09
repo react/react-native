@@ -16,6 +16,7 @@
 import type * as React from 'react';
 import type {ColorValue} from '../types_generated/Libraries/StyleSheet/StyleSheet';
 import type {ProcessedColorValue} from '../types_generated/Libraries/StyleSheet/processColor';
+import type {HostInstance} from '../types_generated/src/private/types/HostInstance';
 
 // #region AppContainer
 
@@ -223,6 +224,18 @@ interface PressabilityDebugViewProps {
 
 /** Debug overlay that visualizes press targets when enabled via the Inspector. */
 export const PressabilityDebugView: React.ComponentType<PressabilityDebugViewProps>;
+
+// #endregion
+// #region TextInputState
+
+/** Tracks focused text inputs, letting custom inputs participate in it. */
+export const TextInputState: {
+  currentlyFocusedInput(): HostInstance | null | undefined;
+  focusInput(textField: HostInstance | null | undefined): void;
+  blurInput(textField: HostInstance | null | undefined): void;
+  registerInput(textField: HostInstance): void;
+  unregisterInput(textField: HostInstance): void;
+};
 
 // #endregion
 // #region Renderer

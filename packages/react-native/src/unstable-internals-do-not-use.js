@@ -40,6 +40,7 @@
 // and unstable-internals-do-not-use.js.flow.
 // ----------------------------------------------------------------------------
 
+import typeof TextInputState from '../Libraries/Components/TextInput/TextInputState';
 import typeof {colorAttribute} from '../Libraries/Components/View/ReactNativeStyleAttributes';
 import typeof getDevServer from '../Libraries/Core/Devtools/getDevServer';
 import typeof NativeExceptionsManager from '../Libraries/Core/NativeExceptionsManager';
@@ -115,6 +116,10 @@ module.exports = {
   get PressabilityDebugView(): PressabilityDebugView {
     return require('../Libraries/Pressability/PressabilityDebug')
       .PressabilityDebugView;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get TextInputState(): TextInputState {
+    return require('../Libraries/Components/TextInput/TextInputState').default;
   },
   // Generated Codegen modules can be emitted outside this package, so they
   // cannot use package-relative imports to access these implementations.
