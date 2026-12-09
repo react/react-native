@@ -645,7 +645,7 @@ const definitions: FeatureFlagDefinitions = {
       metadata: {
         dateAdded: '2026-10-23',
         description:
-          'When enabled, transforms applied to views synchronously on the UI thread (e.g. by native-driven animations, without a ShadowTree commit) are recorded in UIManager and taken into account by layout queries (measure, measureInWindow, getBoundingClientRect), so that they match the mounted views.',
+          'When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

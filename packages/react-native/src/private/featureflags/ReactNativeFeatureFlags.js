@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c74f16d6e79913e6f627ccf3fc2d99fb>>
+ * @generated SignedSource<<311c035a683d2c577ed60519f4ebca9d>>
  * @flow strict
  * @noformat
  */
@@ -458,7 +458,7 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
  */
 export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', false);
 /**
- * When enabled, transforms applied to views synchronously on the UI thread (e.g. by native-driven animations, without a ShadowTree commit) are recorded in UIManager and taken into account by layout queries (measure, measureInWindow, getBoundingClientRect), so that they match the mounted views.
+ * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
  */
 export const enableSynchronousTransformOverlay: Getter<boolean> = createNativeFlagGetter('enableSynchronousTransformOverlay', false);
 /**

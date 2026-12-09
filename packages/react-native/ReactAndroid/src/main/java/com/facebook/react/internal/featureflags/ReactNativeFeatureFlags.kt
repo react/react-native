@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<882fcfcf497c66bf08d381a589221ee4>>
+ * @generated SignedSource<<29825a04d254080c81fa7fbac5d17d45>>
  */
 
 /**
@@ -361,7 +361,7 @@ public object ReactNativeFeatureFlags {
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
 
   /**
-   * When enabled, transforms applied to views synchronously on the UI thread (e.g. by native-driven animations, without a ShadowTree commit) are recorded in UIManager and taken into account by layout queries (measure, measureInWindow, getBoundingClientRect), so that they match the mounted views.
+   * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
    */
   @JvmStatic
   public fun enableSynchronousTransformOverlay(): Boolean = accessor.enableSynchronousTransformOverlay()

@@ -3981,7 +3981,7 @@ class facebook::react::LayoutableShadowNode : public facebook::react::ShadowNode
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNode::AncestorList& ancestors, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNodeFamily& descendantNodeFamily, const facebook::react::LayoutableShadowNode& ancestorNode, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::Transform resolveTransform(const facebook::react::LayoutableShadowNode& shadowNode, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider);
-  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point);
+  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
   public using UnsharedList = std::vector<facebook::react::LayoutableShadowNode*>;
   public virtual bool canBeTouchTarget() const;
   public virtual bool canChildrenBeTouchTarget() const;

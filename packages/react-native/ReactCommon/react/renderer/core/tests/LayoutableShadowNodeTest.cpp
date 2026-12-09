@@ -1568,6 +1568,18 @@ TEST(LayoutableShadowNodeTest, relativeLayoutMetricsWithTransformOverride) {
       {.includeTransform = false, .transformOverrideProvider = &provider});
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 10);
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
+
+  // Hit-testing uses the override too: (150, 100) is outside of the committed
+  // frame of the child, but inside of the overridden one.
+  EXPECT_EQ(
+      LayoutableShadowNode::findNodeAtPoint(parentShadowNode, {150, 100})
+          ->getTag(),
+      1);
+  EXPECT_EQ(
+      LayoutableShadowNode::findNodeAtPoint(
+          parentShadowNode, {150, 100}, &provider)
+          ->getTag(),
+      2);
 }
 
 } // namespace facebook::react

@@ -306,7 +306,8 @@ Float LayoutableShadowNode::baseline(
 
 std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
     const std::shared_ptr<const ShadowNode>& node,
-    Point point) {
+    Point point,
+    const TransformOverrideProvider* transformOverrideProvider) {
   auto layoutableShadowNode =
       dynamic_cast<const LayoutableShadowNode*>(node.get());
 
@@ -320,7 +321,8 @@ std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
   }
 
   auto layoutMetrics = layoutableShadowNode->getLayoutMetrics();
-  auto transform = layoutableShadowNode->getTransform();
+  auto transform =
+      resolveTransform(*layoutableShadowNode, transformOverrideProvider);
   auto transformedFrame = layoutMetrics.frame * transform;
   auto isPointInside = transformedFrame.containsPoint(point);
 
@@ -371,7 +373,8 @@ std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
 
   for (auto it = sortedChildren.rbegin(); it != sortedChildren.rend(); it++) {
     const auto& childShadowNode = *it;
-    auto hitView = findNodeAtPoint(childShadowNode, newPoint);
+    auto hitView =
+        findNodeAtPoint(childShadowNode, newPoint, transformOverrideProvider);
     if (hitView) {
       return hitView;
     }

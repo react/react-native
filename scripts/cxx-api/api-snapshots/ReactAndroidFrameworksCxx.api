@@ -1308,6 +1308,7 @@ class facebook::react::AnimationBackend : public facebook::react::UIManagerAnima
   public AnimationBackend(std::shared_ptr<facebook::react::AnimationChoreographer> animationChoreographer, std::shared_ptr<facebook::react::UIManager> uiManager);
   public using PauseCallback = std::function<void()>;
   public using ResumeCallback = std::function<void()>;
+  public virtual const facebook::react::LayoutableShadowNode::TransformOverrideProvider* getTransformOverrideProvider() const override;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) override;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) override;
@@ -2604,7 +2605,7 @@ class facebook::react::LayoutableShadowNode : public facebook::react::ShadowNode
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNode::AncestorList& ancestors, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNodeFamily& descendantNodeFamily, const facebook::react::LayoutableShadowNode& ancestorNode, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::Transform resolveTransform(const facebook::react::LayoutableShadowNode& shadowNode, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider);
-  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point);
+  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
   public using UnsharedList = std::vector<facebook::react::LayoutableShadowNode*>;
   public virtual bool canBeTouchTarget() const;
   public virtual bool canChildrenBeTouchTarget() const;
@@ -3948,17 +3949,6 @@ class facebook::react::SwitchProps : public facebook::react::HostPlatformViewPro
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
 
-class facebook::react::SynchronousTransformOverlay : public facebook::react::LayoutableShadowNode::TransformOverrideProvider {
-  public bool isEmpty() const;
-  public bool needsPruning() const;
-  public virtual std::optional<facebook::react::Transform> getTransformOverride(const facebook::react::LayoutableShadowNode& shadowNode) const override;
-  public void clear();
-  public void prune(const std::function<bool(facebook::react::Tag)>& isAlive);
-  public void remove(facebook::react::Tag tag);
-  public void update(facebook::react::Tag tag, const facebook::react::AnimatedProps& props, const facebook::react::PropsParserContext& context);
-  public void update(facebook::react::Tag tag, const folly::dynamic& props, const facebook::react::PropsParserContext& context);
-}
-
 class facebook::react::TaskPriorityComparer {
   public bool operator()(const std::shared_ptr<facebook::react::Task>& lhs, const std::shared_ptr<facebook::react::Task>& rhs);
 }
@@ -4265,12 +4255,9 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& parentShadowNode, const std::shared_ptr<const facebook::react::ShadowNode>& childShadowNode) const;
   public void completeSurface(facebook::react::SurfaceId surfaceId, const std::shared_ptr<std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>& rootChildren, facebook::react::ShadowTree::CommitOptions commitOptions);
   public void dispatchCommand(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& commandName, const folly::dynamic& args) const;
-  public void recordSynchronousTransform(facebook::react::Tag tag, const facebook::react::AnimatedProps& props) const;
-  public void recordSynchronousTransform(facebook::react::Tag tag, const folly::dynamic& props) const;
   public void registerCommitHook(facebook::react::UIManagerCommitHook& commitHook);
   public void registerMountHook(facebook::react::UIManagerMountHook& mountHook);
   public void removeEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener);
-  public void removeSynchronousTransform(facebook::react::Tag tag) const;
   public void reportMount(facebook::react::SurfaceId surfaceId) const;
   public void sendAccessibilityEvent(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& eventType);
   public void setAnimationDelegate(facebook::react::UIManagerAnimationDelegate* delegate);
@@ -4295,6 +4282,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
 
 class facebook::react::UIManagerAnimationBackend {
   public using Callback = std::function<facebook::react::AnimationMutations(facebook::react::AnimationTimestamp)>;
+  public virtual const facebook::react::LayoutableShadowNode::TransformOverrideProvider* getTransformOverrideProvider() const;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) = 0;

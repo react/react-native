@@ -26,9 +26,6 @@ import {Animated, Easing, View, useAnimatedValue} from 'react-native';
 const DEFERRED_START_MS =
   ReactNativeFeatureFlags.animatedDeferStartOfTimingAnimations() ? 16 : 0;
 
-const OVERLAY_ENABLED =
-  ReactNativeFeatureFlags.enableSynchronousTransformOverlay();
-
 function measure(instance: HostInstance): {pageX: number, pageY: number} {
   let result = {pageX: NaN, pageY: NaN};
   instance.measure((x, y, width, height, pageX, pageY) => {
@@ -48,9 +45,9 @@ function measureInWindow(instance: HostInstance): {x: number, y: number} {
 /**
  * Native-driven animations write non-layout props like `transform` directly
  * to the mounted views, without committing to the shadow tree. With the
- * `enableSynchronousTransformOverlay` flag, layout queries take those
- * synchronous transforms into account, so they match what is on the screen
- * (which is what e.g. `Pressable` relies on to validate presses).
+ * `enableSynchronousTransformOverlay` flag, layout queries take the transforms
+ * that the Animation Backend applied into account, so they match what is on
+ * the screen (which is what e.g. `Pressable` relies on to validate presses).
  */
 test('layout queries reflect a natively-driven transform mid-animation', () => {
   let _translateX;
@@ -98,11 +95,16 @@ test('layout queries reflect a natively-driven transform mid-animation', () => {
     Fantom.unstable_getDirectManipulationProps(viewElement).transform[0];
   expect(transform.translateX).toBeCloseTo(50, 0.001);
 
-  // Without the overlay the shadow tree is not synchronised yet and the
-  // queries still report the committed position. With the overlay they
+  // Otherwise the shadow tree is not synchronised yet and the queries still
+  // report the committed position. With the flag and the shared backend they
   // report the position of the mounted view, for the animated view itself
   // and for its descendants alike.
-  const expectedX = OVERLAY_ENABLED ? 50 : 0;
+  // Layout queries read the animated transforms from the Animation Backend,
+  // so they only see them when Animated uses the shared backend.
+  const overlayEnabled =
+    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.useSharedAnimatedBackend();
+  const expectedX = overlayEnabled ? 50 : 0;
 
   expect(viewElement.getBoundingClientRect().x).toBeCloseTo(expectedX, 0.001);
   expect(measure(viewElement).pageX).toBeCloseTo(expectedX, 0.001);
@@ -117,8 +119,7 @@ test('layout queries reflect a natively-driven transform mid-animation', () => {
   Fantom.unstable_produceFramesForDuration(500);
 
   // Animation is completed now. C++ Animated commits the final position to
-  // the shadow tree, after which the overlay is no longer needed and the
-  // queries agree with the committed tree.
+  // the shadow tree, and the queries agree with the committed tree.
   Fantom.runWorkLoop();
   expect(viewElement.getBoundingClientRect().x).toBe(100);
   expect(childElement.getBoundingClientRect().x).toBe(110);
@@ -186,8 +187,11 @@ test('layout queries compose natively-driven transforms of nested views', () => 
 
   // The leaf has no transform of its own: its position is the composition of
   // the synchronous transforms of both ancestors.
-  const expectedOuterX = OVERLAY_ENABLED ? 40 : 0;
-  const expectedInnerY = OVERLAY_ENABLED ? 30 : 0;
+  const overlayEnabled =
+    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.useSharedAnimatedBackend();
+  const expectedOuterX = overlayEnabled ? 40 : 0;
+  const expectedInnerY = overlayEnabled ? 30 : 0;
 
   const innerRect = innerElement.getBoundingClientRect();
   expect(innerRect.x).toBeCloseTo(20 + expectedOuterX, 0.001);
@@ -257,9 +261,12 @@ test('a natively-driven transform composes with a committed scale of an ancestor
   // The synchronous translation (30) moves the inner view in the outer view's
   // coordinate space before the committed scale of the outer view applies:
   // (20, 50) scaled by 0.5 around (100, 100) gives (60, 75).
+  const overlayEnabled =
+    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.useSharedAnimatedBackend();
   rect = innerElement.getBoundingClientRect();
   expect(rect.x).toBeCloseTo(60, 0.001);
-  expect(rect.y).toBeCloseTo(OVERLAY_ENABLED ? 75 : 60, 0.001);
+  expect(rect.y).toBeCloseTo(overlayEnabled ? 75 : 60, 0.001);
   expect(rect.width).toBeCloseTo(50, 0.001);
   expect(rect.height).toBeCloseTo(50, 0.001);
 
@@ -310,18 +317,14 @@ test('layout queries reflect a natively-driven transform after unmounting other 
 
   Fantom.unstable_produceFramesForDuration(500 + DEFERRED_START_MS);
 
-  // A commit that deletes other views keeps the overlay entry of the view
-  // that is still mounted.
+  // A commit that deletes other views keeps the animated transform of the
+  // view that is still mounted.
   Fantom.runTask(() => {
     root.render(<MyApp showSibling={false} />);
   });
 
-  // Without the overlay, the committed position is only up to date when the
-  // shared Animation Backend is on: its commit hook re-applies the animated
-  // value to every React commit.
-  const expectedY =
-    OVERLAY_ENABLED || ReactNativeFeatureFlags.useSharedAnimatedBackend()
-      ? 50
-      : 0;
+  // The committed position is up to date when the shared Animation Backend is
+  // on: its commit hook re-applies the animated value to every React commit.
+  const expectedY = ReactNativeFeatureFlags.useSharedAnimatedBackend() ? 50 : 0;
   expect(viewElement.getBoundingClientRect().y).toBeCloseTo(expectedY, 0.001);
 });

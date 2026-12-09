@@ -219,6 +219,55 @@ TEST_F(AnimatedPropsRegistryTest, jsiRawPropsAreConverted) {
   EXPECT_EQ(snapshot().props, nullptr);
 }
 
+TEST_F(
+    AnimatedPropsRegistryTest,
+    transformOverrideIsEmptyWithoutAnimatedTransform) {
+  EXPECT_EQ(registry.getTransformOverride(*node), std::nullopt);
+  updateRaw(folly::dynamic::object("opacity", 0.5));
+  EXPECT_EQ(registry.getTransformOverride(*node), std::nullopt);
+}
+
+TEST_F(AnimatedPropsRegistryTest, transformOverridePrefersPendingUpdates) {
+  AnimatedPropsBuilder builder;
+  builder.setTransform(Transform::Translate(10, 0, 0));
+  update(builder.get());
+  snapshot();
+  updateRaw(
+      folly::dynamic::object(
+          "transform",
+          folly::dynamic::array(folly::dynamic::object("translateX", 20))));
+
+  // The typed value is applied over the raw one on commit, whichever is newer.
+  auto transform = registry.getTransformOverride(*node);
+  ASSERT_TRUE(transform.has_value());
+  EXPECT_FLOAT_EQ(transform->matrix[12], 10);
+
+  builder.setTransform(Transform::Translate(30, 0, 0));
+  update(builder.get());
+  transform = registry.getTransformOverride(*node);
+  ASSERT_TRUE(transform.has_value());
+  EXPECT_FLOAT_EQ(transform->matrix[12], 30);
+
+  // The lookup leaves the pending update for the commit hook.
+  EXPECT_TRUE(snapshot().props->transform == Transform::Translate(30, 0, 0));
+}
+
+TEST_F(AnimatedPropsRegistryTest, transformOverrideParsesRawProps) {
+  updateRaw(
+      folly::dynamic::object(
+          "transform",
+          folly::dynamic::array(folly::dynamic::object("translateY", 40))));
+  auto transform = registry.getTransformOverride(*node);
+  ASSERT_TRUE(transform.has_value());
+  EXPECT_FLOAT_EQ(transform->matrix[13], 40);
+
+  // A null value resets the transform, like on commit.
+  updateRaw(folly::dynamic::object("transform", nullptr));
+  transform = registry.getTransformOverride(*node);
+  ASSERT_TRUE(transform.has_value());
+  EXPECT_EQ(transform->matrix, Transform::Identity().matrix);
+}
+
 TEST_F(AnimatedPropsRegistryTest, stoppedSurfacesIgnoreUpdates) {
   registry.clearOnSurfaceStop(1);
   updateRaw(folly::dynamic::object("opacity", 0.5));

@@ -323,8 +323,7 @@ void AnimationBackend::requestAsyncFlushForSurfaces(
           }
           uiManager->getShadowTreeRegistry().visit(
               surfaceId,
-              [weakAnimatedPropsRegistry,
-               &uiManager](const ShadowTree& shadowTree) {
+              [weakAnimatedPropsRegistry](const ShadowTree& shadowTree) {
                 auto result = shadowTree.commit(
                     [weakAnimatedPropsRegistry](
                         const RootShadowNode& oldRootShadowNode) {
@@ -345,12 +344,6 @@ void AnimationBackend::requestAsyncFlushForSurfaces(
                         updateRuntimeShadowNodeReferencesOnCommitThread()) {
                   if (auto animatedPropsRegistry =
                           weakAnimatedPropsRegistry.lock()) {
-                    // The committed tree now carries the final values, so
-                    // the synchronous transforms are no longer needed.
-                    for (const auto tag : animatedPropsRegistry->getTags(
-                             shadowTree.getSurfaceId())) {
-                      uiManager->removeSynchronousTransform(tag);
-                    }
                     animatedPropsRegistry->clear(shadowTree.getSurfaceId());
                   }
                 }
@@ -360,16 +353,16 @@ void AnimationBackend::requestAsyncFlushForSurfaces(
 }
 
 void AnimationBackend::clearRegistry(SurfaceId surfaceId) {
-  if (auto uiManager = uiManager_.lock()) {
-    for (const auto tag : animatedPropsRegistry_->getTags(surfaceId)) {
-      uiManager->removeSynchronousTransform(tag);
-    }
-  }
   animatedPropsRegistry_->clear(surfaceId);
 }
 
 void AnimationBackend::clearRegistryOnSurfaceStop(SurfaceId surfaceId) {
   animatedPropsRegistry_->clearOnSurfaceStop(surfaceId);
+}
+
+const LayoutableShadowNode::TransformOverrideProvider*
+AnimationBackend::getTransformOverrideProvider() const {
+  return animatedPropsRegistry_.get();
 }
 
 void AnimationBackend::registerJSInvoker(
