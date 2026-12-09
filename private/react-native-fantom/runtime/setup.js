@@ -99,14 +99,21 @@ let currentContext: Context = rootContext;
 
 const globalModifiers: Array<'focused' | 'skipped'> = [];
 
+function normalizeTitle(title: JestTestName): string {
+  if (typeof title === 'function') {
+    return title.name;
+  }
+  return title;
+}
+
 const globalDescribe = (global.describe = (
-  title: string,
+  title: JestTestName,
   implementation: () => unknown,
 ) => {
   const parentContext = currentContext;
   const {focused, skipped} = getFocusState();
   const childContext: Context = {
-    title,
+    title: normalizeTitle(title),
     parentContext,
     afterAllHooks: [],
     afterEachHooks: [],
@@ -151,10 +158,10 @@ function getFocusState(): {focused: boolean, skipped: boolean} {
 const globalIt =
   (global.it =
   global.test =
-    (title: string, implementation: () => unknown) => {
+    (title: JestTestName, implementation: () => unknown) => {
       const {focused, skipped} = getFocusState();
       currentContext.children.push({
-        title,
+        title: normalizeTitle(title),
         parentContext: currentContext,
         implementation,
         focused,
@@ -164,7 +171,7 @@ const globalIt =
 
 // $FlowExpectedError[prop-missing]
 global.fdescribe = global.describe.only = (
-  title: string,
+  title: JestTestName,
   implementation: () => unknown,
 ) => {
   globalModifiers.push('focused');
@@ -177,7 +184,7 @@ global.it.only =
   global.fit =
   // $FlowExpectedError[prop-missing]
   global.test.only =
-    (title: string, implementation: () => unknown) => {
+    (title: JestTestName, implementation: () => unknown) => {
       globalModifiers.push('focused');
       globalIt(title, implementation);
       globalModifiers.pop();
@@ -185,7 +192,7 @@ global.it.only =
 
 // $FlowExpectedError[prop-missing]
 global.xdescribe = global.describe.skip = (
-  title: string,
+  title: JestTestName,
   implementation: () => unknown,
 ) => {
   globalModifiers.push('skipped');
@@ -199,7 +206,7 @@ global.it.skip =
   // $FlowExpectedError[prop-missing]
   global.test.skip =
   global.xtest =
-    (title: string, implementation: () => unknown) => {
+    (title: JestTestName, implementation: () => unknown) => {
       globalModifiers.push('skipped');
       globalIt(title, implementation);
       globalModifiers.pop();
