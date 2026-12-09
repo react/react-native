@@ -58,6 +58,7 @@ import com.facebook.react.uimanager.PixelUtil.toDIPFromPixel
 import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.PointerEvents.Companion.canBeTouchTarget
 import com.facebook.react.uimanager.PointerEvents.Companion.canChildrenBeTouchTarget
+import com.facebook.react.uimanager.ReactAccessibilityDelegate
 import com.facebook.react.uimanager.ReactAxOrderHelper
 import com.facebook.react.uimanager.ReactClippingProhibitedView
 import com.facebook.react.uimanager.ReactClippingViewGroup
@@ -1171,7 +1172,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
       for (i in result.indices) {
         val view = result[i]
         if (view != null) {
-          if (view.isFocusable) {
+          if (isAccessibilityOrderElement(view)) {
             outChildren.add(view)
           } else {
             view.addChildrenForAccessibility(outChildren)
@@ -1197,6 +1198,19 @@ public open class ReactViewGroup public constructor(context: Context?) :
       }
     } else {
       safeAddChildrenForAccessibility(outChildren)
+    }
+  }
+
+  private fun isAccessibilityOrderElement(view: View): Boolean {
+    if (view.isFocusable) {
+      return true
+    }
+    val nodeInfo = ReactAccessibilityDelegate.createNodeInfoFromView(view) ?: return false
+    try {
+      return nodeInfo.isScreenReaderFocusable ||
+          ReactAccessibilityDelegate.isActionableForAccessibility(nodeInfo)
+    } finally {
+      nodeInfo.recycle()
     }
   }
 
