@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<1c45438c020b4fc5d02e6baae9bb2e96>>
  * @flow strict
  * @noformat
  */
@@ -80,6 +80,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFlushSync: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
+  enableIOSPartialTextSelection: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
@@ -356,6 +357,10 @@ export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNat
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */
 export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNativeFlagGetter('enableIOSCompressedTextFrameAdjustment', false);
+/**
+ * Enables partial text selection for selectable Text on iOS. When disabled, a long press shows a menu that copies the whole paragraph.
+ */
+export const enableIOSPartialTextSelection: Getter<boolean> = createNativeFlagGetter('enableIOSPartialTextSelection', false);
 /**
  * Applies base offset for each line of text separately on iOS.
  */

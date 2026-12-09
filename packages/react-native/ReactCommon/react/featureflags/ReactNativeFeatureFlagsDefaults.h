@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<35c5e44e308d1b782878562ada2c1cb3>>
+ * @generated SignedSource<<5f4e4dce5b18f24ff67e56ba34898a46>>
  */
 
 /**
@@ -146,6 +146,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSCompressedTextFrameAdjustment() override {
+    return false;
+  }
+
+  bool enableIOSPartialTextSelection() override {
     return false;
   }
 
