@@ -565,6 +565,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableNativeGestureRecognizers: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-08',
+        description:
+          'On iOS, scroll views delay touches to their content, as UIKit scroll views do by default, and do not cancel touches in views that conform to RCTDragGestureOwnership and own the drag.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePreallocatedPropsDiffOnInsertAndroid: {
       defaultValue: false,
       metadata: {

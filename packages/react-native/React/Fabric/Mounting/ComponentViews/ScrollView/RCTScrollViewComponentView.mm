@@ -23,6 +23,7 @@
 
 #import "RCTConversions.h"
 #import "RCTCustomPullToRefreshViewProtocol.h"
+#import "RCTDragGestureOwnership.h"
 #import "RCTEnhancedScrollView.h"
 #import "RCTFabricComponentsPlugins.h"
 #import "RCTScrollContentViewComponentView.h"
@@ -182,7 +183,10 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
     _scrollView = [[RCTEnhancedScrollView alloc] initWithFrame:self.bounds];
     _scrollView.clipsToBounds = _props->getClipsContentToBounds();
     _scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _scrollView.delaysContentTouches = NO;
+    // Delay touches to content with native gesture recognizers on, as UIKit
+    // scroll views do by default, so the pan can claim a swipe before the
+    // content sees the touch
+    _scrollView.delaysContentTouches = ReactNativeFeatureFlags::enableNativeGestureRecognizers();
     ((RCTEnhancedScrollView *)_scrollView).overridingDelegate = self;
     _isUserTriggeredScrolling = NO;
     _shouldUpdateContentInsetAdjustmentBehavior = YES;
@@ -838,10 +842,21 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   static_cast<const ScrollViewEventEmitter &>(*_eventEmitter).onScrollEndDrag(metrics);
 }
 
-- (BOOL)touchesShouldCancelInContentView:(__unused UIView *)view
+- (BOOL)touchesShouldCancelInContentView:(UIView *)view
 {
   // Historically, `UIScrollView`s in React Native do not cancel touches
   // started on `UIControl`-based views (as normal iOS `UIScrollView`s do).
+  // With native gesture recognizers on, keep the touches of a view that owns
+  // its drag, as a UIKit scroll view keeps those of a `UIControl`.
+  if (ReactNativeFeatureFlags::enableNativeGestureRecognizers()) {
+    for (UIView *candidate = view; candidate != nil && candidate != self; candidate = candidate.superview) {
+      if ([candidate conformsToProtocol:@protocol(RCTDragGestureOwnership)] &&
+          [(id<RCTDragGestureOwnership>)candidate ownsDragGesture]) {
+        return NO;
+      }
+    }
+  }
+
   return ![self _shouldDisableScrollInteraction];
 }
 
