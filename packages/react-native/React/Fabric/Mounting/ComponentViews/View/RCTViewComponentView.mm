@@ -128,6 +128,9 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
+#if !TARGET_OS_TV
+  UILargeContentViewerInteraction *_largeContentViewerInteraction API_AVAILABLE(ios(13.0));
+#endif
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -524,10 +527,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     if (@available(iOS 13.0, *)) {
       if (newViewProps.accessibilityShowsLargeContentViewer) {
         self.showsLargeContentViewer = YES;
-        UILargeContentViewerInteraction *interaction = [[UILargeContentViewerInteraction alloc] init];
-        [self addInteraction:interaction];
+        if (_largeContentViewerInteraction == nil) {
+          _largeContentViewerInteraction = [[UILargeContentViewerInteraction alloc] init];
+          [self addInteraction:_largeContentViewerInteraction];
+        }
       } else {
         self.showsLargeContentViewer = NO;
+        if (_largeContentViewerInteraction != nil) {
+          [self removeInteraction:_largeContentViewerInteraction];
+          _largeContentViewerInteraction = nil;
+        }
       }
     }
 #endif

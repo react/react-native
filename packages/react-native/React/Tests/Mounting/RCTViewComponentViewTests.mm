@@ -430,4 +430,81 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
+#if !TARGET_OS_TV
+#pragma mark - accessibilityShowsLargeContentViewer (#60646)
+
+static Props::Shared makeLargeContentViewerProps(bool enabled)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->accessibilityShowsLargeContentViewer = enabled;
+  return props;
+}
+
+static NSUInteger countLargeContentViewerInteractions(UIView *view)
+{
+  NSUInteger count = 0;
+  if (@available(iOS 13.0, *)) {
+    for (id<UIInteraction> interaction in view.interactions) {
+      if ([interaction isKindOfClass:[UILargeContentViewerInteraction class]]) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+- (void)testLargeContentViewerInteractionIsRemovedWhenPropTurnsOff
+{
+  if (@available(iOS 13.0, *)) {
+    RCTViewComponentView *view = [RCTViewComponentView new];
+
+    auto propsOn = makeLargeContentViewerProps(true);
+    [view updateProps:propsOn oldProps:ViewShadowNode::defaultSharedProps()];
+    XCTAssertTrue(view.showsLargeContentViewer);
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 1u);
+
+    auto propsOff = makeLargeContentViewerProps(false);
+    [view updateProps:propsOff oldProps:propsOn];
+    XCTAssertFalse(view.showsLargeContentViewer);
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 0u);
+
+    [view updateProps:propsOn oldProps:propsOff];
+    XCTAssertTrue(view.showsLargeContentViewer);
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 1u);
+  }
+}
+
+- (void)testLargeContentViewerInteractionIsRemovedWhenRecycledViewDropsProp
+{
+  if (@available(iOS 13.0, *)) {
+    RCTViewComponentView *view = [RCTViewComponentView new];
+
+    [view updateProps:makeLargeContentViewerProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 1u);
+
+    [view prepareForRecycle];
+    [view updateProps:makeLargeContentViewerProps(false) oldProps:nullptr];
+
+    XCTAssertFalse(view.showsLargeContentViewer);
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 0u);
+  }
+}
+
+- (void)testLargeContentViewerInteractionIsKeptWhenRecycledViewKeepsProp
+{
+  if (@available(iOS 13.0, *)) {
+    RCTViewComponentView *view = [RCTViewComponentView new];
+
+    [view updateProps:makeLargeContentViewerProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 1u);
+
+    [view prepareForRecycle];
+    [view updateProps:makeLargeContentViewerProps(true) oldProps:nullptr];
+
+    XCTAssertTrue(view.showsLargeContentViewer);
+    XCTAssertEqual(countLargeContentViewerInteractions(view), 1u);
+  }
+}
+#endif
+
 @end
