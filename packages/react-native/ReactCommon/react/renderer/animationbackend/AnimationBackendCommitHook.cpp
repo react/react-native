@@ -61,12 +61,16 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext, shadowNode.getProps(), {});
                 }
-                viewProps = std::const_pointer_cast<BaseViewProps>(
-                    std::static_pointer_cast<const BaseViewProps>(newProps));
+                if (!snapshot->propNames.empty()) {
+                  viewProps = std::const_pointer_cast<BaseViewProps>(
+                      std::dynamic_pointer_cast<const BaseViewProps>(newProps));
+                }
               }
 
-              for (const auto& propName : snapshot->propNames) {
-                updateProp(propName, *viewProps, *snapshot);
+              if (viewProps) {
+                for (const auto& propName : snapshot->propNames) {
+                  updateProp(propName, *viewProps, *snapshot);
+                }
               }
 
               if (snapshot->text) {
