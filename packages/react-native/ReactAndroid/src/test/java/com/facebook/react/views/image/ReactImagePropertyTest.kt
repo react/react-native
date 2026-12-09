@@ -17,6 +17,7 @@ import com.facebook.drawee.controller.ControllerListener
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.drawee.generic.RoundingParams
 import com.facebook.imagepipeline.common.ResizeOptions
+import com.facebook.imagepipeline.core.DownsampleMode
 import com.facebook.imagepipeline.image.ImageInfo
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.react.bridge.Arguments
@@ -484,7 +485,10 @@ class ReactImagePropertyTest {
 
   @Test
   fun testNetworkImagesAreNotResizedByDefault() {
-    assertThat(loadImage("https://example.com/a.jpg").resizeOptions).isNull()
+    val request = loadImage("https://example.com/a.jpg")
+    assertThat(request.resizeOptions).isNull()
+    assertThat(request.downsampleOverride).isNull()
+    assertThat(request.resizingAllowedOverride).isNull()
   }
 
   @Test
@@ -498,21 +502,29 @@ class ReactImagePropertyTest {
     )
 
     // Network images ask for 4/3 of the 120x80 view, so Fresco's rounding never decodes them
-    // smaller than the view.
+    // smaller than the view. They are sampled while decoding, without the resize transcoder.
     for (uri in listOf("https://example.com/a.jpg", "http://example.com/a.jpg")) {
-      assertThat(loadImage(uri).resizeOptions).isEqualTo(ResizeOptions(160, 107))
+      val request = loadImage(uri)
+      assertThat(request.resizeOptions).isEqualTo(ResizeOptions(160, 107))
+      assertThat(request.downsampleOverride).isEqualTo(DownsampleMode.ALWAYS)
+      assertThat(request.resizingAllowedOverride).isFalse()
       assertThat(loadImage(uri, resizeMethod = "auto").resizeOptions)
           .isEqualTo(ResizeOptions(160, 107))
       assertThat(loadImage(uri, resizeMultiplier = 2f).resizeOptions)
           .isEqualTo(ResizeOptions(320, 213))
-      assertThat(loadImage(uri, resizeMethod = "resize").resizeOptions)
-          .isEqualTo(ResizeOptions(120, 80))
+      val explicitResize = loadImage(uri, resizeMethod = "resize")
+      assertThat(explicitResize.resizeOptions).isEqualTo(ResizeOptions(120, 80))
+      assertThat(explicitResize.downsampleOverride).isNull()
+      assertThat(explicitResize.resizingAllowedOverride).isNull()
       assertThat(loadImage(uri, resizeMethod = "scale").resizeOptions).isNull()
       assertThat(loadImage(uri, resizeMethod = "none").resizeOptions).isNull()
       assertThat(loadImage(uri, resizeMode = "repeat").resizeOptions).isNull()
     }
     assertThat(loadImage("data:image/png;base64,AAAA").resizeOptions).isNull()
-    assertThat(loadImage("file:///sdcard/a.jpg").resizeOptions).isEqualTo(ResizeOptions(120, 80))
+    val localFile = loadImage("file:///sdcard/a.jpg")
+    assertThat(localFile.resizeOptions).isEqualTo(ResizeOptions(120, 80))
+    assertThat(localFile.downsampleOverride).isNull()
+    assertThat(localFile.resizingAllowedOverride).isNull()
   }
 
   /** Mounts a 120x80 image view with [uri] and returns the image request it made. */
