@@ -1733,7 +1733,7 @@ public class FabricUIManager
         mBinding.driveCxxAnimations();
       }
 
-      if (!ReactNativeFeatureFlags.disableViewPreallocationAndroid() && mBinding != null) {
+      if (mBinding != null) {
         mBinding.drainPreallocateViewsQueue();
       }
 
