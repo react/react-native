@@ -435,38 +435,50 @@ TEST_F(
     return mutations;
   });
 
-  const auto& root = *shadowTreePtr->getCurrentRevision().rootShadowNode;
-  ASSERT_EQ(root.getChildren().size(), 1);
-  auto clonedViewProps = std::dynamic_pointer_cast<const BaseViewProps>(
-      root.getChildren()[0]->getProps());
-  ASSERT_NE(clonedViewProps, nullptr);
-  EXPECT_NE(clonedViewProps, ViewShadowNode::defaultSharedProps());
-  EXPECT_FLOAT_EQ(clonedViewProps->opacity, 0.4f);
-  EXPECT_EQ(
-      clonedViewProps->yogaStyle.dimension(yoga::Dimension::Width),
-      yoga::StyleSizeLength::points(120.0f));
-  EXPECT_EQ(
-      clonedViewProps->yogaStyle.dimension(yoga::Dimension::Height),
-      yoga::StyleSizeLength::percent(50.0f));
-  EXPECT_EQ(
-      clonedViewProps->yogaStyle.margin(yoga::Edge::Left),
-      yoga::StyleLength::points(12.0f));
-  EXPECT_EQ(
-      clonedViewProps->borderRadii.topLeft,
-      ValueUnit(25.0f, UnitType::Percent));
-  EXPECT_EQ(
-      clonedViewProps->transformOrigin.xy[0],
-      ValueUnit(50.0f, UnitType::Percent));
-  EXPECT_EQ(
-      clonedViewProps->transformOrigin.xy[1],
-      ValueUnit(10.0f, UnitType::Point));
-  EXPECT_FLOAT_EQ(clonedViewProps->transformOrigin.z, 5.0f);
-  EXPECT_EQ(clonedViewProps->zIndex, 7);
-  EXPECT_EQ(clonedViewProps->yogaStyle.display(), yoga::Display::None);
-  EXPECT_EQ(ViewShadowNode::defaultSharedProps()->opacity, 1.0f);
-  EXPECT_EQ(
-      ViewShadowNode::defaultSharedProps()->yogaStyle.display(),
-      yoga::Display::Flex);
+  auto verifyProps = [&](const RootShadowNode& root) {
+    ASSERT_EQ(root.getChildren().size(), 1);
+    auto clonedViewProps = std::dynamic_pointer_cast<const BaseViewProps>(
+        root.getChildren()[0]->getProps());
+    ASSERT_NE(clonedViewProps, nullptr);
+    EXPECT_NE(clonedViewProps, ViewShadowNode::defaultSharedProps());
+    EXPECT_FLOAT_EQ(clonedViewProps->opacity, 0.4f);
+    EXPECT_EQ(
+        clonedViewProps->yogaStyle.dimension(yoga::Dimension::Width),
+        yoga::StyleSizeLength::points(120.0f));
+    EXPECT_EQ(
+        clonedViewProps->yogaStyle.dimension(yoga::Dimension::Height),
+        yoga::StyleSizeLength::percent(50.0f));
+    EXPECT_EQ(
+        clonedViewProps->yogaStyle.margin(yoga::Edge::Left),
+        yoga::StyleLength::points(12.0f));
+    EXPECT_EQ(
+        clonedViewProps->borderRadii.topLeft,
+        ValueUnit(25.0f, UnitType::Percent));
+    EXPECT_EQ(
+        clonedViewProps->transformOrigin.xy[0],
+        ValueUnit(50.0f, UnitType::Percent));
+    EXPECT_EQ(
+        clonedViewProps->transformOrigin.xy[1],
+        ValueUnit(10.0f, UnitType::Point));
+    EXPECT_FLOAT_EQ(clonedViewProps->transformOrigin.z, 5.0f);
+    EXPECT_EQ(clonedViewProps->zIndex, 7);
+    EXPECT_EQ(clonedViewProps->yogaStyle.display(), yoga::Display::None);
+    EXPECT_EQ(ViewShadowNode::defaultSharedProps()->opacity, 1.0f);
+    EXPECT_EQ(
+        ViewShadowNode::defaultSharedProps()->yogaStyle.display(),
+        yoga::Display::Flex);
+  };
+
+  verifyProps(*shadowTreePtr->getCurrentRevision().rootShadowNode);
+
+  auto status = shadowTreePtr->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return std::make_shared<RootShadowNode>(
+            *initialRoot, ShadowNodeFragment{});
+      },
+      {.source = ShadowTreeCommitSource::React});
+  EXPECT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+  verifyProps(*shadowTreePtr->getCurrentRevision().rootShadowNode);
 
   localUiManager->stopSurface(kSurfaceId);
   localUiManager->setDelegate(nullptr);
