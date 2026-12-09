@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<db582cc953d2e47285454b322f7cb68d>>
+ * @generated SignedSource<<66cb6344dbf8ff8035e500c3bc0a2602>>
  */
 
 /**
@@ -79,6 +79,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
+  private var enableSharedIdenticalPropsCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
@@ -677,6 +678,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableResizeObserverByDefault()
       accessedFeatureFlags.add("enableResizeObserverByDefault")
       enableResizeObserverByDefaultCache = cached
+    }
+    return cached
+  }
+
+  override fun enableSharedIdenticalProps(): Boolean {
+    var cached = enableSharedIdenticalPropsCache
+    if (cached == null) {
+      cached = currentProvider.enableSharedIdenticalProps()
+      accessedFeatureFlags.add("enableSharedIdenticalProps")
+      enableSharedIdenticalPropsCache = cached
     }
     return cached
   }

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<576ba9d36415b6398cb7fc90affc40a8>>
+ * @generated SignedSource<<72d22d6ecdbfa0be88e349cfcacfd199>>
  */
 
 /**
@@ -359,6 +359,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableResizeObserverByDefault(): Boolean = accessor.enableResizeObserverByDefault()
+
+  /**
+   * Share Props on new Fabric nodes with identical primitive props.
+   */
+  @JvmStatic
+  public fun enableSharedIdenticalProps(): Boolean = accessor.enableSharedIdenticalProps()
 
   /**
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.

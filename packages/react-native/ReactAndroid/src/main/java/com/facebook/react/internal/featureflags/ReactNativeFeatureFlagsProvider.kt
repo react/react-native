@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f6caa8397a2f72c290dff4e68870a56c>>
+ * @generated SignedSource<<57301de1b19ad287b03123f312b57cba>>
  */
 
 /**
@@ -132,6 +132,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enablePropsUpdateReconciliationAndroid(): Boolean
 
   @DoNotStrip public fun enableResizeObserverByDefault(): Boolean
+
+  @DoNotStrip public fun enableSharedIdenticalProps(): Boolean
 
   @DoNotStrip public fun enableSwiftUIBasedFilters(): Boolean
 
