@@ -145,7 +145,18 @@ class RawProps final {
   }
 
  private:
+  friend class ComponentDescriptor;
+  template <class ShadowNodeT>
+  friend class ConcreteComponentDescriptor;
   friend class RawPropsParser;
+
+  /*
+   * A property of the JSI object, with its name converted to UTF-8.
+   */
+  struct JsiEntry {
+    std::string name;
+    jsi::Value value;
+  };
 
   mutable const RawPropsParser *parser_{nullptr};
 
