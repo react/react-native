@@ -38,6 +38,9 @@ export type {
 } from './Libraries/Components/DrawerAndroid/DrawerLayoutAndroidTypes';
 export {default as DrawerLayoutAndroid} from './Libraries/Components/DrawerAndroid/DrawerLayoutAndroid';
 
+export type {ElementProps as NativeElementProps} from './Libraries/Components/Element/ElementNativeComponent';
+export {default as NativeElement} from './Libraries/Components/Element/ElementNativeComponent';
+
 export type {FlatListInstance, FlatListProps} from './Libraries/Lists/FlatList';
 export {default as FlatList} from './Libraries/Lists/FlatList';
 

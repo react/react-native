@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
+#include <react/renderer/components/view/ElementComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/components/view/ViewProps.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
@@ -50,6 +51,8 @@ ComponentBuilder makeBuilder() {
       concreteComponentDescriptorProvider<ViewComponentDescriptor>());
   providerRegistry.add(
       concreteComponentDescriptorProvider<AuthoredComponentDescriptor>());
+  providerRegistry.add(
+      concreteComponentDescriptorProvider<ElementComponentDescriptor>());
   return ComponentBuilder{registry};
 }
 
@@ -83,6 +86,18 @@ TEST(DOMTagNameTest, reportsAnEmptyTagNameThePropsGive) {
   props->tagName = "";
   auto node = builder.build(Element<AuthoredShadowNode>().tag(4).props(props));
   EXPECT_EQ(dom::getTagName(*node), "");
+}
+
+TEST(DOMTagNameTest, elementReportsItsNodeName) {
+  auto builder = makeBuilder();
+  auto props = std::make_shared<ElementProps>();
+  props->nodeName = ElementTagName("article");
+  auto article =
+      builder.build(Element<ElementShadowNode>().tag(5).props(props));
+  EXPECT_EQ(dom::getTagName(*article), "article");
+
+  auto unnamed = builder.build(Element<ElementShadowNode>().tag(6));
+  EXPECT_EQ(dom::getTagName(*unnamed), "");
 }
 
 } // namespace facebook::react
