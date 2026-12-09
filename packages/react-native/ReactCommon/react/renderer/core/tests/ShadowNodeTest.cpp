@@ -348,7 +348,45 @@ TEST_F(ShadowNodeTest, handleRuntimeReferenceTransferOnClone) {
   EXPECT_EQ(wrappedShadowNode->shadowNode, nodeABRev2);
 }
 
-TEST_F(ShadowNodeTest, cloneMultiple) {
+namespace {
+
+class SkipUnchangedYogaChildrenOnCloneFlags final
+    : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit SkipUnchangedYogaChildrenOnCloneFlags(bool enabled)
+      : enabled_(enabled) {}
+
+  bool skipUnchangedYogaChildrenOnClone() override {
+    return enabled_;
+  }
+
+ private:
+  bool enabled_;
+};
+
+} // namespace
+
+// Runs each test with `skipUnchangedYogaChildrenOnClone` off and on
+class ShadowNodeCloneMultipleTest : public ShadowNodeTest,
+                                    public testing::WithParamInterface<bool> {
+ protected:
+  void SetUp() override {
+    ShadowNodeTest::SetUp();
+    ReactNativeFeatureFlags::dangerouslyReset();
+    ReactNativeFeatureFlags::override(
+        std::make_unique<SkipUnchangedYogaChildrenOnCloneFlags>(GetParam()));
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    SkipUnchangedYogaChildrenOnClone,
+    ShadowNodeCloneMultipleTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "FlagOn" : "FlagOff";
+    });
+
+TEST_P(ShadowNodeCloneMultipleTest, cloneMultiple) {
   auto newProps = std::make_shared<const TestProps>();
   auto newRoot = nodeA_->cloneMultiple(
       {nodeA_->getFamilyShared(), nodeAB_->getFamilyShared()},
@@ -366,8 +404,14 @@ TEST_F(ShadowNodeTest, cloneMultiple) {
   auto newNodeAA = newRoot->getChildren()[0];
   EXPECT_EQ(newNodeAA->getTag(), nodeAA_->getTag());
   EXPECT_EQ(newNodeAA->getProps(), nodeAA_->getProps());
-  // AA was cloned when its parent was cloned as it was shared
-  EXPECT_NE(newNodeAA.get(), nodeAA_.get());
+  if (GetParam()) {
+    // AA is an unchanged sibling, so it stays shared with the source parent
+    // until layout needs to mutate it.
+    EXPECT_EQ(newNodeAA.get(), nodeAA_.get());
+  } else {
+    // AA was cloned when its parent was cloned as it was shared
+    EXPECT_NE(newNodeAA.get(), nodeAA_.get());
+  }
 
   auto newNodeAB = newRoot->getChildren()[1];
   EXPECT_EQ(newNodeAB->getTag(), nodeAB_->getTag());
@@ -378,7 +422,7 @@ TEST_F(ShadowNodeTest, cloneMultiple) {
   EXPECT_EQ(newNodeABA.get(), nodeABA_.get());
 }
 
-TEST_F(ShadowNodeTest, cloneMultipleWithSingleFamily) {
+TEST_P(ShadowNodeCloneMultipleTest, cloneMultipleWithSingleFamily) {
   auto newProps = std::make_shared<const TestProps>();
   auto newRoot = nodeA_->cloneMultiple(
       {nodeAB_->getFamilyShared()},
@@ -398,8 +442,14 @@ TEST_F(ShadowNodeTest, cloneMultipleWithSingleFamily) {
   auto newNodeAA = newRoot->getChildren()[0];
   EXPECT_EQ(newNodeAA->getTag(), nodeAA_->getTag());
   EXPECT_EQ(newNodeAA->getProps(), nodeAA_->getProps());
-  // AA was cloned when its parent was cloned as it was shared
-  EXPECT_NE(newNodeAA.get(), nodeAA_.get());
+  if (GetParam()) {
+    // AA is an unchanged sibling, so it stays shared with the source parent
+    // until layout needs to mutate it.
+    EXPECT_EQ(newNodeAA.get(), nodeAA_.get());
+  } else {
+    // AA was cloned when its parent was cloned as it was shared
+    EXPECT_NE(newNodeAA.get(), nodeAA_.get());
+  }
 
   auto newNodeAB = newRoot->getChildren()[1];
   EXPECT_EQ(newNodeAB->getTag(), nodeAB_->getTag());
