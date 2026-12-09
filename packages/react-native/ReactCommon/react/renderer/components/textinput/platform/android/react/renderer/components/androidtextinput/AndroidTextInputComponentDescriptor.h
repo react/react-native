@@ -14,6 +14,8 @@
 
 #include <fbjni/fbjni.h>
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+
 #include <yoga/YGEnums.h>
 #include <yoga/YGValue.h>
 
@@ -80,52 +82,26 @@ class AndroidTextInputComponentDescriptor final : public ConcreteComponentDescri
     if (surfaceIdToThemePaddingMap_.find(surfaceId) != surfaceIdToThemePaddingMap_.end()) {
       const auto &theme = surfaceIdToThemePaddingMap_[surfaceId];
 
-      auto &textInputProps = textInputShadowNode.getConcreteProps();
+      const auto &textInputProps = textInputShadowNode.getConcreteProps();
 
-      // Override padding
       // Node is still unsealed during adoption, before layout is complete
-      // TODO: T62959168 account for RTL and paddingLeft when setting default
-      // paddingStart, and vice-versa with paddingRight/paddingEnd.
-      // For now this assumes no RTL.
-      auto &style = const_cast<yoga::Style &>(textInputProps.yogaStyle);
-      bool changedPadding = false;
-      if (!textInputProps.hasPadding && !textInputProps.hasPaddingStart && !textInputProps.hasPaddingLeft &&
-          !textInputProps.hasPaddingHorizontal) {
-        changedPadding = true;
-        style.setPadding(yoga::Edge::Start, yoga::StyleLength::points(theme.start));
-      }
-      if (!textInputProps.hasPadding && !textInputProps.hasPaddingEnd && !textInputProps.hasPaddingRight &&
-          !textInputProps.hasPaddingHorizontal) {
-        changedPadding = true;
-        style.setPadding(yoga::Edge::End, yoga::StyleLength::points(theme.end));
-      }
-      if (!textInputProps.hasPadding && !textInputProps.hasPaddingTop && !textInputProps.hasPaddingVertical) {
-        changedPadding = true;
-        style.setPadding(yoga::Edge::Top, yoga::StyleLength::points(theme.top));
-      }
-      if (!textInputProps.hasPadding && !textInputProps.hasPaddingBottom && !textInputProps.hasPaddingVertical) {
-        changedPadding = true;
-        style.setPadding(yoga::Edge::Bottom, yoga::StyleLength::points(theme.bottom));
-      }
-
-      // If the TextInput initially does not have paddingLeft or paddingStart, a
-      // paddingStart may be set from the theme. If that happens, when there's a
-      // paddingLeft update, we must explicitly unset paddingStart... (same with
-      // paddingEnd)
-      // TODO: support RTL
-      if ((textInputProps.hasPadding || textInputProps.hasPaddingLeft || textInputProps.hasPaddingHorizontal) &&
-          !textInputProps.hasPaddingStart) {
-        style.setPadding(yoga::Edge::Start, yoga::StyleLength::undefined());
-      }
-      if ((textInputProps.hasPadding || textInputProps.hasPaddingRight || textInputProps.hasPaddingHorizontal) &&
-          !textInputProps.hasPaddingEnd) {
-        style.setPadding(yoga::Edge::End, yoga::StyleLength::undefined());
-      }
-
-      // Note that this is expensive: on every adopt, we need to set the Yoga
-      // props again, which normally only happens during prop parsing. Every
-      // commit, state update, etc, will incur this cost.
-      if (changedPadding) {
+      if (ReactNativeFeatureFlags::enableSharedIdenticalProps()) {
+        // Pad a copy, as other nodes may share these props. Props cloned from
+        // padded props already have the padding and need no copy.
+        auto style = textInputProps.yogaStyle;
+        bool changedPadding = applyThemePadding(style, textInputProps, theme);
+        if (style != textInputProps.yogaStyle) {
+          auto paddedProps = std::make_shared<AndroidTextInputProps>(textInputProps);
+          paddedProps->yogaStyle = style;
+          textInputShadowNode.props_ = std::move(paddedProps);
+        }
+        if (changedPadding) {
+          textInputShadowNode.updateYogaProps();
+        }
+      } else if (applyThemePadding(const_cast<yoga::Style &>(textInputProps.yogaStyle), textInputProps, theme)) {
+        // Note that this is expensive: on every adopt, we need to set the Yoga
+        // props again, which normally only happens during prop parsing. Every
+        // commit, state update, etc, will incur this cost.
         // Communicate new props to Yoga part of the node
         textInputShadowNode.updateYogaProps();
       }
@@ -143,6 +119,47 @@ class AndroidTextInputComponentDescriptor final : public ConcreteComponentDescri
     float top{};
     float bottom{};
   };
+
+  /*
+   * Sets the theme's padding in `style` on the edges that `props` leave
+   * unpadded. Returns whether it set any padding.
+   */
+  static bool applyThemePadding(yoga::Style &style, const AndroidTextInputProps &props, const ThemePadding &theme)
+  {
+    // TODO: T62959168 account for RTL and paddingLeft when setting default
+    // paddingStart, and vice-versa with paddingRight/paddingEnd.
+    // For now this assumes no RTL.
+    bool changedPadding = false;
+    if (!props.hasPadding && !props.hasPaddingStart && !props.hasPaddingLeft && !props.hasPaddingHorizontal) {
+      changedPadding = true;
+      style.setPadding(yoga::Edge::Start, yoga::StyleLength::points(theme.start));
+    }
+    if (!props.hasPadding && !props.hasPaddingEnd && !props.hasPaddingRight && !props.hasPaddingHorizontal) {
+      changedPadding = true;
+      style.setPadding(yoga::Edge::End, yoga::StyleLength::points(theme.end));
+    }
+    if (!props.hasPadding && !props.hasPaddingTop && !props.hasPaddingVertical) {
+      changedPadding = true;
+      style.setPadding(yoga::Edge::Top, yoga::StyleLength::points(theme.top));
+    }
+    if (!props.hasPadding && !props.hasPaddingBottom && !props.hasPaddingVertical) {
+      changedPadding = true;
+      style.setPadding(yoga::Edge::Bottom, yoga::StyleLength::points(theme.bottom));
+    }
+
+    // If the TextInput initially does not have paddingLeft or paddingStart, a
+    // paddingStart may be set from the theme. If that happens, when there's a
+    // paddingLeft update, we must explicitly unset paddingStart... (same with
+    // paddingEnd)
+    // TODO: support RTL
+    if ((props.hasPadding || props.hasPaddingLeft || props.hasPaddingHorizontal) && !props.hasPaddingStart) {
+      style.setPadding(yoga::Edge::Start, yoga::StyleLength::undefined());
+    }
+    if ((props.hasPadding || props.hasPaddingRight || props.hasPaddingHorizontal) && !props.hasPaddingEnd) {
+      style.setPadding(yoga::Edge::End, yoga::StyleLength::undefined());
+    }
+    return changedPadding;
+  }
 
   // TODO T68526882: Unify with Binding::UIManagerJavaDescriptor
   constexpr static auto UIManagerJavaDescriptor = "com/facebook/react/fabric/FabricUIManager";
