@@ -2,13 +2,13 @@ PODS:
   - boost (1.84.0)
   - DoubleConversion (1.1.6)
   - fast_float (8.0.0)
-  - FBLazyVector (0.89.0-rc.5)
+  - FBLazyVector (0.89.0)
   - fmt (12.1.0)
   - glog (0.3.5)
   - hermes-engine (260318099.0.9):
     - hermes-engine/Pre-built (= 260318099.0.9)
   - hermes-engine/Pre-built (260318099.0.9)
-  - MyNativeView (0.89.0-rc.5):
+  - MyNativeView (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -37,7 +37,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - NativeCxxModuleExample (0.89.0-rc.5):
+  - NativeCxxModuleExample (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -86,29 +86,29 @@ PODS:
     - fast_float (= 8.0.0)
     - fmt (= 12.1.0)
     - glog
-  - RCTDeprecation (0.89.0-rc.5)
-  - RCTRequired (0.89.0-rc.5)
-  - RCTSwiftUI (0.89.0-rc.5)
-  - RCTSwiftUIWrapper (0.89.0-rc.5):
+  - RCTDeprecation (0.89.0)
+  - RCTRequired (0.89.0)
+  - RCTSwiftUI (0.89.0)
+  - RCTSwiftUIWrapper (0.89.0):
     - RCTSwiftUI
-  - RCTTypeSafety (0.89.0-rc.5):
-    - FBLazyVector (= 0.89.0-rc.5)
-    - RCTRequired (= 0.89.0-rc.5)
-    - React-Core (= 0.89.0-rc.5)
-  - React (0.89.0-rc.5):
-    - React-Core (= 0.89.0-rc.5)
-    - React-Core/DevSupport (= 0.89.0-rc.5)
-    - React-Core/RCTWebSocket (= 0.89.0-rc.5)
-    - React-RCTActionSheet (= 0.89.0-rc.5)
-    - React-RCTAnimation (= 0.89.0-rc.5)
-    - React-RCTBlob (= 0.89.0-rc.5)
-    - React-RCTImage (= 0.89.0-rc.5)
-    - React-RCTLinking (= 0.89.0-rc.5)
-    - React-RCTNetwork (= 0.89.0-rc.5)
-    - React-RCTSettings (= 0.89.0-rc.5)
-    - React-RCTText (= 0.89.0-rc.5)
-    - React-RCTVibration (= 0.89.0-rc.5)
-  - React-bridging (0.89.0-rc.5):
+  - RCTTypeSafety (0.89.0):
+    - FBLazyVector (= 0.89.0)
+    - RCTRequired (= 0.89.0)
+    - React-Core (= 0.89.0)
+  - React (0.89.0):
+    - React-Core (= 0.89.0)
+    - React-Core/DevSupport (= 0.89.0)
+    - React-Core/RCTWebSocket (= 0.89.0)
+    - React-RCTActionSheet (= 0.89.0)
+    - React-RCTAnimation (= 0.89.0)
+    - React-RCTBlob (= 0.89.0)
+    - React-RCTImage (= 0.89.0)
+    - React-RCTLinking (= 0.89.0)
+    - React-RCTNetwork (= 0.89.0)
+    - React-RCTSettings (= 0.89.0)
+    - React-RCTText (= 0.89.0)
+    - React-RCTVibration (= 0.89.0)
+  - React-bridging (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -116,13 +116,13 @@ PODS:
     - glog
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-bridging/bridgingUmbrella (= 0.89.0-rc.5)
+    - React-bridging/bridgingUmbrella (= 0.89.0)
     - React-callinvoker
     - React-cxxstableapi
     - React-jsi
     - React-timing
     - SocketRocket
-  - React-bridging/bridgingUmbrella (0.89.0-rc.5):
+  - React-bridging/bridgingUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -135,12 +135,12 @@ PODS:
     - React-jsi
     - React-timing
     - SocketRocket
-  - React-callinvoker (0.89.0-rc.5):
-    - React-callinvoker/callinvokerUmbrella (= 0.89.0-rc.5)
+  - React-callinvoker (0.89.0):
+    - React-callinvoker/callinvokerUmbrella (= 0.89.0)
     - React-cxxstableapi
-  - React-callinvoker/callinvokerUmbrella (0.89.0-rc.5):
+  - React-callinvoker/callinvokerUmbrella (0.89.0):
     - React-cxxstableapi
-  - React-Core (0.89.0-rc.5):
+  - React-Core (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -150,7 +150,7 @@ PODS:
     - RCT-Folly
     - RCT-Folly/Fabric
     - RCTDeprecation
-    - React-Core/Default (= 0.89.0-rc.5)
+    - React-Core/Default (= 0.89.0)
     - React-cxxreact
     - React-featureflags
     - React-hermes
@@ -165,82 +165,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/CoreModulesHeaders (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTDeprecation
-    - React-Core/Default
-    - React-cxxreact
-    - React-featureflags
-    - React-hermes
-    - React-jsi
-    - React-jsiexecutor
-    - React-jsinspector
-    - React-jsinspectorcdp
-    - React-jsitooling
-    - React-perflogger
-    - React-runtimeexecutor
-    - React-runtimescheduler
-    - React-utils
-    - SocketRocket
-    - Yoga
-  - React-Core/Default (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTDeprecation
-    - React-cxxreact
-    - React-featureflags
-    - React-hermes
-    - React-jsi
-    - React-jsiexecutor
-    - React-jsinspector
-    - React-jsinspectorcdp
-    - React-jsitooling
-    - React-perflogger
-    - React-runtimeexecutor
-    - React-runtimescheduler
-    - React-utils
-    - SocketRocket
-    - Yoga
-  - React-Core/DevSupport (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTDeprecation
-    - React-Core/Default (= 0.89.0-rc.5)
-    - React-Core/RCTWebSocket (= 0.89.0-rc.5)
-    - React-cxxreact
-    - React-featureflags
-    - React-hermes
-    - React-jsi
-    - React-jsiexecutor
-    - React-jsinspector
-    - React-jsinspectorcdp
-    - React-jsitooling
-    - React-perflogger
-    - React-runtimeexecutor
-    - React-runtimescheduler
-    - React-utils
-    - SocketRocket
-    - Yoga
-  - React-Core/RCTActionSheetHeaders (0.89.0-rc.5):
+  - React-Core/CoreModulesHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -265,7 +190,57 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTAnimationHeaders (0.89.0-rc.5):
+  - React-Core/Default (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTDeprecation
+    - React-cxxreact
+    - React-featureflags
+    - React-hermes
+    - React-jsi
+    - React-jsiexecutor
+    - React-jsinspector
+    - React-jsinspectorcdp
+    - React-jsitooling
+    - React-perflogger
+    - React-runtimeexecutor
+    - React-runtimescheduler
+    - React-utils
+    - SocketRocket
+    - Yoga
+  - React-Core/DevSupport (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTDeprecation
+    - React-Core/Default (= 0.89.0)
+    - React-Core/RCTWebSocket (= 0.89.0)
+    - React-cxxreact
+    - React-featureflags
+    - React-hermes
+    - React-jsi
+    - React-jsiexecutor
+    - React-jsinspector
+    - React-jsinspectorcdp
+    - React-jsitooling
+    - React-perflogger
+    - React-runtimeexecutor
+    - React-runtimescheduler
+    - React-utils
+    - SocketRocket
+    - Yoga
+  - React-Core/RCTActionSheetHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -290,7 +265,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTBlobHeaders (0.89.0-rc.5):
+  - React-Core/RCTAnimationHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -315,7 +290,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTImageHeaders (0.89.0-rc.5):
+  - React-Core/RCTBlobHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -340,7 +315,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTLinkingHeaders (0.89.0-rc.5):
+  - React-Core/RCTImageHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -365,7 +340,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTNetworkHeaders (0.89.0-rc.5):
+  - React-Core/RCTLinkingHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -390,7 +365,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTPushNotificationHeaders (0.89.0-rc.5):
+  - React-Core/RCTNetworkHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -415,7 +390,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTSettingsHeaders (0.89.0-rc.5):
+  - React-Core/RCTPushNotificationHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -440,7 +415,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTTextHeaders (0.89.0-rc.5):
+  - React-Core/RCTSettingsHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -465,7 +440,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTVibrationHeaders (0.89.0-rc.5):
+  - React-Core/RCTTextHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -490,7 +465,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-Core/RCTWebSocket (0.89.0-rc.5):
+  - React-Core/RCTVibrationHeaders (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -500,7 +475,7 @@ PODS:
     - RCT-Folly
     - RCT-Folly/Fabric
     - RCTDeprecation
-    - React-Core/Default (= 0.89.0-rc.5)
+    - React-Core/Default
     - React-cxxreact
     - React-featureflags
     - React-hermes
@@ -515,7 +490,32 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-CoreModules (0.89.0-rc.5):
+  - React-Core/RCTWebSocket (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTDeprecation
+    - React-Core/Default (= 0.89.0)
+    - React-cxxreact
+    - React-featureflags
+    - React-hermes
+    - React-jsi
+    - React-jsiexecutor
+    - React-jsinspector
+    - React-jsinspectorcdp
+    - React-jsitooling
+    - React-perflogger
+    - React-runtimeexecutor
+    - React-runtimescheduler
+    - React-utils
+    - SocketRocket
+    - Yoga
+  - React-CoreModules (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -523,11 +523,11 @@ PODS:
     - glog
     - RCT-Folly
     - RCT-Folly/Fabric
-    - RCTTypeSafety (= 0.89.0-rc.5)
-    - React-Core/CoreModulesHeaders (= 0.89.0-rc.5)
+    - RCTTypeSafety (= 0.89.0)
+    - React-Core/CoreModulesHeaders (= 0.89.0)
     - React-debug
     - React-featureflags
-    - React-jsi (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
     - React-jsinspector
     - React-jsinspectorcdp
     - React-jsinspectortracing
@@ -535,12 +535,12 @@ PODS:
     - React-networking
     - React-RCTBlob
     - React-RCTFBReactNativeSpec
-    - React-RCTImage (= 0.89.0-rc.5)
+    - React-RCTImage (= 0.89.0)
     - React-runtimeexecutor
     - React-utils
     - ReactCommon
     - SocketRocket
-  - React-cxxreact (0.89.0-rc.5):
+  - React-cxxreact (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -549,22 +549,22 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-callinvoker (= 0.89.0-rc.5)
-    - React-cxxreact/cxxreactUmbrella (= 0.89.0-rc.5)
+    - React-callinvoker (= 0.89.0)
+    - React-cxxreact/cxxreactUmbrella (= 0.89.0)
     - React-cxxstableapi
-    - React-debug (= 0.89.0-rc.5)
-    - React-jserrorhandler (= 0.89.0-rc.5)
-    - React-jsi (= 0.89.0-rc.5)
+    - React-debug (= 0.89.0)
+    - React-jserrorhandler (= 0.89.0)
+    - React-jsi (= 0.89.0)
     - React-jsinspector
     - React-jsinspectorcdp
     - React-jsinspectortracing
-    - React-logger (= 0.89.0-rc.5)
-    - React-perflogger (= 0.89.0-rc.5)
+    - React-logger (= 0.89.0)
+    - React-perflogger (= 0.89.0)
     - React-runtimeexecutor
-    - React-timing (= 0.89.0-rc.5)
+    - React-timing (= 0.89.0)
     - React-utils
     - SocketRocket
-  - React-cxxreact/cxxreactUmbrella (0.89.0-rc.5):
+  - React-cxxreact/cxxreactUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -573,30 +573,30 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-callinvoker (= 0.89.0-rc.5)
+    - React-callinvoker (= 0.89.0)
     - React-cxxstableapi
-    - React-debug (= 0.89.0-rc.5)
-    - React-jserrorhandler (= 0.89.0-rc.5)
-    - React-jsi (= 0.89.0-rc.5)
+    - React-debug (= 0.89.0)
+    - React-jserrorhandler (= 0.89.0)
+    - React-jsi (= 0.89.0)
     - React-jsinspector
     - React-jsinspectorcdp
     - React-jsinspectortracing
-    - React-logger (= 0.89.0-rc.5)
-    - React-perflogger (= 0.89.0-rc.5)
+    - React-logger (= 0.89.0)
+    - React-perflogger (= 0.89.0)
     - React-runtimeexecutor
-    - React-timing (= 0.89.0-rc.5)
+    - React-timing (= 0.89.0)
     - React-utils
     - SocketRocket
-  - React-cxxstableapi (0.89.0-rc.5)
-  - React-debug (0.89.0-rc.5):
+  - React-cxxstableapi (0.89.0)
+  - React-debug (0.89.0):
     - React-cxxstableapi
-    - React-debug/debugUmbrella (= 0.89.0-rc.5)
-    - React-debug/redbox (= 0.89.0-rc.5)
-  - React-debug/debugUmbrella (0.89.0-rc.5):
+    - React-debug/debugUmbrella (= 0.89.0)
+    - React-debug/redbox (= 0.89.0)
+  - React-debug/debugUmbrella (0.89.0):
     - React-cxxstableapi
-  - React-debug/redbox (0.89.0-rc.5):
+  - React-debug/redbox (0.89.0):
     - React-cxxstableapi
-  - React-defaultsnativemodule (0.89.0-rc.5):
+  - React-defaultsnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -623,7 +623,7 @@ PODS:
     - React-webperformancenativemodule
     - SocketRocket
     - Yoga
-  - React-domnativemodule (0.89.0-rc.5):
+  - React-domnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -645,7 +645,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-Fabric (0.89.0-rc.5):
+  - React-Fabric (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -661,28 +661,28 @@ PODS:
     - React-cxxreact
     - React-cxxstableapi
     - React-debug
-    - React-Fabric/animated (= 0.89.0-rc.5)
-    - React-Fabric/animationbackend (= 0.89.0-rc.5)
-    - React-Fabric/animations (= 0.89.0-rc.5)
-    - React-Fabric/attributedstring (= 0.89.0-rc.5)
-    - React-Fabric/bridging (= 0.89.0-rc.5)
-    - React-Fabric/componentregistry (= 0.89.0-rc.5)
-    - React-Fabric/componentregistrynative (= 0.89.0-rc.5)
-    - React-Fabric/componentregistryUmbrella (= 0.89.0-rc.5)
-    - React-Fabric/components (= 0.89.0-rc.5)
-    - React-Fabric/consistency (= 0.89.0-rc.5)
-    - React-Fabric/core (= 0.89.0-rc.5)
-    - React-Fabric/coreUmbrella (= 0.89.0-rc.5)
-    - React-Fabric/dom (= 0.89.0-rc.5)
-    - React-Fabric/imagemanager (= 0.89.0-rc.5)
-    - React-Fabric/imagemanagerUmbrella (= 0.89.0-rc.5)
-    - React-Fabric/leakchecker (= 0.89.0-rc.5)
-    - React-Fabric/mounting (= 0.89.0-rc.5)
-    - React-Fabric/observers (= 0.89.0-rc.5)
-    - React-Fabric/scheduler (= 0.89.0-rc.5)
-    - React-Fabric/telemetry (= 0.89.0-rc.5)
-    - React-Fabric/uimanager (= 0.89.0-rc.5)
-    - React-Fabric/viewtransition (= 0.89.0-rc.5)
+    - React-Fabric/animated (= 0.89.0)
+    - React-Fabric/animationbackend (= 0.89.0)
+    - React-Fabric/animations (= 0.89.0)
+    - React-Fabric/attributedstring (= 0.89.0)
+    - React-Fabric/bridging (= 0.89.0)
+    - React-Fabric/componentregistry (= 0.89.0)
+    - React-Fabric/componentregistrynative (= 0.89.0)
+    - React-Fabric/componentregistryUmbrella (= 0.89.0)
+    - React-Fabric/components (= 0.89.0)
+    - React-Fabric/consistency (= 0.89.0)
+    - React-Fabric/core (= 0.89.0)
+    - React-Fabric/coreUmbrella (= 0.89.0)
+    - React-Fabric/dom (= 0.89.0)
+    - React-Fabric/imagemanager (= 0.89.0)
+    - React-Fabric/imagemanagerUmbrella (= 0.89.0)
+    - React-Fabric/leakchecker (= 0.89.0)
+    - React-Fabric/mounting (= 0.89.0)
+    - React-Fabric/observers (= 0.89.0)
+    - React-Fabric/scheduler (= 0.89.0)
+    - React-Fabric/telemetry (= 0.89.0)
+    - React-Fabric/uimanager (= 0.89.0)
+    - React-Fabric/viewtransition (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-jsi
@@ -695,7 +695,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/animated (0.89.0-rc.5):
+  - React-Fabric/animated (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -726,7 +726,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactCommon/turbomodule/coreUmbrella
     - SocketRocket
-  - React-Fabric/animationbackend (0.89.0-rc.5):
+  - React-Fabric/animationbackend (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -757,7 +757,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/animations (0.89.0-rc.5):
+  - React-Fabric/animations (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -785,7 +785,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/attributedstring (0.89.0-rc.5):
+  - React-Fabric/attributedstring (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -816,7 +816,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/bridging (0.89.0-rc.5):
+  - React-Fabric/bridging (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -844,7 +844,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/componentregistry (0.89.0-rc.5):
+  - React-Fabric/componentregistry (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -872,7 +872,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/componentregistrynative (0.89.0-rc.5):
+  - React-Fabric/componentregistrynative (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -900,7 +900,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/componentregistryUmbrella (0.89.0-rc.5):
+  - React-Fabric/componentregistryUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -928,7 +928,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/components (0.89.0-rc.5):
+  - React-Fabric/components (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -944,11 +944,11 @@ PODS:
     - React-cxxreact
     - React-cxxstableapi
     - React-debug
-    - React-Fabric/components/legacyviewmanagerinterop (= 0.89.0-rc.5)
-    - React-Fabric/components/root (= 0.89.0-rc.5)
-    - React-Fabric/components/scrollview (= 0.89.0-rc.5)
-    - React-Fabric/components/view (= 0.89.0-rc.5)
-    - React-Fabric/components/viewUmbrella (= 0.89.0-rc.5)
+    - React-Fabric/components/legacyviewmanagerinterop (= 0.89.0)
+    - React-Fabric/components/root (= 0.89.0)
+    - React-Fabric/components/scrollview (= 0.89.0)
+    - React-Fabric/components/view (= 0.89.0)
+    - React-Fabric/components/viewUmbrella (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-jsi
@@ -961,7 +961,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/components/legacyviewmanagerinterop (0.89.0-rc.5):
+  - React-Fabric/components/legacyviewmanagerinterop (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -989,37 +989,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/components/root (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-cxxreact
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric/components/viewUmbrella
-    - React-Fabric/coreUmbrella
-    - React-featureflags
-    - React-graphics
-    - React-jsi
-    - React-jsiexecutor
-    - React-logger
-    - React-rendererdebug
-    - React-runtimeexecutor
-    - React-runtimescheduler
-    - React-timing
-    - React-utils
-    - ReactCommon/turbomodule/core
-    - SocketRocket
-  - React-Fabric/components/scrollview (0.89.0-rc.5):
+  - React-Fabric/components/root (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1049,7 +1019,37 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/components/view (0.89.0-rc.5):
+  - React-Fabric/components/scrollview (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-cxxreact
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric/components/viewUmbrella
+    - React-Fabric/coreUmbrella
+    - React-featureflags
+    - React-graphics
+    - React-jsi
+    - React-jsiexecutor
+    - React-logger
+    - React-rendererdebug
+    - React-runtimeexecutor
+    - React-runtimescheduler
+    - React-timing
+    - React-utils
+    - ReactCommon/turbomodule/core
+    - SocketRocket
+  - React-Fabric/components/view (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1079,7 +1079,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-Fabric/components/viewUmbrella (0.89.0-rc.5):
+  - React-Fabric/components/viewUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1107,7 +1107,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/consistency (0.89.0-rc.5):
+  - React-Fabric/consistency (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1135,7 +1135,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/core (0.89.0-rc.5):
+  - React-Fabric/core (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1163,7 +1163,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/coreUmbrella (0.89.0-rc.5):
+  - React-Fabric/coreUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1191,7 +1191,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/dom (0.89.0-rc.5):
+  - React-Fabric/dom (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1219,7 +1219,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/imagemanager (0.89.0-rc.5):
+  - React-Fabric/imagemanager (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1247,7 +1247,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/imagemanagerUmbrella (0.89.0-rc.5):
+  - React-Fabric/imagemanagerUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1275,7 +1275,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/leakchecker (0.89.0-rc.5):
+  - React-Fabric/leakchecker (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1303,7 +1303,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/mounting (0.89.0-rc.5):
+  - React-Fabric/mounting (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1333,7 +1333,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/observers (0.89.0-rc.5):
+  - React-Fabric/observers (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1349,10 +1349,10 @@ PODS:
     - React-cxxreact
     - React-cxxstableapi
     - React-debug
-    - React-Fabric/observers/events (= 0.89.0-rc.5)
-    - React-Fabric/observers/intersection (= 0.89.0-rc.5)
-    - React-Fabric/observers/mutation (= 0.89.0-rc.5)
-    - React-Fabric/observers/resize (= 0.89.0-rc.5)
+    - React-Fabric/observers/events (= 0.89.0)
+    - React-Fabric/observers/intersection (= 0.89.0)
+    - React-Fabric/observers/mutation (= 0.89.0)
+    - React-Fabric/observers/resize (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-jsi
@@ -1365,7 +1365,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/observers/events (0.89.0-rc.5):
+  - React-Fabric/observers/events (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1393,7 +1393,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/observers/intersection (0.89.0-rc.5):
+  - React-Fabric/observers/intersection (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1422,7 +1422,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/observers/mutation (0.89.0-rc.5):
+  - React-Fabric/observers/mutation (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1450,7 +1450,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/observers/resize (0.89.0-rc.5):
+  - React-Fabric/observers/resize (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1478,7 +1478,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/scheduler (0.89.0-rc.5):
+  - React-Fabric/scheduler (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1511,7 +1511,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/telemetry (0.89.0-rc.5):
+  - React-Fabric/telemetry (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1539,40 +1539,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/uimanager (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-cxxreact
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric/componentregistryUmbrella
-    - React-Fabric/components/viewUmbrella
-    - React-Fabric/coreUmbrella
-    - React-Fabric/uimanager/consistency (= 0.89.0-rc.5)
-    - React-featureflags
-    - React-graphics
-    - React-jsi
-    - React-jsiexecutor
-    - React-logger
-    - React-rendererconsistency
-    - React-rendererdebug
-    - React-runtimeexecutor
-    - React-runtimescheduler
-    - React-timing
-    - React-utils
-    - ReactCommon/turbomodule/core
-    - SocketRocket
-  - React-Fabric/uimanager/consistency (0.89.0-rc.5):
+  - React-Fabric/uimanager (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1591,6 +1558,7 @@ PODS:
     - React-Fabric/componentregistryUmbrella
     - React-Fabric/components/viewUmbrella
     - React-Fabric/coreUmbrella
+    - React-Fabric/uimanager/consistency (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-jsi
@@ -1604,7 +1572,39 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-Fabric/viewtransition (0.89.0-rc.5):
+  - React-Fabric/uimanager/consistency (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-cxxreact
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric/componentregistryUmbrella
+    - React-Fabric/components/viewUmbrella
+    - React-Fabric/coreUmbrella
+    - React-featureflags
+    - React-graphics
+    - React-jsi
+    - React-jsiexecutor
+    - React-logger
+    - React-rendererconsistency
+    - React-rendererdebug
+    - React-runtimeexecutor
+    - React-runtimescheduler
+    - React-timing
+    - React-utils
+    - ReactCommon/turbomodule/core
+    - SocketRocket
+  - React-Fabric/viewtransition (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1632,7 +1632,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-FabricComponents (0.89.0-rc.5):
+  - React-FabricComponents (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1648,8 +1648,8 @@ PODS:
     - React-cxxstableapi
     - React-debug
     - React-Fabric
-    - React-FabricComponents/components (= 0.89.0-rc.5)
-    - React-FabricComponents/textlayoutmanager (= 0.89.0-rc.5)
+    - React-FabricComponents/components (= 0.89.0)
+    - React-FabricComponents/textlayoutmanager (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-ImageManager
@@ -1663,7 +1663,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components (0.89.0-rc.5):
+  - React-FabricComponents/components (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1679,16 +1679,16 @@ PODS:
     - React-cxxstableapi
     - React-debug
     - React-Fabric
-    - React-FabricComponents/components/inputaccessory (= 0.89.0-rc.5)
-    - React-FabricComponents/components/iostextinput (= 0.89.0-rc.5)
-    - React-FabricComponents/components/modal (= 0.89.0-rc.5)
-    - React-FabricComponents/components/rncore (= 0.89.0-rc.5)
-    - React-FabricComponents/components/safeareaview (= 0.89.0-rc.5)
-    - React-FabricComponents/components/switch (= 0.89.0-rc.5)
-    - React-FabricComponents/components/text (= 0.89.0-rc.5)
-    - React-FabricComponents/components/textinput (= 0.89.0-rc.5)
-    - React-FabricComponents/components/unimplementedview (= 0.89.0-rc.5)
-    - React-FabricComponents/components/virtualview (= 0.89.0-rc.5)
+    - React-FabricComponents/components/inputaccessory (= 0.89.0)
+    - React-FabricComponents/components/iostextinput (= 0.89.0)
+    - React-FabricComponents/components/modal (= 0.89.0)
+    - React-FabricComponents/components/rncore (= 0.89.0)
+    - React-FabricComponents/components/safeareaview (= 0.89.0)
+    - React-FabricComponents/components/switch (= 0.89.0)
+    - React-FabricComponents/components/text (= 0.89.0)
+    - React-FabricComponents/components/textinput (= 0.89.0)
+    - React-FabricComponents/components/unimplementedview (= 0.89.0)
+    - React-FabricComponents/components/virtualview (= 0.89.0)
     - React-featureflags
     - React-graphics
     - React-ImageManager
@@ -1702,36 +1702,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/inputaccessory (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTRequired
-    - RCTTypeSafety
-    - React-Core
-    - React-cxxreact
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-jsiexecutor
-    - React-logger
-    - React-RCTFBReactNativeSpec
-    - React-rendererdebug
-    - React-runtimescheduler
-    - React-utils
-    - ReactCommon/turbomodule/core
-    - SocketRocket
-    - Yoga
-  - React-FabricComponents/components/iostextinput (0.89.0-rc.5):
+  - React-FabricComponents/components/inputaccessory (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1760,7 +1731,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/modal (0.89.0-rc.5):
+  - React-FabricComponents/components/iostextinput (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1789,7 +1760,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/rncore (0.89.0-rc.5):
+  - React-FabricComponents/components/modal (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1818,7 +1789,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/safeareaview (0.89.0-rc.5):
+  - React-FabricComponents/components/rncore (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1847,7 +1818,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/switch (0.89.0-rc.5):
+  - React-FabricComponents/components/safeareaview (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1876,7 +1847,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/text (0.89.0-rc.5):
+  - React-FabricComponents/components/switch (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1905,7 +1876,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/textinput (0.89.0-rc.5):
+  - React-FabricComponents/components/text (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1934,7 +1905,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/unimplementedview (0.89.0-rc.5):
+  - React-FabricComponents/components/textinput (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1963,7 +1934,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/components/virtualview (0.89.0-rc.5):
+  - React-FabricComponents/components/unimplementedview (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -1992,7 +1963,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricComponents/textlayoutmanager (0.89.0-rc.5):
+  - React-FabricComponents/components/virtualview (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2021,7 +1992,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-FabricImage (0.89.0-rc.5):
+  - React-FabricComponents/textlayoutmanager (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2030,23 +2001,52 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - RCTRequired (= 0.89.0-rc.5)
-    - RCTTypeSafety (= 0.89.0-rc.5)
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-cxxreact
     - React-cxxstableapi
+    - React-debug
     - React-Fabric
-    - React-FabricImage/imageUmbrella (= 0.89.0-rc.5)
     - React-featureflags
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - React-jsiexecutor (= 0.89.0-rc.5)
+    - React-jsiexecutor
+    - React-logger
+    - React-RCTFBReactNativeSpec
+    - React-rendererdebug
+    - React-runtimescheduler
+    - React-utils
+    - ReactCommon/turbomodule/core
+    - SocketRocket
+    - Yoga
+  - React-FabricImage (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - hermes-engine
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - RCTRequired (= 0.89.0)
+    - RCTTypeSafety (= 0.89.0)
+    - React-cxxstableapi
+    - React-Fabric
+    - React-FabricImage/imageUmbrella (= 0.89.0)
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-jsiexecutor (= 0.89.0)
     - React-logger
     - React-rendererdebug
     - React-utils
     - ReactCommon
     - SocketRocket
     - Yoga
-  - React-FabricImage/imageUmbrella (0.89.0-rc.5):
+  - React-FabricImage/imageUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2055,22 +2055,22 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - RCTRequired (= 0.89.0-rc.5)
-    - RCTTypeSafety (= 0.89.0-rc.5)
+    - RCTRequired (= 0.89.0)
+    - RCTTypeSafety (= 0.89.0)
     - React-cxxstableapi
     - React-Fabric
     - React-featureflags
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - React-jsiexecutor (= 0.89.0-rc.5)
+    - React-jsiexecutor (= 0.89.0)
     - React-logger
     - React-rendererdebug
     - React-utils
     - ReactCommon
     - SocketRocket
     - Yoga
-  - React-featureflags (0.89.0-rc.5):
+  - React-featureflags (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2080,7 +2080,7 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - SocketRocket
-  - React-featureflagsnativemodule (0.89.0-rc.5):
+  - React-featureflagsnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2096,7 +2096,7 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-graphics (0.89.0-rc.5):
+  - React-graphics (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2107,14 +2107,14 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-featureflags
-    - React-graphics/graphicsUmbrella (= 0.89.0-rc.5)
+    - React-graphics/graphicsUmbrella (= 0.89.0)
     - React-jsi
     - React-jsiexecutor
     - React-renderercss
     - React-rendererdebug
     - React-utils
     - SocketRocket
-  - React-graphics/graphicsUmbrella (0.89.0-rc.5):
+  - React-graphics/graphicsUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2131,7 +2131,7 @@ PODS:
     - React-rendererdebug
     - React-utils
     - SocketRocket
-  - React-hermes (0.89.0-rc.5):
+  - React-hermes (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2140,19 +2140,19 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-cxxreact (= 0.89.0-rc.5)
+    - React-cxxreact (= 0.89.0)
     - React-cxxstableapi
     - React-jsi
-    - React-jsiexecutor (= 0.89.0-rc.5)
+    - React-jsiexecutor (= 0.89.0)
     - React-jsinspector
     - React-jsinspectorcdp
     - React-jsinspectortracing
     - React-jsitooling
     - React-oscompat
-    - React-perflogger (= 0.89.0-rc.5)
+    - React-perflogger (= 0.89.0)
     - React-runtimeexecutor
     - SocketRocket
-  - React-idlecallbacksnativemodule (0.89.0-rc.5):
+  - React-idlecallbacksnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2170,7 +2170,7 @@ PODS:
     - React-runtimescheduler
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-ImageManager (0.89.0-rc.5):
+  - React-ImageManager (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2186,7 +2186,7 @@ PODS:
     - React-rendererdebug
     - React-utils
     - SocketRocket
-  - React-intersectionobservernativemodule (0.89.0-rc.5):
+  - React-intersectionobservernativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2209,7 +2209,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-jserrorhandler (0.89.0-rc.5):
+  - React-jserrorhandler (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2224,7 +2224,7 @@ PODS:
     - React-featureflags
     - React-jsi
     - SocketRocket
-  - React-jsi (0.89.0-rc.5):
+  - React-jsi (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2234,7 +2234,7 @@ PODS:
     - RCT-Folly
     - RCT-Folly/Fabric
     - SocketRocket
-  - React-jsiexecutor (0.89.0-rc.5):
+  - React-jsiexecutor (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2256,7 +2256,7 @@ PODS:
     - React-runtimeexecutor
     - React-utils
     - SocketRocket
-  - React-jsinspector (0.89.0-rc.5):
+  - React-jsinspector (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2272,12 +2272,12 @@ PODS:
     - React-jsinspectornetwork
     - React-jsinspectortracing
     - React-oscompat
-    - React-perflogger (= 0.89.0-rc.5)
+    - React-perflogger (= 0.89.0)
     - React-runtimeexecutor
     - React-timing
     - React-utils
     - SocketRocket
-  - React-jsinspectorcdp (0.89.0-rc.5):
+  - React-jsinspectorcdp (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2287,7 +2287,7 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - SocketRocket
-  - React-jsinspectornetwork (0.89.0-rc.5):
+  - React-jsinspectornetwork (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2298,7 +2298,7 @@ PODS:
     - React-cxxstableapi
     - React-jsinspectorcdp
     - SocketRocket
-  - React-jsinspectortracing (0.89.0-rc.5):
+  - React-jsinspectortracing (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2314,7 +2314,7 @@ PODS:
     - React-timing
     - React-utils
     - SocketRocket
-  - React-jsitooling (0.89.0-rc.5):
+  - React-jsitooling (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2323,19 +2323,19 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-cxxreact (= 0.89.0-rc.5)
+    - React-cxxreact (= 0.89.0)
     - React-cxxstableapi
     - React-debug
-    - React-jsi (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
     - React-jsinspector
     - React-jsinspectorcdp
     - React-jsinspectortracing
     - React-runtimeexecutor
     - React-utils
     - SocketRocket
-  - React-jsitracing (0.89.0-rc.5):
+  - React-jsitracing (0.89.0):
     - React-jsi
-  - React-logger (0.89.0-rc.5):
+  - React-logger (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2345,19 +2345,7 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - SocketRocket
-  - React-Mapbuffer (0.89.0-rc.5):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - React-cxxstableapi
-    - React-debug
-    - React-Mapbuffer/mapbufferUmbrella (= 0.89.0-rc.5)
-    - SocketRocket
-  - React-Mapbuffer/mapbufferUmbrella (0.89.0-rc.5):
+  - React-Mapbuffer (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2367,8 +2355,20 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-debug
+    - React-Mapbuffer/mapbufferUmbrella (= 0.89.0)
     - SocketRocket
-  - React-microtasksnativemodule (0.89.0-rc.5):
+  - React-Mapbuffer/mapbufferUmbrella (0.89.0):
+    - boost
+    - DoubleConversion
+    - fast_float
+    - fmt
+    - glog
+    - RCT-Folly
+    - RCT-Folly/Fabric
+    - React-cxxstableapi
+    - React-debug
+    - SocketRocket
+  - React-microtasksnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2383,7 +2383,7 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - React-mutationobservernativemodule (0.89.0-rc.5):
+  - React-mutationobservernativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2406,7 +2406,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-NativeModulesApple (0.89.0-rc.5):
+  - React-NativeModulesApple (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2428,7 +2428,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactCommon/turbomodule/coreUmbrella
     - SocketRocket
-  - React-networking (0.89.0-rc.5):
+  - React-networking (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2442,9 +2442,9 @@ PODS:
     - React-performancetimeline
     - React-timing
     - SocketRocket
-  - React-oscompat (0.89.0-rc.5):
+  - React-oscompat (0.89.0):
     - React-cxxstableapi
-  - React-perflogger (0.89.0-rc.5):
+  - React-perflogger (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2455,7 +2455,7 @@ PODS:
     - React-cxxstableapi
     - React-timing
     - SocketRocket
-  - React-performancecdpmetrics (0.89.0-rc.5):
+  - React-performancecdpmetrics (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2470,7 +2470,7 @@ PODS:
     - React-runtimeexecutor
     - React-timing
     - SocketRocket
-  - React-performancetimeline (0.89.0-rc.5):
+  - React-performancetimeline (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2485,9 +2485,9 @@ PODS:
     - React-perflogger
     - React-timing
     - SocketRocket
-  - React-RCTActionSheet (0.89.0-rc.5):
-    - React-Core/RCTActionSheetHeaders (= 0.89.0-rc.5)
-  - React-RCTAnimatedModuleProvider (0.89.0-rc.5):
+  - React-RCTActionSheet (0.89.0):
+    - React-Core/RCTActionSheetHeaders (= 0.89.0)
+  - React-RCTAnimatedModuleProvider (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2503,7 +2503,7 @@ PODS:
     - ReactCommon
     - SocketRocket
     - Yoga
-  - React-RCTAnimation (0.89.0-rc.5):
+  - React-RCTAnimation (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2520,7 +2520,7 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon
     - SocketRocket
-  - React-RCTAppDelegate (0.89.0-rc.5):
+  - React-RCTAppDelegate (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2556,7 +2556,7 @@ PODS:
     - React-utils
     - ReactCommon
     - SocketRocket
-  - React-RCTBlob (0.89.0-rc.5):
+  - React-RCTBlob (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2575,7 +2575,7 @@ PODS:
     - React-RCTNetwork
     - ReactCommon
     - SocketRocket
-  - React-RCTFabric (0.89.0-rc.5):
+  - React-RCTFabric (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2614,7 +2614,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-RCTFBReactNativeSpec (0.89.0-rc.5):
+  - React-RCTFBReactNativeSpec (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2629,10 +2629,10 @@ PODS:
     - React-Core
     - React-jsi
     - React-NativeModulesApple
-    - React-RCTFBReactNativeSpec/components (= 0.89.0-rc.5)
+    - React-RCTFBReactNativeSpec/components (= 0.89.0)
     - ReactCommon
     - SocketRocket
-  - React-RCTFBReactNativeSpec/components (0.89.0-rc.5):
+  - React-RCTFBReactNativeSpec/components (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2657,7 +2657,7 @@ PODS:
     - ReactCommon
     - SocketRocket
     - Yoga
-  - React-RCTImage (0.89.0-rc.5):
+  - React-RCTImage (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2673,7 +2673,7 @@ PODS:
     - React-RCTNetwork
     - ReactCommon
     - SocketRocket
-  - React-RCTLinking (0.89.0-rc.5):
+  - React-RCTLinking (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2681,14 +2681,14 @@ PODS:
     - glog
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-Core/RCTLinkingHeaders (= 0.89.0-rc.5)
-    - React-jsi (= 0.89.0-rc.5)
+    - React-Core/RCTLinkingHeaders (= 0.89.0)
+    - React-jsi (= 0.89.0)
     - React-NativeModulesApple
     - React-RCTFBReactNativeSpec
     - ReactCommon
-    - ReactCommon/turbomodule/core (= 0.89.0-rc.5)
+    - ReactCommon/turbomodule/core (= 0.89.0)
     - SocketRocket
-  - React-RCTNetwork (0.89.0-rc.5):
+  - React-RCTNetwork (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2708,7 +2708,7 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon
     - SocketRocket
-  - React-RCTPushNotification (0.89.0-rc.5):
+  - React-RCTPushNotification (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2723,7 +2723,7 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon
     - SocketRocket
-  - React-RCTRuntime (0.89.0-rc.5):
+  - React-RCTRuntime (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2745,7 +2745,7 @@ PODS:
     - React-RuntimeHermes
     - React-utils
     - SocketRocket
-  - React-RCTSettings (0.89.0-rc.5):
+  - React-RCTSettings (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2760,11 +2760,11 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon
     - SocketRocket
-  - React-RCTText (0.89.0-rc.5):
-    - React-Core/RCTTextHeaders (= 0.89.0-rc.5)
+  - React-RCTText (0.89.0):
+    - React-Core/RCTTextHeaders (= 0.89.0)
     - React-featureflags
     - Yoga
-  - React-RCTVibration (0.89.0-rc.5):
+  - React-RCTVibration (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2778,13 +2778,13 @@ PODS:
     - React-RCTFBReactNativeSpec
     - ReactCommon
     - SocketRocket
-  - React-rendererconsistency (0.89.0-rc.5):
+  - React-rendererconsistency (0.89.0):
     - React-cxxstableapi
-  - React-renderercss (0.89.0-rc.5):
+  - React-renderercss (0.89.0):
     - React-cxxstableapi
     - React-debug
     - React-utils
-  - React-rendererdebug (0.89.0-rc.5):
+  - React-rendererdebug (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2794,10 +2794,10 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-debug
-    - React-rendererdebug/debugUmbrella (= 0.89.0-rc.5)
+    - React-rendererdebug/debugUmbrella (= 0.89.0)
     - React-utils
     - SocketRocket
-  - React-rendererdebug/debugUmbrella (0.89.0-rc.5):
+  - React-rendererdebug/debugUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2809,7 +2809,7 @@ PODS:
     - React-debug
     - React-utils
     - SocketRocket
-  - React-resizeobservernativemodule (0.89.0-rc.5):
+  - React-resizeobservernativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2833,7 +2833,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-RuntimeApple (0.89.0-rc.5):
+  - React-RuntimeApple (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2864,7 +2864,7 @@ PODS:
     - React-utils
     - SocketRocket
     - Yoga
-  - React-RuntimeCore (0.89.0-rc.5):
+  - React-RuntimeCore (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2887,7 +2887,7 @@ PODS:
     - React-runtimescheduler
     - React-utils
     - SocketRocket
-  - React-runtimeexecutor (0.89.0-rc.5):
+  - React-runtimeexecutor (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2898,11 +2898,11 @@ PODS:
     - React-cxxstableapi
     - React-debug
     - React-featureflags
-    - React-jsi (= 0.89.0-rc.5)
-    - React-runtimeexecutor/runtimeexecutorUmbrella (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
+    - React-runtimeexecutor/runtimeexecutorUmbrella (= 0.89.0)
     - React-utils
     - SocketRocket
-  - React-runtimeexecutor/runtimeexecutorUmbrella (0.89.0-rc.5):
+  - React-runtimeexecutor/runtimeexecutorUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2913,10 +2913,10 @@ PODS:
     - React-cxxstableapi
     - React-debug
     - React-featureflags
-    - React-jsi (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
     - React-utils
     - SocketRocket
-  - React-RuntimeHermes (0.89.0-rc.5):
+  - React-RuntimeHermes (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2938,7 +2938,7 @@ PODS:
     - React-runtimeexecutor
     - React-utils
     - SocketRocket
-  - React-runtimescheduler (0.89.0-rc.5):
+  - React-runtimescheduler (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2962,14 +2962,14 @@ PODS:
     - React-timing
     - React-utils
     - SocketRocket
-  - React-timing (0.89.0-rc.5):
+  - React-timing (0.89.0):
     - React-cxxstableapi
     - React-debug
-    - React-timing/timingUmbrella (= 0.89.0-rc.5)
-  - React-timing/timingUmbrella (0.89.0-rc.5):
+    - React-timing/timingUmbrella (= 0.89.0)
+  - React-timing/timingUmbrella (0.89.0):
     - React-cxxstableapi
     - React-debug
-  - React-utils (0.89.0-rc.5):
+  - React-utils (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2980,11 +2980,11 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-debug
-    - React-jsi (= 0.89.0-rc.5)
-    - React-utils/platformios (= 0.89.0-rc.5)
-    - React-utils/utilsUmbrella (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
+    - React-utils/platformios (= 0.89.0)
+    - React-utils/utilsUmbrella (= 0.89.0)
     - SocketRocket
-  - React-utils/platformios (0.89.0-rc.5):
+  - React-utils/platformios (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2995,9 +2995,9 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-debug
-    - React-jsi (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
     - SocketRocket
-  - React-utils/utilsUmbrella (0.89.0-rc.5):
+  - React-utils/utilsUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3008,9 +3008,9 @@ PODS:
     - RCT-Folly/Fabric
     - React-cxxstableapi
     - React-debug
-    - React-jsi (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
     - SocketRocket
-  - React-viewtransitionnativemodule (0.89.0-rc.5):
+  - React-viewtransitionnativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3029,7 +3029,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - React-webperformancenativemodule (0.89.0-rc.5):
+  - React-webperformancenativemodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3048,9 +3048,9 @@ PODS:
     - React-runtimeexecutor
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - ReactAppDependencyProvider (0.89.0-rc.5):
+  - ReactAppDependencyProvider (0.89.0):
     - ReactCodegen
-  - ReactCodegen (0.89.0-rc.5):
+  - ReactCodegen (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3076,7 +3076,7 @@ PODS:
     - React-utils
     - ReactCommon/turbomodule/core
     - SocketRocket
-  - ReactCommon (0.89.0-rc.5):
+  - ReactCommon (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3085,9 +3085,9 @@ PODS:
     - RCT-Folly
     - RCT-Folly/Fabric
     - React-cxxstableapi
-    - ReactCommon/turbomodule (= 0.89.0-rc.5)
+    - ReactCommon/turbomodule (= 0.89.0)
     - SocketRocket
-  - ReactCommon-Samples (0.89.0-rc.5):
+  - ReactCommon-Samples (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3104,7 +3104,7 @@ PODS:
     - ReactCodegen
     - ReactCommon
     - SocketRocket
-  - ReactCommon/turbomodule (0.89.0-rc.5):
+  - ReactCommon/turbomodule (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3113,15 +3113,15 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-callinvoker (= 0.89.0-rc.5)
+    - React-callinvoker (= 0.89.0)
     - React-cxxstableapi
-    - React-jsi (= 0.89.0-rc.5)
-    - React-logger (= 0.89.0-rc.5)
-    - React-perflogger (= 0.89.0-rc.5)
-    - ReactCommon/turbomodule/core (= 0.89.0-rc.5)
-    - ReactCommon/turbomodule/coreUmbrella (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
+    - React-logger (= 0.89.0)
+    - React-perflogger (= 0.89.0)
+    - ReactCommon/turbomodule/core (= 0.89.0)
+    - ReactCommon/turbomodule/coreUmbrella (= 0.89.0)
     - SocketRocket
-  - ReactCommon/turbomodule/core (0.89.0-rc.5):
+  - ReactCommon/turbomodule/core (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3131,17 +3131,17 @@ PODS:
     - RCT-Folly
     - RCT-Folly/Fabric
     - React-bridging
-    - React-callinvoker (= 0.89.0-rc.5)
-    - React-cxxreact (= 0.89.0-rc.5)
+    - React-callinvoker (= 0.89.0)
+    - React-cxxreact (= 0.89.0)
     - React-cxxstableapi
-    - React-debug (= 0.89.0-rc.5)
-    - React-featureflags (= 0.89.0-rc.5)
-    - React-jsi (= 0.89.0-rc.5)
-    - React-logger (= 0.89.0-rc.5)
-    - React-perflogger (= 0.89.0-rc.5)
-    - React-utils (= 0.89.0-rc.5)
+    - React-debug (= 0.89.0)
+    - React-featureflags (= 0.89.0)
+    - React-jsi (= 0.89.0)
+    - React-logger (= 0.89.0)
+    - React-perflogger (= 0.89.0)
+    - React-utils (= 0.89.0)
     - SocketRocket
-  - ReactCommon/turbomodule/coreUmbrella (0.89.0-rc.5):
+  - ReactCommon/turbomodule/coreUmbrella (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3150,13 +3150,13 @@ PODS:
     - hermes-engine
     - RCT-Folly
     - RCT-Folly/Fabric
-    - React-callinvoker (= 0.89.0-rc.5)
+    - React-callinvoker (= 0.89.0)
     - React-cxxstableapi
-    - React-jsi (= 0.89.0-rc.5)
-    - React-logger (= 0.89.0-rc.5)
-    - React-perflogger (= 0.89.0-rc.5)
+    - React-jsi (= 0.89.0)
+    - React-logger (= 0.89.0)
+    - React-perflogger (= 0.89.0)
     - SocketRocket
-  - RNTesterTabsIOS (0.89.0-rc.5):
+  - RNTesterTabsIOS (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3185,7 +3185,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - ScreenshotManager (0.89.0-rc.5):
+  - ScreenshotManager (0.89.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3501,94 +3501,94 @@ SPEC CHECKSUMS:
   boost: 7e761d76ca2ce687f7cc98e698152abd03a18f90
   DoubleConversion: cb417026b2400c8f53ae97020b2be961b59470cb
   fast_float: b32c788ed9c6a8c584d114d0047beda9664e7cc6
-  FBLazyVector: 58c7bdb270a1dd4b6bee0daa9ead8bfadac31f64
+  FBLazyVector: 27afce2934023004ec3ecca4966b9407bb83d626
   fmt: 530618a01105dae0fa3a2f27c81ae11fa8f67eac
   glog: e56ede4028c4b7418e6b1195a36b1656bb35e225
   hermes-engine: f12407bd8735f3aa6f4b569c162fc35ab7c6ef96
-  MyNativeView: a1f8f3aa1733be270e07ce7c23a222f2f30aec74
-  NativeCxxModuleExample: 88a80d65d4a32814e9087fa6b52c84f28a1f50a6
+  MyNativeView: fa71f42ad0c0076d7a72a1bde17676435f5ffd2b
+  NativeCxxModuleExample: e2c3d9371ff7d506bf83e553a814acdbfaf9261d
   OCMock: 589f2c84dacb1f5aaf6e4cec1f292551fe748e74
   RCT-Folly: 36c4f904fb6cd0219dcb76b94e9502d2a72fab0b
-  RCTDeprecation: d70fe3e59fbf2dad7645af819f08a50bf5d700fa
-  RCTRequired: 820b82784991e960f9cd25605889d58d15fd05c3
-  RCTSwiftUI: 1bf0ec342a3e542e4101a5bce78f17346cb40f6d
-  RCTSwiftUIWrapper: 49d43320152a529b630d01c3799ba48490274d9b
-  RCTTypeSafety: 0eb98e1ccbc4c71ac8d94236bd9ab3d8bbc7681b
-  React: d0eba147efdccfbce98a749dc17c3a40e68c5b98
-  React-bridging: 909546cd07eb38074b3568511b771310a3011b42
-  React-callinvoker: a30a24de1505f7ae7abfd690f71726dc7065daf2
-  React-Core: d0d8f10f6b005561e7d9af609b2467824dbf7336
-  React-CoreModules: bb96c64426c79ef80b4067802a54a34baad8fb26
-  React-cxxreact: ce0ab23f171691933629bf90194e50674c46ec3f
-  React-cxxstableapi: 1cd03d2be9a3cfc4eda42a45d8323690358e5c87
-  React-debug: b50d2619d0dbf664e2423249a2a60dd9a38ab153
-  React-defaultsnativemodule: 6e261dc6f9a8791f14093fc224aa383ac71aa409
-  React-domnativemodule: 928742d0fff516b7788baa650203cbfabcbc3f48
-  React-Fabric: bc22bc1f1cbe02aeb6ad4c13098e894b02ca3f34
-  React-FabricComponents: c63b840c8c20dfecb3cc5a56f02bd79ae456519f
-  React-FabricImage: 91e3d7faec5e1e30a005b426219b83092ecf020a
-  React-featureflags: 3d438ed50d10d8bf7800d0ac6a130697cc83c1bf
-  React-featureflagsnativemodule: 2e42fa949e2f41b31a75b130141c933afc2ada04
-  React-graphics: 0cf2fa0c8f6733f2f6d38e958f38f7ce4372f63c
-  React-hermes: 012b46d4e48d3b499c0f6697cd000d90ef0cfa88
-  React-idlecallbacksnativemodule: e10149fec431cc8c56cc0faec2f0d6aac116a0d7
-  React-ImageManager: 03bba91b8721a4afbbefe76ebcbf161099716d08
-  React-intersectionobservernativemodule: 787361c6f8fe66e73a6f5a4ddb643c4813d1e1e1
-  React-jserrorhandler: 2bd0924bd2ceae4b6a62445b87e8cbc243db7a17
-  React-jsi: a92aedf7f991f61f88ac0e6657c8cd6f0e8567c4
-  React-jsiexecutor: ffc42366279976702e1e20108f845d64ba147a0e
-  React-jsinspector: edcfb09c30e89eb2373ebddb844226b734ee01bc
-  React-jsinspectorcdp: 531752920cf6da32118118982506e349f8b07db9
-  React-jsinspectornetwork: 9aeefa5b32c99af7acbe723d38351cfeaa262e04
-  React-jsinspectortracing: cdb8a4435b81e78b7442e263ada499f662013f26
-  React-jsitooling: c2703ec0087fa7850494e5eda861bc089031ed04
-  React-jsitracing: 84f61ec39820bde2f1df25c9a318e4a27d9f3ff4
-  React-logger: d22c663462f83eb85735c2beed9d418c7700bfe1
-  React-Mapbuffer: 1ebf55da4b4d35b19efe9fe53e933b4ff596d183
-  React-microtasksnativemodule: 48d3ed3a10f6cdec5972168d09bb9c6e002a7c30
-  React-mutationobservernativemodule: d7a7d876ae7e20ced858f97a1d7225cdd6e9a98e
-  React-NativeModulesApple: 1b0d07001fd36d40ebab0a2e326fb2f31c425338
-  React-networking: f55d5d631146e2757d8afdd628c07b70f3534a8d
-  React-oscompat: 826154359514c7478f9016dfdb53de074fe77ca0
-  React-perflogger: c674be04e80c1135b729398a92825957c28e2351
-  React-performancecdpmetrics: c45e09ddbd369f88227a4b660389d031569c3998
-  React-performancetimeline: 2dba8d0ecbaf502e6c433bb274c298c9dd25a016
-  React-RCTActionSheet: 7de3e74ed15e36ceb45161682cd192c876181f3c
-  React-RCTAnimatedModuleProvider: 38a2697d8f1a854bf2255d2156a31821df53879c
-  React-RCTAnimation: 6c6d66e0dca82cdfbe02dd23fef5c6a729ab5253
-  React-RCTAppDelegate: 2d816073edbca592ad2ad95897299da5b59acb7f
-  React-RCTBlob: 235b1be8f6a9f2bdc55e902bddaf7e9964040979
-  React-RCTFabric: 56a4bafa90109754ae1dda86554576f2f2559205
-  React-RCTFBReactNativeSpec: 353c3fb9be5ae3231bf583829ca26bcc61ee8778
-  React-RCTImage: 9b381ffc750e254866300248879aff8ff7cb160f
-  React-RCTLinking: f6a34e4b6f0c101519401f0d3dce0e29511e0ed5
-  React-RCTNetwork: 145aa18f35b88fb37e9f0adeb52b10d0e13cf2c1
-  React-RCTPushNotification: f2178282433c34c0d342500c271abc11388bf408
-  React-RCTRuntime: b09420dc940c541d9d0ddf78dc691d87c94ff28f
-  React-RCTSettings: 49fadded31879c9a259a4c15dc94fc7c1068ba5c
-  React-RCTText: 3497e994563c6ea3b3ebf4735729b87fcce81a8e
-  React-RCTVibration: ae30492e28bc732774aad144f6d4efa6ea32a250
-  React-rendererconsistency: d29e2af36cce9e44a4654fdc3e815cd39eb03fb9
-  React-renderercss: e0f3a4ab110b22872e08b8e891e625f336be84ec
-  React-rendererdebug: 85bac575e59fbe082652ec3e7506938ffc074a37
-  React-resizeobservernativemodule: c1d413189ccd09cf5ca8b4c6535756c1590100ab
-  React-RuntimeApple: b0058d11a54ff11fcc0a9873653c3d3092e70b0b
-  React-RuntimeCore: 34dbc32d5f2a1dfde6fe513127a3afa94de9d79d
-  React-runtimeexecutor: f3327405ef60d3e6a4274cc4392d0b20c018c720
-  React-RuntimeHermes: edd595bff63cc4645137b90bcc5659aa61157898
-  React-runtimescheduler: 8fd515804cb07c024ac0f46c5e344f908c225db7
-  React-timing: 0d92ad75a571ab2f3b710a5904220110be4b9f24
-  React-utils: 54a42a75860a85d1b4457b123cb787e87f5ccb9a
-  React-viewtransitionnativemodule: e736c5f2f5f4f837223f4a057029f2d8f1e98325
-  React-webperformancenativemodule: 957301d97d89d51f701e2db3710f376008067124
-  ReactAppDependencyProvider: 155f153f59f659917fc57b52ccfddcc1ee4a2fef
-  ReactCodegen: 8dccf7863056a704a772ac612c62c05c303be80e
-  ReactCommon: 52d6f664857f77703fc266c425799906c46af162
-  ReactCommon-Samples: 69bf5af26b4e0b2e7e6c0484e92ebecccc229918
-  RNTesterTabsIOS: b01a40de38a4c4013812407681b9df3280be53b2
-  ScreenshotManager: d28b98b7fcc23f4c8aa379c0f3d459d03756af2c
+  RCTDeprecation: d267d3363a7fc3c79936df1b1c692b4745c02190
+  RCTRequired: 34141ef4711954d96173ef24dc805c1e5e26088b
+  RCTSwiftUI: 76ad6ac520f823218b37071e00482741dac31be6
+  RCTSwiftUIWrapper: f5c2b3353f66f666ec5c8967dd6af71ef6ded336
+  RCTTypeSafety: d9c40966b19126d6795342ba22c9548ae209657c
+  React: 0f59831ad7242a6ddc4a6c0d87c89a2c8306b2ff
+  React-bridging: d9aa9bdb13c8595c517051b31b76da892a846619
+  React-callinvoker: e309ad6a84e9fb8ff210f8a3d6ee200aaf782808
+  React-Core: a632d1efbfe5942dcbc48ed014cef9c369bcfe03
+  React-CoreModules: 1989e4a4a3c1ffaee110087b04986928016ced5e
+  React-cxxreact: d9fc9ed8b5d6fd49b77b8f60da755951a9bfbb78
+  React-cxxstableapi: d859dcf63ced64cbdd8da6a96b000a663c1deb5c
+  React-debug: 7a929d34845459c24fd5a83fe0fded4a1662efa9
+  React-defaultsnativemodule: fabff0afd5909caa1cd19fb7bbe3300405f7d76a
+  React-domnativemodule: 73b845681e917b5aa45e12a74e7f6b9d7ea30df3
+  React-Fabric: eb2bfd869e9eb10f4e1ce0daaf2cb6bf96a121cb
+  React-FabricComponents: 9dbc8ce782f67200a1ebc157704dca345c8284b3
+  React-FabricImage: 9b66cc8484f0b8248333e4b7e3fab51d97971e95
+  React-featureflags: 121df135b5b78d426e10e9ea53b8233571470cb6
+  React-featureflagsnativemodule: f6daeebf41893d523be71d1630c70fc5901002cc
+  React-graphics: c482cba614acf4394f10aa9166232b739cc2cd58
+  React-hermes: 9063c967d042f04406a5c03af66d180c5dab408a
+  React-idlecallbacksnativemodule: a0835074d7347b882ffe097288731dea5dfd2904
+  React-ImageManager: 0b63e8b77be1c40d761d4f60275933b5e290b4bf
+  React-intersectionobservernativemodule: 98d334a9eb0f3464c01b8927c0d8e34261ef4fa7
+  React-jserrorhandler: 1f0952726ae52ae46dbe70ea34be0710c26175c8
+  React-jsi: 31f066d30f46a658f8b808c22a46a7044a84508d
+  React-jsiexecutor: a6ae8a8a390877dcf6c3d672cdfca14d8a1f1743
+  React-jsinspector: 7d7f8053a3ab40e1a623bb49484870608d5b57ae
+  React-jsinspectorcdp: 9f0c34b581bb86dfb1ddd19c57f2dbb2dda50f83
+  React-jsinspectornetwork: 018e57aba7bdcd365abf749cd7b3fe1034d06662
+  React-jsinspectortracing: 26a77a4182c6a08c8f48bbac99821614f3221560
+  React-jsitooling: 83a4754b66c05887e0584c48da18d7af324b89de
+  React-jsitracing: 70b774e274eefd1bcf173185d1a76339e16fa24b
+  React-logger: becf59040d5087f05cde9253719c85f66789b9e8
+  React-Mapbuffer: 59da6a4dd716af2c84498865ba56a270c15b052e
+  React-microtasksnativemodule: 1dcb09749d648043eddb6222ef380d37d6b9361d
+  React-mutationobservernativemodule: d6b1a60cd2e306b4453676c423b4166830aa4691
+  React-NativeModulesApple: df1ca9b59e84d4b77a848811f5bb8bb4397ea564
+  React-networking: 54463215946a494b812ab475ec319ad0c15f00ab
+  React-oscompat: d437aa1e89a9338cd458068fedf421402622415c
+  React-perflogger: 2104c6753ead15cc231aef208aa89ac6723efc27
+  React-performancecdpmetrics: 22ceb0398b40a1b17f4befb798e2eb9673f8852c
+  React-performancetimeline: 3af6c787c43ba0b871863bac709d4cbac346d1c3
+  React-RCTActionSheet: 7d162f51b5e64c1cf3843aaa1a49db58b32ad8fe
+  React-RCTAnimatedModuleProvider: 5153d5de05b763c36187c47bfc2d07165d0ddc94
+  React-RCTAnimation: c8475d7b6656d163d8297ddc6921d526245237ab
+  React-RCTAppDelegate: e3747c06cc3d233bf71d9261b1c07fbb431dd2c1
+  React-RCTBlob: 680e03e53e6ca1da7be3a5931fbae10886d0f338
+  React-RCTFabric: cc3f8743adbaac7c34a8ad921aeeaa773ae80a55
+  React-RCTFBReactNativeSpec: 79d3c4f1ae3d74a8df99f0c6db9524ce28d089bb
+  React-RCTImage: 336a213cee0ae835affc2f2cc89c450f9712ae34
+  React-RCTLinking: e60db284ace0048868f3a4743ac10407daed66dd
+  React-RCTNetwork: 861cab5c795a448fbf80eb1ba6a449c237de5425
+  React-RCTPushNotification: 5cc5df6147ce5ceeefb11000365b8fe02204eb70
+  React-RCTRuntime: eafc4080098161b0c8482822364582dd864a520a
+  React-RCTSettings: 96148280b38f3a26637cf008377ad12ba59fe2f0
+  React-RCTText: b2cc8ab3506b6f925275fe96adcf74981d9de5bf
+  React-RCTVibration: bab0ca351659ebd4e6ab5f433d90f21239cac414
+  React-rendererconsistency: 8fcd968cb0f7bd3692544ff4e713b2484f8c957b
+  React-renderercss: 1d0163109bad045ac5b54c6fe958165677269a6a
+  React-rendererdebug: 1a2be30fbd3a48237803c2ac3b43729d8b9f0975
+  React-resizeobservernativemodule: ea503ad108da4acb0a443c1a9ca4dc250dfcd0d8
+  React-RuntimeApple: 49fc2de0f6cc015ce56da60e1b34256e2d372f45
+  React-RuntimeCore: 7f631bbd57131e0a623fe1dc805ccf13ef7cb903
+  React-runtimeexecutor: 28391b8e343c0ac5770c6b2a79e29d530253d33e
+  React-RuntimeHermes: d9368c7f4f5f23f4c3f3dec3e12bdba628dec81d
+  React-runtimescheduler: f5a71d23c574abaa86f405146a66be7380e56148
+  React-timing: a8df73496658483f33b7fa289022f3b6b700c082
+  React-utils: a9501e5af58ecff08d983c2589d351c0c0bc5489
+  React-viewtransitionnativemodule: 64b05298e8785c8b5cedb04e9a7b947b4da19a71
+  React-webperformancenativemodule: 4bd57b493ce683d23c702addc80fbdb478a76363
+  ReactAppDependencyProvider: 9ba8a93af6406490f0fda75d8ed55c9167803ac1
+  ReactCodegen: 916232e7f696f0b0323fa55a285a4b00b2e8e510
+  ReactCommon: 37a16f31c0a344193334c133a0fc750fd68cee47
+  ReactCommon-Samples: 613fe23af312b27a3337c657bb0f553b6f68c70d
+  RNTesterTabsIOS: 53c0b60f0ac5fad18c320e2b0a6f494b95fe7530
+  ScreenshotManager: 4fd9670f7253c42bca816f683ab45f460aa6de9c
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
-  Yoga: 2fbc4ed9e9f498591237ff5fb6c5e6a65ba5f874
+  Yoga: 02bd5837625adb3830459511e8d5b0494cd4b690
 
 PODFILE CHECKSUM: 67600988c9ac517ab9876a9fc04669ca90cac67c
 
