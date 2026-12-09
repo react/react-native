@@ -19,7 +19,7 @@ ViewShadowNode::ViewShadowNode(
     const ShadowNodeFamily::Shared& family,
     ShadowNodeTraits traits)
     : ConcreteViewShadowNode(fragment, family, traits) {
-  initialize();
+  updateViewTraits(getConcreteProps(), traits_);
 }
 
 ViewShadowNode::ViewShadowNode(
@@ -27,13 +27,13 @@ ViewShadowNode::ViewShadowNode(
     const ShadowNodeFragment& fragment)
     : ConcreteViewShadowNode(sourceShadowNode, fragment) {
   if (fragment.props) {
-    initialize();
+    updateViewTraits(getConcreteProps(), traits_);
   }
 }
 
-void ViewShadowNode::initialize() noexcept {
-  auto& viewProps = static_cast<const ViewProps&>(*props_);
-
+void updateViewTraits(
+    const ViewProps& viewProps,
+    ShadowNodeTraits& traits) noexcept {
   auto hasBorder = [&]() {
     for (auto edge : yoga::ordinals<yoga::Edge>()) {
       if (viewProps.yogaStyle.border(edge).isDefined()) {
@@ -87,21 +87,21 @@ void ViewShadowNode::initialize() noexcept {
       viewProps.outlineWidth > 0;
 
   if (formsView) {
-    traits_.set(ShadowNodeTraits::Trait::FormsView);
+    traits.set(ShadowNodeTraits::Trait::FormsView);
   } else {
-    traits_.unset(ShadowNodeTraits::Trait::FormsView);
+    traits.unset(ShadowNodeTraits::Trait::FormsView);
   }
 
   if (formsStackingContext) {
-    traits_.set(ShadowNodeTraits::Trait::FormsStackingContext);
+    traits.set(ShadowNodeTraits::Trait::FormsStackingContext);
   } else {
-    traits_.unset(ShadowNodeTraits::Trait::FormsStackingContext);
+    traits.unset(ShadowNodeTraits::Trait::FormsStackingContext);
   }
 
   if (!viewProps.collapsableChildren) {
-    traits_.set(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
+    traits.set(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   } else {
-    traits_.unset(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
+    traits.unset(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   }
 }
 
