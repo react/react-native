@@ -858,6 +858,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    networkDiskCacheMegabytesIOS: {
+      defaultValue: 0,
+      metadata: {
+        dateAdded: '2026-12-09',
+        description:
+          "Disk space in MB for the HTTP cache of React Native's networking on iOS, which images and fetch() use. iOS's default shared URL cache has 10 MB of disk and doesn't store responses larger than about 5% of that, so image files over about 500 KB are downloaded again every time they're shown. 0 keeps the shared cache. Doesn't apply when the app sets an NSURLSessionConfiguration provider, gives the shared cache at least this much disk, or turns its disk cache off. Apps that clear cached responses, for example on logout, also need to clear RCTHTTPURLCache().",
+        expectedReleaseValue: 100,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     optimizedAnimatedPropUpdates: {
       defaultValue: false,
       metadata: {

@@ -26,6 +26,21 @@ typedef NSURLRequest *_Nullable (^RCTHTTPRequestInterceptor)(NSURLRequest *reque
 RCT_EXTERN void RCTSetCustomHTTPRequestInterceptor(RCTHTTPRequestInterceptor _Nullable /*interceptor*/);
 
 /**
+ * The URL cache of HTTP requests made through RCTHTTPRequestHandler. It's NSURLCache.sharedURLCache unless the
+ * networkDiskCacheMegabytesIOS feature flag gives React Native a larger disk cache. In that case, an app that clears
+ * cached responses (for example on logout) should also call removeAllCachedResponses on this cache. Call it after
+ * feature flags are set up: the flag is read once.
+ */
+RCT_EXTERN NSURLCache *RCTHTTPURLCache(void);
+
+/**
+ * Used by RCTHTTPURLCache and exposed for tests; apps don't need to call it.
+ * Returns a cache with `diskCapacity` bytes of disk at `directoryURL`, and the memory capacity of `sharedCache`.
+ * Returns `sharedCache` when `diskCapacity` is 0, or when `sharedCache` has no disk or at least `diskCapacity` of it.
+ */
+RCT_EXTERN NSURLCache *RCTCreateHTTPURLCache(NSURLCache *sharedCache, NSUInteger diskCapacity, NSURL *directoryURL);
+
+/**
  * This is the default RCTURLRequestHandler implementation for HTTP requests.
  */
 @interface RCTHTTPRequestHandler : NSObject <RCTURLRequestHandler, RCTInvalidating>

@@ -14,6 +14,7 @@
 #import <FBReactNativeSpec/FBReactNativeSpec.h>
 #import <React/RCTConvert.h>
 #import <React/RCTDefines.h>
+#import <React/RCTHTTPRequestHandler.h>
 #import <React/RCTImageCache.h>
 #import <React/RCTImageLoader.h>
 #import <React/RCTImageLoaderWithAttributionProtocol.h>
@@ -1139,11 +1140,12 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
     NSURLRequest *urlRequest = [RCTConvert NSURLRequest:request];
     NSString *urlString = urlRequest.URL.absoluteString;
     if (urlRequest != nil && urlString != nil) {
-      NSCachedURLResponse *cachedResponse = [NSURLCache.sharedURLCache cachedResponseForRequest:urlRequest];
+      NSURLCache *urlCache = RCTHTTPURLCache();
+      NSCachedURLResponse *cachedResponse = [urlCache cachedResponseForRequest:urlRequest];
       if (cachedResponse) {
         if (cachedResponse.storagePolicy == NSURLCacheStorageAllowedInMemoryOnly) {
           results[urlString] = @"memory";
-        } else if (NSURLCache.sharedURLCache.currentMemoryUsage == 0) {
+        } else if (urlCache.currentMemoryUsage == 0) {
           // We can't check whether the file is cached on disk or memory.
           // However, if currentMemoryUsage is disabled, it must be read from disk.
           results[urlString] = @"disk";

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<680e6854021aa086082229502f82bdfd>>
+ * @generated SignedSource<<3efd6fa377a217810a0c2f4d6fc4ec82>>
  */
 
 /**
@@ -415,6 +415,11 @@ class ReactNativeFeatureFlags {
    * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
    */
   RN_EXPORT static bool keepTimersRunningWhileHostPausedAndroid();
+
+  /**
+   * Disk space in MB for the HTTP cache of React Native's networking on iOS, which images and fetch() use. iOS's default shared URL cache has 10 MB of disk and doesn't store responses larger than about 5% of that, so image files over about 500 KB are downloaded again every time they're shown. 0 keeps the shared cache. Doesn't apply when the app sets an NSURLSessionConfiguration provider, gives the shared cache at least this much disk, or turns its disk cache off. Apps that clear cached responses, for example on logout, also need to clear RCTHTTPURLCache().
+   */
+  RN_EXPORT static double networkDiskCacheMegabytesIOS();
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.

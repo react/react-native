@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<908e12e45a218fe6ed3f37eca450524d>>
+ * @generated SignedSource<<ac556f5988d33e9d34cea8bd26dfe22f>>
  */
 
 /**
@@ -177,6 +177,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun fuseboxWebSocketEventsEnabled(): Boolean
 
   @DoNotStrip @JvmStatic public external fun keepTimersRunningWhileHostPausedAndroid(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun networkDiskCacheMegabytesIOS(): Double
 
   @DoNotStrip @JvmStatic public external fun optimizedAnimatedPropUpdates(): Boolean
 
