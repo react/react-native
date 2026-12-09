@@ -21,6 +21,7 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import com.facebook.common.logging.FLog;
@@ -45,6 +46,7 @@ import com.facebook.react.uimanager.events.SafeAreaInsetsChangeEvent;
 import com.facebook.react.uimanager.internal.SafeAreaInsetsObserver;
 import com.facebook.react.uimanager.style.OutlineStyle;
 import com.facebook.react.uimanager.util.ReactFindViewUtil;
+import com.facebook.react.util.AndroidVersion;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -70,6 +72,10 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   private static final String STATE_BUSY = "busy";
   private static final String STATE_EXPANDED = "expanded";
   private static final String STATE_MIXED = "mixed";
+  // AccessibilityEvent values added in Android 16, kept here because some internal targets still
+  // compile against Android 14.
+  private static final int CONTENT_CHANGE_TYPE_CHECKED = 0x2000;
+  private static final int CONTENT_CHANGE_TYPE_EXPANDED = 0x4000;
 
   private static final View.OnTouchListener NOOP_LISTENER = (v, event) -> false;
 
@@ -441,12 +447,18 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     } else {
       view.setSelected(false);
     }
+    ReadableMap previousAccessibilityState = (ReadableMap) view.getTag(R.id.accessibility_state);
     view.setTag(R.id.accessibility_state, accessibilityState);
 
     // For states which don't have corresponding methods in
     // AccessibilityNodeInfo, update the view's content description
     // here
     updateViewContentDescription(view);
+
+    if (Build.VERSION.SDK_INT >= AndroidVersion.VERSION_CODE_BAKLAVA
+        && view.isAccessibilityFocused()) {
+      sendStateChangedEvent(view, previousAccessibilityState, accessibilityState);
+    }
 
     final ReadableMapKeySetIterator i = accessibilityState.keySetIterator();
     while (i.hasNextKey()) {
@@ -468,6 +480,42 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   }
 
   protected void resetDisabledFromAccessibilityState(@NonNull T view) {}
+
+  /**
+   * From Android 16, TalkBack speaks a new checked or expanded state from content change events of
+   * that type instead of the click event sent in setViewState. A checked change also sends a state
+   * description change, as CompoundButton does: TalkBack speaks that one instead when the node has
+   * a state description.
+   */
+  @RequiresApi(AndroidVersion.VERSION_CODE_BAKLAVA)
+  private static void sendStateChangedEvent(
+      View view, @Nullable ReadableMap previousState, ReadableMap state) {
+    if (booleanStateChanged(previousState, state, STATE_CHECKED)) {
+      sendContentChangedEvent(view, CONTENT_CHANGE_TYPE_CHECKED);
+      sendContentChangedEvent(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION);
+    }
+    if (booleanStateChanged(previousState, state, STATE_EXPANDED)) {
+      sendContentChangedEvent(view, CONTENT_CHANGE_TYPE_EXPANDED);
+    }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.R)
+  private static void sendContentChangedEvent(View view, int changeType) {
+    AccessibilityEvent event =
+        new AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    event.setContentChangeTypes(changeType);
+    view.sendAccessibilityEventUnchecked(event);
+  }
+
+  private static boolean booleanStateChanged(
+      @Nullable ReadableMap previousState, ReadableMap state, String key) {
+    return previousState != null
+        && previousState.hasKey(key)
+        && previousState.getType(key) == ReadableType.Boolean
+        && state.hasKey(key)
+        && state.getType(key) == ReadableType.Boolean
+        && previousState.getBoolean(key) != state.getBoolean(key);
+  }
 
   private void updateViewContentDescription(@NonNull T view) {
     final String accessibilityLabel = (String) view.getTag(R.id.accessibility_label);
