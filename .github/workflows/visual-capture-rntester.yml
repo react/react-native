@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  MAESTRO_VERSION: 2.6.1
+  MAESTRO_VERSION: 2.13.0
   VISUAL_FLOWS: packages/rn-tester/visual-tests/flows
   VISUAL_OUTPUT_DIR: /tmp/visual-capture
   VISUAL_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
