@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0633a2ddedc299dc175030f808ee76fe>>
+ * @generated SignedSource<<3862383f792538a0a85b431088c4a1de>>
  */
 
 /**
@@ -187,6 +187,8 @@ class NativeReactNativeFeatureFlags
   bool fuseboxWebSocketEventsEnabled(jsi::Runtime& runtime);
 
   bool keepTimersRunningWhileHostPausedAndroid(jsi::Runtime& runtime);
+
+  double maxImageRequestsPerHostAndroid(jsi::Runtime& runtime);
 
   bool optimizedAnimatedPropUpdates(jsi::Runtime& runtime);
 

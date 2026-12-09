@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<363e508aa9a8d596af44176aab566a4f>>
+ * @generated SignedSource<<6d0841dcff57ddbab450610eb1a74cab>>
  */
 
 /**
@@ -479,6 +479,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun keepTimersRunningWhileHostPausedAndroid(): Boolean = accessor.keepTimersRunningWhileHostPausedAndroid()
+
+  /**
+   * Most image downloads at once per host on Android (6-64; lower values keep the OkHttp default of 5). Each host starts at 5 and gets this limit after it returns an image of at most 256 KB with a known size; a larger image sets it back to 5. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+   */
+  @JvmStatic
+  public fun maxImageRequestsPerHostAndroid(): Double = accessor.maxImageRequestsPerHostAndroid()
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e6ee53d3afe6975ed2c8c7b2fd0fa2b2>>
+ * @generated SignedSource<<cdeaca3f44133c7cc88139d8763d00f1>>
  */
 
 /**
@@ -99,6 +99,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var fuseboxScreenshotCaptureEnabledCache: Boolean? = null
   private var fuseboxWebSocketEventsEnabledCache: Boolean? = null
   private var keepTimersRunningWhileHostPausedAndroidCache: Boolean? = null
+  private var maxImageRequestsPerHostAndroidCache: Double? = null
   private var optimizedAnimatedPropUpdatesCache: Boolean? = null
   private var overrideBySynchronousMountPropsAtMountingAndroidCache: Boolean? = null
   private var perfIssuesEnabledCache: Boolean? = null
@@ -876,6 +877,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.keepTimersRunningWhileHostPausedAndroid()
       accessedFeatureFlags.add("keepTimersRunningWhileHostPausedAndroid")
       keepTimersRunningWhileHostPausedAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun maxImageRequestsPerHostAndroid(): Double {
+    var cached = maxImageRequestsPerHostAndroidCache
+    if (cached == null) {
+      cached = currentProvider.maxImageRequestsPerHostAndroid()
+      accessedFeatureFlags.add("maxImageRequestsPerHostAndroid")
+      maxImageRequestsPerHostAndroidCache = cached
     }
     return cached
   }

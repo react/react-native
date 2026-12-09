@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<e1db58589fdf4def00aa761d04b076c5>>
  * @flow strict
  * @noformat
  */
@@ -125,6 +125,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   fuseboxScreenshotCaptureEnabled: Getter<boolean>,
   fuseboxWebSocketEventsEnabled: Getter<boolean>,
   keepTimersRunningWhileHostPausedAndroid: Getter<boolean>,
+  maxImageRequestsPerHostAndroid: Getter<number>,
   optimizedAnimatedPropUpdates: Getter<boolean>,
   overrideBySynchronousMountPropsAtMountingAndroid: Getter<boolean>,
   perfIssuesEnabled: Getter<boolean>,
@@ -536,6 +537,10 @@ export const fuseboxWebSocketEventsEnabled: Getter<boolean> = createNativeFlagGe
  * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
  */
 export const keepTimersRunningWhileHostPausedAndroid: Getter<boolean> = createNativeFlagGetter('keepTimersRunningWhileHostPausedAndroid', false);
+/**
+ * Most image downloads at once per host on Android (6-64; lower values keep the OkHttp default of 5). Each host starts at 5 and gets this limit after it returns an image of at most 256 KB with a known size; a larger image sets it back to 5. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+ */
+export const maxImageRequestsPerHostAndroid: Getter<number> = createNativeFlagGetter('maxImageRequestsPerHostAndroid', 5);
 /**
  * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
  */

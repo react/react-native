@@ -7,6 +7,7 @@
 
 package com.facebook.react.modules.fresco
 
+import androidx.annotation.VisibleForTesting
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.DraweeConfig
 import com.facebook.drawee.backends.pipeline.Fresco
@@ -20,13 +21,18 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.common.ModuleDataCleaner
 import com.facebook.react.modules.network.CookieJarContainer
 import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.turbomodule.core.interfaces.TurboModule
+import java.util.concurrent.TimeUnit
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.JavaNetCookieJar
+import okhttp3.OkHttpClient
 
 /**
  * Module to initialize the Fresco library.
@@ -129,6 +135,13 @@ constructor(
 
   public companion object {
     public const val NAME: String = "FrescoModule"
+
+    /** OkHttp's default number of requests per host. */
+    private const val DEFAULT_MAX_REQUESTS_PER_HOST = ImageRequestLimiter.DEFAULT_REQUESTS_PER_HOST
+
+    /** OkHttp's default number of requests at once across all hosts. */
+    private const val MAX_REQUESTS = 64
+
     private var hasBeenInitialized = false
 
     /**
@@ -140,20 +153,35 @@ constructor(
     @JvmStatic public fun hasBeenInitialized(): Boolean = hasBeenInitialized
 
     private fun getDefaultConfig(context: ReactContext): ImagePipelineConfig =
-        getDefaultConfigBuilder(context).build()
+        createConfigBuilder(
+                context,
+                ReactNativeFeatureFlags.maxImageRequestsPerHostAndroid().toInt(),
+            )
+            .build()
 
     /**
      * Get the default Fresco configuration builder. Allows adding of configuration options in
      * addition to the default values.
      *
+     * The image client keeps OkHttp's default of 5 requests per host here: the
+     * `maxImageRequestsPerHostAndroid` feature flag only applies to the configuration that
+     * [FrescoModule] creates itself.
+     *
      * @return [com.facebook.imagepipeline.core.ImagePipelineConfig.Builder] that has been
      *   initialized with default values
      */
     @JvmStatic
-    public fun getDefaultConfigBuilder(context: ReactContext): ImagePipelineConfig.Builder {
+    public fun getDefaultConfigBuilder(context: ReactContext): ImagePipelineConfig.Builder =
+        createConfigBuilder(context, DEFAULT_MAX_REQUESTS_PER_HOST)
+
+    private fun createConfigBuilder(
+        context: ReactContext,
+        maxRequestsPerHost: Int,
+    ): ImagePipelineConfig.Builder {
       val requestListeners = HashSet<RequestListener>()
       requestListeners.add(SystraceRequestListener())
-      val client = OkHttpClientProvider.createClient()
+      val requestsPerHost = imageRequestsPerHost(maxRequestsPerHost)
+      val client = createImageClient(requestsPerHost)
 
       // make sure to forward cookies for any requests via the okHttpClient
       // so that image requests to endpoints that use cookies still work
@@ -165,11 +193,48 @@ constructor(
       container.setCookieJar(JavaNetCookieJar(handler))
       val builder =
           OkHttpImagePipelineConfigFactory.newBuilder(context.applicationContext, client)
-              .setNetworkFetcher(ReactOkHttpNetworkFetcher(client))
+              .setNetworkFetcher(ReactOkHttpNetworkFetcher(client, requestsPerHost))
               .setDownsampleMode(DownsampleMode.AUTO)
               .setRequestListeners(requestListeners)
       builder.experiment().setBinaryXmlEnabled(true)
       return builder
+    }
+
+    /**
+     * The image client's limit of downloads at once per host: [maxRequestsPerHost] capped at
+     * OkHttp's overall limit of 64, or OkHttp's default of 5 when it isn't above 5 or the app
+     * provides its own `OkHttpClientFactory` client.
+     */
+    private fun imageRequestsPerHost(maxRequestsPerHost: Int): Int =
+        if (
+            maxRequestsPerHost <= DEFAULT_MAX_REQUESTS_PER_HOST ||
+                OkHttpClientProvider.factory != null
+        ) {
+          DEFAULT_MAX_REQUESTS_PER_HOST
+        } else {
+          maxRequestsPerHost.coerceAtMost(MAX_REQUESTS)
+        }
+
+    /**
+     * Creates the client for image downloads. OkHttp runs at most 5 requests per host at once, so a
+     * screen of images from one host downloads 5 at a time, and on a high-latency network most of
+     * the time goes to waiting for responses. [maxRequestsPerHost] raises that limit (up to
+     * OkHttp's overall limit of 64), with a connection pool sized to match. An app-provided
+     * `OkHttpClientFactory` client is used as is, since its dispatcher may be shared with the app's
+     * other networking.
+     */
+    @VisibleForTesting
+    internal fun createImageClient(maxRequestsPerHost: Int): OkHttpClient {
+      val limit = imageRequestsPerHost(maxRequestsPerHost)
+      if (limit == DEFAULT_MAX_REQUESTS_PER_HOST) {
+        return OkHttpClientProvider.createClient()
+      }
+      val dispatcher = Dispatcher()
+      dispatcher.maxRequestsPerHost = limit
+      return OkHttpClientProvider.createClientBuilder()
+          .dispatcher(dispatcher)
+          .connectionPool(ConnectionPool(limit, 5, TimeUnit.MINUTES))
+          .build()
     }
   }
 }

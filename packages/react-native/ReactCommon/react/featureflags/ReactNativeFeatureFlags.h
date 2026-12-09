@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<680e6854021aa086082229502f82bdfd>>
+ * @generated SignedSource<<7da70b35cfadbaecefe9695b2a141582>>
  */
 
 /**
@@ -415,6 +415,11 @@ class ReactNativeFeatureFlags {
    * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
    */
   RN_EXPORT static bool keepTimersRunningWhileHostPausedAndroid();
+
+  /**
+   * Most image downloads at once per host on Android (6-64; lower values keep the OkHttp default of 5). Each host starts at 5 and gets this limit after it returns an image of at most 256 KB with a known size; a larger image sets it back to 5. Does not apply when the app sets its own OkHttpClientFactory or Fresco config.
+   */
+  RN_EXPORT static double maxImageRequestsPerHostAndroid();
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
