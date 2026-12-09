@@ -26,12 +26,15 @@ import android.view.ViewGroup
 import android.view.ViewStructure
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import androidx.core.view.ViewCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.R
 import com.facebook.react.bridge.ReactNoCrashSoftException
 import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReactSoftExceptionLogger.logSoftException
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.UiThreadUtil.assertOnUiThread
 import com.facebook.react.bridge.UiThreadUtil.runOnUiThread
 import com.facebook.react.common.ReactConstants.TAG
@@ -1202,16 +1205,41 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   private fun isAccessibilityOrderElement(view: View): Boolean {
-    if (view.isFocusable) {
+    if (
+        view.isFocusable ||
+            view.isClickable ||
+            view.isLongClickable ||
+            ViewCompat.isScreenReaderFocusable(view)
+    ) {
       return true
     }
-    val nodeInfo = ReactAccessibilityDelegate.createNodeInfoFromView(view) ?: return false
-    try {
-      return nodeInfo.isScreenReaderFocusable ||
-          ReactAccessibilityDelegate.isActionableForAccessibility(nodeInfo)
-    } finally {
-      nodeInfo.recycle()
+
+    val role = ReactAccessibilityDelegate.AccessibilityRole.fromViewTag(view)
+    if (
+        role == ReactAccessibilityDelegate.AccessibilityRole.BUTTON ||
+            role == ReactAccessibilityDelegate.AccessibilityRole.IMAGEBUTTON ||
+            role == ReactAccessibilityDelegate.AccessibilityRole.TOGGLEBUTTON
+    ) {
+      return true
     }
+
+    val actions = view.getTag(R.id.accessibility_actions) as? ReadableArray
+    if (actions != null) {
+      for (i in 0..<actions.size()) {
+        if (actions.getType(i) != ReadableType.Map) {
+          continue
+        }
+        val action = actions.getMap(i) ?: continue
+        if (action.hasKey("name") && action.getType("name") == ReadableType.String) {
+          val actionName = action.getString("name")
+          if (actionName == "activate" || actionName == "longpress") {
+            return true
+          }
+        }
+      }
+    }
+
+    return false
   }
 
   private fun safeAddChildrenForAccessibility(outChildren: ArrayList<View>) {
