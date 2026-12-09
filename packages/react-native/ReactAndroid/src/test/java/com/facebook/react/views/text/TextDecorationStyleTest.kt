@@ -240,6 +240,34 @@ class TextDecorationStyleTest {
     }
   }
 
+  @Test
+  fun strikethroughUsesStrikeThruThickness() {
+    // Like some app fonts, the test font reports an underline thickness of 0.
+    val layout = buildLayout("Struck price")
+    assertThat(layout.paint.underlineThickness).isZero()
+    val canvas = mock<Canvas>()
+
+    ReactStrikethroughSpan().onDraw(0, 6, canvas, layout)
+
+    val paint = argumentCaptor<Paint>()
+    verify(canvas).drawLine(any(), any(), any(), any(), paint.capture())
+    assertThat(paint.firstValue.strokeWidth)
+        .isPositive()
+        .isEqualTo(layout.paint.strikeThruThickness)
+  }
+
+  @Test
+  fun underlineKeepsUnderlineThickness() {
+    val layout = buildLayout("Underlined link")
+    val canvas = mock<Canvas>()
+
+    ReactUnderlineSpan().onDraw(0, 10, canvas, layout)
+
+    val paint = argumentCaptor<Paint>()
+    verify(canvas).drawLine(any(), any(), any(), any(), paint.capture())
+    assertThat(paint.firstValue.strokeWidth).isEqualTo(layout.paint.underlineThickness)
+  }
+
   private fun assertDecorationColor(
       text: CharSequence,
       expectedColor: Int,
