@@ -2105,6 +2105,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public using Shared = std::shared_ptr<const facebook::react::Props>;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const;
+  public virtual std::optional<std::string_view> getTagName() const;
   public virtual ~Props() = default;
   public void initializeDynamicProps(const facebook::react::Props& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);

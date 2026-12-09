@@ -946,6 +946,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public facebook::react::Props& operator=(const facebook::react::Props& other) = delete;
   public std::string nativeId;
   public using Shared = std::shared_ptr<const facebook::react::Props>;
+  public virtual std::optional<std::string_view> getTagName() const;
   public virtual ~Props() = default;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
