@@ -116,6 +116,11 @@ module.exports = {
     return require('./Libraries/Modal/Modal').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
+  get NativeElement() {
+    return require('./Libraries/Components/Element/ElementNativeComponent')
+      .default;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
   get unstable_NativeText() {
     return require('./Libraries/Text/TextNativeComponent').NativeText;
   },

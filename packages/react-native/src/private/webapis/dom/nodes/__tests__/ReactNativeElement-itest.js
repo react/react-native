@@ -15,6 +15,7 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 import type {HostInstance, ViewProps} from 'react-native';
 
 import ensureInstance from '../../../../__tests__/utilities/ensureInstance';
+import ElementNativeComponent from '../../../../../../Libraries/Components/Element/ElementNativeComponent';
 import TextInputState from '../../../../../../Libraries/Components/TextInput/TextInputState';
 import * as NativeComponentRegistry from '../../../../../../Libraries/NativeComponent/NativeComponentRegistry';
 import {NativeVirtualText} from '../../../../../../Libraries/Text/TextNativeComponent';
@@ -1219,6 +1220,28 @@ describe('ReactNativeElement', () => {
 
         // Like any element, an unmounted one reports no tag name
         expect(article.tagName).toBe('');
+      });
+
+      it('returns the node name of an `element` host component', () => {
+        const articleRef = createRef<HostInstance>();
+        const unnamedRef = createRef<HostInstance>();
+
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <>
+              <ElementNativeComponent ref={articleRef} nodeName="article" />
+              <ElementNativeComponent ref={unnamedRef} />
+            </>,
+          );
+        });
+
+        const article = nullthrows(articleRef.current);
+        expect(article.tagName).toBe('article');
+        expect(article.nodeName).toBe('article');
+        const unnamed = nullthrows(unnamedRef.current);
+        expect(unnamed.tagName).toBe('');
+        expect(unnamed.nodeName).toBe('');
       });
     });
   });

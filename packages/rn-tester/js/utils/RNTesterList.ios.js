@@ -24,6 +24,11 @@ const Components: Array<RNTesterModuleInfo> = [
     category: 'UI',
   },
   {
+    key: 'ElementExample',
+    module: require('../examples/Element/ElementExample').default,
+    category: 'Basic',
+  },
+  {
     key: 'FlatListExampleIndex',
     module: require('../examples/FlatList/FlatListExampleIndex').default,
     category: 'ListView',
