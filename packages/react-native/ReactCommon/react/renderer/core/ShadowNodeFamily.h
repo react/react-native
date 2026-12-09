@@ -152,7 +152,6 @@ class ShadowNodeFamily final : public jsi::NativeState {
 
  private:
   friend ShadowNode;
-  friend State;
   friend class UIManager;
 
   /*
@@ -171,13 +170,6 @@ class ShadowNodeFamily final : public jsi::NativeState {
   NativePropsHolder *getNativePropsHolder() const noexcept;
   NativePropsHolder &getOrCreateNativePropsHolder() const;
   mutable std::atomic<NativePropsHolder *> nativePropsHolder_{nullptr};
-
-  /*
-   * Returns the most recent state if the given `state` is obsolete,
-   * otherwise returns `nullptr`.
-   * To be used by `State` only.
-   */
-  std::shared_ptr<const State> getMostRecentStateIfObsolete(const State &state) const;
 
   EventDispatcher::Weak eventDispatcher_;
   std::shared_ptr<const State> mostRecentState_;
