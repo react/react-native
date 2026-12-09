@@ -33,6 +33,7 @@
 #include <react/threading/MessageQueueThreadImpl.h>
 #include <react/utils/ContextContainer.h>
 #include <react/utils/RunLoopObserverManager.h>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -41,6 +42,18 @@
 namespace facebook::react {
 
 namespace {
+LayoutConstraints makeViewportLayoutConstraints(float widthDp, float heightDp) {
+  auto width = static_cast<Float>(widthDp);
+  auto height = static_cast<Float>(heightDp);
+  return LayoutConstraints{
+      .minimumSize =
+          {.width = std::isfinite(width) ? width : Float{0.0f},
+           .height = std::isfinite(height) ? height : Float{0.0f}},
+      .maximumSize = {.width = width, .height = height},
+      .layoutDirection = LayoutDirection::LeftToRight,
+  };
+}
+
 const char* logLevelToString(unsigned int logLevel) {
   switch (logLevel) {
     case ReactNativeLogLevelFatal:
@@ -276,12 +289,7 @@ void TesterAppDelegate::startSurface(
     float fontScale,
     float offsetX,
     float offsetY) {
-  Size extentsDp{static_cast<Float>(widthDp), static_cast<Float>(heightDp)};
-  LayoutConstraints layoutConstraints{
-      .minimumSize = extentsDp,
-      .maximumSize = extentsDp,
-      .layoutDirection = LayoutDirection::LeftToRight,
-  };
+  auto layoutConstraints = makeViewportLayoutConstraints(widthDp, heightDp);
 
   LayoutContext layoutContext{
       .pointScaleFactor = pointScaleFactor,
@@ -313,12 +321,7 @@ void TesterAppDelegate::updateSurfaceConstraints(
     float widthDp,
     float heightDp,
     float pointScaleFactor) {
-  Size extentsDp{static_cast<Float>(widthDp), static_cast<Float>(heightDp)};
-  LayoutConstraints layoutConstraints{
-      .minimumSize = extentsDp,
-      .maximumSize = extentsDp,
-      .layoutDirection = LayoutDirection::LeftToRight,
-  };
+  auto layoutConstraints = makeViewportLayoutConstraints(widthDp, heightDp);
 
   LayoutContext layoutContext{
       .pointScaleFactor = pointScaleFactor,
