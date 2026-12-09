@@ -536,6 +536,7 @@ public class ReactImageView(
     if (resizeMethod == ImageResizeMethod.NONE) {
       imageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
     }
+    sampleNetworkImageWhenDecoding(imageRequestBuilder, imageSource, resizeOptions)
 
     val imageRequest: ImageRequest =
         ReactNetworkImageRequest.fromBuilderWithHeaders(imageRequestBuilder, headers, cacheControl)
@@ -570,6 +571,7 @@ public class ReactImageView(
           if (resizeMethod == ImageResizeMethod.NONE) {
             cachedImageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
           }
+          sampleNetworkImageWhenDecoding(cachedImageRequestBuilder, cachedSource, resizeOptions)
           cachedImageRequestBuilder.build()
         }
 
@@ -588,6 +590,7 @@ public class ReactImageView(
         if (resizeMethod == ImageResizeMethod.NONE) {
           diskCacheRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
         }
+        sampleNetworkImageWhenDecoding(diskCacheRequestBuilder, source, resizeOptions)
         diskCacheRequests.add(
             ReactNetworkImageRequest.fromBuilderWithHeaders(
                 diskCacheRequestBuilder,
@@ -739,6 +742,20 @@ public class ReactImageView(
           ReactNativeFeatureFlags.enableNetworkImageResizingAndroid() &&
           UriUtil.isNetworkUri(imageSource.uri)
 
+  // Network images resized by `auto` are sampled down while decoding, instead of going through
+  // Fresco's resize transcoder, which decodes and re-encodes the JPEG before decoding it again.
+  // Sampling only reduces in powers of 2, so an image less than about twice the view's size isn't
+  // reduced at all.
+  private fun sampleNetworkImageWhenDecoding(
+      builder: ImageRequestBuilder,
+      source: ImageSource,
+      resizeOptions: ResizeOptions?,
+  ) {
+    if (resizeOptions != null && isResizedNetworkImage(source)) {
+      builder.setDownsampleOverride(DownsampleMode.ALWAYS).setResizingAllowedOverride(false)
+    }
+  }
+
   private val resizeOptions: ResizeOptions?
     get() {
       val scale =
@@ -800,9 +817,10 @@ public class ReactImageView(
   public companion object {
     public const val REMOTE_IMAGE_FADE_DURATION_MS: Int = 300
 
-    // Fresco can decode an image to about 3/4 of the requested size (it rounds the sample size up).
-    // Network images resized by `auto` ask for 4/3 of the view size, so they are decoded at about
-    // the view size or larger. An explicit `resize` keeps asking for the view size, as before.
+    // Fresco samples an image down until it's within 3/4 to 3/2 of the requested size. Network
+    // images resized by `auto` ask for 4/3 of the view size, so they are decoded between the view
+    // size and twice it, and an image less than twice the view's size is left as it is. An
+    // explicit `resize` keeps asking for the view size, as before.
     private const val NETWORK_RESIZE_HEADROOM = 4f / 3f
 
     // Fresco lacks support for repeating images, see https://github.com/facebook/fresco/issues/1575
