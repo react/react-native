@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<3e53ffe7fd98c099f2bb6fea9c75d35b>>
  * @flow strict
  * @noformat
  */
@@ -125,6 +125,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   fuseboxScreenshotCaptureEnabled: Getter<boolean>,
   fuseboxWebSocketEventsEnabled: Getter<boolean>,
   keepTimersRunningWhileHostPausedAndroid: Getter<boolean>,
+  networkDiskCacheMegabytesIOS: Getter<number>,
   optimizedAnimatedPropUpdates: Getter<boolean>,
   overrideBySynchronousMountPropsAtMountingAndroid: Getter<boolean>,
   perfIssuesEnabled: Getter<boolean>,
@@ -536,6 +537,10 @@ export const fuseboxWebSocketEventsEnabled: Getter<boolean> = createNativeFlagGe
  * Keep JS timers running on Android while the React host is paused, stopping them only when the React instance is destroyed. Matches iOS, where timers do not depend on host lifecycle.
  */
 export const keepTimersRunningWhileHostPausedAndroid: Getter<boolean> = createNativeFlagGetter('keepTimersRunningWhileHostPausedAndroid', false);
+/**
+ * Disk space in MB for the HTTP cache of React Native's networking on iOS, which images and fetch() use. iOS's default shared URL cache has 10 MB of disk and doesn't store responses larger than about 5% of that, so image files over about 500 KB are downloaded again every time they're shown. 0 keeps the shared cache. Doesn't apply when the app sets an NSURLSessionConfiguration provider, gives the shared cache at least this much disk, or turns its disk cache off. Apps that clear cached responses, for example on logout, also need to clear RCTHTTPURLCache().
+ */
+export const networkDiskCacheMegabytesIOS: Getter<number> = createNativeFlagGetter('networkDiskCacheMegabytesIOS', 0);
 /**
  * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
  */

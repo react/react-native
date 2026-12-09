@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<136f5e738c05f9f40b7ea3fa919ede58>>
+ * @generated SignedSource<<d1da81a1c41c1801cd8cf5c4ddd5a63e>>
  */
 
 /**
@@ -486,6 +486,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool keepTimersRunningWhileHostPausedAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("keepTimersRunningWhileHostPausedAndroid");
+    return method(javaProvider_);
+  }
+
+  double networkDiskCacheMegabytesIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jdouble()>("networkDiskCacheMegabytesIOS");
     return method(javaProvider_);
   }
 
@@ -1048,6 +1054,11 @@ bool JReactNativeFeatureFlagsCxxInterop::keepTimersRunningWhileHostPausedAndroid
   return ReactNativeFeatureFlags::keepTimersRunningWhileHostPausedAndroid();
 }
 
+double JReactNativeFeatureFlagsCxxInterop::networkDiskCacheMegabytesIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::networkDiskCacheMegabytesIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::optimizedAnimatedPropUpdates(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::optimizedAnimatedPropUpdates();
@@ -1454,6 +1465,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "keepTimersRunningWhileHostPausedAndroid",
         JReactNativeFeatureFlagsCxxInterop::keepTimersRunningWhileHostPausedAndroid),
+      makeNativeMethod(
+        "networkDiskCacheMegabytesIOS",
+        JReactNativeFeatureFlagsCxxInterop::networkDiskCacheMegabytesIOS),
       makeNativeMethod(
         "optimizedAnimatedPropUpdates",
         JReactNativeFeatureFlagsCxxInterop::optimizedAnimatedPropUpdates),

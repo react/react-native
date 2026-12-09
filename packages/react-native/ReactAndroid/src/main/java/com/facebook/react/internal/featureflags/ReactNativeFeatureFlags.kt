@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<363e508aa9a8d596af44176aab566a4f>>
+ * @generated SignedSource<<81f3c7e6fae7b024a84a0966fda3c269>>
  */
 
 /**
@@ -479,6 +479,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun keepTimersRunningWhileHostPausedAndroid(): Boolean = accessor.keepTimersRunningWhileHostPausedAndroid()
+
+  /**
+   * Disk space in MB for the HTTP cache of React Native's networking on iOS, which images and fetch() use. iOS's default shared URL cache has 10 MB of disk and doesn't store responses larger than about 5% of that, so image files over about 500 KB are downloaded again every time they're shown. 0 keeps the shared cache. Doesn't apply when the app sets an NSURLSessionConfiguration provider, gives the shared cache at least this much disk, or turns its disk cache off. Apps that clear cached responses, for example on logout, also need to clear RCTHTTPURLCache().
+   */
+  @JvmStatic
+  public fun networkDiskCacheMegabytesIOS(): Double = accessor.networkDiskCacheMegabytesIOS()
 
   /**
    * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.

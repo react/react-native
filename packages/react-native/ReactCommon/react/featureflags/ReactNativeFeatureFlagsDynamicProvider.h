@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3354730162e75c2aacd99b74317ab5f3>>
+ * @generated SignedSource<<6985caadb36c786a27ee1ac1d5f16935>>
  */
 
 /**
@@ -720,6 +720,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::keepTimersRunningWhileHostPausedAndroid();
+  }
+
+  double networkDiskCacheMegabytesIOS() override {
+    auto value = values_["networkDiskCacheMegabytesIOS"];
+    if (!value.isNull()) {
+      return value.getDouble();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::networkDiskCacheMegabytesIOS();
   }
 
   bool optimizedAnimatedPropUpdates() override {

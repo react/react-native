@@ -11,6 +11,7 @@
 
 #import <React/RCTNetworking.h>
 #import <ReactCommon/RCTTurboModule.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 #import "RCTNetworkPlugins.h"
 
@@ -30,6 +31,53 @@ static RCTHTTPRequestInterceptor httpRequestInterceptor;
 void RCTSetCustomHTTPRequestInterceptor(RCTHTTPRequestInterceptor interceptor)
 {
   httpRequestInterceptor = interceptor;
+}
+
+static const NSUInteger RCTBytesPerMegabyte = 1024 * 1024;
+
+NSURLCache *RCTCreateHTTPURLCache(NSURLCache *sharedCache, NSUInteger diskCapacity, NSURL *directoryURL)
+{
+  // A shared cache with no disk was turned off on purpose, and one at least this large was sized by
+  // the app, so both are kept.
+  if (diskCapacity == 0 || sharedCache.diskCapacity == 0 || sharedCache.diskCapacity >= diskCapacity) {
+    return sharedCache;
+  }
+  return [[NSURLCache alloc] initWithMemoryCapacity:sharedCache.memoryCapacity
+                                       diskCapacity:diskCapacity
+                                       directoryURL:directoryURL];
+}
+
+// React Native's own cache, or nil when requests use the shared cache. The flag is read once, at the first request
+// or Image.queryCache call. Turning the flag back off leaves the files in Caches until the system purges them.
+static NSURLCache *RCTOwnHTTPURLCache(void)
+{
+  static NSURLCache *cache;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    double megabytes = facebook::react::ReactNativeFeatureFlags::networkDiskCacheMegabytesIOS();
+    NSUInteger diskCapacity = ((NSUInteger)MIN(MAX(megabytes, 0.0), 1024.0)) * RCTBytesPerMegabyte;
+    NSURL *cachesURL =
+        [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+    if (cachesURL == nil) {
+      // Without a directory of its own, the cache would share the shared cache's files.
+      return;
+    }
+    NSURLCache *sharedCache = NSURLCache.sharedURLCache;
+    NSURLCache *created = RCTCreateHTTPURLCache(
+        sharedCache,
+        diskCapacity,
+        [cachesURL URLByAppendingPathComponent:@"com.facebook.react.network" isDirectory:YES]);
+    cache = created == sharedCache ? nil : created;
+  });
+  return cache;
+}
+
+// An NSURLSessionConfiguration provider set after the first request doesn't change the session, which keeps the cache
+// it was created with.
+NSURLCache *RCTHTTPURLCache(void)
+{
+  NSURLCache *ownCache = urlSessionConfigurationProvider == nullptr ? RCTOwnHTTPURLCache() : nil;
+  return ownCache != nil ? ownCache : NSURLCache.sharedURLCache;
 }
 
 @implementation RCTHTTPRequestHandler {
@@ -98,6 +146,10 @@ RCT_EXPORT_MODULE()
       [configuration setHTTPShouldSetCookies:YES];
       [configuration setHTTPCookieAcceptPolicy:NSHTTPCookieAcceptPolicyAlways];
       [configuration setHTTPCookieStorage:[NSHTTPCookieStorage sharedHTTPCookieStorage]];
+      NSURLCache *ownCache = RCTOwnHTTPURLCache();
+      if (ownCache != nil) {
+        configuration.URLCache = ownCache;
+      }
     }
     assert(configuration != nil);
     _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:callbackQueue];
