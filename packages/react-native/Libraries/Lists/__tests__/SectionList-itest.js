@@ -21,6 +21,30 @@ import {SectionList, Text} from 'react-native';
 type Item = {key: string};
 
 describe('<SectionList>', () => {
+  it('forwards accessibility collection role and label to the scroll view', () => {
+    const root = Fantom.createRoot();
+    Fantom.runTask(() => {
+      root.render(
+        <SectionList
+          accessibilityRole="grid"
+          accessibilityLabel="Products"
+          sections={[]}
+          renderItem={({item}) => <Text>{item.key}</Text>}
+        />,
+      );
+    });
+
+    expect(
+      root
+        .getRenderedOutput({props: ['accessibilityRole', 'accessibilityLabel']})
+        .toJSX(),
+    ).toEqual(
+      <rn-scrollView accessibilityRole="grid" accessibilityLabel="Products">
+        <rn-view />
+      </rn-scrollView>,
+    );
+  });
+
   describe('renders empty list', () => {
     it('renders a scroll view with an empty content container', () => {
       const root = Fantom.createRoot();
