@@ -242,19 +242,37 @@ function missingCapture(platform, context) {
 }
 
 /**
- * Stages the capture as the baseline for `sha`, leaving out new screenshots
- * whose two captures differed. They stay new until a later push to the
- * default branch captures them the same way twice.
+ * Stages the capture as the baseline for `sha`. An unstable screenshot, one
+ * that its retake didn't reproduce, keeps its image from `previousImages`,
+ * the baseline it was compared with, so an unconfirmed change isn't
+ * published. A new unstable screenshot has no previous image and is left out:
+ * it stays new until a later push to the default branch captures it the same
+ * way twice.
  *
  * Only images not already in `blobs/` are staged, so a push that changes
  * nothing visually publishes just its manifest. `blobExists(key)` checks the
  * bucket. `validateCapture` has checked each image's hash, so its blob key
  * matches its contents.
  */
-async function stageBaseline({outDir, captureDir, manifest, sha, blobExists}) {
-  const images = manifest.images.filter(image => image.unstable !== true);
+async function stageBaseline({
+  outDir,
+  captureDir,
+  manifest,
+  sha,
+  blobExists,
+  previousImages = new Map(),
+}) {
+  const images = [];
   const staged = new Set();
-  for (const image of images) {
+  for (const image of manifest.images) {
+    if (image.unstable === true) {
+      const previous = previousImages.get(image.id);
+      if (previous != null) {
+        images.push(previous);
+      }
+      continue;
+    }
+    images.push(image);
     const key = blobKey(image.sha256);
     if (staged.has(key) || (await blobExists(key))) {
       continue;
@@ -332,6 +350,16 @@ async function prepare() {
         manifest: result.manifest,
         sha: context.headSha,
         blobExists: key => existsAt(publicUrl(publicBaseUrl, key)),
+        // Only a content-addressed baseline's images are in `blobs/`, where
+        // the new manifest can refer to them.
+        previousImages:
+          result.baseline?.imageStore === 'blobs'
+            ? new Map(
+                result.results
+                  .filter(entry => entry.expected != null)
+                  .map(entry => [entry.id, entry.expected]),
+              )
+            : new Map(),
       });
     }
     platforms.push(result);
