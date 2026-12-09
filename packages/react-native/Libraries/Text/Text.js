@@ -22,7 +22,6 @@ import {getNativeElementReference} from '../../src/private/webapis/dom/nodes/int
 import NativeDOM from '../../src/private/webapis/dom/nodes/specs/NativeDOM';
 import * as PressabilityDebug from '../Pressability/PressabilityDebug';
 import usePressability from '../Pressability/usePressability';
-import flattenStyle from '../StyleSheet/flattenStyle';
 import processColor from '../StyleSheet/processColor';
 import StyleSheet from '../StyleSheet/StyleSheet';
 import Platform from '../Utilities/Platform';
@@ -61,6 +60,36 @@ type TextLayout = Readonly<{lines: ReadonlyArray<TextLayoutLine>}>;
 export type TextInstance = HostInstance & TextInstanceMethods;
 
 export type {TextProps} from './TextProps';
+
+type NormalizedTextStyle = {
+  fontWeight?: TextStyle['fontWeight'] | number,
+  userSelect?: TextStyle['userSelect'],
+  verticalAlign?: TextStyle['verticalAlign'],
+};
+
+// Copies the style keys that Text normalizes from a style or a nested style
+// array, with the precedence `flattenStyle` gives: a later key wins, even when
+// its value is undefined. Unlike `flattenStyle`, it copies no other keys.
+function collectNormalizedTextStyle(
+  style: TextStyleProp,
+  result: NormalizedTextStyle,
+): void {
+  if (Array.isArray(style)) {
+    for (let i = 0; i < style.length; i++) {
+      collectNormalizedTextStyle(style[i], result);
+    }
+  } else if (style != null && typeof style === 'object') {
+    if ('fontWeight' in style) {
+      result.fontWeight = style.fontWeight;
+    }
+    if ('userSelect' in style) {
+      result.userSelect = style.userSelect;
+    }
+    if ('verticalAlign' in style) {
+      result.verticalAlign = style.verticalAlign;
+    }
+  }
+}
 
 /**
  * A React component for displaying text. `Text` supports nesting, styling,
@@ -212,7 +241,13 @@ const TextImpl: component(
 
   let _selectable = selectable;
 
-  let processedStyle = flattenStyle<TextStyleProp>(_style);
+  let processedStyle: ?Readonly<{...NormalizedTextStyle, ...}>;
+  if (Array.isArray(_style)) {
+    processedStyle = {};
+    collectNormalizedTextStyle(_style, processedStyle);
+  } else if (typeof _style === 'object') {
+    processedStyle = _style;
+  }
   if (processedStyle != null) {
     let overrides: ?{...TextStyle} = null;
     if (typeof processedStyle.fontWeight === 'number') {
@@ -240,7 +275,7 @@ const TextImpl: component(
     }
   }
 
-  _style = [styles.default, _style];
+  _style = _style == null ? styles.default : [styles.default, _style];
 
   const _nativeID = id ?? nativeID;
 
