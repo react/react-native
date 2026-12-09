@@ -42,8 +42,6 @@ exports.safeJsonParse = safeJsonParse;
 exports.sumPairs = sumPairs;
 var _wrapRegExp2 = _interopRequireDefault(require("@babel/runtime/helpers/wrapRegExp"));
 var _asyncToGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/asyncToGenerator"));
-var _classPrivateFieldLooseBase2 = _interopRequireDefault(require("@babel/runtime/helpers/classPrivateFieldLooseBase"));
-var _classPrivateFieldLooseKey2 = _interopRequireDefault(require("@babel/runtime/helpers/classPrivateFieldLooseKey"));
 var _awaitAsyncGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/awaitAsyncGenerator"));
 var _wrapAsyncGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/wrapAsyncGenerator"));
 var _react = _interopRequireWildcard(require("react"));
@@ -51,38 +49,26 @@ var React = _react;
 var _jsxRuntime = require("react/jsx-runtime");
 var _dataUtils = require("./data-utils");
 var Status = require("flow-enums-runtime").Mirrored(["Active", "Inactive", "Pending"]);
-var _count = (0, _classPrivateFieldLooseKey2.default)("count");
-var _instances = (0, _classPrivateFieldLooseKey2.default)("instances");
-var _increment = (0, _classPrivateFieldLooseKey2.default)("increment");
 class Counter {
+  #count = 0;
+  static #instances = 0;
   constructor() {
-    Object.defineProperty(this, _increment, {
-      value: _increment2
-    });
-    Object.defineProperty(this, _count, {
-      writable: true,
-      value: 0
-    });
-    (0, _classPrivateFieldLooseBase2.default)(Counter, _instances)[_instances]++;
+    Counter.#instances++;
+  }
+  #increment() {
+    this.#count++;
   }
   get value() {
-    return (0, _classPrivateFieldLooseBase2.default)(this, _count)[_count];
+    return this.#count;
   }
   increment() {
-    (0, _classPrivateFieldLooseBase2.default)(this, _increment)[_increment]();
+    this.#increment();
   }
   static get instanceCount() {
-    return (0, _classPrivateFieldLooseBase2.default)(Counter, _instances)[_instances];
+    return Counter.#instances;
   }
 }
 exports.Counter = Counter;
-function _increment2() {
-  (0, _classPrivateFieldLooseBase2.default)(this, _count)[_count]++;
-}
-Object.defineProperty(Counter, _instances, {
-  writable: true,
-  value: 0
-});
 function asyncNumberGenerator(_x) {
   return _asyncNumberGenerator.apply(this, arguments);
 }
