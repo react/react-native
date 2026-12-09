@@ -28,6 +28,46 @@ namespace facebook::react {
 constinit thread_local bool useRuntimeShadowNodeReferenceUpdateOnThread{
     false}; // NOLINT
 
+namespace {
+
+using SharedChildrenList =
+    std::shared_ptr<const std::vector<std::shared_ptr<const ShadowNode>>>;
+using PendingChildrenLists = std::vector<SharedChildrenList>;
+
+// Allow a few levels of direct recursion so shallow trees and typical commits
+// avoid heap allocation while bounding stack use when following children lists
+// to O(1) at any depth. While a drain runs on a thread, every non-empty
+// children list released on that thread is drained before the outermost
+// destructor returns, so sibling subtrees can be freed in a different order
+// and a deferred node releases its props before its children.
+constexpr size_t kMaxRecursiveTeardownDepth = 8;
+
+struct TeardownState {
+  size_t depth{0};
+  PendingChildrenLists* pending{nullptr};
+};
+
+constinit thread_local TeardownState teardownState{}; // NOLINT
+
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+void drainChildren(SharedChildrenList current) {
+  PendingChildrenLists pending;
+  teardownState.pending = &pending;
+  while (true) {
+    current.reset();
+    if (pending.empty()) {
+      break;
+    }
+    current = std::move(pending.back());
+    pending.pop_back();
+  }
+  teardownState.pending = nullptr;
+}
+
+} // namespace
+
 /* static */ void ShadowNode::setUseRuntimeShadowNodeReferenceUpdateOnThread(
     bool isEnabled) {
   useRuntimeShadowNodeReferenceUpdateOnThread = isEnabled;
@@ -137,6 +177,33 @@ ShadowNode::ShadowNode(
     }
     propagateUncullableTraitsFromChildren();
   }
+}
+
+ShadowNode::~ShadowNode() {
+  if (!children_ || children_->empty()) {
+    return;
+  }
+
+  auto& state = teardownState;
+  if (state.pending != nullptr) {
+    state.pending->push_back(std::move(children_));
+    return;
+  }
+
+  // Release fields declared after `children_` before releasing descendants so
+  // `family_` callbacks still run parent-before-child.
+  runtimeShadowNodeReference_.reset();
+  family_.reset();
+  state_.reset();
+
+  if (state.depth < kMaxRecursiveTeardownDepth) {
+    ++state.depth;
+    children_.reset();
+    --state.depth;
+    return;
+  }
+
+  drainChildren(std::move(children_));
 }
 
 std::shared_ptr<ShadowNode> ShadowNode::clone(
