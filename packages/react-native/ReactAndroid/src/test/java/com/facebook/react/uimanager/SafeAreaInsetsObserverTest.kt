@@ -532,6 +532,57 @@ class SafeAreaInsetsObserverTest {
   }
 
   @Test
+  @Suppress("DEPRECATION")
+  @SuppressLint("DeprecatedMethod")
+  fun lastPixelOfASlideIn_isReportedOnceTheViewHoldsStill() {
+    // A screen sliding in from the right: its last frame moves it one pixel, which is within the
+    // threshold of the frame before.
+    DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics().apply { density = 2f })
+    var frameRequests = 0
+    val view =
+        object : View(root.context) {
+          override fun postInvalidateOnAnimation() {
+            frameRequests++
+          }
+        }
+    root.addView(view)
+    view.layout(40, 100, 460, 900)
+    val observer = observe(view)
+    view.translationX = 3f
+    observer.onPreDraw()
+    view.translationX = 1f
+    observer.onPreDraw()
+    assertThat(frameRequests).isEqualTo(0)
+    view.translationX = 0f
+    observer.onPreDraw()
+    assertThat(events).hasSize(2)
+    // Nothing else draws once the view has stopped, so the observer has to request the frame on
+    // which it reports the held change.
+    assertThat(frameRequests).isEqualTo(1)
+
+    observer.onPreDraw()
+    assertThat(events).hasSize(3)
+    val emitter = mock<RCTModernEventEmitter>()
+    val payload = argumentCaptor<WritableMap>()
+    events.last().dispatchModern(emitter)
+    verify(emitter)
+        .receiveEvent(
+            eq(1),
+            eq(2),
+            eq("topSafeAreaInsetsChange"),
+            any(),
+            any(),
+            payload.capture(),
+            any(),
+        )
+    assertThat(checkNotNull(payload.firstValue.getMap("insets")).getDouble("right")).isEqualTo(0.0)
+
+    observer.onPreDraw()
+    assertThat(events).hasSize(3)
+    assertThat(frameRequests).isEqualTo(1)
+  }
+
+  @Test
   fun supportedUnsupportedSupported_reEmitsAfterRecovery() {
     val view = addView(root, 0, 0, 500, 1000)
     val observer = observe(view)

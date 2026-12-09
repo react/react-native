@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import <UIKit/UIKit.h>
-
 #import <React/RCTSurfacePointerHandler.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -14,15 +12,11 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RCTSurfacePointerHandler (Internal)
 
 /*
- * Cancels the active pointers that landed on `view` or on one of its
- * descendants, and leaves every other pointer alone.
- *
- * The pointer counterpart of `-[RCTSurfaceTouchHandler cancelTouchesInView:]`:
- * each pointer on `view` gets its `pointerCancel` now, and dispatches nothing
- * more while UIKit keeps delivering the touch behind it. The two handlers sit
- * on the same root view, and a caller that lets one go lets the other go too.
+ * Cancels the pointers of the touches that began inside `view`. JavaScript
+ * receives `pointercancel` for them and no further events for those touches,
+ * nor, until they have all ended, for a touch that begins inside `view`.
  */
-- (void)cancelTouchesInView:(UIView *)view;
+- (void)cancelPointersInView:(UIView *)view;
 
 @end
 

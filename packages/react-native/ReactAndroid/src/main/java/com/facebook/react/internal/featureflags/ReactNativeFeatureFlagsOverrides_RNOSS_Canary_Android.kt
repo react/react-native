@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f516272583021236cf5a1594b80104b2>>
+ * @generated SignedSource<<5b0fdb0872dba3e33f77513fb7c885ae>>
  */
 
 /**
@@ -25,9 +25,13 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android : ReactN
 
   override fun enableAccessibilityOrder(): Boolean = true
 
+  override fun enableFlushSync(): Boolean = true
+
   override fun enableImperativeEvents(): Boolean = true
 
   override fun enableIntersectionObserverByDefault(): Boolean = true
+
+  override fun enableResizeObserverByDefault(): Boolean = true
 
   override fun enableSwiftUIBasedFilters(): Boolean = true
 

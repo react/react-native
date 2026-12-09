@@ -70,9 +70,9 @@ NSAttributedString *RCTUnpaintedAttributedString(NSAttributedString *attributedS
  * follows the link.
  *
  * Once a selection exists the touch belongs to the selection, so the handler
- * has to let go of it, and only of it: a finger held on another control keeps
- * its touch. The cancel reaches React Native as a cancelled touch and stops
- * the press.
+ * has to let go of the paragraph's touches, and only of those: a finger held
+ * outside the paragraph keeps its touch. The cancel reaches React Native as a
+ * cancelled touch and stops the press.
  *
  * `selectionOwnsTouches` turns on after the cancel, not before. The pointer
  * handler resolves the emitter again for its `pointerCancel`, and the
@@ -82,7 +82,7 @@ NSAttributedString *RCTUnpaintedAttributedString(NSAttributedString *attributedS
 {
   BOOL hasSelection = textView.selectedRange.length > 0;
   if (hasSelection && !_selectionOwnsTouches) {
-    [self _cancelSurfaceTouchesInSelection];
+    [self _cancelSurfaceTouchesInParagraph];
     _selectionOwnsTouches = YES;
   } else if (!hasSelection) {
     _selectionOwnsTouches = NO;
@@ -145,20 +145,31 @@ static const CGFloat RCTSelectionHandleGrabRadius = 24.0;
 {
   [super touchesBegan:touches withEvent:event];
   if (_selectionOwnsTouches) {
-    [self _cancelSurfaceTouchesInSelection];
+    [self _cancelSurfaceTouchesInParagraph];
   }
 }
 
-- (void)_cancelSurfaceTouchesInSelection
+- (void)_cancelSurfaceTouchesInParagraph
 {
+  // The handlers know a touch by the closest view that hands out event
+  // emitters, and this view hands out none, so they know its touches as the
+  // paragraph's. That view is not always the superview: a paragraph that
+  // clips and also draws outside its bounds keeps its content in a container.
+  UIView *paragraphView = self.superview;
+  while (paragraphView != nil && ![paragraphView respondsToSelector:@selector(touchEventEmitterAtPoint:)]) {
+    paragraphView = paragraphView.superview;
+  }
+
   // Every surface on the way up tracks the touch, with a touch handler and,
   // for W3C pointer events, a pointer handler beside it. Every one lets go.
-  for (UIView *ancestor = self.superview; ancestor != nil; ancestor = ancestor.superview) {
+  // A touch handler cancels the pointers of its own pointer handler too, which
+  // then finds nothing left to cancel.
+  for (UIView *ancestor = paragraphView; ancestor != nil; ancestor = ancestor.superview) {
     for (UIGestureRecognizer *recognizer in ancestor.gestureRecognizers) {
       if ([recognizer isKindOfClass:[RCTSurfaceTouchHandler class]]) {
-        [(RCTSurfaceTouchHandler *)recognizer cancelTouchesInView:self];
+        [(RCTSurfaceTouchHandler *)recognizer cancelTouchesInView:paragraphView];
       } else if ([recognizer isKindOfClass:[RCTSurfacePointerHandler class]]) {
-        [(RCTSurfacePointerHandler *)recognizer cancelTouchesInView:self];
+        [(RCTSurfacePointerHandler *)recognizer cancelPointersInView:paragraphView];
       }
     }
   }

@@ -209,6 +209,17 @@ class YG_EXPORT Style {
     pool_.store(minDimensions_[yoga::to_underlying(axis)], value);
   }
 
+  /**
+   * Where a flex item is laid out among its siblings: by ascending `order`,
+   * then in document order (css-display-4 §3).
+   */
+  int32_t order() const {
+    return order_;
+  }
+  void setOrder(int32_t value) {
+    order_ = value;
+  }
+
   // Grid Container Properties
   const GridTrackList& gridTemplateColumns() const {
     return grid_.get().templateColumns;
@@ -695,7 +706,7 @@ class YG_EXPORT Style {
         sizeLengthsEqual(
                maxDimensions_, pool_, other.maxDimensions_, other.pool_) &&
         numbersEqual(aspectRatio_, pool_, other.aspectRatio_, other.pool_) &&
-        grid_ == other.grid_;
+        order_ == other.order_ && grid_ == other.grid_;
   }
 
  private:
@@ -958,6 +969,7 @@ class YG_EXPORT Style {
   Dimensions minDimensions_{};
   Dimensions maxDimensions_{};
   StyleValueHandle aspectRatio_{};
+  int32_t order_{0};
 
   // Grid properties, allocated only when one of them is set
   GridStyleStorage grid_{};

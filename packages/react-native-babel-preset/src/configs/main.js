@@ -127,7 +127,8 @@ const getPreset = (src, options, babel) => {
       options.customTransformOptions?.unstable_preserveClassPrivate,
     );
 
-  // Preserve async/await syntax if the experiment is enabled.
+  // Preserve async/await syntax if the experiment is enabled. Async generators
+  // are still lowered: Hermes compiles them only behind a compiler flag.
   const preserveAsync = TRUE_VALS.has(
     options.customTransformOptions?.unstable_preserveAsync,
   );
@@ -212,11 +213,15 @@ const getPreset = (src, options, babel) => {
       {useBuiltIns: true},
     ]);
   }
-  if (!preserveAsync && (isNull || src.indexOf('async') !== -1)) {
+  if (isNull || src.indexOf('async') !== -1) {
     extraPlugins.push([
       require('@babel/plugin-transform-async-generator-functions'),
     ]);
-    extraPlugins.push([require('@babel/plugin-transform-async-to-generator')]);
+    if (!preserveAsync) {
+      extraPlugins.push([
+        require('@babel/plugin-transform-async-to-generator'),
+      ]);
+    }
   }
   if (
     isNull ||
@@ -258,7 +263,10 @@ const getPreset = (src, options, babel) => {
       // the flow strip types plugin must go BEFORE class properties!
       // there'll be a test case that fails if you don't.
       {
-        plugins: [require('@babel/plugin-transform-flow-strip-types')],
+        plugins: [
+          [require('babel-plugin-transform-flow-enums')],
+          [require('@babel/plugin-transform-flow-strip-types')],
+        ],
       },
       {
         plugins: [
@@ -270,7 +278,6 @@ const getPreset = (src, options, babel) => {
               ...options.hermesParserOptions,
             },
           ],
-          [require('babel-plugin-transform-flow-enums')],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),
@@ -280,6 +287,7 @@ const getPreset = (src, options, babel) => {
           ...(preserveClassPrivate
             ? []
             : [
+                [require('@babel/plugin-transform-class-static-block')],
                 [require('@babel/plugin-transform-private-methods'), {loose}],
                 [
                   require('@babel/plugin-transform-private-property-in-object'),

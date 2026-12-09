@@ -407,7 +407,9 @@ describe('react-native-babel-preset transform snapshots', () => {
         const s: Status = Status.Active;
       `;
       const result = transformCode(code, {dev: false});
-      expect(result).toContain('Status');
+      expect(result).toContain(
+        'var Status = require("flow-enums-runtime").Mirrored(["Active", "Inactive"]);',
+      );
     });
 
     it('preserves classes with hermes-stable profile in prod', () => {
@@ -568,12 +570,107 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).toContain('_classPrivateFieldLooseKey');
     });
 
+    it('transforms class static blocks without unstable_preserveClassPrivate', () => {
+      const code = `
+        class Config {
+          static value = 0;
+          static {
+            Config.value = 2;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+      });
+      expect(result).not.toContain('static {');
+      expect(result).toContain('Config.value = 2');
+    });
+
+    it('transforms class static blocks when the profile lowers classes', () => {
+      const code = `
+        class Config {
+          static value = 0;
+          static {
+            Config.value = 2;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-legacy',
+        customTransformOptions: {
+          unstable_preserveClassPrivate: true,
+        },
+      });
+      expect(result).not.toContain('static {');
+      expect(result).toContain('Config.value = 2');
+    });
+
+    it('transforms class static blocks that use private fields and super', () => {
+      const code = `
+        class Base {
+          static base = 1;
+        }
+        class Config extends Base {
+          static #secret = 1;
+          static value = 0;
+          static {
+            Config.value = Config.#secret + super.base;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+      });
+      expect(result).not.toContain('static {');
+      expect(result).not.toContain('#secret');
+    });
+
+    it('preserves class static blocks with unstable_preserveClassPrivate', () => {
+      const code = `
+        class Config {
+          static #secret = 1;
+          static {
+            Config.value = Config.#secret;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+        customTransformOptions: {
+          unstable_preserveClassPrivate: true,
+        },
+      });
+      expect(result).toContain('static {');
+      expect(result).toContain('#secret');
+    });
+
     it('preserves async/await with unstable_preserveAsync', () => {
       const code = `
         async function fetchData() {
           const response = await fetch('/api');
           return response.json();
         }
+        const fetchJson = async url => (await fetch(url)).json();
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+        customTransformOptions: {
+          unstable_preserveAsync: true,
+        },
+      });
+      expect(result).toContain('async function fetchData');
+      expect(result).toContain('await fetch');
+      expect(result).toContain('async url =>');
+      expect(result).not.toContain('_asyncToGenerator');
+    });
+
+    it('lowers async generators with unstable_preserveAsync', () => {
+      const code = `
         async function* asyncGen() {
           yield await Promise.resolve(1);
           yield await Promise.resolve(2);
@@ -586,11 +683,9 @@ describe('react-native-babel-preset transform snapshots', () => {
           unstable_preserveAsync: true,
         },
       });
-      expect(result).toContain('async function fetchData');
-      expect(result).toContain('await fetch');
-      expect(result).toContain('async function* asyncGen');
+      expect(result).not.toMatch(/async\s+function\s*\*/);
+      expect(result).toContain('_wrapAsyncGenerator');
       expect(result).not.toContain('_asyncToGenerator');
-      expect(result).not.toContain('_wrapAsyncGenerator');
     });
 
     it('transforms async/await without unstable_preserveAsync', () => {

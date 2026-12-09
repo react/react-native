@@ -12,7 +12,8 @@ package com.facebook.yoga
 public enum class YogaOverflow(public val intValue: Int) {
   VISIBLE(0),
   HIDDEN(1),
-  SCROLL(2);
+  SCROLL(2),
+  CLIP(3);
 
   public fun intValue(): Int = intValue
 
@@ -23,6 +24,7 @@ public enum class YogaOverflow(public val intValue: Int) {
           0 -> VISIBLE
           1 -> HIDDEN
           2 -> SCROLL
+          3 -> CLIP
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }

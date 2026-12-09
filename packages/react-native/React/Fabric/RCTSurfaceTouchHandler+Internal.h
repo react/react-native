@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import <UIKit/UIKit.h>
-
 #import <React/RCTSurfaceTouchHandler.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -14,15 +12,12 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RCTSurfaceTouchHandler (Internal)
 
 /*
- * Cancels the active touches that landed on `view` or on one of its
- * descendants, and leaves every other touch alone.
- *
- * A touch that a native control inside the surface takes over, such as the
- * long press that selects text, has to stop reaching React Native, or lifting
- * the finger presses the view under it. Disabling the handler would cancel
- * every touch it tracks. This cancels only the touches on `view`: each one
- * gets its `touchCancel` now, and dispatches nothing more while UIKit keeps
- * delivering it.
+ * Cancels the touches that began inside `view`. JavaScript receives
+ * `touchcancel` for them, and `pointercancel` when W3C pointer events are on,
+ * and no further events for those touches. Until they have all ended,
+ * JavaScript receives no events either for a touch that begins inside
+ * `view`. Touches outside `view` are not affected. A native view that takes
+ * a gesture away from JavaScript calls this.
  */
 - (void)cancelTouchesInView:(UIView *)view;
 

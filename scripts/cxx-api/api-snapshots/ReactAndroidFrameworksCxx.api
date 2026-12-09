@@ -482,14 +482,15 @@ using facebook::react::AndroidSwipeRefreshLayoutState = facebook::react::StateDa
 using facebook::react::AnimationEndCallback = facebook::react::AsyncCallback<facebook::react::EndResult>;
 using facebook::react::AnimationTimestamp = std::chrono::duration<double, std::milli>;
 using facebook::react::BackgroundExecutor = std::function<void(std::function<void()>&& callback)>;
-using facebook::react::BackgroundImage = std::variant<facebook::react::LinearGradient, facebook::react::RadialGradient>;
+using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient, facebook::react::URLBackgroundImage>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
 using facebook::react::BorderRadii = facebook::react::RectangleCorners<facebook::react::CornerRadii>;
 using facebook::react::BorderStyles = facebook::react::RectangleEdges<facebook::react::BorderStyle>;
 using facebook::react::BorderWidths = facebook::react::RectangleEdges<facebook::react::Float>;
-using facebook::react::CSSBackgroundImage = facebook::react::CSSCompoundDataType<facebook::react::CSSLinearGradientFunction, facebook::react::CSSRadialGradientFunction>;
+using facebook::react::CSSAngularPosition = std::variant<facebook::react::CSSAngle, facebook::react::CSSPercentage>;
+using facebook::react::CSSBackgroundImage = facebook::react::CSSCompoundDataType<facebook::react::CSSConicGradientFunction, facebook::react::CSSLinearGradientFunction, facebook::react::CSSRadialGradientFunction, facebook::react::CSSURLFunction>;
 using facebook::react::CSSBackgroundImageList = facebook::react::CSSCommaSeparatedList<facebook::react::CSSBackgroundImage>;
 using facebook::react::CSSFilterFunction = facebook::react::CSSCompoundDataType<facebook::react::CSSBlurFilter, facebook::react::CSSBrightnessFilter, facebook::react::CSSContrastFilter, facebook::react::CSSDropShadowFilter, facebook::react::CSSGrayscaleFilter, facebook::react::CSSHueRotateFilter, facebook::react::CSSInvertFilter, facebook::react::CSSOpacityFilter, facebook::react::CSSSaturateFilter, facebook::react::CSSSepiaFilter>;
 using facebook::react::CSSFilterList = facebook::react::CSSWhitespaceSeparatedList<facebook::react::CSSFilterFunction>;
@@ -520,6 +521,7 @@ using facebook::react::DebuggingOverlayShadowNode = facebook::react::ConcreteVie
 using facebook::react::DebuggingOverlayState = facebook::react::StateData;
 using facebook::react::DispatchEvent = std::function<void(const facebook::react::ShadowNode& targetNode, const std::string& type, facebook::react::ReactEventPriority priority, const facebook::react::EventPayload& payload)>;
 using facebook::react::EdgeInsets = facebook::react::RectangleEdges<facebook::react::Float>;
+using facebook::react::EdgeMargins = facebook::react::RectangleEdges<facebook::react::MarginValue>;
 using facebook::react::EndResult = facebook::react::NativeAnimatedTurboModuleEndResult<bool, std::optional<double>, std::optional<double>>;
 using facebook::react::EventEmitterListener = facebook::react::EventListenerT<facebook::react::Tag, const std::string&, const facebook::react::EventPayload&>;
 using facebook::react::EventEmitterListenerContainer = facebook::react::EventListenerContainerT<facebook::react::Tag, const std::string&, const facebook::react::EventPayload&>;
@@ -722,6 +724,7 @@ facebook::react::ColorComponents facebook::react::colorComponentsFromHostPlatfor
 facebook::react::ColorSpace facebook::react::getDefaultColorSpace();
 facebook::react::ComponentRegistryFactory facebook::react::getDefaultComponentRegistryFactory();
 facebook::react::DisplayType facebook::react::displayTypeFromYGDisplay(YGDisplay display);
+facebook::react::EdgeInsets facebook::react::resolveEdgeMargins(const facebook::react::EdgeMargins& margins, const facebook::react::Size& size) noexcept;
 facebook::react::Float facebook::react::floatFromYogaFloat(float value);
 facebook::react::Float facebook::react::floatFromYogaOptionalFloat(facebook::yoga::FloatOptional value);
 facebook::react::LayoutMetrics facebook::react::layoutMetricsFromYogaNode(facebook::yoga::Node& yogaNode);
@@ -779,7 +782,7 @@ size_t facebook::react::attributedStringFragmentHashDisplayWise(const facebook::
 size_t facebook::react::attributedStringFragmentHashLayoutWise(const facebook::react::AttributedString::Fragment& fragment);
 size_t facebook::react::attributedStringHashDisplayWise(const facebook::react::AttributedString& attributedString);
 size_t facebook::react::attributedStringHashLayoutWise(const facebook::react::AttributedString& attributedString);
-size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& textAttributes);
+size_t facebook::react::textAttributesHashLayoutWise(const facebook::react::TextAttributes& attributes);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Float> facebook::react::optionalFloatFromYogaValue(const facebook::yoga::Style::Length& length, std::optional<facebook::react::Float> base = {});
@@ -852,6 +855,8 @@ template <typename T>
 T facebook::react::get(const facebook::react::AnimatedPropBase& animatedProp);
 template <typename T>
 T facebook::react::get(const std::unique_ptr<facebook::react::AnimatedPropBase>& animatedProp);
+template <typename T>
+bool facebook::react::exactFloatEquality(T a, T b);
 template <typename T>
 bool facebook::react::floatEquality(T a, T b, T epsilon = static_cast<T>(facebook::react::kDefaultEpsilon));
 template <typename T>
@@ -1187,6 +1192,7 @@ class facebook::react::AndroidTextInputProps : public facebook::react::BaseTextI
   public bool secureTextEntry;
   public bool selectTextOnFocus;
   public bool showSoftInputOnFocus;
+  public facebook::react::AndroidTextInputEvents textInputEvents;
   public facebook::react::AndroidTextInputTextShadowOffsetStruct textShadowOffset;
   public facebook::react::Float fontSize;
   public facebook::react::Float letterSpacing;
@@ -2062,7 +2068,6 @@ class facebook::react::HostPlatformScrollViewProps : public facebook::react::Bas
 
 class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewProps {
   public HostPlatformViewProps() = default;
-  public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public bool focusable;
   public bool needsOffscreenAlphaCompositing;
@@ -2125,6 +2130,11 @@ class facebook::react::ImageManager {
 class facebook::react::ImageProps : public facebook::react::HostPlatformViewProps {
   public ImageProps() = default;
   public ImageProps(const facebook::react::PropsParserContext& context, const facebook::react::ImageProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public bool onError;
+  public bool onLoad;
+  public bool onLoadEnd;
+  public bool onLoadStart;
+  public bool onProgress;
   public bool shouldNotifyLoadEvents;
   public facebook::react::EdgeInsets capInsets;
   public facebook::react::Float blurRadius;
@@ -2615,6 +2625,7 @@ struct facebook::react::LayoutableShadowNode::LayoutInspectingPolicy {
   public bool enableOverflowClipping;
   public bool includeTransform;
   public bool includeViewportOffset;
+  public std::optional<facebook::react::EdgeMargins> clipMargin;
 }
 
 class facebook::react::LineMeasureCacheKey {
@@ -3142,6 +3153,7 @@ class facebook::react::NativeWebSocketModuleSpecJSI : public facebook::react::Ja
 
 class facebook::react::ParagraphAttributes : public facebook::react::DebugStringConvertible {
   public bool adjustsFontSizeToFit;
+  public bool equalsForTextCache(const facebook::react::ParagraphAttributes& rhs) const;
   public bool includeFontPadding;
   public bool operator==(const facebook::react::ParagraphAttributes& rhs) const;
   public facebook::react::EllipsizeMode ellipsizeMode;
@@ -3164,13 +3176,14 @@ class facebook::react::ParagraphEventEmitter : public facebook::react::BaseViewE
   public void onTextLayout(const facebook::react::LinesMeasurements& linesMeasurements) const;
 }
 
-class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, facebook::react::ParagraphState>, public facebook::react::BaseTextShadowNode {
+class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ParagraphComponentName, facebook::react::ParagraphProps, facebook::react::ParagraphEventEmitter, facebook::react::ParagraphState>, public facebook::react::BaseTextShadowNode, public facebook::react::TextLayoutLinesProvider {
   protected virtual bool shouldNewRevisionDirtyMeasurement(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment) const override;
   public ParagraphShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ParagraphShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
   public static facebook::react::ShadowNodeTraits BaseTraits();
   public virtual facebook::react::Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const override;
   public virtual facebook::react::Size measureContent(const facebook::react::LayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const override;
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const override;
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
   public void setTextLayoutManager(std::shared_ptr<const facebook::react::TextLayoutManager> textLayoutManager);
 }
@@ -3507,7 +3520,8 @@ class facebook::react::RuntimeSchedulerIntersectionObserverDelegate {
 }
 
 class facebook::react::RuntimeSchedulerResizeObserverDelegate {
-  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime) = 0;
+  public using CallbackInvoker = std::function<void(const std::function<void()>&)>;
+  public virtual void runResizeObservations(facebook::jsi::Runtime& runtime, const facebook::react::RuntimeSchedulerResizeObserverDelegate::CallbackInvoker& invokeCallback) = 0;
   public virtual ~RuntimeSchedulerResizeObserverDelegate() = default;
 }
 
@@ -3595,6 +3609,7 @@ class facebook::react::ScrollViewMaintainVisibleContentPosition {
 class facebook::react::ScrollViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ScrollViewComponentName, facebook::react::ScrollViewProps, facebook::react::ScrollViewEventEmitter, facebook::react::ScrollViewState> {
   public ScrollViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ScrollViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
+  public static constexpr facebook::react::ShadowNodeTraits BaseTraits();
   public static facebook::react::ScrollViewState initialStateData(const facebook::react::Props::Shared& props, const facebook::react::ShadowNodeFamily::Shared& family, const facebook::react::ComponentDescriptor& componentDescriptor);
   public virtual facebook::react::Point getContentOriginOffset(bool includeTransform) const override;
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
@@ -3707,6 +3722,8 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   ChildrenFormStackingContext,
   DirtyYogaNode,
   ForceFlattenView,
+  FormsContentClip,
+  FormsScrollContainer,
   FormsStackingContext,
   FormsView,
   Hidden,
@@ -3934,6 +3951,7 @@ class facebook::react::TelemetryController {
 }
 
 class facebook::react::TextAttributes : public facebook::react::DebugStringConvertible {
+  public bool equalsForTextCache(const facebook::react::TextAttributes& rhs) const;
   public bool operator==(const facebook::react::TextAttributes& rhs) const;
   public facebook::react::Float fontSize;
   public facebook::react::Float fontSizeMultiplier;
@@ -4011,6 +4029,11 @@ class facebook::react::TextInputState {
   public int64_t mostRecentEventCount;
 }
 
+class facebook::react::TextLayoutLinesProvider {
+  public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const = 0;
+  public virtual ~TextLayoutLinesProvider() = default;
+}
+
 class facebook::react::TextLayoutManager {
   public TextLayoutManager(const facebook::react::TextLayoutManager&) = delete;
   public TextLayoutManager(const std::shared_ptr<const facebook::react::ContextContainer>& contextContainer);
@@ -4028,6 +4051,8 @@ class facebook::react::TextLayoutManager::PreparedTextLayout {
   public JPreparedLayout::javaobject get() const;
   public PreparedTextLayout() = default;
   public PreparedTextLayout(jni::global_ref<facebook::react::JPreparedLayout> ref);
+  public bool hasDivergentReactTags() const noexcept;
+  public facebook::react::TextLayoutManager::PreparedTextLayout withDivergentReactTags() const;
   public operator bool() const noexcept;
 }
 
@@ -4715,6 +4740,10 @@ enum facebook::react::CSSGradientDirectionKeyword : std::underlying_type_t<faceb
   Top,
 }
 
+enum facebook::react::CSSGradientFromKeyword : std::underlying_type_t<facebook::react::CSSKeyword> {
+  From,
+}
+
 enum facebook::react::CSSGradientPositionKeyword : std::underlying_type_t<facebook::react::CSSKeyword> {
   Bottom,
   Center,
@@ -4755,6 +4784,7 @@ enum facebook::react::CSSKeyword : uint8_t {
   Flex,
   FlexEnd,
   FlexStart,
+  From,
   Grid,
   Groove,
   Hidden,
@@ -4895,6 +4925,8 @@ enum facebook::react::CSSRadialGradientSizeKeyword : uint8_t {
 }
 
 enum facebook::react::CSSTokenType {
+  BadString,
+  BadUrl,
   CloseCurly,
   CloseParen,
   CloseSquare,
@@ -4910,6 +4942,8 @@ enum facebook::react::CSSTokenType {
   OpenParen,
   OpenSquare,
   Percentage,
+  String,
+  Url,
   WhiteSpace,
 }
 
@@ -5530,6 +5564,7 @@ struct facebook::react::AccessibilityLabelledBy {
 struct facebook::react::AccessibilityState {
   public bool busy;
   public bool disabled;
+  public bool isMeaningful() const;
   public facebook::react::AccessibilityState::CheckedState checked;
   public std::optional<bool> expanded;
   public std::optional<bool> selected;
@@ -5552,6 +5587,20 @@ struct facebook::react::AccessibilityValue {
 struct facebook::react::ActivePointer {
   public bool shouldLeaveWhenReleased;
   public facebook::react::PointerEvent event;
+}
+
+struct facebook::react::AndroidTextInputEvents {
+  public bool operator==(const facebook::react::AndroidTextInputEvents& rhs) const = default;
+  public constexpr bool operator[](const facebook::react::AndroidTextInputEvents::Offset offset) const;
+  public constexpr void set(const facebook::react::AndroidTextInputEvents::Offset offset, const bool value);
+  public uint8_t bits;
+}
+
+enum facebook::react::AndroidTextInputEvents::Offset : uint8_t {
+  ContentSizeChange,
+  KeyPress,
+  Scroll,
+  SelectionChange,
 }
 
 struct facebook::react::AndroidTextInputTextShadowOffsetStruct {
@@ -5812,6 +5861,25 @@ struct facebook::react::CSSColorStop {
   public std::optional<std::variant<facebook::react::CSSLength, facebook::react::CSSPercentage>> startPosition;
 }
 
+struct facebook::react::CSSConicColorHint {
+  public bool operator==(const facebook::react::CSSConicColorHint& rhs) const = default;
+  public facebook::react::CSSAngularPosition position;
+}
+
+struct facebook::react::CSSConicColorStop {
+  public bool operator==(const facebook::react::CSSConicColorStop& rhs) const = default;
+  public facebook::react::CSSColor color;
+  public std::optional<facebook::react::CSSAngularPosition> endPosition;
+  public std::optional<facebook::react::CSSAngularPosition> startPosition;
+}
+
+struct facebook::react::CSSConicGradientFunction {
+  public bool operator==(const facebook::react::CSSConicGradientFunction& rhs) const = default;
+  public facebook::react::CSSAngle from;
+  public facebook::react::CSSRadialGradientPosition position;
+  public std::vector<std::variant<facebook::react::CSSConicColorStop, facebook::react::CSSConicColorHint>> items;
+}
+
 struct facebook::react::CSSContrastFilter {
   public constexpr bool operator==(const facebook::react::CSSContrastFilter& rhs) const = default;
   public float amount;
@@ -6016,6 +6084,11 @@ struct facebook::react::CSSTranslateY {
   public std::variant<facebook::react::CSSLength, facebook::react::CSSPercentage> value;
 }
 
+struct facebook::react::CSSURLFunction {
+  public bool operator==(const facebook::react::CSSURLFunction& rhs) const = default;
+  public std::string url;
+}
+
 struct facebook::react::CSSZero {
   public constexpr bool operator==(const facebook::react::CSSZero& rhs) const = default;
 }
@@ -6051,6 +6124,14 @@ struct facebook::react::ColorStop {
   public folly::dynamic toDynamic() const;
 }
 
+struct facebook::react::ConicGradient {
+  public bool operator==(const facebook::react::ConicGradient& other) const = default;
+  public facebook::react::Float from;
+  public facebook::react::RadialGradientPosition position;
+  public folly::dynamic toDynamic() const;
+  public std::vector<facebook::react::ColorStop> colorStops;
+}
+
 struct facebook::react::CornerRadii {
   public bool operator==(const facebook::react::CornerRadii& other) const = default;
   public float horizontal;
@@ -6058,11 +6139,12 @@ struct facebook::react::CornerRadii {
 }
 
 struct facebook::react::CppMountItem {
+  public const facebook::react::ShadowView& newChildShadowView;
+  public const facebook::react::ShadowView& oldChildShadowView;
   public facebook::react::CppMountItem::Type type;
-  public facebook::react::ShadowView newChildShadowView;
-  public facebook::react::ShadowView oldChildShadowView;
   public facebook::react::Tag parentTag;
   public int index;
+  public static const facebook::react::ShadowView& emptyShadowView();
   public static facebook::react::CppMountItem CreateMountItem(const facebook::react::ShadowView& shadowView);
   public static facebook::react::CppMountItem DeleteMountItem(const facebook::react::ShadowView& shadowView);
   public static facebook::react::CppMountItem InsertMountItem(facebook::react::Tag parentTag, const facebook::react::ShadowView& shadowView, int index);
@@ -6316,6 +6398,12 @@ struct facebook::react::LinearGradient {
 struct facebook::react::Magic32 {
   public uint32_t reserved_;
   public uint32_t value;
+}
+
+struct facebook::react::MarginValue {
+  public bool isPercentage;
+  public bool operator==(const facebook::react::MarginValue& rhs) const noexcept = default;
+  public facebook::react::Float value;
 }
 
 struct facebook::react::MeasuredPreparedTextLayout {
@@ -6740,6 +6828,15 @@ struct facebook::react::TransformOrigin {
   public std::array<facebook::react::ValueUnit, 2> xy;
 }
 
+struct facebook::react::URLBackgroundImage {
+  public bool operator!=(const facebook::react::URLBackgroundImage& rhs) const;
+  public bool operator==(const facebook::react::URLBackgroundImage& rhs) const;
+  public facebook::react::Float intrinsicHeight;
+  public facebook::react::Float intrinsicWidth;
+  public folly::dynamic toDynamic() const;
+  public std::string uri;
+}
+
 struct facebook::react::ValueUnit {
   public constexpr ValueUnit() = default;
   public constexpr ValueUnit(float v, facebook::react::UnitType u);
@@ -7073,7 +7170,7 @@ struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverEntr
   public bool operator==(const facebook::react::NativeIntersectionObserverNativeIntersectionObserverEntry& other) const;
 }
 
-template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5>
+template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
 struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverObserveOptions {
   public P0 intersectionObserverId;
   public P1 rootShadowNode;
@@ -7081,6 +7178,7 @@ struct facebook::react::NativeIntersectionObserverNativeIntersectionObserverObse
   public P3 thresholds;
   public P4 rootThresholds;
   public P5 rootMargin;
+  public P6 scrollMargin;
   public bool operator==(const facebook::react::NativeIntersectionObserverNativeIntersectionObserverObserveOptions& other) const;
 }
 
@@ -8208,6 +8306,18 @@ struct facebook::react::CSSDataTypeParser<facebook::react::CSSColorStop> {
   public static constexpr std::optional<facebook::react::CSSColorStop> consume(facebook::react::CSSValueParser& parser);
 }
 
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicColorHint> {
+  public static constexpr std::optional<facebook::react::CSSConicColorHint> consume(facebook::react::CSSValueParser& parser);
+}
+
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicColorStop> {
+  public static constexpr std::optional<facebook::react::CSSConicColorStop> consume(facebook::react::CSSValueParser& parser);
+}
+
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSConicGradientFunction> {
+  public static std::optional<facebook::react::CSSConicGradientFunction> consumeFunctionBlock(const facebook::react::CSSFunctionBlock& func, facebook::react::CSSValueParser& parser);
+}
+
 struct facebook::react::CSSDataTypeParser<facebook::react::CSSContrastFilter> : public facebook::react::detail::CSSFilterSimpleAmountParser<facebook::react::CSSContrastFilter, "contrast"> {
 }
 
@@ -8332,6 +8442,11 @@ struct facebook::react::CSSDataTypeParser<facebook::react::CSSTranslateX> : publ
 struct facebook::react::CSSDataTypeParser<facebook::react::CSSTranslateY> : public facebook::react::detail::CSSVariantComponentTransformParser<facebook::react::CSSTranslateY, "translateY", facebook::react::CSSLength, facebook::react::CSSPercentage> {
 }
 
+struct facebook::react::CSSDataTypeParser<facebook::react::CSSURLFunction> {
+  public static std::optional<facebook::react::CSSURLFunction> consumeFunctionBlock(const facebook::react::CSSFunctionBlock& func, facebook::react::CSSValueParser& parser);
+  public static std::optional<facebook::react::CSSURLFunction> consumePreservedToken(const facebook::react::CSSPreservedToken& token);
+}
+
 struct facebook::react::CSSDataTypeParser<facebook::react::CSSZero> {
   public static constexpr std::optional<facebook::react::CSSZero> consumePreservedToken(const facebook::react::CSSPreservedToken& token);
 }
@@ -8402,19 +8517,23 @@ template <typename T>
 void facebook::react::exceptions::throwIfObjectAlreadyConsumed(const T& t, const char* msg);
 
 
-constexpr bool facebook::react::detail::isHexDigit(char c);
-constexpr bool facebook::react::detail::isValidHexColor(std::string_view hex);
+constexpr auto facebook::react::detail::hexDigits;
+constexpr auto facebook::react::detail::textCacheFloatBits;
 constexpr float facebook::react::detail::hueToRgb(float p, float q, float t);
 constexpr std::optional<float> facebook::react::detail::normalizeNumberComponent(const std::variant<std::monostate, facebook::react::CSSNumber>& component);
 constexpr uint8_t facebook::react::detail::clamp255Component(float f);
 constexpr uint8_t facebook::react::detail::clampAlpha(std::optional<float> alpha);
-constexpr uint8_t facebook::react::detail::hexToNumeric(std::string_view hex, facebook::react::detail::HexColorType hexType);
 float facebook::react::detail::normalizeHue(float hue);
+size_t facebook::react::detail::hashConstrainedTextCacheKey(size_t seed, const facebook::react::ParagraphAttributes& paragraphAttributes, const facebook::react::LayoutConstraints& constraints, facebook::react::Float pointScaleFactor);
 std::optional<float> facebook::react::detail::normalizeHueComponent(const std::variant<std::monostate, facebook::react::CSSNumber, facebook::react::CSSAngle>& component);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hslToRgb(float h, float s, float l);
 std::tuple<uint8_t, uint8_t, uint8_t> facebook::react::detail::hwbToRgb(float h, float w, float b);
 template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
+template <bool IncludeDisplayAttributes>
+size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(std::string_view value, bool hasAlpha);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -8429,23 +8548,23 @@ template <typename CSSColor>
 std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyHslFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
 std::optional<facebook::react::CSSColor> facebook::react::detail::parseModernHslFunction(facebook::react::CSSValueParser& parser);
+template <typename FloatProjection>
+size_t facebook::react::detail::hashParagraphAttributes(const facebook::react::ParagraphAttributes& attributes, FloatProjection projectFloat);
 template <typename T, typename C>
 C facebook::react::detail::memberFunctionClass(T C::*);
 template <typename T>
 void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<T>, std::weak_ptr<facebook::react::CallInvoker>) = delete;
 template <typename... ComponentT>
 constexpr std::optional<float> facebook::react::detail::normalizeComponent(const std::variant<std::monostate, ComponentT...>& component, float baseValue);
+template <typename... DisplayOptionals>
+void facebook::react::detail::combineTextCacheOptionals(size_t& seed, const facebook::react::TextAttributes& attributes, const DisplayOptionals &... display);
+void facebook::react::detail::combineTextCacheFloatPair(size_t& seed, facebook::react::Float first, facebook::react::Float second);
 void facebook::react::detail::releaseLongLivedObjectOnJS(std::weak_ptr<facebook::react::LongLivedObject> object, std::weak_ptr<facebook::react::CallInvoker> jsInvoker) noexcept;
 
 class facebook::react::detail::OwnedBytesBuffer : public facebook::jsi::MutableBuffer {
   public OwnedBytesBuffer(std::vector<uint8_t> bytes) noexcept;
   public virtual size_t size() const override;
   public virtual uint8_t* data() override;
-}
-
-enum facebook::react::detail::HexColorType {
-  Long,
-  Short,
 }
 
 template <CSSDataType AlllowedType1T, CSSDataType AlllowedType2T, CSSMaybeCompoundDataType... RestT>
@@ -8564,6 +8683,7 @@ constexpr std::string_view facebook::react::detail::css::keywords::Fixed;
 constexpr std::string_view facebook::react::detail::css::keywords::Flex;
 constexpr std::string_view facebook::react::detail::css::keywords::FlexEnd;
 constexpr std::string_view facebook::react::detail::css::keywords::FlexStart;
+constexpr std::string_view facebook::react::detail::css::keywords::From;
 constexpr std::string_view facebook::react::detail::css::keywords::Grid;
 constexpr std::string_view facebook::react::detail::css::keywords::Groove;
 constexpr std::string_view facebook::react::detail::css::keywords::Hidden;
@@ -8682,6 +8802,8 @@ template <typename T>
 concept facebook::react::detail::css::keywords::hasFlexEnd = (CSSKeywordSet<T> && requires() { T::FlexEnd; });
 template <typename T>
 concept facebook::react::detail::css::keywords::hasFlexStart = (CSSKeywordSet<T> && requires() { T::FlexStart; });
+template <typename T>
+concept facebook::react::detail::css::keywords::hasFrom = (CSSKeywordSet<T> && requires() { T::From; });
 template <typename T>
 concept facebook::react::detail::css::keywords::hasGrid = (CSSKeywordSet<T> && requires() { T::Grid; });
 template <typename T>
@@ -8846,6 +8968,7 @@ facebook::react::dom::DOMSizeRounded facebook::react::dom::getInnerSize(const fa
 facebook::react::dom::DOMSizeRounded facebook::react::dom::getScrollSize(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::RNMeasureRect facebook::react::dom::measure(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::optional<facebook::react::dom::DOMRect> facebook::react::dom::measureLayout(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::ShadowNode& relativeToShadowNode);
+std::shared_ptr<const facebook::react::LinesMeasurements> facebook::react::dom::getTextLayoutLines(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getElementById(const std::shared_ptr<const facebook::react::ShadowNode>& currentRevision, const std::string& id);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getParentNode(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::string facebook::react::dom::getTagName(const facebook::react::ShadowNode& shadowNode);
@@ -8930,7 +9053,7 @@ decltype(facebook::react::Bridging<facebook::react::bridging::remove_cvref_t<Ret
 template <typename ReturnT, typename JSArgT>
 decltype(facebook::react::Bridging<facebook::react::bridging::remove_cvref_t<ReturnT>>::fromJs(rt, facebook::react::bridging::convert(rt, std::forward<JSArgT>(value)), jsInvoker)) facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
 template <typename ReturnT, typename JSArgT>
-decltype(static_cast<ReturnT>(std::move(facebook::react::bridging::convert(rt, std::forward<JSArgT>(value))))) facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>&);
+facebook::react::bridging::remove_cvref_t<decltype(static_cast<ReturnT>(std::move(facebook::react::bridging::convert(rt, std::forward<JSArgT>(value)))))> facebook::react::bridging::fromJs(facebook::jsi::Runtime& rt, JSArgT&& value, const std::shared_ptr<facebook::react::CallInvoker>&);
 template <typename ReturnT, typename... ArgsT>
 constexpr size_t facebook::react::bridging::getParameterCount(ReturnT(*)(ArgsT...));
 template <typename T, std::enable_if_t<is_jsi_v<T>, int> = 0>
@@ -9286,6 +9409,7 @@ class facebook::react::jsinspector_modern::JInspectorNetworkReporter : public jn
   public static void reportDataReceivedImpl(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jint dataLength);
   public static void reportRequestFailed(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jboolean cancelled);
   public static void reportRequestStart(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jni::alias_ref<jstring> requestUrl, jni::alias_ref<jstring> requestMethod, jni::alias_ref<jni::JMap<jstring, jstring>> requestHeaders, jni::alias_ref<jstring> requestBody, jlong encodedDataLength);
+  public static void reportRequestStartWithRedirect(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jni::alias_ref<jstring> requestUrl, jni::alias_ref<jstring> requestMethod, jni::alias_ref<jni::JMap<jstring, jstring>> requestHeaders, jni::alias_ref<jstring> requestBody, jlong encodedDataLength, jni::alias_ref<jstring> redirectResponseUrl, jint redirectResponseStatus, jni::alias_ref<jni::JMap<jstring, jstring>> redirectResponseHeaders);
   public static void reportResponseEnd(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jlong encodedDataLength);
   public static void reportResponseStart(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId, jni::alias_ref<jstring> requestUrl, jint responseStatus, jni::alias_ref<jni::JMap<jstring, jstring>> responseHeaders, jlong encodedDataLength);
   public static void reportWebSocketClosed(jni::alias_ref<jclass>, jni::alias_ref<jstring> requestId);
@@ -11030,7 +11154,7 @@ facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
-facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::Node::LayoutableChildren::Iterator& iterator, size_t lineCount);
+facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
 facebook::yoga::Justify facebook::yoga::resolveChildJustification(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
 facebook::yoga::MeasureMode facebook::yoga::measureMode(facebook::yoga::SizingMode mode);
@@ -11201,6 +11325,15 @@ class facebook::yoga::Node : public YGNode {
   public void* getContext() const;
 }
 
+class facebook::yoga::OrderedChildren {
+  public OrderedChildren(const facebook::yoga::Node* node);
+  public OrderedChildren(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren& operator=(const facebook::yoga::OrderedChildren&) = delete;
+  public facebook::yoga::OrderedChildren::Iterator begin() const;
+  public facebook::yoga::OrderedChildren::Iterator end() const;
+  public using Iterator = std::span<facebook::yoga::Node *const>::iterator;
+}
+
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
@@ -11282,6 +11415,7 @@ class facebook::yoga::Style {
   public float computeInlineStartPosition(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction, float axisSize) const;
   public float computeMarginForAxis(facebook::yoga::FlexDirection axis, float widthSize) const;
   public float computePaddingAndBorderForDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension dimension, float widthSize) const;
+  public int32_t order() const;
   public static constexpr float DefaultFlexGrow;
   public static constexpr float DefaultFlexShrink;
   public static constexpr float WebDefaultFlexShrink;
@@ -11325,6 +11459,7 @@ class facebook::yoga::Style {
   public void setMargin(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setMaxDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
   public void setMinDimension(facebook::yoga::Dimension axis, facebook::yoga::Style::SizeLength value);
+  public void setOrder(int32_t value);
   public void setOverflow(facebook::yoga::Overflow value);
   public void setPadding(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
   public void setPosition(facebook::yoga::Edge edge, facebook::yoga::Style::Length value);
@@ -11447,7 +11582,9 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
+  FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
   StretchFlexBasis,
@@ -11458,6 +11595,12 @@ enum facebook::yoga::FlexDirection : uint8_t {
   ColumnReverse,
   Row,
   RowReverse,
+}
+
+enum facebook::yoga::FlexFactorInUse : uint8_t {
+  Grow,
+  None,
+  Shrink,
 }
 
 enum facebook::yoga::GridLineType : uint8_t {
@@ -11534,6 +11677,7 @@ enum facebook::yoga::NodeType : uint8_t {
 }
 
 enum facebook::yoga::Overflow : uint8_t {
+  Clip,
   Hidden,
   Scroll,
   Visible,
@@ -11652,6 +11796,7 @@ struct facebook::yoga::FlexLine {
 }
 
 struct facebook::yoga::FlexLineRunningLayout {
+  public facebook::yoga::FlexFactorInUse flexFactorInUse;
   public float crossDim;
   public float mainDim;
   public float remainingFreeSpace;

@@ -188,9 +188,9 @@ class TouchableFeedbackEvents extends React.Component<{...}, $FlowFixMe> {
 
   _appendEvent = (eventName: string) => {
     const limit = 6;
-    const eventLog = this.state.eventLog.slice(0, limit - 1);
-    eventLog.unshift(eventName);
-    this.setState({eventLog});
+    this.setState(state => ({
+      eventLog: [eventName, ...state.eventLog.slice(0, limit - 1)],
+    }));
   };
 }
 
@@ -229,9 +229,9 @@ class TouchableDelayEvents extends React.Component<{...}, $FlowFixMe> {
 
   _appendEvent = (eventName: string) => {
     const limit = 6;
-    const eventLog = this.state.eventLog.slice(0, limit - 1);
-    eventLog.unshift(eventName);
-    this.setState({eventLog});
+    this.setState(state => ({
+      eventLog: [eventName, ...state.eventLog.slice(0, limit - 1)],
+    }));
   };
 }
 

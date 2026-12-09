@@ -75,8 +75,9 @@ Use regular Jest for:
 
 ## 🚀 Usage
 
-Create a file with the `-itest.js` suffix anywhere you would normally create a
-Jest unit test file.
+Create a file with the `-itest.js` suffix, or `-itest.ts` or `-itest.tsx` for a
+test written in TypeScript, anywhere you would normally create a Jest unit test
+file.
 
 The high level structure of Fantom tests is similar to Jest unit tests. However,
 only a subset of Jest's Global API is currently available. For example,
@@ -112,6 +113,10 @@ Creating a root sets global `Dimensions` for both `window` and `screen` from its
 values. If another root is still alive and the new metrics differ from the
 current global dimensions, Fantom applies the new values and emits a warning.
 Call `root.destroy()` when a root is no longer needed.
+
+`root.updateSurfaceConstraints(width, height)` changes native root constraints
+without rendering React or flushing pending work. Use it to test root and
+relative child layout when a native host resizes the surface.
 
 Each root also uses its `fontScale` for native text and text-input measurement,
 including line heights and wrapping. `allowFontScaling={false}` opts a component
@@ -263,7 +268,8 @@ hi
     that limitation. Prefer a short comment explaining why the internal access
     is necessary.
 - Place test files in `__tests__` directories alongside the code being tested.
-- Benchmark tests use the `-benchmark-itest.js` suffix.
+- Benchmark tests use the `-benchmark-itest.js`, `-benchmark-itest.ts` or
+  `-benchmark-itest.tsx` suffix.
 - Use `Fantom.runTask()` to render and run synchronous operations; it ensures
   the React work is flushed before assertions.
 - Access elements through refs and use `nullthrows` for type-safe access to the
@@ -352,13 +358,21 @@ expect(root.getRenderedOutput().toJSX()).toEqual(
 
 ### Test configuration
 
+Tests run in development (`dev`) mode by default. Keep this default when the
+logic under test does not depend on development versus optimized mode. Do not
+add `@fantom_mode opt` or `@fantom_mode *` just for extra coverage. Override the
+mode only for mode-dependent logic, and use `@fantom_mode *` when both behaviors
+need coverage.
+
+Benchmarks automatically use optimized (`opt`) mode, so they do not need an
+explicit mode pragma.
+
 You can configure certain aspects of the test execution using pragmas in the
 docblock at the top of the file. E.g.:
 
 ```javascript
 /**
  * @fantom_flags jsOnlyTestFlag:true
- * @fantom_mode opt
  */
 ```
 
@@ -400,7 +414,8 @@ Setting `@fantom_mode` is mutually exclusive with setting any of
 
 For all pragmas, except non-boolean feature flags, you can use a wildcard (`*`)
 as value to run the test with all possible values for that pragma. For example,
-this test:
+a test whose logic depends on both `jsOnlyTestFlag` and development versus
+optimized mode could use:
 
 ```javascript
 /**
@@ -669,15 +684,17 @@ change this.
 
 #### Where can I find examples of tests?
 
-Look for files with the `-itest.js` suffix to find existing tests. The Fantom
-test for its public API ([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js))
-has simple examples you can learn from.
+Look for files with the `-itest.js`, `-itest.ts` or `-itest.tsx` suffix to find
+existing tests. The Fantom test for its public API
+([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js)) has simple examples you
+can learn from.
 
 #### Are tests executed on Github CI?
 
-Yes. The [Test All](../../../.github/workflows/test-all.yml) workflow builds the
-Fantom runner and runs the tests on GitHub Actions for every PR that changes
-code. The tests also run as part of the PR import process.
+Yes. The
+[Test All](https://github.com/react/react-native/blob/main/.github/workflows/test-all.yml)
+workflow builds the Fantom runner and runs the tests on GitHub Actions for every
+PR that changes code. The tests also run as part of the PR import process.
 
 #### Can I gate individual tests within a suite to only run, or not run, with a specific feature flag?
 
@@ -724,6 +741,11 @@ And the result would look like this:
     ✓ should only run when the flag is true
 ```
 
+Check the flag when declaring tests, not inside the test body. If an operation
+has different expected behavior depending on the flag, use an `if`/`else` around
+the `it(...)` declarations to give each behavior its own test. Name each test
+after the behavior it verifies so failures are easier to understand.
+
 ---
 
 If you have any questions not answered here, please reach out to us.
@@ -736,8 +758,8 @@ Fantom tests are meant to be written, executed and reported as regular Jests
 tests. To accomplish that, **Fantom is implemented as a Jest test runner**.
 
 Fantom provides a [Jest configuration](../config/jest.config.js) to use
-[its runner](../runner/runner.js) for any tests matching the `-itest.js` suffix
-within the repository.
+[its runner](../runner/runner.js) for any tests matching the `-itest.js`,
+`-itest.ts` or `-itest.tsx` suffix within the repository.
 
 When Jest runs, for every file that matches that configuration, it calls into
 the Fantom runner, which receives the path to the test file along with different

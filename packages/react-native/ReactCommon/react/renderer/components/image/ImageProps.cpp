@@ -88,6 +88,34 @@ ImageProps::ImageProps(
           "shouldNotifyLoadEvents",
           sourceProps.shouldNotifyLoadEvents,
           {})),
+#ifdef ANDROID
+      onLoadStart(convertRawProp(
+          context,
+          rawProps,
+          "onLoadStart",
+          sourceProps.onLoadStart,
+          {})),
+      onProgress(convertRawProp(
+          context,
+          rawProps,
+          "onProgress",
+          sourceProps.onProgress,
+          {})),
+      onLoad(
+          convertRawProp(context, rawProps, "onLoad", sourceProps.onLoad, {})),
+      onLoadEnd(convertRawProp(
+          context,
+          rawProps,
+          "onLoadEnd",
+          sourceProps.onLoadEnd,
+          {})),
+      onError(convertRawProp(
+          context,
+          rawProps,
+          "onError",
+          sourceProps.onError,
+          {})),
+#endif
       overlayColor(convertRawProp(
           context,
           rawProps,
@@ -105,7 +133,8 @@ ImageProps::ImageProps(
           rawProps,
           "progressiveRenderingEnabled",
           sourceProps.progressiveRenderingEnabled,
-          {})) {}
+          {})) {
+}
 
 void ImageProps::setProp(
     const PropsParserContext& context,
@@ -131,6 +160,13 @@ void ImageProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(resizeMethod);
     RAW_SET_PROP_SWITCH_CASE_BASIC(resizeMultiplier);
     RAW_SET_PROP_SWITCH_CASE_BASIC(shouldNotifyLoadEvents);
+#ifdef ANDROID
+    RAW_SET_PROP_SWITCH_CASE_BASIC(onLoadStart);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(onProgress);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(onLoad);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(onLoadEnd);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(onError);
+#endif
     RAW_SET_PROP_SWITCH_CASE_BASIC(overlayColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(fadeDuration);
     RAW_SET_PROP_SWITCH_CASE_BASIC(progressiveRenderingEnabled);
@@ -272,6 +308,28 @@ folly::dynamic ImageProps::getDiffProps(const Props* prevProps) const {
   if (shouldNotifyLoadEvents != oldProps->shouldNotifyLoadEvents) {
     result["shouldNotifyLoadEvents"] = shouldNotifyLoadEvents;
   }
+
+#ifdef ANDROID
+  if (onLoadStart != oldProps->onLoadStart) {
+    result["onLoadStart"] = onLoadStart;
+  }
+
+  if (onProgress != oldProps->onProgress) {
+    result["onProgress"] = onProgress;
+  }
+
+  if (onLoad != oldProps->onLoad) {
+    result["onLoad"] = onLoad;
+  }
+
+  if (onLoadEnd != oldProps->onLoadEnd) {
+    result["onLoadEnd"] = onLoadEnd;
+  }
+
+  if (onError != oldProps->onError) {
+    result["onError"] = onError;
+  }
+#endif
 
   if (overlayColor != oldProps->overlayColor) {
     result["overlayColor"] = *overlayColor;
