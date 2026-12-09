@@ -70,6 +70,7 @@ describe('ReactNativeDocument', () => {
     expect(documentElement.childNodes.length).toBe(1);
     expect(documentElement.childNodes[0]).toBe(element);
     expect(element.parentNode).toBe(documentElement);
+    expect(documentElement.tagName).toBe('RN:RootView');
 
     const expectedChildren = [element.firstChild, element.lastChild];
     const nodes = element.childNodes;
