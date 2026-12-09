@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTDragGestureOwnership.h>
 #import <React/RCTEnhancedScrollView.h>
 #import <React/RCTLog.h>
 #import <React/RCTScrollContentViewComponentView.h>
@@ -90,6 +91,30 @@ class ScopedScrollContentFeatureFlags {
   }
 
   ~ScopedScrollContentFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+class NativeGestureRecognizersFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableNativeGestureRecognizers() override
+  {
+    return true;
+  }
+};
+
+class ScopedNativeGestureRecognizersFeatureFlags {
+ public:
+  explicit ScopedNativeGestureRecognizersFeatureFlags(bool enabled)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (enabled) {
+      ReactNativeFeatureFlags::override(std::make_unique<NativeGestureRecognizersFeatureFlags>());
+    }
+  }
+
+  ~ScopedNativeGestureRecognizersFeatureFlags()
   {
     ReactNativeFeatureFlags::dangerouslyReset();
   }
@@ -201,6 +226,19 @@ class TouchEventRecorder {
 // A view that takes touches as a component view does and records the touch events sent to it.
 @interface RCTTouchRecordingView : UIView <RCTTouchableComponentViewProtocol>
 @property (nonatomic, readonly) NSArray<NSString *> *eventTypes;
+@end
+
+@interface RCTDragOwningTestView : UIView <RCTDragGestureOwnership>
+@property (nonatomic, assign) BOOL ownsDrag;
+@end
+
+@implementation RCTDragOwningTestView
+
+- (BOOL)ownsDragGesture
+{
+  return _ownsDrag;
+}
+
 @end
 
 @implementation RCTTouchRecordingView {
@@ -703,6 +741,69 @@ class TouchEventRecorder {
   XCTAssertEqual(stateDispatch.nativeStateChanges, 1u);
   XCTAssertEqual(stateDispatch.unrelatedStateChanges, 1u);
   XCTAssertEqual(stateDispatch.latestUnrelatedData.safeAreaPadding.top, 99);
+}
+
+- (void)testNativeGestureRecognizersDelaysContentTouches
+{
+  {
+    ScopedNativeGestureRecognizersFeatureFlags flags(false);
+    RCTScrollViewComponentView *scrollView =
+        [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    XCTAssertFalse(scrollView.scrollView.delaysContentTouches);
+  }
+  {
+    ScopedNativeGestureRecognizersFeatureFlags flags(true);
+    RCTScrollViewComponentView *scrollView =
+        [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    XCTAssertTrue(scrollView.scrollView.delaysContentTouches);
+  }
+}
+
+- (void)testDragGestureOwnershipArbitration
+{
+  // Flag off: conforming controls inside the scroll view are not consulted.
+  {
+    ScopedNativeGestureRecognizersFeatureFlags flags(false);
+    RCTScrollViewComponentView *scrollView =
+        [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    RCTDragOwningTestView *control = [RCTDragOwningTestView new];
+    control.ownsDrag = YES;
+    [scrollView.scrollView addSubview:control];
+    XCTAssertTrue([scrollView.scrollView touchesShouldCancelInContentView:control]);
+  }
+
+  // Flag on: a conforming ancestor answering YES prevents touch cancellation;
+  // answering NO falls through to the JS-responder rule; an ancestor outside
+  // the scroll view itself is not consulted.
+  {
+    ScopedNativeGestureRecognizersFeatureFlags flags(true);
+    RCTViewComponentView *responderAncestor = [RCTViewComponentView new];
+    RCTDragOwningTestView *outerOwner = [RCTDragOwningTestView new];
+    outerOwner.ownsDrag = YES;
+    [responderAncestor addSubview:outerOwner];
+
+    RCTScrollViewComponentView *scrollView =
+        [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    [outerOwner addSubview:scrollView];
+
+    UIView *plainChild = [UIView new];
+    [scrollView.scrollView addSubview:plainChild];
+    XCTAssertTrue([scrollView.scrollView touchesShouldCancelInContentView:plainChild]);
+
+    RCTDragOwningTestView *innerOwner = [RCTDragOwningTestView new];
+    innerOwner.ownsDrag = YES;
+    UIView *nestedLeaf = [UIView new];
+    [innerOwner addSubview:nestedLeaf];
+    [scrollView.scrollView addSubview:innerOwner];
+
+    XCTAssertFalse([scrollView.scrollView touchesShouldCancelInContentView:nestedLeaf]);
+
+    innerOwner.ownsDrag = NO;
+    XCTAssertTrue([scrollView.scrollView touchesShouldCancelInContentView:nestedLeaf]);
+
+    [responderAncestor setIsJSResponder:YES];
+    XCTAssertFalse([scrollView.scrollView touchesShouldCancelInContentView:nestedLeaf]);
+  }
 }
 // NOLINTEND(cppcoreguidelines-pro-type-vararg, misc-throw-by-value-catch-by-reference)
 

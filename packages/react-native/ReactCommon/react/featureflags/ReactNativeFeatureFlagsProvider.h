@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<95d503db76120643ee44b29a86f45be4>>
+ * @generated SignedSource<<13b6f0a86cae1ed878c9d51016b6e85c>>
  */
 
 /**
@@ -80,6 +80,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableMountingCoordinatorPullModelAndroid() = 0;
   virtual bool enableMutationObserverByDefault() = 0;
   virtual bool enableNativeCSSParsing() = 0;
+  virtual bool enableNativeGestureRecognizers() = 0;
   virtual bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() = 0;
   virtual bool enablePreallocatedPropsDiffOnInsertAndroid() = 0;
   virtual bool enablePreparedTextAccessibilityCharacterLocations() = 0;
