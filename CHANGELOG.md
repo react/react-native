@@ -1,94 +1,8 @@
 # Changelog
 
-## v0.89.0-rc.5
-
-### Fixed
-
-#### iOS specific
-- Packager `reload` command keeps working after the first reload, and reloads each host once ([3e5889abaa](https://github.com/react/react-native/commit/3e5889abaa1d6a5520414e449053fdee76db0e40) by [@vonovak](https://github.com/vonovak))
-- **React Native DevTools**: Fix potential crash when truncating preview for text response bodies with non-ASCII characters ([6857b59667](https://github.com/react/react-native/commit/6857b59667c81304471cf8b5fee5fed3dadebb8b) by [@huntie](https://github.com/huntie))
-- Restore RCTBridge enqueueJSCall compatibility for external libraries ([aedc2e739a](https://github.com/react/react-native/commit/aedc2e739ab8362bc0a4982d233cb00dc2854197) by [@cipolleschi](https://github.com/cipolleschi))
-- **SwiftPM**: A native library added after setup is now compiled on the next build, without a clean build ([36f4251ce5](https://github.com/react/react-native/commit/36f4251ce5fa9627daf8cfd21991d61e52cac439) by [@chrfalch](https://github.com/chrfalch))
-
-## v0.89.0-rc.4
-
-### Fixed
-- **React Native DevTools**: Fix a data race when concurrent requests buffer response bodies ([00ee1f50dd](https://github.com/react/react-native/commit/00ee1f50ddaf88882ad46a6d77db832c8261f880) by [@huntie](https://github.com/huntie))
-- **React Native DevTools**: Fix decoded body size always showing 0 for image network requests in the Performance panel ([15f78844e0](https://github.com/react/react-native/commit/15f78844e09f61fc57f52e9b001a7a28360e0b6a) by [@robhogan](https://github.com/robhogan))
-
-#### iOS specific
-- Prevent a queued view command from accessing a destroyed scheduler delegate during a normal bridgeless reload ([bfea95fb4c](https://github.com/react/react-native/commit/bfea95fb4cc68e7fc5e4528afaee9eaf7cebc167) by [@sorinc03](https://github.com/sorinc03))
-
-## v0.89.0-rc.3
-
-### Fixed
-
-- **Gradients**: Resolve radial gradient length color stops against the horizontal radius ([90494820cf](https://github.com/react/react-native/commit/90494820cf65667eb8e10cd8eec2845e75d1efb1) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
-- **Yoga**: Fix quadratic layout time in wrapping flex containers with many lines ([ef013914ea](https://github.com/react/react-native/commit/ef013914eaadaf3bce57221547678a19a67356ac) by [@cipolleschi](https://github.com/cipolleschi))
-
-#### Android specific
-
-- **Text**: Draw text decorations after a text update that did not change the view's frame ([7b6e7909b1](https://github.com/react/react-native/commit/7b6e7909b1c40d101f919105d50df6b22134edfa) by [@tshmieldev](https://github.com/tshmieldev))
-- **Text**: Fix `Text` wrapping onto a second line when it is laid out at its own measured width ([225e8aae6a](https://github.com/react/react-native/commit/225e8aae6a36d9394c07c8f3278fd049d4de8e50) by [@Abbondanzo](https://github.com/Abbondanzo))
-- **ViewManagers**: Do not key `WeakHashMap` by `Integer` as preparation for JEP-401 ([375d0a97cd](https://github.com/react/react-native/commit/375d0a97cd16fdb74bfd173cb4991e11ac0b690b) by [@Yqwed](https://github.com/Yqwed))
-
-#### iOS specific
-
-- **Codegen**: Fix `ImageRequestParams.h` not found in codegen with static frameworks ([a83804d29d](https://github.com/react/react-native/commit/a83804d29d6390266a893afd355f7883a5a54638) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
-- **Prebuild**: Fix case-colliding `React/` and `react/` folders in the prebuilt iOS headers ([2774d34dc2](https://github.com/react/react-native/commit/2774d34dc2092d191d2bba20466f62f7fe674b90) by [@j-piasecki](https://github.com/j-piasecki))
-- **ScrollView**: With `contentInsetAdjustmentBehavior`, `contentContainerStyle` padding adds to an inset that includes a navigation bar, tab bar or toolbar, instead of being absorbed by it ([c652e84272](https://github.com/react/react-native/commit/c652e84272c9bce8072f5f347f5024e8b296b4ef) by [@huntie](https://github.com/huntie))
-
-## v0.89.0-rc.2
-
-### Added
-- **Text**: Shared animation backend can update the text of `Text` nodes through `AnimatedProps::text` ([70008bf90c](https://github.com/react/react-native/commit/70008bf90c845c0dae2390b86c3e5b82f634ce16) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
-
-#### iOS specific
-- **StatusBar**: `StatusBar.getVerticalBarEdgeIOS()` and `useVerticalBarEdgeIOS()` (vertical bar on iPhone Duo) ([5f9a64b3dd](https://github.com/react/react-native/commit/5f9a64b3dd9da37a90a1e83de7abc3ccc56b61b7) by [@huntie](https://github.com/huntie))
-
-### Changed
-- **Animated**: Promote C++ Native Animated to stable (`cxxNativeAnimatedEnabled`) ([a81429b9c2](https://github.com/react/react-native/commit/a81429b9c2148f029ed9059f5c2aa7009a996ea1) by [@zeyap](https://github.com/zeyap))
-- **Animated**: Enable the shared animation backend (`useSharedAnimatedBackend`, `optimizedAnimatedPropUpdates`) in canary and nightly builds. Both flags remain off by default in stable releases. ([a3d675034b](https://github.com/react/react-native/commit/a3d675034b4ff9583fb46b9e8f94f35e2a669070) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
-- **React Native DevTools**: Add the React DevTools Suspense panel, update React DevTools to 8.0.0, and enable timeline frames by default ([d9e48d8d50](https://github.com/react/react-native/commit/d9e48d8d506780361a0df0b59b34ccbeed0b8855) by [@huntie](https://github.com/huntie))
-- **React Native DevTools**: Frame timings and screenshots in the Performance panel are enabled by default ([dac56f15c7](https://github.com/react/react-native/commit/dac56f15c75b2fef189109a3f6f721cea09f45db) by [@huntie](https://github.com/huntie))
-
-#### Android specific
-- **Networking**: `fetch` responses are no longer Base64-encoded for DevTools when no debugger is attached ([f40b7acd9a](https://github.com/react/react-native/commit/f40b7acd9a3b8d96f1d6b753be450d39240f3921) by [@hryhoriiK97](https://github.com/hryhoriiK97))
-
-#### iOS specific
-- **CocoaPods**: `react-native spm add --deintegrate` keeps the Podfile, and `pod install` stops with an error on an app that uses SwiftPM. `react-native spm deinit` and then `pod install` take an app back to CocoaPods. ([b255245daa](https://github.com/react/react-native/commit/b255245daaa0674e2587b75ce997268127dec6ea) by [@chrfalch](https://github.com/chrfalch))
-
-### Fixed
-- **StyleSheet**: Interpolate gradient color stops outside the 0–100% range instead of clamping them ([7caaa57d39](https://github.com/react/react-native/commit/7caaa57d39594c3858410005473af592ae2ef14c) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
-- **LogBox**: Keep the inspector's message, code frames and stacks clear of horizontal safe area insets ([b09d297df9](https://github.com/react/react-native/commit/b09d297df9c7a49eeb268543ca8e66c1087a8c0f) by [@huntie](https://github.com/huntie))
-
-#### iOS specific
-- **Animated**: Native-driven `Animated.event` mappings receive events delivered through `RCTEventDispatcher` observers when C++ Native Animated is enabled ([3aed1720fd](https://github.com/react/react-native/commit/3aed1720fdc95d904edd3c88f5025f405a2439f7) by [@zeyap](https://github.com/zeyap))
-- **ScrollView**: `contentInsetAdjustmentBehavior` keeps content clear of the safe area across the scrollable axis, such as the rail on iPhone Duo and the notch in landscape ([abaeb07a4b](https://github.com/react/react-native/commit/abaeb07a4b10d14656a1fd5888be2c3b8dcbad80) by [@huntie](https://github.com/huntie))
-- **ScrollView**: `contentInsetAdjustmentBehavior` now pads content by the larger of the safe area or `contentContainerStyle` padding. Previously, it added the two. ([0ca7b7bba3](https://github.com/react/react-native/commit/0ca7b7bba36bc285d904c11b54df01db4e60ee2e) by [@huntie](https://github.com/huntie))
-- **ScrollView**: Native refresh-control and keyboard insets are preserved during safe-area updates ([cd4276270a](https://github.com/react/react-native/commit/cd4276270a73fb8f85c8226fb771163f87bb1091) by [@javache](https://github.com/javache))
-- **SwiftPM**: Scaffolded library packages define `RCT_NEW_ARCH_ENABLED=1`, as CocoaPods does ([57b6fa1509](https://github.com/react/react-native/commit/57b6fa1509954248e2589061d3b52257092954ef) by [@chrfalch](https://github.com/chrfalch))
-- **SwiftPM**: SwiftPM autolinking no longer reports a library as mixed Swift/Objective-C because of Swift files its podspec does not compile ([30501c4ee4](https://github.com/react/react-native/commit/30501c4ee498d8e38c1dff7b4848fb2c2b3c92b9) by [@chrfalch](https://github.com/chrfalch))
-
-## v0.89.0-rc.1
-
-### Added
-
-- **React Native DevTools**: Add support for inspecting WebSocket events in the Network panel ([3d8a7a0296](https://github.com/react/react-native/commit/3d8a7a0296e8ee9ae9db4ec23456dd6f26ab43bb) by [@huntie](https://github.com/huntie))
-
-### Fixed
-
-- **Metro**: Make Metro's transform cache shareable across checkouts by pointing `asyncRequireModulePath` at `metro:runtime/modules/asyncRequire` instead of an absolute path ([2f9082fe08](https://github.com/react/react-native/commit/2f9082fe080b1828e5277adc35d66fd3d978be3c) by [@janicduplessis](https://github.com/janicduplessis))
-- **React Native DevTools**: Fix the initiator of WebSocket connections opened from framework code, such as Metro's Fast Refresh socket, in the Network panel ([d66f5230fd](https://github.com/react/react-native/commit/d66f5230fd6889af7bc51034f4a6c55da5cf4e05) by [@huntie](https://github.com/huntie))
-
-#### Android specific
-
-- **Renderer**: Fix `addViewAt` crash when a view that a parent still holds with `startViewTransition` is inserted into another parent ([45152f1f85](https://github.com/react/react-native/commit/45152f1f853541d8db3a24f34ff439ebf9b388b6) by [@pawicao](https://github.com/pawicao))
-
-## v0.89.0-rc.0
+## v0.89.0
 
 ### Breaking
-
 - **Accessibility**: `AccessibilityState::selected` is now `std::optional<bool>` in C++ props, preserving an unset `selected` instead of coercing it to `false` ([af4d8eb08a](https://github.com/react/react-native/commit/af4d8eb08ad0d73f98adaa2cab5f4516ca74e875) by Calvin Liu)
 - **Assets**: Remove `react-native/assets-registry`. Use `AssetRegistry` from `react-native` and `react-native/asset-utils` instead. ([56c48ac0eb](https://github.com/react/react-native/commit/56c48ac0eb5380eb43494873ba68361d40a9a009) by [@huntie](https://github.com/huntie))
 - **Babel**: Turn off `babel/plugin-transform-destructuring` plugin ([73711b301e](https://github.com/react/react-native/commit/73711b301e5b49b8f4850300440209284f4aa27a) by [@retyui](https://github.com/retyui))
@@ -100,7 +14,6 @@
 - **VirtualizedList**: Fix `SectionList` and `VirtualizedSectionList` `scrollToLocation` to account for section headers and sticky headers correctly. ([0c35f57447](https://github.com/react/react-native/commit/0c35f574474abc80864753b76759816eec131dd9) by [@amroaltah](https://github.com/amroaltah))
 
 #### Android specific
-
 - **C++**: Remove deprecated `rncore.h`; include `FBReactNativeSpec.h` and call `FBReactNativeSpec_ModuleProvider` instead ([d63648bac6](https://github.com/react/react-native/commit/d63648bac6f1e10cdb2203515111cd3492562f18) by [@javache](https://github.com/javache))
 - **New Architecture**: Remove `DefaultNewArchitectureEntryPoint.bridgelessEnabled` and the deprecated three-argument `load(turboModulesEnabled, fabricEnabled, bridgelessEnabled)` overload; bridgeless is always enabled in the New Architecture ([9b18b951ea](https://github.com/react/react-native/commit/9b18b951ea1fac8ef585c13e070e95739f7d0f1e) by [@christophpurrer](https://github.com/christophpurrer))
 - **New Architecture**: Remove `DefaultNewArchitectureEntryPoint.fabricEnabled`, `turboModulesEnabled`, `concurrentReactEnabled` and `isConfigurationValid` ([ca2e11af51](https://github.com/react/react-native/commit/ca2e11af51280611fe4740b8b472f4b29a826a7b) by [@christophpurrer](https://github.com/christophpurrer))
@@ -108,7 +21,6 @@
 - **TurboModules**: Libraries that ship pre-generated JNI codegen fail to build until they regenerate it with 0.89's codegen: the `JavaTurboModule::invokeJavaMethod` overload with a `cachedMethodID` argument is deprecated, and codegen CMake builds with `-Werror`. ([f78bdd4aea](https://github.com/react/react-native/commit/f78bdd4aea8fde1eaaf2024ea210ff2188876f51) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 
 #### iOS specific
-
 - **Animated**: Delete legacy RCTNativeAnimatedModule from RN iOS ([46662327fb](https://github.com/react/react-native/commit/46662327fb96554a12845927b5efcd2305dfd88f) by [@christophpurrer](https://github.com/christophpurrer))
 - **CocoaPods**: Install `React-cxxreact` headers under `cxxreact/` inside its framework when `USE_FRAMEWORKS` is enabled. Pods that include `<cxxreact/...>` without calling `install_modules_dependencies` must add `React_cxxreact.framework/Headers` to `HEADER_SEARCH_PATHS`. ([0a92baec87](https://github.com/react/react-native/commit/0a92baec8775f43b9bdc39540e894f1af486916c) by [@j-piasecki](https://github.com/j-piasecki))
 - **New Architecture**: Remove the deprecated `bridgelessEnabled` property and the deprecated `initWithBundleURLBlock:newArchEnabled:turboModuleEnabled:bridgelessEnabled:` / `initWithBundleURL:newArchEnabled:turboModuleEnabled:bridgelessEnabled:` initializers from `RCTRootViewFactoryConfiguration`; bridgeless is always enabled ([2a9eca81b8](https://github.com/react/react-native/commit/2a9eca81b8d05142a59f4e41fc40e87813668016) by [@christophpurrer](https://github.com/christophpurrer))
@@ -116,7 +28,6 @@
 - **TurboModules**: `RCTBridgeModule.h` now has nullability annotations. `constantsToExport` is nonnull, so a Swift override declared `-> [AnyHashable : Any]!` no longer compiles: declare it `-> [AnyHashable : Any]`. Module and view registry lookups, `methodsToExport`, promise resolve and reject arguments and weak module properties such as `bridge` are now `nullable`. ([08f96fefe4](https://github.com/react/react-native/commit/08f96fefe474037351ee66fe9f911f95aaf466f3) by generatedunixname1608173377072046)
 
 ### Added
-
 - **AppState**: Add useAppState() hook for subscribing to app foreground/background state changes ([7104c5ef36](https://github.com/react/react-native/commit/7104c5ef3670807660708ce590b877a30f15e9ac) by [@Nedunchezhiyan-M](https://github.com/Nedunchezhiyan-M))
 - **Babel**: `react-native/metro-babel-transformer` passes Metro's own `babel/runtime` and its version to `react-native/babel-preset`, when Metro provides them ([89db5ce049](https://github.com/react/react-native/commit/89db5ce04975ceaca4aa4207c0e5d53f78cb32a0) by [@robhogan](https://github.com/robhogan))
 - **Babel**: Allow `react-native/babel-preset` to read `enableBabelRuntime` and `babelRuntimeModuleName` from Babel caller data ([168a0d7b53](https://github.com/react/react-native/commit/168a0d7b533e436a4820fd21bcd21875d2af4260) by [@cortinico](https://github.com/cortinico))
@@ -125,16 +36,17 @@
 - **C++**: Added an umbrella header for the `react/renderer/core` module ([dcc872ae01](https://github.com/react/react-native/commit/dcc872ae01109e0c39c5dfe7a1b1026a9987c787) by [@j-piasecki](https://github.com/j-piasecki))
 - **C++**: Added umbrella header for the `react/renderer/components/image` module ([a9203b8fdd](https://github.com/react/react-native/commit/a9203b8fdd264507a665e2dcf09be39d26be0362) by [@j-piasecki](https://github.com/j-piasecki))
 - **C++**: Added umbrella header for the `react/renderer/imagemanager` module ([be53e3a9a1](https://github.com/react/react-native/commit/be53e3a9a1470cd47fa68e00b010aaaebe82ead6) by [@j-piasecki](https://github.com/j-piasecki))
+- **React Native DevTools**: Add support for inspecting WebSocket events in the Network panel ([3d8a7a0296](https://github.com/react/react-native/commit/3d8a7a0296e8ee9ae9db4ec23456dd6f26ab43bb) by [@huntie](https://github.com/huntie))
 - **Renderer**: Allow C++ shadow node traits to be evaluated at compile time ([73e3aeca88](https://github.com/react/react-native/commit/73e3aeca885b428e84525fb22a419fd32f87298f) by [@javache](https://github.com/javache))
 - **Runtime**: Polyfill `Array.prototype.toSorted` and `Array.prototype.toReversed` when the JavaScript runtime does not provide them ([3ff956a2a2](https://github.com/react/react-native/commit/3ff956a2a26e0bf796a633c8dfc8ab97cb89720f) by [@javache](https://github.com/javache))
 - **Text**: Add experimental longest-line width sizing for wrapped `Text` ([03ed284a2c](https://github.com/react/react-native/commit/03ed284a2cb5f7716d45e94e5f001d15322da5fa) by [@Abbondanzo](https://github.com/Abbondanzo))
+- **Text**: Shared animation backend can update the text of `Text` nodes through `AnimatedProps::text` ([70008bf90c](https://github.com/react/react-native/commit/70008bf90c845c0dae2390b86c3e5b82f634ce16) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **View**: Add an `experimental_onSafeAreaInsetsChange` view prop, reporting the part of a view that is covered by the system UI, with a development warning for views that report their insets in a loop ([8d658f4101](https://github.com/react/react-native/commit/8d658f4101fd168a5d4b33b1fdfbbc9aa8a6b204) by [@janicduplessis](https://github.com/janicduplessis))
 - **VirtualizedList**: Export the `ViewabilityConfig` and `ViewabilityConfigCallbackPair` types from the package root ([932b34a51c](https://github.com/react/react-native/commit/932b34a51c6c2c5060d289ed7e4681c6d34d5010) by [@rubennorte](https://github.com/rubennorte))
 - **Web APIs**: Add ArrayBuffer, DataView, typed array, boxed BigInt, and Error subclass support to structuredClone ([14de25bb2d](https://github.com/react/react-native/commit/14de25bb2d7bb0ac59ab45ed04883b1c20e62a8e) by [@rubennorte](https://github.com/rubennorte))
 - **Web APIs**: Expose `structuredClone` and `DOMException` as global Web APIs ([245bbfaf0a](https://github.com/react/react-native/commit/245bbfaf0aeaa197f2a7097cf880e42cd76d2292) by [@rubennorte](https://github.com/rubennorte))
 
 #### Android specific
-
 - **Accessibility**: Add support for direct progress accessibility actions ([1413a59de6](https://github.com/react/react-native/commit/1413a59de6bcc5dc30d07801b56ac71f8c2b65cb) by [@AndrewBlackMeta](https://github.com/AndrewBlackMeta))
 - **Build**: Introduce PCH for codegen targets to improve compilation time ([7ca1b42002](https://github.com/react/react-native/commit/7ca1b42002ca117339e71e3b9b859cf461543349) by [@lukmccall](https://github.com/lukmccall))
 - **Events**: Add `eventTime` to the `onHWKeyEvent` device event payload ([15bb7e23f2](https://github.com/react/react-native/commit/15bb7e23f20d38bcb78e0ac708e9ac1c7d443514) by [@bumjung](https://github.com/bumjung))
@@ -147,18 +59,18 @@
 - **Yoga**: Add `YogaNode.setNodeType` to select pixel rounding for measured nodes ([928fd149cb](https://github.com/react/react-native/commit/928fd149cb939f069b76f7d11ed40db542fe6a64) by [@pentiumao](https://github.com/pentiumao))
 
 #### iOS specific
-
 - **Accessibility**: `AccessibilityInfo.isShowBordersEnabled()` and `showBordersChanged` (Show Borders, formerly Button Shapes) ([62a1fc186d](https://github.com/react/react-native/commit/62a1fc186d8b8615fa61d4b855fe4e48903caf38) by [@camilopires](https://github.com/camilopires))
 - **CocoaPods**: Add `RN_STRICT_API` and `RN_ALLOW_FRAMEWORKS` CocoaPods opt-ins to enforce React Native's C++ stable API in app and library native code ([0f1c6ae87d](https://github.com/react/react-native/commit/0f1c6ae87d88a8c7c2376f3ec10b0a4ce9b31643) by [@coado](https://github.com/coado))
 - **ReactHost**: Add `-[RCTHost jsCallInvoker]` to access the React instance's `CallInvoker` ([8f58866394](https://github.com/react/react-native/commit/8f588663941401163a7f0a621b90b604ba2b9bf4) by [@potomak](https://github.com/potomak))
+- **StatusBar**: `StatusBar.getVerticalBarEdgeIOS()` and `useVerticalBarEdgeIOS()` (vertical bar on iPhone Duo) ([5f9a64b3dd](https://github.com/react/react-native/commit/5f9a64b3dd9da37a90a1e83de7abc3ccc56b61b7) by [@huntie](https://github.com/huntie))
 - **SwiftPM**: Add `RN_STRICT_API` and `RN_ALLOW_FRAMEWORKS` opt-ins for the Swift Package Manager setup to enforce React Native's C++ stable API in the app's native code ([47f744d296](https://github.com/react/react-native/commit/47f744d296969dfe15809c94dcc00652dd2f6278) by [@coado](https://github.com/coado))
 - **TurboModules**: Add injectable launchOptions and performanceLogger module APIs ([9d7447ab0d](https://github.com/react/react-native/commit/9d7447ab0d4a352ee667b3e9c7fe9f1561b0db20) by [@christophpurrer](https://github.com/christophpurrer))
 
 ### Changed
-
 - **Accessibility**: Avoid VoiceOver interruptions from hidden text updates ([e04aaf62f7](https://github.com/react/react-native/commit/e04aaf62f70491c803f0e0653075ec088c7c88f4) by [@sbuggay](https://github.com/sbuggay))
 - **Animated**: Avoid per-call allocations in Animated string and color interpolation ([efc5161a8d](https://github.com/react/react-native/commit/efc5161a8dfb76302ca86b69e259d09de14d9858) by [@shubh73](https://github.com/shubh73))
-- **Babel**: Hermes V1 profiles no longer lower `u`-flag regexes, which Hermes compiles natively ([92629fd498](https://github.com/react/react-native/commit/92629fd498cf79ae4890174d9400883abb911991) by [@robhogan](https://github.com/robhogan))
+- **Animated**: Enable the shared animation backend (`useSharedAnimatedBackend`, `optimizedAnimatedPropUpdates`) in canary and nightly builds. Both flags remain off by default in stable releases. ([a3d675034b](https://github.com/react/react-native/commit/a3d675034b4ff9583fb46b9e8f94f35e2a669070) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
+- **Animated**: Promote C++ Native Animated to stable (`cxxNativeAnimatedEnabled`) ([a81429b9c2](https://github.com/react/react-native/commit/a81429b9c2148f029ed9059f5c2aa7009a996ea1) by [@zeyap](https://github.com/zeyap))
 - **Build**: Changed builds to not probe Maven for `1000.0.0` versioned artifacts. ([b5c152237f](https://github.com/react/react-native/commit/b5c152237fb25b478edd9893186f0cc6e246d065) by [@coado](https://github.com/coado))
 - **C++**: `RuntimeScheduler.h` no longer transitively includes `PerformanceEntryReporter.h` or `ShadowTreeRevisionConsistencyManager.h`; include them directly where the complete types are needed ([7aff51e2d1](https://github.com/react/react-native/commit/7aff51e2d1ee0713116871a23632872a519a03df) by [@j-piasecki](https://github.com/j-piasecki))
 - **C++**: Expose `enableMountingCoordinatorPullModelAndroid` in public C++ feature flags and move `BackgroundImagePropsConversions.h` to "for frameworks" headers ([fc4e7061e2](https://github.com/react/react-native/commit/fc4e7061e211251931d7b65c7b27015afc3fa95a) by [@j-piasecki](https://github.com/j-piasecki))
@@ -168,8 +80,8 @@
 - **Codegen**: Codegen-generated C++ includes React Native through module umbrella headers ([095e563fb3](https://github.com/react/react-native/commit/095e563fb3780b2c6f5cadac1153bf60247841b8) by [@j-piasecki](https://github.com/j-piasecki))
 - **Dependencies**: Bump `memoize-one` package to the latest version ([adc45a8a03](https://github.com/react/react-native/commit/adc45a8a035129ccf9ac725a9ee99d7d8b3ef1f8) by [@retyui](https://github.com/retyui))
 - **EventEmitter**: RCTDeviceEventEmitter.emit no longer allocates closures on every emit when tracing is disabled, reducing per-event allocation on the native-to-JS event path ([7f6043bdb0](https://github.com/react/react-native/commit/7f6043bdb045386a52cc465cadaf7a84fee0bf2b) by [@secitr](https://github.com/secitr))
-- **Hermes**: Bump Hermes to 260318099.0.6 ([4eb4d2e795](https://github.com/react/react-native/commit/4eb4d2e795ca6586f4c68d464d72bdf7cb353875) by [@fabriziocucci](https://github.com/fabriziocucci))
-- **Metro**: Bump Metro minimum to 0.87.2 ([b5c65ce265](https://github.com/react/react-native/commit/b5c65ce2654a32a7bff23bd6fca96c206840ad1e) by [@robhogan](https://github.com/robhogan))
+- **React Native DevTools**: Add the React DevTools Suspense panel, update React DevTools to 8.0.0, and enable timeline frames by default ([d9e48d8d50](https://github.com/react/react-native/commit/d9e48d8d506780361a0df0b59b34ccbeed0b8855) by [@huntie](https://github.com/huntie))
+- **React Native DevTools**: Frame timings and screenshots in the Performance panel are enabled by default ([dac56f15c7](https://github.com/react/react-native/commit/dac56f15c75b2fef189109a3f6f721cea09f45db) by [@huntie](https://github.com/huntie))
 - **React Native DevTools**: Upgrade the standalone app to Electron 43, add app-menu shortcuts, and add a macOS 26/27 icon ([861635c35a](https://github.com/react/react-native/commit/861635c35a16c4bb8e93fba38c7c0cbf2ad6fe9b) by generatedunixname1395667395051502)
 - **Renderer**: Building a `ShadowView` for a View node no longer uses a `dynamic_cast` to read its layout metrics ([79a562960d](https://github.com/react/react-native/commit/79a562960dbe5de3b99a2ca4531acc8dab620c0e) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 - **Renderer**: Commits under a `display: 'none'` view no longer re-run layout over the whole surface when something under it was created or changed while it was hidden ([fe0df65653](https://github.com/react/react-native/commit/fe0df6565346b2ad5f20f0af4e9c703beea55503) by [@mozzius](https://github.com/mozzius))
@@ -183,16 +95,15 @@
 - **Yoga**: Yoga layout no longer uses `dynamic_cast` for every child to check its type ([392b7645b3](https://github.com/react/react-native/commit/392b7645b3f7abe47dd59d081471f83c73dd037e) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 
 #### Android specific
-
 - **Build**: Update `targetSdk` to 37 ([9fae71c2dd](https://github.com/react/react-native/commit/9fae71c2dd6632c5f4a67f785390710037ca9f33) by [@alanjhughes](https://github.com/alanjhughes))
 - **C++**: Include React Native through module umbrella headers in app-facing JNI headers and the generated autolinking header ([738e793b78](https://github.com/react/react-native/commit/738e793b789d73cc6a20e38f4671f786495095ab) by [@j-piasecki](https://github.com/j-piasecki))
-- **Dependencies**: Bump fbjni to 0.8.1 ([1d13ec9889](https://github.com/react/react-native/commit/1d13ec98891632d8d99b71114f0ac8ffbf6a2fe8) by [@cortinico](https://github.com/cortinico))
 - **Dependencies**: Bump NDK to r28c, fbjni 0.8.1 and fresco 3.9.0 ([a948811cca](https://github.com/react/react-native/commit/a948811cca6f2d2899d41412d4dfd27f8a920134) by [@Kudo](https://github.com/Kudo))
 - **Dependencies**: Upgrade AndroidX Activity to 1.10.1 ([3b755040db](https://github.com/react/react-native/commit/3b755040db9352dd8a55122d1bcfb5f7104d69fb) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Image**: Images from the app bundle look up their resource without throwing an exception ([98291bcb99](https://github.com/react/react-native/commit/98291bcb99b49c0d83d67d2fa58f02a12497cddd) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 - **Kotlin**: Bump Kotlin to 2.2.10 to match the version required by AGP 9.2.1 ([f03f6c2b85](https://github.com/react/react-native/commit/f03f6c2b856e7d923f8af13d7ef452eb4bb21cd4) by [@lukmccall](https://github.com/lukmccall))
 - **Kotlin**: Bumped the Gradle plugin minimum Kotlin API version to 2.1 ([3cee68fa7a](https://github.com/react/react-native/commit/3cee68fa7a6f407e634d8ea342b81319ae5acc00) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Kotlin**: Update Kotlin to 2.3.21 ([43a49f7fe3](https://github.com/react/react-native/commit/43a49f7fe33d32aac89c01254edd6afa369c3372) by [@cortinico](https://github.com/cortinico))
+- **Network Inspection**: `fetch` responses are no longer Base64-encoded for DevTools when no debugger is attached ([f40b7acd9a](https://github.com/react/react-native/commit/f40b7acd9a3b8d96f1d6b753be450d39240f3921) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 - **Renderer**: Create StateWrapperImpl from C++ with its state ([c48341282e](https://github.com/react/react-native/commit/c48341282ec3d95fad2f3d5a4b1bc30250794df0) by [@tomekzaw](https://github.com/tomekzaw))
 - **ScrollView**: Build the scroll event payload in one JNI call ([3908ef3153](https://github.com/react/react-native/commit/3908ef31531335f4e5c0c9185e18b72fb5ca2912) by [@tomekzaw](https://github.com/tomekzaw))
 - **Text**: Share one JNI global reference between copies of a prepared text layout, instead of creating one per copy ([9c7b0f5faf](https://github.com/react/react-native/commit/9c7b0f5fafdaa986bd3dcff7d65c3d8d59861176) by [@hryhoriiK97](https://github.com/hryhoriiK97))
@@ -204,9 +115,9 @@
 - **View**: Views with four equal rounded corners get their outline without building a path ([42ba24ab03](https://github.com/react/react-native/commit/42ba24ab034d66bbecdd85cf7efc9cf4f82ea954) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 
 #### iOS specific
-
 - **AppDelegate**: `RCTAppSetupUtils.h` no longer transitively imports `HermesExecutorFactory.h` ([a385cecbea](https://github.com/react/react-native/commit/a385cecbeae0f0f498fc764367932fff658ef626) by [@j-piasecki](https://github.com/j-piasecki))
 - **AppDelegate**: `RCTAppSetupUtils.h` no longer transitively imports `JSIExecutor.h` or `JSExecutor.h` ([3eb901e31a](https://github.com/react/react-native/commit/3eb901e31a2b8258c4e478ad719db64ee30839af) by [@j-piasecki](https://github.com/j-piasecki))
+- **CocoaPods**: `react-native spm add --deintegrate` keeps the Podfile, and `pod install` stops with an error on an app that uses SwiftPM. `react-native spm deinit` and then `pod install` take an app back to CocoaPods. ([b255245daa](https://github.com/react/react-native/commit/b255245daaa0674e2587b75ce997268127dec6ea) by [@chrfalch](https://github.com/chrfalch))
 - **Runtime**: Include `errno` and its description in `RCTJavaScriptLoader` bundle open/stat errors ([156a9a29a9](https://github.com/react/react-native/commit/156a9a29a9c587691cb88103fd7a04e25d971ed7) by generatedunixname1608173377072046)
 - **StatusBar**: Reland iOS 27 StatusBar fix with tvOS guards ([edf2b86e63](https://github.com/react/react-native/commit/edf2b86e63b311cd844a53b7fba474e9b0994658) by [@cipolleschi](https://github.com/cipolleschi))
 - **SwiftPM**: `spm add` and `spm update` write React Native's build settings to `ReactNativeSPM/ReactNativeSPM.xcconfig` and its build scripts to `ReactNativeSPM/Scripts/`, so a version bump no longer changes `project.pbxproj`. A configuration that uses its own xcconfig must now `#include` the generated file, and a target setting that hides React Native's value must add `$(inherited)`. `spm` prints the exact fix in both cases. ([6a2c7c2734](https://github.com/react/react-native/commit/6a2c7c27342d16cab93e398f950ad5b5565d2942) by [@chrfalch](https://github.com/chrfalch))
@@ -218,18 +129,15 @@
 ### Deprecated
 
 #### Android specific
-
 - **UIManager**: Deprecate the legacy View-based surface lifecycle methods in `UIManager`. ([d4d0813969](https://github.com/react/react-native/commit/d4d0813969cd5b8fef1fb6307981d99b2ae6b195) by [@javache](https://github.com/javache))
 
 #### iOS specific
-
 - **Legacy Architecture**: Deprecate `RCTBridge.bundleURL`, `setRCTTurboModuleRegistry:`, and `bridgeModuleDecorator` ([1eb24d4b31](https://github.com/react/react-native/commit/1eb24d4b31266fda92d084102ecc872efd1cd82f) by [@christophpurrer](https://github.com/christophpurrer))
 - **Legacy Architecture**: Deprecate never-posted invalidation notifications still observed by Skia and Reanimated ([490c4023bb](https://github.com/react/react-native/commit/490c4023bba63e02c455a2211723c8d350c4ac31) by [@christophpurrer](https://github.com/christophpurrer))
 - **Legacy Architecture**: Deprecate unused old-architecture `RCTBridge` APIs ahead of removal ([fcb13c5171](https://github.com/react/react-native/commit/fcb13c5171676d15223e3e7eb17b18dc22f86674) by [@christophpurrer](https://github.com/christophpurrer))
 - **Renderer**: Mark `-[RCTSurfacePresenter addObserver:]` as deprecated for the compiler. Use `RCTMountingTransactionObserverCoordinator` instead. ([9979e142a7](https://github.com/react/react-native/commit/9979e142a719ad1e923f1a1c5f72cb66f1626f01) by [@tjzel](https://github.com/tjzel))
 
 ### Removed
-
 - **C++**: Removed unused `InspectorData.h` ([0a9bf3292e](https://github.com/react/react-native/commit/0a9bf3292e9268873a072c42aff34c37689ce415) by [@j-piasecki](https://github.com/j-piasecki))
 - **ScrollView**: Remove unstable_getScrollParent. Implement scroll-parent discovery in userland instead. ([3818b20eed](https://github.com/react/react-native/commit/3818b20eedae9d2469e447b3d168a6c4f6350963) by [@rubennorte](https://github.com/rubennorte))
 - **Text**: Remove the unused `maximumFontSize` paragraph attribute ([7e02fc7e68](https://github.com/react/react-native/commit/7e02fc7e687ec902bc57367004cc4074728db955) by [@conner1reimers](https://github.com/conner1reimers))
@@ -238,12 +146,10 @@
 - **View**: Remove the deprecated `hasTVPreferredFocus` prop ([6622ee55a1](https://github.com/react/react-native/commit/6622ee55a1f29e9a10aa32b40ffdd2ef24bbb4ee) by [@Abbondanzo](https://github.com/Abbondanzo))
 
 #### Android specific
-
 - **JavaScript API**: Remove experimental split-bundle loading APIs ([2771618619](https://github.com/react/react-native/commit/27716186193bc29c940e1349fcb593513d5ad3e2) by [@javache](https://github.com/javache))
 - **Legacy Architecture**: Remove legacy TimingModule.kt ([e15b667cd3](https://github.com/react/react-native/commit/e15b667cd3a3178d89f6ffffa0254892dbe58beb) by [@christophpurrer](https://github.com/christophpurrer))
 
 #### iOS specific
-
 - **JavaScript API**: Remove deprecated RCTProfile systrace API ([d3c2bb8ed4](https://github.com/react/react-native/commit/d3c2bb8ed44d50179e4f843543799715462c3c3c) by [@christophpurrer](https://github.com/christophpurrer))
 - **Legacy Architecture**: Remove dead `RCTBridge` flag functions, `batchDidComplete`, and unused callback typedef ([01d55273bc](https://github.com/react/react-native/commit/01d55273bcf17b6b3b59eab7e9ea7da060d46491) by [@christophpurrer](https://github.com/christophpurrer))
 - **Legacy Architecture**: Remove deprecated `RCTBridge` initializers ([bfa64ad01a](https://github.com/react/react-native/commit/bfa64ad01addce6b98269007f65c85679dc8ff08) by [@christophpurrer](https://github.com/christophpurrer))
@@ -258,14 +164,11 @@
 - **Runtime**: Remove `RCTInstanceSetRuntimeDiagnosticFlags` and `RCTInstanceRuntimeDiagnosticFlags` ([935f73302b](https://github.com/react/react-native/commit/935f73302b6013b7967ad5a03d49867830083d87) by [@javache](https://github.com/javache))
 
 ### Fixed
-
 - **Animated**: `Easing.bezier`: fix wrong values on steep curves such as `(1, 0, 0, 1)`; input outside [0, 1] now saturates ([2ae713e898](https://github.com/react/react-native/commit/2ae713e898f020f47eccf99d63eac16023c1a7a2) by @greweb)
 - **Animated**: An Animated interpolation of a string that contains an `rgb()`, `hsl()` or `hwb()` color, such as a box shadow, interpolates the whole string instead of collapsing to the color ([1adb75ea3b](https://github.com/react/react-native/commit/1adb75ea3bd49341d3f074f13913ef63d66eebd3) by [@YevheniiKotyrlo](https://github.com/YevheniiKotyrlo))
 - **Animated**: Fix native-driven animations stepping backward when a native event update runs between frames with the shared animated backend ([dee5bb5762](https://github.com/react/react-native/commit/dee5bb5762f9f0def5e5f1732a1d53be5023aca3) by [@markv](https://github.com/markv))
 - **Animated**: Non-layout props animated on the shared animation backend no longer freeze while the same view or another view on the surface animates a layout prop ([14ace9beaa](https://github.com/react/react-native/commit/14ace9beaa4b191a00c34b92cc0462acb9b91d34) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Babel**: `experimentalImportSupport` in a Metro config now takes effect when `react-native/babel-preset` is named in a project Babel config ([a24bd322d7](https://github.com/react/react-native/commit/a24bd322d7c5e25698555ec9af97ace96aa05b02) by [@shubh73](https://github.com/shubh73))
-- **Babel**: Fix Platform.select inlining producing invalid output for object methods when discarding impure initializers is skipped ([88748a7973](https://github.com/react/react-native/commit/88748a7973b4420710f217d961b9dfedcb72bf44) by [@vzaidman](https://github.com/vzaidman))
-- **Babel**: Preserve side effects from discarded Platform.select property initializers in the Babel preset. ([f3fb55031d](https://github.com/react/react-native/commit/f3fb55031d6173bd567e2ad528071e4b791020dc) by [@mfkrause](https://github.com/mfkrause))
 - **Blob**: Fix Blob.slice end handling when start is omitted ([7619e9c58b](https://github.com/react/react-native/commit/7619e9c58be9f35ffef8ff6d04bafe42e465753a) by [@Shubham-Padkonde](https://github.com/Shubham-Padkonde))
 - **C++**: Fix native dispatcher callback ownership and shutdown synchronization ([03355ef9a1](https://github.com/react/react-native/commit/03355ef9a12f698c94d2fd83f3240f127ff97719) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **C++**: Restore public `parseUnprocessedTransformOriginString` in `react/renderer/components/view/conversions.h` ([7b11d48538](https://github.com/react/react-native/commit/7b11d4853884a1bfc77f1854efc84addbdfa4992) by [@cipolleschi](https://github.com/cipolleschi))
@@ -279,20 +182,27 @@
 - **ESLint**: Fixed the issue when using the flat config with ESLint v9. ([099bcb444e](https://github.com/react/react-native/commit/099bcb444eb2f3432040461cad7b60fb07556c73) by [@tcK1](https://github.com/tcK1))
 - **ESLint**: Stop `no-deep-imports` from reporting `react-native/package.json`, which is a supported entry point ([46d00410e8](https://github.com/react/react-native/commit/46d00410e82404a07e7d4a4e01262b511192f6bb) by [@ahmdshrif](https://github.com/ahmdshrif))
 - **Events**: Handle native component event names that shadow Object prototype properties. ([665beff9df](https://github.com/react/react-native/commit/665beff9df7a32f157abe630d087a05d5dc48073) by [@OskarEichler](https://github.com/OskarEichler))
-- **Hermes**: Hermes profiles no longer lower generators, `for...of`, optional chaining, nullish coalescing or optional catch binding in dev, matching release ([ba0b3dbd6c](https://github.com/react/react-native/commit/ba0b3dbd6c7255e77be775e7667d2da63a260191) by [@robhogan](https://github.com/robhogan))
+- **Gradients**: Interpolate gradient color stops outside the 0–100% range instead of clamping them ([7caaa57d39](https://github.com/react/react-native/commit/7caaa57d39594c3858410005473af592ae2ef14c) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- **Gradients**: Resolve radial gradient length color stops against the horizontal radius ([90494820cf](https://github.com/react/react-native/commit/90494820cf65667eb8e10cd8eec2845e75d1efb1) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- **Hermes**: Hermes profiles no longer lower generators, `for...of`, optional chaining, nullish coalescing or optional catch binding in dev, matching release ([ca952774d6](https://github.com/react/react-native/commit/ca952774d67244fec1b876c86b59b9da963eec80) by [@robhogan](https://github.com/robhogan))
 - **Hermes**: Retain Unicode regex semantics while lowering property escapes for Hermes builds ([6e22123d6f](https://github.com/react/react-native/commit/6e22123d6fac2aa3f3661f39e7aa622b20b35420) by [@andrewdacenko](https://github.com/andrewdacenko))
 - **Image**: Fix explicit `resizeMode="stretch"` being ignored on newly created Android `Image`s ([e560782758](https://github.com/react/react-native/commit/e5607827587104a8b75fdb45fa5742100614330e) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **IntersectionObserver**: IntersectionObserver rootMargin now affects intersection against a clipping root ([5646c31dff](https://github.com/react/react-native/commit/5646c31dff5ac2310e2b841acb115fe55e7b06a7) by [@edkimmel](https://github.com/edkimmel))
 - **Jest**: Fix `react-native/jest-preset` failing to resolve `react-native` and to transform preset sources under pnpm and Yarn pnpm-mode installs ([b71d466561](https://github.com/react/react-native/commit/b71d466561f128272ab707e6a13b02ab76497abe) by [@amroaltah](https://github.com/amroaltah))
 - **LayoutAnimation**: Fix setLayoutAnimationEnabled not applying the value parameter ([550aadd200](https://github.com/react/react-native/commit/550aadd200f5796afabdfcd9bea893b2fd81fca4) by [@Nedunchezhiyan-M](https://github.com/Nedunchezhiyan-M))
+- **LogBox**: Keep the inspector's message, code frames and stacks clear of horizontal safe area insets ([b09d297df9](https://github.com/react/react-native/commit/b09d297df9c7a49eeb268543ca8e66c1087a8c0f) by [@huntie](https://github.com/huntie))
+- **Metro**: Make Metro's transform cache shareable across checkouts by pointing `asyncRequireModulePath` at `metro:runtime/modules/asyncRequire` instead of an absolute path ([2f9082fe08](https://github.com/react/react-native/commit/2f9082fe080b1828e5277adc35d66fd3d978be3c) by [@janicduplessis](https://github.com/janicduplessis))
 - **Metro**: Scope Metro `INTERNAL_CALLSITES_REGEX` to the `react-native` package to avoid collapsing unrelated frames ([03737541b1](https://github.com/react/react-native/commit/03737541b1313c24cb7c11a6cfe5dcf6ebbf65ba) by [@vzaidman](https://github.com/vzaidman))
 - **Networking**: WebSocket no longer dispatches `message` events after `close()` has been called ([a6c0c470ad](https://github.com/react/react-native/commit/a6c0c470ad9be0d4120a2edfb682509ca1305b34) by [@lazerg](https://github.com/lazerg))
 - **New Architecture**: Fix `minimumFontScale` with `adjustsFontSizeToFit` in the New Architecture ([b7357896e2](https://github.com/react/react-native/commit/b7357896e26b8c4677f75e6c0acf32c85365b4fb) by [@conner1reimers](https://github.com/conner1reimers))
 - **Performance**: Reject missing and non-function PerformanceObserver callbacks during construction. ([c2da17514e](https://github.com/react/react-native/commit/c2da17514e84b008a5c960aa771513630efe1833) by [@OskarEichler](https://github.com/OskarEichler))
 - **Performance**: Validate invalid PerformanceObserver observe option combinations before native registration ([e0224fd40b](https://github.com/react/react-native/commit/e0224fd40b673ad2143c8c395c20d23a115e0801) by [@ya-nsh](https://github.com/ya-nsh))
 - **React Native DevTools**: Fix "Unable to fetch script source" when debugging code evaluated in the DevTools console ([e8c06bb08b](https://github.com/react/react-native/commit/e8c06bb08be61c93d79bfaeb05f0116ef377b5ba) by [@vzaidman](https://github.com/vzaidman))
+- **React Native DevTools**: Fix a data race when concurrent requests buffer response bodies ([00ee1f50dd](https://github.com/react/react-native/commit/00ee1f50ddaf88882ad46a6d77db832c8261f880) by [@huntie](https://github.com/huntie))
+- **React Native DevTools**: Fix decoded body size always showing 0 for image network requests in the Performance panel ([15f78844e0](https://github.com/react/react-native/commit/15f78844e09f61fc57f52e9b001a7a28360e0b6a) by [@robhogan](https://github.com/robhogan))
 - **React Native DevTools**: Fix launch failure when Chromium uses the SUID sandbox (Linux) ([954a7c2a97](https://github.com/react/react-native/commit/954a7c2a97cf2d9763479ae8b1ad156460876ceb) by [@huntie](https://github.com/huntie))
 - **React Native DevTools**: Fix React Native DevTools staying open but unresponsive after the debugged React Native instance is destroyed ([eec38e3c82](https://github.com/react/react-native/commit/eec38e3c82e672f058318c4ef149332511ad2401) by [@vzaidman](https://github.com/vzaidman))
+- **React Native DevTools**: Fix the initiator of WebSocket connections opened from framework code, such as Metro's Fast Refresh socket, in the Network panel ([d66f5230fd](https://github.com/react/react-native/commit/d66f5230fd6889af7bc51034f4a6c55da5cf4e05) by [@huntie](https://github.com/huntie))
 - **React Native DevTools**: Fix the inspector proxy leaking a pages polling timer, and sending duplicate `getPages` requests, each time a device reconnects with the same device ID ([268b3029ef](https://github.com/react/react-native/commit/268b3029efa16c449508d80c2c1b93d287a5345f) by [@vzaidman](https://github.com/vzaidman))
 - **Renderer**: Fix the differ creating a mounted view again, or deleting a moved view, when a child with a negative `zIndex` moves in a nested flatten/unflatten ([361bc240e4](https://github.com/react/react-native/commit/361bc240e42fb4db0568c1d411116c6bf8f7049d) by [@pawicao](https://github.com/pawicao))
 - **Runtime**: Fix deadlock in `RuntimeScheduler` when a task destructor schedules work while the queues are cleared after an error ([3181abc5c9](https://github.com/react/react-native/commit/3181abc5c9b0143090125d726e42aee4269d10b4) by [@hcbylmz](https://github.com/hcbylmz))
@@ -318,12 +228,12 @@
 - **Yoga**: Avoid exponential min-content measurement during automatic minimum sizing of nested flex containers ([6e2edef96e](https://github.com/react/react-native/commit/6e2edef96e9c96b5024882b3be185c3eb0b3fc7e) by [@adityasharat](https://github.com/adityasharat))
 - **Yoga**: Fix `Style::operator==` ignoring `boxSizing` ([e0d0f011ee](https://github.com/react/react-native/commit/e0d0f011ee2b561f4661f7f6fb99fef376287e54) by Open Source Bot)
 - **Yoga**: Fix a flex line collapsing to its minimum sizes when the first item clamps to its min or max main size, behind the new `FlexFirstPassUsesRunningTotals` errata (set by default) ([ca7acf62c5](https://github.com/react/react-native/commit/ca7acf62c5d941d8ea47c9a05c5657c7e9c28010) by [@Dagur](https://github.com/Dagur))
+- **Yoga**: Fix quadratic layout time in wrapping flex containers with many lines ([ef013914ea](https://github.com/react/react-native/commit/ef013914eaadaf3bce57221547678a19a67356ac) by [@cipolleschi](https://github.com/cipolleschi))
 - **Yoga**: Fix stale layout when a child switches to `display: contents` after being inserted ([19a6722f91](https://github.com/react/react-native/commit/19a6722f91c5b445f44eeff281cfb040d45e459d) by [@kwy404](https://github.com/kwy404))
 
 #### Android specific
-
 - **Accessibility**: A `View` with `aria-live` or `accessibilityLiveRegion` is no longer flattened, so the live region is announced ([5e13324903](https://github.com/react/react-native/commit/5e13324903a531edb0d0be23a04d5ec651cd4923) by [@faciledictu](https://github.com/faciledictu))
-- **Accessibility**: Fix accessibilityState, a removed accessibilityRole, role or accessibilityValue, and role="none" with Props 2.0 ([4c103143c2](https://github.com/react/react-native/commit/4c103143c2c95aa5bf60b74b7adc88a5d23e9ed8) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
+- **Accessibility**: Fix accessibilityState, a removed accessibilityRole, role or accessibilityValue, and role="none" with Props 2.0 ([546d014914](https://github.com/react/react-native/commit/546d0149147dd75bb1a8513ad2722c1ee2e6f8e8) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Accessibility**: Preserve complete text for accessibility when prepared text layouts are ellipsized ([6afe9f134a](https://github.com/react/react-native/commit/6afe9f134ac82f890c51411be4f0c6d82d7f6203) by [@javache](https://github.com/javache))
 - **Accessibility**: Prevent invalid `accessibilityRole` values from crashing the app. ([9a20e06f51](https://github.com/react/react-native/commit/9a20e06f5119b4c333270b71c15d637f328d1b4f) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Accessibility**: Recycled views no longer keep the accessibility state of their previous props ([6f73542a45](https://github.com/react/react-native/commit/6f73542a454fd34d1983cbe8734f86cd09215258) by [@YevheniiKotyrlo](https://github.com/YevheniiKotyrlo))
@@ -345,6 +255,7 @@
 - **Networking**: Fix WebSocket cookie lookup dropping path-scoped cookies ([0eb9b300b6](https://github.com/react/react-native/commit/0eb9b300b68d2a8edc2fe02dd7a45e424731a8e6) by [@lazerg](https://github.com/lazerg))
 - **PlatformColor**: Fix `PlatformColor` theme attributes that resolve to a ColorStateList, such as `?attr/textColorPrimary` ([4d536fa8cd](https://github.com/react/react-native/commit/4d536fa8cd1ce5a1bb8f158ec3c0ec780d94ab20) by [@lazerg](https://github.com/lazerg))
 - **ReactHost**: Fix `getCurrentActivity()` staying null after the Activity is destroyed during a reload ([ea5882bfb8](https://github.com/react/react-native/commit/ea5882bfb8d679e0972de54b8319dd65ccb92713) by [@lazerg](https://github.com/lazerg))
+- **Renderer**: Fix `addViewAt` crash when a view that a parent still holds with `startViewTransition` is inserted into another parent ([45152f1f85](https://github.com/react/react-native/commit/45152f1f853541d8db3a24f34ff439ebf9b388b6) by [@pawicao](https://github.com/pawicao))
 - **Renderer**: Fix batches applied out of order when a surface's root view attaches ([879df0514e](https://github.com/react/react-native/commit/879df0514e30b6146324d90a24883b099cc86179) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Renderer**: Fix preallocated views leaking when `enableMountingCoordinatorPullModelAndroid` is enabled ([7624c9cacb](https://github.com/react/react-native/commit/7624c9cacbf4fde56b1d2eb971460b7df1461659) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Renderer**: Mount the commits of starting and stopping surfaces, and fix a freeze when the legacy `stopSurface(int)` runs on the UI thread ([1423ef001d](https://github.com/react/react-native/commit/1423ef001de538d50d0eed326d2b769db85d174e) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
@@ -353,12 +264,14 @@
 - **ScrollView**: Fix crash in ScrollView accessibility delegate when `accessibilityCollection` is set and a child (e.g. a list header or footer) has no `accessibilityCollectionItem` ([2915fe02ca](https://github.com/react/react-native/commit/2915fe02cac2700005445b1f1dfcee90f1dfdfea) by [@iray-tno](https://github.com/iray-tno))
 - **ScrollView**: Fix crash when setting a percentage borderRadius on Text, TextInput, and ScrollView ([5fc6ccb165](https://github.com/react/react-native/commit/5fc6ccb165ff91f520a35561591cc11abbf1083b) by [@sbaiahmed1](https://github.com/sbaiahmed1))
 - **ScrollView**: Fix mouse wheel and joystick scrolling direction in inverted `FlatList` ([30e2d93b40](https://github.com/react/react-native/commit/30e2d93b405ef05b8e3daf47455607673ba9d440) by William Khoe)
-- **ScrollView**: Fix Text letterSpacing and ScrollView scrollsChildToFocus, snapToAlignment, decelerationRate, nestedScrollEnabled and sendMomentumEvents with Props 2.0 ([973b31ba57](https://github.com/react/react-native/commit/973b31ba57b7d79207beea6a60503908a709ff9c) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
+- **ScrollView**: Fix Text letterSpacing and ScrollView scrollsChildToFocus, snapToAlignment, decelerationRate, nestedScrollEnabled and sendMomentumEvents with Props 2.0 ([f14a251800](https://github.com/react/react-native/commit/f14a251800be325b21ba96c5d3cdec97501ab19c) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Styles**: Preserve explicitly transparent colors during Props 2.0 reconciliation. ([022458fbb6](https://github.com/react/react-native/commit/022458fbb64f4303b7872e738134c021c62bc291) by [@ngocdevv](https://github.com/ngocdevv))
 - **Switch**: Fix `Switch` losing its outline, `boxShadow` and `thumbColor` ripple color when `backgroundColor` is set ([19d6d171f7](https://github.com/react/react-native/commit/19d6d171f778760b63340972e62fa56e1e93f657) by [@shubh73](https://github.com/shubh73))
 - **Text**: `aria-live` on `Text` now sets `accessibilityLiveRegion` ([9de6471df2](https://github.com/react/react-native/commit/9de6471df29c0e307540afc056cad4eefcd61277) by [@faciledictu](https://github.com/faciledictu))
+- **Text**: Draw text decorations after a text update that did not change the view's frame ([7b6e7909b1](https://github.com/react/react-native/commit/7b6e7909b1c40d101f919105d50df6b22134edfa) by [@tshmieldev](https://github.com/tshmieldev))
 - **Text**: Fix `ellipsizeMode="clip"` being ignored on newly created `Text` ([8cd9b763e3](https://github.com/react/react-native/commit/8cd9b763e30cd24fc9eed6c6dcacbd3bb09b0a47) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **Text**: Fix `fontVariant` being ignored on `Text` that doesn't also set `fontFamily`, `fontWeight` or `fontStyle` ([ababa4de06](https://github.com/react/react-native/commit/ababa4de060a40e44d65f368aad990c5d63f68a8) by Bora Shim)
+- **Text**: Fix `Text` wrapping onto a second line when it is laid out at its own measured width ([225e8aae6a](https://github.com/react/react-native/commit/225e8aae6a36d9394c07c8f3278fd049d4de8e50) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Text**: Fix double text decorations rendering as a solid band when prepared text layout is enabled ([6f6fa0ad9f](https://github.com/react/react-native/commit/6f6fa0ad9faf06f369c430b4a1b934db9896fb8e) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Text**: Fix multi-paragraph RTL `Text` with blank or LTR lines being drawn off-screen on Android 15+ ([7b6516eb11](https://github.com/react/react-native/commit/7b6516eb110534ec0e898de8a98442bb6d10eb67) by [@fkgozali](https://github.com/fkgozali))
 - **Text**: Fix single-line LTR `Text` being ellipsized inside its measured width on Android 15+ ([12e066bfbb](https://github.com/react/react-native/commit/12e066bfbbfd3c12b279ed57ac5e22f6cbcee9ab) by generatedunixname1608173377072046)
@@ -383,41 +296,55 @@
 - **View**: Fix bottom-start and bottom-end border radii resolving to the wrong corners in RTL when left/right style swapping is disabled. ([202d93931c](https://github.com/react/react-native/commit/202d93931ca8d2f326d02fa111178a511f5e800f) by [@ddx533534](https://github.com/ddx533534))
 - **View**: Fix View background, perspective, border width, shadow and gradient props with Props 2.0 ([0f03dd9a4c](https://github.com/react/react-native/commit/0f03dd9a4c187c6cf1617e6816b8a6806958fa7e) by [@bartlomiejbloniarz](https://github.com/bartlomiejbloniarz))
 - **View**: Preserve safe-area updates for cancelling transforms and match iOS notification precision. ([95941fd368](https://github.com/react/react-native/commit/95941fd368bf1e83e8d10217eb474ec840bbf2d7) by [@Abbondanzo](https://github.com/Abbondanzo))
+- **ViewManagers**: Do not key `WeakHashMap` by `Integer` as preparation for JEP-401 ([375d0a97cd](https://github.com/react/react-native/commit/375d0a97cd16fdb74bfd173cb4991e11ac0b690b) by [@Yqwed](https://github.com/Yqwed))
 - **ViewManagers**: Fix `shadowColor`, `outlineOffset` and `outlineWidth` not resetting to their defaults on components with a codegen view manager delegate ([dfed2d925d](https://github.com/react/react-native/commit/dfed2d925d713cf8cab431cbb5851d53db4d4114) by [@shubh73](https://github.com/shubh73))
 - **ViewManagers**: Make the view manager prop setter caches thread-safe ([3b4abb3c7a](https://github.com/react/react-native/commit/3b4abb3c7a22f195028ca16f335fdbf216bd6f75) by [@brownrice777](https://github.com/brownrice777))
 - **VirtualView**: Fix VirtualView clipping on-screen content when its parent offset was not computed at attach time ([f9340f07dc](https://github.com/react/react-native/commit/f9340f07dcd13d6e9eb11d0d284eb11b030dc2be) by generatedunixname1608173377072046)
 - **VirtualView**: Fix visible `VirtualView` children being clipped when an ancestor is positioned before attachment ([8c2ce771d8](https://github.com/react/react-native/commit/8c2ce771d87421b20d91934d73d60058f4c62b4b) by [@cortinico](https://github.com/cortinico))
 
 #### iOS specific
-
 - **Accessibility**: `role="slider"` now gets the adjustable accessibility trait, like `accessibilityRole="adjustable"` ([05f99a7d25](https://github.com/react/react-native/commit/05f99a7d252cc908855e96aecbb1d40ae76c846a) by [@jeltehomminga](https://github.com/jeltehomminga))
 - **Accessibility**: Fix data race on accessibility content size multipliers in `RCTAccessibilityManager` ([ea2ca1b921](https://github.com/react/react-native/commit/ea2ca1b9211176bc482e33eef0118f1aefce2593) by [@christophpurrer](https://github.com/christophpurrer))
 - **Accessibility**: Prevent an accessibility module startup crash on early iOS 26.1 betas ([f9855add37](https://github.com/react/react-native/commit/f9855add37af5a427429e36d494ceb42742dfc57) by [@javache](https://github.com/javache))
 - **Accessibility**: VoiceOver announces "collapsed" for `aria-expanded={false}` on the new architecture ([1db1d893b2](https://github.com/react/react-native/commit/1db1d893b247b360ad78ad85262ba32232ea06e0) by [@lazerg](https://github.com/lazerg))
+- **Animated**: Native-driven `Animated.event` mappings receive events delivered through `RCTEventDispatcher` observers when C++ Native Animated is enabled ([3aed1720fd](https://github.com/react/react-native/commit/3aed1720fdc95d904edd3c88f5025f405a2439f7) by [@zeyap](https://github.com/zeyap))
 - **CocoaPods**: `spm_dependency` embeds the dynamic frameworks of Swift packages in the app, and takes `embed_frameworks` for frameworks named differently from their product ([d7878263ca](https://github.com/react/react-native/commit/d7878263caadb347a7ddd02980bab189e18400ca) by [@mfazekas](https://github.com/mfazekas))
 - **CocoaPods**: Apply React Native's minimum iOS deployment target to CocoaPods resource bundles. ([d45fc2d289](https://github.com/react/react-native/commit/d45fc2d2895057cec5acbd857a2150d10b35a378) by [@Marve10s](https://github.com/Marve10s))
 - **CocoaPods**: Fix "module map file not found" for `spm_dependency` pods whose module name differs from the pod name ([87c3e8f5dc](https://github.com/react/react-native/commit/87c3e8f5dcbec41f1537d2af8efd700a5393173e) by [@mfazekas](https://github.com/mfazekas))
 - **CocoaPods**: Fix `'folly/coro/Coroutine.h' file not found` in libraries that set their own folly compiler flags ([52efed6437](https://github.com/react/react-native/commit/52efed6437f5caab5b2d511ee0ba95afb0962945) by [@cipolleschi](https://github.com/cipolleschi))
 - **CocoaPods**: Link `platform/ios` headers at `react/utils/…` in non-frameworks builds instead of a duplicated `react/utils/react/utils/…`, restoring `#include <react/utils/…>` and `<React/Utils.h>` ([024d5dafd5](https://github.com/react/react-native/commit/024d5dafd530412efe43c9c2f95c9da109f48092) by [@zhongwuzw](https://github.com/zhongwuzw))
+- **Codegen**: Fix `ImageRequestParams.h` not found in codegen with static frameworks ([a83804d29d](https://github.com/react/react-native/commit/a83804d29d6390266a893afd355f7883a5a54638) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
 - **Codegen**: Skip third-party components whose class is not linked instead of crashing at launch ([acc0cca710](https://github.com/react/react-native/commit/acc0cca7108dfbdbb09cde571006b000915734f4) by [@YevheniiKotyrlo](https://github.com/YevheniiKotyrlo))
 - **Dev Menu**: Fix Cmd+D and other modifier key commands failing to open the Dev Menu when a view is the first responder ([d36f77d7e1](https://github.com/react/react-native/commit/d36f77d7e16068ae2ad2cd3db8eb83e1801aa6a0) by [@vzaidman](https://github.com/vzaidman))
 - **Dev Server**: Allow Metro reload after an initial bundle-load failure. ([df86c5e2a4](https://github.com/react/react-native/commit/df86c5e2a418769d940ee20b8f204004cb02022d) by [@janicduplessis](https://github.com/janicduplessis))
 - **Dev Server**: Clear the development loading banner when its React Native host is invalidated, including pending messages that could appear after teardown. ([62002039c0](https://github.com/react/react-native/commit/62002039c02f9e2b00702cc6759d834970d13f8f) by [@fairysword](https://github.com/fairysword))
 - **Dev Server**: Keep a `RCT_jsLocation` passed as a launch argument when the packager answers `/status` late, instead of switching to a guessed host ([1af1186b78](https://github.com/react/react-native/commit/1af1186b78b6e314b7a83e76bf53f8ad10c58f92) by [@YevheniiKotyrlo](https://github.com/YevheniiKotyrlo))
+- **Dev Server**: Packager `reload` command keeps working after the first reload, and reloads each host once ([3e5889abaa](https://github.com/react/react-native/commit/3e5889abaa1d6a5520414e449053fdee76db0e40) by [@vonovak](https://github.com/vonovak))
 - **Hermes**: Fix Hermes Debug link failures after installing another pod following a Release build. ([8bfa9dd2ae](https://github.com/react/react-native/commit/8bfa9dd2aebdc253e784b7ac7f31f029e64545de) by [@fairysword](https://github.com/fairysword))
 - **Image**: Emit `Image`'s `onLoadStart` before `onLoad`/`onLoadEnd` when the image request has already completed ([5d84f62df1](https://github.com/react/react-native/commit/5d84f62df175cca5c78d1768a4519438e290bf1f) by [@SatyamBansal](https://github.com/SatyamBansal))
 - **Image**: Reuse prefetched images for subsequent sized image requests ([0e87de0fd9](https://github.com/react/react-native/commit/0e87de0fd94f7db414d4e740808870f87d500528) by [@CHANDRAMOHANnegi](https://github.com/CHANDRAMOHANnegi))
 - **Keyboard**: Report zero-height keyboard show notifications with no focused text field as `keyboardWillHide`/`keyboardDidHide` ([c99947ed4b](https://github.com/react/react-native/commit/c99947ed4bcc4189753e756e10e1a37d88496f21) by [@ybcd00](https://github.com/ybcd00))
+- **Legacy Architecture**: Restore RCTBridge enqueueJSCall compatibility for external libraries ([aedc2e739a](https://github.com/react/react-native/commit/aedc2e739ab8362bc0a4982d233cb00dc2854197) by [@cipolleschi](https://github.com/cipolleschi))
 - **Modal**: Fix Modal staying onscreen when dismissed while presenting a child view controller ([f20f857241](https://github.com/react/react-native/commit/f20f857241df8ce7dba0c965f7f6748d20a48c6f) by [@lazerg](https://github.com/lazerg))
 - **Network Inspection**: Fix the `cancelled` parameter type of `RCTInspectorNetworkReporter`'s `reportRequestFailed:cancelled:` to match its declaration ([3e5a624d2d](https://github.com/react/react-native/commit/3e5a624d2dcaeea784d7607c7b9f66d1f7a741ab) by [@Saadnajmi](https://github.com/Saadnajmi))
 - **Networking**: Fix missing nullability annotations in networking headers. ([c7429b0e97](https://github.com/react/react-native/commit/c7429b0e97b400a88158f73d2250f8d5f16593cf) by [@mrousavy](https://github.com/mrousavy))
+- **Prebuild**: Fix case-colliding `React/` and `react/` folders in the prebuilt iOS headers ([2774d34dc2](https://github.com/react/react-native/commit/2774d34dc2092d191d2bba20466f62f7fe674b90) by [@j-piasecki](https://github.com/j-piasecki))
 - **PushNotificationIOS**: Fix remaining main-thread watchdog hang in PushNotificationIOS.setApplicationIconBadgeNumber ([79adf3498f](https://github.com/react/react-native/commit/79adf3498ff715b02114302042742f5324121076) by [@fkgozali](https://github.com/fkgozali))
+- **React Native DevTools**: Fix potential crash when truncating preview for text response bodies with non-ASCII characters ([6857b59667](https://github.com/react/react-native/commit/6857b59667c81304471cf8b5fee5fed3dadebb8b) by [@huntie](https://github.com/huntie))
+- **Renderer**: Prevent a queued view command from accessing a destroyed scheduler delegate during a normal bridgeless reload ([bfea95fb4c](https://github.com/react/react-native/commit/bfea95fb4cc68e7fc5e4528afaee9eaf7cebc167) by [@sorinc03](https://github.com/sorinc03))
 - **Renderer**: Process at most one synchronous event beat per Core Animation commit, so a mount performed during the display phase cannot re-enter it without bound ([c4b3894955](https://github.com/react/react-native/commit/c4b38949557863f178b75ee0047671f7ed533971) by [@Abbondanzo](https://github.com/Abbondanzo))
 - **Runtime**: Fix deadlock in `RCTInstance` invalidation when a surface observer calls into JS ([88d296713c](https://github.com/react/react-native/commit/88d296713cae4838c46fbe85629c5de9dbe7cc94) by [@zeyap](https://github.com/zeyap))
+- **ScrollView**: `contentInsetAdjustmentBehavior` keeps content clear of the safe area across the scrollable axis, such as the rail on iPhone Duo and the notch in landscape ([abaeb07a4b](https://github.com/react/react-native/commit/abaeb07a4b10d14656a1fd5888be2c3b8dcbad80) by [@huntie](https://github.com/huntie))
+- **ScrollView**: `contentInsetAdjustmentBehavior` now pads content by the larger of the safe area or `contentContainerStyle` padding. Previously, it added the two. ([0ca7b7bba3](https://github.com/react/react-native/commit/0ca7b7bba36bc285d904c11b54df01db4e60ee2e) by [@huntie](https://github.com/huntie))
 - **ScrollView**: Fix recycled RTL horizontal ScrollView starting at the end instead of the start ([51db0e4b3a](https://github.com/react/react-native/commit/51db0e4b3a7f5a831585ec721b2ec6bbe19770d4) by [@aljadan](https://github.com/aljadan))
 - **ScrollView**: Hide the misplaced iOS 26 scroll edge effects on inverted ScrollViews ([3b8f1f8225](https://github.com/react/react-native/commit/3b8f1f822532af57d3eb61983ffc788465b3f72d) by Calvin Liu)
+- **ScrollView**: Native refresh-control and keyboard insets are preserved during safe-area updates ([cd4276270a](https://github.com/react/react-native/commit/cd4276270a73fb8f85c8226fb771163f87bb1091) by [@javache](https://github.com/javache))
+- **ScrollView**: With `contentInsetAdjustmentBehavior`, `contentContainerStyle` padding adds to an inset that includes a navigation bar, tab bar or toolbar, instead of being absorbed by it ([c652e84272](https://github.com/react/react-native/commit/c652e84272c9bce8072f5f347f5024e8b296b4ef) by [@huntie](https://github.com/huntie))
+- **SwiftPM**: A native library added after setup is now compiled on the next build, without a clean build ([36f4251ce5](https://github.com/react/react-native/commit/36f4251ce5fa9627daf8cfd21991d61e52cac439) by [@chrfalch](https://github.com/chrfalch))
+- **SwiftPM**: Don't warn about spm fields mirrored in swiftpmConfig ([138c1a9a6e](https://github.com/react/react-native/commit/138c1a9a6e63f4af605ba54c1b6eb727cfdbaa7a) by [@chrfalch](https://github.com/chrfalch))
 - **SwiftPM**: Scaffolded `Package.swift` writes `resources:` before `publicHeadersPath:`, so libraries with podspec resources and public headers resolve ([d576b40bff](https://github.com/react/react-native/commit/d576b40bfff065a032359a254bd466fe0fd7b515) by [@chrfalch](https://github.com/chrfalch))
-- **SwiftPM**: SwiftPM autolinking: don't warn about spm fields mirrored in swiftpmConfig ([138c1a9a6e](https://github.com/react/react-native/commit/138c1a9a6e63f4af605ba54c1b6eb727cfdbaa7a) by [@chrfalch](https://github.com/chrfalch))
+- **SwiftPM**: Scaffolded library packages define `RCT_NEW_ARCH_ENABLED=1`, as CocoaPods does ([57b6fa1509](https://github.com/react/react-native/commit/57b6fa1509954248e2589061d3b52257092954ef) by [@chrfalch](https://github.com/chrfalch))
+- **SwiftPM**: SwiftPM autolinking no longer reports a library as mixed Swift/Objective-C because of Swift files its podspec does not compile ([30501c4ee4](https://github.com/react/react-native/commit/30501c4ee498d8e38c1dff7b4848fb2c2b3c92b9) by [@chrfalch](https://github.com/chrfalch))
 - **Switch**: Fix crash in `Switch` when `onChange` fires after the view has been recycled ([7612536be3](https://github.com/react/react-native/commit/7612536be3b7e158fe806bed868fd41229c93958) by anvarbek)
 - **Switch**: Report a disabled `Switch` as disabled to VoiceOver and XCUITest ([7bba6225af](https://github.com/react/react-native/commit/7bba6225af8af8a58722d7f7ea868c30ac8c93b6) by [@arun279](https://github.com/arun279))
 - **Text**: Fix `Text` containing only "I" being measured zero wide after an empty `Text` with the same style was measured ([4b0a6ebc67](https://github.com/react/react-native/commit/4b0a6ebc6784520fc47dbfb52022b4a365f27884) by [@parthematics](https://github.com/parthematics))
