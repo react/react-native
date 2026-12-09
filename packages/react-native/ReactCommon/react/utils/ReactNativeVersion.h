@@ -24,7 +24,7 @@ struct ReactNativeVersionType {
   int32_t Major = 0;
   int32_t Minor = 89;
   int32_t Patch = 0;
-  std::string_view Prerelease = "rc.5";
+  std::string_view Prerelease = "";
 };
 
 constexpr ReactNativeVersionType ReactNativeVersion;
