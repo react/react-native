@@ -99,14 +99,33 @@ let currentContext: Context = rootContext;
 
 const globalModifiers: Array<'focused' | 'skipped'> = [];
 
+function convertDescriptorToString(descriptor: unknown): string {
+  if (typeof descriptor === 'string') {
+    return descriptor;
+  }
+  if (typeof descriptor === 'number') {
+    return String(descriptor);
+  }
+  if (typeof descriptor === 'undefined') {
+    return 'undefined';
+  }
+  if (typeof descriptor === 'function' && descriptor.name !== '') {
+    return descriptor.name;
+  }
+
+  throw new Error(
+    `Invalid first argument, ${String(descriptor)}. It must be a named class, named function, number, or string.`,
+  );
+}
+
 const globalDescribe = (global.describe = (
-  title: string,
+  title: unknown,
   implementation: () => unknown,
 ) => {
   const parentContext = currentContext;
   const {focused, skipped} = getFocusState();
   const childContext: Context = {
-    title,
+    title: convertDescriptorToString(title),
     parentContext,
     afterAllHooks: [],
     afterEachHooks: [],
@@ -151,10 +170,10 @@ function getFocusState(): {focused: boolean, skipped: boolean} {
 const globalIt =
   (global.it =
   global.test =
-    (title: string, implementation: () => unknown) => {
+    (title: unknown, implementation: () => unknown) => {
       const {focused, skipped} = getFocusState();
       currentContext.children.push({
-        title,
+        title: convertDescriptorToString(title),
         parentContext: currentContext,
         implementation,
         focused,
@@ -164,7 +183,7 @@ const globalIt =
 
 // $FlowExpectedError[prop-missing]
 global.fdescribe = global.describe.only = (
-  title: string,
+  title: unknown,
   implementation: () => unknown,
 ) => {
   globalModifiers.push('focused');
@@ -177,7 +196,7 @@ global.it.only =
   global.fit =
   // $FlowExpectedError[prop-missing]
   global.test.only =
-    (title: string, implementation: () => unknown) => {
+    (title: unknown, implementation: () => unknown) => {
       globalModifiers.push('focused');
       globalIt(title, implementation);
       globalModifiers.pop();
@@ -185,7 +204,7 @@ global.it.only =
 
 // $FlowExpectedError[prop-missing]
 global.xdescribe = global.describe.skip = (
-  title: string,
+  title: unknown,
   implementation: () => unknown,
 ) => {
   globalModifiers.push('skipped');
@@ -199,7 +218,7 @@ global.it.skip =
   // $FlowExpectedError[prop-missing]
   global.test.skip =
   global.xtest =
-    (title: string, implementation: () => unknown) => {
+    (title: unknown, implementation: () => unknown) => {
       globalModifiers.push('skipped');
       globalIt(title, implementation);
       globalModifiers.pop();
