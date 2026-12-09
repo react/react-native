@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a3e84f25499078197606506f75119a9a>>
+ * @generated SignedSource<<6dd26ae107b432f7c34c18da52657ea6>>
  */
 
 /**
@@ -126,6 +126,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableMutationObserverByDefault(): Boolean
 
   @DoNotStrip public fun enableNativeCSSParsing(): Boolean
+
+  @DoNotStrip public fun enableNativeGestureRecognizers(): Boolean
 
   @DoNotStrip public fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean
 
