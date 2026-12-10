@@ -59,6 +59,7 @@ export type FastListScrollEvent = Readonly<{
 type RNVirtualListNativeProps = Readonly<{
   ...ViewProps,
   itemCount: Int32,
+  itemTypes?: ReadonlyArray<Int32>,
   estimatedItemSize?: WithDefault<Float, 200>,
   poolSize?: WithDefault<Int32, 32>,
   contentPaddingTop?: WithDefault<Float, 0>,

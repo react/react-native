@@ -36,12 +36,17 @@ static NSString *const kVirtualListOnScrollEvent = @"onScroll";
 static NSString *const kVirtualListOnScrollEndEvent = @"onScrollEnded";
 
 static const NSInteger kInvalidIndex = -1;
-static const NSInteger kDefaultPoolSize = 36;
+static const NSInteger kInvalidType = -1;
+static const NSInteger kDefaultPoolSize = 44;
 static const CGFloat kInvalidHeight = -1.0;
 static const CGFloat kMinEstimatePt = 44.0;
 static const CGFloat kMaxEstimatePt = 900.0;
-static const NSInteger kPrefetchAhead = 16;
+static const NSInteger kPrefetchAhead = 18;
+static const NSInteger kPrefetchAheadFast = 28;
 static const NSInteger kKeepBehind = 6;
+static const NSInteger kKeepBehindFast = 5;
+static const CGFloat kFastFlingVelocityPtS = 1.2; // UIScrollView velocity is pt/ms (~1200 pt/s)
+static const CGFloat kBlurFlingVelocityPtS = 2.8; // ~2800 pt/s
 static const NSInteger kPrefetchBatchSize = 2;
 static const NSInteger kMaxPendingAsyncBinds = 2;
 static const CGFloat kOffscreenVirtualY = -100000.0;
@@ -106,6 +111,8 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   std::vector<NSInteger> _slotBoundItem;
   std::vector<NSInteger> _slotMountedItem;
   std::vector<BOOL> _slotPendingBind;
+  std::vector<NSInteger> _slotLastType;
+  std::vector<int> _itemTypes;
   std::unordered_map<NSInteger, NSInteger> _itemToSlot;
   __weak RCTVirtualListSlotComponentView *_headerSlot;
   __weak RCTVirtualListSlotComponentView *_footerSlot;
@@ -191,6 +198,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   std::vector<NSInteger> newBound((size_t)size, kInvalidIndex);
   std::vector<NSInteger> newMounted((size_t)size, kInvalidIndex);
   std::vector<BOOL> newPending((size_t)size, NO);
+  std::vector<NSInteger> newTypes((size_t)size, kInvalidType);
 
   NSInteger copy = std::min(oldSize, size);
   for (NSInteger i = 0; i < copy; i++) {
@@ -198,6 +206,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     newBound[(size_t)i] = _slotBoundItem[(size_t)i];
     newMounted[(size_t)i] = _slotMountedItem[(size_t)i];
     newPending[(size_t)i] = _slotPendingBind[(size_t)i];
+    newTypes[(size_t)i] = _slotLastType[(size_t)i];
   }
   for (NSInteger i = copy; i < size; i++) {
     [newSlots addObject:[NSNull null]];
@@ -207,7 +216,16 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   _slotBoundItem = std::move(newBound);
   _slotMountedItem = std::move(newMounted);
   _slotPendingBind = std::move(newPending);
+  _slotLastType = std::move(newTypes);
   _poolSize = size;
+}
+
+- (NSInteger)_itemTypeAtIndex:(NSInteger)index
+{
+  if (index < 0 || (size_t)index >= _itemTypes.size()) {
+    return kInvalidType;
+  }
+  return static_cast<NSInteger>(_itemTypes[(size_t)index]);
 }
 
 - (nullable RCTVirtualListSlotComponentView *)_slotAtIndex:(NSInteger)index
@@ -300,6 +318,16 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   _hasJsScrollListener = newConcreteProps.hasJsScrollListener;
   _scrollEventThrottleSec = std::max<double>(0.0, static_cast<double>(newConcreteProps.scrollEventThrottle) / 1000.0);
 
+  if (newConcreteProps.itemTypes != oldConcreteProps.itemTypes) {
+    _itemTypes = newConcreteProps.itemTypes;
+    for (NSInteger s = 0; s < _poolSize; s++) {
+      NSInteger bound = _slotBoundItem[(size_t)s];
+      if (bound >= 0 && (size_t)bound < _itemTypes.size()) {
+        _slotLastType[(size_t)s] = static_cast<NSInteger>(_itemTypes[(size_t)bound]);
+      }
+    }
+  }
+
   if (newConcreteProps.itemCount != oldConcreteProps.itemCount) {
     [self _setItemCount:std::max<NSInteger>(0, newConcreteProps.itemCount)];
     needsRelayout = YES;
@@ -367,6 +395,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   [super prepareForRecycle];
   _itemCount = 0;
   _measuredHeights.clear();
+  _itemTypes.clear();
   _measuredSum = 0.0;
   _measuredCount = 0;
   _measuredPositiveCount = 0;
@@ -820,16 +849,36 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 
   if (!missingSlots.empty()) {
     BOOL shouldSync = allowSyncBind && !_isInSyncBind && self.window != nil;
-    for (const auto &pair : missingSlots) {
-      if (pair.first >= 0 && pair.first < _poolSize) {
-        _slotPendingBind[(size_t)pair.first] = YES;
-      }
-    }
     if (shouldSync) {
+      size_t maxSyncPerPass =
+          (fabs(_lastVelocity.y) > kBlurFlingVelocityPtS) ? 2 : missingSlots.size();
+      std::vector<std::pair<NSInteger, NSInteger>> syncBatch(
+          missingSlots.begin(), missingSlots.begin() + std::min(missingSlots.size(), maxSyncPerPass));
+      for (const auto &pair : syncBatch) {
+        if (pair.first >= 0 && pair.first < _poolSize) {
+          _slotPendingBind[(size_t)pair.first] = YES;
+        }
+      }
       _isInSyncBind = YES;
-      [self _dispatchBindSlots:missingSlots visibleFirst:visFirst visibleLast:visLast synchronous:YES];
+      [self _dispatchBindSlots:syncBatch visibleFirst:visFirst visibleLast:visLast synchronous:YES];
       _isInSyncBind = NO;
+
+      if (missingSlots.size() > maxSyncPerPass) {
+        std::vector<std::pair<NSInteger, NSInteger>> asyncOverflow(
+            missingSlots.begin() + maxSyncPerPass, missingSlots.end());
+        for (const auto &pair : asyncOverflow) {
+          if (pair.first >= 0 && pair.first < _poolSize) {
+            _slotPendingBind[(size_t)pair.first] = YES;
+          }
+        }
+        [self _dispatchBindSlots:asyncOverflow visibleFirst:visFirst visibleLast:visLast synchronous:NO];
+      }
     } else {
+      for (const auto &pair : missingSlots) {
+        if (pair.first >= 0 && pair.first < _poolSize) {
+          _slotPendingBind[(size_t)pair.first] = YES;
+        }
+      }
       [self _dispatchBindSlots:missingSlots visibleFirst:visFirst visibleLast:visLast synchronous:NO];
     }
   }
@@ -936,7 +985,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 {
   NSInteger ready = 0;
   if (_lastScrollDir >= 0) {
-    NSInteger end = std::min<NSInteger>(_itemCount - 1, visLast + 10);
+    NSInteger end = std::min<NSInteger>(_itemCount - 1, visLast + 16);
     for (NSInteger idx = visLast + 1; idx <= end; idx++) {
       NSInteger s = [self _slotForItem:idx];
       if (s >= 0 && s < _poolSize && _slotMountedItem[(size_t)s] == idx) {
@@ -946,7 +995,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
       }
     }
   } else {
-    NSInteger start = std::max<NSInteger>(0, visFirst - 10);
+    NSInteger start = std::max<NSInteger>(0, visFirst - 16);
     for (NSInteger idx = visFirst - 1; idx >= start; idx--) {
       NSInteger s = [self _slotForItem:idx];
       if (s >= 0 && s < _poolSize && _slotMountedItem[(size_t)s] == idx) {
@@ -967,11 +1016,13 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   auto [visFirst, visLast] = [self _computeVisibleRange];
   NSInteger pendingNow = [self _countPendingAsyncBinds];
   NSInteger readyAhead = [self _countReadyAheadWithVisFirst:visFirst visLast:visLast];
-  NSInteger maxPending = (readyAhead < 6) ? 4 : kMaxPendingAsyncBinds;
+  BOOL isFastFling = fabs(_lastVelocity.y) > kFastFlingVelocityPtS;
+  NSInteger maxPending = (readyAhead < 4) ? 6 : ((isFastFling || readyAhead < 8) ? 4 : kMaxPendingAsyncBinds);
   if (pendingNow >= maxPending) {
     return;
   }
-  NSInteger batchLimit = std::min<NSInteger>(kPrefetchBatchSize, maxPending - pendingNow);
+  NSInteger desiredBatch = (readyAhead < 5 || isFastFling) ? 2 : kPrefetchBatchSize;
+  NSInteger batchLimit = std::min<NSInteger>(desiredBatch, maxPending - pendingNow);
   if (batchLimit <= 0) {
     return;
   }
@@ -979,8 +1030,10 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   std::vector<std::pair<NSInteger, NSInteger>> prefetchBatch;
   prefetchBatch.reserve((size_t)batchLimit);
 
+  NSInteger targetAhead = isFastFling ? kPrefetchAheadFast : kPrefetchAhead;
+  NSInteger keepBehind = isFastFling ? kKeepBehindFast : kKeepBehind;
   NSInteger aheadCount =
-      std::min<NSInteger>(kPrefetchAhead, std::max<NSInteger>(3, _poolSize - (visLast - visFirst + 1) - kKeepBehind));
+      std::min<NSInteger>(targetAhead, std::max<NSInteger>(4, _poolSize - (visLast - visFirst + 1) - keepBehind));
 
   if (_lastScrollDir >= 0) {
     NSInteger end = std::min<NSInteger>(_itemCount - 1, visLast + aheadCount);
@@ -1037,6 +1090,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 
 - (NSInteger)_allocateSlotForItem:(NSInteger)itemIndex visFirst:(NSInteger)visFirst visLast:(NSInteger)visLast
 {
+  NSInteger wantedType = [self _itemTypeAtIndex:itemIndex];
   // 1. Prefer an unused slot.
   for (NSInteger s = 0; s < _poolSize; s++) {
     if (_slotBoundItem[(size_t)s] == kInvalidIndex) {
@@ -1045,7 +1099,11 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     }
   }
 
-  // 2. Evict the offscreen slot farthest from the viewport (biasing eviction behind scroll dir).
+  // 2. Evict an offscreen slot with strict priority:
+  //    (a) Never cannibalize prefetched slots AHEAD of scroll direction when behind slots exist.
+  //    (b) Avoid evicting in-flight async binds.
+  //    (c) Among behind-direction slots past kKeepBehind, prefer matching structural itemType.
+  //    (d) Tie-break by distance from viewport.
   NSInteger bestSlot = kInvalidIndex;
   NSInteger bestScore = NSIntegerMin;
   for (NSInteger s = 0; s < _poolSize; s++) {
@@ -1055,7 +1113,17 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     }
     NSInteger dist = (bound < visFirst) ? (visFirst - bound) : (bound - visLast);
     BOOL isBehindDir = (_lastScrollDir >= 0 && bound < visFirst) || (_lastScrollDir < 0 && bound > visLast);
-    NSInteger score = dist * 2 + (isBehindDir ? 1000 : 0);
+    BOOL typeMatch = (wantedType != kInvalidType && _slotLastType[(size_t)s] == wantedType);
+    NSInteger score = dist * 2;
+    if (isBehindDir) {
+      score += 100000;
+    }
+    if (_slotPendingBind[(size_t)s]) {
+      score -= 50000;
+    }
+    if (typeMatch && isBehindDir && dist > kKeepBehind) {
+      score += 10000;
+    }
     if (score > bestScore) {
       bestScore = score;
       bestSlot = s;
@@ -1076,6 +1144,10 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   }
   _slotBoundItem[(size_t)slotIndex] = newItemIndex;
   _slotPendingBind[(size_t)slotIndex] = NO;
+  NSInteger t = [self _itemTypeAtIndex:newItemIndex];
+  if (t != kInvalidType) {
+    _slotLastType[(size_t)slotIndex] = t;
+  }
   _itemToSlot[newItemIndex] = slotIndex;
 }
 
@@ -1380,6 +1452,10 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
               targetContentOffset:(inout CGPoint *)targetContentOffset
 {
   _lastVelocity = velocity;
+  if (fabs(velocity.y) > 0.1) {
+    _lastScrollDir = (velocity.y > 0.0) ? 1 : -1;
+    [self _maybePrefetchAsync];
+  }
 
   if (_eventEmitter) {
     auto m = [self _buildScrollEventMetrics];

@@ -41,7 +41,7 @@ import {
   useState,
 } from 'react';
 
-const DEFAULT_POOL_SIZE = 36;
+const DEFAULT_POOL_SIZE = 44;
 const NOOP_SEPARATORS = {
   highlight: () => {},
   unhighlight: () => {},
@@ -156,6 +156,7 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
       data,
       getItem,
       getItemCount,
+      getItemType,
       renderItem,
       ListItemComponent,
       CellRendererComponent,
@@ -186,12 +187,30 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
     } = props;
 
     const itemCount: number = getItemCount(data);
+    const typeRegistryRef = useRef<Map<string | number, number>>(new Map());
+    const itemTypes = useMemo(() => {
+      if (typeof getItemType !== 'function' || itemCount <= 0) {
+        return undefined;
+      }
+      const registry = typeRegistryRef.current;
+      const result = new Array<number>(itemCount);
+      for (let i = 0; i < itemCount; i++) {
+        const key = getItemType(getItem(data, i), i);
+        let id = registry.get(key);
+        if (id === undefined) {
+          id = registry.size;
+          registry.set(key, id);
+        }
+        result[i] = id;
+      }
+      return result;
+    }, [data, getItem, getItemType, itemCount]);
     const poolSize = useMemo(() => {
       const init =
         typeof initialNumToRender === 'number' && initialNumToRender > 0
           ? initialNumToRender
           : 8;
-      return Math.max(DEFAULT_POOL_SIZE, Math.min(44, init + 24));
+      return Math.max(DEFAULT_POOL_SIZE, Math.min(52, init + 28));
     }, [initialNumToRender]);
 
     // Pre-bind initial items into slots 0..min(itemCount, initCount)-1 on first render so frame 0
@@ -539,6 +558,7 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
         testID={testID}
         style={listStyle}
         itemCount={itemCount}
+        itemTypes={itemTypes}
         estimatedItemSize={220}
         poolSize={poolSize}
         contentPaddingTop={contentPaddingTop}

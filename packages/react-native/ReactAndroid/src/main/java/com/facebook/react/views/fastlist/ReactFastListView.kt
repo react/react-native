@@ -21,6 +21,7 @@ import android.widget.EdgeEffect
 import android.widget.OverScroller
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.uimanager.PixelUtil
@@ -75,6 +76,8 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
   private var slotBoundItem: IntArray = IntArray(DEFAULT_POOL_SIZE) { INVALID_INDEX }
   private var slotMountedItem: IntArray = IntArray(DEFAULT_POOL_SIZE) { INVALID_INDEX }
   private var slotPendingBind: BooleanArray = BooleanArray(DEFAULT_POOL_SIZE)
+  private var slotLastType: IntArray = IntArray(DEFAULT_POOL_SIZE) { INVALID_TYPE }
+  private var itemTypes: IntArray = IntArray(0)
   private var prevSlotVisible: BooleanArray = BooleanArray(DEFAULT_POOL_SIZE)
   private val itemToSlot: SparseIntArray = SparseIntArray(DEFAULT_POOL_SIZE * 2)
   private var headerSlot: ReactFastListSlotView? = null
@@ -238,6 +241,28 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     }
   }
 
+  public fun setItemTypes(types: ReadableArray?) {
+    if (types == null || types.size() == 0) {
+      itemTypes = IntArray(0)
+      return
+    }
+    val size = types.size()
+    val arr = if (itemTypes.size == size) itemTypes else IntArray(size)
+    for (i in 0 until size) {
+      arr[i] = types.getInt(i)
+    }
+    itemTypes = arr
+    for (s in 0 until poolSize) {
+      val bound = slotBoundItem[s]
+      if (bound in 0 until size) {
+        slotLastType[s] = arr[bound]
+      }
+    }
+  }
+
+  private fun getItemType(index: Int): Int =
+      if (index in itemTypes.indices) itemTypes[index] else INVALID_TYPE
+
   public fun setEstimatedItemSize(sizeDp: Float) {
     if (sizeDp > 0f && measuredCount == 0) {
       estimatedItemHeightPx =
@@ -254,17 +279,20 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     val newBound = IntArray(clamped) { INVALID_INDEX }
     val newMounted = IntArray(clamped) { INVALID_INDEX }
     val newPending = BooleanArray(clamped)
+    val newTypes = IntArray(clamped) { INVALID_TYPE }
     val copy = min(poolSize, clamped)
     for (i in 0 until copy) {
       newSlots[i] = slots[i]
       newBound[i] = slotBoundItem[i]
       newMounted[i] = slotMountedItem[i]
       newPending[i] = slotPendingBind[i]
+      newTypes[i] = slotLastType[i]
     }
     slots = newSlots
     slotBoundItem = newBound
     slotMountedItem = newMounted
     slotPendingBind = newPending
+    slotLastType = newTypes
     prevSlotVisible = BooleanArray(clamped)
     poolSize = clamped
   }
@@ -803,6 +831,8 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
 
   private fun fling(velocityY: Int) {
     lastFlingY = 0
+    lastScrollDir = if (velocityY >= 0) 1 else -1
+    lastVelocityY = velocityY.toFloat()
     scroller.fling(
         0,
         0,
@@ -814,6 +844,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
         Int.MAX_VALUE / 2,
     )
     startMomentumIfNeeded()
+    maybePrefetchAsync()
     postFling()
   }
 
@@ -966,6 +997,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
 
     Systrace.beginSection(Systrace.TRACE_TAG_REACT, "ReactFastListView.layoutSlotsAndFill")
     try {
+      val syncBudgetStartNs = System.nanoTime()
       var pass = 0
       while (pass < 4) {
         pass++
@@ -998,7 +1030,9 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
         }
 
         if (missingSyncSlots != null && missingSyncSlots.isNotEmpty()) {
-          if (allowSyncBind && !isInSyncBind && !isInLayoutPass && isAttachedToWindow) {
+          val syncElapsedNs = System.nanoTime() - syncBudgetStartNs
+          val withinSyncBudget = pass == 1 || syncElapsedNs < MAX_SYNC_BIND_BUDGET_NS
+          if (allowSyncBind && withinSyncBudget && !isInSyncBind && !isInLayoutPass && isAttachedToWindow) {
             // First flush any paused/deferred async mount items on the UI thread before hitting JS
             // synchronously — often the visible item is already committed and half-created!
             val reactContext = context as? ReactContext
@@ -1031,12 +1065,41 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
                 continue
               }
             }
+            // During extreme blur-speed flings, cap same-frame sync binds to 2 slots so we don't
+            // freeze the UI thread mounting 4+ heavy posts at once; dispatch the rest
+            // asynchronously so the next frame fills immediately.
+            val maxSyncPerPass =
+                if (abs(lastVelocityY) > BLUR_FLING_VELOCITY_PX_S) 2 else missingSyncSlots.size
+            val syncBatch =
+                if (missingSyncSlots.size > maxSyncPerPass) {
+                  missingSyncSlots.subList(0, maxSyncPerPass)
+                } else {
+                  missingSyncSlots
+                }
+            val asyncOverflow =
+                if (missingSyncSlots.size > maxSyncPerPass) {
+                  ArrayList(missingSyncSlots.subList(maxSyncPerPass, missingSyncSlots.size))
+                } else {
+                  null
+                }
             isInSyncBind = true
             try {
-              dispatchBindSlotsEvent(missingSyncSlots, visFirst, visLast, synchronous = true)
+              dispatchBindSlotsEvent(syncBatch, visFirst, visLast, synchronous = true)
               fabricUiManager?.flushPendingMountItemsSynchronously()
             } finally {
               isInSyncBind = false
+            }
+            if (asyncOverflow != null && asyncOverflow.isNotEmpty()) {
+              for (k in asyncOverflow.indices) {
+                val s = (asyncOverflow[k] ushr 32).toInt()
+                if (s in 0 until poolSize) {
+                  slotPendingBind[s] = true
+                }
+              }
+              dispatchBindSlotsEvent(asyncOverflow, visFirst, visLast, synchronous = false)
+              normalizeAnchor()
+              clampAnchor()
+              break
             }
             // Newly mounted slots may have updated measuredHeights — clamp & re-check once.
             normalizeAnchor()
@@ -1204,13 +1267,13 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
   private fun countReadyAhead(visFirst: Int, visLast: Int): Int {
     var ready = 0
     if (lastScrollDir >= 0) {
-      val end = min(itemCount - 1, visLast + 10)
+      val end = min(itemCount - 1, visLast + 16)
       for (idx in (visLast + 1)..end) {
         val s = itemToSlot.get(idx, INVALID_INDEX)
         if (s in 0 until poolSize && slotMountedItem[s] == idx) ready++ else break
       }
     } else {
-      val start = max(0, visFirst - 10)
+      val start = max(0, visFirst - 16)
       for (idx in (visFirst - 1) downTo start) {
         val s = itemToSlot.get(idx, INVALID_INDEX)
         if (s in 0 until poolSize && slotMountedItem[s] == idx) ready++ else break
@@ -1225,21 +1288,28 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     }
     val (visFirst, visLast) = computeVisibleRange()
     val pendingNow = countPendingAsyncBinds()
-    // Pipeline JS rendering in parallel with time-sliced UI mounting: keep 2 items in flight
-    // normally (1 mounting on UI, 1 rendering on JS), and 3 when the pre-rendered runway shrinks
-    // below 6 items so extreme flings never catch up to an unmounted slot.
     val readyAhead = countReadyAhead(visFirst, visLast)
-    val maxPending = if (readyAhead < 6) 3 else MAX_PENDING_ASYNC_BINDS
+    val isFastFling = abs(lastVelocityY) > FAST_FLING_VELOCITY_PX_S
+    // Scale prefetch pipeline depth and batch size dynamically with fling velocity and runway.
+    val maxPending =
+        when {
+          readyAhead < 4 -> 6
+          isFastFling || readyAhead < 8 -> 4
+          else -> MAX_PENDING_ASYNC_BINDS
+        }
     if (pendingNow >= maxPending) {
       return
     }
-    val batchLimit = min(PREFETCH_BATCH_SIZE, maxPending - pendingNow)
+    val desiredBatch = if (readyAhead < 5 || isFastFling) 2 else PREFETCH_BATCH_SIZE
+    val batchLimit = min(desiredBatch, maxPending - pendingNow)
     if (batchLimit <= 0) {
       return
     }
     val prefetchBatch = ArrayList<Long>(batchLimit)
 
-    val aheadCount = min(PREFETCH_AHEAD, max(3, poolSize - (visLast - visFirst + 1) - KEEP_BEHIND))
+    val targetAhead = if (isFastFling) PREFETCH_AHEAD_FAST else PREFETCH_AHEAD
+    val keepBehind = if (isFastFling) KEEP_BEHIND_FAST else KEEP_BEHIND
+    val aheadCount = min(targetAhead, max(4, poolSize - (visLast - visFirst + 1) - keepBehind))
     if (lastScrollDir >= 0) {
       // Scrolling down: prefetch ahead below viewport, then small buffer above.
       val end = min(itemCount - 1, visLast + aheadCount)
@@ -1300,6 +1370,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
   }
 
   private fun allocateSlotForItem(itemIndex: Int, visFirst: Int, visLast: Int): Int {
+    val wantedType = getItemType(itemIndex)
     // 1. Prefer an unused slot.
     for (s in 0 until poolSize) {
       if (slotBoundItem[s] == INVALID_INDEX) {
@@ -1308,7 +1379,11 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
       }
     }
 
-    // 2. Evict the offscreen slot farthest from the viewport (biasing eviction behind scroll dir).
+    // 2. Evict an offscreen slot with strict priority:
+    //    (a) Never cannibalize prefetched slots AHEAD of scroll direction when behind slots exist.
+    //    (b) Avoid evicting in-flight async binds.
+    //    (c) Among behind-direction slots past the KEEP_BEHIND back-buffer, prefer matching type.
+    //    (d) Tie-break by distance from viewport.
     var bestSlot = INVALID_INDEX
     var bestScore = Int.MIN_VALUE
     for (s in 0 until poolSize) {
@@ -1318,7 +1393,17 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
       }
       val dist = if (bound < visFirst) visFirst - bound else bound - visLast
       val isBehindDir = (lastScrollDir >= 0 && bound < visFirst) || (lastScrollDir < 0 && bound > visLast)
-      val score = dist * 2 + (if (isBehindDir) 1000 else 0)
+      val typeMatch = wantedType != INVALID_TYPE && slotLastType[s] == wantedType
+      var score = dist * 2
+      if (isBehindDir) {
+        score += 100000
+      }
+      if (slotPendingBind[s]) {
+        score -= 50000
+      }
+      if (typeMatch && isBehindDir && dist > KEEP_BEHIND) {
+        score += 10000
+      }
       if (score > bestScore) {
         bestScore = score
         bestSlot = s
@@ -1337,6 +1422,10 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     }
     slotBoundItem[slotIndex] = newItemIndex
     slotPendingBind[slotIndex] = false
+    val t = getItemType(newItemIndex)
+    if (t != INVALID_TYPE) {
+      slotLastType[slotIndex] = t
+    }
     itemToSlot.put(newItemIndex, slotIndex)
   }
 
@@ -1491,12 +1580,18 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
 
   private companion object {
     private const val INVALID_INDEX = -1
+    private const val INVALID_TYPE = -1
     private const val INVALID_HEIGHT = -1
-    private const val DEFAULT_POOL_SIZE = 36
+    private const val DEFAULT_POOL_SIZE = 44
     private const val MIN_ESTIMATE_PX = 60
     private const val MAX_ESTIMATE_PX = 1400
-    private const val PREFETCH_AHEAD = 16
+    private const val PREFETCH_AHEAD = 18
+    private const val PREFETCH_AHEAD_FAST = 28
     private const val KEEP_BEHIND = 6
+    private const val KEEP_BEHIND_FAST = 5
+    private const val FAST_FLING_VELOCITY_PX_S = 2200f
+    private const val BLUR_FLING_VELOCITY_PX_S = 5000f
+    private const val MAX_SYNC_BIND_BUDGET_NS = 10_000_000L
     private const val PREFETCH_BATCH_SIZE = 1
     private const val MAX_PENDING_ASYNC_BINDS = 2
     private const val OFFSCREEN_TRANSLATION_Y = -100000f
