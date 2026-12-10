@@ -14,6 +14,11 @@ import * as RNTesterListFbInternal from './RNTesterListFbInternal';
 
 const Components: Array<RNTesterModuleInfo> = [
   {
+    key: 'BlueskyFeedExample',
+    category: 'ListView',
+    module: require('../examples/BlueskyFeed/BlueskyFeedExample').default,
+  },
+  {
     key: 'ActivityIndicatorExample',
     category: 'UI',
     module: require('../examples/ActivityIndicator/ActivityIndicatorExample'),

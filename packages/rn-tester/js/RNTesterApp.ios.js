@@ -12,6 +12,8 @@ import type {RNTesterModuleInfo} from './types/RNTesterTypes';
 import type {Node} from 'react';
 
 import RNTesterModuleContainer from './components/RNTesterModuleContainer';
+// $FlowFixMe[untyped-import]
+import BlueskyFeedRepro from './examples/BlueskyFeed/BlueskyFeedRepro';
 import SnapshotViewIOS from './examples/Snapshot/SnapshotViewIOS.ios';
 import RNTesterApp from './RNTesterAppShared';
 import RNTesterList from './utils/RNTesterList';
@@ -24,7 +26,16 @@ AppRegistry.registerComponent('SetPropertiesExampleApp', () =>
 AppRegistry.registerComponent('RootViewSizeFlexibilityExampleApp', () =>
   require('./examples/RootViewSizeFlexibilityExample/RootViewSizeFlexibilityExampleApp'),
 );
-AppRegistry.registerComponent('RNTesterApp', () => RNTesterApp);
+function RNTesterAppRoot(props: any): React.Node {
+  if (
+    props?.exampleFromAppetizeParams === 'rntester://example/BlueskyFeedExample'
+  ) {
+    return <BlueskyFeedRepro />;
+  }
+  return <RNTesterApp {...props} />;
+}
+
+AppRegistry.registerComponent('RNTesterApp', () => RNTesterAppRoot);
 
 // Register suitable examples for snapshot tests
 RNTesterList.Components.concat(RNTesterList.APIs).forEach(
