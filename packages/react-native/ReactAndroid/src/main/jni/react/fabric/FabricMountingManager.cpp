@@ -29,7 +29,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cfenv>
 #include <cmath>
 #include <deque>
 #include <string_view>
@@ -292,15 +291,11 @@ inline std::pair<int, int> computeBufferSizes(
 }
 
 inline float scale(Float value, Float pointScaleFactor) {
-  std::feclearexcept(FE_ALL_EXCEPT);
   float result = value * pointScaleFactor;
-  if (std::fetestexcept(FE_OVERFLOW) != 0) {
-    LOG(ERROR) << "Binding::scale - FE_OVERFLOW - value: " << value
-               << " pointScaleFactor: " << pointScaleFactor
-               << " result: " << result;
-  }
-  if (std::fetestexcept(FE_UNDERFLOW) != 0) {
-    LOG(ERROR) << "Binding::scale - FE_UNDERFLOW - value: " << value
+  // Test the product rather than the floating-point status flags, which take a
+  // library call and a status register access each
+  if (std::isinf(result) && !std::isinf(value)) {
+    LOG(ERROR) << "Binding::scale - overflow - value: " << value
                << " pointScaleFactor: " << pointScaleFactor
                << " result: " << result;
   }
