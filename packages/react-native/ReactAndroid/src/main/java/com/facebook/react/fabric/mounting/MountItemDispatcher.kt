@@ -19,6 +19,7 @@ import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.RetryableMountingLayerException
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem
+import com.facebook.react.fabric.mounting.mountitems.IntBufferBatchMountItem
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.tracing.PerformanceTracer
@@ -36,12 +37,18 @@ internal class MountItemDispatcher(
   private val preMountItems: Queue<MountItem> = ConcurrentLinkedQueue()
   private val surfaceIdsToPull: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+  private val deferredMountItems: ArrayDeque<MountItem> = ArrayDeque()
+
+  /** Number of currently deferred mount items waiting for the next frame. */
+  fun deferredMountItemsCount(): Int = deferredMountItems.size
+
   /**
    * @return true if any mount items, pre-mount items, view commands or pulls of surfaces with an
    *   attached root view are still pending. The attach schedules the frame that pulls its surface.
    */
   fun hasPendingItems(): Boolean =
       !viewCommandMountItems.isEmpty() ||
+          deferredMountItems.isNotEmpty() ||
           !mountItems.isEmpty() ||
           !preMountItems.isEmpty() ||
           hasAttachedSurfaceIdsToPull()
@@ -111,6 +118,12 @@ internal class MountItemDispatcher(
   @UiThread
   @ThreadConfined(UI)
   fun tryDispatchMountItems() {
+    tryDispatchMountItems(Long.MAX_VALUE)
+  }
+
+  @UiThread
+  @ThreadConfined(UI)
+  fun tryDispatchMountItems(deadlineNanos: Long) {
     // If we're already dispatching, don't reenter but signal that a follow-up dispatch is
     // needed. This follows the same pattern as iOS's RCTMountingManager::initiateTransaction,
     // which uses _followUpTransactionRequired flag to ensure mount items
@@ -128,12 +141,12 @@ internal class MountItemDispatcher(
       inDispatch = true
 
       try {
-        dispatchMountItems()
+        dispatchMountItems(deadlineNanos)
       } finally {
         // Clean up after running dispatchMountItems - even if an exception was thrown
         inDispatch = false
       }
-    } while (followUpDispatchRequired)
+    } while (followUpDispatchRequired && (deadlineNanos == Long.MAX_VALUE || System.nanoTime() <= deadlineNanos))
 
     // We call didDispatchMountItems regardless of whether we actually dispatched anything, since
     // NativeAnimatedModule relies on this for executing any animations that may have been
@@ -178,12 +191,25 @@ internal class MountItemDispatcher(
    */
   @UiThread
   @ThreadConfined(UI)
-  private fun dispatchMountItems() {
+  private fun dispatchMountItems(deadlineNanos: Long) {
     batchedExecutionTime = 0
     runStartTime = SystemClock.uptimeMillis()
 
     val viewCommandMountItemsToDispatch = getAndResetViewCommandMountItems()
-    val mountItemsToDispatch = getAndResetMountItems()
+    val newMountItems = getAndResetMountItems()
+    val mountItemsToDispatch: List<MountItem>? =
+        if (deferredMountItems.isEmpty()) {
+          newMountItems
+        } else {
+          val combined = ArrayList<MountItem>(deferredMountItems.size + (newMountItems?.size ?: 0))
+          while (deferredMountItems.isNotEmpty()) {
+            combined.add(deferredMountItems.removeFirst())
+          }
+          if (newMountItems != null) {
+            combined.addAll(newMountItems)
+          }
+          combined
+        }
     val attachedSurfaceIdsToPull = getAttachedSurfaceIdsToPull()
 
     if (
@@ -309,7 +335,14 @@ internal class MountItemDispatcher(
               }
             }
 
-            for (mountItem in items) {
+            for (idx in items.indices) {
+              if (idx > 0 && deadlineNanos != Long.MAX_VALUE && System.nanoTime() > deadlineNanos) {
+                for (rem in idx until items.size) {
+                  deferredMountItems.addLast(items[rem])
+                }
+                break
+              }
+              val mountItem = items[idx]
               if (ReactNativeFeatureFlags.enableFabricLogs()) {
                 printMountItem(mountItem, "dispatchMountItems: Executing mountItem")
               }
@@ -321,7 +354,22 @@ internal class MountItemDispatcher(
               }
 
               try {
-                executeOrEnqueue(mountItem)
+                if (
+                    mountItem is IntBufferBatchMountItem &&
+                        deadlineNanos != Long.MAX_VALUE &&
+                        !mountingManager.isWaitingForViewAttach(mountItem.getSurfaceId())
+                ) {
+                  val completed = mountItem.executeWithDeadline(mountingManager, deadlineNanos)
+                  if (!completed) {
+                    deferredMountItems.addLast(mountItem)
+                    for (rem in (idx + 1) until items.size) {
+                      deferredMountItems.addLast(items[rem])
+                    }
+                    break
+                  }
+                } else {
+                  executeOrEnqueue(mountItem)
+                }
               } catch (e: Throwable) {
                 // If there's an exception, we want to log diagnostics in prod and rethrow.
                 FLog.e(TAG, "dispatchMountItems: caught exception, displaying mount state", e)

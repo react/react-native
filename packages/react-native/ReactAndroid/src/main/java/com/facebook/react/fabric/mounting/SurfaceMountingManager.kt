@@ -537,7 +537,7 @@ internal constructor(
   internal fun createView(
       componentName: String,
       reactTag: Int,
-      props: ReadableMap,
+      props: ReadableMap?,
       stateWrapper: StateWrapper?,
       eventEmitterWrapper: EventEmitterWrapper?,
       isLayoutable: Boolean,
@@ -582,7 +582,7 @@ internal constructor(
   private fun createViewUnsafe(
       componentName: String,
       reactTag: Int,
-      props: ReadableMap,
+      props: ReadableMap?,
       stateWrapper: StateWrapper?,
       eventEmitterWrapper: EventEmitterWrapper?,
       isLayoutable: Boolean,
@@ -592,7 +592,7 @@ internal constructor(
         "SurfaceMountingManager::createViewUnsafe($componentName)",
     )
     try {
-      val propMap = ReactStylesDiffMap(props)
+      val propMap = if (props != null) ReactStylesDiffMap(props) else null
       val viewState =
           ViewState(reactTag).apply {
             this.currentProps = propMap

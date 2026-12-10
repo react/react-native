@@ -227,6 +227,13 @@ export class AnimatedEvent {
           this._callListeners(...args);
         };
       } else {
+        if (this._listeners.length === 0) {
+          // $FlowFixMe[prop-missing]
+          this._callListeners.__isNativeEmptyHandler = true;
+        } else {
+          // $FlowFixMe[prop-missing]
+          this._callListeners.__isNativeEmptyHandler = false;
+        }
         return this._callListeners;
       }
     }

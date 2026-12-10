@@ -33,6 +33,7 @@
 #include <cmath>
 #include <deque>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace facebook::react {
@@ -347,15 +348,27 @@ jni::local_ref<jobject> getProps(
     }
 #endif
 
+    if (diff.empty()) {
+      return nullptr;
+    }
     return ReadableNativeMap::newObjectCxxArgs(std::move(diff));
   }
   if (ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid()) {
     if (oldProps == nullptr) {
+      if (newProps->rawProps.empty()) {
+        return nullptr;
+      }
       return ReadableNativeMap::newObjectCxxArgs(newProps->rawProps);
     } else {
-      return ReadableNativeMap::newObjectCxxArgs(
-          diffDynamicProps(oldProps->rawProps, newProps->rawProps));
+      auto diff = diffDynamicProps(oldProps->rawProps, newProps->rawProps);
+      if (diff.empty()) {
+        return nullptr;
+      }
+      return ReadableNativeMap::newObjectCxxArgs(std::move(diff));
     }
+  }
+  if (newProps->rawProps.empty()) {
+    return nullptr;
   }
   return ReadableNativeMap::newObjectCxxArgs(newProps->rawProps);
 }
@@ -654,6 +667,10 @@ void FabricMountingManager::executeMount(
     const EventEmitter* eventEmitter;
   };
   std::unordered_map<Tag, CreatedView> createdViews;
+  std::unordered_set<Tag> updatedTags;
+  std::unordered_set<Tag> insertedParents;
+  bool canRecycleDeletesFirst =
+      !maintainMutationOrder && ReactNativeFeatureFlags::enableViewRecycling();
   std::deque<ShadowView> preallocatedShadowViews;
 
   {
@@ -705,6 +722,12 @@ void FabricMountingManager::executeMount(
         }
         case ShadowViewMutation::Remove: {
           if (!isVirtual) {
+            if (canRecycleDeletesFirst &&
+                (insertedParents.contains(parentTag) ||
+                 createdViews.contains(parentTag) ||
+                 createdViews.contains(oldChildShadowView.tag))) {
+              canRecycleDeletesFirst = false;
+            }
             cppCommonMountItems.push_back(
                 CppMountItem::RemoveMountItem(
                     parentTag, oldChildShadowView, index));
@@ -712,6 +735,11 @@ void FabricMountingManager::executeMount(
           break;
         }
         case ShadowViewMutation::Delete: {
+          if (canRecycleDeletesFirst &&
+              (createdViews.contains(oldChildShadowView.tag) ||
+               updatedTags.contains(oldChildShadowView.tag))) {
+            canRecycleDeletesFirst = false;
+          }
           (maintainMutationOrder ? cppCommonMountItems : cppDeleteMountItems)
               .push_back(CppMountItem::DeleteMountItem(oldChildShadowView));
           if (allocatedViewTags.erase(oldChildShadowView.tag) != 1) {
@@ -721,6 +749,9 @@ void FabricMountingManager::executeMount(
           break;
         }
         case ShadowViewMutation::Update: {
+          if (canRecycleDeletesFirst) {
+            updatedTags.insert(newChildShadowView.tag);
+          }
           if (!isVirtual) {
             if (!allocatedViewTags.contains(newChildShadowView.tag)) {
               LOG(ERROR) << "Emitting update for unallocated view "
@@ -805,6 +836,10 @@ void FabricMountingManager::executeMount(
               createdView->second.eventEmitter ==
                   newChildShadowView.eventEmitter.get();
           if (!isVirtual) {
+            if (canRecycleDeletesFirst) {
+              insertedParents.insert(parentTag);
+              updatedTags.insert(newChildShadowView.tag);
+            }
             // Insert item
             cppCommonMountItems.push_back(
                 CppMountItem::InsertMountItem(
@@ -915,6 +950,48 @@ void FabricMountingManager::executeMount(
           break;
         }
       }
+    }
+  }
+
+  // When view recycling is enabled and it is safe to run all removes & deletes
+  // before creates & inserts in this transaction, reorder cppCommonMountItems as
+  // Remove -> Delete -> Create -> Insert so recycled views deleted in this same
+  // commit are immediately popped from the recycling pool by Create instructions
+  // with zero fresh Android View allocations.
+  if (canRecycleDeletesFirst && !cppDeleteMountItems.empty()) {
+    bool safeToReorder = true;
+    for (const auto& delItem : cppDeleteMountItems) {
+      Tag tag = delItem.oldChildShadowView.tag;
+      if (createdViews.contains(tag) || updatedTags.contains(tag)) {
+        safeToReorder = false;
+        break;
+      }
+    }
+    if (safeToReorder) {
+      std::vector<CppMountItem> reordered;
+      reordered.reserve(
+          cppCommonMountItems.size() + cppDeleteMountItems.size());
+      for (auto& item : cppCommonMountItems) {
+        if (item.type == CppMountItem::Type::Remove) {
+          reordered.push_back(std::move(item));
+        }
+      }
+      for (auto& item : cppDeleteMountItems) {
+        reordered.push_back(std::move(item));
+      }
+      cppDeleteMountItems.clear();
+      for (auto& item : cppCommonMountItems) {
+        if (item.type == CppMountItem::Type::Create) {
+          reordered.push_back(std::move(item));
+        }
+      }
+      for (auto& item : cppCommonMountItems) {
+        if (item.type != CppMountItem::Type::Remove &&
+            item.type != CppMountItem::Type::Create) {
+          reordered.push_back(std::move(item));
+        }
+      }
+      cppCommonMountItems = std::move(reordered);
     }
   }
 

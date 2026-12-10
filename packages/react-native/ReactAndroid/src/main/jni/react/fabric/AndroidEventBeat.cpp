@@ -44,4 +44,9 @@ void AndroidEventBeat::request() const {
   }
 }
 
+void AndroidEventBeat::requestSynchronous(Tag tag) const {
+  EventBeat::requestSynchronous(tag);
+  induce();
+}
+
 } // namespace facebook::react

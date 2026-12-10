@@ -27,6 +27,9 @@ class AndroidEventBeat final : public EventBeat, public EventBeatManagerObserver
 
   void request() const override;
 
+  using EventBeat::requestSynchronous;
+  void requestSynchronous(Tag tag) const override;
+
  private:
   EventBeatManager *eventBeatManager_;
   jni::global_ref<jobject> javaUIManager_;

@@ -67,7 +67,25 @@ internal class IntBufferBatchMountItem(
     Systrace.endSection(Systrace.TRACE_TAG_REACT)
   }
 
+  private var resumeI: Int = 0
+  private var resumeJ: Int = 0
+  private var resumeType: Int = 0
+  private var resumeRemaining: Int = 0
+  private var isPaused: Boolean = false
+  private var hasInsertedAny: Boolean = false
+
   override fun execute(mountingManager: MountingManager) {
+    executeWithDeadline(mountingManager, Long.MAX_VALUE)
+  }
+
+  /**
+   * Executes this batch up to [deadlineNanos], pausing cleanly only at safe points before any
+   * [INSTRUCTION_INSERT] has run (after [INSTRUCTION_DELETE] or every 4 views inside
+   * [INSTRUCTION_CREATE]) so the attached View hierarchy stays 100% atomic and consistent.
+   *
+   * @return true if the entire batch completed, false if paused for resumption on the next frame.
+   */
+  internal fun executeWithDeadline(mountingManager: MountingManager, deadlineNanos: Long): Boolean {
     val surfaceMountingManager = mountingManager.getSurfaceManager(surfaceId)
     if (surfaceMountingManager == null) {
       FLog.e(
@@ -75,24 +93,38 @@ internal class IntBufferBatchMountItem(
           "Skipping batch of MountItems; no SurfaceMountingManager found for [%d].",
           surfaceId,
       )
-      return
+      return true
     }
     if (surfaceMountingManager.isStopped) {
       FLog.e(TAG, "Skipping batch of MountItems; was stopped [%d].", surfaceId)
-      return
+      return true
     }
     if (ReactNativeFeatureFlags.enableFabricLogs()) {
       FLog.d(TAG, "Executing IntBufferBatchMountItem on surface [%d]", surfaceId)
     }
 
     beginMarkers("mountViews")
-    var i = 0
-    var j = 0
-    while (i < intBufferLen) {
-      val rawType = intBuffer[i++]
-      val type = rawType and INSTRUCTION_FLAG_MULTIPLE.inv()
-      val numInstructions =
-          (if ((rawType and INSTRUCTION_FLAG_MULTIPLE) != 0) intBuffer[i++] else 1)
+    var i = if (isPaused) resumeI else 0
+    var j = if (isPaused) resumeJ else 0
+    var pendingType = if (isPaused) resumeType else 0
+    var pendingCount = if (isPaused) resumeRemaining else 0
+    isPaused = false
+    var opsExecutedThisCall = 0
+
+    while (pendingCount > 0 || i < intBufferLen) {
+      val type: Int
+      val numInstructions: Int
+      if (pendingCount > 0) {
+        type = pendingType
+        numInstructions = pendingCount
+        pendingType = 0
+        pendingCount = 0
+      } else {
+        val rawType = intBuffer[i++]
+        type = rawType and INSTRUCTION_FLAG_MULTIPLE.inv()
+        numInstructions =
+            (if ((rawType and INSTRUCTION_FLAG_MULTIPLE) != 0) intBuffer[i++] else 1)
+      }
 
       val args = arrayOf("numInstructions", numInstructions.toString())
 
@@ -102,31 +134,64 @@ internal class IntBufferBatchMountItem(
           args,
           args.size,
       )
+      var pausedMidLoop = false
       for (k in 0 until numInstructions) {
+        if (
+            type == INSTRUCTION_CREATE &&
+                !hasInsertedAny &&
+                opsExecutedThisCall >= 4 &&
+                (k and 3) == 0 &&
+                deadlineNanos != Long.MAX_VALUE &&
+                System.nanoTime() > deadlineNanos
+        ) {
+          resumeI = i
+          resumeJ = j
+          resumeType = type
+          resumeRemaining = numInstructions - k
+          isPaused = true
+          pausedMidLoop = true
+          break
+        }
         when (type) {
           INSTRUCTION_CREATE -> {
             val fabricComponentName = componentNames[intBuffer[i++]]
             surfaceMountingManager.createView(
                 fabricComponentName,
                 intBuffer[i++],
-                objBuffer[j++] as ReadableMap,
+                objBuffer[j++] as ReadableMap?,
                 objBuffer[j++] as StateWrapper?,
                 objBuffer[j++] as EventEmitterWrapper?,
                 intBuffer[i++] == 1,
             )
+            opsExecutedThisCall++
           }
-          INSTRUCTION_DELETE -> surfaceMountingManager.deleteView(intBuffer[i++])
+          INSTRUCTION_DELETE -> {
+            surfaceMountingManager.deleteView(intBuffer[i++])
+            opsExecutedThisCall++
+          }
           INSTRUCTION_INSERT -> {
+            hasInsertedAny = true
             val tag = intBuffer[i++]
             val parentTag = intBuffer[i++]
             surfaceMountingManager.addViewAt(parentTag, tag, intBuffer[i++])
+            opsExecutedThisCall++
           }
-          INSTRUCTION_REMOVE ->
-              surfaceMountingManager.removeViewAt(intBuffer[i++], intBuffer[i++], intBuffer[i++])
-          INSTRUCTION_UPDATE_PROPS ->
-              surfaceMountingManager.updateProps(intBuffer[i++], objBuffer[j++] as ReadableMap)
-          INSTRUCTION_UPDATE_STATE ->
-              surfaceMountingManager.updateState(intBuffer[i++], objBuffer[j++] as StateWrapper?)
+          INSTRUCTION_REMOVE -> {
+            surfaceMountingManager.removeViewAt(intBuffer[i++], intBuffer[i++], intBuffer[i++])
+            opsExecutedThisCall++
+          }
+          INSTRUCTION_UPDATE_PROPS -> {
+            val reactTag = intBuffer[i++]
+            val props = objBuffer[j++] as ReadableMap?
+            if (props != null) {
+              surfaceMountingManager.updateProps(reactTag, props)
+            }
+            opsExecutedThisCall++
+          }
+          INSTRUCTION_UPDATE_STATE -> {
+            surfaceMountingManager.updateState(intBuffer[i++], objBuffer[j++] as StateWrapper?)
+            opsExecutedThisCall++
+          }
           INSTRUCTION_UPDATE_LAYOUT -> {
             val reactTag = intBuffer[i++]
             val parentTag = intBuffer[i++]
@@ -146,15 +211,18 @@ internal class IntBufferBatchMountItem(
                 displayType,
                 layoutDirection,
             )
+            opsExecutedThisCall++
           }
-          INSTRUCTION_UPDATE_PADDING ->
-              surfaceMountingManager.updatePadding(
-                  intBuffer[i++],
-                  intBuffer[i++],
-                  intBuffer[i++],
-                  intBuffer[i++],
-                  intBuffer[i++],
-              )
+          INSTRUCTION_UPDATE_PADDING -> {
+            surfaceMountingManager.updatePadding(
+                intBuffer[i++],
+                intBuffer[i++],
+                intBuffer[i++],
+                intBuffer[i++],
+                intBuffer[i++],
+            )
+            opsExecutedThisCall++
+          }
           INSTRUCTION_UPDATE_OVERFLOW_INSET -> {
             val reactTag = intBuffer[i++]
             val overflowInsetLeft = intBuffer[i++]
@@ -169,12 +237,14 @@ internal class IntBufferBatchMountItem(
                 overflowInsetRight,
                 overflowInsetBottom,
             )
+            opsExecutedThisCall++
           }
           INSTRUCTION_UPDATE_EVENT_EMITTER -> {
             val eventEmitterWrapper = objBuffer[j++] as EventEmitterWrapper?
             if (eventEmitterWrapper != null) {
               surfaceMountingManager.updateEventEmitter(intBuffer[i++], eventEmitterWrapper)
             }
+            opsExecutedThisCall++
           }
           else -> {
             throw IllegalArgumentException(
@@ -184,8 +254,28 @@ internal class IntBufferBatchMountItem(
         }
       }
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
+      if (pausedMidLoop) {
+        endMarkers()
+        return false
+      }
+      if (
+          type == INSTRUCTION_DELETE &&
+              !hasInsertedAny &&
+              i < intBufferLen &&
+              deadlineNanos != Long.MAX_VALUE &&
+              System.nanoTime() > deadlineNanos
+      ) {
+        resumeI = i
+        resumeJ = j
+        resumeType = 0
+        resumeRemaining = 0
+        isPaused = true
+        endMarkers()
+        return false
+      }
     }
     endMarkers()
+    return true
   }
 
   override fun getSurfaceId(): Int = surfaceId

@@ -56,6 +56,17 @@ internal class FabricEventDispatcher(
     scheduleDispatchOfBatchedEvents()
   }
 
+  /**
+   * Dispatches an event strictly to native [EventDispatcherListener]s (such as
+   * NativeAnimatedNodesManager) without forwarding across JNI to JS when JS has no listener.
+   */
+  public fun dispatchEventToNativeListenersOnly(event: Event<*>) {
+    for (listener in listeners) {
+      listener.onEventDispatch(event)
+    }
+    event.dispose()
+  }
+
   private fun dispatchSynchronous(event: Event<*>) {
     Systrace.beginSection(
         Systrace.TRACE_TAG_REACT,

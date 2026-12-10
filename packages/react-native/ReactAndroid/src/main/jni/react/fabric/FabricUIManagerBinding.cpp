@@ -789,6 +789,9 @@ void FabricUIManagerBinding::mergeReactRevision(SurfaceId surfaceId) {
 
 void FabricUIManagerBinding::schedulerDidRequestPreliminaryViewAllocation(
     const ShadowNode& shadowNode) {
+  if (ReactNativeFeatureFlags::disableViewPreallocationAndroid()) {
+    return;
+  }
   auto mountingManager = getMountingManager("preallocateView");
   if (!mountingManager) {
     return;

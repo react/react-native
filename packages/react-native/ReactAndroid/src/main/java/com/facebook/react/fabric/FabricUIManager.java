@@ -1343,6 +1343,7 @@ public class FabricUIManager
         boolean firstEventForFrame =
             mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
         if (firstEventForFrame) {
+          mDispatchUIFrameCallback.schedule();
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
@@ -1351,6 +1352,15 @@ public class FabricUIManager
 
     mMountingManager.dispatchEvent(
         surfaceId, reactTag, eventName, canCoalesceEvent, params, eventCategory, eventTimestamp);
+  }
+
+  @UiThread
+  @ThreadConfined(UI)
+  public void flushPendingMountItemsSynchronously() {
+    UiThreadUtil.assertOnUiThread();
+    if (!mDestroyed && mMountItemDispatcher.hasPendingItems()) {
+      mMountItemDispatcher.tryDispatchMountItems();
+    }
   }
 
   @Override
@@ -1760,18 +1770,21 @@ public class FabricUIManager
         mBinding.driveCxxAnimations();
       }
 
-      if (mBinding != null) {
+      if (!ReactNativeFeatureFlags.disableViewPreallocationAndroid() && mBinding != null) {
         mBinding.drainPreallocateViewsQueue();
       }
 
       try {
         // First, execute as many pre mount items as we can within frameTimeNanos time.
-        // If not all pre mount items were executed, following may happen:
-        //   1. In case there are view commands or mount items in MountItemDispatcher: execute
-        //   remaining pre mount items.
-        //   2. In case there are no view commands or mount items, wait until next frame.
-        mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
-        mMountItemDispatcher.tryDispatchMountItems();
+        if (!ReactNativeFeatureFlags.disableViewPreallocationAndroid()) {
+          mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
+        }
+        // Adaptive per-frame mount budget: ~5.5ms in steady state (keeping UI mount + draw + GPU
+        // comfortably under 16.6ms), scaling up to 8.5ms when deferred commits build up during
+        // sustained extreme flings so prefetch never starves into a synchronous bind.
+        long mountBudgetNanos =
+            mMountItemDispatcher.deferredMountItemsCount() >= 2 ? 8_500_000L : 5_500_000L;
+        mMountItemDispatcher.tryDispatchMountItems(frameTimeNanos + mountBudgetNanos);
       } catch (Exception ex) {
         FLog.e(TAG, "Exception thrown when executing UIFrameGuarded", ex);
         mIsMountingEnabled = false;
