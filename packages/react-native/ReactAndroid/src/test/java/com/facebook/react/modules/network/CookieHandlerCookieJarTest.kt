@@ -10,6 +10,7 @@
 package com.facebook.react.modules.network
 
 import android.util.Log
+import com.facebook.react.common.ReactConstants
 import java.io.IOException
 import java.net.CookieHandler
 import java.net.URI
@@ -207,7 +208,9 @@ class CookieHandlerCookieJarTest {
   }
 
   private fun warnings(): List<String> =
-      ShadowLog.getLogs().filter { it.type == Log.WARN }.map { it.msg }
+      ShadowLog.getLogs()
+          .filter { it.type == Log.WARN && it.tag.substringAfterLast(':') == ReactConstants.TAG }
+          .map { it.msg }
 
   private class FakeCookieHandler(
       private val stored: Map<String, List<String>> = emptyMap(),
