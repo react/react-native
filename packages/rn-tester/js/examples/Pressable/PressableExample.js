@@ -12,6 +12,7 @@ import type {RNTesterModule} from '../../types/RNTesterTypes';
 
 import RNTesterText from '../../components/RNTesterText';
 import * as PressableExampleFbInternal from './PressableExampleFbInternal';
+import PressableNativeDrivenAnimationExample from './PressableNativeDrivenAnimationExample';
 import * as React from 'react';
 import {
   Alert,
@@ -694,6 +695,17 @@ const examples = [
       '<Pressable> components expose native methods like `measure`.' as string,
     render: function (): React.Node {
       return <PressableNativeMethods />;
+    },
+  },
+  {
+    title: 'Pressable with a native-driven animation',
+    name: 'native-driven-animation',
+    description: ('A <Pressable> scaled by a native-driven animation. While ' +
+      'the box is growing, press the blue area away from the red center ' +
+      'with a slight finger movement. Both onPressIn and onPress should ' +
+      'fire, and measure() should reflect the current animated size.') as string,
+    render: function (): React.Node {
+      return <PressableNativeDrivenAnimationExample />;
     },
   },
   {
