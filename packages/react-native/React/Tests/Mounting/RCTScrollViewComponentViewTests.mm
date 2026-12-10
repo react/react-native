@@ -13,8 +13,6 @@
 #import <React/RCTTouchableComponentViewProtocol.h>
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
-#import <react/featureflags/ReactNativeFeatureFlags.h>
-#import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #import <react/renderer/components/scrollview/ScrollContentViewState.h>
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
@@ -57,8 +55,6 @@ using facebook::react::EventLogger;
 using facebook::react::EventQueue;
 using facebook::react::EventQueueProcessor;
 using facebook::react::RawEvent;
-using facebook::react::ReactNativeFeatureFlags;
-using facebook::react::ReactNativeFeatureFlagsDefaults;
 using facebook::react::RuntimeScheduler;
 using facebook::react::ScrollContentViewComponentDescriptor;
 using facebook::react::ScrollContentViewShadowNode;
@@ -70,30 +66,6 @@ using facebook::react::StateData;
 using facebook::react::StatePipe;
 using facebook::react::StateUpdate;
 using facebook::react::TouchEventEmitter;
-
-class ImmediateScrollContentFeatureFlags : public ReactNativeFeatureFlagsDefaults {
- public:
-  bool enableImmediateUpdateModeForScrollContentView() override
-  {
-    return true;
-  }
-};
-
-class ScopedScrollContentFeatureFlags {
- public:
-  explicit ScopedScrollContentFeatureFlags(bool enabled)
-  {
-    ReactNativeFeatureFlags::dangerouslyReset();
-    if (enabled) {
-      ReactNativeFeatureFlags::override(std::make_unique<ImmediateScrollContentFeatureFlags>());
-    }
-  }
-
-  ~ScopedScrollContentFeatureFlags()
-  {
-    ReactNativeFeatureFlags::dangerouslyReset();
-  }
-};
 
 class ScrollContentStateDispatch {
  public:
@@ -614,33 +586,12 @@ class TouchEventRecorder {
   XCTAssertTrue(UIEdgeInsetsEqualToEdgeInsets(view.contentInset, UIEdgeInsetsMake(20, 15, 40, 25)));
 }
 
-- (void)testScrollContentSafeAreaSetterDefaultsToAsynchronousStateUpdate
+- (void)testScrollContentSafeAreaSetterUsesImmediateStateUpdate
 {
-  ScopedScrollContentFeatureFlags flags(false);
-  ScrollContentStateDispatch stateDispatch;
-  RCTScrollContentViewComponentView *view = [RCTScrollContentViewComponentView new];
-  [view updateState:stateDispatch.state() oldState:nullptr];
-  XCTAssertFalse(facebook::react::ReactNativeFeatureFlags::enableImmediateUpdateModeForScrollContentView());
-
-  [view setSafeAreaPadding:UIEdgeInsetsMake(20, 0, 10, 0) contentInsetAdjustment:UIEdgeInsetsMake(7, 0, 3, 0)];
-
-  XCTAssertEqual(stateDispatch.nativeStateChanges, 0u);
-  stateDispatch.flushQueuedState();
-  XCTAssertEqual(stateDispatch.nativeStateChanges, 1u);
-  XCTAssertEqual(stateDispatch.latestData.safeAreaPadding.top, 20);
-  XCTAssertEqual(stateDispatch.latestData.safeAreaPadding.bottom, 10);
-  XCTAssertEqual(stateDispatch.latestData.contentInsetAdjustment.top, 7);
-  XCTAssertEqual(stateDispatch.latestData.contentInsetAdjustment.bottom, 3);
-}
-
-- (void)testScrollContentSafeAreaSetterFlagUsesImmediateStateUpdate
-{
-  ScopedScrollContentFeatureFlags flags(true);
   ScrollContentStateDispatch stateDispatch;
   RCTScrollContentViewComponentView *view = [RCTScrollContentViewComponentView new];
   [view updateState:stateDispatch.state() oldState:nullptr];
   stateDispatch.queueUnrelatedState();
-  XCTAssertTrue(facebook::react::ReactNativeFeatureFlags::enableImmediateUpdateModeForScrollContentView());
 
   [view setSafeAreaPadding:UIEdgeInsetsMake(20, 0, 10, 0) contentInsetAdjustment:UIEdgeInsetsMake(7, 0, 3, 0)];
 
@@ -662,35 +613,14 @@ class TouchEventRecorder {
   XCTAssertEqual(stateDispatch.latestUnrelatedData.safeAreaPadding.top, 99);
 }
 
-- (void)testScrollContentFinalizeDefaultsToAsynchronousStateUpdate
+- (void)testScrollContentFinalizeUsesImmediateStateUpdate
 {
-  ScopedScrollContentFeatureFlags flags(false);
-  ScrollContentStateDispatch stateDispatch;
-  RCTScrollContentViewComponentView *view = [RCTScrollContentViewComponentView new];
-  [view setSafeAreaPadding:UIEdgeInsetsMake(20, 0, 10, 0) contentInsetAdjustment:UIEdgeInsetsMake(7, 0, 3, 0)];
-  [view updateState:stateDispatch.state() oldState:nullptr];
-  XCTAssertEqual(stateDispatch.nativeStateChanges, 0u);
-  XCTAssertFalse(facebook::react::ReactNativeFeatureFlags::enableImmediateUpdateModeForScrollContentView());
-
-  [view finalizeUpdates:RNComponentViewUpdateMaskState];
-
-  XCTAssertEqual(stateDispatch.nativeStateChanges, 0u);
-  stateDispatch.flushQueuedState();
-  XCTAssertEqual(stateDispatch.nativeStateChanges, 1u);
-  XCTAssertEqual(stateDispatch.latestData.safeAreaPadding.top, 20);
-  XCTAssertEqual(stateDispatch.latestData.contentInsetAdjustment.top, 7);
-}
-
-- (void)testScrollContentFinalizeFlagUsesImmediateStateUpdate
-{
-  ScopedScrollContentFeatureFlags flags(true);
   ScrollContentStateDispatch stateDispatch;
   RCTScrollContentViewComponentView *view = [RCTScrollContentViewComponentView new];
   [view setSafeAreaPadding:UIEdgeInsetsMake(20, 0, 10, 0) contentInsetAdjustment:UIEdgeInsetsMake(7, 0, 3, 0)];
   [view updateState:stateDispatch.state() oldState:nullptr];
   stateDispatch.queueUnrelatedState();
   XCTAssertEqual(stateDispatch.nativeStateChanges, 0u);
-  XCTAssertTrue(facebook::react::ReactNativeFeatureFlags::enableImmediateUpdateModeForScrollContentView());
 
   [view finalizeUpdates:RNComponentViewUpdateMaskState];
 
