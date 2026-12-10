@@ -37,9 +37,13 @@ public abstract class ReactActivity extends AppCompatActivity
       new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
+          // With the feature flag on, restore the previous state: a disabled callback can be
+          // reached by a started gesture or a library forwarding a press. Without it, keep the
+          // callback always enabled, as before.
+          boolean wasEnabled = isEnabled();
           setEnabled(false);
           onBackPressed();
-          setEnabled(true);
+          setEnabled(!ReactNativeFeatureFlags.enablePredictiveBackAndroid() || wasEnabled);
         }
       };
 
@@ -149,7 +153,8 @@ public abstract class ReactActivity extends AppCompatActivity
 
   @Override
   public void invokeDefaultOnBackPressed() {
-    if (isFinishing()) {
+    boolean predictiveBack = ReactNativeFeatureFlags.enablePredictiveBackAndroid();
+    if (predictiveBack && isFinishing()) {
       return;
     }
     // Disabling callback so the fallback logic (finish activity) can run
@@ -157,8 +162,9 @@ public abstract class ReactActivity extends AppCompatActivity
     boolean wasEnabled = mBackPressedCallback.isEnabled();
     mBackPressedCallback.setEnabled(false);
     super.onBackPressed();
-    // Restore the previous state: JS or native code may have disabled it on purpose.
-    mBackPressedCallback.setEnabled(wasEnabled);
+    // With the feature flag on, restore the previous state: JS or native code may have disabled it
+    // on purpose. Without it, re-enable it, as before.
+    mBackPressedCallback.setEnabled(!predictiveBack || wasEnabled);
   }
 
   @Override
