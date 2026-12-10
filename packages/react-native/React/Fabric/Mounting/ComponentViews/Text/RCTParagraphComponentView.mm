@@ -32,6 +32,10 @@ using namespace facebook::react;
                                     frame:(CGRect)frame
                            containerFrame:(CGRect *)containerFrame;
 
+- (NSTextStorage *)laidOutTextStorageForAttributedString:(const facebook::react::AttributedString &)attributedString
+                                     paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
+                                                   frame:(CGRect)frame;
+
 @end
 
 static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributedString)
@@ -56,11 +60,114 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 @end
 
 #if !TARGET_OS_TV
-@interface RCTParagraphComponentView () <UIEditMenuInteractionDelegate>
+// The paragraph view adopts `UITextInput` (non-editable) so that `UITextInteraction` can give selectable text the
+// system selection UI: word selection, handles, loupe, highlight, and the standard edit menu.
+@interface RCTParagraphComponentView () <UITextInput>
+@end
 
-@property (nonatomic, nullable) UIEditMenuInteraction *editMenuInteraction API_AVAILABLE(ios(16.0));
+@interface RCTParagraphTextPosition : UITextPosition
+
+@property (nonatomic, readonly) NSUInteger offset;
+
++ (instancetype)positionWithOffset:(NSUInteger)offset;
 
 @end
+
+@implementation RCTParagraphTextPosition
+
++ (instancetype)positionWithOffset:(NSUInteger)offset
+{
+  RCTParagraphTextPosition *position = [self new];
+  position->_offset = offset;
+  return position;
+}
+
+@end
+
+@interface RCTParagraphTextRange : UITextRange
+
+@property (nonatomic, readonly) NSRange range;
+
++ (instancetype)rangeWithRange:(NSRange)range;
+
+@end
+
+@implementation RCTParagraphTextRange
+
++ (instancetype)rangeWithRange:(NSRange)range
+{
+  RCTParagraphTextRange *textRange = [self new];
+  textRange->_range = range;
+  return textRange;
+}
+
+- (UITextPosition *)start
+{
+  return [RCTParagraphTextPosition positionWithOffset:_range.location];
+}
+
+- (UITextPosition *)end
+{
+  return [RCTParagraphTextPosition positionWithOffset:NSMaxRange(_range)];
+}
+
+- (BOOL)isEmpty
+{
+  return _range.length == 0;
+}
+
+@end
+
+@interface RCTParagraphTextSelectionRect : UITextSelectionRect
+@end
+
+@implementation RCTParagraphTextSelectionRect {
+  CGRect _rect;
+  BOOL _containsStart;
+  BOOL _containsEnd;
+}
+
+- (instancetype)initWithRect:(CGRect)rect containsStart:(BOOL)containsStart containsEnd:(BOOL)containsEnd
+{
+  if (self = [super init]) {
+    _rect = rect;
+    _containsStart = containsStart;
+    _containsEnd = containsEnd;
+  }
+  return self;
+}
+
+- (CGRect)rect
+{
+  return _rect;
+}
+
+- (NSWritingDirection)writingDirection
+{
+  return NSWritingDirectionNatural;
+}
+
+- (BOOL)containsStart
+{
+  return _containsStart;
+}
+
+- (BOOL)containsEnd
+{
+  return _containsEnd;
+}
+
+- (BOOL)isVertical
+{
+  return NO;
+}
+
+@end
+
+static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
+{
+  return ((RCTParagraphTextPosition *)position).offset;
+}
 #else
 @interface RCTParagraphComponentView ()
 @end
@@ -69,9 +176,17 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 @implementation RCTParagraphComponentView {
   ParagraphAttributes _paragraphAttributes;
   RCTParagraphComponentAccessibilityProvider *_accessibilityProvider;
-  UILongPressGestureRecognizer *_longPressGestureRecognizer;
   RCTParagraphTextView *_textView;
   CGRect _textLayoutFrame;
+#if !TARGET_OS_TV
+  UITextInteraction *_textInteraction;
+  id<UITextInputTokenizer> _tokenizer;
+  // Laid out like the drawn text; built on first use while the text is selectable.
+  NSTextStorage *_selectionTextStorage;
+  // `location` is `NSNotFound` when nothing is selected.
+  NSRange _selectedRange;
+  UIView *_emptyInputView;
+#endif
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -84,6 +199,9 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     _textView.backgroundColor = UIColor.clearColor;
     _textView.drawingFrame = self.bounds;
     self.contentView = _textView;
+#if !TARGET_OS_TV
+    _selectedRange = NSMakeRange(NSNotFound, 0);
+#endif
   }
 
   return self;
@@ -161,6 +279,9 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   _textView.state = newState;
   if (needsDisplay) {
     [_textView setNeedsDisplay];
+#if !TARGET_OS_TV
+    [self _textContentDidChange];
+#endif
   }
 
   // If the attributed string has changed, we need to notify the accessibility system that something changed,
@@ -205,6 +326,9 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   [super finalizeUpdates:updateMask];
   if ((updateMask & (RNComponentViewUpdateMaskState | RNComponentViewUpdateMaskLayoutMetrics)) != 0) {
     [self _updateTextViewFrame];
+#if !TARGET_OS_TV
+    [self _textLayoutDidChange];
+#endif
   }
 }
 
@@ -213,6 +337,13 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   [super prepareForRecycle];
   _textView.state = nullptr;
   _accessibilityProvider = nil;
+#if !TARGET_OS_TV
+  [self _clearSelection];
+  _selectionTextStorage = nil;
+  if (self.isFirstResponder) {
+    [self resignFirstResponder];
+  }
+#endif
 }
 
 - (void)_updateTextViewFrame
@@ -379,49 +510,85 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   return std::static_pointer_cast<const TouchEventEmitter>(eventEmitter);
 }
 
-#pragma mark - Context Menu
+#pragma mark - Text Selection
 
 #if !TARGET_OS_TV
 - (void)enableContextMenu
 {
-  _longPressGestureRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self
-                                                                              action:@selector(handleLongPress:)];
-
-  if (@available(iOS 16.0, *)) {
-    _editMenuInteraction = [[UIEditMenuInteraction alloc] initWithDelegate:self];
-    [self addInteraction:_editMenuInteraction];
-  }
-  [self addGestureRecognizer:_longPressGestureRecognizer];
+  _textInteraction = [UITextInteraction textInteractionForMode:UITextInteractionModeNonEditable];
+  _textInteraction.textInput = self;
+  [self addInteraction:_textInteraction];
 }
 
 - (void)disableContextMenu
 {
-  [self removeGestureRecognizer:_longPressGestureRecognizer];
-  if (@available(iOS 16.0, *)) {
-    [self removeInteraction:_editMenuInteraction];
-    _editMenuInteraction = nil;
+  [self _clearSelection];
+  if (_textInteraction) {
+    [self removeInteraction:_textInteraction];
+    _textInteraction = nil;
   }
-  _longPressGestureRecognizer = nil;
+  _selectionTextStorage = nil;
+  if (self.isFirstResponder) {
+    [self resignFirstResponder];
+  }
 }
 
-- (void)handleLongPress:(UILongPressGestureRecognizer *)gesture
+- (void)_textContentDidChange
 {
-  if (@available(iOS 16.0, macCatalyst 16.0, *)) {
-    CGPoint location = [gesture locationInView:self];
-    UIEditMenuConfiguration *config = [UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:location];
-    if (_editMenuInteraction) {
-      [_editMenuInteraction presentEditMenuWithConfiguration:config];
-    }
-  } else {
-    UIMenuController *menuController = [UIMenuController sharedMenuController];
+  _selectionTextStorage = nil;
+  [self _clearSelection];
+}
 
-    if (menuController.isMenuVisible) {
-      return;
-    }
-
-    [menuController showMenuFromView:self rect:self.bounds];
+- (void)_textLayoutDidChange
+{
+  _selectionTextStorage = nil;
+  if (_selectedRange.location != NSNotFound) {
+    // Ask the selection UI to fetch the new geometry.
+    [self.inputDelegate selectionWillChange:self];
+    [self.inputDelegate selectionDidChange:self];
   }
 }
+
+- (void)_clearSelection
+{
+  if (_selectedRange.location == NSNotFound) {
+    return;
+  }
+  [self.inputDelegate selectionWillChange:self];
+  _selectedRange = NSMakeRange(NSNotFound, 0);
+  [self.inputDelegate selectionDidChange:self];
+}
+
+- (nullable NSTextStorage *)_selectionTextStorage
+{
+  if (_selectionTextStorage == nil && _textView.state) {
+    const auto &stateData = _textView.state->getData();
+    auto textLayoutManager = stateData.layoutManager.lock();
+    if (textLayoutManager) {
+      RCTTextLayoutManager *nativeTextLayoutManager =
+          (RCTTextLayoutManager *)unwrapManagedObject(textLayoutManager->getNativeTextLayoutManager());
+      _selectionTextStorage = [nativeTextLayoutManager laidOutTextStorageForAttributedString:stateData.attributedString
+                                                                         paragraphAttributes:_paragraphAttributes
+                                                                                       frame:_textLayoutFrame];
+    }
+  }
+  return _selectionTextStorage;
+}
+
+- (NSUInteger)_textLength
+{
+  return [self _selectionTextStorage].length;
+}
+
+- (NSRange)_clampedRange:(UITextRange *)textRange
+{
+  NSUInteger length = [self _textLength];
+  NSUInteger start = MIN(RCTParagraphTextOffset(textRange.start), length);
+  NSUInteger end = MIN(MAX(RCTParagraphTextOffset(textRange.end), start), length);
+  return NSMakeRange(start, end - start);
+}
+
+#pragma mark - UIResponder
 
 - (BOOL)canBecomeFirstResponder
 {
@@ -429,20 +596,45 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   return paragraphProps.isSelectable;
 }
 
+- (BOOL)resignFirstResponder
+{
+  BOOL resigned = [super resignFirstResponder];
+  if (resigned) {
+    [self _clearSelection];
+  }
+  return resigned;
+}
+
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender
 {
   const auto &paragraphProps = static_cast<const ParagraphProps &>(*_props);
-
-  if (paragraphProps.isSelectable && action == @selector(copy:)) {
-    return YES;
+  if (!paragraphProps.isSelectable) {
+    return [self.nextResponder canPerformAction:action withSender:sender];
   }
 
-  return [self.nextResponder canPerformAction:action withSender:sender];
+  if (action == @selector(copy:)) {
+    return _selectedRange.location != NSNotFound && _selectedRange.length > 0;
+  }
+  if (action == @selector(selectAll:)) {
+    NSUInteger length = [self _textLength];
+    return length > 0 && (_selectedRange.location == NSNotFound || _selectedRange.length < length);
+  }
+  if (action == @selector(cut:) || action == @selector(paste:) || action == @selector(delete:) ||
+      action == @selector(select:)) {
+    return NO;
+  }
+  return [super canPerformAction:action withSender:sender];
 }
 
 - (void)copy:(id)sender
 {
-  NSAttributedString *attributedText = self.attributedText;
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  if (textStorage == nil || _selectedRange.location == NSNotFound || _selectedRange.length == 0) {
+    return;
+  }
+
+  NSRange range = NSIntersectionRange(_selectedRange, NSMakeRange(0, textStorage.length));
+  NSAttributedString *attributedText = [self.attributedText attributedSubstringFromRange:range];
 
   NSMutableDictionary *item = [NSMutableDictionary new];
 
@@ -458,6 +650,335 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
   UIPasteboard *pasteboard = [UIPasteboard generalPasteboard];
   pasteboard.items = @[ item ];
+}
+
+- (void)selectAll:(id)sender
+{
+  NSUInteger length = [self _textLength];
+  if (length == 0) {
+    return;
+  }
+  [self.inputDelegate selectionWillChange:self];
+  _selectedRange = NSMakeRange(0, length);
+  [self.inputDelegate selectionDidChange:self];
+}
+
+#pragma mark - UIKeyInput
+
+- (BOOL)hasText
+{
+  return [self _textLength] > 0;
+}
+
+- (void)insertText:(NSString *)text
+{
+}
+
+- (void)deleteBackward
+{
+}
+
+#pragma mark - UITextInput
+
+@synthesize inputDelegate = _inputDelegate;
+@synthesize markedTextStyle = _markedTextStyle;
+
+- (BOOL)isEditable
+{
+  return NO;
+}
+
+- (nullable UIView *)inputView
+{
+  if (@available(iOS 18.0, *)) {
+    // UIKit reads `isEditable` and shows no keyboard.
+    return [super inputView];
+  }
+  // Earlier versions do not read `isEditable`. An empty input view makes sure that no keyboard shows.
+  if (_emptyInputView == nil) {
+    _emptyInputView = [UIView new];
+  }
+  return _emptyInputView;
+}
+
+- (UIView *)textInputView
+{
+  return self;
+}
+
+- (nullable NSString *)textInRange:(UITextRange *)range
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  if (textStorage == nil) {
+    return nil;
+  }
+  return [textStorage.string substringWithRange:[self _clampedRange:range]];
+}
+
+- (void)replaceRange:(UITextRange *)range withText:(NSString *)text
+{
+}
+
+- (nullable UITextRange *)selectedTextRange
+{
+  if (_selectedRange.location == NSNotFound) {
+    return nil;
+  }
+  return [RCTParagraphTextRange rangeWithRange:_selectedRange];
+}
+
+- (void)setSelectedTextRange:(nullable UITextRange *)selectedTextRange
+{
+  _selectedRange = selectedTextRange ? [self _clampedRange:selectedTextRange] : NSMakeRange(NSNotFound, 0);
+}
+
+- (nullable UITextRange *)markedTextRange
+{
+  return nil;
+}
+
+- (void)setMarkedText:(nullable NSString *)markedText selectedRange:(NSRange)selectedRange
+{
+}
+
+- (void)unmarkText
+{
+}
+
+- (UITextPosition *)beginningOfDocument
+{
+  return [RCTParagraphTextPosition positionWithOffset:0];
+}
+
+- (UITextPosition *)endOfDocument
+{
+  return [RCTParagraphTextPosition positionWithOffset:[self _textLength]];
+}
+
+- (nullable UITextRange *)textRangeFromPosition:(UITextPosition *)fromPosition toPosition:(UITextPosition *)toPosition
+{
+  NSUInteger from = RCTParagraphTextOffset(fromPosition);
+  NSUInteger to = RCTParagraphTextOffset(toPosition);
+  return [RCTParagraphTextRange rangeWithRange:NSMakeRange(MIN(from, to), MAX(from, to) - MIN(from, to))];
+}
+
+- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position offset:(NSInteger)offset
+{
+  NSInteger newOffset = (NSInteger)RCTParagraphTextOffset(position) + offset;
+  if (newOffset < 0 || newOffset > (NSInteger)[self _textLength]) {
+    return nil;
+  }
+  return [RCTParagraphTextPosition positionWithOffset:newOffset];
+}
+
+- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position
+                                      inDirection:(UITextLayoutDirection)direction
+                                           offset:(NSInteger)offset
+{
+  switch (direction) {
+    case UITextLayoutDirectionRight:
+      return [self positionFromPosition:position offset:offset];
+    case UITextLayoutDirectionLeft:
+      return [self positionFromPosition:position offset:-offset];
+    case UITextLayoutDirectionUp:
+    case UITextLayoutDirectionDown: {
+      CGRect caretRect = [self caretRectForPosition:position];
+      CGFloat lineHeight = MAX(caretRect.size.height, 1);
+      CGFloat distance = lineHeight * offset;
+      CGPoint point = CGPointMake(
+          CGRectGetMidX(caretRect),
+          direction == UITextLayoutDirectionUp ? CGRectGetMidY(caretRect) - distance
+                                               : CGRectGetMidY(caretRect) + distance);
+      return [self closestPositionToPoint:point];
+    }
+  }
+  return nil;
+}
+
+- (NSComparisonResult)comparePosition:(UITextPosition *)position toPosition:(UITextPosition *)other
+{
+  NSUInteger offset = RCTParagraphTextOffset(position);
+  NSUInteger otherOffset = RCTParagraphTextOffset(other);
+  if (offset < otherOffset) {
+    return NSOrderedAscending;
+  }
+  if (offset > otherOffset) {
+    return NSOrderedDescending;
+  }
+  return NSOrderedSame;
+}
+
+- (NSInteger)offsetFromPosition:(UITextPosition *)from toPosition:(UITextPosition *)toPosition
+{
+  return (NSInteger)RCTParagraphTextOffset(toPosition) - (NSInteger)RCTParagraphTextOffset(from);
+}
+
+- (id<UITextInputTokenizer>)tokenizer
+{
+  if (_tokenizer == nil) {
+    _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self];
+  }
+  return _tokenizer;
+}
+
+- (nullable UITextPosition *)positionWithinRange:(UITextRange *)range
+                             farthestInDirection:(UITextLayoutDirection)direction
+{
+  switch (direction) {
+    case UITextLayoutDirectionLeft:
+    case UITextLayoutDirectionUp:
+      return range.start;
+    case UITextLayoutDirectionRight:
+    case UITextLayoutDirectionDown:
+      return range.end;
+  }
+  return nil;
+}
+
+- (nullable UITextRange *)characterRangeByExtendingPosition:(UITextPosition *)position
+                                                inDirection:(UITextLayoutDirection)direction
+{
+  NSUInteger offset = MIN(RCTParagraphTextOffset(position), [self _textLength]);
+  switch (direction) {
+    case UITextLayoutDirectionLeft:
+    case UITextLayoutDirectionUp:
+      return [RCTParagraphTextRange rangeWithRange:NSMakeRange(0, offset)];
+    case UITextLayoutDirectionRight:
+    case UITextLayoutDirectionDown:
+      return [RCTParagraphTextRange rangeWithRange:NSMakeRange(offset, [self _textLength] - offset)];
+  }
+  return nil;
+}
+
+- (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)position
+                                          inDirection:(UITextStorageDirection)direction
+{
+  return NSWritingDirectionNatural;
+}
+
+- (void)setBaseWritingDirection:(NSWritingDirection)writingDirection forRange:(UITextRange *)range
+{
+}
+
+#pragma mark - UITextInput Geometry
+
+- (CGRect)firstRectForRange:(UITextRange *)range
+{
+  NSArray<UITextSelectionRect *> *selectionRects = [self selectionRectsForRange:range];
+  if (selectionRects.count == 0) {
+    return [self caretRectForPosition:range.start];
+  }
+  return selectionRects.firstObject.rect;
+}
+
+- (CGRect)caretRectForPosition:(UITextPosition *)position
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  NSUInteger length = textStorage.length;
+  if (length == 0) {
+    return CGRectZero;
+  }
+
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  NSUInteger offset = MIN(RCTParagraphTextOffset(position), length);
+
+  // The caret goes before the character at `offset`, or after the last character at the end of the text.
+  BOOL atEnd = offset == length;
+  NSUInteger glyphIndex = [layoutManager glyphIndexForCharacterAtIndex:atEnd ? length - 1 : offset];
+  CGRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:nullptr];
+  CGFloat x;
+  if (atEnd) {
+    CGRect glyphRect = [layoutManager boundingRectForGlyphRange:NSMakeRange(glyphIndex, 1)
+                                                inTextContainer:textContainer];
+    x = CGRectGetMaxX(glyphRect);
+  } else {
+    x = lineRect.origin.x + [layoutManager locationForGlyphAtIndex:glyphIndex].x;
+  }
+
+  CGRect caretRect = CGRectMake(x, lineRect.origin.y, 2, lineRect.size.height);
+  return CGRectOffset(caretRect, _textLayoutFrame.origin.x, _textLayoutFrame.origin.y);
+}
+
+- (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  if (textStorage == nil) {
+    return @[];
+  }
+
+  NSRange characterRange = [self _clampedRange:range];
+  if (characterRange.length == 0) {
+    return @[];
+  }
+
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  NSRange glyphRange = [layoutManager glyphRangeForCharacterRange:characterRange actualCharacterRange:nullptr];
+
+  NSMutableArray<NSValue *> *rects = [NSMutableArray new];
+  CGPoint origin = _textLayoutFrame.origin;
+  [layoutManager
+      enumerateEnclosingRectsForGlyphRange:glyphRange
+                  withinSelectedGlyphRange:glyphRange
+                           inTextContainer:textContainer
+                                usingBlock:^(CGRect rect, __unused BOOL *stop) {
+                                  [rects addObject:[NSValue valueWithCGRect:CGRectOffset(rect, origin.x, origin.y)]];
+                                }];
+
+  NSMutableArray<UITextSelectionRect *> *selectionRects = [NSMutableArray arrayWithCapacity:rects.count];
+  [rects enumerateObjectsUsingBlock:^(NSValue *rect, NSUInteger index, __unused BOOL *stop) {
+    [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc] initWithRect:rect.CGRectValue
+                                                                    containsStart:index == 0
+                                                                      containsEnd:index == rects.count - 1]];
+  }];
+  return selectionRects;
+}
+
+- (NSUInteger)_characterIndexForPoint:(CGPoint)point fraction:(CGFloat *)fraction
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  CGPoint containerPoint = CGPointMake(point.x - _textLayoutFrame.origin.x, point.y - _textLayoutFrame.origin.y);
+  return [layoutManager characterIndexForPoint:containerPoint
+                               inTextContainer:textContainer
+      fractionOfDistanceBetweenInsertionPoints:fraction];
+}
+
+- (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  NSUInteger length = textStorage.length;
+  if (length == 0) {
+    return [RCTParagraphTextPosition positionWithOffset:0];
+  }
+
+  CGFloat fraction = 0;
+  NSUInteger index = [self _characterIndexForPoint:point fraction:&fraction];
+  if (index < length && fraction > 0.5) {
+    index = NSMaxRange([textStorage.string rangeOfComposedCharacterSequenceAtIndex:index]);
+  }
+  return [RCTParagraphTextPosition positionWithOffset:MIN(index, length)];
+}
+
+- (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point withinRange:(UITextRange *)range
+{
+  NSRange characterRange = [self _clampedRange:range];
+  NSUInteger offset = RCTParagraphTextOffset([self closestPositionToPoint:point]);
+  offset = MIN(MAX(offset, characterRange.location), NSMaxRange(characterRange));
+  return [RCTParagraphTextPosition positionWithOffset:offset];
+}
+
+- (nullable UITextRange *)characterRangeAtPoint:(CGPoint)point
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  if (textStorage.length == 0) {
+    return nil;
+  }
+
+  NSUInteger index = MIN([self _characterIndexForPoint:point fraction:nullptr], textStorage.length - 1);
+  return [RCTParagraphTextRange rangeWithRange:[textStorage.string rangeOfComposedCharacterSequenceAtIndex:index]];
 }
 #else
 - (void)enableContextMenu
