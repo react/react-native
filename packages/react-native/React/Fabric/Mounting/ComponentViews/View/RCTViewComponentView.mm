@@ -11,12 +11,14 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <algorithm>
 #import <ranges>
 #import <string_view>
 #import <unordered_set>
 
 #import <RCTSwiftUIWrapper/RCTSwiftUIContainerViewWrapper.h>
 #import <React/RCTAssert.h>
+#import <React/RCTBackgroundImageURLLoader.h>
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
 #import <React/RCTBoxShadow.h>
@@ -124,6 +126,8 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
   BOOL _focusable;
+  std::shared_ptr<ImageManager> _imageManager;
+  RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -851,6 +855,9 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
 {
   [super finalizeUpdates:updateMask];
   _useCustomContainerView = [self styleWouldClipOverflowInk];
+  if ((updateMask & RNComponentViewUpdateMaskProps) != 0) {
+    [self updateBackgroundImageURLRequests];
+  }
   if (!_needsInvalidateLayer) {
     return;
   }
@@ -891,6 +898,14 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   [self clearExistingBackgroundImageLayers];
+  _backgroundImageURLLoader = nil;
+
+  // Drop the clipping container of the previous owner. Fabric mounts a view's
+  // children before it applies that view's props, so a container left in place
+  // would receive the next owner's children. With the flag cleared, this getter
+  // moves any remaining subviews out and removes the container.
+  _useCustomContainerView = NO;
+  [self currentContainerView];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1150,8 +1165,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     effectiveContentView = _containerView;
   } else {
     if (_containerView) {
-      for (UIView *subview in _containerView.subviews) {
-        [effectiveContentView addSubview:subview];
+      // Put the children back below the layers this view draws itself (box
+      // shadows, outlines), where they sit when no container is used.
+      // `insertSubview:atIndex:` counts sublayers, so appending them after
+      // those layers would shift every later mount by one.
+      NSArray<UIView *> *subviews = _containerView.subviews;
+      for (NSUInteger index = 0; index < subviews.count; index++) {
+        [effectiveContentView insertSubview:subviews[index] atIndex:index];
       }
       effectiveContentView.clipsToBounds = _containerView.clipsToBounds;
       effectiveContentView.layer.mask = _containerView.layer.mask;
@@ -1333,6 +1353,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper beginFilterUpdates];
     [_swiftUIWrapper resetStyles];
   }
   self.layer.opacity = (float)_props->opacity;
@@ -1344,10 +1365,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         if (_swiftUIWrapper != nullptr && std::holds_alternative<DropShadowParams>(primitive.parameters)) {
           const auto &dropShadowParams = std::get<DropShadowParams>(primitive.parameters);
           UIColor *shadowColor = RCTUIColorFromSharedColor(dropShadowParams.color);
-          [_swiftUIWrapper updateDropShadow:@(dropShadowParams.standardDeviation)
-                                          x:@(dropShadowParams.offsetX)
-                                          y:@(dropShadowParams.offsetY)
-                                      color:shadowColor];
+          [_swiftUIWrapper addDropShadow:@(dropShadowParams.standardDeviation)
+                                       x:@(dropShadowParams.offsetX)
+                                       y:@(dropShadowParams.offsetY)
+                                   color:shadowColor];
         }
       } else if (std::holds_alternative<Float>(primitive.parameters)) {
         if (primitive.type == FilterType::Brightness) {
@@ -1358,27 +1379,27 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         } else if (primitive.type == FilterType::Blur) {
           if (_swiftUIWrapper != nullptr) {
             Float blurRadius = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateBlurRadius:@(blurRadius)];
+            [_swiftUIWrapper addBlurRadius:@(blurRadius)];
           }
         } else if (primitive.type == FilterType::Grayscale) {
           if (_swiftUIWrapper != nullptr) {
             Float grayscale = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateGrayscale:@(grayscale)];
+            [_swiftUIWrapper addGrayscale:@(grayscale)];
           }
         } else if (primitive.type == FilterType::Saturate) {
           if (_swiftUIWrapper != nullptr) {
             Float saturation = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateSaturation:@(saturation)];
+            [_swiftUIWrapper addSaturation:@(saturation)];
           }
         } else if (primitive.type == FilterType::Contrast) {
           if (_swiftUIWrapper != nullptr) {
             Float contrast = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateContrast:@(contrast)];
+            [_swiftUIWrapper addContrast:@(contrast)];
           }
         } else if (primitive.type == FilterType::HueRotate) {
           if (_swiftUIWrapper != nullptr) {
             Float hueRotateDegrees = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateHueRotate:@(hueRotateDegrees)];
+            [_swiftUIWrapper addHueRotate:@(hueRotateDegrees)];
           }
         }
       }
@@ -1398,6 +1419,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _filterLayer.zPosition = CGFLOAT_MAX;
       [layer addSublayer:_filterLayer];
     }
+  }
+  if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper commitFilterUpdates];
   }
 
   // background image
@@ -1428,32 +1452,51 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
       }
 
+      CGSize itemIntrinsicSize = backgroundPositioningArea.size;
+      BOOL itemHasIntrinsicRatio = NO;
+      UIImage *urlImage = nil;
+      if (const auto *urlBackgroundImage = std::get_if<URLBackgroundImage>(&backgroundImage)) {
+        urlImage = [_backgroundImageURLLoader imageForURI:urlBackgroundImage->uri];
+        // Bundled assets send their natural size in layout units. A plain url
+        // has none, so use the size of the decoded image.
+        if (urlBackgroundImage->intrinsicWidth > 0 && urlBackgroundImage->intrinsicHeight > 0) {
+          itemIntrinsicSize = CGSizeMake(urlBackgroundImage->intrinsicWidth, urlBackgroundImage->intrinsicHeight);
+          itemHasIntrinsicRatio = YES;
+        } else if (urlImage != nil) {
+          itemIntrinsicSize = urlImage.size;
+          itemHasIntrinsicRatio = YES;
+        }
+      }
+
       CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                       itemIntrinsicSize:backgroundPositioningArea.size
+                                                                       itemIntrinsicSize:itemIntrinsicSize
+                                                                   itemHasIntrinsicRatio:itemHasIntrinsicRatio
                                                                           backgroundSize:backgroundSize
                                                                         backgroundRepeat:backgroundRepeat];
 
-      CALayer *gradientLayer = nil;
+      CALayer *itemLayer = nil;
 
       if (std::holds_alternative<ConicGradient>(backgroundImage)) {
         const auto &conicGradient = std::get<ConicGradient>(backgroundImage);
-        gradientLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
+        itemLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
       } else if (std::holds_alternative<LinearGradient>(backgroundImage)) {
         const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
-        gradientLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
+        itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
       } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
-        gradientLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+        itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+      } else if (urlImage != nil) {
+        itemLayer = [RCTBackgroundImageUtils createURLImageLayerWithImage:urlImage size:backgroundImageSize];
       }
 
-      if (gradientLayer != nil) {
+      if (itemLayer != nil) {
         CALayer *backgroundImageLayer =
             [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
                                                            paintingArea:backgroundPaintingArea
                                                                itemSize:backgroundImageSize
                                                      backgroundPosition:backgroundPosition
                                                        backgroundRepeat:backgroundRepeat
-                                                              itemLayer:gradientLayer];
+                                                              itemLayer:itemLayer];
         [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
         backgroundImageLayer.masksToBounds = YES;
         backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
@@ -1480,7 +1523,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
           RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
           self.layer.bounds.size);
-      shadowLayer.zPosition = _borderLayer.zPosition;
+      // Below the border and the children, as CSS paints box shadows
+      // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
+      // background, unlike CSS, but are masked to outside the border box.
+      shadowLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 0.5;
       [layer addSublayer:shadowLayer];
       [_boxShadowLayers addObject:shadowLayer];
     }
@@ -1553,6 +1599,35 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   maskLayer.path = path;
   CGPathRelease(path);
   return maskLayer;
+}
+
+- (void)setBackgroundImageManager:(std::shared_ptr<ImageManager>)imageManager
+{
+  _imageManager = std::move(imageManager);
+}
+
+- (void)updateBackgroundImageURLRequests
+{
+  bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
+    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
+  });
+  if (!hasURLBackgroundImage || !_imageManager) {
+    // Releasing it cancels all loads
+    _backgroundImageURLLoader = nil;
+    return;
+  }
+
+  if (_backgroundImageURLLoader == nil) {
+    __weak RCTViewComponentView *weakSelf = self;
+    _backgroundImageURLLoader = [[RCTBackgroundImageURLLoader alloc] initWithImageManager:_imageManager
+                                                                                   onLoad:^{
+                                                                                     [weakSelf invalidateLayer];
+                                                                                   }];
+  }
+
+  const auto &eventTarget = _eventEmitter ? _eventEmitter->getEventTarget() : nullptr;
+  [_backgroundImageURLLoader loadBackgroundImages:_props->backgroundImage
+                                        surfaceId:eventTarget ? eventTarget->getSurfaceId() : -1];
 }
 
 - (void)clearExistingBackgroundImageLayers

@@ -7,7 +7,7 @@
  * @noflow
  * @nolint
  * @preventMunge
- * @generated SignedSource<<b2da61aa9e350b425820dfd464cce486>>
+ * @generated SignedSource<<42489dd566b7bc738c5c2ca3ed868e26>>
  *
  * This file was sync'd from the facebook/react repository.
  */
@@ -15,46 +15,6 @@
 "use strict";
 __DEV__ &&
   (function () {
-    function commitMount() {
-      throw Error(
-        "The current renderer does not support mutation. This error is likely caused by a bug in React. Please file an issue."
-      );
-    }
-    function traverseOwnerTreeUp(hierarchy, instance) {
-      hierarchy.unshift(instance);
-      instance = instance._debugOwner;
-      null != instance &&
-        "number" === typeof instance.tag &&
-        traverseOwnerTreeUp(hierarchy, instance);
-    }
-    function getHostProps(fiber) {
-      return (fiber = findCurrentHostFiber(fiber))
-        ? fiber.memoizedProps || emptyObject
-        : emptyObject;
-    }
-    function createHierarchy(fiberHierarchy) {
-      return fiberHierarchy.map(function (fiber) {
-        return {
-          name: getComponentNameFromType(fiber.type),
-          getInspectorData: function () {
-            return {
-              props: getHostProps(fiber),
-              measure: function (callback) {
-                var hostFiber = findCurrentHostFiber(fiber);
-                (hostFiber =
-                  null != hostFiber &&
-                  null !== hostFiber.stateNode &&
-                  hostFiber.stateNode.node) &&
-                  reactPrivateInterface.fabricUIManager.measure(
-                    hostFiber,
-                    callback
-                  );
-              }
-            };
-          }
-        };
-      });
-    }
     function findHook(fiber, id) {
       for (fiber = fiber.memoizedState; null !== fiber && 0 < id; )
         (fiber = fiber.next), id--;
@@ -119,8 +79,7 @@ __DEV__ &&
     }
     function scheduleRoot(root, element) {
       root.context === emptyContextObject &&
-        (0 === root.tag && flushPendingEffects(),
-        updateContainerImpl(root.current, 2, element, root, null, null),
+        (updateContainerImpl(root.current, 2, element, root, null, null),
         flushSyncWork());
     }
     function scheduleRefresh(root, update) {
@@ -157,359 +116,211 @@ __DEV__ &&
       });
       return array.sort().join(", ");
     }
+    function commitMount() {
+      throw Error(
+        "The current renderer does not support mutation. This error is likely caused by a bug in React. Please file an issue."
+      );
+    }
+    function traverseOwnerTreeUp(hierarchy, instance) {
+      hierarchy.unshift(instance);
+      instance = instance._debugOwner;
+      null != instance &&
+        "number" === typeof instance.tag &&
+        traverseOwnerTreeUp(hierarchy, instance);
+    }
+    function getHostProps(fiber) {
+      return (fiber = findCurrentHostFiber(fiber))
+        ? fiber.memoizedProps || emptyObject
+        : emptyObject;
+    }
+    function createHierarchy(fiberHierarchy) {
+      return fiberHierarchy.map(function (fiber) {
+        return {
+          name: getComponentNameFromType(fiber.type),
+          getInspectorData: function () {
+            return {
+              props: getHostProps(fiber),
+              measure: function (callback) {
+                var hostFiber = findCurrentHostFiber(fiber);
+                (hostFiber =
+                  null != hostFiber &&
+                  null !== hostFiber.stateNode &&
+                  hostFiber.stateNode.node) &&
+                  reactPrivateInterface.fabricUIManager.measure(
+                    hostFiber,
+                    callback
+                  );
+              }
+            };
+          }
+        };
+      });
+    }
     function batchedUpdatesImpl(fn, bookkeeping) {
       return fn(bookkeeping);
     }
-    function currentTimeStamp() {
-      currentTimeStamp =
-        "object" === typeof performance &&
-        null !== performance &&
-        "function" === typeof performance.now
-          ? function () {
-              return performance.now();
-            }
-          : function () {
-              return Date.now();
-            };
-      return currentTimeStamp();
+    function getNearestMountedFiber(fiber) {
+      for (var node = fiber, nextNode = node; nextNode && !nextNode.alternate; )
+        (node = nextNode),
+          0 !== (node.flags & 4098) && (fiber = node.return),
+          (nextNode = node.return);
+      for (; node.return; ) node = node.return;
+      return 3 === node.tag ? fiber : null;
     }
-    function disabledLog() {}
-    function disableLogs() {
-      if (0 === disabledDepth) {
-        prevLog = console.log;
-        prevInfo = console.info;
-        prevWarn = console.warn;
-        prevError = console.error;
-        prevGroup = console.group;
-        prevGroupCollapsed = console.groupCollapsed;
-        prevGroupEnd = console.groupEnd;
-        var props = {
-          configurable: !0,
-          enumerable: !0,
-          value: disabledLog,
-          writable: !0
-        };
-        Object.defineProperties(console, {
-          info: props,
-          log: props,
-          warn: props,
-          error: props,
-          group: props,
-          groupCollapsed: props,
-          groupEnd: props
-        });
+    function assertIsMounted(fiber) {
+      if (getNearestMountedFiber(fiber) !== fiber)
+        throw Error("Unable to find node on an unmounted component.");
+    }
+    function findCurrentFiberUsingSlowPath(fiber) {
+      var alternate = fiber.alternate;
+      if (!alternate) {
+        alternate = getNearestMountedFiber(fiber);
+        if (null === alternate)
+          throw Error("Unable to find node on an unmounted component.");
+        return alternate !== fiber ? null : fiber;
       }
-      disabledDepth++;
-    }
-    function reenableLogs() {
-      disabledDepth--;
-      if (0 === disabledDepth) {
-        var props = { configurable: !0, enumerable: !0, writable: !0 };
-        Object.defineProperties(console, {
-          log: assign({}, props, { value: prevLog }),
-          info: assign({}, props, { value: prevInfo }),
-          warn: assign({}, props, { value: prevWarn }),
-          error: assign({}, props, { value: prevError }),
-          group: assign({}, props, { value: prevGroup }),
-          groupCollapsed: assign({}, props, { value: prevGroupCollapsed }),
-          groupEnd: assign({}, props, { value: prevGroupEnd })
-        });
-      }
-      0 > disabledDepth &&
-        console.error(
-          "disabledDepth fell below zero. This is a bug in React. Please file an issue."
-        );
-    }
-    function formatOwnerStack(error) {
-      var prevPrepareStackTrace = Error.prepareStackTrace;
-      Error.prepareStackTrace = void 0;
-      error = error.stack;
-      Error.prepareStackTrace = prevPrepareStackTrace;
-      error.startsWith("Error: react-stack-top-frame\n") &&
-        (error = error.slice(29));
-      prevPrepareStackTrace = error.indexOf("\n");
-      -1 !== prevPrepareStackTrace &&
-        (error = error.slice(prevPrepareStackTrace + 1));
-      prevPrepareStackTrace = error.indexOf("react_stack_bottom_frame");
-      -1 !== prevPrepareStackTrace &&
-        (prevPrepareStackTrace = error.lastIndexOf(
-          "\n",
-          prevPrepareStackTrace
-        ));
-      if (-1 !== prevPrepareStackTrace)
-        error = error.slice(0, prevPrepareStackTrace);
-      else return "";
-      return error;
-    }
-    function describeBuiltInComponentFrame(name) {
-      if (void 0 === prefix)
-        try {
-          throw Error();
-        } catch (x) {
-          var match = x.stack.trim().match(/\n( *(at )?)/);
-          prefix = (match && match[1]) || "";
-          suffix =
-            -1 < x.stack.indexOf("\n    at")
-              ? " (<anonymous>)"
-              : -1 < x.stack.indexOf("@")
-                ? "@unknown:0:0"
-                : "";
-        }
-      return "\n" + prefix + name + suffix;
-    }
-    function describeNativeComponentFrame(fn, construct) {
-      if (!fn || reentry) return "";
-      var frame = componentFrameCache.get(fn);
-      if (void 0 !== frame) return frame;
-      reentry = !0;
-      frame = Error.prepareStackTrace;
-      Error.prepareStackTrace = void 0;
-      var previousDispatcher = null;
-      previousDispatcher = ReactSharedInternals.H;
-      ReactSharedInternals.H = null;
-      disableLogs();
-      try {
-        var RunInRootFrame = {
-          DetermineComponentFrameRoot: function () {
-            try {
-              if (construct) {
-                var Fake = function () {
-                  throw Error();
-                };
-                Object.defineProperty(Fake.prototype, "props", {
-                  set: function () {
-                    throw Error();
-                  }
-                });
-                if ("object" === typeof Reflect && Reflect.construct) {
-                  try {
-                    Reflect.construct(Fake, []);
-                  } catch (x) {
-                    var control = x;
-                  }
-                  Reflect.construct(fn, [], Fake);
-                } else {
-                  try {
-                    Fake.call();
-                  } catch (x$1) {
-                    control = x$1;
-                  }
-                  Fake = !1;
-                  try {
-                    var prevProps = Object.getOwnPropertyDescriptor(
-                      fn.prototype,
-                      "props"
-                    );
-                    Object.defineProperty(fn.prototype, "props", {
-                      configurable: !0,
-                      set: function () {
-                        throw Error();
-                      }
-                    });
-                    Fake = !0;
-                    new fn();
-                  } finally {
-                    Fake &&
-                      (void 0 !== prevProps
-                        ? Object.defineProperty(
-                            fn.prototype,
-                            "props",
-                            prevProps
-                          )
-                        : delete fn.prototype.props);
-                  }
-                }
-              } else {
-                try {
-                  throw Error();
-                } catch (x$2) {
-                  control = x$2;
-                }
-                (Fake = fn()) &&
-                  "function" === typeof Fake.catch &&
-                  Fake.catch(function () {});
-              }
-            } catch (sample) {
-              if (sample && control && "string" === typeof sample.stack)
-                return [sample.stack, control.stack];
-            }
-            return [null, null];
+      for (var a = fiber, b = alternate; ; ) {
+        var parentA = a.return;
+        if (null === parentA) break;
+        var parentB = parentA.alternate;
+        if (null === parentB) {
+          b = parentA.return;
+          if (null !== b) {
+            a = b;
+            continue;
           }
-        };
-        RunInRootFrame.DetermineComponentFrameRoot.displayName =
-          "DetermineComponentFrameRoot";
-        var namePropDescriptor = Object.getOwnPropertyDescriptor(
-          RunInRootFrame.DetermineComponentFrameRoot,
-          "name"
-        );
-        namePropDescriptor &&
-          namePropDescriptor.configurable &&
-          Object.defineProperty(
-            RunInRootFrame.DetermineComponentFrameRoot,
-            "name",
-            { value: "DetermineComponentFrameRoot" }
-          );
-        var _RunInRootFrame$Deter =
-            RunInRootFrame.DetermineComponentFrameRoot(),
-          sampleStack = _RunInRootFrame$Deter[0],
-          controlStack = _RunInRootFrame$Deter[1];
-        if (sampleStack && controlStack) {
-          var sampleLines = sampleStack.split("\n"),
-            controlLines = controlStack.split("\n");
-          for (
-            _RunInRootFrame$Deter = namePropDescriptor = 0;
-            namePropDescriptor < sampleLines.length &&
-            !sampleLines[namePropDescriptor].includes(
-              "DetermineComponentFrameRoot"
-            );
-
-          )
-            namePropDescriptor++;
-          for (
-            ;
-            _RunInRootFrame$Deter < controlLines.length &&
-            !controlLines[_RunInRootFrame$Deter].includes(
-              "DetermineComponentFrameRoot"
-            );
-
-          )
-            _RunInRootFrame$Deter++;
-          if (
-            namePropDescriptor === sampleLines.length ||
-            _RunInRootFrame$Deter === controlLines.length
-          )
-            for (
-              namePropDescriptor = sampleLines.length - 1,
-                _RunInRootFrame$Deter = controlLines.length - 1;
-              1 <= namePropDescriptor &&
-              0 <= _RunInRootFrame$Deter &&
-              sampleLines[namePropDescriptor] !==
-                controlLines[_RunInRootFrame$Deter];
-
-            )
-              _RunInRootFrame$Deter--;
-          for (
-            ;
-            1 <= namePropDescriptor && 0 <= _RunInRootFrame$Deter;
-            namePropDescriptor--, _RunInRootFrame$Deter--
-          )
-            if (
-              sampleLines[namePropDescriptor] !==
-              controlLines[_RunInRootFrame$Deter]
-            ) {
-              if (1 !== namePropDescriptor || 1 !== _RunInRootFrame$Deter) {
-                do
-                  if (
-                    (namePropDescriptor--,
-                    _RunInRootFrame$Deter--,
-                    0 > _RunInRootFrame$Deter ||
-                      sampleLines[namePropDescriptor] !==
-                        controlLines[_RunInRootFrame$Deter])
-                  ) {
-                    var _frame =
-                      "\n" +
-                      sampleLines[namePropDescriptor].replace(
-                        " at new ",
-                        " at "
-                      );
-                    fn.displayName &&
-                      _frame.includes("<anonymous>") &&
-                      (_frame = _frame.replace("<anonymous>", fn.displayName));
-                    "function" === typeof fn &&
-                      componentFrameCache.set(fn, _frame);
-                    return _frame;
-                  }
-                while (1 <= namePropDescriptor && 0 <= _RunInRootFrame$Deter);
-              }
+          break;
+        }
+        if (parentA.child === parentB.child) {
+          for (parentB = parentA.child; parentB; ) {
+            if (parentB === a) return assertIsMounted(parentA), fiber;
+            if (parentB === b) return assertIsMounted(parentA), alternate;
+            parentB = parentB.sibling;
+          }
+          throw Error("Unable to find node on an unmounted component.");
+        }
+        if (a.return !== b.return) (a = parentA), (b = parentB);
+        else {
+          for (var didFindChild = !1, _child = parentA.child; _child; ) {
+            if (_child === a) {
+              didFindChild = !0;
+              a = parentA;
+              b = parentB;
               break;
             }
-        }
-      } finally {
-        (reentry = !1),
-          (ReactSharedInternals.H = previousDispatcher),
-          reenableLogs(),
-          (Error.prepareStackTrace = frame);
-      }
-      sampleLines = (sampleLines = fn ? fn.displayName || fn.name : "")
-        ? describeBuiltInComponentFrame(sampleLines)
-        : "";
-      "function" === typeof fn && componentFrameCache.set(fn, sampleLines);
-      return sampleLines;
-    }
-    function describeFiber(fiber, childFiber) {
-      switch (fiber.tag) {
-        case 26:
-        case 27:
-        case 5:
-          return describeBuiltInComponentFrame(fiber.type);
-        case 16:
-          return describeBuiltInComponentFrame("Lazy");
-        case 13:
-          return fiber.child !== childFiber && null !== childFiber
-            ? describeBuiltInComponentFrame("Suspense Fallback")
-            : describeBuiltInComponentFrame("Suspense");
-        case 19:
-          return describeBuiltInComponentFrame("SuspenseList");
-        case 0:
-        case 15:
-          return describeNativeComponentFrame(fiber.type, !1);
-        case 11:
-          return describeNativeComponentFrame(fiber.type.render, !1);
-        case 1:
-          return describeNativeComponentFrame(fiber.type, !0);
-        case 31:
-          return describeBuiltInComponentFrame("Activity");
-        case 30:
-          return describeBuiltInComponentFrame("ViewTransition");
-        default:
-          return "";
-      }
-    }
-    function getStackByFiberInDevAndProd(workInProgress) {
-      try {
-        var info = "",
-          previous = null;
-        do {
-          info += describeFiber(workInProgress, previous);
-          var debugInfo = workInProgress._debugInfo;
-          if (debugInfo)
-            for (var i = debugInfo.length - 1; 0 <= i; i--) {
-              var entry = debugInfo[i];
-              if ("string" === typeof entry.name) {
-                var JSCompiler_temp_const = info;
-                a: {
-                  var name = entry.name,
-                    env = entry.env,
-                    location = entry.debugLocation;
-                  if (null != location) {
-                    var childStack = formatOwnerStack(location),
-                      idx = childStack.lastIndexOf("\n"),
-                      lastLine =
-                        -1 === idx ? childStack : childStack.slice(idx + 1);
-                    if (-1 !== lastLine.indexOf(name)) {
-                      var JSCompiler_inline_result = "\n" + lastLine;
-                      break a;
-                    }
-                  }
-                  JSCompiler_inline_result = describeBuiltInComponentFrame(
-                    name + (env ? " [" + env + "]" : "")
-                  );
-                }
-                info = JSCompiler_temp_const + JSCompiler_inline_result;
-              }
+            if (_child === b) {
+              didFindChild = !0;
+              b = parentA;
+              a = parentB;
+              break;
             }
-          previous = workInProgress;
-          workInProgress = workInProgress.return;
-        } while (workInProgress);
-        return info;
-      } catch (x) {
-        return "\nError generating stack: " + x.message + "\n" + x.stack;
+            _child = _child.sibling;
+          }
+          if (!didFindChild) {
+            for (_child = parentB.child; _child; ) {
+              if (_child === a) {
+                didFindChild = !0;
+                a = parentB;
+                b = parentA;
+                break;
+              }
+              if (_child === b) {
+                didFindChild = !0;
+                b = parentB;
+                a = parentA;
+                break;
+              }
+              _child = _child.sibling;
+            }
+            if (!didFindChild)
+              throw Error(
+                "Child was not found in either parent set. This indicates a bug in React related to the return pointer. Please file an issue."
+              );
+          }
+        }
+        if (a.alternate !== b)
+          throw Error(
+            "Return fibers should always be each others' alternates. This error is likely caused by a bug in React. Please file an issue."
+          );
       }
+      if (3 !== a.tag)
+        throw Error("Unable to find node on an unmounted component.");
+      return a.stateNode.current === a ? fiber : alternate;
     }
-    function describeFunctionComponentFrameWithoutLineNumber(fn) {
-      return (fn = fn ? fn.displayName || fn.name : "")
-        ? describeBuiltInComponentFrame(fn)
-        : "";
+    function findCurrentHostFiber(parent) {
+      parent = findCurrentFiberUsingSlowPath(parent);
+      return null !== parent ? findCurrentHostFiberImpl(parent) : null;
+    }
+    function findCurrentHostFiberImpl(node) {
+      var tag = node.tag;
+      if (5 === tag || 26 === tag || 27 === tag || 6 === tag) return node;
+      for (node = node.child; null !== node; ) {
+        tag = findCurrentHostFiberImpl(node);
+        if (null !== tag) return tag;
+        node = node.sibling;
+      }
+      return null;
+    }
+    function traverseVisibleInstancesAndTextInstances(
+      child,
+      searchWithinHosts,
+      fn,
+      a,
+      b,
+      c
+    ) {
+      for (; null !== child; ) {
+        if (
+          ((5 === child.tag || 27 === child.tag || 6 === child.tag) &&
+            fn(child, a, b, c)) ||
+          ((22 !== child.tag || null === child.memoizedState) &&
+            (searchWithinHosts || (5 !== child.tag && 27 !== child.tag)) &&
+            traverseVisibleInstancesAndTextInstances(
+              child.child,
+              searchWithinHosts,
+              fn,
+              a,
+              b,
+              c
+            ))
+        )
+          return !0;
+        child = child.sibling;
+      }
+      return !1;
+    }
+    function getFragmentParentInstanceOrContainerFiber(fiber) {
+      for (fiber = fiber.return; null !== fiber; ) {
+        if (3 === fiber.tag || 5 === fiber.tag || 27 === fiber.tag)
+          return fiber;
+        fiber = fiber.return;
+      }
+      return null;
+    }
+    function findFragmentInstanceOrTextInstanceSiblings(
+      result,
+      self,
+      child,
+      state
+    ) {
+      for (; null !== child; ) {
+        if (child === self) state.foundSelf = !0;
+        else if (5 === child.tag || 27 === child.tag || 6 === child.tag) {
+          if (state.foundSelf) return (result[1] = child), !0;
+          result[0] = child;
+        } else if (
+          (22 !== child.tag || null === child.memoizedState) &&
+          findFragmentInstanceOrTextInstanceSiblings(
+            result,
+            self,
+            child.child,
+            state
+          )
+        )
+          return !0;
+        child = child.sibling;
+      }
+      return !1;
     }
     function getIteratorFn(maybeIterable) {
       if (null === maybeIterable || "object" !== typeof maybeIterable)
@@ -631,8 +442,6 @@ __DEV__ &&
           return "TracingMarker";
         case 30:
           return "ViewTransition";
-        case 17:
-        case 28:
         case 1:
         case 0:
         case 14:
@@ -651,591 +460,6 @@ __DEV__ &&
       }
       return null;
     }
-    function getCurrentFiberStackInDev() {
-      if (null === current) return "";
-      var workInProgress = current;
-      try {
-        var info = "";
-        6 === workInProgress.tag && (workInProgress = workInProgress.return);
-        switch (workInProgress.tag) {
-          case 26:
-          case 27:
-          case 5:
-            info += describeBuiltInComponentFrame(workInProgress.type);
-            break;
-          case 13:
-            info += describeBuiltInComponentFrame("Suspense");
-            break;
-          case 19:
-            info += describeBuiltInComponentFrame("SuspenseList");
-            break;
-          case 31:
-            info += describeBuiltInComponentFrame("Activity");
-            break;
-          case 30:
-            info += describeBuiltInComponentFrame("ViewTransition");
-            break;
-          case 0:
-          case 15:
-          case 1:
-            workInProgress._debugOwner ||
-              "" !== info ||
-              (info += describeFunctionComponentFrameWithoutLineNumber(
-                workInProgress.type
-              ));
-            break;
-          case 11:
-            workInProgress._debugOwner ||
-              "" !== info ||
-              (info += describeFunctionComponentFrameWithoutLineNumber(
-                workInProgress.type.render
-              ));
-        }
-        for (; workInProgress; )
-          if ("number" === typeof workInProgress.tag) {
-            var fiber = workInProgress;
-            workInProgress = fiber._debugOwner;
-            var debugStack = fiber._debugStack;
-            if (workInProgress && debugStack) {
-              var formattedStack = formatOwnerStack(debugStack);
-              "" !== formattedStack && (info += "\n" + formattedStack);
-            }
-          } else if (null != workInProgress.debugStack) {
-            var ownerStack = workInProgress.debugStack;
-            (workInProgress = workInProgress.owner) &&
-              ownerStack &&
-              (info += "\n" + formatOwnerStack(ownerStack));
-          } else break;
-        var JSCompiler_inline_result = info;
-      } catch (x) {
-        JSCompiler_inline_result =
-          "\nError generating stack: " + x.message + "\n" + x.stack;
-      }
-      return JSCompiler_inline_result;
-    }
-    function runWithFiberInDEV(fiber, callback, arg0, arg1, arg2, arg3, arg4) {
-      var previousFiber = current;
-      setCurrentFiber(fiber);
-      try {
-        return null !== fiber && fiber._debugTask
-          ? fiber._debugTask.run(
-              callback.bind(null, arg0, arg1, arg2, arg3, arg4)
-            )
-          : callback(arg0, arg1, arg2, arg3, arg4);
-      } finally {
-        setCurrentFiber(previousFiber);
-      }
-      throw Error(
-        "runWithFiberInDEV should never be called in production. This is a bug in React."
-      );
-    }
-    function setCurrentFiber(fiber) {
-      ReactSharedInternals.getCurrentStack =
-        null === fiber ? null : getCurrentFiberStackInDev;
-      isRendering = !1;
-      current = fiber;
-    }
-    function validateEventDispatches(event) {
-      var dispatchListeners = event._dispatchListeners,
-        dispatchInstances = event._dispatchInstances;
-      dispatchListeners = (event = isArrayImpl(dispatchListeners))
-        ? dispatchListeners.length
-        : dispatchListeners
-          ? 1
-          : 0;
-      var instancesIsArr = isArrayImpl(dispatchInstances);
-      dispatchInstances = instancesIsArr
-        ? dispatchInstances.length
-        : dispatchInstances
-          ? 1
-          : 0;
-      (instancesIsArr === event && dispatchInstances === dispatchListeners) ||
-        console.error("EventPluginUtils: Invalid `event`.");
-    }
-    function executeDispatch(event, listener, inst) {
-      event.currentTarget = getNodeFromInstance$1(inst);
-      inst = global.event;
-      global.event = event;
-      try {
-        listener(event);
-      } catch (error) {
-        hasError || ((hasError = !0), (caughtError = error));
-      }
-      global.event = inst;
-      event.currentTarget = null;
-    }
-    function executeDirectDispatch(event) {
-      validateEventDispatches(event);
-      var dispatchListener = event._dispatchListeners,
-        dispatchInstance = event._dispatchInstances;
-      if (isArrayImpl(dispatchListener)) throw Error("Invalid `event`.");
-      event.currentTarget = dispatchListener
-        ? getNodeFromInstance$1(dispatchInstance)
-        : null;
-      dispatchListener = dispatchListener ? dispatchListener(event) : null;
-      event.currentTarget = null;
-      event._dispatchListeners = null;
-      event._dispatchInstances = null;
-      return dispatchListener;
-    }
-    function functionThatReturnsTrue() {
-      return !0;
-    }
-    function functionThatReturnsFalse() {
-      return !1;
-    }
-    function SyntheticEvent(
-      dispatchConfig,
-      targetInst,
-      nativeEvent,
-      nativeEventTarget
-    ) {
-      delete this.nativeEvent;
-      delete this.preventDefault;
-      delete this.stopPropagation;
-      delete this.isDefaultPrevented;
-      delete this.isPropagationStopped;
-      this.dispatchConfig = dispatchConfig;
-      this._targetInst = targetInst;
-      this.nativeEvent = nativeEvent;
-      this._dispatchInstances = this._dispatchListeners = null;
-      dispatchConfig = this.constructor.Interface;
-      for (var propName in dispatchConfig)
-        dispatchConfig.hasOwnProperty(propName) &&
-          (delete this[propName],
-          (targetInst = dispatchConfig[propName])
-            ? (this[propName] = targetInst(nativeEvent))
-            : "target" === propName
-              ? (this.target = nativeEventTarget)
-              : (this[propName] = nativeEvent[propName]));
-      this.isDefaultPrevented = (
-        null != nativeEvent.defaultPrevented
-          ? nativeEvent.defaultPrevented
-          : !1 === nativeEvent.returnValue
-      )
-        ? functionThatReturnsTrue
-        : functionThatReturnsFalse;
-      this.isPropagationStopped = functionThatReturnsFalse;
-      return this;
-    }
-    function getPooledWarningPropertyDefinition(propName, getVal) {
-      function warn(action, result) {
-        console.error(
-          "This synthetic event is reused for performance reasons. If you're seeing this, you're %s `%s` on a released/nullified synthetic event. %s. If you must keep the original synthetic event around, use event.persist(). See https://react.dev/link/event-pooling for more information.",
-          action,
-          propName,
-          result
-        );
-      }
-      var isFunction = "function" === typeof getVal;
-      return {
-        configurable: !0,
-        set: function (val) {
-          warn(
-            isFunction ? "setting the method" : "setting the property",
-            "This is effectively a no-op"
-          );
-          return val;
-        },
-        get: function () {
-          warn(
-            isFunction ? "accessing the method" : "accessing the property",
-            isFunction ? "This is a no-op function" : "This is set to null"
-          );
-          return getVal;
-        }
-      };
-    }
-    function createOrGetPooledEvent(
-      dispatchConfig,
-      targetInst,
-      nativeEvent,
-      nativeInst
-    ) {
-      if (this.eventPool.length) {
-        var instance = this.eventPool.pop();
-        this.call(
-          instance,
-          dispatchConfig,
-          targetInst,
-          nativeEvent,
-          nativeInst
-        );
-        return instance;
-      }
-      return new this(dispatchConfig, targetInst, nativeEvent, nativeInst);
-    }
-    function releasePooledEvent(event) {
-      if (!(event instanceof this))
-        throw Error(
-          "Trying to release an event instance into a pool of a different type."
-        );
-      event.destructor();
-      10 > this.eventPool.length && this.eventPool.push(event);
-    }
-    function addEventPoolingTo(EventConstructor) {
-      EventConstructor.getPooled = createOrGetPooledEvent;
-      EventConstructor.eventPool = [];
-      EventConstructor.release = releasePooledEvent;
-    }
-    function isStartish(topLevelType) {
-      return "topTouchStart" === topLevelType;
-    }
-    function isMoveish(topLevelType) {
-      return "topTouchMove" === topLevelType;
-    }
-    function timestampForTouch(touch) {
-      return touch.timeStamp || touch.timestamp;
-    }
-    function getTouchIdentifier(_ref) {
-      _ref = _ref.identifier;
-      if (null == _ref) throw Error("Touch object is missing identifier.");
-      20 < _ref &&
-        console.error(
-          "Touch identifier %s is greater than maximum supported %s which causes performance issues backfilling array locations for all of the indices.",
-          _ref,
-          20
-        );
-      return _ref;
-    }
-    function recordTouchStart(touch) {
-      var identifier = getTouchIdentifier(touch),
-        touchRecord = touchBank[identifier];
-      touchRecord
-        ? ((touchRecord.touchActive = !0),
-          (touchRecord.startPageX = touch.pageX),
-          (touchRecord.startPageY = touch.pageY),
-          (touchRecord.startTimeStamp = timestampForTouch(touch)),
-          (touchRecord.currentPageX = touch.pageX),
-          (touchRecord.currentPageY = touch.pageY),
-          (touchRecord.currentTimeStamp = timestampForTouch(touch)),
-          (touchRecord.previousPageX = touch.pageX),
-          (touchRecord.previousPageY = touch.pageY),
-          (touchRecord.previousTimeStamp = timestampForTouch(touch)))
-        : ((touchRecord = {
-            touchActive: !0,
-            startPageX: touch.pageX,
-            startPageY: touch.pageY,
-            startTimeStamp: timestampForTouch(touch),
-            currentPageX: touch.pageX,
-            currentPageY: touch.pageY,
-            currentTimeStamp: timestampForTouch(touch),
-            previousPageX: touch.pageX,
-            previousPageY: touch.pageY,
-            previousTimeStamp: timestampForTouch(touch)
-          }),
-          (touchBank[identifier] = touchRecord));
-      touchHistory.mostRecentTimeStamp = timestampForTouch(touch);
-    }
-    function recordTouchMove(touch) {
-      var touchRecord = touchBank[getTouchIdentifier(touch)];
-      touchRecord
-        ? ((touchRecord.touchActive = !0),
-          (touchRecord.previousPageX = touchRecord.currentPageX),
-          (touchRecord.previousPageY = touchRecord.currentPageY),
-          (touchRecord.previousTimeStamp = touchRecord.currentTimeStamp),
-          (touchRecord.currentPageX = touch.pageX),
-          (touchRecord.currentPageY = touch.pageY),
-          (touchRecord.currentTimeStamp = timestampForTouch(touch)),
-          (touchHistory.mostRecentTimeStamp = timestampForTouch(touch)))
-        : console.warn(
-            "Cannot record touch move without a touch start.\nTouch Move: %s\nTouch Bank: %s",
-            printTouch(touch),
-            printTouchBank()
-          );
-    }
-    function recordTouchEnd(touch) {
-      var touchRecord = touchBank[getTouchIdentifier(touch)];
-      touchRecord
-        ? ((touchRecord.touchActive = !1),
-          (touchRecord.previousPageX = touchRecord.currentPageX),
-          (touchRecord.previousPageY = touchRecord.currentPageY),
-          (touchRecord.previousTimeStamp = touchRecord.currentTimeStamp),
-          (touchRecord.currentPageX = touch.pageX),
-          (touchRecord.currentPageY = touch.pageY),
-          (touchRecord.currentTimeStamp = timestampForTouch(touch)),
-          (touchHistory.mostRecentTimeStamp = timestampForTouch(touch)))
-        : console.warn(
-            "Cannot record touch end without a touch start.\nTouch End: %s\nTouch Bank: %s",
-            printTouch(touch),
-            printTouchBank()
-          );
-    }
-    function printTouch(touch) {
-      return JSON.stringify({
-        identifier: touch.identifier,
-        pageX: touch.pageX,
-        pageY: touch.pageY,
-        timestamp: timestampForTouch(touch)
-      });
-    }
-    function printTouchBank() {
-      var printed = JSON.stringify(touchBank.slice(0, 20));
-      20 < touchBank.length &&
-        (printed += " (original size: " + touchBank.length + ")");
-      return printed;
-    }
-    function accumulate(current, next) {
-      if (null == next)
-        throw Error("Accumulated items must not be null or undefined.");
-      return null == current
-        ? next
-        : isArrayImpl(current)
-          ? current.concat(next)
-          : isArrayImpl(next)
-            ? [current].concat(next)
-            : [current, next];
-    }
-    function accumulateInto(current, next) {
-      if (null == next)
-        throw Error("Accumulated items must not be null or undefined.");
-      if (null == current) return next;
-      if (isArrayImpl(current)) {
-        if (isArrayImpl(next))
-          return current.push.apply(current, next), current;
-        current.push(next);
-        return current;
-      }
-      return isArrayImpl(next) ? [current].concat(next) : [current, next];
-    }
-    function forEachAccumulated(arr, cb, scope) {
-      Array.isArray(arr) ? arr.forEach(cb, scope) : arr && cb.call(scope, arr);
-    }
-    function changeResponder(nextResponderInst, blockHostResponder) {
-      var oldResponderInst = responderInst;
-      responderInst = nextResponderInst;
-      if (null !== ResponderEventPlugin.GlobalResponderHandler)
-        ResponderEventPlugin.GlobalResponderHandler.onChange(
-          oldResponderInst,
-          nextResponderInst,
-          blockHostResponder
-        );
-    }
-    function getParent$1(inst) {
-      do inst = inst.return;
-      while (inst && 5 !== inst.tag);
-      return inst ? inst : null;
-    }
-    function traverseTwoPhase$1(inst, fn, arg) {
-      for (var path = []; inst; ) path.push(inst), (inst = getParent$1(inst));
-      for (inst = path.length; 0 < inst--; ) fn(path[inst], "captured", arg);
-      for (inst = 0; inst < path.length; inst++) fn(path[inst], "bubbled", arg);
-    }
-    function getListener$1(inst, registrationName) {
-      inst = inst.stateNode;
-      if (null === inst) return null;
-      inst = getFiberCurrentPropsFromNode$1(inst);
-      if (null === inst) return null;
-      if ((inst = inst[registrationName]) && "function" !== typeof inst)
-        throw Error(
-          "Expected `" +
-            registrationName +
-            "` listener to be a function, instead got a value of `" +
-            typeof inst +
-            "` type."
-        );
-      return inst;
-    }
-    function accumulateDirectionalDispatches$1(inst, phase, event) {
-      inst || console.error("Dispatching inst must not be null");
-      if (
-        (phase = getListener$1(
-          inst,
-          event.dispatchConfig.phasedRegistrationNames[phase]
-        ))
-      )
-        (event._dispatchListeners = accumulateInto(
-          event._dispatchListeners,
-          phase
-        )),
-          (event._dispatchInstances = accumulateInto(
-            event._dispatchInstances,
-            inst
-          ));
-    }
-    function accumulateDirectDispatchesSingle$1(event) {
-      if (event && event.dispatchConfig.registrationName) {
-        var inst = event._targetInst;
-        if (inst && event && event.dispatchConfig.registrationName) {
-          var listener = getListener$1(
-            inst,
-            event.dispatchConfig.registrationName
-          );
-          listener &&
-            ((event._dispatchListeners = accumulateInto(
-              event._dispatchListeners,
-              listener
-            )),
-            (event._dispatchInstances = accumulateInto(
-              event._dispatchInstances,
-              inst
-            )));
-        }
-      }
-    }
-    function accumulateTwoPhaseDispatchesSingleSkipTarget(event) {
-      if (event && event.dispatchConfig.phasedRegistrationNames) {
-        var targetInst = event._targetInst;
-        targetInst = targetInst ? getParent$1(targetInst) : null;
-        traverseTwoPhase$1(
-          targetInst,
-          accumulateDirectionalDispatches$1,
-          event
-        );
-      }
-    }
-    function accumulateTwoPhaseDispatchesSingle$1(event) {
-      event &&
-        event.dispatchConfig.phasedRegistrationNames &&
-        traverseTwoPhase$1(
-          event._targetInst,
-          accumulateDirectionalDispatches$1,
-          event
-        );
-    }
-    function recomputePluginOrdering() {
-      if (eventPluginOrder)
-        for (var pluginName in namesToPlugins) {
-          var pluginModule = namesToPlugins[pluginName],
-            pluginIndex = eventPluginOrder.indexOf(pluginName);
-          if (-1 >= pluginIndex)
-            throw Error(
-              "EventPluginRegistry: Cannot inject event plugins that do not exist in the plugin ordering, `" +
-                (pluginName + "`.")
-            );
-          if (!plugins[pluginIndex]) {
-            if (!pluginModule.extractEvents)
-              throw Error(
-                "EventPluginRegistry: Event plugins must implement an `extractEvents` method, but `" +
-                  (pluginName + "` does not.")
-              );
-            plugins[pluginIndex] = pluginModule;
-            pluginIndex = pluginModule.eventTypes;
-            for (var eventName in pluginIndex) {
-              var JSCompiler_inline_result = void 0;
-              var dispatchConfig = pluginIndex[eventName],
-                pluginModule$jscomp$0 = pluginModule,
-                eventName$jscomp$0 = eventName;
-              if (eventNameDispatchConfigs.hasOwnProperty(eventName$jscomp$0))
-                throw Error(
-                  "EventPluginRegistry: More than one plugin attempted to publish the same event name, `" +
-                    (eventName$jscomp$0 + "`.")
-                );
-              eventNameDispatchConfigs[eventName$jscomp$0] = dispatchConfig;
-              if (
-                (eventName$jscomp$0 = dispatchConfig.phasedRegistrationNames)
-              ) {
-                for (JSCompiler_inline_result in eventName$jscomp$0)
-                  eventName$jscomp$0.hasOwnProperty(JSCompiler_inline_result) &&
-                    publishRegistrationName(
-                      eventName$jscomp$0[JSCompiler_inline_result],
-                      pluginModule$jscomp$0
-                    );
-                JSCompiler_inline_result = !0;
-              } else
-                dispatchConfig.registrationName
-                  ? (publishRegistrationName(
-                      dispatchConfig.registrationName,
-                      pluginModule$jscomp$0
-                    ),
-                    (JSCompiler_inline_result = !0))
-                  : (JSCompiler_inline_result = !1);
-              if (!JSCompiler_inline_result)
-                throw Error(
-                  "EventPluginRegistry: Failed to publish event `" +
-                    eventName +
-                    "` for plugin `" +
-                    pluginName +
-                    "`."
-                );
-            }
-          }
-        }
-    }
-    function publishRegistrationName(registrationName, pluginModule) {
-      if (registrationNameModules[registrationName])
-        throw Error(
-          "EventPluginRegistry: More than one plugin attempted to publish the same registration name, `" +
-            (registrationName + "`.")
-        );
-      registrationNameModules[registrationName] = pluginModule;
-      registrationName.toLowerCase();
-    }
-    function getListener(inst, registrationName) {
-      inst = inst.stateNode;
-      if (null === inst) return null;
-      inst = getFiberCurrentPropsFromNode$1(inst);
-      if (null === inst) return null;
-      if ((inst = inst[registrationName]) && "function" !== typeof inst)
-        throw Error(
-          "Expected `" +
-            registrationName +
-            "` listener to be a function, instead got a value of `" +
-            typeof inst +
-            "` type."
-        );
-      return inst;
-    }
-    function accumulateDirectionalDispatches(inst, phase, event) {
-      inst || console.error("Dispatching inst must not be null");
-      if (
-        (phase = getListener(
-          inst,
-          event.dispatchConfig.phasedRegistrationNames[phase]
-        ))
-      )
-        (event._dispatchListeners = accumulateInto(
-          event._dispatchListeners,
-          phase
-        )),
-          (event._dispatchInstances = accumulateInto(
-            event._dispatchInstances,
-            inst
-          ));
-    }
-    function traverseTwoPhase(inst, fn, arg, skipBubbling) {
-      for (var path = []; inst; ) {
-        path.push(inst);
-        do inst = inst.return;
-        while (inst && 5 !== inst.tag);
-        inst = inst ? inst : null;
-      }
-      for (inst = path.length; 0 < inst--; ) fn(path[inst], "captured", arg);
-      if (skipBubbling) fn(path[0], "bubbled", arg);
-      else
-        for (inst = 0; inst < path.length; inst++)
-          fn(path[inst], "bubbled", arg);
-    }
-    function accumulateTwoPhaseDispatchesSingle(event) {
-      event &&
-        event.dispatchConfig.phasedRegistrationNames &&
-        traverseTwoPhase(
-          event._targetInst,
-          accumulateDirectionalDispatches,
-          event,
-          !1
-        );
-    }
-    function accumulateDirectDispatchesSingle(event) {
-      if (event && event.dispatchConfig.registrationName) {
-        var inst = event._targetInst;
-        if (inst && event && event.dispatchConfig.registrationName) {
-          var listener = getListener(
-            inst,
-            event.dispatchConfig.registrationName
-          );
-          listener &&
-            ((event._dispatchListeners = accumulateInto(
-              event._dispatchListeners,
-              listener
-            )),
-            (event._dispatchInstances = accumulateInto(
-              event._dispatchInstances,
-              inst
-            )));
-        }
-      }
-    }
     function batchedUpdates$1(fn, bookkeeping) {
       if (isInsideEventHandler) return fn(bookkeeping);
       isInsideEventHandler = !0;
@@ -1245,45 +469,6 @@ __DEV__ &&
         isInsideEventHandler = !1;
       }
     }
-    function executeDispatchesAndReleaseTopLevel(e) {
-      if (e) {
-        var dispatchListeners = e._dispatchListeners,
-          dispatchInstances = e._dispatchInstances;
-        validateEventDispatches(e);
-        if (isArrayImpl(dispatchListeners))
-          for (
-            var i = 0;
-            i < dispatchListeners.length && !e.isPropagationStopped();
-            i++
-          ) {
-            var listener = dispatchListeners[i],
-              instance = dispatchInstances[i];
-            null !== instance
-              ? runWithFiberInDEV(
-                  instance,
-                  executeDispatch,
-                  e,
-                  listener,
-                  instance
-                )
-              : executeDispatch(e, listener, instance);
-          }
-        else
-          dispatchListeners &&
-            (null !== dispatchInstances
-              ? runWithFiberInDEV(
-                  dispatchInstances,
-                  executeDispatch,
-                  e,
-                  dispatchListeners,
-                  dispatchInstances
-                )
-              : executeDispatch(e, dispatchListeners, dispatchInstances));
-        e._dispatchListeners = null;
-        e._dispatchInstances = null;
-        e.isPersistent() || e.constructor.release(e);
-      }
-    }
     function dispatchEvent(target, topLevelType, nativeEventParam) {
       var nativeEvent =
           null != nativeEventParam && "object" === typeof nativeEventParam
@@ -1291,63 +476,17 @@ __DEV__ &&
             : {},
         eventTarget = null;
       null != target &&
-        ((nativeEventParam = target.stateNode),
-        null != nativeEventParam &&
-          (eventTarget = getPublicInstance(nativeEventParam)));
+        ((target = target.stateNode),
+        null != target && (eventTarget = getPublicInstance(target)));
       batchedUpdates$1(function () {
         var event = { eventName: topLevelType, nativeEvent: nativeEvent };
         reactPrivateInterface.RawEventEmitter.emit(topLevelType, event);
         reactPrivateInterface.RawEventEmitter.emit("*", event);
-        null == _enableNativeEventTargetEventDispatching &&
-          ((event =
-            null != reactPrivateInterface.ReactNativeFeatureFlags
-              ? reactPrivateInterface.ReactNativeFeatureFlags
-                  .enableNativeEventTargetEventDispatching
-              : null),
-          (_enableNativeEventTargetEventDispatching =
-            "function" === typeof event && event()));
-        if (_enableNativeEventTargetEventDispatching)
-          reactPrivateInterface.dispatchNativeEvent(
-            eventTarget,
-            topLevelType,
-            nativeEvent
-          );
-        else {
-          event = eventTarget;
-          for (
-            var events = null, legacyPlugins = plugins, i = 0;
-            i < legacyPlugins.length;
-            i++
-          ) {
-            var possiblePlugin = legacyPlugins[i];
-            possiblePlugin &&
-              (possiblePlugin = possiblePlugin.extractEvents(
-                topLevelType,
-                target,
-                nativeEvent,
-                event
-              )) &&
-              (events = accumulateInto(events, possiblePlugin));
-          }
-          event = events;
-          null !== event && (eventQueue = accumulateInto(eventQueue, event));
-          event = eventQueue;
-          eventQueue = null;
-          if (event) {
-            forEachAccumulated(event, executeDispatchesAndReleaseTopLevel);
-            if (eventQueue)
-              throw Error(
-                "processEventQueue(): Additional events were enqueued while processing an event queue. Support for this has not yet been implemented."
-              );
-            if (hasError)
-              throw (
-                ((event = caughtError),
-                (hasError = !1),
-                (caughtError = null),
-                event)
-              );
-          }
-        }
+        reactPrivateInterface.dispatchNativeEvent(
+          eventTarget,
+          topLevelType,
+          nativeEvent
+        );
       });
     }
     function injectInternals(internals) {
@@ -1726,168 +865,654 @@ __DEV__ &&
           : ContinuousEventPriority
         : DiscreteEventPriority;
     }
-    function getNearestMountedFiber(fiber) {
-      for (var node = fiber, nextNode = node; nextNode && !nextNode.alternate; )
-        (node = nextNode),
-          0 !== (node.flags & 4098) && (fiber = node.return),
-          (nextNode = node.return);
-      for (; node.return; ) node = node.return;
-      return 3 === node.tag ? fiber : null;
-    }
-    function assertIsMounted(fiber) {
-      if (getNearestMountedFiber(fiber) !== fiber)
-        throw Error("Unable to find node on an unmounted component.");
-    }
-    function findCurrentFiberUsingSlowPath(fiber) {
-      var alternate = fiber.alternate;
-      if (!alternate) {
-        alternate = getNearestMountedFiber(fiber);
-        if (null === alternate)
-          throw Error("Unable to find node on an unmounted component.");
-        return alternate !== fiber ? null : fiber;
+    function disabledLog() {}
+    function disableLogs() {
+      if (0 === disabledDepth) {
+        prevLog = console.log;
+        prevInfo = console.info;
+        prevWarn = console.warn;
+        prevError = console.error;
+        prevGroup = console.group;
+        prevGroupCollapsed = console.groupCollapsed;
+        prevGroupEnd = console.groupEnd;
+        var props = {
+          configurable: !0,
+          enumerable: !0,
+          value: disabledLog,
+          writable: !0
+        };
+        Object.defineProperties(console, {
+          info: props,
+          log: props,
+          warn: props,
+          error: props,
+          group: props,
+          groupCollapsed: props,
+          groupEnd: props
+        });
       }
-      for (var a = fiber, b = alternate; ; ) {
-        var parentA = a.return;
-        if (null === parentA) break;
-        var parentB = parentA.alternate;
-        if (null === parentB) {
-          b = parentA.return;
-          if (null !== b) {
-            a = b;
-            continue;
-          }
-          break;
+      disabledDepth++;
+    }
+    function reenableLogs() {
+      disabledDepth--;
+      if (0 === disabledDepth) {
+        var props = { configurable: !0, enumerable: !0, writable: !0 };
+        Object.defineProperties(console, {
+          log: assign({}, props, { value: prevLog }),
+          info: assign({}, props, { value: prevInfo }),
+          warn: assign({}, props, { value: prevWarn }),
+          error: assign({}, props, { value: prevError }),
+          group: assign({}, props, { value: prevGroup }),
+          groupCollapsed: assign({}, props, { value: prevGroupCollapsed }),
+          groupEnd: assign({}, props, { value: prevGroupEnd })
+        });
+      }
+      0 > disabledDepth &&
+        console.error(
+          "disabledDepth fell below zero. This is a bug in React. Please file an issue."
+        );
+    }
+    function formatOwnerStack(error) {
+      var prevPrepareStackTrace = Error.prepareStackTrace;
+      Error.prepareStackTrace = void 0;
+      error = error.stack;
+      Error.prepareStackTrace = prevPrepareStackTrace;
+      error.startsWith("Error: react-stack-top-frame\n") &&
+        (error = error.slice(29));
+      prevPrepareStackTrace = error.indexOf("\n");
+      -1 !== prevPrepareStackTrace &&
+        (error = error.slice(prevPrepareStackTrace + 1));
+      prevPrepareStackTrace = error.indexOf("react_stack_bottom_frame");
+      -1 !== prevPrepareStackTrace &&
+        (prevPrepareStackTrace = error.lastIndexOf(
+          "\n",
+          prevPrepareStackTrace
+        ));
+      if (-1 !== prevPrepareStackTrace)
+        error = error.slice(0, prevPrepareStackTrace);
+      else return "";
+      return error;
+    }
+    function describeBuiltInComponentFrame(name) {
+      if (void 0 === prefix)
+        try {
+          throw Error();
+        } catch (x) {
+          var match = x.stack.trim().match(/\n( *(at )?)/);
+          prefix = (match && match[1]) || "";
+          suffix =
+            -1 < x.stack.indexOf("\n    at")
+              ? " (<anonymous>)"
+              : -1 < x.stack.indexOf("@")
+                ? "@unknown:0:0"
+                : "";
         }
-        if (parentA.child === parentB.child) {
-          for (parentB = parentA.child; parentB; ) {
-            if (parentB === a) return assertIsMounted(parentA), fiber;
-            if (parentB === b) return assertIsMounted(parentA), alternate;
-            parentB = parentB.sibling;
-          }
-          throw Error("Unable to find node on an unmounted component.");
-        }
-        if (a.return !== b.return) (a = parentA), (b = parentB);
-        else {
-          for (var didFindChild = !1, _child = parentA.child; _child; ) {
-            if (_child === a) {
-              didFindChild = !0;
-              a = parentA;
-              b = parentB;
-              break;
-            }
-            if (_child === b) {
-              didFindChild = !0;
-              b = parentA;
-              a = parentB;
-              break;
-            }
-            _child = _child.sibling;
-          }
-          if (!didFindChild) {
-            for (_child = parentB.child; _child; ) {
-              if (_child === a) {
-                didFindChild = !0;
-                a = parentB;
-                b = parentA;
-                break;
+      return "\n" + prefix + name + suffix;
+    }
+    function describeNativeComponentFrame(fn, construct) {
+      if (!fn || reentry) return "";
+      var frame = componentFrameCache.get(fn);
+      if (void 0 !== frame) return frame;
+      reentry = !0;
+      frame = Error.prepareStackTrace;
+      Error.prepareStackTrace = void 0;
+      var previousDispatcher = null;
+      previousDispatcher = ReactSharedInternals.H;
+      ReactSharedInternals.H = null;
+      disableLogs();
+      try {
+        var RunInRootFrame = {
+          DetermineComponentFrameRoot: function () {
+            try {
+              if (construct) {
+                var Fake = function () {
+                  throw Error();
+                };
+                Object.defineProperty(Fake.prototype, "props", {
+                  set: function () {
+                    throw Error();
+                  }
+                });
+                if ("object" === typeof Reflect && Reflect.construct) {
+                  try {
+                    Reflect.construct(Fake, []);
+                  } catch (x) {
+                    var control = x;
+                  }
+                  Reflect.construct(fn, [], Fake);
+                } else {
+                  try {
+                    Fake.call();
+                  } catch (x$1) {
+                    control = x$1;
+                  }
+                  Fake = !1;
+                  try {
+                    var prevProps = Object.getOwnPropertyDescriptor(
+                      fn.prototype,
+                      "props"
+                    );
+                    Object.defineProperty(fn.prototype, "props", {
+                      configurable: !0,
+                      set: function () {
+                        throw Error();
+                      }
+                    });
+                    Fake = !0;
+                    new fn();
+                  } finally {
+                    Fake &&
+                      (void 0 !== prevProps
+                        ? Object.defineProperty(
+                            fn.prototype,
+                            "props",
+                            prevProps
+                          )
+                        : delete fn.prototype.props);
+                  }
+                }
+              } else {
+                try {
+                  throw Error();
+                } catch (x$2) {
+                  control = x$2;
+                }
+                (Fake = fn()) &&
+                  "function" === typeof Fake.catch &&
+                  Fake.catch(function () {});
               }
-              if (_child === b) {
-                didFindChild = !0;
-                b = parentB;
-                a = parentA;
-                break;
-              }
-              _child = _child.sibling;
+            } catch (sample) {
+              if (sample && control && "string" === typeof sample.stack)
+                return [sample.stack, control.stack];
             }
-            if (!didFindChild)
-              throw Error(
-                "Child was not found in either parent set. This indicates a bug in React related to the return pointer. Please file an issue."
-              );
+            return [null, null];
           }
-        }
-        if (a.alternate !== b)
-          throw Error(
-            "Return fibers should always be each others' alternates. This error is likely caused by a bug in React. Please file an issue."
+        };
+        RunInRootFrame.DetermineComponentFrameRoot.displayName =
+          "DetermineComponentFrameRoot";
+        var namePropDescriptor = Object.getOwnPropertyDescriptor(
+          RunInRootFrame.DetermineComponentFrameRoot,
+          "name"
+        );
+        namePropDescriptor &&
+          namePropDescriptor.configurable &&
+          Object.defineProperty(
+            RunInRootFrame.DetermineComponentFrameRoot,
+            "name",
+            { value: "DetermineComponentFrameRoot" }
           );
-      }
-      if (3 !== a.tag)
-        throw Error("Unable to find node on an unmounted component.");
-      return a.stateNode.current === a ? fiber : alternate;
-    }
-    function findCurrentHostFiber(parent) {
-      parent = findCurrentFiberUsingSlowPath(parent);
-      return null !== parent ? findCurrentHostFiberImpl(parent) : null;
-    }
-    function findCurrentHostFiberImpl(node) {
-      var tag = node.tag;
-      if (5 === tag || 26 === tag || 27 === tag || 6 === tag) return node;
-      for (node = node.child; null !== node; ) {
-        tag = findCurrentHostFiberImpl(node);
-        if (null !== tag) return tag;
-        node = node.sibling;
-      }
-      return null;
-    }
-    function traverseVisibleInstancesAndTextInstances(
-      child,
-      searchWithinHosts,
-      fn,
-      a,
-      b,
-      c
-    ) {
-      for (; null !== child; ) {
-        if (
-          ((5 === child.tag || 27 === child.tag || 6 === child.tag) &&
-            fn(child, a, b, c)) ||
-          ((22 !== child.tag || null === child.memoizedState) &&
-            (searchWithinHosts || (5 !== child.tag && 27 !== child.tag)) &&
-            traverseVisibleInstancesAndTextInstances(
-              child.child,
-              searchWithinHosts,
-              fn,
-              a,
-              b,
-              c
-            ))
-        )
-          return !0;
-        child = child.sibling;
-      }
-      return !1;
-    }
-    function getFragmentParentInstanceOrContainerFiber(fiber) {
-      for (fiber = fiber.return; null !== fiber; ) {
-        if (3 === fiber.tag || 5 === fiber.tag || 27 === fiber.tag)
-          return fiber;
-        fiber = fiber.return;
-      }
-      return null;
-    }
-    function findFragmentInstanceOrTextInstanceSiblings(
-      result,
-      self,
-      child,
-      state
-    ) {
-      for (; null !== child; ) {
-        if (child === self) state.foundSelf = !0;
-        else if (5 === child.tag || 27 === child.tag || 6 === child.tag) {
-          if (state.foundSelf) return (result[1] = child), !0;
-          result[0] = child;
-        } else if (
-          (22 !== child.tag || null === child.memoizedState) &&
-          findFragmentInstanceOrTextInstanceSiblings(
-            result,
-            self,
-            child.child,
-            state
+        var _RunInRootFrame$Deter =
+            RunInRootFrame.DetermineComponentFrameRoot(),
+          sampleStack = _RunInRootFrame$Deter[0],
+          controlStack = _RunInRootFrame$Deter[1];
+        if (sampleStack && controlStack) {
+          var sampleLines = sampleStack.split("\n"),
+            controlLines = controlStack.split("\n");
+          for (
+            _RunInRootFrame$Deter = namePropDescriptor = 0;
+            namePropDescriptor < sampleLines.length &&
+            !sampleLines[namePropDescriptor].includes(
+              "DetermineComponentFrameRoot"
+            );
+
           )
-        )
-          return !0;
-        child = child.sibling;
+            namePropDescriptor++;
+          for (
+            ;
+            _RunInRootFrame$Deter < controlLines.length &&
+            !controlLines[_RunInRootFrame$Deter].includes(
+              "DetermineComponentFrameRoot"
+            );
+
+          )
+            _RunInRootFrame$Deter++;
+          if (
+            namePropDescriptor === sampleLines.length ||
+            _RunInRootFrame$Deter === controlLines.length
+          )
+            for (
+              namePropDescriptor = sampleLines.length - 1,
+                _RunInRootFrame$Deter = controlLines.length - 1;
+              1 <= namePropDescriptor &&
+              0 <= _RunInRootFrame$Deter &&
+              sampleLines[namePropDescriptor] !==
+                controlLines[_RunInRootFrame$Deter];
+
+            )
+              _RunInRootFrame$Deter--;
+          for (
+            ;
+            1 <= namePropDescriptor && 0 <= _RunInRootFrame$Deter;
+            namePropDescriptor--, _RunInRootFrame$Deter--
+          )
+            if (
+              sampleLines[namePropDescriptor] !==
+              controlLines[_RunInRootFrame$Deter]
+            ) {
+              if (1 !== namePropDescriptor || 1 !== _RunInRootFrame$Deter) {
+                do
+                  if (
+                    (namePropDescriptor--,
+                    _RunInRootFrame$Deter--,
+                    0 > _RunInRootFrame$Deter ||
+                      sampleLines[namePropDescriptor] !==
+                        controlLines[_RunInRootFrame$Deter])
+                  ) {
+                    var _frame =
+                      "\n" +
+                      sampleLines[namePropDescriptor].replace(
+                        " at new ",
+                        " at "
+                      );
+                    fn.displayName &&
+                      _frame.includes("<anonymous>") &&
+                      (_frame = _frame.replace("<anonymous>", fn.displayName));
+                    "function" === typeof fn &&
+                      componentFrameCache.set(fn, _frame);
+                    return _frame;
+                  }
+                while (1 <= namePropDescriptor && 0 <= _RunInRootFrame$Deter);
+              }
+              break;
+            }
+        }
+      } finally {
+        (reentry = !1),
+          (ReactSharedInternals.H = previousDispatcher),
+          reenableLogs(),
+          (Error.prepareStackTrace = frame);
       }
+      sampleLines = (sampleLines = fn ? fn.displayName || fn.name : "")
+        ? describeBuiltInComponentFrame(sampleLines)
+        : "";
+      "function" === typeof fn && componentFrameCache.set(fn, sampleLines);
+      return sampleLines;
+    }
+    function describeFiber(fiber, childFiber) {
+      switch (fiber.tag) {
+        case 26:
+        case 27:
+        case 5:
+          return describeBuiltInComponentFrame(fiber.type);
+        case 16:
+          return describeBuiltInComponentFrame("Lazy");
+        case 13:
+          return fiber.child !== childFiber && null !== childFiber
+            ? describeBuiltInComponentFrame("Suspense Fallback")
+            : describeBuiltInComponentFrame("Suspense");
+        case 19:
+          return describeBuiltInComponentFrame("SuspenseList");
+        case 0:
+        case 15:
+          return describeNativeComponentFrame(fiber.type, !1);
+        case 11:
+          return describeNativeComponentFrame(fiber.type.render, !1);
+        case 1:
+          return describeNativeComponentFrame(fiber.type, !0);
+        case 31:
+          return describeBuiltInComponentFrame("Activity");
+        case 30:
+          return describeBuiltInComponentFrame("ViewTransition");
+        default:
+          return "";
+      }
+    }
+    function getStackByFiberInDevAndProd(workInProgress) {
+      try {
+        var info = "",
+          previous = null;
+        do {
+          info += describeFiber(workInProgress, previous);
+          var debugInfo = workInProgress._debugInfo;
+          if (debugInfo)
+            for (var i = debugInfo.length - 1; 0 <= i; i--) {
+              var entry = debugInfo[i];
+              if ("string" === typeof entry.name) {
+                var JSCompiler_temp_const = info;
+                a: {
+                  var name = entry.name,
+                    env = entry.env,
+                    location = entry.debugLocation;
+                  if (null != location) {
+                    var childStack = formatOwnerStack(location),
+                      idx = childStack.lastIndexOf("\n"),
+                      lastLine =
+                        -1 === idx ? childStack : childStack.slice(idx + 1);
+                    if (-1 !== lastLine.indexOf(name)) {
+                      var JSCompiler_inline_result = "\n" + lastLine;
+                      break a;
+                    }
+                  }
+                  JSCompiler_inline_result = describeBuiltInComponentFrame(
+                    name + (env ? " [" + env + "]" : "")
+                  );
+                }
+                info = JSCompiler_temp_const + JSCompiler_inline_result;
+              }
+            }
+          previous = workInProgress;
+          workInProgress = workInProgress.return;
+        } while (workInProgress);
+        return info;
+      } catch (x) {
+        return "\nError generating stack: " + x.message + "\n" + x.stack;
+      }
+    }
+    function describeFunctionComponentFrameWithoutLineNumber(fn) {
+      return (fn = fn ? fn.displayName || fn.name : "")
+        ? describeBuiltInComponentFrame(fn)
+        : "";
+    }
+    function getCurrentFiberStackInDev() {
+      if (null === current) return "";
+      var workInProgress = current;
+      try {
+        var info = "";
+        6 === workInProgress.tag && (workInProgress = workInProgress.return);
+        switch (workInProgress.tag) {
+          case 26:
+          case 27:
+          case 5:
+            info += describeBuiltInComponentFrame(workInProgress.type);
+            break;
+          case 13:
+            info += describeBuiltInComponentFrame("Suspense");
+            break;
+          case 19:
+            info += describeBuiltInComponentFrame("SuspenseList");
+            break;
+          case 31:
+            info += describeBuiltInComponentFrame("Activity");
+            break;
+          case 30:
+            info += describeBuiltInComponentFrame("ViewTransition");
+            break;
+          case 0:
+          case 15:
+          case 1:
+            workInProgress._debugOwner ||
+              "" !== info ||
+              (info += describeFunctionComponentFrameWithoutLineNumber(
+                workInProgress.type
+              ));
+            break;
+          case 11:
+            workInProgress._debugOwner ||
+              "" !== info ||
+              (info += describeFunctionComponentFrameWithoutLineNumber(
+                workInProgress.type.render
+              ));
+        }
+        for (; workInProgress; )
+          if ("number" === typeof workInProgress.tag) {
+            var fiber = workInProgress;
+            workInProgress = fiber._debugOwner;
+            var debugStack = fiber._debugStack;
+            if (workInProgress && debugStack) {
+              var formattedStack = formatOwnerStack(debugStack);
+              "" !== formattedStack && (info += "\n" + formattedStack);
+            }
+          } else if (null != workInProgress.debugStack) {
+            var ownerStack = workInProgress.debugStack;
+            (workInProgress = workInProgress.owner) &&
+              ownerStack &&
+              (info += "\n" + formatOwnerStack(ownerStack));
+          } else break;
+        var JSCompiler_inline_result = info;
+      } catch (x) {
+        JSCompiler_inline_result =
+          "\nError generating stack: " + x.message + "\n" + x.stack;
+      }
+      return JSCompiler_inline_result;
+    }
+    function runWithFiberInDEV(fiber, callback, arg0, arg1, arg2, arg3, arg4) {
+      var previousFiber = current;
+      setCurrentFiber(fiber);
+      try {
+        return null !== fiber && fiber._debugTask
+          ? fiber._debugTask.run(
+              callback.bind(null, arg0, arg1, arg2, arg3, arg4)
+            )
+          : callback(arg0, arg1, arg2, arg3, arg4);
+      } finally {
+        setCurrentFiber(previousFiber);
+      }
+      throw Error(
+        "runWithFiberInDEV should never be called in production. This is a bug in React."
+      );
+    }
+    function setCurrentFiber(fiber) {
+      ReactSharedInternals.getCurrentStack =
+        null === fiber ? null : getCurrentFiberStackInDev;
+      isRendering = !1;
+      current = fiber;
+    }
+    function getNodeFromInternalInstanceHandle(internalInstanceHandle) {
+      return (
+        internalInstanceHandle &&
+        internalInstanceHandle.stateNode &&
+        internalInstanceHandle.stateNode.node
+      );
+    }
+    function shim$1() {
+      throw Error(
+        "The current renderer does not support hydration. This error is likely caused by a bug in React. Please file an issue."
+      );
+    }
+    function shim() {
+      throw Error(
+        "The current renderer does not support Resources. This error is likely caused by a bug in React. Please file an issue."
+      );
+    }
+    function ViewTransitionPseudoElement(pseudo, name) {
+      this._pseudo = pseudo;
+      this._name = name;
+    }
+    function measureClonedInstance() {
+      console.warn("measureClonedInstance is not implemented");
+      return {
+        rect: { x: 0, y: 0, width: 0, height: 0 },
+        abs: !1,
+        clip: !1,
+        view: !0
+      };
+    }
+    function createViewTransitionInstance(name) {
+      var tag = allocateTag();
+      fabricCreateViewTransitionInstance(name, tag);
+      return {
+        name: name,
+        old: new ViewTransitionPseudoElement("old", name),
+        new: new ViewTransitionPseudoElement("new", name)
+      };
+    }
+    function startViewTransition(
+      suspendedState,
+      rootContainer,
+      transitionTypes,
+      mutationCallback,
+      layoutCallback,
+      afterMutationCallback,
+      spawnedWorkCallback,
+      passiveCallback
+    ) {
+      suspendedState = fabricStartViewTransition(function () {
+        mutationCallback();
+        layoutCallback();
+        afterMutationCallback();
+      });
+      if (null == suspendedState)
+        return (
+          console.warn(
+            "startViewTransition didn't kick off transition in Fabric, the ViewTransition ReactNativeFeatureFlag might not be enabled."
+          ),
+          mutationCallback(),
+          layoutCallback(),
+          spawnedWorkCallback(),
+          null
+        );
+      suspendedState.ready.then(function () {
+        spawnedWorkCallback();
+        fabricStartViewTransitionReadyFinished();
+      });
+      suspendedState.finished.finally(function () {
+        passiveCallback();
+      });
+      return suspendedState;
+    }
+    function allocateTag() {
+      var tag = nextReactTag;
+      nextReactTag += 2;
+      return tag;
+    }
+    function createTextInstance(
+      text,
+      rootContainerInstance,
+      hostContext,
+      internalInstanceHandle
+    ) {
+      hostContext.isInAParentText ||
+        console.error(
+          "Text strings must be rendered within a <Text> component."
+        );
+      hostContext = allocateTag();
+      return {
+        node: createNode(
+          hostContext,
+          "RCTRawText",
+          rootContainerInstance.containerTag,
+          { text: text },
+          internalInstanceHandle
+        )
+      };
+    }
+    function getPublicInstance(instance) {
+      if (null != instance.canonical) {
+        if (null == instance.canonical.publicInstance) {
+          var $jscomp$nullish$tmp0;
+          instance.canonical.publicInstance =
+            reactPrivateInterface.createPublicInstance(
+              instance.canonical.nativeTag,
+              instance.canonical.viewConfig,
+              instance.canonical.internalInstanceHandle,
+              null !=
+                ($jscomp$nullish$tmp0 = instance.canonical.publicRootInstance)
+                ? $jscomp$nullish$tmp0
+                : null
+            );
+          instance.canonical.publicRootInstance = null;
+        }
+        return instance.canonical.publicInstance;
+      }
+      return null != instance.containerInfo
+        ? instance.containerInfo.publicInstance
+        : null;
+    }
+    function getPublicInstanceFromHostFiber(fiber) {
+      fiber = getPublicInstance(fiber.stateNode);
+      if (null === fiber)
+        throw Error("Expected to find a host node. This is a bug in React.");
+      return fiber;
+    }
+    function resolveUpdatePriority() {
+      if (0 !== currentUpdatePriority) return currentUpdatePriority;
+      var currentEventPriority = fabricGetCurrentEventPriority
+        ? fabricGetCurrentEventPriority()
+        : null;
+      if (null != currentEventPriority)
+        switch (currentEventPriority) {
+          case FabricDiscretePriority:
+            return DiscreteEventPriority;
+          case FabricContinuousPriority:
+            return ContinuousEventPriority;
+          case FabricIdlePriority:
+            return IdleEventPriority;
+        }
+      return DefaultEventPriority;
+    }
+    function resolveEventType() {
+      var event = global.event;
+      event && event !== schedulerEvent
+        ? event.type
+          ? (event = event.type)
+          : ((event = event.dispatchConfig),
+            (event =
+              null == event || null == event.phasedRegistrationNames
+                ? null
+                : (event =
+                      event.phasedRegistrationNames.bubbled ||
+                      event.phasedRegistrationNames.captured)
+                  ? event.startsWith("on")
+                    ? event.slice(2).toLowerCase()
+                    : event.toLowerCase()
+                  : null))
+        : (event = null);
+      return event;
+    }
+    function resolveEventTimeStamp() {
+      var event = global.event;
+      return event && event !== schedulerEvent ? event.timeStamp : -1.1;
+    }
+    function cloneHiddenInstance(instance) {
+      var node = instance.node,
+        updatePayload = reactPrivateInterface.createAttributePayload(
+          { style: { display: "none" } },
+          instance.canonical.viewConfig.validAttributes
+        );
+      return {
+        node: cloneNodeWithNewProps(node, updatePayload),
+        canonical: instance.canonical
+      };
+    }
+    function replaceContainerChildren(container, newChildren) {
+      completeRoot$1(container.containerTag, newChildren);
+    }
+    function FragmentInstance(fragmentFiber) {
+      this._fragmentFiber = fragmentFiber;
+      this._observers = null;
+    }
+    function observeChild(child, observer) {
+      child = getPublicInstanceFromHostFiber(child);
+      observer.observe(child);
       return !1;
+    }
+    function unobserveChild(child, observer) {
+      child = getPublicInstanceFromHostFiber(child);
+      observer.unobserve(child);
+      return !1;
+    }
+    function collectChildren(child, collection) {
+      collection.push(child);
+      return !1;
+    }
+    function collectClientRects(child, rects) {
+      child = getPublicInstanceFromHostFiber(child);
+      rects.push(child.getBoundingClientRect());
+      return !1;
+    }
+    function addFragmentHandleToFiber(child, fragmentInstance) {
+      child = getPublicInstanceFromHostFiber(child);
+      null != child && addFragmentHandleToInstance(child, fragmentInstance);
+      return !1;
+    }
+    function addFragmentHandleToInstance(instance, fragmentInstance) {
+      null == instance.reactFragments && (instance.reactFragments = new Set());
+      instance.reactFragments.add(fragmentInstance);
+    }
+    function commitNewChildToFragmentInstance(childInstance, fragmentInstance) {
+      if (null != childInstance.canonical) {
+        var publicInstance = getPublicInstance(childInstance);
+        if (null !== fragmentInstance._observers) {
+          if (null == publicInstance)
+            throw Error(
+              "Expected to find a host node. This is a bug in React."
+            );
+          fragmentInstance._observers.forEach(function (observer) {
+            observer.observe(publicInstance);
+          });
+        }
+        addFragmentHandleToInstance(publicInstance, fragmentInstance);
+      }
     }
     function createCursor(defaultValue) {
       return { current: defaultValue };
@@ -1942,6 +1567,7 @@ __DEV__ &&
           ? null
           : eventClass;
     }
+    function noop() {}
     function is(x, y) {
       return (x === y && (0 !== x || 1 / x === 1 / y)) || (x !== x && y !== y);
     }
@@ -2862,7 +2488,7 @@ __DEV__ &&
         (pop(contextStackCursor, fiber), pop(contextFiberStackCursor, fiber));
       hostTransitionProviderCursor.current === fiber &&
         (pop(hostTransitionProviderCursor, fiber),
-        (HostTransitionContext._currentValue2 = NotPendingTransition));
+        (HostTransitionContext._currentValue2 = null));
     }
     function findNotableNode(node, indent) {
       return void 0 === node.serverProps &&
@@ -3734,7 +3360,6 @@ __DEV__ &&
       for (var child = fiber.child; child; )
         (fiber.actualDuration += child.actualDuration), (child = child.sibling);
     }
-    function noop() {}
     function ensureRootIsScheduled(root) {
       root !== lastScheduledRoot &&
         null === root.next &&
@@ -3747,48 +3372,43 @@ __DEV__ &&
           ((didScheduleMicrotask_act = !0), scheduleImmediateRootScheduleTask())
         : didScheduleMicrotask ||
           ((didScheduleMicrotask = !0), scheduleImmediateRootScheduleTask());
-      ReactSharedInternals.isBatchingLegacy &&
-        0 === root.tag &&
-        (ReactSharedInternals.didScheduleLegacyUpdate = !0);
     }
-    function flushSyncWorkAcrossRoots_impl(syncTransitionLanes, onlyLegacy) {
+    function flushSyncWorkAcrossRoots_impl(syncTransitionLanes) {
       if (!isFlushingWork && mightHavePendingSyncWork) {
         isFlushingWork = !0;
         do {
           var didPerformSomeWork = !1;
           for (var root = firstScheduledRoot; null !== root; ) {
-            if (!onlyLegacy || 0 === root.tag)
-              if (0 !== syncTransitionLanes) {
-                var pendingLanes = root.pendingLanes;
-                if (0 === pendingLanes) var nextLanes = 0;
-                else {
-                  var suspendedLanes = root.suspendedLanes,
-                    pingedLanes = root.pingedLanes;
-                  nextLanes =
-                    (1 << (31 - clz32(42 | syncTransitionLanes) + 1)) - 1;
-                  nextLanes &= pendingLanes & ~(suspendedLanes & ~pingedLanes);
-                  nextLanes =
-                    nextLanes & 201326741
-                      ? (nextLanes & 201326741) | 1
-                      : nextLanes
-                        ? nextLanes | 2
-                        : 0;
-                }
-                0 !== nextLanes &&
+            if (0 !== syncTransitionLanes) {
+              var pendingLanes = root.pendingLanes;
+              if (0 === pendingLanes) var nextLanes = 0;
+              else {
+                var suspendedLanes = root.suspendedLanes,
+                  pingedLanes = root.pingedLanes;
+                nextLanes =
+                  (1 << (31 - clz32(42 | syncTransitionLanes) + 1)) - 1;
+                nextLanes &= pendingLanes & ~(suspendedLanes & ~pingedLanes);
+                nextLanes =
+                  nextLanes & 201326741
+                    ? (nextLanes & 201326741) | 1
+                    : nextLanes
+                      ? nextLanes | 2
+                      : 0;
+              }
+              0 !== nextLanes &&
+                ((didPerformSomeWork = !0),
+                performSyncWorkOnRoot(root, nextLanes));
+            } else
+              (nextLanes = workInProgressRootRenderLanes),
+                (nextLanes = getNextLanes(
+                  root,
+                  root === workInProgressRoot ? nextLanes : 0,
+                  null !== root.cancelPendingCommit || -1 !== root.timeoutHandle
+                )),
+                0 === (nextLanes & 3) ||
+                  checkIfRootIsPrerendering(root, nextLanes) ||
                   ((didPerformSomeWork = !0),
                   performSyncWorkOnRoot(root, nextLanes));
-              } else
-                (nextLanes = workInProgressRootRenderLanes),
-                  (nextLanes = getNextLanes(
-                    root,
-                    root === workInProgressRoot ? nextLanes : 0,
-                    null !== root.cancelPendingCommit ||
-                      root.timeoutHandle !== noTimeout
-                  )),
-                  0 === (nextLanes & 3) ||
-                    checkIfRootIsPrerendering(root, nextLanes) ||
-                    ((didPerformSomeWork = !0),
-                    performSyncWorkOnRoot(root, nextLanes));
             root = root.next;
           }
         } while (didPerformSomeWork);
@@ -3821,7 +3441,7 @@ __DEV__ &&
       }
       (pendingEffectsStatus !== NO_PENDING_EFFECTS &&
         pendingEffectsStatus !== PENDING_PASSIVE_PHASE) ||
-        flushSyncWorkAcrossRoots_impl(0, !1);
+        flushSyncWorkAcrossRoots_impl(0);
       0 !== currentEventTransitionLane && (currentEventTransitionLane = 0);
     }
     function scheduleTaskForRootDuringMicrotask(root, currentTime) {
@@ -3847,7 +3467,7 @@ __DEV__ &&
       suspendedLanes = getNextLanes(
         root,
         root === currentTime ? suspendedLanes : 0,
-        null !== root.cancelPendingCommit || root.timeoutHandle !== noTimeout
+        null !== root.cancelPendingCommit || -1 !== root.timeoutHandle
       );
       pingedLanes = root.callbackNode;
       if (
@@ -3922,7 +3542,7 @@ __DEV__ &&
         root === workInProgressRoot
           ? workInProgressRootRenderLanes$jscomp$0
           : 0,
-        null !== root.cancelPendingCommit || root.timeoutHandle !== noTimeout
+        null !== root.cancelPendingCommit || -1 !== root.timeoutHandle
       );
       if (0 === workInProgressRootRenderLanes$jscomp$0) return null;
       performWorkOnRoot(
@@ -5252,15 +4872,7 @@ __DEV__ &&
           thenableState$1 = null;
           return firstChildFiber;
         } catch (x) {
-          if (
-            x === SuspenseException ||
-            x === SuspenseActionException ||
-            (0 === (returnFiber.mode & 1) &&
-              "object" === typeof x &&
-              null !== x &&
-              "function" === typeof x.then)
-          )
-            throw x;
+          if (x === SuspenseException || x === SuspenseActionException) throw x;
           var fiber = createFiber(29, x, null, returnFiber.mode);
           fiber.lanes = lanes;
           fiber.return = returnFiber;
@@ -5583,7 +5195,7 @@ __DEV__ &&
                       newState,
                       nextProps
                     );
-                    if (updateLane.mode & 8) {
+                    if (updateLane.mode & StrictLegacyMode) {
                       setIsStrictModeForDevtools(!0);
                       try {
                         partialState.call(instance, newState, nextProps);
@@ -5608,7 +5220,7 @@ __DEV__ &&
                       newState,
                       nextProps
                     );
-                    if (updateLane.mode & 8) {
+                    if (updateLane.mode & StrictLegacyMode) {
                       setIsStrictModeForDevtools(!0);
                       try {
                         nextState.call(instance, newState, nextProps);
@@ -5921,7 +5533,7 @@ __DEV__ &&
             ? HooksDispatcherOnMountWithHookTypesInDEV
             : HooksDispatcherOnMountInDEV;
       shouldDoubleInvokeUserFnsInHooksDEV = nextRenderLanes =
-        0 !== (workInProgress.mode & 8);
+        0 !== (workInProgress.mode & StrictLegacyMode);
       var children = callComponentInDEV(Component, props, secondArg);
       shouldDoubleInvokeUserFnsInHooksDEV = !1;
       didScheduleRenderPhaseUpdateDuringThisPass &&
@@ -5970,7 +5582,6 @@ __DEV__ &&
       hookTypesUpdateIndexDev = -1;
       null !== current &&
         (current.flags & 1206910976) !== (workInProgress.flags & 1206910976) &&
-        0 !== (current.mode & 1) &&
         console.error(
           "Internal React error: Expected static flag was missing. Please notify the React team."
         );
@@ -6989,39 +6600,60 @@ __DEV__ &&
       return mountDeferredValueImpl(hook, value, initialValue);
     }
     function updateDeferredValue(value, initialValue) {
-      var hook = updateWorkInProgressHook();
+      var hook = updateWorkInProgressHook(),
+        prevState = currentHook.memoizedState;
       return updateDeferredValueImpl(
         hook,
-        currentHook.memoizedState,
+        prevState.value,
+        prevState.isInitial,
         value,
         initialValue
       );
     }
     function rerenderDeferredValue(value, initialValue) {
       var hook = updateWorkInProgressHook();
-      return null === currentHook
-        ? mountDeferredValueImpl(hook, value, initialValue)
-        : updateDeferredValueImpl(
-            hook,
-            currentHook.memoizedState,
-            value,
-            initialValue
-          );
+      if (null === currentHook)
+        return mountDeferredValueImpl(hook, value, initialValue);
+      var prevState = currentHook.memoizedState;
+      return updateDeferredValueImpl(
+        hook,
+        prevState.value,
+        prevState.isInitial,
+        value,
+        initialValue
+      );
     }
     function mountDeferredValueImpl(hook, value, initialValue) {
       if (
         void 0 === initialValue ||
+        objectIs(value, initialValue) ||
         (0 !== (renderLanes & 1073741824) &&
           0 === (workInProgressRootRenderLanes & 261930))
       )
-        return (hook.memoizedState = value);
-      hook.memoizedState = initialValue;
+        return (hook.memoizedState = { value: value, isInitial: !1 }), value;
+      hook.memoizedState = { value: initialValue, isInitial: !0 };
       hook = requestDeferredLane();
       currentlyRenderingFiber.lanes |= hook;
       workInProgressRootSkippedLanes |= hook;
       return initialValue;
     }
-    function updateDeferredValueImpl(hook, prevValue, value, initialValue) {
+    function updateDeferredValueImpl(
+      hook,
+      prevValue,
+      prevIsInitial,
+      value,
+      initialValue
+    ) {
+      if (prevIsInitial) {
+        if (objectIs(value, prevValue))
+          return (hook.memoizedState = { value: value, isInitial: !1 }), value;
+        if (void 0 !== initialValue)
+          return (
+            (hook = mountDeferredValueImpl(hook, value, initialValue)),
+            objectIs(hook, prevValue) || (didReceiveUpdate = !0),
+            hook
+          );
+      }
       if (objectIs(value, prevValue)) return value;
       if (null !== currentTreeHiddenStackCursor.current)
         return (
@@ -7034,7 +6666,11 @@ __DEV__ &&
         (0 !== (renderLanes & 1073741824) &&
           0 === (workInProgressRootRenderLanes & 261930))
       )
-        return (didReceiveUpdate = !0), (hook.memoizedState = value);
+        return (
+          (didReceiveUpdate = !0),
+          (hook.memoizedState = { value: value, isInitial: !1 }),
+          value
+        );
       hook = requestDeferredLane();
       currentlyRenderingFiber.lanes |= hook;
       workInProgressRootSkippedLanes |= hook;
@@ -7353,7 +6989,7 @@ __DEV__ &&
     ) {
       var prevState = workInProgress.memoizedState,
         partialState = getDerivedStateFromProps(nextProps, prevState);
-      if (workInProgress.mode & 8) {
+      if (workInProgress.mode & StrictLegacyMode) {
         setIsStrictModeForDevtools(!0);
         try {
           partialState = getDerivedStateFromProps(nextProps, prevState);
@@ -7393,7 +7029,7 @@ __DEV__ &&
           newState,
           nextContext
         );
-        if (workInProgress.mode & 8) {
+        if (workInProgress.mode & StrictLegacyMode) {
           setIsStrictModeForDevtools(!0);
           try {
             oldProps = instance.shouldComponentUpdate(
@@ -7415,106 +7051,6 @@ __DEV__ &&
       return ctor.prototype && ctor.prototype.isPureReactComponent
         ? !shallowEqual(oldProps, newProps) || !shallowEqual(oldState, newState)
         : !0;
-    }
-    function constructClassInstance(workInProgress, ctor, props) {
-      var context = emptyContextObject,
-        contextType = ctor.contextType;
-      if (
-        "contextType" in ctor &&
-        null !== contextType &&
-        (void 0 === contextType ||
-          contextType.$$typeof !== REACT_CONTEXT_TYPE) &&
-        !didWarnAboutInvalidateContextType.has(ctor)
-      ) {
-        didWarnAboutInvalidateContextType.add(ctor);
-        var addendum =
-          void 0 === contextType
-            ? " However, it is set to undefined. This can be caused by a typo or by mixing up named and default imports. This can also happen due to a circular dependency, so try moving the createContext() call to a separate file."
-            : "object" !== typeof contextType
-              ? " However, it is set to a " + typeof contextType + "."
-              : contextType.$$typeof === REACT_CONSUMER_TYPE
-                ? " Did you accidentally pass the Context.Consumer instead?"
-                : " However, it is set to an object with keys {" +
-                  Object.keys(contextType).join(", ") +
-                  "}.";
-        console.error(
-          "%s defines an invalid contextType. contextType should point to the Context object returned by React.createContext().%s",
-          getComponentNameFromType(ctor) || "Component",
-          addendum
-        );
-      }
-      "object" === typeof contextType &&
-        null !== contextType &&
-        (context = readContext(contextType));
-      contextType = new ctor(props, context);
-      if (workInProgress.mode & 8) {
-        setIsStrictModeForDevtools(!0);
-        try {
-          contextType = new ctor(props, context);
-        } finally {
-          setIsStrictModeForDevtools(!1);
-        }
-      }
-      props = workInProgress.memoizedState =
-        null !== contextType.state && void 0 !== contextType.state
-          ? contextType.state
-          : null;
-      contextType.updater = classComponentUpdater;
-      workInProgress.stateNode = contextType;
-      contextType._reactInternals = workInProgress;
-      contextType._reactInternalInstance = fakeInternalInstance;
-      "function" === typeof ctor.getDerivedStateFromProps &&
-        null === props &&
-        ((workInProgress = getComponentNameFromType(ctor) || "Component"),
-        didWarnAboutUninitializedState.has(workInProgress) ||
-          (didWarnAboutUninitializedState.add(workInProgress),
-          console.error(
-            "`%s` uses `getDerivedStateFromProps` but its initial state is %s. This is not recommended. Instead, define the initial state by assigning an object to `this.state` in the constructor of `%s`. This ensures that `getDerivedStateFromProps` arguments have a consistent shape.",
-            workInProgress,
-            null === contextType.state ? "null" : "undefined",
-            workInProgress
-          )));
-      if (
-        "function" === typeof ctor.getDerivedStateFromProps ||
-        "function" === typeof contextType.getSnapshotBeforeUpdate
-      )
-        if (
-          ((context = props = workInProgress = null),
-          "function" === typeof contextType.componentWillMount &&
-          !0 !== contextType.componentWillMount.__suppressDeprecationWarning
-            ? (workInProgress = "componentWillMount")
-            : "function" === typeof contextType.UNSAFE_componentWillMount &&
-              (workInProgress = "UNSAFE_componentWillMount"),
-          "function" === typeof contextType.componentWillReceiveProps &&
-          !0 !==
-            contextType.componentWillReceiveProps.__suppressDeprecationWarning
-            ? (props = "componentWillReceiveProps")
-            : "function" ===
-                typeof contextType.UNSAFE_componentWillReceiveProps &&
-              (props = "UNSAFE_componentWillReceiveProps"),
-          "function" === typeof contextType.componentWillUpdate &&
-          !0 !== contextType.componentWillUpdate.__suppressDeprecationWarning
-            ? (context = "componentWillUpdate")
-            : "function" === typeof contextType.UNSAFE_componentWillUpdate &&
-              (context = "UNSAFE_componentWillUpdate"),
-          null !== workInProgress || null !== props || null !== context)
-        )
-          (addendum = getComponentNameFromType(ctor) || "Component"),
-            (ctor =
-              "function" === typeof ctor.getDerivedStateFromProps
-                ? "getDerivedStateFromProps()"
-                : "getSnapshotBeforeUpdate()"),
-            didWarnAboutLegacyLifecyclesAndDerivedState.has(addendum) ||
-              (didWarnAboutLegacyLifecyclesAndDerivedState.add(addendum),
-              console.error(
-                "Unsafe legacy lifecycles will not be called for components using new component APIs.\n\n%s uses %s but also contains the following legacy lifecycles:%s%s%s\n\nThe above lifecycles should be removed. Learn more about this warning here:\nhttps://react.dev/link/unsafe-component-lifecycles",
-                addendum,
-                ctor,
-                null !== workInProgress ? "\n  " + workInProgress : "",
-                null !== props ? "\n  " + props : "",
-                null !== context ? "\n  " + context : ""
-              ));
-      return contextType;
     }
     function callComponentWillReceiveProps(
       workInProgress,
@@ -7541,186 +7077,6 @@ __DEV__ &&
           instance.state,
           null
         ));
-    }
-    function mountClassInstance(workInProgress, ctor, newProps, renderLanes) {
-      var instance = workInProgress.stateNode,
-        name = getComponentNameFromType(ctor) || "Component";
-      instance.render ||
-        (ctor.prototype && "function" === typeof ctor.prototype.render
-          ? console.error(
-              "No `render` method found on the %s instance: did you accidentally return an object from the constructor?",
-              name
-            )
-          : console.error(
-              "No `render` method found on the %s instance: you may have forgotten to define `render`.",
-              name
-            ));
-      !instance.getInitialState ||
-        instance.getInitialState.isReactClassApproved ||
-        instance.state ||
-        console.error(
-          "getInitialState was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Did you mean to define a state property instead?",
-          name
-        );
-      instance.getDefaultProps &&
-        !instance.getDefaultProps.isReactClassApproved &&
-        console.error(
-          "getDefaultProps was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Use a static property to define defaultProps instead.",
-          name
-        );
-      instance.contextType &&
-        console.error(
-          "contextType was defined as an instance property on %s. Use a static property to define contextType instead.",
-          name
-        );
-      ctor.childContextTypes &&
-        !didWarnAboutChildContextTypes.has(ctor) &&
-        (didWarnAboutChildContextTypes.add(ctor),
-        console.error(
-          "%s uses the legacy childContextTypes API which was removed in React 19. Use React.createContext() instead. (https://react.dev/link/legacy-context)",
-          name
-        ));
-      ctor.contextTypes &&
-        !didWarnAboutContextTypes$1.has(ctor) &&
-        (didWarnAboutContextTypes$1.add(ctor),
-        console.error(
-          "%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with static contextType instead. (https://react.dev/link/legacy-context)",
-          name
-        ));
-      "function" === typeof instance.componentShouldUpdate &&
-        console.error(
-          "%s has a method called componentShouldUpdate(). Did you mean shouldComponentUpdate()? The name is phrased as a question because the function is expected to return a value.",
-          name
-        );
-      ctor.prototype &&
-        ctor.prototype.isPureReactComponent &&
-        "undefined" !== typeof instance.shouldComponentUpdate &&
-        console.error(
-          "%s has a method called shouldComponentUpdate(). shouldComponentUpdate should not be used when extending React.PureComponent. Please extend React.Component if shouldComponentUpdate is used.",
-          getComponentNameFromType(ctor) || "A pure component"
-        );
-      "function" === typeof instance.componentDidUnmount &&
-        console.error(
-          "%s has a method called componentDidUnmount(). But there is no such lifecycle method. Did you mean componentWillUnmount()?",
-          name
-        );
-      "function" === typeof instance.componentDidReceiveProps &&
-        console.error(
-          "%s has a method called componentDidReceiveProps(). But there is no such lifecycle method. If you meant to update the state in response to changing props, use componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after React has updated the UI, use componentDidUpdate().",
-          name
-        );
-      "function" === typeof instance.componentWillRecieveProps &&
-        console.error(
-          "%s has a method called componentWillRecieveProps(). Did you mean componentWillReceiveProps()?",
-          name
-        );
-      "function" === typeof instance.UNSAFE_componentWillRecieveProps &&
-        console.error(
-          "%s has a method called UNSAFE_componentWillRecieveProps(). Did you mean UNSAFE_componentWillReceiveProps()?",
-          name
-        );
-      var hasMutatedProps = instance.props !== newProps;
-      void 0 !== instance.props &&
-        hasMutatedProps &&
-        console.error(
-          "When calling super() in `%s`, make sure to pass up the same props that your component's constructor was passed.",
-          name
-        );
-      instance.defaultProps &&
-        console.error(
-          "Setting defaultProps as an instance property on %s is not supported and will be ignored. Instead, define defaultProps as a static property on %s.",
-          name,
-          name
-        );
-      "function" !== typeof instance.getSnapshotBeforeUpdate ||
-        "function" === typeof instance.componentDidUpdate ||
-        didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.has(ctor) ||
-        (didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.add(ctor),
-        console.error(
-          "%s: getSnapshotBeforeUpdate() should be used with componentDidUpdate(). This component defines getSnapshotBeforeUpdate() only.",
-          getComponentNameFromType(ctor)
-        ));
-      "function" === typeof instance.getDerivedStateFromProps &&
-        console.error(
-          "%s: getDerivedStateFromProps() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
-          name
-        );
-      "function" === typeof instance.getDerivedStateFromError &&
-        console.error(
-          "%s: getDerivedStateFromError() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
-          name
-        );
-      "function" === typeof ctor.getSnapshotBeforeUpdate &&
-        console.error(
-          "%s: getSnapshotBeforeUpdate() is defined as a static method and will be ignored. Instead, declare it as an instance method.",
-          name
-        );
-      (hasMutatedProps = instance.state) &&
-        ("object" !== typeof hasMutatedProps || isArrayImpl(hasMutatedProps)) &&
-        console.error("%s.state: must be set to an object or null", name);
-      "function" === typeof instance.getChildContext &&
-        "object" !== typeof ctor.childContextTypes &&
-        console.error(
-          "%s.getChildContext(): childContextTypes must be defined in order to use getChildContext().",
-          name
-        );
-      instance = workInProgress.stateNode;
-      instance.props = newProps;
-      instance.state = workInProgress.memoizedState;
-      instance.refs = {};
-      initializeUpdateQueue(workInProgress);
-      name = ctor.contextType;
-      instance.context =
-        "object" === typeof name && null !== name
-          ? readContext(name)
-          : emptyContextObject;
-      instance.state === newProps &&
-        ((name = getComponentNameFromType(ctor) || "Component"),
-        didWarnAboutDirectlyAssigningPropsToState.has(name) ||
-          (didWarnAboutDirectlyAssigningPropsToState.add(name),
-          console.error(
-            "%s: It is not recommended to assign props directly to state because updates to props won't be reflected in state. In most cases, it is better to use props directly.",
-            name
-          )));
-      workInProgress.mode & 8 &&
-        ReactStrictModeWarnings.recordLegacyContextWarning(
-          workInProgress,
-          instance
-        );
-      ReactStrictModeWarnings.recordUnsafeLifecycleWarnings(
-        workInProgress,
-        instance
-      );
-      instance.state = workInProgress.memoizedState;
-      name = ctor.getDerivedStateFromProps;
-      "function" === typeof name &&
-        (applyDerivedStateFromProps(workInProgress, ctor, name, newProps),
-        (instance.state = workInProgress.memoizedState));
-      "function" === typeof ctor.getDerivedStateFromProps ||
-        "function" === typeof instance.getSnapshotBeforeUpdate ||
-        ("function" !== typeof instance.UNSAFE_componentWillMount &&
-          "function" !== typeof instance.componentWillMount) ||
-        ((ctor = instance.state),
-        "function" === typeof instance.componentWillMount &&
-          instance.componentWillMount(),
-        "function" === typeof instance.UNSAFE_componentWillMount &&
-          instance.UNSAFE_componentWillMount(),
-        ctor !== instance.state &&
-          (console.error(
-            "%s.componentWillMount(): Assigning directly to this.state is deprecated (except inside a component's constructor). Use setState instead.",
-            getComponentNameFromFiber(workInProgress) || "Component"
-          ),
-          classComponentUpdater.enqueueReplaceState(
-            instance,
-            instance.state,
-            null
-          )),
-        processUpdateQueue(workInProgress, newProps, instance, renderLanes),
-        suspendIfUpdateReadFromEntangledAsyncAction(),
-        (instance.state = workInProgress.memoizedState));
-      "function" === typeof instance.componentDidMount &&
-        (workInProgress.flags |= 4194308);
-      0 !== (workInProgress.mode & 16) && (workInProgress.flags |= 268435456);
     }
     function resolveClassComponentProps(Component, baseProps) {
       var newProps = baseProps;
@@ -7847,106 +7203,70 @@ __DEV__ &&
         "object" === typeof value &&
         "function" === typeof value.then
       ) {
-        var currentSourceFiber = sourceFiber.alternate;
-        null !== currentSourceFiber &&
+        returnFiber = sourceFiber.alternate;
+        null !== returnFiber &&
           propagateParentContextChanges(
-            currentSourceFiber,
+            returnFiber,
             sourceFiber,
             rootRenderLanes,
             !0
           );
-        currentSourceFiber = sourceFiber.tag;
-        0 !== (sourceFiber.mode & 1) ||
-          (0 !== currentSourceFiber &&
-            11 !== currentSourceFiber &&
-            15 !== currentSourceFiber) ||
-          ((currentSourceFiber = sourceFiber.alternate)
-            ? ((sourceFiber.updateQueue = currentSourceFiber.updateQueue),
-              (sourceFiber.memoizedState = currentSourceFiber.memoizedState),
-              (sourceFiber.lanes = currentSourceFiber.lanes))
-            : ((sourceFiber.updateQueue = null),
-              (sourceFiber.memoizedState = null)));
-        currentSourceFiber = suspenseHandlerStackCursor.current;
-        if (null !== currentSourceFiber) {
-          switch (currentSourceFiber.tag) {
+        returnFiber = suspenseHandlerStackCursor.current;
+        if (null !== returnFiber) {
+          switch (returnFiber.tag) {
             case 31:
             case 13:
             case 19:
               return (
-                sourceFiber.mode & 1 &&
-                  (null === shellBoundary
-                    ? renderDidSuspendDelayIfPossible()
-                    : null === currentSourceFiber.alternate &&
-                      workInProgressRootExitStatus === RootInProgress &&
-                      (workInProgressRootExitStatus = RootSuspended)),
-                (currentSourceFiber.flags &= -257),
-                0 === (currentSourceFiber.mode & 1)
-                  ? currentSourceFiber === returnFiber
-                    ? (currentSourceFiber.flags |= 65536)
-                    : ((currentSourceFiber.flags |= 128),
-                      (sourceFiber.flags |= 131072),
-                      (sourceFiber.flags &= -52805),
-                      1 === sourceFiber.tag
-                        ? null === sourceFiber.alternate
-                          ? (sourceFiber.tag = 17)
-                          : ((returnFiber = createUpdate(2)),
-                            (returnFiber.tag = ForceUpdate),
-                            enqueueUpdate(sourceFiber, returnFiber, 2))
-                        : 0 === sourceFiber.tag &&
-                          null === sourceFiber.alternate &&
-                          (sourceFiber.tag = 28),
-                      (sourceFiber.lanes |= 2))
-                  : ((currentSourceFiber.flags |= 65536),
-                    (currentSourceFiber.lanes = rootRenderLanes)),
+                null === shellBoundary
+                  ? renderDidSuspendDelayIfPossible()
+                  : null === returnFiber.alternate &&
+                    workInProgressRootExitStatus === RootInProgress &&
+                    (workInProgressRootExitStatus = RootSuspended),
+                (returnFiber.flags &= -257),
+                (returnFiber.flags |= 65536),
+                (returnFiber.lanes = rootRenderLanes),
                 value === noopSuspenseyCommitThenable
-                  ? (currentSourceFiber.flags |= 16384)
-                  : ((returnFiber = currentSourceFiber.updateQueue),
-                    null === returnFiber
-                      ? (currentSourceFiber.updateQueue = new Set([value]))
-                      : returnFiber.add(value),
-                    currentSourceFiber.mode & 1 &&
-                      attachPingListener(root, value, rootRenderLanes)),
+                  ? (returnFiber.flags |= 16384)
+                  : ((sourceFiber = returnFiber.updateQueue),
+                    null === sourceFiber
+                      ? (returnFiber.updateQueue = new Set([value]))
+                      : sourceFiber.add(value),
+                    attachPingListener(root, value, rootRenderLanes)),
                 !1
               );
             case 22:
-              if (currentSourceFiber.mode & 1)
-                return (
-                  (currentSourceFiber.flags |= 65536),
-                  value === noopSuspenseyCommitThenable
-                    ? (currentSourceFiber.flags |= 16384)
-                    : ((returnFiber = currentSourceFiber.updateQueue),
-                      null === returnFiber
-                        ? ((returnFiber = {
-                            transitions: null,
-                            markerInstances: null,
-                            retryQueue: new Set([value])
-                          }),
-                          (currentSourceFiber.updateQueue = returnFiber))
-                        : ((sourceFiber = returnFiber.retryQueue),
-                          null === sourceFiber
-                            ? (returnFiber.retryQueue = new Set([value]))
-                            : sourceFiber.add(value)),
-                      attachPingListener(root, value, rootRenderLanes)),
-                  !1
-                );
+              return (
+                (returnFiber.flags |= 65536),
+                value === noopSuspenseyCommitThenable
+                  ? (returnFiber.flags |= 16384)
+                  : ((sourceFiber = returnFiber.updateQueue),
+                    null === sourceFiber
+                      ? ((sourceFiber = {
+                          transitions: null,
+                          markerInstances: null,
+                          retryQueue: new Set([value])
+                        }),
+                        (returnFiber.updateQueue = sourceFiber))
+                      : ((returnFiber = sourceFiber.retryQueue),
+                        null === returnFiber
+                          ? (sourceFiber.retryQueue = new Set([value]))
+                          : returnFiber.add(value)),
+                    attachPingListener(root, value, rootRenderLanes)),
+                !1
+              );
           }
           throw Error(
             "Unexpected Suspense handler tag (" +
-              currentSourceFiber.tag +
+              returnFiber.tag +
               "). This is a bug in React."
           );
         }
-        if (1 === root.tag)
-          return (
-            attachPingListener(root, value, rootRenderLanes),
-            renderDidSuspendDelayIfPossible(),
-            !1
-          );
-        value = Error(
-          "A component suspended while responding to synchronous input. This will cause the UI to be replaced with a loading indicator. To fix, updates that suspend should be wrapped with startTransition."
-        );
+        attachPingListener(root, value, rootRenderLanes);
+        renderDidSuspendDelayIfPossible();
+        return !1;
       }
-      currentSourceFiber = createCapturedValueAtFiber(
+      var error = createCapturedValueAtFiber(
         Error(
           "There was an error during concurrent rendering but React was able to recover by instead synchronously rendering the entire root.",
           { cause: value }
@@ -7954,8 +7274,8 @@ __DEV__ &&
         sourceFiber
       );
       null === workInProgressRootConcurrentErrors
-        ? (workInProgressRootConcurrentErrors = [currentSourceFiber])
-        : workInProgressRootConcurrentErrors.push(currentSourceFiber);
+        ? (workInProgressRootConcurrentErrors = [error])
+        : workInProgressRootConcurrentErrors.push(error);
       workInProgressRootExitStatus !== RootSuspendedWithDelay &&
         (workInProgressRootExitStatus = RootErrored);
       if (null === returnFiber) return !0;
@@ -7977,16 +7297,14 @@ __DEV__ &&
             );
           case 1:
             sourceFiber = returnFiber.type;
-            currentSourceFiber = returnFiber.stateNode;
+            error = returnFiber.stateNode;
             if (
               0 === (returnFiber.flags & 128) &&
               ("function" === typeof sourceFiber.getDerivedStateFromError ||
-                (null !== currentSourceFiber &&
-                  "function" === typeof currentSourceFiber.componentDidCatch &&
+                (null !== error &&
+                  "function" === typeof error.componentDidCatch &&
                   (null === legacyErrorBoundariesThatAlreadyFailed ||
-                    !legacyErrorBoundariesThatAlreadyFailed.has(
-                      currentSourceFiber
-                    ))))
+                    !legacyErrorBoundariesThatAlreadyFailed.has(error))))
             )
               return (
                 (returnFiber.flags |= 65536),
@@ -8196,12 +7514,7 @@ __DEV__ &&
             nextProps
           );
         }
-        if (0 === (workInProgress.mode & 1))
-          (workInProgress.memoizedState = { baseLanes: 0, cachePool: null }),
-            null !== current && pushTransition(workInProgress, null),
-            reuseHiddenContextOnStack(workInProgress),
-            pushOffscreenSuspenseHandler(workInProgress);
-        else if (0 !== (renderLanes & 536870912))
+        if (0 !== (renderLanes & 536870912))
           (workInProgress.memoizedState = { baseLanes: 0, cachePool: null }),
             null !== current &&
               pushTransition(
@@ -8346,7 +7659,7 @@ __DEV__ &&
           ),
           (didWarnAboutBadClass[componentName] = !0));
       }
-      workInProgress.mode & 8 &&
+      workInProgress.mode & StrictLegacyMode &&
         ReactStrictModeWarnings.recordLegacyContextWarning(
           workInProgress,
           null
@@ -8445,28 +7758,302 @@ __DEV__ &&
           enqueueCapturedUpdate(workInProgress, lane);
       }
       prepareToReadContext(workInProgress);
-      if (null === workInProgress.stateNode)
-        resetSuspendedCurrentOnMountInLegacyMode(current, workInProgress),
-          constructClassInstance(workInProgress, Component, nextProps),
-          mountClassInstance(workInProgress, Component, nextProps, renderLanes),
-          (_instance = !0);
-      else if (null === current) {
+      if (null === workInProgress.stateNode) {
+        state = emptyContextObject;
+        _instance = Component.contextType;
+        "contextType" in Component &&
+          null !== _instance &&
+          (void 0 === _instance || _instance.$$typeof !== REACT_CONTEXT_TYPE) &&
+          !didWarnAboutInvalidateContextType.has(Component) &&
+          (didWarnAboutInvalidateContextType.add(Component),
+          (lane =
+            void 0 === _instance
+              ? " However, it is set to undefined. This can be caused by a typo or by mixing up named and default imports. This can also happen due to a circular dependency, so try moving the createContext() call to a separate file."
+              : "object" !== typeof _instance
+                ? " However, it is set to a " + typeof _instance + "."
+                : _instance.$$typeof === REACT_CONSUMER_TYPE
+                  ? " Did you accidentally pass the Context.Consumer instead?"
+                  : " However, it is set to an object with keys {" +
+                    Object.keys(_instance).join(", ") +
+                    "}."),
+          console.error(
+            "%s defines an invalid contextType. contextType should point to the Context object returned by React.createContext().%s",
+            getComponentNameFromType(Component) || "Component",
+            lane
+          ));
+        "object" === typeof _instance &&
+          null !== _instance &&
+          (state = readContext(_instance));
+        _instance = new Component(nextProps, state);
+        if (workInProgress.mode & StrictLegacyMode) {
+          setIsStrictModeForDevtools(!0);
+          try {
+            _instance = new Component(nextProps, state);
+          } finally {
+            setIsStrictModeForDevtools(!1);
+          }
+        }
+        state = workInProgress.memoizedState =
+          null !== _instance.state && void 0 !== _instance.state
+            ? _instance.state
+            : null;
+        _instance.updater = classComponentUpdater;
+        workInProgress.stateNode = _instance;
+        _instance._reactInternals = workInProgress;
+        _instance._reactInternalInstance = fakeInternalInstance;
+        "function" === typeof Component.getDerivedStateFromProps &&
+          null === state &&
+          ((state = getComponentNameFromType(Component) || "Component"),
+          didWarnAboutUninitializedState.has(state) ||
+            (didWarnAboutUninitializedState.add(state),
+            console.error(
+              "`%s` uses `getDerivedStateFromProps` but its initial state is %s. This is not recommended. Instead, define the initial state by assigning an object to `this.state` in the constructor of `%s`. This ensures that `getDerivedStateFromProps` arguments have a consistent shape.",
+              state,
+              null === _instance.state ? "null" : "undefined",
+              state
+            )));
+        if (
+          "function" === typeof Component.getDerivedStateFromProps ||
+          "function" === typeof _instance.getSnapshotBeforeUpdate
+        ) {
+          var foundWillUpdateName = (lane = state = null);
+          "function" === typeof _instance.componentWillMount &&
+          !0 !== _instance.componentWillMount.__suppressDeprecationWarning
+            ? (state = "componentWillMount")
+            : "function" === typeof _instance.UNSAFE_componentWillMount &&
+              (state = "UNSAFE_componentWillMount");
+          "function" === typeof _instance.componentWillReceiveProps &&
+          !0 !==
+            _instance.componentWillReceiveProps.__suppressDeprecationWarning
+            ? (lane = "componentWillReceiveProps")
+            : "function" ===
+                typeof _instance.UNSAFE_componentWillReceiveProps &&
+              (lane = "UNSAFE_componentWillReceiveProps");
+          "function" === typeof _instance.componentWillUpdate &&
+          !0 !== _instance.componentWillUpdate.__suppressDeprecationWarning
+            ? (foundWillUpdateName = "componentWillUpdate")
+            : "function" === typeof _instance.UNSAFE_componentWillUpdate &&
+              (foundWillUpdateName = "UNSAFE_componentWillUpdate");
+          if (null !== state || null !== lane || null !== foundWillUpdateName) {
+            _instance = getComponentNameFromType(Component) || "Component";
+            var newApiName =
+              "function" === typeof Component.getDerivedStateFromProps
+                ? "getDerivedStateFromProps()"
+                : "getSnapshotBeforeUpdate()";
+            didWarnAboutLegacyLifecyclesAndDerivedState.has(_instance) ||
+              (didWarnAboutLegacyLifecyclesAndDerivedState.add(_instance),
+              console.error(
+                "Unsafe legacy lifecycles will not be called for components using new component APIs.\n\n%s uses %s but also contains the following legacy lifecycles:%s%s%s\n\nThe above lifecycles should be removed. Learn more about this warning here:\nhttps://react.dev/link/unsafe-component-lifecycles",
+                _instance,
+                newApiName,
+                null !== state ? "\n  " + state : "",
+                null !== lane ? "\n  " + lane : "",
+                null !== foundWillUpdateName ? "\n  " + foundWillUpdateName : ""
+              ));
+          }
+        }
+        _instance = workInProgress.stateNode;
+        state = getComponentNameFromType(Component) || "Component";
+        _instance.render ||
+          (Component.prototype &&
+          "function" === typeof Component.prototype.render
+            ? console.error(
+                "No `render` method found on the %s instance: did you accidentally return an object from the constructor?",
+                state
+              )
+            : console.error(
+                "No `render` method found on the %s instance: you may have forgotten to define `render`.",
+                state
+              ));
+        !_instance.getInitialState ||
+          _instance.getInitialState.isReactClassApproved ||
+          _instance.state ||
+          console.error(
+            "getInitialState was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Did you mean to define a state property instead?",
+            state
+          );
+        _instance.getDefaultProps &&
+          !_instance.getDefaultProps.isReactClassApproved &&
+          console.error(
+            "getDefaultProps was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Use a static property to define defaultProps instead.",
+            state
+          );
+        _instance.contextType &&
+          console.error(
+            "contextType was defined as an instance property on %s. Use a static property to define contextType instead.",
+            state
+          );
+        Component.childContextTypes &&
+          !didWarnAboutChildContextTypes.has(Component) &&
+          (didWarnAboutChildContextTypes.add(Component),
+          console.error(
+            "%s uses the legacy childContextTypes API which was removed in React 19. Use React.createContext() instead. (https://react.dev/link/legacy-context)",
+            state
+          ));
+        Component.contextTypes &&
+          !didWarnAboutContextTypes$1.has(Component) &&
+          (didWarnAboutContextTypes$1.add(Component),
+          console.error(
+            "%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with static contextType instead. (https://react.dev/link/legacy-context)",
+            state
+          ));
+        "function" === typeof _instance.componentShouldUpdate &&
+          console.error(
+            "%s has a method called componentShouldUpdate(). Did you mean shouldComponentUpdate()? The name is phrased as a question because the function is expected to return a value.",
+            state
+          );
+        Component.prototype &&
+          Component.prototype.isPureReactComponent &&
+          "undefined" !== typeof _instance.shouldComponentUpdate &&
+          console.error(
+            "%s has a method called shouldComponentUpdate(). shouldComponentUpdate should not be used when extending React.PureComponent. Please extend React.Component if shouldComponentUpdate is used.",
+            getComponentNameFromType(Component) || "A pure component"
+          );
+        "function" === typeof _instance.componentDidUnmount &&
+          console.error(
+            "%s has a method called componentDidUnmount(). But there is no such lifecycle method. Did you mean componentWillUnmount()?",
+            state
+          );
+        "function" === typeof _instance.componentDidReceiveProps &&
+          console.error(
+            "%s has a method called componentDidReceiveProps(). But there is no such lifecycle method. If you meant to update the state in response to changing props, use componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after React has updated the UI, use componentDidUpdate().",
+            state
+          );
+        "function" === typeof _instance.componentWillRecieveProps &&
+          console.error(
+            "%s has a method called componentWillRecieveProps(). Did you mean componentWillReceiveProps()?",
+            state
+          );
+        "function" === typeof _instance.UNSAFE_componentWillRecieveProps &&
+          console.error(
+            "%s has a method called UNSAFE_componentWillRecieveProps(). Did you mean UNSAFE_componentWillReceiveProps()?",
+            state
+          );
+        lane = _instance.props !== nextProps;
+        void 0 !== _instance.props &&
+          lane &&
+          console.error(
+            "When calling super() in `%s`, make sure to pass up the same props that your component's constructor was passed.",
+            state
+          );
+        _instance.defaultProps &&
+          console.error(
+            "Setting defaultProps as an instance property on %s is not supported and will be ignored. Instead, define defaultProps as a static property on %s.",
+            state,
+            state
+          );
+        "function" !== typeof _instance.getSnapshotBeforeUpdate ||
+          "function" === typeof _instance.componentDidUpdate ||
+          didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.has(Component) ||
+          (didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.add(Component),
+          console.error(
+            "%s: getSnapshotBeforeUpdate() should be used with componentDidUpdate(). This component defines getSnapshotBeforeUpdate() only.",
+            getComponentNameFromType(Component)
+          ));
+        "function" === typeof _instance.getDerivedStateFromProps &&
+          console.error(
+            "%s: getDerivedStateFromProps() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
+            state
+          );
+        "function" === typeof _instance.getDerivedStateFromError &&
+          console.error(
+            "%s: getDerivedStateFromError() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
+            state
+          );
+        "function" === typeof Component.getSnapshotBeforeUpdate &&
+          console.error(
+            "%s: getSnapshotBeforeUpdate() is defined as a static method and will be ignored. Instead, declare it as an instance method.",
+            state
+          );
+        (lane = _instance.state) &&
+          ("object" !== typeof lane || isArrayImpl(lane)) &&
+          console.error("%s.state: must be set to an object or null", state);
+        "function" === typeof _instance.getChildContext &&
+          "object" !== typeof Component.childContextTypes &&
+          console.error(
+            "%s.getChildContext(): childContextTypes must be defined in order to use getChildContext().",
+            state
+          );
+        _instance = workInProgress.stateNode;
+        _instance.props = nextProps;
+        _instance.state = workInProgress.memoizedState;
+        _instance.refs = {};
+        initializeUpdateQueue(workInProgress);
+        state = Component.contextType;
+        _instance.context =
+          "object" === typeof state && null !== state
+            ? readContext(state)
+            : emptyContextObject;
+        _instance.state === nextProps &&
+          ((state = getComponentNameFromType(Component) || "Component"),
+          didWarnAboutDirectlyAssigningPropsToState.has(state) ||
+            (didWarnAboutDirectlyAssigningPropsToState.add(state),
+            console.error(
+              "%s: It is not recommended to assign props directly to state because updates to props won't be reflected in state. In most cases, it is better to use props directly.",
+              state
+            )));
+        workInProgress.mode & StrictLegacyMode &&
+          ReactStrictModeWarnings.recordLegacyContextWarning(
+            workInProgress,
+            _instance
+          );
+        ReactStrictModeWarnings.recordUnsafeLifecycleWarnings(
+          workInProgress,
+          _instance
+        );
+        _instance.state = workInProgress.memoizedState;
+        state = Component.getDerivedStateFromProps;
+        "function" === typeof state &&
+          (applyDerivedStateFromProps(
+            workInProgress,
+            Component,
+            state,
+            nextProps
+          ),
+          (_instance.state = workInProgress.memoizedState));
+        "function" === typeof Component.getDerivedStateFromProps ||
+          "function" === typeof _instance.getSnapshotBeforeUpdate ||
+          ("function" !== typeof _instance.UNSAFE_componentWillMount &&
+            "function" !== typeof _instance.componentWillMount) ||
+          ((state = _instance.state),
+          "function" === typeof _instance.componentWillMount &&
+            _instance.componentWillMount(),
+          "function" === typeof _instance.UNSAFE_componentWillMount &&
+            _instance.UNSAFE_componentWillMount(),
+          state !== _instance.state &&
+            (console.error(
+              "%s.componentWillMount(): Assigning directly to this.state is deprecated (except inside a component's constructor). Use setState instead.",
+              getComponentNameFromFiber(workInProgress) || "Component"
+            ),
+            classComponentUpdater.enqueueReplaceState(
+              _instance,
+              _instance.state,
+              null
+            )),
+          processUpdateQueue(workInProgress, nextProps, _instance, renderLanes),
+          suspendIfUpdateReadFromEntangledAsyncAction(),
+          (_instance.state = workInProgress.memoizedState));
+        "function" === typeof _instance.componentDidMount &&
+          (workInProgress.flags |= 4194308);
+        0 !== (workInProgress.mode & 16) && (workInProgress.flags |= 268435456);
+        _instance = !0;
+      } else if (null === current) {
         _instance = workInProgress.stateNode;
         var unresolvedOldProps = workInProgress.memoizedProps;
         lane = resolveClassComponentProps(Component, unresolvedOldProps);
         _instance.props = lane;
-        var oldContext = _instance.context,
-          contextType = Component.contextType;
+        var oldContext = _instance.context;
+        foundWillUpdateName = Component.contextType;
         state = emptyContextObject;
-        "object" === typeof contextType &&
-          null !== contextType &&
-          (state = readContext(contextType));
-        var getDerivedStateFromProps = Component.getDerivedStateFromProps;
-        contextType =
-          "function" === typeof getDerivedStateFromProps ||
+        "object" === typeof foundWillUpdateName &&
+          null !== foundWillUpdateName &&
+          (state = readContext(foundWillUpdateName));
+        newApiName = Component.getDerivedStateFromProps;
+        foundWillUpdateName =
+          "function" === typeof newApiName ||
           "function" === typeof _instance.getSnapshotBeforeUpdate;
         unresolvedOldProps = workInProgress.pendingProps !== unresolvedOldProps;
-        contextType ||
+        foundWillUpdateName ||
           ("function" !== typeof _instance.UNSAFE_componentWillReceiveProps &&
             "function" !== typeof _instance.componentWillReceiveProps) ||
           ((unresolvedOldProps || oldContext !== state) &&
@@ -8483,11 +8070,11 @@ __DEV__ &&
         suspendIfUpdateReadFromEntangledAsyncAction();
         oldContext = workInProgress.memoizedState;
         unresolvedOldProps || oldState !== oldContext || hasForceUpdate
-          ? ("function" === typeof getDerivedStateFromProps &&
+          ? ("function" === typeof newApiName &&
               (applyDerivedStateFromProps(
                 workInProgress,
                 Component,
-                getDerivedStateFromProps,
+                newApiName,
                 nextProps
               ),
               (oldContext = workInProgress.memoizedState)),
@@ -8502,7 +8089,7 @@ __DEV__ &&
                 oldContext,
                 state
               ))
-              ? (contextType ||
+              ? (foundWillUpdateName ||
                   ("function" !== typeof _instance.UNSAFE_componentWillMount &&
                     "function" !== typeof _instance.componentWillMount) ||
                   ("function" === typeof _instance.componentWillMount &&
@@ -8532,9 +8119,9 @@ __DEV__ &&
         _instance = workInProgress.stateNode;
         cloneUpdateQueue(current, workInProgress);
         state = workInProgress.memoizedProps;
-        contextType = resolveClassComponentProps(Component, state);
-        _instance.props = contextType;
-        getDerivedStateFromProps = workInProgress.pendingProps;
+        foundWillUpdateName = resolveClassComponentProps(Component, state);
+        _instance.props = foundWillUpdateName;
+        newApiName = workInProgress.pendingProps;
         oldState = _instance.context;
         oldContext = Component.contextType;
         lane = emptyContextObject;
@@ -8547,7 +8134,7 @@ __DEV__ &&
           "function" === typeof _instance.getSnapshotBeforeUpdate) ||
           ("function" !== typeof _instance.UNSAFE_componentWillReceiveProps &&
             "function" !== typeof _instance.componentWillReceiveProps) ||
-          ((state !== getDerivedStateFromProps || oldState !== lane) &&
+          ((state !== newApiName || oldState !== lane) &&
             callComponentWillReceiveProps(
               workInProgress,
               _instance,
@@ -8560,7 +8147,7 @@ __DEV__ &&
         processUpdateQueue(workInProgress, nextProps, _instance, renderLanes);
         suspendIfUpdateReadFromEntangledAsyncAction();
         var newState = workInProgress.memoizedState;
-        state !== getDerivedStateFromProps ||
+        state !== newApiName ||
         oldState !== newState ||
         hasForceUpdate ||
         (null !== current &&
@@ -8574,12 +8161,12 @@ __DEV__ &&
                 nextProps
               ),
               (newState = workInProgress.memoizedState)),
-            (contextType =
+            (foundWillUpdateName =
               hasForceUpdate ||
               checkShouldComponentUpdate(
                 workInProgress,
                 Component,
-                contextType,
+                foundWillUpdateName,
                 nextProps,
                 oldState,
                 newState,
@@ -8616,7 +8203,7 @@ __DEV__ &&
             (_instance.props = nextProps),
             (_instance.state = newState),
             (_instance.context = lane),
-            (_instance = contextType))
+            (_instance = foundWillUpdateName))
           : ("function" !== typeof _instance.componentDidUpdate ||
               (state === current.memoizedProps &&
                 oldState === current.memoizedState) ||
@@ -8627,17 +8214,51 @@ __DEV__ &&
               (workInProgress.flags |= 1024),
             (_instance = !1));
       }
-      current = finishClassComponent(
-        current,
-        workInProgress,
-        Component,
-        _instance,
-        !1,
-        renderLanes
-      );
-      Component = workInProgress.stateNode;
+      lane = _instance;
+      markRef(current, workInProgress);
+      state = 0 !== (workInProgress.flags & 128);
+      if (lane || state) {
+        lane = workInProgress.stateNode;
+        setCurrentFiber(workInProgress);
+        if (state && "function" !== typeof Component.getDerivedStateFromError)
+          (Component = null), (profilerStartTime = -1);
+        else if (
+          ((Component = callRenderInDEV(lane)),
+          workInProgress.mode & StrictLegacyMode)
+        ) {
+          setIsStrictModeForDevtools(!0);
+          try {
+            callRenderInDEV(lane);
+          } finally {
+            setIsStrictModeForDevtools(!1);
+          }
+        }
+        workInProgress.flags |= 1;
+        null !== current && state
+          ? ((workInProgress.child = reconcileChildFibers(
+              workInProgress,
+              current.child,
+              null,
+              renderLanes
+            )),
+            (workInProgress.child = reconcileChildFibers(
+              workInProgress,
+              null,
+              Component,
+              renderLanes
+            )))
+          : reconcileChildren(current, workInProgress, Component, renderLanes);
+        workInProgress.memoizedState = lane.state;
+        current = workInProgress.child;
+      } else
+        current = bailoutOnAlreadyFinishedWork(
+          current,
+          workInProgress,
+          renderLanes
+        );
+      renderLanes = workInProgress.stateNode;
       _instance &&
-        Component.props !== nextProps &&
+        renderLanes.props !== nextProps &&
         (didWarnAboutReassigningProps ||
           console.error(
             "It looks like %s is reassigning its own `this.props` while rendering. This is not supported and can lead to confusing bugs.",
@@ -8646,56 +8267,78 @@ __DEV__ &&
         (didWarnAboutReassigningProps = !0));
       return current;
     }
-    function finishClassComponent(
-      current,
-      workInProgress,
-      Component,
-      shouldUpdate,
-      hasContext,
-      renderLanes
-    ) {
-      markRef(current, workInProgress);
-      hasContext = 0 !== (workInProgress.flags & 128);
-      if (!shouldUpdate && !hasContext)
-        return bailoutOnAlreadyFinishedWork(
-          current,
+    function mountLazyComponent(workInProgress, elementType, renderLanes) {
+      var props = workInProgress.pendingProps;
+      elementType = resolveLazy(elementType);
+      elementType = resolveTypeForHotReloading(elementType);
+      workInProgress.type = elementType;
+      if ("function" === typeof elementType) {
+        if (shouldConstruct(elementType))
+          return (
+            (props = resolveClassComponentProps(elementType, props)),
+            (workInProgress.tag = 1),
+            updateClassComponent(
+              null,
+              workInProgress,
+              elementType,
+              props,
+              renderLanes
+            )
+          );
+        workInProgress.tag = 0;
+        validateFunctionComponentInDev(workInProgress, elementType);
+        return updateFunctionComponent(
+          null,
           workInProgress,
+          elementType,
+          props,
           renderLanes
         );
-      shouldUpdate = workInProgress.stateNode;
-      setCurrentFiber(workInProgress);
-      if (
-        hasContext &&
-        "function" !== typeof Component.getDerivedStateFromError
-      )
-        (Component = null), (profilerStartTime = -1);
-      else if (
-        ((Component = callRenderInDEV(shouldUpdate)), workInProgress.mode & 8)
-      ) {
-        setIsStrictModeForDevtools(!0);
-        try {
-          callRenderInDEV(shouldUpdate);
-        } finally {
-          setIsStrictModeForDevtools(!1);
-        }
       }
-      workInProgress.flags |= 1;
-      null !== current && hasContext
-        ? ((workInProgress.child = reconcileChildFibers(
-            workInProgress,
-            current.child,
-            null,
-            renderLanes
-          )),
-          (workInProgress.child = reconcileChildFibers(
-            workInProgress,
-            null,
-            Component,
-            renderLanes
-          )))
-        : reconcileChildren(current, workInProgress, Component, renderLanes);
-      workInProgress.memoizedState = shouldUpdate.state;
-      return workInProgress.child;
+      if (void 0 !== elementType && null !== elementType) {
+        var $$typeof = elementType.$$typeof;
+        if ($$typeof === REACT_FORWARD_REF_TYPE)
+          return (
+            (workInProgress.tag = 11),
+            updateForwardRef(
+              null,
+              workInProgress,
+              elementType,
+              props,
+              renderLanes
+            )
+          );
+        if ($$typeof === REACT_MEMO_TYPE)
+          return (
+            (workInProgress.tag = 14),
+            updateMemoComponent(
+              null,
+              workInProgress,
+              elementType,
+              props,
+              renderLanes
+            )
+          );
+        if ($$typeof === REACT_CONTEXT_TYPE)
+          return (
+            (workInProgress.tag = 10),
+            (workInProgress.type = elementType),
+            updateContextProvider(null, workInProgress, renderLanes)
+          );
+      }
+      workInProgress = "";
+      null !== elementType &&
+        "object" === typeof elementType &&
+        elementType.$$typeof === REACT_LAZY_TYPE &&
+        (workInProgress =
+          " Did you wrap a component in React.lazy() more than once?");
+      renderLanes = getComponentNameFromType(elementType) || elementType;
+      throw Error(
+        "Element type is invalid. Received a promise that resolves to: " +
+          renderLanes +
+          ". Lazy element type must resolve to a class or function." +
+          workInProgress
+      );
     }
     function validateFunctionComponentInDev(workInProgress, Component) {
       Component &&
@@ -8752,49 +8395,41 @@ __DEV__ &&
       if (null === current) {
         didSuspend = nextProps.children;
         nextProps = nextProps.fallback;
-        if (showFallback) {
-          reuseSuspenseHandlerOnStack(workInProgress);
-          showFallback = workInProgress.mode;
-          var progressedPrimaryFragment = workInProgress.child;
-          didSuspend = { mode: "hidden", children: didSuspend };
-          0 === (showFallback & 1) && null !== progressedPrimaryFragment
-            ? ((progressedPrimaryFragment.childLanes = 0),
-              (progressedPrimaryFragment.pendingProps = didSuspend),
-              workInProgress.mode & 2 &&
-                ((progressedPrimaryFragment.actualDuration = -0),
-                (progressedPrimaryFragment.actualStartTime = -1.1),
-                (progressedPrimaryFragment.selfBaseDuration = -0),
-                (progressedPrimaryFragment.treeBaseDuration = -0)))
-            : (progressedPrimaryFragment = mountWorkInProgressOffscreenFiber(
-                didSuspend,
-                showFallback
-              ));
-          nextProps = createFiberFromFragment(
-            nextProps,
-            showFallback,
-            renderLanes,
-            null
+        if (showFallback)
+          return (
+            reuseSuspenseHandlerOnStack(workInProgress),
+            (showFallback = workInProgress.mode),
+            (didSuspend = mountWorkInProgressOffscreenFiber(
+              { mode: "hidden", children: didSuspend },
+              showFallback
+            )),
+            (nextProps = createFiberFromFragment(
+              nextProps,
+              showFallback,
+              renderLanes,
+              null
+            )),
+            (didSuspend.return = workInProgress),
+            (nextProps.return = workInProgress),
+            (didSuspend.sibling = nextProps),
+            (workInProgress.child = didSuspend),
+            (nextProps = workInProgress.child),
+            (nextProps.memoizedState =
+              mountSuspenseOffscreenState(renderLanes)),
+            (nextProps.childLanes = getRemainingWorkInPrimaryTree(
+              current,
+              JSCompiler_temp,
+              renderLanes
+            )),
+            (workInProgress.memoizedState = SUSPENDED_MARKER),
+            bailoutOffscreenComponent(null, nextProps)
           );
-          progressedPrimaryFragment.return = workInProgress;
-          nextProps.return = workInProgress;
-          progressedPrimaryFragment.sibling = nextProps;
-          workInProgress.child = progressedPrimaryFragment;
-          nextProps = workInProgress.child;
-          nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes);
-          nextProps.childLanes = getRemainingWorkInPrimaryTree(
-            current,
-            JSCompiler_temp,
-            renderLanes
-          );
-          workInProgress.memoizedState = SUSPENDED_MARKER;
-          return bailoutOffscreenComponent(null, nextProps);
-        }
         pushPrimaryTreeSuspenseHandler(workInProgress);
         return mountSuspensePrimaryChildren(workInProgress, didSuspend);
       }
-      progressedPrimaryFragment = current.memoizedState;
-      if (null !== progressedPrimaryFragment) {
-        var _dehydrated2 = progressedPrimaryFragment.dehydrated;
+      var prevState = current.memoizedState;
+      if (null !== prevState) {
+        var _dehydrated2 = prevState.dehydrated;
         if (null !== _dehydrated2)
           return updateDehydratedSuspenseComponent(
             current,
@@ -8803,104 +8438,83 @@ __DEV__ &&
             JSCompiler_temp,
             nextProps,
             _dehydrated2,
-            progressedPrimaryFragment,
+            prevState,
             renderLanes
           );
       }
-      if (showFallback) {
-        reuseSuspenseHandlerOnStack(workInProgress);
-        showFallback = nextProps.fallback;
-        didSuspend = workInProgress.mode;
-        progressedPrimaryFragment = current.child;
-        _dehydrated2 = progressedPrimaryFragment.sibling;
-        var primaryChildProps = {
-          mode: "hidden",
-          children: nextProps.children
-        };
-        0 === (didSuspend & 1) &&
-        workInProgress.child !== progressedPrimaryFragment
-          ? ((nextProps = workInProgress.child),
-            (nextProps.childLanes = 0),
-            (nextProps.pendingProps = primaryChildProps),
-            workInProgress.mode & 2 &&
-              ((nextProps.actualDuration = -0),
-              (nextProps.actualStartTime = -1.1),
-              (nextProps.selfBaseDuration =
-                progressedPrimaryFragment.selfBaseDuration),
-              (nextProps.treeBaseDuration =
-                progressedPrimaryFragment.treeBaseDuration)),
-            (workInProgress.deletions = null))
-          : ((nextProps = createWorkInProgress(
-              progressedPrimaryFragment,
-              primaryChildProps
-            )),
-            (nextProps.subtreeFlags =
-              progressedPrimaryFragment.subtreeFlags & 1206910976));
-        null !== _dehydrated2
-          ? (showFallback = createWorkInProgress(_dehydrated2, showFallback))
-          : ((showFallback = createFiberFromFragment(
-              showFallback,
-              didSuspend,
-              renderLanes,
-              null
-            )),
-            (showFallback.flags |= 2));
-        showFallback.return = workInProgress;
-        nextProps.return = workInProgress;
-        nextProps.sibling = showFallback;
-        workInProgress.child = nextProps;
-        bailoutOffscreenComponent(null, nextProps);
-        nextProps = workInProgress.child;
-        showFallback = current.child.memoizedState;
-        null === showFallback
-          ? (showFallback = mountSuspenseOffscreenState(renderLanes))
-          : ((didSuspend = showFallback.cachePool),
-            null !== didSuspend
-              ? ((progressedPrimaryFragment = CacheContext._currentValue2),
-                (didSuspend =
-                  didSuspend.parent !== progressedPrimaryFragment
-                    ? {
-                        parent: progressedPrimaryFragment,
-                        pool: progressedPrimaryFragment
-                      }
-                    : didSuspend))
-              : (didSuspend = getSuspendedCache()),
-            (showFallback = {
-              baseLanes: showFallback.baseLanes | renderLanes,
-              cachePool: didSuspend
-            }));
-        nextProps.memoizedState = showFallback;
-        nextProps.childLanes = getRemainingWorkInPrimaryTree(
-          current,
-          JSCompiler_temp,
-          renderLanes
+      if (showFallback)
+        return (
+          reuseSuspenseHandlerOnStack(workInProgress),
+          (showFallback = nextProps.fallback),
+          (didSuspend = workInProgress.mode),
+          (prevState = current.child),
+          (_dehydrated2 = prevState.sibling),
+          (nextProps = createWorkInProgress(prevState, {
+            mode: "hidden",
+            children: nextProps.children
+          })),
+          (nextProps.subtreeFlags = prevState.subtreeFlags & 1206910976),
+          null !== _dehydrated2
+            ? (showFallback = createWorkInProgress(_dehydrated2, showFallback))
+            : ((showFallback = createFiberFromFragment(
+                showFallback,
+                didSuspend,
+                renderLanes,
+                null
+              )),
+              (showFallback.flags |= 2)),
+          (showFallback.return = workInProgress),
+          (nextProps.return = workInProgress),
+          (nextProps.sibling = showFallback),
+          (workInProgress.child = nextProps),
+          bailoutOffscreenComponent(null, nextProps),
+          (nextProps = workInProgress.child),
+          (showFallback = current.child.memoizedState),
+          null === showFallback
+            ? (showFallback = mountSuspenseOffscreenState(renderLanes))
+            : ((didSuspend = showFallback.cachePool),
+              null !== didSuspend
+                ? ((prevState = CacheContext._currentValue2),
+                  (didSuspend =
+                    didSuspend.parent !== prevState
+                      ? { parent: prevState, pool: prevState }
+                      : didSuspend))
+                : (didSuspend = getSuspendedCache()),
+              (showFallback = {
+                baseLanes: showFallback.baseLanes | renderLanes,
+                cachePool: didSuspend
+              })),
+          (nextProps.memoizedState = showFallback),
+          (nextProps.childLanes = getRemainingWorkInPrimaryTree(
+            current,
+            JSCompiler_temp,
+            renderLanes
+          )),
+          (workInProgress.memoizedState = SUSPENDED_MARKER),
+          bailoutOffscreenComponent(current.child, nextProps)
         );
-        workInProgress.memoizedState = SUSPENDED_MARKER;
-        return bailoutOffscreenComponent(current.child, nextProps);
-      }
-      null !== progressedPrimaryFragment &&
+      null !== prevState &&
         (renderLanes & 62914560) === renderLanes &&
         0 !== (renderLanes & current.lanes) &&
         markRenderDerivedCause(workInProgress);
       pushPrimaryTreeSuspenseHandler(workInProgress);
-      JSCompiler_temp = current.child;
-      current = JSCompiler_temp.sibling;
-      JSCompiler_temp = createWorkInProgress(JSCompiler_temp, {
+      renderLanes = current.child;
+      current = renderLanes.sibling;
+      renderLanes = createWorkInProgress(renderLanes, {
         mode: "visible",
         children: nextProps.children
       });
-      0 === (workInProgress.mode & 1) && (JSCompiler_temp.lanes = renderLanes);
-      JSCompiler_temp.return = workInProgress;
-      JSCompiler_temp.sibling = null;
+      renderLanes.return = workInProgress;
+      renderLanes.sibling = null;
       null !== current &&
-        ((renderLanes = workInProgress.deletions),
-        null === renderLanes
+        ((JSCompiler_temp = workInProgress.deletions),
+        null === JSCompiler_temp
           ? ((workInProgress.deletions = [current]),
             (workInProgress.flags |= 16))
-          : renderLanes.push(current));
-      workInProgress.child = JSCompiler_temp;
+          : JSCompiler_temp.push(current));
+      workInProgress.child = renderLanes;
       workInProgress.memoizedState = null;
-      return JSCompiler_temp;
+      return renderLanes;
     }
     function mountSuspensePrimaryChildren(workInProgress, primaryChildren) {
       primaryChildren = mountWorkInProgressOffscreenFiber(
@@ -8975,13 +8589,7 @@ __DEV__ &&
         suspenseState.return = workInProgress;
         nextProps.sibling = suspenseState;
         workInProgress.child = nextProps;
-        0 !== (workInProgress.mode & 1) &&
-          reconcileChildFibers(
-            workInProgress,
-            current.child,
-            null,
-            renderLanes
-          );
+        reconcileChildFibers(workInProgress, current.child, null, renderLanes);
         nextProps = workInProgress.child;
         nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes);
         nextProps.childLanes = getRemainingWorkInPrimaryTree(
@@ -9279,78 +8887,76 @@ __DEV__ &&
           current.sibling.return = current.return;
           current = current.sibling;
         }
-      if (0 === (workInProgress.mode & 1)) workInProgress.memoizedState = null;
-      else
-        switch (revealOrder) {
-          case "backwards":
-            renderLanes = findLastContentRow(workInProgress.child);
+      switch (revealOrder) {
+        case "backwards":
+          renderLanes = findLastContentRow(workInProgress.child);
+          null === renderLanes
+            ? ((revealOrder = workInProgress.child),
+              (workInProgress.child = null))
+            : ((revealOrder = renderLanes.sibling),
+              (renderLanes.sibling = null),
+              reverseChildren(workInProgress));
+          initSuspenseListRenderState(
+            workInProgress,
+            !0,
+            revealOrder,
+            null,
+            tailMode,
+            0
+          );
+          break;
+        case "unstable_legacy-backwards":
+          renderLanes = null;
+          revealOrder = workInProgress.child;
+          for (workInProgress.child = null; null !== revealOrder; ) {
+            current = revealOrder.alternate;
+            if (null !== current && null === findFirstSuspended(current)) {
+              workInProgress.child = revealOrder;
+              break;
+            }
+            current = revealOrder.sibling;
+            revealOrder.sibling = renderLanes;
+            renderLanes = revealOrder;
+            revealOrder = current;
+          }
+          initSuspenseListRenderState(
+            workInProgress,
+            !0,
+            renderLanes,
+            null,
+            tailMode,
+            0
+          );
+          break;
+        case "together":
+          initSuspenseListRenderState(
+            workInProgress,
+            !1,
+            null,
+            null,
+            void 0,
+            0
+          );
+          break;
+        case "independent":
+          workInProgress.memoizedState = null;
+          break;
+        default:
+          (renderLanes = findLastContentRow(workInProgress.child)),
             null === renderLanes
               ? ((revealOrder = workInProgress.child),
                 (workInProgress.child = null))
               : ((revealOrder = renderLanes.sibling),
-                (renderLanes.sibling = null),
-                reverseChildren(workInProgress));
-            initSuspenseListRenderState(
-              workInProgress,
-              !0,
-              revealOrder,
-              null,
-              tailMode,
-              0
-            );
-            break;
-          case "unstable_legacy-backwards":
-            renderLanes = null;
-            revealOrder = workInProgress.child;
-            for (workInProgress.child = null; null !== revealOrder; ) {
-              current = revealOrder.alternate;
-              if (null !== current && null === findFirstSuspended(current)) {
-                workInProgress.child = revealOrder;
-                break;
-              }
-              current = revealOrder.sibling;
-              revealOrder.sibling = renderLanes;
-              renderLanes = revealOrder;
-              revealOrder = current;
-            }
-            initSuspenseListRenderState(
-              workInProgress,
-              !0,
-              renderLanes,
-              null,
-              tailMode,
-              0
-            );
-            break;
-          case "together":
+                (renderLanes.sibling = null)),
             initSuspenseListRenderState(
               workInProgress,
               !1,
-              null,
-              null,
-              void 0,
+              revealOrder,
+              renderLanes,
+              tailMode,
               0
             );
-            break;
-          case "independent":
-            workInProgress.memoizedState = null;
-            break;
-          default:
-            (renderLanes = findLastContentRow(workInProgress.child)),
-              null === renderLanes
-                ? ((revealOrder = workInProgress.child),
-                  (workInProgress.child = null))
-                : ((revealOrder = renderLanes.sibling),
-                  (renderLanes.sibling = null)),
-              initSuspenseListRenderState(
-                workInProgress,
-                !1,
-                revealOrder,
-                renderLanes,
-                tailMode,
-                0
-              );
-        }
+      }
       return workInProgress.child;
     }
     function updateContextProvider(current, workInProgress, renderLanes) {
@@ -9371,13 +8977,6 @@ __DEV__ &&
         renderLanes
       );
       return workInProgress.child;
-    }
-    function resetSuspendedCurrentOnMountInLegacyMode(current, workInProgress) {
-      0 === (workInProgress.mode & 1) &&
-        null !== current &&
-        ((current.alternate = null),
-        (workInProgress.alternate = null),
-        (workInProgress.flags |= 2));
     }
     function bailoutOnAlreadyFinishedWork(
       current,
@@ -9619,87 +9218,11 @@ __DEV__ &&
       workInProgress.lanes = 0;
       switch (workInProgress.tag) {
         case 16:
-          a: if (
-            ((prevSibling = workInProgress.elementType),
-            resetSuspendedCurrentOnMountInLegacyMode(current, workInProgress),
-            (returnFiber = workInProgress.pendingProps),
-            (current = resolveLazy(prevSibling)),
-            (current = resolveTypeForHotReloading(current)),
-            (workInProgress.type = current),
-            "function" === typeof current)
-          )
-            shouldConstruct(current)
-              ? ((returnFiber = resolveClassComponentProps(
-                  current,
-                  returnFiber
-                )),
-                (workInProgress.tag = 1),
-                (workInProgress = updateClassComponent(
-                  null,
-                  workInProgress,
-                  current,
-                  returnFiber,
-                  renderLanes
-                )))
-              : ((workInProgress.tag = 0),
-                validateFunctionComponentInDev(workInProgress, current),
-                (workInProgress = updateFunctionComponent(
-                  null,
-                  workInProgress,
-                  current,
-                  returnFiber,
-                  renderLanes
-                )));
-          else {
-            if (void 0 !== current && null !== current)
-              if (
-                ((prevSibling = current.$$typeof),
-                prevSibling === REACT_FORWARD_REF_TYPE)
-              ) {
-                workInProgress.tag = 11;
-                workInProgress = updateForwardRef(
-                  null,
-                  workInProgress,
-                  current,
-                  returnFiber,
-                  renderLanes
-                );
-                break a;
-              } else if (prevSibling === REACT_MEMO_TYPE) {
-                workInProgress.tag = 14;
-                workInProgress = updateMemoComponent(
-                  null,
-                  workInProgress,
-                  current,
-                  returnFiber,
-                  renderLanes
-                );
-                break a;
-              } else if (prevSibling === REACT_CONTEXT_TYPE) {
-                workInProgress.tag = 10;
-                workInProgress.type = current;
-                workInProgress = updateContextProvider(
-                  null,
-                  workInProgress,
-                  renderLanes
-                );
-                break a;
-              }
-            workInProgress = "";
-            null !== current &&
-              "object" === typeof current &&
-              current.$$typeof === REACT_LAZY_TYPE &&
-              (workInProgress =
-                " Did you wrap a component in React.lazy() more than once?");
-            current = getComponentNameFromType(current) || current;
-            throw Error(
-              "Element type is invalid. Received a promise that resolves to: " +
-                current +
-                ". Lazy element type must resolve to a class or function." +
-                workInProgress
-            );
-          }
-          return workInProgress;
+          return mountLazyComponent(
+            workInProgress,
+            workInProgress.elementType,
+            renderLanes
+          );
         case 0:
           return updateFunctionComponent(
             current,
@@ -9748,7 +9271,7 @@ __DEV__ &&
           suspendIfUpdateReadFromEntangledAsyncAction();
           prevSibling = nextProps.element;
           prevSibling === returnFiber
-            ? (workInProgress = bailoutOnAlreadyFinishedWork(
+            ? (current = bailoutOnAlreadyFinishedWork(
                 current,
                 workInProgress,
                 renderLanes
@@ -9759,8 +9282,8 @@ __DEV__ &&
                 prevSibling,
                 renderLanes
               ),
-              (workInProgress = workInProgress.child));
-          return workInProgress;
+              (current = workInProgress.child));
+          return current;
         case 26:
         case 27:
         case 5:
@@ -9899,49 +9422,6 @@ __DEV__ &&
             workInProgress.pendingProps,
             renderLanes
           );
-        case 17:
-          return (
-            (returnFiber = workInProgress.type),
-            (prevSibling = resolveClassComponentProps(
-              returnFiber,
-              workInProgress.pendingProps
-            )),
-            resetSuspendedCurrentOnMountInLegacyMode(current, workInProgress),
-            (workInProgress.tag = 1),
-            prepareToReadContext(workInProgress),
-            constructClassInstance(workInProgress, returnFiber, prevSibling),
-            mountClassInstance(
-              workInProgress,
-              returnFiber,
-              prevSibling,
-              renderLanes
-            ),
-            finishClassComponent(
-              null,
-              workInProgress,
-              returnFiber,
-              !0,
-              !1,
-              renderLanes
-            )
-          );
-        case 28:
-          return (
-            (returnFiber = workInProgress.type),
-            (prevSibling = resolveClassComponentProps(
-              returnFiber,
-              workInProgress.pendingProps
-            )),
-            resetSuspendedCurrentOnMountInLegacyMode(current, workInProgress),
-            (workInProgress.tag = 0),
-            updateFunctionComponent(
-              null,
-              workInProgress,
-              returnFiber,
-              prevSibling,
-              renderLanes
-            )
-          );
         case 19:
           return updateSuspenseListComponent(
             current,
@@ -9953,7 +9433,7 @@ __DEV__ &&
           nextProps = 0 !== (workInProgress.flags & 128);
           workInProgress.flags &= -129;
           if (null === current)
-            workInProgress = mountActivityChildren(workInProgress, prevSibling);
+            current = mountActivityChildren(workInProgress, prevSibling);
           else if (
             ((returnFiber = current.memoizedState), null !== returnFiber)
           )
@@ -9962,7 +9442,7 @@ __DEV__ &&
               if (nextProps) {
                 if (workInProgress.flags & 256) {
                   workInProgress.flags &= -257;
-                  workInProgress = retryActivityComponentWithoutHydrating(
+                  current = retryActivityComponentWithoutHydrating(
                     current,
                     workInProgress,
                     renderLanes
@@ -9972,7 +9452,7 @@ __DEV__ &&
                 if (null !== workInProgress.memoizedState) {
                   workInProgress.child = current.child;
                   workInProgress.flags |= 128;
-                  workInProgress = null;
+                  current = null;
                   break b;
                 }
                 throw Error(
@@ -10008,17 +9488,14 @@ __DEV__ &&
                     );
                   renderDidSuspendDelayIfPossible();
                 }
-                workInProgress = retryActivityComponentWithoutHydrating(
+                current = retryActivityComponentWithoutHydrating(
                   current,
                   workInProgress,
                   renderLanes
                 );
               } else
-                (workInProgress = mountActivityChildren(
-                  workInProgress,
-                  prevSibling
-                )),
-                  (workInProgress.flags |= 134221824);
+                (current = mountActivityChildren(workInProgress, prevSibling)),
+                  (current.flags |= 134221824);
             }
           else
             (returnFiber = current.child),
@@ -10032,9 +9509,8 @@ __DEV__ &&
               (current = createWorkInProgress(returnFiber, prevSibling)),
               (current.ref = workInProgress.ref),
               (workInProgress.child = current),
-              (current.return = workInProgress),
-              (workInProgress = current);
-          return workInProgress;
+              (current.return = workInProgress);
+          return current;
         case 22:
           return updateOffscreenComponent(
             current,
@@ -10342,7 +9818,6 @@ __DEV__ &&
     function completeWork(current, workInProgress, renderLanes) {
       var newProps = workInProgress.pendingProps;
       switch (workInProgress.tag) {
-        case 28:
         case 16:
         case 15:
         case 0:
@@ -10634,8 +10109,6 @@ __DEV__ &&
             bubbleProperties(workInProgress),
             null
           );
-        case 17:
-          return bubbleProperties(workInProgress), null;
         case 19:
           popSuspenseListContext(workInProgress);
           newProps = workInProgress.memoizedState;
@@ -10758,7 +10231,7 @@ __DEV__ &&
               ? (null !== current.memoizedState) !== newProps &&
                 (workInProgress.flags |= 8192)
               : newProps && (workInProgress.flags |= 8192),
-            newProps && 0 !== (workInProgress.mode & 1)
+            newProps
               ? 0 !== (renderLanes & 536870912) &&
                 0 === (workInProgress.flags & 128) &&
                 (bubbleProperties(workInProgress),
@@ -10799,8 +10272,6 @@ __DEV__ &&
             bubbleProperties(workInProgress),
             null
           );
-        case 29:
-          return null;
       }
       throw Error(
         "Unknown unit of work tag (" +
@@ -11095,16 +10566,6 @@ __DEV__ &&
             finishedWork,
             nearestMountedAncestor
           );
-    }
-    function commitClassDidMount(finishedWork) {
-      var instance = finishedWork.stateNode;
-      "function" === typeof instance.componentDidMount &&
-        runWithFiberInDEV(
-          finishedWork,
-          callComponentDidMountInDEV,
-          finishedWork,
-          instance
-        );
     }
     function commitClassCallbacks(finishedWork) {
       var updateQueue = finishedWork.updateQueue;
@@ -11730,7 +11191,7 @@ __DEV__ &&
           root && trackEnterViewTransitions(committedLanes),
             commitBeforeMutationEffects_complete(root);
         else {
-          if (22 === committedLanes.tag && 0 !== (committedLanes.mode & 1))
+          if (22 === committedLanes.tag)
             if (
               ((deletions = committedLanes.alternate),
               null !== committedLanes.memoizedState)
@@ -12001,43 +11462,38 @@ __DEV__ &&
               registerSuspenseInstanceRetry()));
           break;
         case 22:
-          if (0 !== (finishedWork.mode & 1)) {
-            if (
-              ((flags =
-                null !== finishedWork.memoizedState ||
-                offscreenSubtreeIsHidden),
-              !flags)
-            ) {
-              var newOffscreenSubtreeWasHidden =
-                (null !== current && null !== current.memoizedState) ||
-                offscreenSubtreeWasHidden;
-              current = offscreenSubtreeIsHidden;
-              prevProps = offscreenSubtreeWasHidden;
-              offscreenSubtreeIsHidden = flags;
-              (offscreenSubtreeWasHidden = newOffscreenSubtreeWasHidden) &&
-              !prevProps
-                ? ((flags = NoLayoutEffectTraversalFlags),
-                  0 !== (finishedWork.subtreeFlags & 8772) &&
-                    (flags |= IncludeWorkInProgressEffects),
-                  recursivelyTraverseReappearLayoutEffects(
-                    finishedRoot,
+          flags =
+            null !== finishedWork.memoizedState || offscreenSubtreeIsHidden;
+          if (!flags) {
+            var newOffscreenSubtreeWasHidden =
+              (null !== current && null !== current.memoizedState) ||
+              offscreenSubtreeWasHidden;
+            current = offscreenSubtreeIsHidden;
+            prevProps = offscreenSubtreeWasHidden;
+            offscreenSubtreeIsHidden = flags;
+            (offscreenSubtreeWasHidden = newOffscreenSubtreeWasHidden) &&
+            !prevProps
+              ? ((flags = NoLayoutEffectTraversalFlags),
+                0 !== (finishedWork.subtreeFlags & 8772) &&
+                  (flags |= IncludeWorkInProgressEffects),
+                recursivelyTraverseReappearLayoutEffects(
+                  finishedRoot,
+                  finishedWork,
+                  flags
+                ),
+                0 !== (finishedWork.mode & 2) &&
+                  0 <= componentEffectStartTime &&
+                  0 <= componentEffectEndTime &&
+                  0.05 < componentEffectEndTime - componentEffectStartTime &&
+                  logComponentReappeared(
                     finishedWork,
-                    flags
-                  ),
-                  0 !== (finishedWork.mode & 2) &&
-                    0 <= componentEffectStartTime &&
-                    0 <= componentEffectEndTime &&
-                    0.05 < componentEffectEndTime - componentEffectStartTime &&
-                    logComponentReappeared(
-                      finishedWork,
-                      componentEffectStartTime,
-                      componentEffectEndTime
-                    ))
-                : recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
-              offscreenSubtreeIsHidden = current;
-              offscreenSubtreeWasHidden = prevProps;
-            }
-          } else recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
+                    componentEffectStartTime,
+                    componentEffectEndTime
+                  ))
+              : recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
+            offscreenSubtreeIsHidden = current;
+            offscreenSubtreeWasHidden = prevProps;
+          }
           break;
         case 30:
           flags & 18874368 && trackNamedViewTransition(finishedWork);
@@ -12208,21 +11664,15 @@ __DEV__ &&
           );
           break;
         case 22:
-          deletedFiber.mode & 1
-            ? ((offscreenSubtreeWasHidden =
-                (instance = offscreenSubtreeWasHidden) ||
-                null !== deletedFiber.memoizedState),
-              recursivelyTraverseDeletionEffects(
-                finishedRoot,
-                nearestMountedAncestor,
-                deletedFiber
-              ),
-              (offscreenSubtreeWasHidden = instance))
-            : recursivelyTraverseDeletionEffects(
-                finishedRoot,
-                nearestMountedAncestor,
-                deletedFiber
-              );
+          offscreenSubtreeWasHidden =
+            (instance = offscreenSubtreeWasHidden) ||
+            null !== deletedFiber.memoizedState;
+          recursivelyTraverseDeletionEffects(
+            finishedRoot,
+            nearestMountedAncestor,
+            deletedFiber
+          );
+          offscreenSubtreeWasHidden = instance;
           break;
         case 30:
           deletedFiber.flags & 18874368 &&
@@ -12304,7 +11754,7 @@ __DEV__ &&
                 "Expected finished root and lanes to be set. This is a bug in React."
               );
           var retry = resolveRetryWakeable.bind(null, finishedWork, wakeable);
-          wakeable.then(retry, retry);
+          attachContextPreservingListener(wakeable, retry);
         }
       });
     }
@@ -12484,29 +11934,27 @@ __DEV__ &&
           ii = null !== finishedWork.memoizedState;
           _eventPayloads$ii =
             null !== current && null !== current.memoizedState;
-          if (finishedWork.mode & 1) {
-            var prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden,
-              prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden;
-            offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || ii;
-            offscreenSubtreeWasHidden =
-              prevOffscreenSubtreeWasHidden || _eventPayloads$ii;
-            recursivelyTraverseMutationEffects(root, finishedWork, lanes);
-            offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden;
-            offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden;
-            _eventPayloads$ii &&
-              !ii &&
-              !prevOffscreenSubtreeIsHidden &&
-              !prevOffscreenSubtreeWasHidden &&
-              0 !== (finishedWork.mode & 2) &&
-              0 <= componentEffectStartTime &&
-              0 <= componentEffectEndTime &&
-              0.05 < componentEffectEndTime - componentEffectStartTime &&
-              logComponentReappeared(
-                finishedWork,
-                componentEffectStartTime,
-                componentEffectEndTime
-              );
-          } else recursivelyTraverseMutationEffects(root, finishedWork, lanes);
+          var prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden,
+            prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden;
+          offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || ii;
+          offscreenSubtreeWasHidden =
+            prevOffscreenSubtreeWasHidden || _eventPayloads$ii;
+          recursivelyTraverseMutationEffects(root, finishedWork, lanes);
+          offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden;
+          offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden;
+          _eventPayloads$ii &&
+            !ii &&
+            !prevOffscreenSubtreeIsHidden &&
+            !prevOffscreenSubtreeWasHidden &&
+            0 !== (finishedWork.mode & 2) &&
+            0 <= componentEffectStartTime &&
+            0 <= componentEffectEndTime &&
+            0.05 < componentEffectEndTime - componentEffectStartTime &&
+            logComponentReappeared(
+              finishedWork,
+              componentEffectStartTime,
+              componentEffectEndTime
+            );
           commitReconciliationEffects(finishedWork);
           flags & 8192 &&
             ((root = finishedWork.stateNode),
@@ -12518,7 +11966,6 @@ __DEV__ &&
               _eventPayloads$ii ||
               offscreenSubtreeIsHidden ||
               offscreenSubtreeWasHidden ||
-              0 === (finishedWork.mode & 1) ||
               ((root = _eventPayloads$ii || offscreenSubtreeWasHidden),
               (lanes = offscreenSubtreeIsHidden),
               (current = offscreenSubtreeWasHidden),
@@ -12672,12 +12119,10 @@ __DEV__ &&
             viewTransitionContextChanged = current;
             break;
           case 22:
-            0 !== (finishedWork.mode & 1)
-              ? null === finishedWork.memoizedState &&
-                (null !== current.memoizedState
-                  ? commitEnterViewTransitions(finishedWork, !1)
-                  : recursivelyTraverseAfterMutationEffects(root, finishedWork))
-              : recursivelyTraverseAfterMutationEffects(root, finishedWork);
+            null === finishedWork.memoizedState &&
+              (null !== current.memoizedState
+                ? commitEnterViewTransitions(finishedWork, !1)
+                : recursivelyTraverseAfterMutationEffects(root, finishedWork));
             break;
           case 30:
             var _prevContextChanged = viewTransitionContextChanged,
@@ -12824,7 +12269,14 @@ __DEV__ &&
             finishedWork,
             layoutEffectTraversalFlags
           );
-          commitClassDidMount(finishedWork);
+          current = finishedWork.stateNode;
+          "function" === typeof current.componentDidMount &&
+            runWithFiberInDEV(
+              finishedWork,
+              callComponentDidMountInDEV,
+              finishedWork,
+              current
+            );
           current = finishedWork.updateQueue;
           if (null !== current) {
             finishedRoot = finishedWork.stateNode;
@@ -13246,23 +12698,13 @@ __DEV__ &&
                     committedTransitions,
                     endTime
                   )
-                : finishedWork.mode & 1
-                  ? recursivelyTraverseAtomicPassiveEffects(
-                      finishedRoot,
-                      finishedWork,
-                      committedLanes,
-                      committedTransitions,
-                      endTime
-                    )
-                  : ((_instance3._visibility |=
-                      OffscreenPassiveEffectsConnected),
-                    recursivelyTraversePassiveMountEffects(
-                      finishedRoot,
-                      finishedWork,
-                      committedLanes,
-                      committedTransitions,
-                      endTime
-                    )))
+                : recursivelyTraverseAtomicPassiveEffects(
+                    finishedRoot,
+                    finishedWork,
+                    committedLanes,
+                    committedTransitions,
+                    endTime
+                  ))
             : (isViewTransitionEligible &&
                 null !== prevProfilerEffectDuration &&
                 null !== prevProfilerEffectDuration.memoizedState &&
@@ -13463,23 +12905,13 @@ __DEV__ &&
                   includeWorkInProgressEffects,
                   endTime
                 )
-              : finishedWork.mode & 1
-                ? recursivelyTraverseAtomicPassiveEffects(
-                    finishedRoot,
-                    finishedWork,
-                    committedLanes,
-                    committedTransitions,
-                    endTime
-                  )
-                : ((_instance4._visibility |= OffscreenPassiveEffectsConnected),
-                  recursivelyTraverseReconnectPassiveEffects(
-                    finishedRoot,
-                    finishedWork,
-                    committedLanes,
-                    committedTransitions,
-                    includeWorkInProgressEffects,
-                    endTime
-                  ))
+              : recursivelyTraverseAtomicPassiveEffects(
+                  finishedRoot,
+                  finishedWork,
+                  committedLanes,
+                  committedTransitions,
+                  endTime
+                )
             : ((_instance4._visibility |= OffscreenPassiveEffectsConnected),
               recursivelyTraverseReconnectPassiveEffects(
                 finishedRoot,
@@ -13910,46 +13342,6 @@ __DEV__ &&
           }
       }
     }
-    function invokeLayoutEffectMountInDEV(fiber) {
-      switch (fiber.tag) {
-        case 0:
-        case 11:
-        case 15:
-          commitHookEffectListMount(Layout | HasEffect, fiber);
-          break;
-        case 1:
-          commitClassDidMount(fiber);
-      }
-    }
-    function invokePassiveEffectMountInDEV(fiber) {
-      switch (fiber.tag) {
-        case 0:
-        case 11:
-        case 15:
-          commitHookEffectListMount(Passive | HasEffect, fiber);
-      }
-    }
-    function invokeLayoutEffectUnmountInDEV(fiber) {
-      switch (fiber.tag) {
-        case 0:
-        case 11:
-        case 15:
-          commitHookEffectListUnmount(Layout | HasEffect, fiber, fiber.return);
-          break;
-        case 1:
-          var instance = fiber.stateNode;
-          "function" === typeof instance.componentWillUnmount &&
-            safelyCallComponentWillUnmount(fiber, fiber.return, instance);
-      }
-    }
-    function invokePassiveEffectUnmountInDEV(fiber) {
-      switch (fiber.tag) {
-        case 0:
-        case 11:
-        case 15:
-          commitHookEffectListUnmount(Passive | HasEffect, fiber, fiber.return);
-      }
-    }
     function isConcurrentActEnvironment() {
       var isReactActEnvironmentGlobal =
         "undefined" !== typeof IS_REACT_ACT_ENVIRONMENT
@@ -13963,7 +13355,6 @@ __DEV__ &&
       return isReactActEnvironmentGlobal;
     }
     function requestUpdateLane(fiber) {
-      if (0 === (fiber.mode & 1)) return 2;
       if (
         (executionContext & RenderContext) !== NoContext &&
         0 !== workInProgressRootRenderLanes
@@ -14065,13 +13456,7 @@ __DEV__ &&
                 workInProgressDeferredLane,
                 !1
               )),
-          ensureRootIsScheduled(root),
-          2 !== lane ||
-            executionContext !== NoContext ||
-            0 !== (fiber.mode & 1) ||
-            ReactSharedInternals.isBatchingLegacy ||
-            ((workInProgressRootRenderTargetTime = now$1() + RENDER_TIMEOUT_MS),
-            flushSyncWorkAcrossRoots_impl(0, !0));
+          ensureRootIsScheduled(root);
     }
     function performWorkOnRoot(root, lanes, forceSync) {
       if ((executionContext & (RenderContext | CommitContext)) !== NoContext)
@@ -14149,16 +13534,16 @@ __DEV__ &&
                 ));
         }
       }
-      var exitStatus = (forceSync =
+      startTime = (forceSync =
         (!forceSync &&
           0 === (lanes & 127) &&
           0 === (lanes & root.expiredLanes)) ||
         checkIfRootIsPrerendering(root, lanes))
         ? renderRootConcurrent(root, lanes)
         : renderRootSync(root, lanes, !0);
-      startTime = forceSync;
+      var renderWasConcurrent = forceSync;
       do {
-        if (exitStatus === RootInProgress) {
+        if (startTime === RootInProgress) {
           workInProgressRootIsPrerendering &&
             !forceSync &&
             markRootSuspended(root, lanes, 0, !1);
@@ -14170,7 +13555,7 @@ __DEV__ &&
           yieldedFiber = now$1();
           yieldEndTime = root.current.alternate;
           if (
-            startTime &&
+            renderWasConcurrent &&
             !isRenderConsistentWithExternalStores(yieldEndTime)
           ) {
             setCurrentTrackFromLanes(lanes);
@@ -14199,22 +13584,22 @@ __DEV__ &&
                     "error"
                   ));
             finalizeRender(lanes, yieldedFiber);
-            exitStatus = renderRootSync(root, lanes, !1);
-            startTime = !1;
+            startTime = renderRootSync(root, lanes, !1);
+            renderWasConcurrent = !1;
             continue;
           }
-          if (0 !== root.tag && exitStatus === RootErrored) {
+          if (startTime === RootErrored) {
             var lanesThatJustErrored = lanes;
             root.errorRecoveryDisabledLanes & lanesThatJustErrored
-              ? (startTime = 0)
-              : ((startTime = root.pendingLanes & -536870913),
-                (startTime =
-                  0 !== startTime
-                    ? startTime
-                    : startTime & 536870912
+              ? (renderWasConcurrent = 0)
+              : ((renderWasConcurrent = root.pendingLanes & -536870913),
+                (renderWasConcurrent =
+                  0 !== renderWasConcurrent
+                    ? renderWasConcurrent
+                    : renderWasConcurrent & 536870912
                       ? 536870912
                       : 0));
-            if (0 !== startTime) {
+            if (0 !== renderWasConcurrent) {
               setCurrentTrackFromLanes(lanes);
               logErroredRenderPhase(
                 renderStartTime,
@@ -14223,31 +13608,31 @@ __DEV__ &&
                 workInProgressUpdateTask
               );
               finalizeRender(lanes, yieldedFiber);
-              lanes = startTime;
+              lanes = renderWasConcurrent;
               a: {
                 yieldedFiber = root;
-                exitStatus = workInProgressRootConcurrentErrors;
-                var wasRootDehydrated = supportsHydration;
-                startTime = renderRootSync(yieldedFiber, startTime, !1);
-                if (startTime === RootSuspendedAtTheShell)
+                startTime = workInProgressRootConcurrentErrors;
+                renderWasConcurrent = renderRootSync(
+                  yieldedFiber,
+                  renderWasConcurrent,
+                  !1
+                );
+                if (renderWasConcurrent === RootSuspendedAtTheShell)
                   yieldedFiber.errorRecoveryDisabledLanes =
                     yieldedFiber.errorRecoveryDisabledLanes |
                     lanesThatJustErrored |
                     workInProgressDeferredLane;
-                else if (startTime !== RootErrored) {
-                  if (
-                    workInProgressRootDidAttachPingListener &&
-                    !wasRootDehydrated
-                  ) {
+                else if (renderWasConcurrent !== RootErrored) {
+                  if (workInProgressRootDidAttachPingListener) {
                     yieldedFiber.errorRecoveryDisabledLanes |=
                       lanesThatJustErrored;
                     workInProgressRootInterleavedUpdatedLanes |=
                       lanesThatJustErrored;
-                    exitStatus = RootSuspendedWithDelay;
+                    startTime = RootSuspendedWithDelay;
                     break a;
                   }
                   yieldedFiber = workInProgressRootRecoverableErrors;
-                  workInProgressRootRecoverableErrors = exitStatus;
+                  workInProgressRootRecoverableErrors = startTime;
                   null !== yieldedFiber &&
                     (null === workInProgressRootRecoverableErrors
                       ? (workInProgressRootRecoverableErrors = yieldedFiber)
@@ -14256,14 +13641,14 @@ __DEV__ &&
                           yieldedFiber
                         ));
                 }
-                exitStatus = startTime;
+                startTime = renderWasConcurrent;
               }
-              startTime = !1;
-              if (exitStatus !== RootErrored) continue;
+              renderWasConcurrent = !1;
+              if (startTime !== RootErrored) continue;
               else yieldedFiber = now$1();
             }
           }
-          if (exitStatus === RootFatalErrored) {
+          if (startTime === RootFatalErrored) {
             setCurrentTrackFromLanes(lanes);
             logErroredRenderPhase(
               renderStartTime,
@@ -14278,7 +13663,6 @@ __DEV__ &&
           }
           a: {
             forceSync = root;
-            startTime = exitStatus;
             switch (startTime) {
               case RootInProgress:
               case RootFatalErrored:
@@ -14317,7 +13701,7 @@ __DEV__ &&
                 throw Error("Unknown root exit status.");
             }
             if (null !== ReactSharedInternals.actQueue)
-              completeRoot$1(
+              completeRoot(
                 forceSync,
                 yieldEndTime,
                 lanes,
@@ -14338,11 +13722,11 @@ __DEV__ &&
               if (
                 (lanes & 62914560) === lanes &&
                 startTime === RootSuspended &&
-                ((exitStatus =
+                ((renderWasConcurrent =
                   globalMostRecentFallbackTime +
                   FALLBACK_THROTTLE_MS -
                   now$1()),
-                10 < exitStatus)
+                10 < renderWasConcurrent)
               ) {
                 markRootSuspended(
                   forceSync,
@@ -14370,7 +13754,7 @@ __DEV__ &&
                     renderStartTime,
                     yieldedFiber
                   ),
-                  exitStatus
+                  renderWasConcurrent
                 );
                 break a;
               }
@@ -14413,7 +13797,7 @@ __DEV__ &&
       completedRenderStartTime,
       completedRenderEndTime
     ) {
-      root.timeoutHandle = noTimeout;
+      root.timeoutHandle = -1;
       var subtreeFlags = finishedWork.subtreeFlags,
         isViewTransitionEligible = (lanes & 335544064) === lanes,
         suspendedState = null;
@@ -14432,7 +13816,7 @@ __DEV__ &&
             : (lanes & 4194048) === lanes
               ? globalMostRecentTransitionTime - now$1()
               : 0;
-      completeRoot$1(
+      completeRoot(
         root,
         finishedWork,
         lanes,
@@ -14490,25 +13874,34 @@ __DEV__ &&
       spawnedLane,
       didAttemptEntireTree
     ) {
-      suspendedLanes = getEntangledLanes(root, suspendedLanes);
-      suspendedLanes &= ~workInProgressRootPingedLanes;
-      suspendedLanes &= ~workInProgressRootInterleavedUpdatedLanes;
+      var entangledLanes = getEntangledLanes(root, suspendedLanes),
+        prewarmedLanes = 0;
+      0 !== (entangledLanes & 1073741824)
+        ? (prewarmedLanes = entangledLanes & ~(suspendedLanes | 1073741824))
+        : (suspendedLanes = entangledLanes);
+      entangledLanes =
+        workInProgressRootPingedLanes |
+        workInProgressRootInterleavedUpdatedLanes;
+      suspendedLanes &= ~entangledLanes;
+      prewarmedLanes &= ~entangledLanes;
       root.suspendedLanes |= suspendedLanes;
       root.pingedLanes &= ~suspendedLanes;
-      didAttemptEntireTree && (root.warmLanes |= suspendedLanes);
+      didAttemptEntireTree &&
+        (root.warmLanes = root.warmLanes | suspendedLanes | prewarmedLanes);
       didAttemptEntireTree = root.expirationTimes;
-      for (var lanes = suspendedLanes; 0 < lanes; ) {
-        var index = 31 - clz32(lanes),
-          lane = 1 << index;
-        didAttemptEntireTree[index] = -1;
-        lanes &= ~lane;
+      for (prewarmedLanes = suspendedLanes; 0 < prewarmedLanes; ) {
+        entangledLanes = 31 - clz32(prewarmedLanes);
+        var lane = 1 << entangledLanes;
+        didAttemptEntireTree[entangledLanes] = -1;
+        prewarmedLanes &= ~lane;
       }
       0 !== spawnedLane &&
+        0 !== (suspendedLanes & 261930) &&
         markSpawnedDeferredLane(root, spawnedLane, suspendedLanes);
     }
     function flushSyncWork() {
       return (executionContext & (RenderContext | CommitContext)) === NoContext
-        ? (flushSyncWorkAcrossRoots_impl(0, !1), !1)
+        ? (flushSyncWorkAcrossRoots_impl(0), !1)
         : !0;
     }
     function resetWorkInProgressStack() {
@@ -14879,9 +14272,12 @@ __DEV__ &&
         (setCurrentTrackFromLanes(268435456),
         logAnimatingPhase(idleClampTime, renderStartTime, animatingTask));
       previousRenderStartTime = root.timeoutHandle;
-      previousRenderStartTime !== noTimeout &&
-        ((root.timeoutHandle = noTimeout),
-        cancelTimeout(previousRenderStartTime));
+      -1 !== previousRenderStartTime &&
+        ((root.timeoutHandle = -1),
+        cancelTimeout(previousRenderStartTime),
+        (previousRenderStartTime = pendingEffectsLanes),
+        (root.pingedLanes |= root.suspendedLanes & previousRenderStartTime),
+        (root.warmLanes &= ~previousRenderStartTime));
       previousRenderStartTime = root.cancelPendingCommit;
       null !== previousRenderStartTime &&
         ((root.cancelPendingCommit = null), previousRenderStartTime());
@@ -15417,7 +14813,7 @@ __DEV__ &&
       workInProgressRootExitStatus = RootSuspendedAtTheShell;
       workInProgress = null;
     }
-    function completeRoot$1(
+    function completeRoot(
       root,
       finishedWork,
       lanes,
@@ -15870,7 +15266,7 @@ __DEV__ &&
             (rootWithPassiveNestedUpdates = null));
         var remainingLanes = endTime.pendingLanes;
         0 === remainingLanes && (legacyErrorBoundariesThatAlreadyFailed = null);
-        passiveSubtreeMask || commitDoubleInvokeEffectsInDEV(endTime, !1);
+        passiveSubtreeMask || commitDoubleInvokeEffectsInDEV(endTime);
         remainingLanes = lanesToEventPriority(abortedViewTransition);
         finishedWork = finishedWork.stateNode;
         if (
@@ -15957,9 +15353,7 @@ __DEV__ &&
                 startViewTransitionStartTime.finished.finally(
                   recoverableErrors
                 );
-        0 !== (pendingEffectsLanes & 3) &&
-          0 !== endTime.tag &&
-          flushPendingEffects();
+        0 !== (pendingEffectsLanes & 3) && flushPendingEffects();
         ensureRootIsScheduled(endTime);
         remainingLanes = endTime.pendingLanes;
         0 !== (abortedViewTransition & 261930) && 0 !== (remainingLanes & 42)
@@ -15970,7 +15364,7 @@ __DEV__ &&
           : ((nestedUpdateCount = 0), (rootWithNestedUpdates = null));
         passiveSubtreeMask ||
           finalizeRender(abortedViewTransition, commitEndTime);
-        flushSyncWorkAcrossRoots_impl(0, !1);
+        flushSyncWorkAcrossRoots_impl(0);
       }
     }
     function makeErrorInfo(componentStack) {
@@ -16084,7 +15478,7 @@ __DEV__ &&
           transitions,
           finishedWork
         );
-        commitDoubleInvokeEffectsInDEV(priority, !0);
+        commitDoubleInvokeEffectsInDEV(priority);
         executionContext = startTime;
         var passiveEffectsEndTime = now$1();
         finishedWork$jscomp$0 = passiveEffectStartTime;
@@ -16120,7 +15514,7 @@ __DEV__ &&
                   "secondary-dark"
                 ));
         finalizeRender(lanes, passiveEffectsEndTime);
-        flushSyncWorkAcrossRoots_impl(0, !1);
+        flushSyncWorkAcrossRoots_impl(0);
         didScheduleUpdateDuringPassiveEffects
           ? priority === rootWithPassiveNestedUpdates
             ? nestedPassiveUpdateCount++
@@ -16226,7 +15620,25 @@ __DEV__ &&
         threadIDs.add(lanes),
         (pingCache = pingSuspendedRoot.bind(null, root, wakeable, lanes)),
         isDevToolsPresent && restorePendingUpdaters(root, lanes),
-        wakeable.then(pingCache, pingCache));
+        attachContextPreservingListener(wakeable, pingCache));
+    }
+    function attachContextPreservingListener(wakeable, listener) {
+      if (
+        "function" !== typeof Promise ||
+        null !== ReactSharedInternals.actQueue ||
+        isConcurrentActEnvironment()
+      )
+        wakeable.then(listener, listener);
+      else {
+        var resolve = noop;
+        new Promise(function (r) {
+          resolve = r;
+        }).then(listener);
+        listener = function () {
+          return resolve();
+        };
+        wakeable.then(listener, listener);
+      }
     }
     function pingSuspendedRoot(root, wakeable, pingedLanes) {
       var pingCache = root.pingCache;
@@ -16243,8 +15655,7 @@ __DEV__ &&
           ((transitionClampTime = transitionUpdateTime = now()),
           (transitionUpdateTask = createTask("Promise Resolved")),
           (transitionUpdateType = 2));
-      0 !== root.tag &&
-        isConcurrentActEnvironment() &&
+      isConcurrentActEnvironment() &&
         null === ReactSharedInternals.actQueue &&
         console.error(
           "A suspended resource finished loading inside a test, but the event was not wrapped in act(...).\n\nWhen testing, code that resolves suspended data should be wrapped into act(...):\n\nact(() => {\n  /* finish loading suspended data */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act"
@@ -16265,8 +15676,7 @@ __DEV__ &&
       ensureRootIsScheduled(root);
     }
     function retryTimedOutBoundary(boundaryFiber, retryLane) {
-      0 === retryLane &&
-        (retryLane = 0 === (boundaryFiber.mode & 1) ? 2 : claimNextRetryLane());
+      0 === retryLane && (retryLane = claimNextRetryLane());
       boundaryFiber = enqueueConcurrentRenderForLane(boundaryFiber, retryLane);
       null !== boundaryFiber &&
         (markRootUpdated$1(boundaryFiber, retryLane),
@@ -16291,7 +15701,9 @@ __DEV__ &&
           retryCache = boundaryFiber.stateNode;
           break;
         case 22:
-          retryCache = boundaryFiber.stateNode._retryCache;
+          retryCache = boundaryFiber.stateNode;
+          if (null === retryCache) return;
+          retryCache = retryCache._retryCache;
           break;
         default:
           throw Error(
@@ -16361,47 +15773,15 @@ __DEV__ &&
         setIsStrictModeForDevtools(!1);
       }
     }
-    function commitDoubleInvokeEffectsInDEV(root, hasPassiveEffects) {
-      0 !== root.tag
-        ? ((hasPassiveEffects = !0),
-          1 !== root.tag || root.current.mode & 24 || (hasPassiveEffects = !1),
-          recursivelyTraverseAndDoubleInvokeEffectsInDEV(
-            root,
-            root.current,
-            hasPassiveEffects
-          ))
-        : runWithFiberInDEV(
-            root.current,
-            legacyCommitDoubleInvokeEffectsInDEV,
-            root.current,
-            hasPassiveEffects
-          );
-    }
-    function legacyCommitDoubleInvokeEffectsInDEV(fiber, hasPassiveEffects) {
-      invokeEffectsInDev(fiber, 268435456, invokeLayoutEffectUnmountInDEV);
-      hasPassiveEffects &&
-        invokeEffectsInDev(fiber, 536870912, invokePassiveEffectUnmountInDEV);
-      invokeEffectsInDev(fiber, 268435456, invokeLayoutEffectMountInDEV);
-      hasPassiveEffects &&
-        invokeEffectsInDev(fiber, 536870912, invokePassiveEffectMountInDEV);
-    }
-    function invokeEffectsInDev(firstChild, fiberFlags, invokeEffectFn) {
-      for (var subtreeRoot = null; null != firstChild; ) {
-        var primarySubtreeFlag = firstChild.subtreeFlags & fiberFlags;
-        firstChild !== subtreeRoot &&
-        null != firstChild.child &&
-        0 !== primarySubtreeFlag
-          ? (firstChild = firstChild.child)
-          : (0 !== (firstChild.flags & fiberFlags) &&
-              invokeEffectFn(firstChild),
-            (firstChild =
-              null !== firstChild.sibling
-                ? firstChild.sibling
-                : (subtreeRoot = firstChild.return)));
-      }
+    function commitDoubleInvokeEffectsInDEV(root) {
+      recursivelyTraverseAndDoubleInvokeEffectsInDEV(
+        root,
+        root.current,
+        0 !== (root.current.mode & (StrictLegacyMode | 16))
+      );
     }
     function warnAboutUpdateOnNotYetMountedFiberInDEV(fiber) {
-      if ((executionContext & RenderContext) === NoContext && fiber.mode & 1) {
+      if ((executionContext & RenderContext) === NoContext) {
         var tag = fiber.tag;
         if (
           3 === tag ||
@@ -16437,21 +15817,8 @@ __DEV__ &&
         : scheduleCallback$3(priorityLevel, callback);
     }
     function warnIfUpdatesNotWrappedWithActDEV(fiber) {
-      if (fiber.mode & 1) {
-        if (!isConcurrentActEnvironment()) return;
-      } else {
-        "undefined" !== typeof IS_REACT_ACT_ENVIRONMENT
-          ? IS_REACT_ACT_ENVIRONMENT
-          : void 0;
-        var JSCompiler_inline_result = warnsIfNotActing;
-        if (
-          !JSCompiler_inline_result ||
-          executionContext !== NoContext ||
-          (0 !== fiber.tag && 11 !== fiber.tag && 15 !== fiber.tag)
-        )
-          return;
-      }
-      null === ReactSharedInternals.actQueue &&
+      isConcurrentActEnvironment() &&
+        null === ReactSharedInternals.actQueue &&
         runWithFiberInDEV(fiber, function () {
           console.error(
             "An update to %s inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act",
@@ -16751,8 +16118,7 @@ __DEV__ &&
             );
           case REACT_STRICT_MODE_TYPE:
             fiberTag = 8;
-            mode |= 8;
-            0 !== (mode & 1) && (mode |= 16);
+            mode |= StrictLegacyMode | 16;
             break;
           case REACT_PROFILER_TYPE:
             return (
@@ -16904,7 +16270,6 @@ __DEV__ &&
     }
     function FiberRootNode(
       containerInfo,
-      tag,
       hydrate,
       identifierPrefix,
       onUncaughtError,
@@ -16913,10 +16278,10 @@ __DEV__ &&
       onDefaultTransitionIndicator,
       formState
     ) {
-      this.tag = tag;
+      this.tag = 1;
       this.containerInfo = containerInfo;
       this.pingCache = this.current = this.pendingChildren = null;
-      this.timeoutHandle = noTimeout;
+      this.timeoutHandle = -1;
       this.callbackNode =
         this.next =
         this.pendingContext =
@@ -16950,13 +16315,7 @@ __DEV__ &&
       containerInfo = this.pendingUpdatersLaneMap = [];
       for (identifierPrefix = 0; 31 > identifierPrefix; identifierPrefix++)
         containerInfo.push(new Set());
-      switch (tag) {
-        case 1:
-          this._debugRootType = hydrate ? "hydrateRoot()" : "createRoot()";
-          break;
-        case 0:
-          this._debugRootType = hydrate ? "hydrate()" : "render()";
-      }
+      this._debugRootType = hydrate ? "hydrateRoot()" : "createRoot()";
     }
     function testStringCoercion(value) {
       return "" + value;
@@ -17005,12 +16364,12 @@ __DEV__ &&
       }
       component = findCurrentHostFiber(fiber);
       if (null === component) return null;
-      if (component.mode & 8) {
+      if (component.mode & StrictLegacyMode) {
         var componentName = getComponentNameFromFiber(fiber) || "Component";
         didWarnAboutFindNodeInStrictMode[componentName] ||
           ((didWarnAboutFindNodeInStrictMode[componentName] = !0),
           runWithFiberInDEV(component, function () {
-            fiber.mode & 8
+            fiber.mode & StrictLegacyMode
               ? console.error(
                   "%s is deprecated in StrictMode. %s was passed an instance of %s which is inside StrictMode. Instead, add a ref directly to the element you want to reference. Learn more about using refs safely here: https://react.dev/link/strict-mode-find-node",
                   methodName,
@@ -17093,233 +16452,6 @@ __DEV__ &&
     function getCurrentFiberForDevTools() {
       return current;
     }
-    function getNodeFromInternalInstanceHandle(internalInstanceHandle) {
-      return (
-        internalInstanceHandle &&
-        internalInstanceHandle.stateNode &&
-        internalInstanceHandle.stateNode.node
-      );
-    }
-    function shim$1() {
-      throw Error(
-        "The current renderer does not support hydration. This error is likely caused by a bug in React. Please file an issue."
-      );
-    }
-    function shim() {
-      throw Error(
-        "The current renderer does not support Resources. This error is likely caused by a bug in React. Please file an issue."
-      );
-    }
-    function ViewTransitionPseudoElement(pseudo, name) {
-      this._pseudo = pseudo;
-      this._name = name;
-    }
-    function measureClonedInstance() {
-      console.warn("measureClonedInstance is not implemented");
-      return {
-        rect: { x: 0, y: 0, width: 0, height: 0 },
-        abs: !1,
-        clip: !1,
-        view: !0
-      };
-    }
-    function createViewTransitionInstance(name) {
-      var tag = allocateTag();
-      fabricCreateViewTransitionInstance(name, tag);
-      return {
-        name: name,
-        old: new ViewTransitionPseudoElement("old", name),
-        new: new ViewTransitionPseudoElement("new", name)
-      };
-    }
-    function startViewTransition(
-      suspendedState,
-      rootContainer,
-      transitionTypes,
-      mutationCallback,
-      layoutCallback,
-      afterMutationCallback,
-      spawnedWorkCallback,
-      passiveCallback
-    ) {
-      suspendedState = fabricStartViewTransition(function () {
-        mutationCallback();
-        layoutCallback();
-        afterMutationCallback();
-      });
-      if (null == suspendedState)
-        return (
-          console.warn(
-            "startViewTransition didn't kick off transition in Fabric, the ViewTransition ReactNativeFeatureFlag might not be enabled."
-          ),
-          mutationCallback(),
-          layoutCallback(),
-          spawnedWorkCallback(),
-          null
-        );
-      suspendedState.ready.then(function () {
-        spawnedWorkCallback();
-        fabricStartViewTransitionReadyFinished();
-      });
-      suspendedState.finished.finally(function () {
-        passiveCallback();
-      });
-      return suspendedState;
-    }
-    function allocateTag() {
-      var tag = nextReactTag;
-      nextReactTag += 2;
-      return tag;
-    }
-    function createTextInstance(
-      text,
-      rootContainerInstance,
-      hostContext,
-      internalInstanceHandle
-    ) {
-      hostContext.isInAParentText ||
-        console.error(
-          "Text strings must be rendered within a <Text> component."
-        );
-      hostContext = allocateTag();
-      return {
-        node: createNode(
-          hostContext,
-          "RCTRawText",
-          rootContainerInstance.containerTag,
-          { text: text },
-          internalInstanceHandle
-        )
-      };
-    }
-    function getPublicInstance(instance) {
-      if (null != instance.canonical) {
-        if (null == instance.canonical.publicInstance) {
-          var $jscomp$nullish$tmp0;
-          instance.canonical.publicInstance =
-            reactPrivateInterface.createPublicInstance(
-              instance.canonical.nativeTag,
-              instance.canonical.viewConfig,
-              instance.canonical.internalInstanceHandle,
-              null !=
-                ($jscomp$nullish$tmp0 = instance.canonical.publicRootInstance)
-                ? $jscomp$nullish$tmp0
-                : null
-            );
-          instance.canonical.publicRootInstance = null;
-        }
-        return instance.canonical.publicInstance;
-      }
-      return null != instance.containerInfo
-        ? instance.containerInfo.publicInstance
-        : null;
-    }
-    function getPublicInstanceFromHostFiber(fiber) {
-      fiber = getPublicInstance(fiber.stateNode);
-      if (null === fiber)
-        throw Error("Expected to find a host node. This is a bug in React.");
-      return fiber;
-    }
-    function resolveUpdatePriority() {
-      if (0 !== currentUpdatePriority) return currentUpdatePriority;
-      var currentEventPriority = fabricGetCurrentEventPriority
-        ? fabricGetCurrentEventPriority()
-        : null;
-      if (null != currentEventPriority)
-        switch (currentEventPriority) {
-          case FabricDiscretePriority:
-            return DiscreteEventPriority;
-          case FabricContinuousPriority:
-            return ContinuousEventPriority;
-          case FabricIdlePriority:
-            return IdleEventPriority;
-        }
-      return DefaultEventPriority;
-    }
-    function resolveEventType() {
-      var event = global.event;
-      event && event !== schedulerEvent
-        ? event.type
-          ? (event = event.type)
-          : ((event = event.dispatchConfig),
-            (event =
-              null == event || null == event.phasedRegistrationNames
-                ? null
-                : (event =
-                      event.phasedRegistrationNames.bubbled ||
-                      event.phasedRegistrationNames.captured)
-                  ? event.startsWith("on")
-                    ? event.slice(2).toLowerCase()
-                    : event.toLowerCase()
-                  : null))
-        : (event = null);
-      return event;
-    }
-    function resolveEventTimeStamp() {
-      var event = global.event;
-      return event && event !== schedulerEvent ? event.timeStamp : -1.1;
-    }
-    function cloneHiddenInstance(instance) {
-      var node = instance.node,
-        updatePayload = reactPrivateInterface.createAttributePayload(
-          { style: { display: "none" } },
-          instance.canonical.viewConfig.validAttributes
-        );
-      return {
-        node: cloneNodeWithNewProps(node, updatePayload),
-        canonical: instance.canonical
-      };
-    }
-    function replaceContainerChildren(container, newChildren) {
-      completeRoot(container.containerTag, newChildren);
-    }
-    function FragmentInstance(fragmentFiber) {
-      this._fragmentFiber = fragmentFiber;
-      this._observers = null;
-    }
-    function observeChild(child, observer) {
-      child = getPublicInstanceFromHostFiber(child);
-      observer.observe(child);
-      return !1;
-    }
-    function unobserveChild(child, observer) {
-      child = getPublicInstanceFromHostFiber(child);
-      observer.unobserve(child);
-      return !1;
-    }
-    function collectChildren(child, collection) {
-      collection.push(child);
-      return !1;
-    }
-    function collectClientRects(child, rects) {
-      child = getPublicInstanceFromHostFiber(child);
-      rects.push(child.getBoundingClientRect());
-      return !1;
-    }
-    function addFragmentHandleToFiber(child, fragmentInstance) {
-      child = getPublicInstanceFromHostFiber(child);
-      null != child && addFragmentHandleToInstance(child, fragmentInstance);
-      return !1;
-    }
-    function addFragmentHandleToInstance(instance, fragmentInstance) {
-      null == instance.reactFragments && (instance.reactFragments = new Set());
-      instance.reactFragments.add(fragmentInstance);
-    }
-    function commitNewChildToFragmentInstance(childInstance, fragmentInstance) {
-      if (null != childInstance.canonical) {
-        var publicInstance = getPublicInstance(childInstance);
-        if (null !== fragmentInstance._observers) {
-          if (null == publicInstance)
-            throw Error(
-              "Expected to find a host node. This is a bug in React."
-            );
-          fragmentInstance._observers.forEach(function (observer) {
-            observer.observe(publicInstance);
-          });
-        }
-        addFragmentHandleToInstance(publicInstance, fragmentInstance);
-      }
-    }
     function nativeOnUncaughtError(error, errorInfo) {
       !1 !==
         reactPrivateInterface.ReactFiberErrorDialog.showErrorDialog({
@@ -17388,26 +16520,8 @@ __DEV__ &&
     var React = require("react"),
       reactPrivateInterface = require("react-native/react-private-interface"),
       Scheduler = require("scheduler"),
-      isArrayImpl = Array.isArray,
-      ReactSharedInternals =
-        React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,
       assign = Object.assign,
-      disabledDepth = 0,
-      prevLog,
-      prevInfo,
-      prevWarn,
-      prevError,
-      prevGroup,
-      prevGroupCollapsed,
-      prevGroupEnd;
-    disabledLog.__reactDisabledLog = !0;
-    var prefix,
-      suffix,
-      reentry = !1;
-    var componentFrameCache = new (
-      "function" === typeof WeakMap ? WeakMap : Map
-    )();
-    var REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"),
+      REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"),
       REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"),
       REACT_PORTAL_TYPE = Symbol.for("react.portal"),
       REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"),
@@ -17430,641 +16544,10 @@ __DEV__ &&
       MAYBE_ITERATOR_SYMBOL = Symbol.iterator,
       REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key"),
       REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"),
-      current = null,
-      isRendering = !1,
-      hasError = !1,
-      caughtError = null,
-      getFiberCurrentPropsFromNode$1 = null,
-      getInstanceFromNode$1 = null,
-      getNodeFromInstance$1 = null;
-    assign(SyntheticEvent.prototype, {
-      preventDefault: function () {
-        this.defaultPrevented = !0;
-        var event = this.nativeEvent;
-        event &&
-          (event.preventDefault
-            ? event.preventDefault()
-            : "unknown" !== typeof event.returnValue &&
-              (event.returnValue = !1),
-          (this.isDefaultPrevented = functionThatReturnsTrue));
-      },
-      stopPropagation: function () {
-        var event = this.nativeEvent;
-        event &&
-          (event.stopPropagation
-            ? event.stopPropagation()
-            : "unknown" !== typeof event.cancelBubble &&
-              (event.cancelBubble = !0),
-          (this.isPropagationStopped = functionThatReturnsTrue));
-      },
-      persist: function () {
-        this.isPersistent = functionThatReturnsTrue;
-      },
-      isPersistent: functionThatReturnsFalse,
-      destructor: function () {
-        var Interface = this.constructor.Interface,
-          propName;
-        for (propName in Interface)
-          Object.defineProperty(
-            this,
-            propName,
-            getPooledWarningPropertyDefinition(propName, Interface[propName])
-          );
-        this.nativeEvent = this._targetInst = this.dispatchConfig = null;
-        this.isPropagationStopped = this.isDefaultPrevented =
-          functionThatReturnsFalse;
-        this._dispatchInstances = this._dispatchListeners = null;
-        Object.defineProperty(
-          this,
-          "nativeEvent",
-          getPooledWarningPropertyDefinition("nativeEvent", null)
-        );
-        Object.defineProperty(
-          this,
-          "isDefaultPrevented",
-          getPooledWarningPropertyDefinition(
-            "isDefaultPrevented",
-            functionThatReturnsFalse
-          )
-        );
-        Object.defineProperty(
-          this,
-          "isPropagationStopped",
-          getPooledWarningPropertyDefinition(
-            "isPropagationStopped",
-            functionThatReturnsFalse
-          )
-        );
-        Object.defineProperty(
-          this,
-          "preventDefault",
-          getPooledWarningPropertyDefinition("preventDefault", function () {})
-        );
-        Object.defineProperty(
-          this,
-          "stopPropagation",
-          getPooledWarningPropertyDefinition("stopPropagation", function () {})
-        );
-      }
-    });
-    SyntheticEvent.Interface = {
-      type: null,
-      target: null,
-      currentTarget: function () {
-        return null;
-      },
-      eventPhase: null,
-      bubbles: null,
-      cancelable: null,
-      timeStamp: function (event) {
-        return event.timeStamp || event.timestamp || currentTimeStamp();
-      },
-      defaultPrevented: null,
-      isTrusted: null
-    };
-    SyntheticEvent.extend = function (Interface) {
-      function E() {}
-      function Class() {
-        return Super.apply(this, arguments);
-      }
-      var Super = this;
-      E.prototype = Super.prototype;
-      var prototype = new E();
-      assign(prototype, Class.prototype);
-      Class.prototype = prototype;
-      Class.prototype.constructor = Class;
-      Class.Interface = assign({}, Super.Interface, Interface);
-      Class.extend = Super.extend;
-      addEventPoolingTo(Class);
-      return Class;
-    };
-    addEventPoolingTo(SyntheticEvent);
-    var ResponderSyntheticEvent = SyntheticEvent.extend({
-        touchHistory: function () {
-          return null;
-        }
-      }),
-      startDependencies = ["topTouchStart"],
-      moveDependencies = ["topTouchMove"],
-      endDependencies = ["topTouchCancel", "topTouchEnd"],
-      touchBank = [],
-      touchHistory = {
-        touchBank: touchBank,
-        numberActiveTouches: 0,
-        indexOfSingleActiveTouch: -1,
-        mostRecentTimeStamp: 0
-      },
-      instrumentationCallback,
-      ResponderTouchHistoryStore = {
-        instrument: function (callback) {
-          instrumentationCallback = callback;
-        },
-        recordTouchTrack: function (topLevelType, nativeEvent) {
-          null != instrumentationCallback &&
-            instrumentationCallback(topLevelType, nativeEvent);
-          if (isMoveish(topLevelType))
-            nativeEvent.changedTouches.forEach(recordTouchMove);
-          else if (isStartish(topLevelType))
-            nativeEvent.changedTouches.forEach(recordTouchStart),
-              (touchHistory.numberActiveTouches = nativeEvent.touches.length),
-              1 === touchHistory.numberActiveTouches &&
-                (touchHistory.indexOfSingleActiveTouch =
-                  nativeEvent.touches[0].identifier);
-          else if (
-            "topTouchEnd" === topLevelType ||
-            "topTouchCancel" === topLevelType
-          )
-            if (
-              (nativeEvent.changedTouches.forEach(recordTouchEnd),
-              (touchHistory.numberActiveTouches = nativeEvent.touches.length),
-              1 === touchHistory.numberActiveTouches)
-            ) {
-              for (
-                topLevelType = 0;
-                topLevelType < touchBank.length;
-                topLevelType++
-              )
-                if (
-                  ((nativeEvent = touchBank[topLevelType]),
-                  null != nativeEvent && nativeEvent.touchActive)
-                ) {
-                  touchHistory.indexOfSingleActiveTouch = topLevelType;
-                  break;
-                }
-              topLevelType = touchBank[touchHistory.indexOfSingleActiveTouch];
-              (null != topLevelType && topLevelType.touchActive) ||
-                console.error("Cannot find single active touch.");
-            }
-        },
-        touchHistory: touchHistory
-      },
-      responderInst = null,
-      trackedTouchCount = 0,
-      eventTypes = {
-        startShouldSetResponder: {
-          phasedRegistrationNames: {
-            bubbled: "onStartShouldSetResponder",
-            captured: "onStartShouldSetResponderCapture"
-          },
-          dependencies: startDependencies
-        },
-        scrollShouldSetResponder: {
-          phasedRegistrationNames: {
-            bubbled: "onScrollShouldSetResponder",
-            captured: "onScrollShouldSetResponderCapture"
-          },
-          dependencies: ["topScroll"]
-        },
-        selectionChangeShouldSetResponder: {
-          phasedRegistrationNames: {
-            bubbled: "onSelectionChangeShouldSetResponder",
-            captured: "onSelectionChangeShouldSetResponderCapture"
-          },
-          dependencies: ["topSelectionChange"]
-        },
-        moveShouldSetResponder: {
-          phasedRegistrationNames: {
-            bubbled: "onMoveShouldSetResponder",
-            captured: "onMoveShouldSetResponderCapture"
-          },
-          dependencies: moveDependencies
-        },
-        responderStart: {
-          registrationName: "onResponderStart",
-          dependencies: startDependencies
-        },
-        responderMove: {
-          registrationName: "onResponderMove",
-          dependencies: moveDependencies
-        },
-        responderEnd: {
-          registrationName: "onResponderEnd",
-          dependencies: endDependencies
-        },
-        responderRelease: {
-          registrationName: "onResponderRelease",
-          dependencies: endDependencies
-        },
-        responderTerminationRequest: {
-          registrationName: "onResponderTerminationRequest",
-          dependencies: []
-        },
-        responderGrant: {
-          registrationName: "onResponderGrant",
-          dependencies: []
-        },
-        responderReject: {
-          registrationName: "onResponderReject",
-          dependencies: []
-        },
-        responderTerminate: {
-          registrationName: "onResponderTerminate",
-          dependencies: []
-        }
-      },
-      ResponderEventPlugin = {
-        _getResponder: function () {
-          return responderInst;
-        },
-        eventTypes: eventTypes,
-        extractEvents: function (
-          topLevelType,
-          targetInst,
-          nativeEvent,
-          nativeEventTarget
-        ) {
-          if (isStartish(topLevelType)) trackedTouchCount += 1;
-          else if (
-            "topTouchEnd" === topLevelType ||
-            "topTouchCancel" === topLevelType
-          )
-            if (0 <= trackedTouchCount) --trackedTouchCount;
-            else
-              return (
-                console.warn(
-                  "Ended a touch event which was not counted in `trackedTouchCount`."
-                ),
-                null
-              );
-          ResponderTouchHistoryStore.recordTouchTrack(
-            topLevelType,
-            nativeEvent
-          );
-          if (
-            targetInst &&
-            (("topScroll" === topLevelType &&
-              !nativeEvent.responderIgnoreScroll) ||
-              (0 < trackedTouchCount &&
-                "topSelectionChange" === topLevelType) ||
-              isStartish(topLevelType) ||
-              isMoveish(topLevelType))
-          ) {
-            var shouldSetEventType = isStartish(topLevelType)
-              ? eventTypes.startShouldSetResponder
-              : isMoveish(topLevelType)
-                ? eventTypes.moveShouldSetResponder
-                : "topSelectionChange" === topLevelType
-                  ? eventTypes.selectionChangeShouldSetResponder
-                  : eventTypes.scrollShouldSetResponder;
-            if (responderInst)
-              b: {
-                var JSCompiler_temp = responderInst;
-                for (
-                  var depthA = 0, tempA = JSCompiler_temp;
-                  tempA;
-                  tempA = getParent$1(tempA)
-                )
-                  depthA++;
-                tempA = 0;
-                for (var tempB = targetInst; tempB; tempB = getParent$1(tempB))
-                  tempA++;
-                for (; 0 < depthA - tempA; )
-                  (JSCompiler_temp = getParent$1(JSCompiler_temp)), depthA--;
-                for (; 0 < tempA - depthA; )
-                  (targetInst = getParent$1(targetInst)), tempA--;
-                for (; depthA--; ) {
-                  if (
-                    JSCompiler_temp === targetInst ||
-                    JSCompiler_temp === targetInst.alternate
-                  )
-                    break b;
-                  JSCompiler_temp = getParent$1(JSCompiler_temp);
-                  targetInst = getParent$1(targetInst);
-                }
-                JSCompiler_temp = null;
-              }
-            else JSCompiler_temp = targetInst;
-            targetInst = JSCompiler_temp === responderInst;
-            JSCompiler_temp = ResponderSyntheticEvent.getPooled(
-              shouldSetEventType,
-              JSCompiler_temp,
-              nativeEvent,
-              nativeEventTarget
-            );
-            JSCompiler_temp.touchHistory =
-              ResponderTouchHistoryStore.touchHistory;
-            targetInst
-              ? forEachAccumulated(
-                  JSCompiler_temp,
-                  accumulateTwoPhaseDispatchesSingleSkipTarget
-                )
-              : forEachAccumulated(
-                  JSCompiler_temp,
-                  accumulateTwoPhaseDispatchesSingle$1
-                );
-            b: {
-              shouldSetEventType = JSCompiler_temp._dispatchListeners;
-              targetInst = JSCompiler_temp._dispatchInstances;
-              validateEventDispatches(JSCompiler_temp);
-              if (isArrayImpl(shouldSetEventType))
-                for (
-                  depthA = 0;
-                  depthA < shouldSetEventType.length &&
-                  !JSCompiler_temp.isPropagationStopped();
-                  depthA++
-                ) {
-                  if (
-                    shouldSetEventType[depthA](
-                      JSCompiler_temp,
-                      targetInst[depthA]
-                    )
-                  ) {
-                    shouldSetEventType = targetInst[depthA];
-                    break b;
-                  }
-                }
-              else if (
-                shouldSetEventType &&
-                shouldSetEventType(JSCompiler_temp, targetInst)
-              ) {
-                shouldSetEventType = targetInst;
-                break b;
-              }
-              shouldSetEventType = null;
-            }
-            JSCompiler_temp._dispatchInstances = null;
-            JSCompiler_temp._dispatchListeners = null;
-            JSCompiler_temp.isPersistent() ||
-              JSCompiler_temp.constructor.release(JSCompiler_temp);
-            if (shouldSetEventType && shouldSetEventType !== responderInst)
-              if (
-                ((JSCompiler_temp = ResponderSyntheticEvent.getPooled(
-                  eventTypes.responderGrant,
-                  shouldSetEventType,
-                  nativeEvent,
-                  nativeEventTarget
-                )),
-                (JSCompiler_temp.touchHistory =
-                  ResponderTouchHistoryStore.touchHistory),
-                forEachAccumulated(
-                  JSCompiler_temp,
-                  accumulateDirectDispatchesSingle$1
-                ),
-                (targetInst = !0 === executeDirectDispatch(JSCompiler_temp)),
-                responderInst)
-              )
-                if (
-                  ((depthA = ResponderSyntheticEvent.getPooled(
-                    eventTypes.responderTerminationRequest,
-                    responderInst,
-                    nativeEvent,
-                    nativeEventTarget
-                  )),
-                  (depthA.touchHistory =
-                    ResponderTouchHistoryStore.touchHistory),
-                  forEachAccumulated(
-                    depthA,
-                    accumulateDirectDispatchesSingle$1
-                  ),
-                  (tempA =
-                    !depthA._dispatchListeners ||
-                    executeDirectDispatch(depthA)),
-                  depthA.isPersistent() || depthA.constructor.release(depthA),
-                  tempA)
-                ) {
-                  depthA = ResponderSyntheticEvent.getPooled(
-                    eventTypes.responderTerminate,
-                    responderInst,
-                    nativeEvent,
-                    nativeEventTarget
-                  );
-                  depthA.touchHistory = ResponderTouchHistoryStore.touchHistory;
-                  forEachAccumulated(
-                    depthA,
-                    accumulateDirectDispatchesSingle$1
-                  );
-                  var JSCompiler_temp$jscomp$0 = accumulate(
-                    JSCompiler_temp$jscomp$0,
-                    [JSCompiler_temp, depthA]
-                  );
-                  changeResponder(shouldSetEventType, targetInst);
-                } else
-                  (shouldSetEventType = ResponderSyntheticEvent.getPooled(
-                    eventTypes.responderReject,
-                    shouldSetEventType,
-                    nativeEvent,
-                    nativeEventTarget
-                  )),
-                    (shouldSetEventType.touchHistory =
-                      ResponderTouchHistoryStore.touchHistory),
-                    forEachAccumulated(
-                      shouldSetEventType,
-                      accumulateDirectDispatchesSingle$1
-                    ),
-                    (JSCompiler_temp$jscomp$0 = accumulate(
-                      JSCompiler_temp$jscomp$0,
-                      shouldSetEventType
-                    ));
-              else
-                (JSCompiler_temp$jscomp$0 = accumulate(
-                  JSCompiler_temp$jscomp$0,
-                  JSCompiler_temp
-                )),
-                  changeResponder(shouldSetEventType, targetInst);
-            else JSCompiler_temp$jscomp$0 = null;
-          } else JSCompiler_temp$jscomp$0 = null;
-          shouldSetEventType = responderInst && isStartish(topLevelType);
-          JSCompiler_temp = responderInst && isMoveish(topLevelType);
-          targetInst =
-            responderInst &&
-            ("topTouchEnd" === topLevelType ||
-              "topTouchCancel" === topLevelType);
-          if (
-            (shouldSetEventType = shouldSetEventType
-              ? eventTypes.responderStart
-              : JSCompiler_temp
-                ? eventTypes.responderMove
-                : targetInst
-                  ? eventTypes.responderEnd
-                  : null)
-          )
-            (shouldSetEventType = ResponderSyntheticEvent.getPooled(
-              shouldSetEventType,
-              responderInst,
-              nativeEvent,
-              nativeEventTarget
-            )),
-              (shouldSetEventType.touchHistory =
-                ResponderTouchHistoryStore.touchHistory),
-              forEachAccumulated(
-                shouldSetEventType,
-                accumulateDirectDispatchesSingle$1
-              ),
-              (JSCompiler_temp$jscomp$0 = accumulate(
-                JSCompiler_temp$jscomp$0,
-                shouldSetEventType
-              ));
-          shouldSetEventType =
-            responderInst && "topTouchCancel" === topLevelType;
-          if (
-            (topLevelType =
-              responderInst &&
-              !shouldSetEventType &&
-              ("topTouchEnd" === topLevelType ||
-                "topTouchCancel" === topLevelType))
-          )
-            a: {
-              if (
-                (topLevelType = nativeEvent.touches) &&
-                0 !== topLevelType.length
-              )
-                for (
-                  JSCompiler_temp = 0;
-                  JSCompiler_temp < topLevelType.length;
-                  JSCompiler_temp++
-                )
-                  if (
-                    ((targetInst = topLevelType[JSCompiler_temp].target),
-                    null !== targetInst &&
-                      void 0 !== targetInst &&
-                      0 !== targetInst)
-                  ) {
-                    depthA = getInstanceFromNode$1(targetInst);
-                    b: {
-                      for (targetInst = responderInst; depthA; ) {
-                        if (
-                          targetInst === depthA ||
-                          targetInst === depthA.alternate
-                        ) {
-                          targetInst = !0;
-                          break b;
-                        }
-                        depthA = getParent$1(depthA);
-                      }
-                      targetInst = !1;
-                    }
-                    if (targetInst) {
-                      topLevelType = !1;
-                      break a;
-                    }
-                  }
-              topLevelType = !0;
-            }
-          if (
-            (topLevelType = shouldSetEventType
-              ? eventTypes.responderTerminate
-              : topLevelType
-                ? eventTypes.responderRelease
-                : null)
-          )
-            (nativeEvent = ResponderSyntheticEvent.getPooled(
-              topLevelType,
-              responderInst,
-              nativeEvent,
-              nativeEventTarget
-            )),
-              (nativeEvent.touchHistory =
-                ResponderTouchHistoryStore.touchHistory),
-              forEachAccumulated(
-                nativeEvent,
-                accumulateDirectDispatchesSingle$1
-              ),
-              (JSCompiler_temp$jscomp$0 = accumulate(
-                JSCompiler_temp$jscomp$0,
-                nativeEvent
-              )),
-              changeResponder(null);
-          return JSCompiler_temp$jscomp$0;
-        },
-        GlobalResponderHandler: null,
-        injection: {
-          injectGlobalResponderHandler: function (GlobalResponderHandler) {
-            ResponderEventPlugin.GlobalResponderHandler =
-              GlobalResponderHandler;
-          }
-        }
-      },
-      eventPluginOrder = null,
-      namesToPlugins = {},
-      plugins = [],
-      eventNameDispatchConfigs = {},
-      registrationNameModules = {},
-      customBubblingEventTypes =
-        reactPrivateInterface.ReactNativeViewConfigRegistry
-          .customBubblingEventTypes,
-      customDirectEventTypes =
-        reactPrivateInterface.ReactNativeViewConfigRegistry
-          .customDirectEventTypes;
-    if (eventPluginOrder)
-      throw Error(
-        "EventPluginRegistry: Cannot inject event plugin ordering more than once. You are likely trying to load more than one copy of React."
-      );
-    eventPluginOrder = Array.prototype.slice.call([
-      "ResponderEventPlugin",
-      "ReactNativeBridgeEventPlugin"
-    ]);
-    recomputePluginOrdering();
-    (function (injectedNamesToPlugins) {
-      var isOrderingDirty = !1,
-        pluginName;
-      for (pluginName in injectedNamesToPlugins)
-        if (injectedNamesToPlugins.hasOwnProperty(pluginName)) {
-          var pluginModule = injectedNamesToPlugins[pluginName];
-          if (
-            !namesToPlugins.hasOwnProperty(pluginName) ||
-            namesToPlugins[pluginName] !== pluginModule
-          ) {
-            if (namesToPlugins[pluginName])
-              throw Error(
-                "EventPluginRegistry: Cannot inject two different event plugins using the same name, `" +
-                  (pluginName + "`.")
-              );
-            namesToPlugins[pluginName] = pluginModule;
-            isOrderingDirty = !0;
-          }
-        }
-      isOrderingDirty && recomputePluginOrdering();
-    })({
-      ResponderEventPlugin: ResponderEventPlugin,
-      ReactNativeBridgeEventPlugin: {
-        eventTypes: {},
-        extractEvents: function (
-          topLevelType,
-          targetInst,
-          nativeEvent,
-          nativeEventTarget
-        ) {
-          if (null == targetInst) return null;
-          var bubbleDispatchConfig = customBubblingEventTypes[topLevelType],
-            directDispatchConfig = customDirectEventTypes[topLevelType];
-          if (!bubbleDispatchConfig && !directDispatchConfig)
-            throw Error(
-              'Unsupported top level event type "' +
-                topLevelType +
-                '" dispatched'
-            );
-          topLevelType = SyntheticEvent.getPooled(
-            bubbleDispatchConfig || directDispatchConfig,
-            targetInst,
-            nativeEvent,
-            nativeEventTarget
-          );
-          if (bubbleDispatchConfig)
-            null != topLevelType &&
-            null != topLevelType.dispatchConfig.phasedRegistrationNames &&
-            topLevelType.dispatchConfig.phasedRegistrationNames.skipBubbling
-              ? topLevelType &&
-                topLevelType.dispatchConfig.phasedRegistrationNames &&
-                traverseTwoPhase(
-                  topLevelType._targetInst,
-                  accumulateDirectionalDispatches,
-                  topLevelType,
-                  !0
-                )
-              : forEachAccumulated(
-                  topLevelType,
-                  accumulateTwoPhaseDispatchesSingle
-                );
-          else if (directDispatchConfig)
-            forEachAccumulated(topLevelType, accumulateDirectDispatchesSingle);
-          else return null;
-          return topLevelType;
-        }
-      }
-    });
-    var isInsideEventHandler = !1,
-      eventQueue = null,
-      _enableNativeEventTargetEventDispatching = null,
+      isArrayImpl = Array.isArray,
+      ReactSharedInternals =
+        React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,
+      isInsideEventHandler = !1,
       scheduleCallback$3 = Scheduler.unstable_scheduleCallback,
       cancelCallback$1 = Scheduler.unstable_cancelCallback,
       shouldYield = Scheduler.unstable_shouldYield,
@@ -18090,6 +16573,301 @@ __DEV__ &&
       ContinuousEventPriority = 8,
       DefaultEventPriority = 32,
       IdleEventPriority = 268435456,
+      disabledDepth = 0,
+      prevLog,
+      prevInfo,
+      prevWarn,
+      prevError,
+      prevGroup,
+      prevGroupCollapsed,
+      prevGroupEnd;
+    disabledLog.__reactDisabledLog = !0;
+    var prefix,
+      suffix,
+      reentry = !1;
+    var componentFrameCache = new (
+      "function" === typeof WeakMap ? WeakMap : Map
+    )();
+    var current = null,
+      isRendering = !1,
+      emptyObject = Object.freeze({});
+    var getInspectorDataForInstance = function (closestInstance) {
+      if (!closestInstance)
+        return {
+          hierarchy: [],
+          props: emptyObject,
+          selectedIndex: null,
+          componentStack: ""
+        };
+      closestInstance = findCurrentFiberUsingSlowPath(closestInstance);
+      if (null === closestInstance)
+        return {
+          hierarchy: [],
+          props: emptyObject,
+          selectedIndex: null,
+          componentStack: ""
+        };
+      var hierarchy = [];
+      traverseOwnerTreeUp(hierarchy, closestInstance);
+      var instance;
+      a: {
+        for (instance = hierarchy.length - 1; 1 < instance; instance--) {
+          var instance$jscomp$0 = hierarchy[instance];
+          if (5 !== instance$jscomp$0.tag) {
+            instance = instance$jscomp$0;
+            break a;
+          }
+        }
+        instance = hierarchy[0];
+      }
+      instance$jscomp$0 = createHierarchy(hierarchy);
+      var props = getHostProps(instance);
+      hierarchy = hierarchy.indexOf(instance);
+      closestInstance = getStackByFiberInDevAndProd(closestInstance);
+      return {
+        closestInstance: instance,
+        hierarchy: instance$jscomp$0,
+        props: props,
+        selectedIndex: hierarchy,
+        componentStack: closestInstance
+      };
+    };
+    var isSuspenseInstancePending = shim$1,
+      isSuspenseInstanceFallback = shim$1,
+      getSuspenseInstanceFallbackErrorDetails = shim$1,
+      registerSuspenseInstanceRetry = shim$1,
+      commitHydratedInstance = shim$1,
+      preloadResource = shim,
+      suspendResource = shim,
+      fabricCreateViewTransitionInstance =
+        reactPrivateInterface.fabricUIManager.createViewTransitionInstance,
+      fabricStartViewTransition =
+        reactPrivateInterface.fabricUIManager.startViewTransition,
+      fabricStartViewTransitionReadyFinished =
+        reactPrivateInterface.fabricUIManager.startViewTransitionReadyFinished,
+      createNode = reactPrivateInterface.fabricUIManager.createNode,
+      cloneNodeWithNewChildren =
+        reactPrivateInterface.fabricUIManager.cloneNodeWithNewChildren,
+      cloneNodeWithNewChildrenAndProps =
+        reactPrivateInterface.fabricUIManager.cloneNodeWithNewChildrenAndProps,
+      cloneNodeWithNewProps =
+        reactPrivateInterface.fabricUIManager.cloneNodeWithNewProps,
+      createChildNodeSet = reactPrivateInterface.fabricUIManager.createChildSet,
+      appendChildNode = reactPrivateInterface.fabricUIManager.appendChild,
+      appendChildNodeToSet =
+        reactPrivateInterface.fabricUIManager.appendChildToSet,
+      completeRoot$1 = reactPrivateInterface.fabricUIManager.completeRoot,
+      registerEventHandler =
+        reactPrivateInterface.fabricUIManager.registerEventHandler,
+      FabricDiscretePriority =
+        reactPrivateInterface.fabricUIManager.unstable_DiscreteEventPriority,
+      FabricContinuousPriority =
+        reactPrivateInterface.fabricUIManager.unstable_ContinuousEventPriority,
+      FabricIdlePriority =
+        reactPrivateInterface.fabricUIManager.unstable_IdleEventPriority,
+      fabricGetCurrentEventPriority =
+        reactPrivateInterface.fabricUIManager.unstable_getCurrentEventPriority,
+      fabricSuspendOnActiveViewTransition =
+        reactPrivateInterface.fabricUIManager.suspendOnActiveViewTransition,
+      extraDevToolsConfig = {
+        getInspectorDataForInstance: getInspectorDataForInstance,
+        getInspectorDataForViewAtPoint: function (
+          inspectedView,
+          locationX,
+          locationY,
+          callback
+        ) {
+          var closestInstance = null;
+          (inspectedView =
+            reactPrivateInterface.getNodeFromPublicInstance(inspectedView))
+            ? reactPrivateInterface.fabricUIManager.findNodeAtPoint(
+                inspectedView,
+                locationX,
+                locationY,
+                function (internalInstanceHandle) {
+                  var node =
+                    null != internalInstanceHandle
+                      ? getNodeFromInternalInstanceHandle(
+                          internalInstanceHandle
+                        )
+                      : null;
+                  if (null == internalInstanceHandle || null == node)
+                    callback(
+                      assign(
+                        {
+                          pointerY: locationY,
+                          frame: { left: 0, top: 0, width: 0, height: 0 }
+                        },
+                        getInspectorDataForInstance(closestInstance)
+                      )
+                    );
+                  else {
+                    closestInstance =
+                      internalInstanceHandle.stateNode.canonical
+                        .internalInstanceHandle;
+                    var closestPublicInstance =
+                        internalInstanceHandle.stateNode.canonical
+                          .publicInstance,
+                      nativeViewTag =
+                        internalInstanceHandle.stateNode.canonical.nativeTag;
+                    reactPrivateInterface.fabricUIManager.measure(
+                      node,
+                      function (x, y, width, height, pageX, pageY) {
+                        x = getInspectorDataForInstance(closestInstance);
+                        callback(
+                          assign({}, x, {
+                            pointerY: locationY,
+                            frame: {
+                              left: pageX,
+                              top: pageY,
+                              width: width,
+                              height: height
+                            },
+                            touchedViewTag: nativeViewTag,
+                            closestPublicInstance: closestPublicInstance
+                          })
+                        );
+                      }
+                    );
+                  }
+                }
+              )
+            : console.error(
+                "getInspectorDataForViewAtPoint expects to receive a host component"
+              );
+        }
+      },
+      getViewConfigForType =
+        reactPrivateInterface.ReactNativeViewConfigRegistry.get,
+      nextReactTag = 2;
+    registerEventHandler && registerEventHandler(dispatchEvent);
+    var currentUpdatePriority = 0,
+      schedulerEvent = void 0,
+      scheduleTimeout = setTimeout,
+      cancelTimeout = clearTimeout;
+    FragmentInstance.prototype.observeUsing = function (observer) {
+      null === this._observers && (this._observers = new Set());
+      this._observers.add(observer);
+      traverseVisibleInstancesAndTextInstances(
+        this._fragmentFiber.child,
+        !1,
+        observeChild,
+        observer,
+        void 0,
+        void 0
+      );
+    };
+    FragmentInstance.prototype.unobserveUsing = function (observer) {
+      var observers = this._observers;
+      null !== observers && observers.has(observer)
+        ? (observers.delete(observer),
+          traverseVisibleInstancesAndTextInstances(
+            this._fragmentFiber.child,
+            !1,
+            unobserveChild,
+            observer,
+            void 0,
+            void 0
+          ))
+        : console.error(
+            "You are calling unobserveUsing() with an observer that is not being observed with this fragment instance. First attach the observer with observeUsing()"
+          );
+    };
+    FragmentInstance.prototype.compareDocumentPosition = function (otherNode) {
+      var parentHostFiber = getFragmentParentInstanceOrContainerFiber(
+        this._fragmentFiber
+      );
+      if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+      var children = [];
+      traverseVisibleInstancesAndTextInstances(
+        this._fragmentFiber.child,
+        !1,
+        collectChildren,
+        children,
+        void 0,
+        void 0
+      );
+      if (0 === children.length) {
+        children = getPublicInstanceFromHostFiber(parentHostFiber);
+        parentHostFiber = this._fragmentFiber;
+        var parentResult = children.compareDocumentPosition(otherNode);
+        var result = parentResult;
+        children === otherNode
+          ? (result = Node.DOCUMENT_POSITION_CONTAINS)
+          : parentResult & Node.DOCUMENT_POSITION_CONTAINED_BY &&
+            ((children = [null, null]),
+            (result =
+              getFragmentParentInstanceOrContainerFiber(parentHostFiber)),
+            null !== result &&
+              findFragmentInstanceOrTextInstanceSiblings(
+                children,
+                parentHostFiber,
+                result.child,
+                { foundSelf: !1 }
+              ),
+            (parentHostFiber = children[1]),
+            null === parentHostFiber
+              ? (result = Node.DOCUMENT_POSITION_PRECEDING)
+              : ((otherNode =
+                  getPublicInstanceFromHostFiber(
+                    parentHostFiber
+                  ).compareDocumentPosition(otherNode)),
+                (result =
+                  0 === otherNode ||
+                  otherNode & Node.DOCUMENT_POSITION_FOLLOWING
+                    ? Node.DOCUMENT_POSITION_FOLLOWING
+                    : Node.DOCUMENT_POSITION_PRECEDING)));
+        return (result |= Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
+      }
+      parentHostFiber = getPublicInstanceFromHostFiber(children[0]);
+      children = getPublicInstanceFromHostFiber(children[children.length - 1]);
+      result = parentHostFiber.compareDocumentPosition(otherNode);
+      var lastResult = children.compareDocumentPosition(otherNode);
+      parentResult =
+        result & Node.DOCUMENT_POSITION_CONTAINED_BY ||
+        lastResult & Node.DOCUMENT_POSITION_CONTAINED_BY;
+      lastResult =
+        result & Node.DOCUMENT_POSITION_FOLLOWING &&
+        lastResult & Node.DOCUMENT_POSITION_PRECEDING;
+      return parentHostFiber === otherNode ||
+        children === otherNode ||
+        parentResult ||
+        lastResult
+        ? Node.DOCUMENT_POSITION_CONTAINED_BY
+        : result;
+    };
+    FragmentInstance.prototype.getRootNode = function (getRootNodeOptions) {
+      var parentHostFiber = getFragmentParentInstanceOrContainerFiber(
+        this._fragmentFiber
+      );
+      return null === parentHostFiber
+        ? this
+        : getPublicInstanceFromHostFiber(parentHostFiber).getRootNode(
+            getRootNodeOptions
+          );
+    };
+    FragmentInstance.prototype.getClientRects = function () {
+      var rects = [];
+      traverseVisibleInstancesAndTextInstances(
+        this._fragmentFiber.child,
+        !1,
+        collectClientRects,
+        rects,
+        void 0,
+        void 0
+      );
+      return rects;
+    };
+    var HostTransitionContext = {
+        $$typeof: REACT_CONTEXT_TYPE,
+        Provider: null,
+        Consumer: null,
+        _currentValue: null,
+        _currentValue2: null,
+        _threadCount: 0
+      },
+      scheduleMicrotask =
+        "function" === typeof queueMicrotask ? queueMicrotask : scheduleTimeout,
       bind = Function.prototype.bind,
       valueStack = [];
     var fiberStack = [];
@@ -18174,6 +16952,7 @@ __DEV__ &&
       needsEscaping = /["'&<>\n\t]|^\s|\s$/,
       hydrationDiffRootDEV = null,
       hydrationErrors = null,
+      StrictLegacyMode = 8,
       valueCursor = createCursor(null);
     var renderer2CursorDEV = createCursor(null);
     var rendererSigil = {};
@@ -18337,20 +17116,20 @@ __DEV__ &&
         ("function" === typeof instance.componentWillMount &&
           !0 !== instance.componentWillMount.__suppressDeprecationWarning &&
           pendingComponentWillMountWarnings.push(fiber),
-        fiber.mode & 8 &&
+        fiber.mode & StrictLegacyMode &&
           "function" === typeof instance.UNSAFE_componentWillMount &&
           pendingUNSAFE_ComponentWillMountWarnings.push(fiber),
         "function" === typeof instance.componentWillReceiveProps &&
           !0 !==
             instance.componentWillReceiveProps.__suppressDeprecationWarning &&
           pendingComponentWillReceivePropsWarnings.push(fiber),
-        fiber.mode & 8 &&
+        fiber.mode & StrictLegacyMode &&
           "function" === typeof instance.UNSAFE_componentWillReceiveProps &&
           pendingUNSAFE_ComponentWillReceivePropsWarnings.push(fiber),
         "function" === typeof instance.componentWillUpdate &&
           !0 !== instance.componentWillUpdate.__suppressDeprecationWarning &&
           pendingComponentWillUpdateWarnings.push(fiber),
-        fiber.mode & 8 &&
+        fiber.mode & StrictLegacyMode &&
           "function" === typeof instance.UNSAFE_componentWillUpdate &&
           pendingUNSAFE_ComponentWillUpdateWarnings.push(fiber));
     };
@@ -18465,7 +17244,8 @@ __DEV__ &&
     ) {
       var strictRoot = null;
       for (var node = fiber; null !== node; )
-        node.mode & 8 && (strictRoot = node), (node = node.return);
+        node.mode & StrictLegacyMode && (strictRoot = node),
+          (node = node.return);
       null === strictRoot
         ? console.error(
             "Expected to find a StrictMode component in a strict mode tree. This error is likely caused by a bug in React. Please file an issue."
@@ -19858,6 +18638,7 @@ __DEV__ &&
         cacheSignal: function () {
           return readContext(CacheContext).controller.signal;
         },
+        units: null,
         getOwner: function () {
           return current;
         }
@@ -20045,335 +18826,6 @@ __DEV__ &&
     setSuspenseHandler = function (newShouldSuspendImpl) {
       shouldSuspendImpl = newShouldSuspendImpl;
     };
-    var emptyObject = Object.freeze({});
-    var getInspectorDataForInstance = function (closestInstance) {
-      if (!closestInstance)
-        return {
-          hierarchy: [],
-          props: emptyObject,
-          selectedIndex: null,
-          componentStack: ""
-        };
-      closestInstance = findCurrentFiberUsingSlowPath(closestInstance);
-      if (null === closestInstance)
-        return {
-          hierarchy: [],
-          props: emptyObject,
-          selectedIndex: null,
-          componentStack: ""
-        };
-      var hierarchy = [];
-      traverseOwnerTreeUp(hierarchy, closestInstance);
-      var instance;
-      a: {
-        for (instance = hierarchy.length - 1; 1 < instance; instance--) {
-          var instance$jscomp$0 = hierarchy[instance];
-          if (5 !== instance$jscomp$0.tag) {
-            instance = instance$jscomp$0;
-            break a;
-          }
-        }
-        instance = hierarchy[0];
-      }
-      instance$jscomp$0 = createHierarchy(hierarchy);
-      var props = getHostProps(instance);
-      hierarchy = hierarchy.indexOf(instance);
-      closestInstance = getStackByFiberInDevAndProd(closestInstance);
-      return {
-        closestInstance: instance,
-        hierarchy: instance$jscomp$0,
-        props: props,
-        selectedIndex: hierarchy,
-        componentStack: closestInstance
-      };
-    };
-    var supportsHydration = !1,
-      isSuspenseInstancePending = shim$1,
-      isSuspenseInstanceFallback = shim$1,
-      getSuspenseInstanceFallbackErrorDetails = shim$1,
-      registerSuspenseInstanceRetry = shim$1,
-      commitHydratedInstance = shim$1,
-      preloadResource = shim,
-      suspendResource = shim,
-      fabricCreateViewTransitionInstance =
-        reactPrivateInterface.fabricUIManager.createViewTransitionInstance,
-      fabricStartViewTransition =
-        reactPrivateInterface.fabricUIManager.startViewTransition,
-      fabricStartViewTransitionReadyFinished =
-        reactPrivateInterface.fabricUIManager.startViewTransitionReadyFinished,
-      createNode = reactPrivateInterface.fabricUIManager.createNode,
-      cloneNodeWithNewChildren =
-        reactPrivateInterface.fabricUIManager.cloneNodeWithNewChildren,
-      cloneNodeWithNewChildrenAndProps =
-        reactPrivateInterface.fabricUIManager.cloneNodeWithNewChildrenAndProps,
-      cloneNodeWithNewProps =
-        reactPrivateInterface.fabricUIManager.cloneNodeWithNewProps,
-      createChildNodeSet = reactPrivateInterface.fabricUIManager.createChildSet,
-      appendChildNode = reactPrivateInterface.fabricUIManager.appendChild,
-      appendChildNodeToSet =
-        reactPrivateInterface.fabricUIManager.appendChildToSet,
-      completeRoot = reactPrivateInterface.fabricUIManager.completeRoot,
-      registerEventHandler =
-        reactPrivateInterface.fabricUIManager.registerEventHandler,
-      FabricDiscretePriority =
-        reactPrivateInterface.fabricUIManager.unstable_DiscreteEventPriority,
-      FabricContinuousPriority =
-        reactPrivateInterface.fabricUIManager.unstable_ContinuousEventPriority,
-      FabricIdlePriority =
-        reactPrivateInterface.fabricUIManager.unstable_IdleEventPriority,
-      fabricGetCurrentEventPriority =
-        reactPrivateInterface.fabricUIManager.unstable_getCurrentEventPriority,
-      fabricSuspendOnActiveViewTransition =
-        reactPrivateInterface.fabricUIManager.suspendOnActiveViewTransition,
-      extraDevToolsConfig = {
-        getInspectorDataForInstance: getInspectorDataForInstance,
-        getInspectorDataForViewAtPoint: function (
-          inspectedView,
-          locationX,
-          locationY,
-          callback
-        ) {
-          var closestInstance = null;
-          (inspectedView =
-            reactPrivateInterface.getNodeFromPublicInstance(inspectedView))
-            ? reactPrivateInterface.fabricUIManager.findNodeAtPoint(
-                inspectedView,
-                locationX,
-                locationY,
-                function (internalInstanceHandle) {
-                  var node =
-                    null != internalInstanceHandle
-                      ? getNodeFromInternalInstanceHandle(
-                          internalInstanceHandle
-                        )
-                      : null;
-                  if (null == internalInstanceHandle || null == node)
-                    callback(
-                      assign(
-                        {
-                          pointerY: locationY,
-                          frame: { left: 0, top: 0, width: 0, height: 0 }
-                        },
-                        getInspectorDataForInstance(closestInstance)
-                      )
-                    );
-                  else {
-                    closestInstance =
-                      internalInstanceHandle.stateNode.canonical
-                        .internalInstanceHandle;
-                    var closestPublicInstance =
-                        internalInstanceHandle.stateNode.canonical
-                          .publicInstance,
-                      nativeViewTag =
-                        internalInstanceHandle.stateNode.canonical.nativeTag;
-                    reactPrivateInterface.fabricUIManager.measure(
-                      node,
-                      function (x, y, width, height, pageX, pageY) {
-                        x = getInspectorDataForInstance(closestInstance);
-                        callback(
-                          assign({}, x, {
-                            pointerY: locationY,
-                            frame: {
-                              left: pageX,
-                              top: pageY,
-                              width: width,
-                              height: height
-                            },
-                            touchedViewTag: nativeViewTag,
-                            closestPublicInstance: closestPublicInstance
-                          })
-                        );
-                      }
-                    );
-                  }
-                }
-              )
-            : console.error(
-                "getInspectorDataForViewAtPoint expects to receive a host component"
-              );
-        }
-      },
-      getViewConfigForType =
-        reactPrivateInterface.ReactNativeViewConfigRegistry.get,
-      nextReactTag = 2;
-    registerEventHandler && registerEventHandler(dispatchEvent);
-    var currentUpdatePriority = 0,
-      schedulerEvent = void 0,
-      warnsIfNotActing = !1,
-      scheduleTimeout = setTimeout,
-      cancelTimeout = clearTimeout,
-      noTimeout = -1;
-    FragmentInstance.prototype.observeUsing = function (observer) {
-      null === this._observers && (this._observers = new Set());
-      this._observers.add(observer);
-      traverseVisibleInstancesAndTextInstances(
-        this._fragmentFiber.child,
-        !1,
-        observeChild,
-        observer,
-        void 0,
-        void 0
-      );
-    };
-    FragmentInstance.prototype.unobserveUsing = function (observer) {
-      var observers = this._observers;
-      null !== observers && observers.has(observer)
-        ? (observers.delete(observer),
-          traverseVisibleInstancesAndTextInstances(
-            this._fragmentFiber.child,
-            !1,
-            unobserveChild,
-            observer,
-            void 0,
-            void 0
-          ))
-        : console.error(
-            "You are calling unobserveUsing() with an observer that is not being observed with this fragment instance. First attach the observer with observeUsing()"
-          );
-    };
-    FragmentInstance.prototype.compareDocumentPosition = function (otherNode) {
-      var parentHostFiber = getFragmentParentInstanceOrContainerFiber(
-        this._fragmentFiber
-      );
-      if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
-      var children = [];
-      traverseVisibleInstancesAndTextInstances(
-        this._fragmentFiber.child,
-        !1,
-        collectChildren,
-        children,
-        void 0,
-        void 0
-      );
-      if (0 === children.length) {
-        var parentHostInstance =
-          getPublicInstanceFromHostFiber(parentHostFiber);
-        children = this._fragmentFiber;
-        parentHostFiber = getPublicInstanceFromHostFiber;
-        var parentResult =
-          parentHostInstance.compareDocumentPosition(otherNode);
-        var result = parentResult;
-        parentHostInstance === otherNode
-          ? (result = Node.DOCUMENT_POSITION_CONTAINS)
-          : parentResult & Node.DOCUMENT_POSITION_CONTAINED_BY &&
-            ((parentHostInstance = [null, null]),
-            (result = getFragmentParentInstanceOrContainerFiber(children)),
-            null !== result &&
-              findFragmentInstanceOrTextInstanceSiblings(
-                parentHostInstance,
-                children,
-                result.child,
-                { foundSelf: !1 }
-              ),
-            (children = parentHostInstance[1]),
-            null === children
-              ? (result = Node.DOCUMENT_POSITION_PRECEDING)
-              : ((otherNode =
-                  parentHostFiber(children).compareDocumentPosition(otherNode)),
-                (result =
-                  0 === otherNode ||
-                  otherNode & Node.DOCUMENT_POSITION_FOLLOWING
-                    ? Node.DOCUMENT_POSITION_FOLLOWING
-                    : Node.DOCUMENT_POSITION_PRECEDING)));
-        return (result |= Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
-      }
-      parentHostFiber = getPublicInstanceFromHostFiber(children[0]);
-      children = getPublicInstanceFromHostFiber(children[children.length - 1]);
-      parentHostInstance = parentHostFiber.compareDocumentPosition(otherNode);
-      parentResult = children.compareDocumentPosition(otherNode);
-      result =
-        parentHostInstance & Node.DOCUMENT_POSITION_CONTAINED_BY ||
-        parentResult & Node.DOCUMENT_POSITION_CONTAINED_BY;
-      parentResult =
-        parentHostInstance & Node.DOCUMENT_POSITION_FOLLOWING &&
-        parentResult & Node.DOCUMENT_POSITION_PRECEDING;
-      return parentHostFiber === otherNode ||
-        children === otherNode ||
-        result ||
-        parentResult
-        ? Node.DOCUMENT_POSITION_CONTAINED_BY
-        : parentHostInstance;
-    };
-    FragmentInstance.prototype.getRootNode = function (getRootNodeOptions) {
-      var parentHostFiber = getFragmentParentInstanceOrContainerFiber(
-        this._fragmentFiber
-      );
-      return null === parentHostFiber
-        ? this
-        : getPublicInstanceFromHostFiber(parentHostFiber).getRootNode(
-            getRootNodeOptions
-          );
-    };
-    FragmentInstance.prototype.getClientRects = function () {
-      var rects = [];
-      traverseVisibleInstancesAndTextInstances(
-        this._fragmentFiber.child,
-        !1,
-        collectClientRects,
-        rects,
-        void 0,
-        void 0
-      );
-      return rects;
-    };
-    var NotPendingTransition = null,
-      HostTransitionContext = {
-        $$typeof: REACT_CONTEXT_TYPE,
-        Provider: null,
-        Consumer: null,
-        _currentValue: NotPendingTransition,
-        _currentValue2: NotPendingTransition,
-        _threadCount: 0
-      },
-      scheduleMicrotask =
-        "function" === typeof queueMicrotask ? queueMicrotask : scheduleTimeout;
-    (function (
-      getFiberCurrentPropsFromNodeImpl,
-      getInstanceFromNodeImpl,
-      getNodeFromInstanceImpl
-    ) {
-      getFiberCurrentPropsFromNode$1 = getFiberCurrentPropsFromNodeImpl;
-      getInstanceFromNode$1 = getInstanceFromNodeImpl;
-      ((getNodeFromInstance$1 = getNodeFromInstanceImpl) &&
-        getInstanceFromNode$1) ||
-        console.error(
-          "Injected module is missing getNodeFromInstance or getInstanceFromNode."
-        );
-    })(
-      function (instance) {
-        return instance.canonical.currentProps;
-      },
-      function (node) {
-        return null != node.canonical &&
-          null != node.canonical.internalInstanceHandle
-          ? node.canonical.internalInstanceHandle
-          : node;
-      },
-      function (fiber) {
-        fiber = getPublicInstance(fiber.stateNode);
-        if (null == fiber)
-          throw Error("Could not find host instance from fiber");
-        return fiber;
-      }
-    );
-    ResponderEventPlugin.injection.injectGlobalResponderHandler({
-      onChange: function (from, to, blockNativeResponder) {
-        from &&
-          from.stateNode &&
-          reactPrivateInterface.fabricUIManager.setIsJSResponder(
-            from.stateNode.node,
-            !1,
-            blockNativeResponder || !1
-          );
-        to &&
-          to.stateNode &&
-          reactPrivateInterface.fabricUIManager.setIsJSResponder(
-            to.stateNode.node,
-            !0,
-            blockNativeResponder || !1
-          );
-      }
-    });
     if (
       "function" !==
       typeof reactPrivateInterface.ReactFiberErrorDialog.showErrorDialog
@@ -20382,17 +18834,7 @@ __DEV__ &&
         "Expected ReactFiberErrorDialog.showErrorDialog to be a function."
       );
     batchedUpdatesImpl = function (fn, a) {
-      var prevExecutionContext = executionContext;
-      executionContext |= 1;
-      try {
-        return fn(a);
-      } finally {
-        (executionContext = prevExecutionContext),
-          executionContext !== NoContext ||
-            ReactSharedInternals.isBatchingLegacy ||
-            ((workInProgressRootRenderTargetTime = now$1() + RENDER_TIMEOUT_MS),
-            flushSyncWorkAcrossRoots_impl(0, !0));
-      }
+      return fn(a);
     };
     var roots = new Map();
     (function () {
@@ -20497,6 +18939,25 @@ __DEV__ &&
             componentOrHandle
           );
     };
+    exports.flushSync = function (fn) {
+      var previousTransition = ReactSharedInternals.T,
+        previousUpdatePriority = currentUpdatePriority;
+      try {
+        if (
+          ((ReactSharedInternals.T = null),
+          (currentUpdatePriority = DiscreteEventPriority),
+          fn)
+        )
+          return fn();
+      } finally {
+        (ReactSharedInternals.T = previousTransition),
+          (currentUpdatePriority = previousUpdatePriority),
+          flushSyncWork() &&
+            console.error(
+              "flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task."
+            );
+      }
+    };
     exports.getNodeFromInternalInstanceHandle =
       getNodeFromInternalInstanceHandle;
     exports.getPublicInstanceFromInternalInstanceHandle = function (
@@ -20557,14 +19018,15 @@ __DEV__ &&
       concurrentRoot,
       options
     ) {
-      var root = roots.get(containerTag);
-      if (!root) {
-        root = nativeOnUncaughtError;
+      if (!concurrentRoot) throw Error("render: Unsupported Legacy Mode API.");
+      concurrentRoot = roots.get(containerTag);
+      if (!concurrentRoot) {
+        concurrentRoot = nativeOnUncaughtError;
         var onCaughtError = nativeOnCaughtError,
           onRecoverableError = defaultOnRecoverableError;
         options &&
           void 0 !== options.onUncaughtError &&
-          (root = options.onUncaughtError);
+          (concurrentRoot = options.onUncaughtError);
         options &&
           void 0 !== options.onCaughtError &&
           (onCaughtError = options.onCaughtError);
@@ -20576,25 +19038,22 @@ __DEV__ &&
             reactPrivateInterface.createPublicRootInstance(containerTag),
           containerTag: containerTag
         };
-        concurrentRoot = concurrentRoot ? 1 : 0;
-        root = new FiberRootNode(
+        options = new FiberRootNode(
           options,
-          concurrentRoot,
           !1,
           "",
-          root,
+          concurrentRoot,
           onCaughtError,
           onRecoverableError,
           nativeOnDefaultTransitionIndicator,
           null
         );
-        concurrentRoot = (1 === concurrentRoot ? 1 : 0) | 2;
-        concurrentRoot = createFiber(3, null, null, concurrentRoot);
-        root.current = concurrentRoot;
-        concurrentRoot.stateNode = root;
+        concurrentRoot = createFiber(3, null, null, 3);
+        options.current = concurrentRoot;
+        concurrentRoot.stateNode = options;
         onCaughtError = createCache();
         retainCache(onCaughtError);
-        root.pooledCache = onCaughtError;
+        options.pooledCache = onCaughtError;
         retainCache(onCaughtError);
         concurrentRoot.memoizedState = {
           element: null,
@@ -20602,10 +19061,11 @@ __DEV__ &&
           cache: onCaughtError
         };
         initializeUpdateQueue(concurrentRoot);
-        roots.set(containerTag, root);
+        concurrentRoot = options;
+        roots.set(containerTag, concurrentRoot);
       }
-      updateContainer(element, root, null, callback);
-      a: if (((element = root.current), element.child))
+      updateContainer(element, concurrentRoot, null, callback);
+      a: if (((element = concurrentRoot.current), element.child))
         switch (element.child.tag) {
           case 27:
           case 5:

@@ -43,10 +43,13 @@ function describeChange(result) {
 }
 
 function heading(result) {
-  const change =
-    result.status === 'added' && result.captured?.unstable === true
-      ? 'unstable: its two captures differed'
-      : describeChange(result);
+  let change = describeChange(result);
+  if (result.captured?.unstable === true) {
+    change =
+      result.status === 'added'
+        ? 'unstable: its two captures differed'
+        : [change, 'unconfirmed: its retake failed'].filter(Boolean).join(', ');
+  }
   return `\`${result.id}\`: ${STATUS_LABELS[result.status]}${change ? `, ${change}` : ''}`;
 }
 

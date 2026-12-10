@@ -14,6 +14,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 
 internal object InspectorNetworkHelper {
 
@@ -52,7 +53,8 @@ internal object InspectorNetworkHelper {
             listener.onHeaders(response.code(), headersMap)
 
             try {
-              response.body().use { responseBody ->
+              val body: ResponseBody? = response.body() // Nullable before OkHttp 5
+              body.use { responseBody ->
                 if (responseBody != null) {
                   val inputStream = responseBody.byteStream()
                   val chunkSize = 8 * 1024 // 8Kb

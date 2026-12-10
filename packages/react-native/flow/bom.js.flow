@@ -363,10 +363,29 @@ declare class DOMRect extends DOMRectReadOnly {
 }
 
 declare class DOMRectList {
-  @@iterator(): Iterator<DOMRect>;
+  [Symbol.iterator](): Iterator<DOMRect>;
   item(index: number): DOMRect;
   length: number;
   [index: number]: DOMRect;
+}
+
+// Native readonly nodes are nominally distinct from the browser Node class.
+declare namespace React {
+  interface FragmentInstanceNode {
+    readonly nodeType: number;
+    readonly isConnected: boolean;
+  }
+
+  interface FragmentInstance {
+    compareDocumentPosition(otherNode: FragmentInstanceNode): number;
+    getClientRects(): ReadonlyArray<DOMRectReadOnly>;
+    getRootNode(options?: {
+      composed: boolean,
+      ...
+    }): FragmentInstanceNode | FragmentInstance;
+    observeUsing(observer: IntersectionObserver | ResizeObserver): void;
+    unobserveUsing(observer: IntersectionObserver | ResizeObserver): void;
+  }
 }
 
 declare class MutationRecord {
@@ -594,7 +613,7 @@ type HeadersInit =
 // TODO Heades and URLSearchParams are almost the same thing.
 // Could it somehow be abstracted away?
 declare class Headers {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
   append(name: string, value: string): void;
   constructor(init?: HeadersInit): void;
   delete(name: string): void;
@@ -616,7 +635,7 @@ declare class Headers {
 }
 
 declare class URLSearchParams {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
 
   append(name: string, value: string): void;
 
@@ -846,7 +865,7 @@ declare class FileSystemDirectoryHandle extends FileSystemHandle {
   resolve(possibleDescendant: FileSystemHandle): Promise<Array<string> | null>;
 
   // Async iterator functions
-  @@asyncIterator(): AsyncIterator<[string, FileSystemHandle]>;
+  [Symbol.asyncIterator](): AsyncIterator<[string, FileSystemHandle]>;
   entries(): AsyncIterator<[string, FileSystemHandle]>;
   keys(): AsyncIterator<string>;
   values(): AsyncIterator<FileSystemHandle>;

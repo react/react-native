@@ -66,6 +66,8 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
     return {};
   }
 
+  // Only the maximum width is read here. TextLayoutManager::measure relies on that: its cache key leaves out the
+  // minimum size and the maximum height.
   CGSize maximumSize = CGSize{layoutConstraints.maximumSize.width, CGFLOAT_MAX};
   NSTextStorage *textStorage = [self _textStorageAndLayoutManagerWithAttributesString:attributedString
                                                                   paragraphAttributes:paragraphAttributes

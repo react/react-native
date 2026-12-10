@@ -429,8 +429,16 @@ type ConicGradientValue = {
   >;
 };
 
+type URLBackgroundImageValue = {
+  type: 'url';
+  uri: string | number;
+};
+
 export type BackgroundImageValue =
-  LinearGradientValue | RadialGradientValue | ConicGradientValue;
+  | LinearGradientValue
+  | RadialGradientValue
+  | ConicGradientValue
+  | URLBackgroundImageValue;
 
 export type BackgroundSizeValue = {
   x: string | number;
