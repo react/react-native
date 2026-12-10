@@ -638,27 +638,33 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     return;
   }
 
-  NSDictionary *payload = @{@"kind" : @"base"};
+  TextInputEventEmitter::InputSuggestionMetrics metrics;
   if ([suggestion isKindOfClass:[UISmartReplySuggestion class]]) {
-    UISmartReplySuggestion *smartReply = (UISmartReplySuggestion *)suggestion;
-    payload = @{@"kind" : @"smartReply", @"smartReply" : smartReply.smartReply ?: @""};
+    metrics.kind = TextInputEventEmitter::InputSuggestionKind::SmartReply;
+    metrics.smartReply = RCTStringFromNSString(((UISmartReplySuggestion *)suggestion).smartReply ?: @"");
   } else {
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270000
     if (@available(iOS 27.0, *)) {
       if ([suggestion isKindOfClass:[UIPhotoSearchSuggestion class]]) {
         UIPhotoSearchSuggestion *photoSearch = (UIPhotoSearchSuggestion *)suggestion;
-        payload = @{
-          @"kind" : @"photoSearch",
-          @"whoValues" : photoSearch.whoValues ?: @[],
-          @"whatValues" : photoSearch.whatValues ?: @[],
-          @"whereValues" : photoSearch.whereValues ?: @[],
-          @"whenValues" : photoSearch.whenValues ?: @[],
+        auto toVector = [](NSArray<NSString *> *values) {
+          std::vector<std::string> result;
+          result.reserve(values.count);
+          for (NSString *value in values) {
+            result.push_back(RCTStringFromNSString(value));
+          }
+          return result;
         };
+        metrics.kind = TextInputEventEmitter::InputSuggestionKind::PhotoSearch;
+        metrics.whoValues = toVector(photoSearch.whoValues);
+        metrics.whatValues = toVector(photoSearch.whatValues);
+        metrics.whereValues = toVector(photoSearch.whereValues);
+        metrics.whenValues = toVector(photoSearch.whenValues);
       }
     }
 #endif
   }
-  _eventEmitter->dispatchEvent("insertInputSuggestion", convertIdToFollyDynamic(payload));
+  static_cast<const TextInputEventEmitter &>(*_eventEmitter).onInsertInputSuggestion(metrics);
 }
 #endif
 
