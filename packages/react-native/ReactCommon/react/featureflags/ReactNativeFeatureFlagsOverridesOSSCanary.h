@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6aefd89ad6064146dd9a21cc5cb1a010>>
+ * @generated SignedSource<<232f64012feb6c4af08a74cee4450fad>>
  */
 
 /**
@@ -66,6 +66,10 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
   }
 
   bool optimizedAnimatedPropUpdates() override {
+    return true;
+  }
+
+  bool serializeModalPresentationIOS() override {
     return true;
   }
 
