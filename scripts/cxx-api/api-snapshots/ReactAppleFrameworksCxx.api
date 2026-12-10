@@ -6173,7 +6173,9 @@ class facebook::react::TextInputProps : public facebook::react::BaseTextInputPro
   public TextInputProps(const facebook::react::PropsParserContext& context, const facebook::react::TextInputProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool onChangeSync;
   public bool onKeyPressSync;
+  public const bool onInsertInputSuggestion;
   public const facebook::react::TextInputTraits traits;
+  public const std::shared_ptr<const folly::dynamic> conversationContext;
   public const std::string inputAccessoryViewButtonLabel;
   public const std::string inputAccessoryViewID;
   public std::optional<facebook::react::Selection> selection;
