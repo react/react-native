@@ -476,7 +476,8 @@ export type TextInputIOSProps = Readonly<{
    * Called when the keyboard delivers an input suggestion to the app.
    *
    * Use this callback to handle a selected mail Smart Reply. UIKit inserts
-   * messaging Smart Replies into the input as text edits.
+   * messaging Smart Replies into the input as text edits. For mail, if
+   * `onInsertInputSuggestion` is not set, a tapped Smart Reply does nothing.
    * Photo search suggestions are available on iOS 27 and later.
    *
    * Matches UIKit's
