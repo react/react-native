@@ -44,7 +44,7 @@ public class ReactFastListSlotViewManager :
       view.itemIndex = value
       // Clear cached height from the previous item so onLayout always reports this item's true
       // height after UPDATE_LAYOUT runs (never polluting measuredHeights with the old item).
-      view.measuredSlotHeight = 0
+      view.measuredSlotHeight = ReactFastListSlotView.UNMEASURED_HEIGHT
       view.notifyBindingUpdated()
     }
   }

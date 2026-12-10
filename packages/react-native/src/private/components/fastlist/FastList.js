@@ -16,11 +16,13 @@ import type {
 } from './RNVirtualListNativeComponent';
 
 import RefreshControl from '../../../../Libraries/Components/RefreshControl/RefreshControl';
+import View from '../../../../Libraries/Components/View/View';
 import {
   findNodeHandle,
   flushSync,
 } from '../../../../Libraries/ReactNative/RendererImplementation';
 import StyleSheet from '../../../../Libraries/StyleSheet/StyleSheet';
+import Dimensions from '../../../../Libraries/Utilities/Dimensions';
 import RNVirtualList, {
   Commands as RNVirtualListCommands,
 } from './RNVirtualListNativeComponent';
@@ -47,7 +49,10 @@ const NOOP_SEPARATORS = {
 
 const styles = StyleSheet.create({
   list: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: 'column',
+    overflow: 'hidden',
   },
   slot: {
     position: 'absolute',
@@ -501,7 +506,16 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
 
     const hasJsScrollListener =
       typeof onScroll === 'function' &&
-      onScroll.__isNativeEmptyHandler !== true;
+      onScroll.__isNativeEmptyHandler !== true &&
+      onScroll.workletEventHandler == null;
+
+    const flowSpacerStyle = useMemo(
+      () => ({
+        height: Dimensions.get('window').height,
+        width: '100%',
+      }),
+      [],
+    );
 
     const listElement = (
       <RNVirtualList
@@ -528,6 +542,7 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
         onMomentumScrollBegin={onMomentumScrollBegin}
         onMomentumScrollEnd={onMomentumScrollEnd}
         onLayout={onLayout}>
+        <View pointerEvents="none" style={flowSpacerStyle} />
         {headerNode}
         {emptyNode}
         {slotItems.map((boundItemIndex, slotIndex) => (
