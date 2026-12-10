@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<889ae5be3704880bceabd687bb367c46>>
+ * @generated SignedSource<<a35e0ae6cc02cb9a8c93040900bb3228>>
  */
 
 /**
@@ -78,6 +78,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
+  private var enableTimersOnMainThreadIOSCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
   private var enableViewRecyclingForImageCache: Boolean? = null
@@ -665,6 +666,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableSwiftUIBasedFilters()
       accessedFeatureFlags.add("enableSwiftUIBasedFilters")
       enableSwiftUIBasedFiltersCache = cached
+    }
+    return cached
+  }
+
+  override fun enableTimersOnMainThreadIOS(): Boolean {
+    var cached = enableTimersOnMainThreadIOSCache
+    if (cached == null) {
+      cached = currentProvider.enableTimersOnMainThreadIOS()
+      accessedFeatureFlags.add("enableTimersOnMainThreadIOS")
+      enableTimersOnMainThreadIOSCache = cached
     }
     return cached
   }

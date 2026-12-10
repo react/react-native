@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<64b811a8bc77379f6c5213d90af42738>>
+ * @generated SignedSource<<e97f3a70833e0396a19c9021c93b1ef2>>
  * @flow strict
  * @noformat
  */
@@ -104,6 +104,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
   enableSwiftUIBasedFilters: Getter<boolean>,
+  enableTimersOnMainThreadIOS: Getter<boolean>,
   enableViewCulling: Getter<boolean>,
   enableViewRecycling: Getter<boolean>,
   enableViewRecyclingForImage: Getter<boolean>,
@@ -451,6 +452,10 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
 export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', false);
+/**
+ * Runs the display link that fires JS timers and requestAnimationFrame on the main run loop instead of the JS thread, so they can be queued while JS is busy and React transitions yield to them, as on Android.
+ */
+export const enableTimersOnMainThreadIOS: Getter<boolean> = createNativeFlagGetter('enableTimersOnMainThreadIOS', false);
 /**
  * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
  */

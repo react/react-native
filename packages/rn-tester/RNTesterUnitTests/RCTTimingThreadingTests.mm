@@ -20,7 +20,8 @@
 @end
 
 // Timers are created and deleted on the JS thread, while frames can arrive on
-// another thread: app state changes deliver one on the main thread.
+// another thread: app state changes deliver one on the main thread, and with
+// `enableTimersOnMainThreadIOS` the display link does too.
 @interface RCTTimingThreadingTests : XCTestCase <RCTTimingDelegate>
 @end
 

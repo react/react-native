@@ -214,6 +214,11 @@ using namespace facebook::react;
   [_surfacePresenter suspend];
   RCTExecuteOnMainQueue(^{
     [scheduler stopObservingLayoutAnimations];
+    if (ReactNativeFeatureFlags::enableTimersOnMainThreadIOS()) {
+      // The display link fires on the main thread: stop it here, so that no
+      // frame is running when the JS thread releases the timers below.
+      [self->_displayLink invalidate];
+    }
     [self->_jsThreadManager dispatchToJSThread:^{
       /**
        * Every TurboModule is invalidated on its own method queue.
@@ -227,7 +232,9 @@ using namespace facebook::react;
       self->_jsRuntimeFactory = nullptr;
       self->_appTMMDelegate = nil;
       self->_delegate = nil;
-      [self->_displayLink invalidate];
+      if (!ReactNativeFeatureFlags::enableTimersOnMainThreadIOS()) {
+        [self->_displayLink invalidate];
+      }
       self->_displayLink = nil;
 
       self->_turboModuleManager = nil;
@@ -455,6 +462,17 @@ using namespace facebook::react;
 
   // DisplayLink is used to call timer callbacks.
   _displayLink = [[RCTDisplayLink alloc] initWithFrameUpdateObserver:timing];
+  if (ReactNativeFeatureFlags::enableTimersOnMainThreadIOS()) {
+    // A display link on the JS thread's run loop can't fire while JS runs, so
+    // timers and requestAnimationFrame can't interrupt a React transition.
+    // From the main run loop, they are queued while JS is busy, and React
+    // yields to them, as on Android. Added before any JS runs, so that timers
+    // created by the bundle find it scheduled.
+    RCTDisplayLink *displayLink = _displayLink;
+    RCTExecuteOnMainQueue(^{
+      [displayLink addToRunLoop:[NSRunLoop mainRunLoop]];
+    });
+  }
 
   auto &inspectorFlags = jsinspector_modern::InspectorFlags::getInstance();
   ReactInstance::JSRuntimeFlags options = {.isProfiling = inspectorFlags.getIsProfilingBuild()};
@@ -479,7 +497,9 @@ using namespace facebook::react;
     [strongSelf->_delegate instance:strongSelf didInitializeRuntime:runtime];
 
     // Set up Display Link
-    [strongSelf->_displayLink addToRunLoop:[NSRunLoop currentRunLoop]];
+    if (!ReactNativeFeatureFlags::enableTimersOnMainThreadIOS()) {
+      [strongSelf->_displayLink addToRunLoop:[NSRunLoop currentRunLoop]];
+    }
 
     // Attempt to load bundle synchronously, fallback to asynchronously.
     [strongSelf->_performanceLogger markStartForTag:RCTPLScriptDownload];
