@@ -33,6 +33,8 @@ Class<RCTComponentViewProtocol> RCTFabricComponentsProvider(const char *name) {
     {"VirtualView", VirtualViewCls},
     {"Image", RCTImageCls},
     {"ModalHostView", RCTModalHostViewCls},
+    {"RNVirtualList", RCTVirtualListCls},
+    {"RNVirtualListSlot", RCTVirtualListSlotCls},
   };
 
   auto p = sFabricComponentsClassMap.find(name);

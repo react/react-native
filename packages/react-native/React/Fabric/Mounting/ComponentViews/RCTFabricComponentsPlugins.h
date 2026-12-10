@@ -44,6 +44,8 @@ Class<RCTComponentViewProtocol> RCTViewCls(void) __attribute__((used));
 Class<RCTComponentViewProtocol> VirtualViewCls(void) __attribute__((used));
 Class<RCTComponentViewProtocol> RCTImageCls(void) __attribute__((used));
 Class<RCTComponentViewProtocol> RCTModalHostViewCls(void) __attribute__((used));
+Class<RCTComponentViewProtocol> RCTVirtualListCls(void) __attribute__((used));
+Class<RCTComponentViewProtocol> RCTVirtualListSlotCls(void) __attribute__((used));
 
 #ifdef __cplusplus
 }

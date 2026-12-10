@@ -1168,7 +1168,7 @@ class VirtualizedList extends StateSafePureComponent<
 
   _shouldUseNativeFastList(): boolean {
     if (
-      Platform.OS !== 'android' ||
+      (Platform.OS !== 'android' && Platform.OS !== 'ios') ||
       FastList == null ||
       horizontalOrDefault(this.props.horizontal) ||
       this.props.inverted ||

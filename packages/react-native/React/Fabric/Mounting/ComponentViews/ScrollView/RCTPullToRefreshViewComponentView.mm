@@ -41,7 +41,7 @@ using namespace facebook::react;
 
 @implementation RCTPullToRefreshViewComponentView {
   UIRefreshControl *_refreshControl;
-  RCTScrollViewComponentView *__weak _scrollViewComponentView;
+  UIScrollView *__weak _scrollView;
   // This variable keeps track of whether the view is recycled or not. Once the view is recycled, the component
   // creates a new instance of UIRefreshControl, resetting the native props to the default values.
   // However, when recycling, we are keeping around the old _props. The flag is used to force the application
@@ -82,7 +82,7 @@ using namespace facebook::react;
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
-  _scrollViewComponentView = nil;
+  _scrollView = nil;
   [self _initializeUIRefreshControl];
   _recycled = YES;
 }
@@ -195,17 +195,30 @@ using namespace facebook::react;
 
 - (void)_attach
 {
-  if (_scrollViewComponentView) {
+  if (_scrollView) {
     [self _detach];
   }
 
-  _scrollViewComponentView = [RCTScrollViewComponentView findScrollViewComponentViewForView:self];
-  if (!_scrollViewComponentView) {
+  RCTScrollViewComponentView *scrollViewComponentView =
+      [RCTScrollViewComponentView findScrollViewComponentViewForView:self];
+  UIScrollView *scrollView = scrollViewComponentView.scrollView;
+  if (!scrollView) {
+    UIView *ancestor = self.superview;
+    while (ancestor != nil) {
+      if ([ancestor isKindOfClass:[UIScrollView class]]) {
+        scrollView = (UIScrollView *)ancestor;
+        break;
+      }
+      ancestor = ancestor.superview;
+    }
+  }
+  if (!scrollView) {
     return;
   }
+  _scrollView = scrollView;
 
   if (@available(macCatalyst 13.1, *)) {
-    _scrollViewComponentView.scrollView.refreshControl = _refreshControl;
+    _scrollView.refreshControl = _refreshControl;
 
     // This ensures that layoutSubviews is called. Without this, recycled instances won't refresh on mount
     [self setNeedsLayout];
@@ -214,7 +227,7 @@ using namespace facebook::react;
 
 - (void)_detach
 {
-  if (!_scrollViewComponentView) {
+  if (!_scrollView) {
     return;
   }
 
@@ -222,21 +235,21 @@ using namespace facebook::react;
   [_refreshControl endRefreshing];
 
   if (@available(macCatalyst 13.1, *)) {
-    _scrollViewComponentView.scrollView.refreshControl = nil;
+    _scrollView.refreshControl = nil;
   }
-  _scrollViewComponentView = nil;
+  _scrollView = nil;
 }
 
 - (void)beginRefreshingProgrammatically
 {
-  if (!_scrollViewComponentView) {
+  if (!_scrollView) {
     return;
   }
 
   // When refreshing programmatically (i.e. without pulling down), we must explicitly adjust the ScrollView content
   // offset, or else the _refreshControl won't be visible
   if (!_refreshControl.isRefreshing) {
-    UIScrollView *scrollView = _scrollViewComponentView.scrollView;
+    UIScrollView *scrollView = _scrollView;
     CGPoint offset = {scrollView.contentOffset.x, scrollView.contentOffset.y - _refreshControl.frame.size.height};
     [scrollView setContentOffset:offset];
     [_refreshControl beginRefreshing];

@@ -21,6 +21,7 @@ import {
   flushSync,
 } from '../../../../Libraries/ReactNative/RendererImplementation';
 import StyleSheet from '../../../../Libraries/StyleSheet/StyleSheet';
+import Platform from '../../../../Libraries/Utilities/Platform';
 import RNVirtualList, {
   Commands as RNVirtualListCommands,
 } from './RNVirtualListNativeComponent';
@@ -503,6 +504,21 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
       typeof onScroll === 'function' &&
       onScroll.__isNativeEmptyHandler !== true;
 
+    const iosRefreshControl =
+      Platform.OS === 'ios'
+        ? refreshControl != null
+          ? refreshControl
+          : onRefresh != null
+            ? (
+                <RefreshControl
+                  refreshing={Boolean(refreshing)}
+                  onRefresh={onRefresh}
+                  progressViewOffset={progressViewOffset}
+                />
+              )
+            : null
+        : null;
+
     const listElement = (
       <RNVirtualList
         ref={nativeRef}
@@ -528,6 +544,7 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
         onMomentumScrollBegin={onMomentumScrollBegin}
         onMomentumScrollEnd={onMomentumScrollEnd}
         onLayout={onLayout}>
+        {iosRefreshControl}
         {headerNode}
         {emptyNode}
         {slotItems.map((boundItemIndex, slotIndex) => (
@@ -549,19 +566,21 @@ const FastList: component(ref?: React.RefSetter<any>, ...props: any) =
       </RNVirtualList>
     );
 
-    if (refreshControl != null) {
-      return cloneElement(refreshControl, {style: styles.list}, listElement);
-    }
-    if (onRefresh != null) {
-      return (
-        <RefreshControl
-          style={styles.list}
-          refreshing={Boolean(refreshing)}
-          onRefresh={onRefresh}
-          progressViewOffset={progressViewOffset}>
-          {listElement}
-        </RefreshControl>
-      );
+    if (Platform.OS !== 'ios') {
+      if (refreshControl != null) {
+        return cloneElement(refreshControl, {style: styles.list}, listElement);
+      }
+      if (onRefresh != null) {
+        return (
+          <RefreshControl
+            style={styles.list}
+            refreshing={Boolean(refreshing)}
+            onRefresh={onRefresh}
+            progressViewOffset={progressViewOffset}>
+            {listElement}
+          </RefreshControl>
+        );
+      }
     }
     return listElement;
   });
