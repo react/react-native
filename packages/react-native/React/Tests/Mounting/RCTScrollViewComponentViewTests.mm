@@ -377,6 +377,36 @@ class TouchEventRecorder {
   XCTAssertEqual(view.scrollView.contentOffset.y, -50);
 }
 
+- (void)testMaintainVisibleContentPositionIgnoresTheTransformOfStickyHeaders
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto props = std::make_shared<ScrollViewProps>();
+  props->maintainVisibleContentPosition = ScrollViewMaintainVisibleContentPosition{.minIndexForVisible = 0};
+  [view updateProps:props oldProps:ScrollViewShadowNode::defaultSharedProps()];
+
+  RCTViewComponentView *contentView = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 1000)];
+  [view mountChildComponentView:contentView index:0];
+  // A sticky header is laid out at the top of the content and pinned to the top of the scroll view with a transform.
+  UIView *stickyHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  stickyHeader.transform = CGAffineTransformMakeTranslation(0, 100);
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 110, 100, 50)];
+  [contentView addSubview:stickyHeader];
+  [contentView addSubview:row];
+  view.scrollView.contentOffset = CGPointMake(0, 100);
+
+  // The header keeps following the scroll position. That is not a layout shift, so it must not move the offset.
+  [view _prepareForMaintainVisibleScrollPosition];
+  stickyHeader.transform = CGAffineTransformMakeTranslation(0, 130);
+  [view _adjustForMaintainVisibleContentPosition];
+  XCTAssertEqual(view.scrollView.contentOffset.y, 100);
+
+  // A layout shift of the content that is actually visible is still compensated.
+  [view _prepareForMaintainVisibleScrollPosition];
+  row.frame = CGRectMake(0, 130, 100, 50);
+  [view _adjustForMaintainVisibleContentPosition];
+  XCTAssertEqual(view.scrollView.contentOffset.y, 120);
+}
+
 - (void)testViewJSResponderDisablesScrollingAndIsNotCancelled
 {
   UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
