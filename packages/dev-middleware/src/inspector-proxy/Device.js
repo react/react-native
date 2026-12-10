@@ -264,7 +264,7 @@ export default class Device {
     );
 
     // Store existing debugger connections for potential reuse
-    const oldDebuggerConnections = new Map(this.#debuggerConnections);
+    let oldDebuggerConnections: Map<string, DebuggerConnection> = new Map();
 
     if (this.#app !== deviceOptions.app || this.#name !== deviceOptions.name) {
       this.#deviceSocket.close(
@@ -275,6 +275,8 @@ export default class Device {
         WS_CLOSURE_CODE.NORMAL,
         WS_CLOSE_REASON.RECREATING_DEVICE,
       );
+    } else {
+      oldDebuggerConnections = new Map(this.#debuggerConnections);
     }
 
     this.#debuggerConnections.clear();
