@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba2ada827ad89bf07e67448d51aa24de>>
+ * @generated SignedSource<<73f15b23b0c515244d91cecaf6425a4a>>
  */
 
 /**
@@ -115,7 +115,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitThreadCache: Boolean? = null
-  private var useAlwaysAvailableJSErrorHandlingCache: Boolean? = null
   private var useFabricInteropCache: Boolean? = null
   private var useNativeViewConfigsInBridgelessModeCache: Boolean? = null
   private var useNestedScrollViewAndroidCache: Boolean? = null
@@ -1034,16 +1033,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.updateRuntimeShadowNodeReferencesOnCommitThread()
       accessedFeatureFlags.add("updateRuntimeShadowNodeReferencesOnCommitThread")
       updateRuntimeShadowNodeReferencesOnCommitThreadCache = cached
-    }
-    return cached
-  }
-
-  override fun useAlwaysAvailableJSErrorHandling(): Boolean {
-    var cached = useAlwaysAvailableJSErrorHandlingCache
-    if (cached == null) {
-      cached = currentProvider.useAlwaysAvailableJSErrorHandling()
-      accessedFeatureFlags.add("useAlwaysAvailableJSErrorHandling")
-      useAlwaysAvailableJSErrorHandlingCache = cached
     }
     return cached
   }

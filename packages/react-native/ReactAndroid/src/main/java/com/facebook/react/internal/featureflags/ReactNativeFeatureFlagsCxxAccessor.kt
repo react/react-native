@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4b1c7c55dc0200ff2844c8e7f5c1cadb>>
+ * @generated SignedSource<<1ef2768edd3c4fcd02262ca70747fd8b>>
  */
 
 /**
@@ -111,7 +111,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitThreadCache: Boolean? = null
-  private var useAlwaysAvailableJSErrorHandlingCache: Boolean? = null
   private var useFabricInteropCache: Boolean? = null
   private var useNativeViewConfigsInBridgelessModeCache: Boolean? = null
   private var useNestedScrollViewAndroidCache: Boolean? = null
@@ -939,15 +938,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.updateRuntimeShadowNodeReferencesOnCommitThread()
       updateRuntimeShadowNodeReferencesOnCommitThreadCache = cached
-    }
-    return cached
-  }
-
-  override fun useAlwaysAvailableJSErrorHandling(): Boolean {
-    var cached = useAlwaysAvailableJSErrorHandlingCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.useAlwaysAvailableJSErrorHandling()
-      useAlwaysAvailableJSErrorHandlingCache = cached
     }
     return cached
   }

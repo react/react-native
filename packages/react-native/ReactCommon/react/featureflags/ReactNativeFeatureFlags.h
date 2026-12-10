@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<eaf5180c2c1e378f20dfff5f2fa37f2a>>
+ * @generated SignedSource<<f284a52a1c58d2e89878dda96dbe65a8>>
  */
 
 /**
@@ -495,11 +495,6 @@ class ReactNativeFeatureFlags {
    * When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.
    */
   RN_EXPORT static bool updateRuntimeShadowNodeReferencesOnCommitThread();
-
-  /**
-   * In Bridgeless mode, use the always available javascript error reporting pipeline.
-   */
-  RN_EXPORT static bool useAlwaysAvailableJSErrorHandling();
 
   /**
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.

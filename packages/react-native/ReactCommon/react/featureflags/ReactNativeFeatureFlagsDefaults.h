@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ae53fe90d76ad172237b101ba2294316>>
+ * @generated SignedSource<<bc38d94931b786f56474be463f701d76>>
  */
 
 /**
@@ -390,10 +390,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread() override {
-    return false;
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
     return false;
   }
 

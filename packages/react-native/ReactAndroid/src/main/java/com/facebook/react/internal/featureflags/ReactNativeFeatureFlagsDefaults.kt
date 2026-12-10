@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d4cae4de6ebbb3d13d0c0733ab36e178>>
+ * @generated SignedSource<<be3732c618dcc2478e4795d1b064bd90>>
  */
 
 /**
@@ -204,8 +204,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun updateRuntimeShadowNodeReferencesOnCommit(): Boolean = false
 
   override fun updateRuntimeShadowNodeReferencesOnCommitThread(): Boolean = false
-
-  override fun useAlwaysAvailableJSErrorHandling(): Boolean = false
 
   override fun useFabricInterop(): Boolean = true
 
