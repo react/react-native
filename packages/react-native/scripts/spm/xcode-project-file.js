@@ -54,4 +54,5 @@ function readPbxprojText(xcodeprojPath /*: string */) /*: string */ {
 
 module.exports = {
   readPbxprojText,
+  usesXcprojFormat,
 };
