@@ -260,6 +260,9 @@ deployment target in Xcode and re-run `react-native spm update`.
   `#include` chains included.
 - A floor set through a build-setting variable (`$(MY_FLOOR)`) is not honored;
   it falls back to React Native's minimum.
+- A project stored as `project.xcproj` (Xcode 27.2) is read through
+  `xcodebuild -convert-project pbxproj`, on a temporary copy. The project itself
+  is not converted.
 - `spm add` and `spm update` also refresh the platform-floor line of existing
   scaffolded manifests. They never create new ones. If you persisted a scaffold
   with `patch-package`, re-run `npx patch-package <dep>` afterwards.
