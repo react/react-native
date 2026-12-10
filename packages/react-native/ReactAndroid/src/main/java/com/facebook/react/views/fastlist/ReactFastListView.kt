@@ -474,9 +474,6 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
             slotPendingBind[slotIndex] = false
             itemToSlot.put(itemIndex, slotIndex)
           }
-          if (slot.measuredSlotHeight == ReactFastListSlotView.UNMEASURED_HEIGHT && slot.isLaidOut) {
-            recordMeasuredHeight(itemIndex, slot.height)
-          }
         } else {
           slotPendingBind[slotIndex] = false
         }
@@ -970,7 +967,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     Systrace.beginSection(Systrace.TRACE_TAG_REACT, "ReactFastListView.layoutSlotsAndFill")
     try {
       var pass = 0
-      while (pass < 2) {
+      while (pass < 4) {
         pass++
         val (visFirst, visLast) = computeVisibleRange()
         lastVisibleFirst = visFirst
@@ -1037,6 +1034,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
             isInSyncBind = true
             try {
               dispatchBindSlotsEvent(missingSyncSlots, visFirst, visLast, synchronous = true)
+              fabricUiManager?.flushPendingMountItemsSynchronously()
             } finally {
               isInSyncBind = false
             }

@@ -644,7 +644,9 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     [self _updateScrollViewContentSize];
     if (affectsVisible) {
       auto [visFirst, visLast] = [self _computeVisibleRange];
-      if (heightChanged || visFirst < _lastVisibleFirst || visLast > _lastVisibleLast) {
+      if (visFirst < _lastVisibleFirst || visLast > _lastVisibleLast) {
+        [self _layoutSlotsAndFillWithAllowSyncBind:YES];
+      } else if (heightChanged) {
         [self _layoutSlotsAndFillWithAllowSyncBind:NO];
       } else {
         [self _positionVisibleSlotsOnly];
