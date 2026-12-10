@@ -10,6 +10,7 @@ package com.facebook.react.uimanager
 import android.view.View
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.ReadableNativeMap
 import com.facebook.react.uimanager.ViewManagersPropertyCache.PropSetter
 import java.util.HashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -46,17 +47,23 @@ public object ViewManagerPropertyUpdater {
   }
 
   @JvmStatic
+  @JvmName("internal_updateProps")
+  internal fun <V : View> updatePropsInternal(
+      delegate: ViewManagerDelegate<V>,
+      view: V,
+      props: ReactStylesDiffMap,
+  ) {
+    forEachProp(props) { key, value -> delegate.setProperty(view, key, value) }
+  }
+
+  @JvmStatic
   @Deprecated("Use ViewManager#updateProperties to update a view's properties")
   public fun <T : ViewManagerDelegate<V>, V : View> updateProps(
       delegate: T,
       view: V,
       props: ReactStylesDiffMap,
   ) {
-    val iterator = props.backingMap.entryIterator
-    while (iterator.hasNext()) {
-      val entry = iterator.next()
-      delegate.setProperty(view, entry.key, entry.value)
-    }
+    forEachProp(props) { key, value -> delegate.setProperty(view, key, value) }
   }
 
   @JvmStatic
@@ -67,11 +74,7 @@ public object ViewManagerPropertyUpdater {
       props: ReactStylesDiffMap,
   ) {
     val setter = findManagerSetter(manager.javaClass)
-    val iterator = props.backingMap.entryIterator
-    while (iterator.hasNext()) {
-      val entry = iterator.next()
-      setter.setProperty(manager, view, entry.key, entry.value)
-    }
+    forEachProp(props) { key, value -> setter.setProperty(manager, view, key, value) }
   }
 
   @JvmStatic
@@ -81,10 +84,33 @@ public object ViewManagerPropertyUpdater {
       props: ReactStylesDiffMap,
   ) {
     val setter = findNodeSetter(node.javaClass)
-    val iterator = props.backingMap.entryIterator
+    forEachProp(props) { key, value -> setter.setProperty(node, key, value) }
+  }
+
+  private inline fun forEachProp(
+      props: ReactStylesDiffMap,
+      action: (key: String, value: Any?) -> Unit,
+  ) {
+    val backingMap = props.backingMap
+    if (backingMap is ReadableNativeMap) {
+      val keys = backingMap.getKeysArray()
+      if (keys != null) {
+        if (keys.isEmpty()) {
+          return
+        }
+        val values = backingMap.getValuesArray()
+        if (values != null) {
+          for (i in keys.indices) {
+            action(keys[i], values[i])
+          }
+          return
+        }
+      }
+    }
+    val iterator = backingMap.entryIterator
     while (iterator.hasNext()) {
       val entry = iterator.next()
-      setter.setProperty(node, entry.key, entry.value)
+      action(entry.key, entry.value)
     }
   }
 

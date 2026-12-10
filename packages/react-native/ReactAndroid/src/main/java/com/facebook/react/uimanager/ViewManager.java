@@ -31,7 +31,6 @@ import com.facebook.react.uimanager.annotations.ReactPropGroup;
 import com.facebook.react.uimanager.annotations.ReactPropertyHolder;
 import com.facebook.yoga.YogaMeasureMode;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Stack;
 
@@ -96,11 +95,7 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
    */
   public void updateProperties(@NonNull T viewToUpdate, ReactStylesDiffMap props) {
     ViewManagerDelegate<T> delegate = getOrCreateViewManagerDelegate();
-    Iterator<Map.Entry<String, Object>> iterator = props.internal_backingMap().getEntryIterator();
-    while (iterator.hasNext()) {
-      Map.Entry<String, Object> entry = iterator.next();
-      delegate.setProperty(viewToUpdate, entry.getKey(), entry.getValue());
-    }
+    ViewManagerPropertyUpdater.internal_updateProps(delegate, viewToUpdate, props);
     onAfterUpdateTransaction(viewToUpdate);
   }
 

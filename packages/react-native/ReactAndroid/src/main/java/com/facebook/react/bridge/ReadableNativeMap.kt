@@ -153,9 +153,20 @@ public open class ReadableNativeMap protected constructor() : NativeMap(), Reada
 
   override fun getDynamic(name: String): Dynamic = DynamicFromMap.create(this, name)
 
+  internal open fun getKeysArray(): Array<String>? = keys
+
+  internal open fun getValuesArray(): Array<out Any?>? {
+    val values = importValues()
+    jniPassCounter++
+    return values
+  }
+
   override val entryIterator: Iterator<Map.Entry<String, Any>>
     get() {
       val iteratorKeys = keys
+      if (iteratorKeys.isEmpty()) {
+        return emptyList<Map.Entry<String, Any>>().iterator()
+      }
       val iteratorValues = importValues()
       jniPassCounter++
       return object : Iterator<Map.Entry<String, Any>> {
