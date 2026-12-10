@@ -143,7 +143,10 @@ public open class ReactTextInputManager public constructor() :
     val baseEventTypeConstants = super.getExportedCustomDirectEventTypeConstants()
     val eventTypeConstants = baseEventTypeConstants ?: mutableMapOf()
     eventTypeConstants.putAll(
-        mapOf(getJSEventName(ScrollEventType.SCROLL) to mapOf("registrationName" to "onScroll")),
+        mapOf(
+            getJSEventName(ScrollEventType.SCROLL) to mapOf("registrationName" to "onScroll"),
+            ReactTextInputPasteEvent.EVENT_NAME to mapOf("registrationName" to "onPaste"),
+        ),
     )
     return eventTypeConstants
   }
@@ -796,6 +799,12 @@ public open class ReactTextInputManager public constructor() :
       }
       view.dragAndDropFilter = acceptedTypes
     }
+  }
+
+  @ReactProp(name = "acceptPasteTypes")
+  public fun setAcceptPasteTypes(view: ReactEditText, acceptPasteTypes: ReadableArray?) {
+    view.acceptPasteTypes =
+        acceptPasteTypes?.let { types -> (0 until types.size()).mapNotNull { types.getString(it) } }
   }
 
   @ReactProp(name = "disableFullscreenUI", defaultBoolean = false)

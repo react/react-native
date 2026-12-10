@@ -226,6 +226,48 @@ void TextInputEventEmitter::onKeyPress(
   });
 }
 
+void TextInputEventEmitter::onPaste(const PasteMetrics& pasteMetrics) const {
+  dispatchEvent("paste", [pasteMetrics](jsi::Runtime& runtime) {
+    auto types = jsi::Array(runtime, pasteMetrics.types.size());
+    for (size_t i = 0; i < pasteMetrics.types.size(); i++) {
+      types.setValueAtIndex(
+          runtime,
+          i,
+          jsi::String::createFromUtf8(runtime, pasteMetrics.types[i]));
+    }
+
+    auto files = jsi::Array(runtime, pasteMetrics.files.size());
+    for (size_t i = 0; i < pasteMetrics.files.size(); i++) {
+      const auto& file = pasteMetrics.files[i];
+      auto fileObject = jsi::Object(runtime);
+      fileObject.setProperty(
+          runtime, "blobId", jsi::String::createFromUtf8(runtime, file.blobId));
+      fileObject.setProperty(runtime, "offset", 0);
+      fileObject.setProperty(runtime, "size", static_cast<double>(file.size));
+      fileObject.setProperty(
+          runtime, "type", jsi::String::createFromUtf8(runtime, file.type));
+      fileObject.setProperty(
+          runtime, "name", jsi::String::createFromUtf8(runtime, file.name));
+      fileObject.setProperty(runtime, "lastModified", file.lastModified);
+      files.setValueAtIndex(runtime, i, std::move(fileObject));
+    }
+
+    auto clipboardData = jsi::Object(runtime);
+    clipboardData.setProperty(runtime, "types", std::move(types));
+    if (pasteMetrics.text.has_value()) {
+      clipboardData.setProperty(
+          runtime,
+          "text",
+          jsi::String::createFromUtf8(runtime, pasteMetrics.text.value()));
+    }
+    clipboardData.setProperty(runtime, "files", std::move(files));
+
+    auto payload = jsi::Object(runtime);
+    payload.setProperty(runtime, "clipboardData", std::move(clipboardData));
+    return payload;
+  });
+}
+
 void TextInputEventEmitter::onScroll(const Metrics& textInputMetrics) const {
   dispatchEvent("scroll", [textInputMetrics](jsi::Runtime& runtime) {
     return textInputMetricsScrollPayload(runtime, textInputMetrics);

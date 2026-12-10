@@ -11,7 +11,11 @@
 'use strict';
 
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
-import type {TextStyle} from 'react-native';
+import type {
+  TextInputDataTransfer,
+  TextInputPasteEvent,
+  TextStyle,
+} from 'react-native';
 
 import RNTesterButton from '../../components/RNTesterButton';
 import RNTesterText from '../../components/RNTesterText';
@@ -21,6 +25,8 @@ import * as React from 'react';
 import {createRef, memo, useContext, useState} from 'react';
 import {
   Button,
+  Image,
+  Modal,
   Platform,
   StyleSheet,
   Switch,
@@ -29,7 +35,138 @@ import {
   View,
 } from 'react-native';
 
+type PastedContent = {
+  count: number,
+  inputName: string,
+  types: ReadonlyArray<string>,
+  text: string,
+  files: TextInputDataTransfer['files'],
+};
+
+const PASTE_INPUTS: ReadonlyArray<{
+  name: string,
+  placeholder: string,
+  acceptPasteTypes?: ReadonlyArray<string>,
+  multiline?: boolean,
+  testID?: string,
+}> = [
+  {
+    name: 'media',
+    placeholder: 'image/*, video/*, application/pdf (multiline)',
+    acceptPasteTypes: ['image/*', 'video/*', 'application/pdf'],
+    multiline: true,
+    testID: 'paste-media-input',
+  },
+  {name: 'images', placeholder: 'image/*', acceptPasteTypes: ['image/*']},
+  {name: 'png', placeholder: 'image/png only', acceptPasteTypes: ['image/png']},
+  {name: 'gif', placeholder: 'image/gif only', acceptPasteTypes: ['image/gif']},
+  {name: 'video', placeholder: 'video/*', acceptPasteTypes: ['video/*']},
+  {
+    name: 'pdf',
+    placeholder: 'application/pdf',
+    acceptPasteTypes: ['application/pdf'],
+  },
+  {name: 'any', placeholder: 'Any file type', acceptPasteTypes: ['*/*']},
+  {
+    name: 'text',
+    placeholder: 'onPaste without acceptPasteTypes (text only)',
+    testID: 'paste-text-input',
+  },
+];
+
+function PastedContentView({pasted}: {pasted: ?PastedContent}): React.Node {
+  if (pasted == null) {
+    return (
+      <RNTesterText testID="paste-result">Nothing pasted yet</RNTesterText>
+    );
+  }
+  return (
+    <View testID="paste-result">
+      <RNTesterText>{`Paste #${pasted.count} in: ${pasted.inputName}`}</RNTesterText>
+      <RNTesterText>{`types: ${JSON.stringify(pasted.types)}`}</RNTesterText>
+      <RNTesterText>{`text: ${JSON.stringify(pasted.text)}`}</RNTesterText>
+      <RNTesterText>{`files: ${pasted.files.length}`}</RNTesterText>
+      {pasted.files.map((file, index) => (
+        <View key={index}>
+          <RNTesterText>
+            {`${file.name} (${file.type}, ${file.size} bytes)`}
+          </RNTesterText>
+          {file.type.startsWith('image/') ? (
+            <Image
+              source={{
+                // $FlowFixMe[incompatible-type] Flow types the global URL with the DOM Blob; RN's File is RN's Blob.
+                uri: URL.createObjectURL(file),
+              }}
+              style={styles.pastedImage}
+            />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function PasteExample(): React.Node {
+  const [pasted, setPasted] = useState<?PastedContent>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const onPasteFor =
+    (inputName: string) =>
+    (event: TextInputPasteEvent): void => {
+      const {clipboardData} = event.nativeEvent;
+      setPasted(previous => ({
+        count: (previous?.count ?? 0) + 1,
+        inputName,
+        types: clipboardData.types,
+        text: clipboardData.getData('text/plain'),
+        files: clipboardData.files,
+      }));
+    };
+
+  return (
+    <View>
+      {PASTE_INPUTS.map(input => (
+        <ExampleTextInput
+          acceptPasteTypes={input.acceptPasteTypes}
+          key={input.name}
+          multiline={input.multiline}
+          onPaste={onPasteFor(input.name)}
+          placeholder={input.placeholder}
+          style={input.multiline === true ? styles.multiline : undefined}
+          testID={input.testID}
+        />
+      ))}
+      <ExampleTextInput placeholder="No onPaste (default behavior)" />
+      <Button onPress={() => setModalVisible(true)} title="Paste in a Modal" />
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+        visible={modalVisible}>
+        <View style={styles.pasteModal}>
+          <ExampleTextInput
+            acceptPasteTypes={['image/*']}
+            onPaste={onPasteFor('modal')}
+            placeholder="image/* in a Modal"
+          />
+          <PastedContentView pasted={pasted} />
+          <Button onPress={() => setModalVisible(false)} title="Close" />
+        </View>
+      </Modal>
+      <PastedContentView pasted={pasted} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pasteModal: {
+    padding: 16,
+    paddingTop: 80,
+  },
+  pastedImage: {
+    height: 120,
+    resizeMode: 'contain',
+    width: 120,
+  },
   multiline: {
     height: 50,
     marginBottom: 4,
@@ -1230,6 +1367,13 @@ module.exports = [
           />
         </View>
       );
+    },
+  },
+  {
+    title: 'Paste',
+    name: 'paste',
+    render: function (): React.Node {
+      return <PasteExample />;
     },
   },
 ] as Array<RNTesterModuleExample>;

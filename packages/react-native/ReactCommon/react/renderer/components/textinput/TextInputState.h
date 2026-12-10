@@ -9,6 +9,8 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <memory>
+
 #include <react/renderer/attributedstring/AttributedStringBox.h>
 #include <react/renderer/attributedstring/ParagraphAttributes.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManager.h>
@@ -55,6 +57,12 @@ class TextInputState final {
   ParagraphAttributes paragraphAttributes;
 
   int64_t mostRecentEventCount{0};
+
+  /*
+   * iOS only: the `RCTBridgeModuleDecorator` of the React Native instance,
+   * so a paste can store files in its Blob module.
+   */
+  std::shared_ptr<void> bridgeModuleDecorator;
 };
 
 } // namespace facebook::react
