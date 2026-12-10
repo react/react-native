@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<35c5e44e308d1b782878562ada2c1cb3>>
+ * @generated SignedSource<<8a4d260cb5cc2fca94e8b3ed05aa66c8>>
  */
 
 /**
@@ -62,10 +62,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableMountItemReorderingAndroid() override {
-    return false;
-  }
-
-  bool disableTextLayoutManagerCacheAndroid() override {
     return false;
   }
 

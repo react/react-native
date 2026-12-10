@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<680e6854021aa086082229502f82bdfd>>
+ * @generated SignedSource<<178661bef392ade020533eba381b175c>>
  */
 
 /**
@@ -85,11 +85,6 @@ class ReactNativeFeatureFlags {
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   RN_EXPORT static bool disableMountItemReorderingAndroid();
-
-  /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  RN_EXPORT static bool disableTextLayoutManagerCacheAndroid();
 
   /**
    * Force disable view preallocation triggered from createNode off the main thread on Android

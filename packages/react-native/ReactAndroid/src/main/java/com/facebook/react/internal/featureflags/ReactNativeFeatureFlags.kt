@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<363e508aa9a8d596af44176aab566a4f>>
+ * @generated SignedSource<<0b6fca85c411c9ef68592c1296ccbc4d>>
  */
 
 /**
@@ -83,12 +83,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun disableMountItemReorderingAndroid(): Boolean = accessor.disableMountItemReorderingAndroid()
-
-  /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  @JvmStatic
-  public fun disableTextLayoutManagerCacheAndroid(): Boolean = accessor.disableTextLayoutManagerCacheAndroid()
 
   /**
    * Force disable view preallocation triggered from createNode off the main thread on Android
