@@ -9,6 +9,7 @@
 
 package com.facebook.react.uimanager
 
+import android.graphics.RenderEffect
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.View.OnFocusChangeListener
@@ -513,6 +514,41 @@ class BaseViewManagerTest {
     viewManager.setElevation(view, Float.NaN)
 
     Assertions.assertThat(view.elevation).isEqualTo(0f)
+  }
+
+  @Test
+  fun testClearingFilterResetsLayerTypeAndFilterTag() {
+    val colorFilter = JavaOnlyArray.of(JavaOnlyMap.of("brightness", 0.5))
+    viewManager.setFilter(view, colorFilter)
+    viewManager.onAfterUpdateTransaction(view)
+    Assertions.assertThat(view.layerType).isEqualTo(View.LAYER_TYPE_HARDWARE)
+
+    viewManager.setFilter(view, null)
+    viewManager.onAfterUpdateTransaction(view)
+    Assertions.assertThat(view.layerType).isEqualTo(View.LAYER_TYPE_NONE)
+    Assertions.assertThat(view.getTag(R.id.filter)).isNull()
+  }
+
+  @Test
+  fun testClearingBlurFilterRemovesRenderEffect() {
+    val renderEffects = mutableListOf<RenderEffect?>()
+    val blurView =
+        object : ReactViewGroup(themedReactContext) {
+          override fun setRenderEffect(renderEffect: RenderEffect?) {
+            renderEffects.add(renderEffect)
+            super.setRenderEffect(renderEffect)
+          }
+        }
+
+    viewManager.setFilter(blurView, JavaOnlyArray.of(JavaOnlyMap.of("blur", 4.0)))
+    viewManager.onAfterUpdateTransaction(blurView)
+    Assertions.assertThat(renderEffects.last()).isNotNull()
+    Assertions.assertThat(blurView.layerType).isEqualTo(View.LAYER_TYPE_NONE)
+
+    viewManager.setFilter(blurView, null)
+    viewManager.onAfterUpdateTransaction(blurView)
+    Assertions.assertThat(renderEffects.last()).isNull()
+    Assertions.assertThat(blurView.getTag(R.id.filter)).isNull()
   }
 
   private fun recycleView(

@@ -81,6 +81,10 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     super(reactContext);
   }
 
+  // Stored in R.id.filter when a set filter is cleared, so that onAfterUpdateTransaction still runs
+  // LayerEffectsHelper.apply once to remove the RenderEffect or the layer paint.
+  private static final Object CLEARED_FILTER_SENTINEL = new Object();
+
   @Override
   protected @Nullable T prepareToRecycleView(@NonNull ThemedReactContext reactContext, T view) {
     SafeAreaInsetsObserver.setEnabled(view, false);
@@ -266,7 +270,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.FILTER, customType = "Filter")
   public void setFilter(@NonNull T view, @Nullable ReadableArray filter) {
-    view.setTag(R.id.filter, filter);
+    if (filter != null) {
+      view.setTag(R.id.filter, filter);
+    } else if (view.getTag(R.id.filter) != null) {
+      view.setTag(R.id.filter, CLEARED_FILTER_SENTINEL);
+    }
   }
 
   @ReactProp(name = ViewProps.MIX_BLEND_MODE)
@@ -742,10 +750,17 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       view.setTag(R.id.invalidate_transform, false);
     }
 
-    ReadableArray filter = (ReadableArray) view.getTag(R.id.filter);
+    // Most views have no filter and no layer, so skip LayerEffectsHelper.apply for them: it would
+    // only reset the RenderEffect and layer type to the values they already have.
+    Object filterTag = view.getTag(R.id.filter);
     Boolean useHWLayer = (Boolean) view.getTag(R.id.use_hardware_layer);
-
-    LayerEffectsHelper.apply(view, filter, useHWLayer);
+    if (filterTag != null || useHWLayer != null || view.getLayerType() != View.LAYER_TYPE_NONE) {
+      ReadableArray filter = filterTag instanceof ReadableArray ? (ReadableArray) filterTag : null;
+      if (filterTag == CLEARED_FILTER_SENTINEL) {
+        view.setTag(R.id.filter, null);
+      }
+      LayerEffectsHelper.apply(view, filter, useHWLayer);
+    }
   }
 
   @Override
