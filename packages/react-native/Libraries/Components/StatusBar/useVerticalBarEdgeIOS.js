@@ -26,10 +26,13 @@ function subscribe(onStoreChange: () => void): () => void {
   cachedEdge = StatusBar.getVerticalBarEdgeIOS();
   const subscription = new NativeEventEmitter<{
     verticalBarEdgeDidChange: [{edge: ?string}],
-  }>(NativeStatusBarManagerIOS).addListener('verticalBarEdgeDidChange', () => {
-    cachedEdge = StatusBar.getVerticalBarEdgeIOS();
-    onStoreChange();
-  });
+  }>(NativeStatusBarManagerIOS).addListener(
+    'verticalBarEdgeDidChange',
+    ({edge}) => {
+      cachedEdge = edge === 'leading' || edge === 'trailing' ? edge : null;
+      onStoreChange();
+    },
+  );
   return () => subscription.remove();
 }
 
