@@ -53,8 +53,14 @@ jobs:
           skip-apple-prebuilts: true
           artifact-suffix: -android
 
-  test_okhttp3:
+  test_okhttp:
     runs-on: 8-core-ubuntu
+    strategy:
+      fail-fast: false
+      matrix:
+        # OkHttp 3 for downstream builds from source, OkHttp 5 for apps that
+        # depend on it.
+        okhttp: ['3.14.9', '5.5.1']
     container:
       image: reactnativecommunity/react-native-android:latest
       env:
@@ -72,15 +78,17 @@ jobs:
         uses: ./.github/actions/setup-gradle
         with:
           cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
-      - name: Compile and test ReactAndroid with OkHttp 3.14.9
+      - name: Compile and test ReactAndroid with OkHttp ${{ matrix.okhttp }}
         run: |
-          ./gradlew --init-script .github/workflow-scripts/okhttp3-compat.gradle \
-            :packages:react-native:ReactAndroid:verifyOkHttp3Compatibility
+          ./gradlew --init-script .github/workflow-scripts/okhttp-compat.gradle \
+            -PokhttpCompatVersion=${{ matrix.okhttp }} \
+            -PenableWarningsAsErrors=true \
+            :packages:react-native:ReactAndroid:verifyOkHttpCompatibility
       - name: Upload test results
         if: ${{ always() }}
         uses: ./.github/actions/upload-artifact
         with:
-          name: android-okhttp3-results
+          name: android-okhttp-${{ matrix.okhttp }}-results
           path: packages/react-native/ReactAndroid/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 

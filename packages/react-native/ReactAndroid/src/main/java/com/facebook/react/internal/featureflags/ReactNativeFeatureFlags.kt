@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3c2494d2482efe3dded741dd746d4309>>
+ * @generated SignedSource<<18ec9ac41f96a7fcf12979b4b08fc506>>
  */
 
 /**
@@ -49,6 +49,12 @@ public object ReactNativeFeatureFlags {
   public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
 
   /**
+   * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
+   */
+  @JvmStatic
+  public fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = accessor.deferPreparedLayoutReactTagsToMountAndroid()
+
+  /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
    */
   @JvmStatic
@@ -79,18 +85,6 @@ public object ReactNativeFeatureFlags {
   public fun disableMountItemReorderingAndroid(): Boolean = accessor.disableMountItemReorderingAndroid()
 
   /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  @JvmStatic
-  public fun disableTextLayoutManagerCacheAndroid(): Boolean = accessor.disableTextLayoutManagerCacheAndroid()
-
-  /**
-   * Force disable view preallocation triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableViewPreallocationAndroid(): Boolean = accessor.disableViewPreallocationAndroid()
-
-  /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
    */
   @JvmStatic
@@ -107,12 +101,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
-
-  /**
-   * Enables various optimizations throughout the path of measuring text on Android.
-   */
-  @JvmStatic
-  public fun enableAndroidTextMeasurementOptimizations(): Boolean = accessor.enableAndroidTextMeasurementOptimizations()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
@@ -143,6 +131,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableDestroyShadowTreeRevisionAsync(): Boolean = accessor.enableDestroyShadowTreeRevisionAsync()
+
+  /**
+   * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
+   */
+  @JvmStatic
+  public fun enableDirectSubtreeMutations(): Boolean = accessor.enableDirectSubtreeMutations()
 
   /**
    * When enabled a subset of components will avoid double measurement on Android.
@@ -187,7 +181,7 @@ public object ReactNativeFeatureFlags {
   public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = accessor.enableFlexboxAutoMinSizeInStrictMode()
 
   /**
-   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
    */
   @JvmStatic
   public fun enableFlushSync(): Boolean = accessor.enableFlushSync()
@@ -221,6 +215,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableImagePrefetchingAndroid(): Boolean = accessor.enableImagePrefetchingAndroid()
+
+  /**
+   * When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.
+   */
+  @JvmStatic
+  public fun enableImagePrepareForDisplayIOS(): Boolean = accessor.enableImagePrepareForDisplayIOS()
 
   /**
    * When enabled, Image `tintColor` is handled as a true optional: any defined color is applied as a tint — including `transparent` (alpha 0), which renders the image invisible — and an unset value clears a previously applied tint. When disabled, the prior behavior is preserved, where a transparent `tintColor` is treated as unassigned and the image renders untinted.
@@ -547,6 +547,12 @@ public object ReactNativeFeatureFlags {
   public fun skipUnchangedChildrenInDifferentiator(): Boolean = accessor.skipUnchangedChildrenInDifferentiator()
 
   /**
+   * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+   */
+  @JvmStatic
+  public fun skipUnhandledImageLoadEventsAndroid(): Boolean = accessor.skipUnhandledImageLoadEventsAndroid()
+
+  /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden
    */
   @JvmStatic
@@ -569,12 +575,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun updateRuntimeShadowNodeReferencesOnCommitThread(): Boolean = accessor.updateRuntimeShadowNodeReferencesOnCommitThread()
-
-  /**
-   * In Bridgeless mode, use the always available javascript error reporting pipeline.
-   */
-  @JvmStatic
-  public fun useAlwaysAvailableJSErrorHandling(): Boolean = accessor.useAlwaysAvailableJSErrorHandling()
 
   /**
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.

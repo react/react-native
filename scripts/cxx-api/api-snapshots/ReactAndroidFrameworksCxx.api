@@ -1192,6 +1192,7 @@ class facebook::react::AndroidTextInputProps : public facebook::react::BaseTextI
   public bool secureTextEntry;
   public bool selectTextOnFocus;
   public bool showSoftInputOnFocus;
+  public facebook::react::AndroidTextInputEvents textInputEvents;
   public facebook::react::AndroidTextInputTextShadowOffsetStruct textShadowOffset;
   public facebook::react::Float fontSize;
   public facebook::react::Float letterSpacing;
@@ -2129,6 +2130,11 @@ class facebook::react::ImageManager {
 class facebook::react::ImageProps : public facebook::react::HostPlatformViewProps {
   public ImageProps() = default;
   public ImageProps(const facebook::react::PropsParserContext& context, const facebook::react::ImageProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public bool onError;
+  public bool onLoad;
+  public bool onLoadEnd;
+  public bool onLoadStart;
+  public bool onProgress;
   public bool shouldNotifyLoadEvents;
   public facebook::react::EdgeInsets capInsets;
   public facebook::react::Float blurRadius;
@@ -3688,7 +3694,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -3989,10 +3994,26 @@ class facebook::react::TextInputEventEmitter : public facebook::react::BaseViewE
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+}
+
+enum facebook::react::TextInputEventEmitter::InputSuggestionKind {
+  Base,
+  PhotoSearch,
+  SmartReply,
+}
+
+struct facebook::react::TextInputEventEmitter::InputSuggestionMetrics {
+  public facebook::react::TextInputEventEmitter::InputSuggestionKind kind;
+  public std::string smartReply;
+  public std::vector<std::string> whatValues;
+  public std::vector<std::string> whenValues;
+  public std::vector<std::string> whereValues;
+  public std::vector<std::string> whoValues;
 }
 
 struct facebook::react::TextInputEventEmitter::KeyPressMetrics {
@@ -4045,6 +4066,8 @@ class facebook::react::TextLayoutManager::PreparedTextLayout {
   public JPreparedLayout::javaobject get() const;
   public PreparedTextLayout() = default;
   public PreparedTextLayout(jni::global_ref<facebook::react::JPreparedLayout> ref);
+  public bool hasDivergentReactTags() const noexcept;
+  public facebook::react::TextLayoutManager::PreparedTextLayout withDivergentReactTags() const;
   public operator bool() const noexcept;
 }
 
@@ -5579,6 +5602,20 @@ struct facebook::react::AccessibilityValue {
 struct facebook::react::ActivePointer {
   public bool shouldLeaveWhenReleased;
   public facebook::react::PointerEvent event;
+}
+
+struct facebook::react::AndroidTextInputEvents {
+  public bool operator==(const facebook::react::AndroidTextInputEvents& rhs) const = default;
+  public constexpr bool operator[](const facebook::react::AndroidTextInputEvents::Offset offset) const;
+  public constexpr void set(const facebook::react::AndroidTextInputEvents::Offset offset, const bool value);
+  public uint8_t bits;
+}
+
+enum facebook::react::AndroidTextInputEvents::Offset : uint8_t {
+  ContentSizeChange,
+  KeyPress,
+  Scroll,
+  SelectionChange,
 }
 
 struct facebook::react::AndroidTextInputTextShadowOffsetStruct {
@@ -8510,8 +8547,8 @@ template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
 template <bool IncludeDisplayAttributes>
 size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
-template <typename CSSColor, size_t DigitCount>
-constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(std::string_view value, bool hasAlpha);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -11562,6 +11599,7 @@ enum facebook::yoga::Errata : uint32_t {
   Classic,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
+  FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
   StretchFlexBasis,
@@ -11572,6 +11610,12 @@ enum facebook::yoga::FlexDirection : uint8_t {
   ColumnReverse,
   Row,
   RowReverse,
+}
+
+enum facebook::yoga::FlexFactorInUse : uint8_t {
+  Grow,
+  None,
+  Shrink,
 }
 
 enum facebook::yoga::GridLineType : uint8_t {
@@ -11767,6 +11811,7 @@ struct facebook::yoga::FlexLine {
 }
 
 struct facebook::yoga::FlexLineRunningLayout {
+  public facebook::yoga::FlexFactorInUse flexFactorInUse;
   public float crossDim;
   public float mainDim;
   public float remainingFreeSpace;

@@ -621,7 +621,7 @@ let reactRCTImage = RNTarget(
   name: .reactRCTImage,
   path: "Libraries/Image",
   linkedFrameworks: ["Accelerate"],
-  dependencies: [.rctTypesafety, .jsi, .yoga, .reactTurboModuleBridging, .reactTurboModuleCore]
+  dependencies: [.rctTypesafety, .jsi, .yoga, .reactTurboModuleBridging, .reactTurboModuleCore, .reactFeatureFlags]
 )
 
 /// React-RCTText.podspec

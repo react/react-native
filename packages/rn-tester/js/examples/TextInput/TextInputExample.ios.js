@@ -20,7 +20,7 @@ import RNTesterText from '../../components/RNTesterText';
 import ExampleTextInput from './ExampleTextInput';
 import TextInputSharedExamples from './TextInputSharedExamples';
 import * as React from 'react';
-import {useRef} from 'react';
+import {useRef, useState} from 'react';
 import {
   Button,
   InputAccessoryView,
@@ -232,6 +232,72 @@ const TextInputWithFocusButton = () => {
     </View>
   );
 };
+
+function ConversationContextExample(): React.Node {
+  const [sentDate] = useState(() => Date.now());
+  const [mailSuggestion, setMailSuggestion] = useState('');
+  const participants = {
+    selfIdentifiers: ['me'],
+    responsePrimaryRecipientIdentifiers: ['alex'],
+    participantNameByIdentifier: {
+      me: {givenName: 'Sam'},
+      alex: {givenName: 'Alex'},
+    },
+  };
+  const incoming = {
+    senderIdentifier: 'alex',
+    primaryRecipientIdentifiers: ['me'],
+    sentDate,
+    text: 'Can you meet me for lunch tomorrow?',
+  };
+
+  return (
+    <View>
+      <RNTesterText>Alex: {incoming.text}</RNTesterText>
+      <ExampleTextInput
+        placeholder="Reply to message"
+        conversationContext={{
+          ...participants,
+          kind: 'message',
+          threadIdentifier: 'smart-reply-message',
+          entries: [
+            {
+              ...incoming,
+              entryIdentifier: 'message-1',
+              dataKind: 'text',
+              wasSentBySelf: false,
+            },
+          ],
+        }}
+      />
+      <ExampleTextInput
+        multiline
+        placeholder="Reply to mail"
+        conversationContext={{
+          ...participants,
+          kind: 'mail',
+          threadIdentifier: 'smart-reply-mail',
+          responseSubject: 'Re: Lunch',
+          responseSecondaryRecipientIdentifiers: [],
+          entries: [
+            {
+              ...incoming,
+              entryIdentifier: 'mail-1',
+              kind: 'personal',
+              responseSecondaryRecipientIdentifiers: [],
+            },
+          ],
+        }}
+        onInsertInputSuggestion={({nativeEvent}) => {
+          if (nativeEvent.kind === 'smartReply') {
+            setMailSuggestion(nativeEvent.smartReply);
+          }
+        }}
+      />
+      {mailSuggestion !== '' && <RNTesterText>{mailSuggestion}</RNTesterText>}
+    </View>
+  );
+}
 
 function KeyboardShortcutsExample() {
   return (
@@ -997,6 +1063,10 @@ const textInputExamples: Array<RNTesterModuleExample> = [
         </View>
       );
     },
+  },
+  {
+    title: 'Conversation Context',
+    render: () => <ConversationContextExample />,
   },
   {
     title: 'Accessibility',

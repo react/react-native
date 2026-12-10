@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<41998e5b85bd36d407898c1ee516c76e>>
+ * @generated SignedSource<<2c592bc5d890e8795e11cbab76e83235>>
  * @flow strict
  * @noformat
  */
@@ -28,22 +28,21 @@ export interface Spec extends TurboModule {
   readonly commonTestFlagWithoutNativeImplementation?: () => boolean;
   readonly cdpInteractionMetricsEnabled?: () => boolean;
   readonly cxxNativeAnimatedEnabled?: () => boolean;
+  readonly deferPreparedLayoutReactTagsToMountAndroid?: () => boolean;
   readonly deferTextInputTruncationIOS?: () => boolean;
   readonly disableEarlyViewCommandExecution?: () => boolean;
   readonly disableIdleEventDispatchFrameCallbackRearmAndroid?: () => boolean;
   readonly disableIdleMountItemFrameCallbackRearmAndroid?: () => boolean;
   readonly disableMountItemReorderingAndroid?: () => boolean;
-  readonly disableTextLayoutManagerCacheAndroid?: () => boolean;
-  readonly disableViewPreallocationAndroid?: () => boolean;
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;
   readonly enableAliasedTextRoleInheritance?: () => boolean;
-  readonly enableAndroidTextMeasurementOptimizations?: () => boolean;
   readonly enableAsyncDiskCacheCheckInMultiSourceImageAndroid?: () => boolean;
   readonly enableBridgelessArchitecture?: () => boolean;
   readonly enableCppPropsIteratorSetter?: () => boolean;
   readonly enableCustomFocusSearchOnClippedElementsAndroid?: () => boolean;
   readonly enableDestroyShadowTreeRevisionAsync?: () => boolean;
+  readonly enableDirectSubtreeMutations?: () => boolean;
   readonly enableDoubleMeasurementFixAndroid?: () => boolean;
   readonly enableEagerRootViewAttachment?: () => boolean;
   readonly enableExclusivePropsUpdateAndroid?: () => boolean;
@@ -57,6 +56,7 @@ export interface Spec extends TurboModule {
   readonly enableIOSTextBaselineOffsetPerLine?: () => boolean;
   readonly enableIOSViewClipToPaddingBox?: () => boolean;
   readonly enableImagePrefetchingAndroid?: () => boolean;
+  readonly enableImagePrepareForDisplayIOS?: () => boolean;
   readonly enableImageTransparentTintColor?: () => boolean;
   readonly enableImmediateUpdateModeForContentOffsetChanges?: () => boolean;
   readonly enableImmediateUpdateModeForScrollContentView?: () => boolean;
@@ -111,11 +111,11 @@ export interface Spec extends TurboModule {
   readonly skipActivityIdentityAssertionOnHostPause?: () => boolean;
   readonly skipNativePropsForViewManagerWithDelegateAndroid?: () => boolean;
   readonly skipUnchangedChildrenInDifferentiator?: () => boolean;
+  readonly skipUnhandledImageLoadEventsAndroid?: () => boolean;
   readonly syncAndroidClipBoundsWithOverflow?: () => boolean;
   readonly traceTurboModulePromiseRejectionsOnAndroid?: () => boolean;
   readonly updateRuntimeShadowNodeReferencesOnCommit?: () => boolean;
   readonly updateRuntimeShadowNodeReferencesOnCommitThread?: () => boolean;
-  readonly useAlwaysAvailableJSErrorHandling?: () => boolean;
   readonly useFabricInterop?: () => boolean;
   readonly useNativeViewConfigsInBridgelessMode?: () => boolean;
   readonly useNestedScrollViewAndroid?: () => boolean;

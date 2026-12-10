@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <react/renderer/css/CSSColor.h>
 #include <react/renderer/css/CSSValueParser.h>
+#include <string>
 #include <string_view>
 
 namespace facebook::react {
@@ -67,21 +68,34 @@ TEST(CSSColor, hex_color_values) {
 }
 
 TEST(CSSColor, hex_color_digit_validation) {
-  constexpr auto shorthand = parseCSSHexColor<CSSColor>("1aB7");
-  static_assert(shorthand == CSSColor{0x11, 0xaa, 0xbb, 0x77});
-  constexpr auto full = parseCSSHexColor<CSSColor>("01aB2398");
-  static_assert(full == CSSColor{0x01, 0xab, 0x23, 0x98});
+  static_assert(
+      parseCSSHexColor<CSSColor>("1aB") ==
+      CSSColor{.r = 0x11, .g = 0xaa, .b = 0xbb, .a = 0xff});
+  static_assert(
+      parseCSSHexColor<CSSColor>("1aB7") ==
+      CSSColor{.r = 0x11, .g = 0xaa, .b = 0xbb, .a = 0x77});
+  static_assert(
+      parseCSSHexColor<CSSColor>("01aB23") ==
+      CSSColor{.r = 0x01, .g = 0xab, .b = 0x23, .a = 0xff});
+  static_assert(
+      parseCSSHexColor<CSSColor>("01aB2398") ==
+      CSSColor{.r = 0x01, .g = 0xab, .b = 0x23, .a = 0x98});
 
-  for (const auto value :
-       {"12",
-        "12345",
-        "1234567",
-        "g12",
-        "123g",
-        "12345g",
-        "1234567g",
-        "1234567\xff"}) {
+  for (const auto value : {"", "1", "12", "12345", "1234567", "123456789"}) {
     EXPECT_FALSE(parseCSSHexColor<CSSColor>(value)) << value;
+  }
+
+  for (const std::string_view value : {"1aB", "1aB7", "01aB23", "01aB2398"}) {
+    auto input = std::string{value};
+    for (size_t index = 0; index < input.size(); ++index) {
+      for (char invalid :
+           {'\0', '/', ':', '@', 'G', '`', 'g', '\x80', '\xff'}) {
+        input[index] = invalid;
+        EXPECT_FALSE(parseCSSHexColor<CSSColor>(input))
+            << value << " at index " << index;
+      }
+      input[index] = value[index];
+    }
   }
 }
 

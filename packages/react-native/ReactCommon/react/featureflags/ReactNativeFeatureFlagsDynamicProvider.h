@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8341779b181dfab5d2f7158900169b2>>
+ * @generated SignedSource<<14a710c2bffe47a9b6f7243ed2c9d880>>
  */
 
 /**
@@ -74,6 +74,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
   }
 
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    auto value = values_["deferPreparedLayoutReactTagsToMountAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::deferPreparedLayoutReactTagsToMountAndroid();
+  }
+
   bool deferTextInputTruncationIOS() override {
     auto value = values_["deferTextInputTruncationIOS"];
     if (!value.isNull()) {
@@ -119,24 +128,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::disableMountItemReorderingAndroid();
   }
 
-  bool disableTextLayoutManagerCacheAndroid() override {
-    auto value = values_["disableTextLayoutManagerCacheAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableTextLayoutManagerCacheAndroid();
-  }
-
-  bool disableViewPreallocationAndroid() override {
-    auto value = values_["disableViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableViewPreallocationAndroid();
-  }
-
   bool enableAccessibilityOrder() override {
     auto value = values_["enableAccessibilityOrder"];
     if (!value.isNull()) {
@@ -162,15 +153,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    auto value = values_["enableAndroidTextMeasurementOptimizations"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::enableAndroidTextMeasurementOptimizations();
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
@@ -216,6 +198,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableDestroyShadowTreeRevisionAsync();
+  }
+
+  bool enableDirectSubtreeMutations() override {
+    auto value = values_["enableDirectSubtreeMutations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableDirectSubtreeMutations();
   }
 
   bool enableDoubleMeasurementFixAndroid() override {
@@ -333,6 +324,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableImagePrefetchingAndroid();
+  }
+
+  bool enableImagePrepareForDisplayIOS() override {
+    auto value = values_["enableImagePrepareForDisplayIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableImagePrepareForDisplayIOS();
   }
 
   bool enableImageTransparentTintColor() override {
@@ -821,6 +821,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::skipUnchangedChildrenInDifferentiator();
   }
 
+  bool skipUnhandledImageLoadEventsAndroid() override {
+    auto value = values_["skipUnhandledImageLoadEventsAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::skipUnhandledImageLoadEventsAndroid();
+  }
+
   bool syncAndroidClipBoundsWithOverflow() override {
     auto value = values_["syncAndroidClipBoundsWithOverflow"];
     if (!value.isNull()) {
@@ -855,15 +864,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::updateRuntimeShadowNodeReferencesOnCommitThread();
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
-    auto value = values_["useAlwaysAvailableJSErrorHandling"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::useAlwaysAvailableJSErrorHandling();
   }
 
   bool useFabricInterop() override {

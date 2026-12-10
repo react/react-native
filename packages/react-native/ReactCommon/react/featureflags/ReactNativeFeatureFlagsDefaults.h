@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd9e1488fc6f936de946496ad5549e7e>>
+ * @generated SignedSource<<e4e9e60627bba67a534f08561619366b>>
  */
 
 /**
@@ -41,6 +41,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return true;
   }
 
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    return false;
+  }
+
   bool deferTextInputTruncationIOS() override {
     return false;
   }
@@ -61,14 +65,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
-  bool disableTextLayoutManagerCacheAndroid() override {
-    return false;
-  }
-
-  bool disableViewPreallocationAndroid() override {
-    return false;
-  }
-
   bool enableAccessibilityOrder() override {
     return false;
   }
@@ -79,10 +75,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableAliasedTextRoleInheritance() override {
     return false;
-  }
-
-  bool enableAndroidTextMeasurementOptimizations() override {
-    return true;
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
@@ -102,6 +94,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableDestroyShadowTreeRevisionAsync() override {
+    return false;
+  }
+
+  bool enableDirectSubtreeMutations() override {
     return false;
   }
 
@@ -155,6 +151,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableImagePrefetchingAndroid() override {
     return false;
+  }
+
+  bool enableImagePrepareForDisplayIOS() override {
+    return true;
   }
 
   bool enableImageTransparentTintColor() override {
@@ -238,7 +238,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableSwiftUIBasedFilters() override {
-    return false;
+    return true;
   }
 
   bool enableViewCulling() override {
@@ -373,6 +373,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool skipUnhandledImageLoadEventsAndroid() override {
+    return false;
+  }
+
   bool syncAndroidClipBoundsWithOverflow() override {
     return false;
   }
@@ -386,10 +390,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread() override {
-    return false;
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
     return false;
   }
 

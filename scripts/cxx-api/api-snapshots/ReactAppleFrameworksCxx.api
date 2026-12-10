@@ -644,9 +644,16 @@ interface RCTBackedTextViewDelegateAdapter : public NSObject {
   public virtual void skipNextTextInputDidChangeSelectionEventWithTextRange:(UITextRange* textRange);
 }
 
+interface RCTBackgroundImageURLLoader : public NSObject {
+  public virtual _Nullable UIImage* imageForURI:(const std::string& uri);
+  public virtual instancetype initWithImageManager:onLoad:(std::shared_ptr<facebook::react::ImageManager> imageManager, void(^)(void) onLoad);
+  public virtual void loadBackgroundImages:surfaceId:(const std::vector<facebook::react::BackgroundImage>& backgroundImages, facebook::react::SurfaceId surfaceId);
+}
+
 interface RCTBackgroundImageUtils : public NSObject {
   public virtual static CALayer* createBackgroundImageLayerWithSize:paintingArea:itemSize:backgroundPosition:backgroundRepeat:itemLayer:(const CGRect& positioningArea, const CGRect& paintingArea, const CGSize& itemSize, const facebook::react::BackgroundPosition& backgroundPosition, const facebook::react::BackgroundRepeat& backgroundRepeat, CALayer* itemLayer);
-  public virtual static CGSize calculateBackgroundImageSize:itemIntrinsicSize:backgroundSize:backgroundRepeat:(const CGRect& positioningArea, CGSize itemIntrinsicSize, const facebook::react::BackgroundSize& backgroundSize, const facebook::react::BackgroundRepeat& backgroundRepeat);
+  public virtual static CALayer* createURLImageLayerWithImage:size:(UIImage* image, CGSize size);
+  public virtual static CGSize calculateBackgroundImageSize:itemIntrinsicSize:itemHasIntrinsicRatio:backgroundSize:backgroundRepeat:(const CGRect& positioningArea, CGSize itemIntrinsicSize, BOOL itemHasIntrinsicRatio, const facebook::react::BackgroundSize& backgroundSize, const facebook::react::BackgroundRepeat& backgroundRepeat);
 }
 
 interface RCTBlobManager : public NSObject <RCTBridgeModule, RCTURLRequestHandler, RCTInitializing> {
@@ -808,6 +815,7 @@ interface RCTComponentViewRegistry : public NSObject {
   public virtual const RCTComponentViewDescriptor& componentViewDescriptorWithTag:(facebook::react::Tag tag);
   public virtual const RCTComponentViewDescriptor& dequeueComponentViewWithComponentHandle:tag:(facebook::react::ComponentHandle componentHandle, facebook::react::Tag tag);
   public virtual void enqueueComponentViewWithComponentHandle:tag:componentViewDescriptor:(facebook::react::ComponentHandle componentHandle, facebook::react::Tag tag, RCTComponentViewDescriptor componentViewDescriptor);
+  public virtual void setImageManager:(std::shared_ptr<facebook::react::ImageManager> imageManager);
 }
 
 interface RCTComposedViewRegistry : public NSMutableDictionary {
@@ -1897,15 +1905,17 @@ interface RCTSurfaceView : public UIView {
 interface RCTSwiftUIContainerViewWrapper : public NSObject {
   public virtual UIView* _Nullable contentView();
   public virtual UIView* _Nullable hostingView();
+  public virtual void addBlurRadius:(NSNumber* radius);
+  public virtual void addContrast:(NSNumber* contrast);
+  public virtual void addDropShadow:x:y:color:(NSNumber* standardDeviation, NSNumber* x, NSNumber* y, UIColor* color);
+  public virtual void addGrayscale:(NSNumber* grayscale);
+  public virtual void addHueRotate:(NSNumber* degrees);
+  public virtual void addSaturation:(NSNumber* saturation);
+  public virtual void beginFilterUpdates();
+  public virtual void commitFilterUpdates();
   public virtual void resetStyles();
-  public virtual void updateBlurRadius:(NSNumber* radius);
   public virtual void updateContentView:(UIView* view);
-  public virtual void updateContrast:(NSNumber* contrast);
-  public virtual void updateDropShadow:x:y:color:(NSNumber* standardDeviation, NSNumber* x, NSNumber* y, UIColor* color);
-  public virtual void updateGrayscale:(NSNumber* grayscale);
-  public virtual void updateHueRotate:(NSNumber* degrees);
   public virtual void updateLayoutWithBounds:(CGRect bounds);
-  public virtual void updateSaturation:(NSNumber* saturation);
 }
 
 interface RCTSwitchComponentView : public RCTViewComponentView {
@@ -2127,6 +2137,7 @@ interface RCTViewComponentView : public UIView <RCTComponentViewProtocol, RCTTou
   public virtual UIView* betterHitTest:withEvent:(CGPoint point, UIEvent* event);
   public virtual void finalizeUpdates:(RNComponentViewUpdateMask updateMask);
   public virtual void prepareForRecycle();
+  public virtual void setBackgroundImageManager:(std::shared_ptr<facebook::react::ImageManager> imageManager);
   public virtual void updateEventEmitter:(const facebook::react::EventEmitter::Shared& eventEmitter);
   public virtual void updateLayoutMetrics:oldLayoutMetrics:(const facebook::react::LayoutMetrics& layoutMetrics, const facebook::react::LayoutMetrics& oldLayoutMetrics);
   public virtual void updateProps:oldProps:(const facebook::react::Props::Shared& props, const facebook::react::Props::Shared& oldProps);
@@ -5867,7 +5878,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -6133,10 +6143,26 @@ class facebook::react::TextInputEventEmitter : public facebook::react::BaseViewE
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+}
+
+enum facebook::react::TextInputEventEmitter::InputSuggestionKind {
+  Base,
+  PhotoSearch,
+  SmartReply,
+}
+
+struct facebook::react::TextInputEventEmitter::InputSuggestionMetrics {
+  public facebook::react::TextInputEventEmitter::InputSuggestionKind kind;
+  public std::string smartReply;
+  public std::vector<std::string> whatValues;
+  public std::vector<std::string> whenValues;
+  public std::vector<std::string> whereValues;
+  public std::vector<std::string> whoValues;
 }
 
 struct facebook::react::TextInputEventEmitter::KeyPressMetrics {
@@ -6163,7 +6189,9 @@ class facebook::react::TextInputProps : public facebook::react::BaseTextInputPro
   public TextInputProps(const facebook::react::PropsParserContext& context, const facebook::react::TextInputProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool onChangeSync;
   public bool onKeyPressSync;
+  public const bool onInsertInputSuggestion;
   public const facebook::react::TextInputTraits traits;
+  public const std::shared_ptr<const folly::dynamic> conversationContext;
   public const std::string inputAccessoryViewButtonLabel;
   public const std::string inputAccessoryViewID;
   public std::optional<facebook::react::Selection> selection;
@@ -10364,8 +10392,8 @@ template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
 template <bool IncludeDisplayAttributes>
 size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
-template <typename CSSColor, size_t DigitCount>
-constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(std::string_view value, bool hasAlpha);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -13326,6 +13354,7 @@ enum facebook::yoga::Errata : uint32_t {
   Classic,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
+  FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
   StretchFlexBasis,
@@ -13336,6 +13365,12 @@ enum facebook::yoga::FlexDirection : uint8_t {
   ColumnReverse,
   Row,
   RowReverse,
+}
+
+enum facebook::yoga::FlexFactorInUse : uint8_t {
+  Grow,
+  None,
+  Shrink,
 }
 
 enum facebook::yoga::GridLineType : uint8_t {
@@ -13531,6 +13566,7 @@ struct facebook::yoga::FlexLine {
 }
 
 struct facebook::yoga::FlexLineRunningLayout {
+  public facebook::yoga::FlexFactorInUse flexFactorInUse;
   public float crossDim;
   public float mainDim;
   public float remainingFreeSpace;

@@ -115,6 +115,7 @@ class FabricMountingManagerInstrumentationTest {
     val intBuffer =
         intArrayOf(
             IntBufferBatchMountItem.INSTRUCTION_CREATE,
+            0,
             reactTag,
             1,
             IntBufferBatchMountItem.INSTRUCTION_INSERT,
@@ -122,8 +123,8 @@ class FabricMountingManagerInstrumentationTest {
             parentTag,
             index,
         )
-    val objBuffer = arrayOf<Any?>(componentName, JavaOnlyMap.of(), null, null)
-    return IntBufferBatchMountItem(surfaceId, intBuffer, objBuffer, 1)
+    val objBuffer = arrayOf<Any?>(JavaOnlyMap.of(), null, null)
+    return IntBufferBatchMountItem(surfaceId, intBuffer, objBuffer, arrayOf(componentName), 1)
   }
 
   /** Basic test: CREATE + INSERT via IntBufferBatchMountItem produces a mounted view. */
@@ -277,6 +278,7 @@ class FabricMountingManagerInstrumentationTest {
             IntBufferBatchMountItem.INSTRUCTION_DELETE,
             42,
             IntBufferBatchMountItem.INSTRUCTION_CREATE,
+            0,
             42,
             1,
             IntBufferBatchMountItem.INSTRUCTION_INSERT,
@@ -284,8 +286,8 @@ class FabricMountingManagerInstrumentationTest {
             surfaceId,
             0,
         )
-    val objBuffer = arrayOf<Any?>("RCTView", JavaOnlyMap.of(), null, null)
-    val batchMount = IntBufferBatchMountItem(surfaceId, intBuffer, objBuffer, 2)
+    val objBuffer = arrayOf<Any?>(JavaOnlyMap.of(), null, null)
+    val batchMount = IntBufferBatchMountItem(surfaceId, intBuffer, objBuffer, arrayOf("RCTView"), 2)
     batchMount.execute(mountingManager)
 
     assertThat(smm.getViewExists(42)).isTrue()

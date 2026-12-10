@@ -301,11 +301,13 @@ class PermissionsAndroidImpl {
    */
   requestMultiple(
     permissions: Array<Permission>,
-  ): Promise<{[permission: Permission]: PermissionStatus, ...}> {
+    // eslint-disable-next-line no-unused-vars
+  ): Promise<{[permission in Permission]: PermissionStatus}> {
     if (Platform.OS !== 'android') {
       console.warn(
         '"PermissionsAndroid" module works only for Android platform.',
       );
+      // $FlowFixMe[incompatible-type]
       return Promise.resolve({});
     }
 
@@ -313,6 +315,7 @@ class PermissionsAndroidImpl {
       NativePermissionsAndroid,
       'PermissionsAndroid is not installed correctly.',
     );
+    // $FlowFixMe[incompatible-indexer]
     // $FlowFixMe[incompatible-type]
     return NativePermissionsAndroid.requestMultiplePermissions(permissions);
   }

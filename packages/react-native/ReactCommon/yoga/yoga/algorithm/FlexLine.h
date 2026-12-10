@@ -15,6 +15,10 @@
 
 namespace facebook::yoga {
 
+// Whether the items of a line grow or shrink to fill it, which the sizes they
+// would have without flexing decide (css-flexbox-1 §9.7, step 1).
+enum class FlexFactorInUse : uint8_t { None, Grow, Shrink };
+
 struct FlexLineRunningLayout {
   // Total flex grow factors of flex items which are to be laid in the current
   // line. This is decremented as free space is distributed.
@@ -27,6 +31,9 @@ struct FlexLineRunningLayout {
   // The amount of available space within inner dimensions of the line which may
   // still be distributed.
   float remainingFreeSpace{0.0f};
+
+  // Set with remainingFreeSpace, before the free space is distributed.
+  FlexFactorInUse flexFactorInUse{FlexFactorInUse::None};
 
   // The size of the mainDim for the row after considering size, padding, margin
   // and border of flex items. This is used to calculate maxLineDim after going

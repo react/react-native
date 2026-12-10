@@ -135,11 +135,10 @@ private fun visibleTextEnd(layout: Layout): Int {
 
 /**
  * Shared decoration drawing entry point used by [ReactUnderlineSpan] and [ReactStrikethroughSpan].
- * Computes a density-aware stroke thickness, sets up a dedicated paint (to avoid mutating the
- * shared [Layout.getPaint]), iterates the visible lines of the run, and delegates each line to
- * [drawDecorationLine]. The caller-supplied [yOffsetForLine] computes the vertical position of the
- * decoration line on each visible line of text (underline vs strikethrough being the only
- * difference).
+ * Computes the stroke thickness, sets up a dedicated paint (to avoid mutating the shared
+ * [Layout.getPaint]), and delegates each visible line to [drawDecorationLine]. On API 29+, only a
+ * solid strikethrough uses the font's strikethrough thickness. [yOffsetForLine] determines the
+ * decoration's vertical position.
  */
 internal fun drawSpannedDecoration(
     start: Int,
@@ -148,6 +147,7 @@ internal fun drawSpannedDecoration(
     layout: Layout,
     color: Int,
     style: TextDecorationStyle,
+    isStrikethrough: Boolean = false,
     yOffsetForLine: (paint: Paint, baseline: Float, thickness: Float) -> Float,
 ) {
   if (layout.lineCount == 0) return
@@ -174,7 +174,11 @@ internal fun drawSpannedDecoration(
   val thickness =
       if (style == TextDecorationStyle.SOLID || style == TextDecorationStyle.DOUBLE) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-          textPaint.underlineThickness
+          if (isStrikethrough && style == TextDecorationStyle.SOLID) {
+            textPaint.strikeThruThickness
+          } else {
+            textPaint.underlineThickness
+          }
         } else {
           textPaint.fontMetrics.descent * 0.1f
         }

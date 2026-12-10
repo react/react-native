@@ -25,7 +25,7 @@ binary-compatibility-validator = "0.17.0"
 download = "5.4.0"
 espresso-core = "3.6.1"
 fbjni = "0.8.1"
-fresco = "3.9.0"
+fresco = "3.10.0"
 infer-annotation = "0.18.0"
 javax-annotation-api = "1.3.2"
 javax-inject = "1"
@@ -78,6 +78,15 @@ fresco = { module = "com.facebook.fresco:fresco", version.ref = "fresco" }
 fresco-middleware = { module = "com.facebook.fresco:middleware", version.ref = "fresco" }
 fresco-imagepipeline-okhttp3 = { module = "com.facebook.fresco:imagepipeline-okhttp3", version.ref = "fresco" }
 fresco-ui-common = { module = "com.facebook.fresco:ui-common", version.ref = "fresco" }
+fresco-ui-core = { module = "com.facebook.fresco:ui-core", version.ref = "fresco" }
+fresco-urimod = { module = "com.facebook.fresco:urimod", version.ref = "fresco" }
+fresco-vito = { module = "com.facebook.fresco:vito", version.ref = "fresco" }
+fresco-vito-core = { module = "com.facebook.fresco:vito-core", version.ref = "fresco" }
+fresco-vito-core-java-impl = { module = "com.facebook.fresco:vito-core-java-impl", version.ref = "fresco" }
+fresco-vito-options = { module = "com.facebook.fresco:vito-options", version.ref = "fresco" }
+fresco-vito-provider = { module = "com.facebook.fresco:vito-provider", version.ref = "fresco" }
+fresco-vito-source = { module = "com.facebook.fresco:vito-source", version.ref = "fresco" }
+fresco-vito-view = { module = "com.facebook.fresco:vito-view", version.ref = "fresco" }
 infer-annotation = { module = "com.facebook.infer.annotation:infer-annotation", version.ref = "infer-annotation" }
 soloader = { module = "com.facebook.soloader:soloader", version.ref = "soloader" }
 yoga-proguard-annotations = { module = "com.facebook.yoga:proguard-annotations", version.ref = "yoga-proguard-annotations" }

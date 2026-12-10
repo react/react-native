@@ -11,6 +11,8 @@
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <algorithm>
+#include <cstddef>
+#include <memory>
 #include <optional>
 #include <unordered_map>
 #include "internal/CullingContext.h"
@@ -31,6 +33,99 @@ namespace facebook::react {
 namespace {
 
 enum class ReparentMode { Flatten, Unflatten };
+
+/*
+ * Bump allocator for the tag maps of one Stage 4, flattening or unflattening
+ * pass. Each map allocates its nodes and buckets from the arena it was
+ * constructed with, so the arena must outlive the map. Erasing an entry does
+ * not free its node; the arena frees everything when it is destroyed.
+ */
+class TagMapArena {
+ public:
+  void* allocate(size_t size, size_t alignment) {
+    void* pointer = next_;
+    size_t space = static_cast<size_t>(end_ - next_);
+    if (std::align(alignment, size, pointer, space) == nullptr) {
+      const size_t blockSize = std::max(nextBlockSize_, size + alignment);
+      auto block = std::unique_ptr<std::byte[]>(new std::byte[blockSize]);
+      pointer = block.get();
+      blocks_.push_back(std::move(block));
+      nextBlockSize_ = std::min(nextBlockSize_ * 2, kMaxBlockSize);
+      space = blockSize;
+      std::align(alignment, size, pointer, space);
+    }
+    next_ = static_cast<std::byte*>(pointer) + size;
+    end_ = next_ + (space - size);
+    return pointer;
+  }
+
+ private:
+  static constexpr size_t kMaxBlockSize = 64 * 1024;
+
+  std::vector<std::unique_ptr<std::byte[]>> blocks_;
+  std::byte* next_{nullptr};
+  std::byte* end_{nullptr};
+  size_t nextBlockSize_{1024};
+};
+
+template <typename T>
+class TagMapAllocator {
+ public:
+  using value_type = T;
+
+  explicit TagMapAllocator(TagMapArena& arena) noexcept : arena_(&arena) {}
+
+  template <typename U>
+  TagMapAllocator(const TagMapAllocator<U>& other) noexcept
+      : arena_(other.arena_) {}
+
+  T* allocate(size_t count) {
+    return static_cast<T*>(arena_->allocate(count * sizeof(T), alignof(T)));
+  }
+
+  void deallocate(T* /*pointer*/, size_t /*count*/) noexcept {}
+
+  template <typename U>
+  bool operator==(const TagMapAllocator<U>& other) const noexcept {
+    return arena_ == other.arena_;
+  }
+
+ private:
+  template <typename U>
+  friend class TagMapAllocator;
+
+  TagMapArena* arena_;
+};
+
+/*
+ * `std::unordered_map` keyed by tag with its memory in a `TagMapArena`. The
+ * iteration order of these maps decides the order of some mutations, so they
+ * keep the standard container, hash and operations.
+ */
+template <typename ValueT>
+using TagMap = std::unordered_map<
+    Tag,
+    ValueT,
+    std::hash<Tag>,
+    std::equal_to<Tag>,
+    TagMapAllocator<std::pair<const Tag, ValueT>>>;
+
+void ensureCapacity(ShadowViewMutation::List& vec, size_t additional) {
+  const size_t needed = vec.size() + additional;
+  if (needed > vec.capacity()) {
+    vec.reserve(std::max(needed, vec.capacity() * 2));
+  }
+}
+
+// Removes the pairs added to the scope during its lifetime
+struct ScopedViewNodePairMark {
+  ViewNodePairScope& scope;
+  size_t mark = scope.size();
+
+  ~ScopedViewNodePairMark() {
+    scope.resize(mark);
+  }
+};
 
 #ifdef DEBUG_LOGS_DIFFER
 std::ostream& operator<<(std::ostream& out, const ShadowViewNodePair& pair) {
@@ -56,10 +151,8 @@ std::ostream& operator<<(
   return out;
 }
 
-template <typename KeyT, typename ValueT>
-std::ostream& operator<<(
-    std::ostream& out,
-    const std::unordered_map<KeyT, ValueT>& map) {
+template <typename ValueT>
+std::ostream& operator<<(std::ostream& out, const TagMap<ValueT>& map) {
   auto it = map.begin();
   if (it != map.end()) {
     out << *it->second;
@@ -170,11 +263,11 @@ void calculateShadowViewMutationsFlattener(
     ReparentMode reparentMode,
     OrderedMutationInstructionContainer& mutationContainer,
     Tag parentTag,
-    std::unordered_map<Tag, ShadowViewNodePair*>& unvisitedOtherNodes,
+    TagMap<ShadowViewNodePair*>& unvisitedOtherNodes,
     const ShadowViewNodePair& node,
     Tag parentTagForUpdate,
-    std::unordered_map<Tag, ShadowViewNodePair*>* parentSubVisitedOtherNewNodes,
-    std::unordered_map<Tag, ShadowViewNodePair*>* parentSubVisitedOtherOldNodes,
+    TagMap<ShadowViewNodePair*>* parentSubVisitedOtherNewNodes,
+    TagMap<ShadowViewNodePair*>* parentSubVisitedOtherOldNodes,
     const CullingContext& cullingContextForUnvisitedOtherNodes,
     const CullingContext& cullingContext);
 
@@ -189,7 +282,7 @@ void calculateShadowViewMutationsFlattener(
 void updateMatchedPairSubtrees(
     ViewNodePairScope& scope,
     OrderedMutationInstructionContainer& mutationContainer,
-    std::unordered_map<Tag, ShadowViewNodePair*>& newRemainingPairs,
+    TagMap<ShadowViewNodePair*>& newRemainingPairs,
     std::vector<ShadowViewNodePair*>& oldChildPairs,
     Tag parentTag,
     const ShadowViewNodePair& oldPair,
@@ -245,7 +338,9 @@ void updateMatchedPairSubtrees(
       // interwoven with children from other nodes, etc.
       auto oldFlattenedNodes = sliceChildShadowNodeViewPairsFromViewNodePair(
           oldPair, scope, true, oldCullingContextCopy);
-      std::unordered_map<Tag, ShadowViewNodePair*> unvisitedOldChildPairs;
+      TagMapArena arena;
+      TagMap<ShadowViewNodePair*> unvisitedOldChildPairs{
+          TagMapAllocator<std::pair<const Tag, ShadowViewNodePair*>>{arena}};
       unvisitedOldChildPairs.reserve(oldFlattenedNodes.size());
       for (size_t i = 0, j = 0;
            i < oldChildPairs.size() && j < oldFlattenedNodes.size();
@@ -303,13 +398,13 @@ void updateMatchedPairSubtrees(
   // are not equal
   if (oldPair.shadowNode != newPair.shadowNode ||
       oldCullingContextCopy != newCullingContextCopy) {
-    ViewNodePairScope innerScope{};
+    ScopedViewNodePairMark scopeMark{scope};
     std::vector<ShadowViewNodePair*> oldGrandChildPairs;
     std::vector<ShadowViewNodePair*> newGrandChildPairs;
     sliceMatchedPairChildren(
         oldPair,
         newPair,
-        innerScope,
+        scope,
         oldCullingContextCopy,
         newCullingContextCopy,
         oldGrandChildPairs,
@@ -317,7 +412,7 @@ void updateMatchedPairSubtrees(
     const size_t newGrandChildPairsSize = newGrandChildPairs.size();
 
     calculateShadowViewMutations(
-        innerScope,
+        scope,
         *(newGrandChildPairsSize != 0u
               ? &mutationContainer.downwardMutations
               : &mutationContainer.destructiveDownwardMutations),
@@ -435,11 +530,11 @@ void calculateShadowViewMutationsFlattener(
     ReparentMode reparentMode,
     OrderedMutationInstructionContainer& mutationContainer,
     Tag parentTag,
-    std::unordered_map<Tag, ShadowViewNodePair*>& unvisitedOtherNodes,
+    TagMap<ShadowViewNodePair*>& unvisitedOtherNodes,
     const ShadowViewNodePair& node,
     Tag parentTagForUpdate,
-    std::unordered_map<Tag, ShadowViewNodePair*>* parentSubVisitedOtherNewNodes,
-    std::unordered_map<Tag, ShadowViewNodePair*>* parentSubVisitedOtherOldNodes,
+    TagMap<ShadowViewNodePair*>* parentSubVisitedOtherNewNodes,
+    TagMap<ShadowViewNodePair*>* parentSubVisitedOtherOldNodes,
     const CullingContext& cullingContextForUnvisitedOtherNodes,
     const CullingContext& cullingContext) {
   // Step 1: iterate through entire tree
@@ -458,8 +553,11 @@ void calculateShadowViewMutationsFlattener(
 
   // Views in other tree that are visited by sub-flattening or
   // sub-unflattening
-  std::unordered_map<Tag, ShadowViewNodePair*> subVisitedOtherNewNodes{};
-  std::unordered_map<Tag, ShadowViewNodePair*> subVisitedOtherOldNodes{};
+  TagMapArena arena;
+  const TagMapAllocator<std::pair<const Tag, ShadowViewNodePair*>> allocator{
+      arena};
+  TagMap<ShadowViewNodePair*> subVisitedOtherNewNodes{allocator};
+  TagMap<ShadowViewNodePair*> subVisitedOtherOldNodes{allocator};
   auto subVisitedNewMap =
       (parentSubVisitedOtherNewNodes != nullptr ? parentSubVisitedOtherNewNodes
                                                 : &subVisitedOtherNewNodes);
@@ -468,8 +566,8 @@ void calculateShadowViewMutationsFlattener(
                                                 : &subVisitedOtherOldNodes);
 
   // Candidates for full tree creation or deletion at the end of this function
-  std::unordered_map<Tag, const ShadowViewNodePair*>
-      deletionCreationCandidatePairs;
+  TagMap<const ShadowViewNodePair*> deletionCreationCandidatePairs{
+      TagMapAllocator<std::pair<const Tag, const ShadowViewNodePair*>>{arena}};
   deletionCreationCandidatePairs.reserve(treeChildren.size());
 
   for (auto* treeChildPairPtr : treeChildren) {
@@ -648,22 +746,16 @@ void calculateShadowViewMutationsFlattener(
       if (!oldTreeNodePair.flattened && !newTreeNodePair.flattened) {
         if (oldTreeNodePair.shadowNode != newTreeNodePair.shadowNode ||
             adjustedOldCullingContext != adjustedNewCullingContext) {
-          ViewNodePairScope innerScope{};
+          ScopedViewNodePairMark scopeMark{scope};
           auto oldGrandChildPairs =
               sliceChildShadowNodeViewPairsFromViewNodePair(
-                  oldTreeNodePair,
-                  innerScope,
-                  false,
-                  adjustedOldCullingContext);
+                  oldTreeNodePair, scope, false, adjustedOldCullingContext);
           auto newGrandChildPairs =
               sliceChildShadowNodeViewPairsFromViewNodePair(
-                  newTreeNodePair,
-                  innerScope,
-                  false,
-                  adjustedNewCullingContext);
+                  newTreeNodePair, scope, false, adjustedNewCullingContext);
 
           calculateShadowViewMutations(
-              innerScope,
+              scope,
               mutationContainer.downwardMutations,
               newTreeNodePair.shadowView.tag,
               std::move(oldGrandChildPairs),
@@ -708,8 +800,7 @@ void calculateShadowViewMutationsFlattener(
                   ? adjustedNewCullingContext
                   : adjustedOldCullingContext);
           // Construct unvisited nodes map
-          std::unordered_map<Tag, ShadowViewNodePair*>
-              unvisitedRecursiveChildPairs;
+          TagMap<ShadowViewNodePair*> unvisitedRecursiveChildPairs{allocator};
           unvisitedRecursiveChildPairs.reserve(flattenedNodes.size());
           for (auto& flattenedNode : flattenedNodes) {
             auto& newChild = *flattenedNode;
@@ -855,13 +946,13 @@ void calculateShadowViewMutationsFlattener(
           ShadowViewMutation::DeleteMutation(treeChildPair.shadowView));
 
       if (!treeChildPair.flattened) {
-        ViewNodePairScope innerScope{};
+        ScopedViewNodePairMark scopeMark{scope};
         calculateShadowViewMutations(
-            innerScope,
+            scope,
             mutationContainer.destructiveDownwardMutations,
             treeChildPair.shadowView.tag,
             sliceChildShadowNodeViewPairsFromViewNodePair(
-                treeChildPair, innerScope, false, adjustedCullingContext),
+                treeChildPair, scope, false, adjustedCullingContext),
             {},
             adjustedCullingContext,
             {});
@@ -871,16 +962,90 @@ void calculateShadowViewMutationsFlattener(
           ShadowViewMutation::CreateMutation(treeChildPair.shadowView));
 
       if (!treeChildPair.flattened) {
-        ViewNodePairScope innerScope{};
+        ScopedViewNodePairMark scopeMark{scope};
         calculateShadowViewMutations(
-            innerScope,
+            scope,
             mutationContainer.downwardMutations,
             treeChildPair.shadowView.tag,
             {},
             sliceChildShadowNodeViewPairsFromViewNodePair(
-                treeChildPair, innerScope, false, adjustedCullingContext),
+                treeChildPair, scope, false, adjustedCullingContext),
             {},
             adjustedCullingContext);
+      }
+    }
+  }
+}
+
+// Consumes `childPairs`: moves the view of each concrete pair into the
+// mutations, so callers must not read those pairs afterwards
+void emitSubtreeMutations(
+    ViewNodePairScope& scope,
+    ShadowViewMutation::List& mutations,
+    Tag parentTag,
+    std::vector<ShadowViewNodePair*>&& childPairs,
+    const CullingContext& cullingContext,
+    bool isMounting) {
+  if (isMounting) {
+    for (const auto* childPair : childPairs) {
+      if (childPair->isConcreteView) {
+        mutations.push_back(
+            ShadowViewMutation::CreateMutation(childPair->shadowView));
+      }
+    }
+  }
+
+  // Create parents before visiting descendants and delete them afterwards.
+  for (const auto* childPair : childPairs) {
+    if (!childPair->isConcreteView || childPair->flattened ||
+        childPair->shadowNode->getChildren().empty()) {
+      continue;
+    }
+
+    const auto scopeSize = scope.size();
+    const auto childCullingContext =
+        cullingContext.adjustCullingContextIfNeeded(*childPair);
+    auto grandchildPairs = sliceChildShadowNodeViewPairsFromViewNodePair(
+        *childPair, scope, false, childCullingContext);
+    if (!grandchildPairs.empty()) {
+      emitSubtreeMutations(
+          scope,
+          mutations,
+          childPair->shadowView.tag,
+          std::move(grandchildPairs),
+          childCullingContext,
+          isMounting);
+    }
+    scope.resize(scopeSize);
+  }
+
+  if (isMounting) {
+    for (auto* childPair : childPairs) {
+      if (childPair->isConcreteView) {
+        mutations.push_back(
+            ShadowViewMutation::InsertMutation(
+                parentTag,
+                std::move(childPair->shadowView),
+                static_cast<int>(childPair->mountIndex)));
+      }
+    }
+  } else {
+    // Remove from the end so earlier children keep their mount indices.
+    for (auto it = childPairs.rbegin(); it != childPairs.rend(); ++it) {
+      const auto& childPair = **it;
+      if (childPair.isConcreteView) {
+        mutations.push_back(
+            ShadowViewMutation::RemoveMutation(
+                parentTag,
+                childPair.shadowView,
+                static_cast<int>(childPair.mountIndex)));
+      }
+    }
+    for (auto* childPair : childPairs) {
+      if (childPair->isConcreteView) {
+        mutations.push_back(
+            ShadowViewMutation::DeleteMutation(
+                std::move(childPair->shadowView)));
       }
     }
   }
@@ -896,6 +1061,29 @@ void calculateShadowViewMutations(
     const CullingContext& newCullingContext) {
   if (oldChildPairs.empty() && newChildPairs.empty()) {
     return;
+  }
+
+  if (ReactNativeFeatureFlags::enableDirectSubtreeMutations()) {
+    if (oldChildPairs.empty()) {
+      emitSubtreeMutations(
+          scope,
+          mutations,
+          parentTag,
+          std::move(newChildPairs),
+          newCullingContext,
+          true);
+      return;
+    }
+    if (newChildPairs.empty()) {
+      emitSubtreeMutations(
+          scope,
+          mutations,
+          parentTag,
+          std::move(oldChildPairs),
+          oldCullingContext,
+          false);
+      return;
+    }
   }
 
   const bool isViewCullingEnabled =
@@ -969,13 +1157,13 @@ void calculateShadowViewMutations(
     if (!oldChildPair.flattened &&
         (oldChildPair.shadowNode != newChildPair.shadowNode ||
          adjustedOldCullingContext != adjustedNewCullingContext)) {
-      ViewNodePairScope innerScope{};
+      ScopedViewNodePairMark scopeMark{scope};
       std::vector<ShadowViewNodePair*> oldGrandChildPairs;
       std::vector<ShadowViewNodePair*> newGrandChildPairs;
       sliceMatchedPairChildren(
           oldChildPair,
           newChildPair,
-          innerScope,
+          scope,
           adjustedOldCullingContext,
           adjustedNewCullingContext,
           oldGrandChildPairs,
@@ -984,7 +1172,7 @@ void calculateShadowViewMutations(
       const size_t newGrandChildPairsSize = newGrandChildPairs.size();
 
       calculateShadowViewMutations(
-          innerScope,
+          scope,
           *(newGrandChildPairsSize != 0u
                 ? &mutationContainer.downwardMutations
                 : &mutationContainer.destructiveDownwardMutations),
@@ -1001,6 +1189,9 @@ void calculateShadowViewMutations(
   if (index == newChildPairs.size()) {
     // We've reached the end of the new children. We can delete+remove the
     // rest.
+    const size_t tailCount = oldChildPairs.size() - index;
+    ensureCapacity(mutationContainer.deleteMutations, tailCount);
+    ensureCapacity(mutationContainer.removeMutations, tailCount);
     for (; index < oldChildPairs.size(); index++) {
       const auto& oldChildPair = *oldChildPairs[index];
 
@@ -1025,13 +1216,13 @@ void calculateShadowViewMutations(
 
       // We also have to call the algorithm recursively to clean up the entire
       // subtree starting from the removed view.
-      ViewNodePairScope innerScope{};
+      ScopedViewNodePairMark scopeMark{scope};
       calculateShadowViewMutations(
-          innerScope,
+          scope,
           mutationContainer.destructiveDownwardMutations,
           oldChildPair.shadowView.tag,
           sliceChildShadowNodeViewPairsFromViewNodePair(
-              oldChildPair, innerScope, false, oldCullingContextCopy),
+              oldChildPair, scope, false, oldCullingContextCopy),
           {},
           oldCullingContextCopy,
           newCullingContext);
@@ -1039,6 +1230,9 @@ void calculateShadowViewMutations(
   } else if (index == oldChildPairs.size()) {
     // If we don't have any more existing children we can choose a fast path
     // since the rest will all be create+insert.
+    const size_t tailCount = newChildPairs.size() - index;
+    ensureCapacity(mutationContainer.insertMutations, tailCount);
+    ensureCapacity(mutationContainer.createMutations, tailCount);
     for (; index < newChildPairs.size(); index++) {
       const auto& newChildPair = *newChildPairs[index];
 
@@ -1061,14 +1255,14 @@ void calculateShadowViewMutations(
       auto newCullingContextCopy =
           newCullingContext.adjustCullingContextIfNeeded(newChildPair);
 
-      ViewNodePairScope innerScope{};
+      ScopedViewNodePairMark scopeMark{scope};
       calculateShadowViewMutations(
-          innerScope,
+          scope,
           mutationContainer.downwardMutations,
           newChildPair.shadowView.tag,
           {},
           sliceChildShadowNodeViewPairsFromViewNodePair(
-              newChildPair, innerScope, false, newCullingContextCopy),
+              newChildPair, scope, false, newCullingContextCopy),
           oldCullingContext,
           newCullingContextCopy);
     }
@@ -1076,11 +1270,16 @@ void calculateShadowViewMutations(
     // Greedy Stage 4 algorithm.
     // Collect map of tags in the new list
     auto remainingCount = newChildPairs.size() - lastIndexAfterFirstStage;
-    std::unordered_map<Tag, ShadowViewNodePair*> newRemainingPairs;
+    TagMapArena arena;
+    const TagMapAllocator<std::pair<const Tag, ShadowViewNodePair*>> allocator{
+        arena};
+    TagMap<ShadowViewNodePair*> newRemainingPairs{allocator};
     newRemainingPairs.reserve(remainingCount);
-    std::unordered_map<Tag, ShadowViewNodePair*> newInsertedPairs;
+    TagMap<ShadowViewNodePair*> newInsertedPairs{allocator};
     newInsertedPairs.reserve(remainingCount);
-    std::unordered_map<Tag, const ShadowViewNodePair*> deletionCandidatePairs{};
+    TagMap<const ShadowViewNodePair*> deletionCandidatePairs{
+        TagMapAllocator<std::pair<const Tag, const ShadowViewNodePair*>>{
+            arena}};
     for (index = lastIndexAfterFirstStage; index < newChildPairs.size();
          index++) {
       auto& newChildPair = *newChildPairs[index];
@@ -1279,6 +1478,8 @@ void calculateShadowViewMutations(
     // subtrees/nodes. We do this here because we need to traverse the entire
     // list to make sure that a node was not reparented into an unflattened
     // node that occurs *after* it in the hierarchy, due to zIndex ordering.
+    ensureCapacity(
+        mutationContainer.deleteMutations, deletionCandidatePairs.size());
     for (auto& deletionCandidatePair : deletionCandidatePairs) {
       const auto& oldChildPair = *deletionCandidatePair.second;
 
@@ -1300,12 +1501,12 @@ void calculateShadowViewMutations(
 
         // We also have to call the algorithm recursively to clean up the
         // entire subtree starting from the removed view.
-        ViewNodePairScope innerScope{};
+        ScopedViewNodePairMark scopeMark{scope};
 
         auto newGrandChildPairs = sliceChildShadowNodeViewPairsFromViewNodePair(
-            oldChildPair, innerScope, false, oldCullingContextCopy);
+            oldChildPair, scope, false, oldCullingContextCopy);
         calculateShadowViewMutations(
-            innerScope,
+            scope,
             mutationContainer.destructiveDownwardMutations,
             oldChildPair.shadowView.tag,
             std::move(newGrandChildPairs),
@@ -1317,6 +1518,7 @@ void calculateShadowViewMutations(
 
     // Final step: generate Create instructions for entirely new
     // subtrees/nodes that are not the result of flattening or unflattening.
+    ensureCapacity(mutationContainer.createMutations, newInsertedPairs.size());
     for (auto& newInsertedPair : newInsertedPairs) {
       const auto& newChildPair = *newInsertedPair.second;
 
@@ -1341,49 +1543,73 @@ void calculateShadowViewMutations(
       auto newCullingContextCopy =
           newCullingContext.adjustCullingContextIfNeeded(newChildPair);
 
-      ViewNodePairScope innerScope{};
+      ScopedViewNodePairMark scopeMark{scope};
 
       calculateShadowViewMutations(
-          innerScope,
+          scope,
           mutationContainer.downwardMutations,
           newChildPair.shadowView.tag,
           {},
           sliceChildShadowNodeViewPairsFromViewNodePair(
-              newChildPair, innerScope, false, newCullingContextCopy),
+              newChildPair, scope, false, newCullingContextCopy),
           oldCullingContext,
           newCullingContextCopy);
     }
   }
 
+  const size_t totalMutations =
+      mutationContainer.destructiveDownwardMutations.size() +
+      mutationContainer.updateMutations.size() +
+      mutationContainer.removeMutations.size() +
+      mutationContainer.deleteMutations.size() +
+      mutationContainer.createMutations.size() +
+      mutationContainer.downwardMutations.size() +
+      mutationContainer.insertMutations.size();
+
+  if (totalMutations == 0) {
+    return;
+  }
+
+  if (mutations.empty()) {
+    if (mutationContainer.downwardMutations.size() == totalMutations) {
+      mutations = std::move(mutationContainer.downwardMutations);
+      return;
+    }
+    if (mutationContainer.updateMutations.size() == totalMutations) {
+      mutations = std::move(mutationContainer.updateMutations);
+      return;
+    }
+    if (mutationContainer.destructiveDownwardMutations.size() ==
+        totalMutations) {
+      mutations = std::move(mutationContainer.destructiveDownwardMutations);
+      return;
+    }
+  }
+
+  ensureCapacity(mutations, totalMutations);
+
+  auto appendMoved = [&](ShadowViewMutation::List& src) {
+    if (!src.empty()) {
+      mutations.insert(
+          mutations.end(),
+          std::make_move_iterator(src.begin()),
+          std::make_move_iterator(src.end()));
+    }
+  };
+
   // All mutations in an optimal order:
-  std::move(
-      mutationContainer.destructiveDownwardMutations.begin(),
-      mutationContainer.destructiveDownwardMutations.end(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.updateMutations.begin(),
-      mutationContainer.updateMutations.end(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.removeMutations.rbegin(),
-      mutationContainer.removeMutations.rend(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.deleteMutations.begin(),
-      mutationContainer.deleteMutations.end(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.createMutations.begin(),
-      mutationContainer.createMutations.end(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.downwardMutations.begin(),
-      mutationContainer.downwardMutations.end(),
-      std::back_inserter(mutations));
-  std::move(
-      mutationContainer.insertMutations.begin(),
-      mutationContainer.insertMutations.end(),
-      std::back_inserter(mutations));
+  appendMoved(mutationContainer.destructiveDownwardMutations);
+  appendMoved(mutationContainer.updateMutations);
+  if (!mutationContainer.removeMutations.empty()) {
+    mutations.insert(
+        mutations.end(),
+        std::make_move_iterator(mutationContainer.removeMutations.rbegin()),
+        std::make_move_iterator(mutationContainer.removeMutations.rend()));
+  }
+  appendMoved(mutationContainer.deleteMutations);
+  appendMoved(mutationContainer.createMutations);
+  appendMoved(mutationContainer.downwardMutations);
+  appendMoved(mutationContainer.insertMutations);
 }
 
 } // namespace
@@ -1399,7 +1625,6 @@ ShadowViewMutation::List calculateShadowViewMutations(
 
   // See explanation of scope in Differentiator.h.
   ViewNodePairScope viewNodePairScope{};
-  ViewNodePairScope innerViewNodePairScope{};
 
   auto mutations = ShadowViewMutation::List{};
 
@@ -1423,14 +1648,15 @@ ShadowViewMutation::List calculateShadowViewMutations(
       sliceOne,
       sliceTwo);
 
-  mutations.reserve(256);
-
-  calculateShadowViewMutations(
-      innerViewNodePairScope,
-      mutations,
-      oldRootShadowNode.getTag(),
-      std::move(sliceOne),
-      std::move(sliceTwo));
+  if (!sliceOne.empty() || !sliceTwo.empty()) {
+    mutations.reserve(256);
+    calculateShadowViewMutations(
+        viewNodePairScope,
+        mutations,
+        oldRootShadowNode.getTag(),
+        std::move(sliceOne),
+        std::move(sliceTwo));
+  }
 
   DEBUG_LOGS({
     LOG(ERROR) << "Differ Completed: " << mutations.size() << " mutations";

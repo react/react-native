@@ -2266,7 +2266,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -2510,10 +2509,26 @@ class facebook::react::TextInputEventEmitter : public facebook::react::ViewEvent
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+}
+
+enum facebook::react::TextInputEventEmitter::InputSuggestionKind {
+  Base,
+  PhotoSearch,
+  SmartReply,
+}
+
+struct facebook::react::TextInputEventEmitter::InputSuggestionMetrics {
+  public facebook::react::TextInputEventEmitter::InputSuggestionKind kind;
+  public std::string smartReply;
+  public std::vector<std::string> whatValues;
+  public std::vector<std::string> whenValues;
+  public std::vector<std::string> whereValues;
+  public std::vector<std::string> whoValues;
 }
 
 struct facebook::react::TextInputEventEmitter::KeyPressMetrics {
@@ -5698,8 +5713,8 @@ template <CSSDataType... FirstComponentAllowedTypesT>
 constexpr bool facebook::react::detail::isLegacyColorFunction(facebook::react::CSSValueParser& parser);
 template <bool IncludeDisplayAttributes>
 size_t facebook::react::detail::hashCacheTextAttributes(const facebook::react::TextAttributes& attributes);
-template <typename CSSColor, size_t DigitCount>
-constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(const char* value);
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseHexDigits(std::string_view value, bool hasAlpha);
 template <typename CSSColor>
 constexpr std::optional<facebook::react::CSSColor> facebook::react::detail::parseLegacyRgbFunction(facebook::react::CSSValueParser& parser);
 template <typename CSSColor>
@@ -8650,6 +8665,7 @@ enum facebook::yoga::Errata : uint32_t {
   Classic,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
+  FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
   StretchFlexBasis,
@@ -8660,6 +8676,12 @@ enum facebook::yoga::FlexDirection : uint8_t {
   ColumnReverse,
   Row,
   RowReverse,
+}
+
+enum facebook::yoga::FlexFactorInUse : uint8_t {
+  Grow,
+  None,
+  Shrink,
 }
 
 enum facebook::yoga::GridLineType : uint8_t {
@@ -8855,6 +8877,7 @@ struct facebook::yoga::FlexLine {
 }
 
 struct facebook::yoga::FlexLineRunningLayout {
+  public facebook::yoga::FlexFactorInUse flexFactorInUse;
   public float crossDim;
   public float mainDim;
   public float remainingFreeSpace;

@@ -112,8 +112,9 @@ function collectImages(captureDir) {
 }
 
 /**
- * `unstableIds` are new screenshots whose two captures differed, which
- * compare doesn't publish as the baseline.
+ * `unstableIds` are screenshots their retake didn't reproduce: new ones whose
+ * two captures differed, and changed ones with no retake. Compare doesn't
+ * publish them as the baseline.
  */
 function buildManifest({
   captureDir,
