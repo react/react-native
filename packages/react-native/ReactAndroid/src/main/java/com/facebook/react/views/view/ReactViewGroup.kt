@@ -229,7 +229,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
     overflowInset.setEmpty()
 
     // Remove any children
-    removeAllViews()
+    if (childCount > 0) {
+      removeAllViews()
+    }
 
     // If the view is still attached to a parent, we need to remove it from the parent
     // before we can recycle it.
@@ -241,7 +243,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
 
     // Reset background, borders
-    updateBackgroundDrawable(null)
+    if (background != null) {
+      updateBackgroundDrawable(null)
+    }
 
     resetPointerEvents()
 

@@ -153,6 +153,15 @@ public open class ReadableNativeMap protected constructor() : NativeMap(), Reada
 
   override fun getDynamic(name: String): Dynamic = DynamicFromMap.create(this, name)
 
+  /** Zero-allocation fast-path key/value accessors used by ViewManagerPropertyUpdater. */
+  internal fun getKeysArray(): Array<String> = keys
+
+  internal fun getValuesArray(): Array<Any> {
+    val values = importValues()
+    jniPassCounter++
+    return values
+  }
+
   override val entryIterator: Iterator<Map.Entry<String, Any>>
     get() {
       val iteratorKeys = keys

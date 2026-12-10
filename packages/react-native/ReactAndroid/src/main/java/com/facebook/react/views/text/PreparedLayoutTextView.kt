@@ -46,12 +46,15 @@ import kotlin.math.roundToInt
  * existing layout, previously generated for measurement by Fabric, to ensure consistency of
  * measurements, and avoid duplicate work.
  */
+@OptIn(UnstableReactNativeAPI::class)
 @DoNotStrip
 internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), ReactCompoundView {
 
   // Whether the text has a ClickableSpan. Only touch handling needs it, so it is found on first use
   // rather than on every text update; null until then.
   private var hasClickableSpansCache: Boolean? = null
+  private var canvasEffectSpansCache: Array<CanvasEffectSpan> = emptyArray()
+  private var animatedEffectSpansCache: Array<AnimatedEffectSpan> = emptyArray()
   private var selection: TextSelection? = null
   private var lastFrameTimeNanos: Long = 0L
 
@@ -76,6 +79,16 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
         }
 
         hasClickableSpansCache = null
+        val newSpanned = effectiveValue?.layout?.text as? Spanned
+        if (newSpanned != null) {
+          canvasEffectSpansCache =
+              newSpanned.getSpans(0, newSpanned.length, CanvasEffectSpan::class.java)
+          animatedEffectSpansCache =
+              newSpanned.getSpans(0, newSpanned.length, AnimatedEffectSpan::class.java)
+        } else {
+          canvasEffectSpansCache = emptyArray()
+          animatedEffectSpansCache = emptyArray()
+        }
         if (!TextUtils.equals(field?.sourceText, effectiveValue?.sourceText)) {
           (ViewCompat.getAccessibilityDelegate(this) as? ReactTextViewAccessibilityDelegate)
               ?.resetTextTraversal()
@@ -143,10 +156,9 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
       }
 
       val spanned = layout.text as? Spanned
-      val canvasEffectSpans =
-          spanned?.getSpans(0, spanned.length, CanvasEffectSpan::class.java) ?: emptyArray()
+      val canvasEffectSpans = canvasEffectSpansCache
 
-      if (spanned != null) {
+      if (spanned != null && canvasEffectSpans.isNotEmpty()) {
         for (span in canvasEffectSpans) {
           span.onPreDraw(
               spanned.getSpanStart(span),
@@ -163,7 +175,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
         layout.draw(canvas, selection?.path, selectionPaint, 0)
       }
 
-      if (spanned != null) {
+      if (spanned != null && canvasEffectSpans.isNotEmpty()) {
         for (span in canvasEffectSpans) {
           span.onDraw(
               spanned.getSpanStart(span),
@@ -174,9 +186,8 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
         }
       }
 
-      if (spanned != null) {
-        val animatedEffectSpans =
-            spanned.getSpans(0, spanned.length, AnimatedEffectSpan::class.java)
+      if (spanned != null && animatedEffectSpansCache.isNotEmpty()) {
+        val animatedEffectSpans = animatedEffectSpansCache
 
         if (animatedEffectSpans.isNotEmpty()) {
           val now = System.nanoTime()

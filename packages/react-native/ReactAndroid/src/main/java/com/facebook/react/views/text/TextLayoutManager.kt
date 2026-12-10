@@ -133,66 +133,30 @@ internal object TextLayoutManager {
   private val tagToSpannableCaches =
       ConcurrentHashMap<ReactContext, ConcurrentHashMap<Int, Spannable>>()
 
-  // These wrappers mirror Android 15 APIs but use reflection because some internal targets still
-  // compile against Android 14. They return null when the API is unavailable or cannot be invoked.
-  private val setUseBoundsForWidthMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
-
   private fun setUseBoundsForWidth(
       builder: StaticLayout.Builder,
       useBoundsForWidth: Boolean,
   ): StaticLayout.Builder? =
-      try {
-        setUseBoundsForWidthMethod?.invoke(builder, useBoundsForWidth) as? StaticLayout.Builder
-      } catch (_: ReflectiveOperationException) {
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        builder.setUseBoundsForWidth(useBoundsForWidth)
+      } else {
         null
       }
-
-  private val setShiftDrawingOffsetForStartOverhangMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod(
-              "setShiftDrawingOffsetForStartOverhang",
-              Boolean::class.javaPrimitiveType,
-          )
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
 
   private fun setShiftDrawingOffsetForStartOverhang(
       builder: StaticLayout.Builder,
       shiftDrawingOffsetForStartOverhang: Boolean,
   ): StaticLayout.Builder? =
-      try {
-        setShiftDrawingOffsetForStartOverhangMethod?.invoke(
-            builder,
-            shiftDrawingOffsetForStartOverhang,
-        ) as? StaticLayout.Builder
-      } catch (_: ReflectiveOperationException) {
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        builder.setShiftDrawingOffsetForStartOverhang(shiftDrawingOffsetForStartOverhang)
+      } else {
         null
       }
 
-  private val computeDrawingBoundingBoxMethod: java.lang.reflect.Method? by lazy {
-    try {
-      Layout::class.java.getMethod("computeDrawingBoundingBox")
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
-
   private fun computeDrawingBoundingBox(layout: Layout): RectF? =
-      try {
-        computeDrawingBoundingBoxMethod?.invoke(layout) as? RectF
-      } catch (_: ReflectiveOperationException) {
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        layout.computeDrawingBoundingBox()
+      } else {
         null
       }
 

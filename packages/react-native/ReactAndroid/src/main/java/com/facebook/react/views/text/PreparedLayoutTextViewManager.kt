@@ -12,11 +12,15 @@ package com.facebook.react.views.text
 import android.text.Spannable
 import android.text.Spanned
 import android.view.View
+import com.facebook.react.bridge.ColorPropConverter
 import com.facebook.react.bridge.Dynamic
+import com.facebook.react.bridge.DynamicFromObject
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.internal.SystraceSection
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.BaseViewManager
+import com.facebook.react.uimanager.BaseViewManagerDelegate
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.LayoutShadowNode
 import com.facebook.react.uimanager.LengthPercentage
@@ -25,6 +29,7 @@ import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ReferenceStateWrapper
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -56,6 +61,11 @@ internal class PreparedLayoutTextViewManager :
     preparedView?.recycleView()
     return preparedView
   }
+
+  private val _delegate: ViewManagerDelegate<PreparedLayoutTextView> =
+      PreparedLayoutTextViewManagerDelegate(this)
+
+  override fun getDelegate(): ViewManagerDelegate<PreparedLayoutTextView> = _delegate
 
   override fun getName(): String = REACT_CLASS
 
@@ -224,4 +234,71 @@ internal class PreparedLayoutTextViewManager :
   companion object {
     const val REACT_CLASS: String = "RCTText"
   }
+}
+
+private class PreparedLayoutTextViewManagerDelegate(
+    viewManager: PreparedLayoutTextViewManager,
+) : BaseViewManagerDelegate<PreparedLayoutTextView, PreparedLayoutTextViewManager>(viewManager) {
+  override fun setProperty(view: PreparedLayoutTextView, propName: String, value: Any?) {
+    when (propName) {
+      "overflow" -> mViewManager.setOverflow(view, value as String?)
+      "accessible" -> mViewManager.setAccessible(view, value as Boolean? ?: false)
+      "selectable" -> mViewManager.setSelectable(view, value as Boolean? ?: false)
+      "selectionColor" ->
+          mViewManager.setSelectionColor(view, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_RADIUS ->
+          mViewManager.setBorderRadius(view, 0, DynamicFromObject(value))
+      ViewProps.BORDER_TOP_LEFT_RADIUS ->
+          mViewManager.setBorderRadius(view, 1, DynamicFromObject(value))
+      ViewProps.BORDER_TOP_RIGHT_RADIUS ->
+          mViewManager.setBorderRadius(view, 2, DynamicFromObject(value))
+      ViewProps.BORDER_BOTTOM_RIGHT_RADIUS ->
+          mViewManager.setBorderRadius(view, 3, DynamicFromObject(value))
+      ViewProps.BORDER_BOTTOM_LEFT_RADIUS ->
+          mViewManager.setBorderRadius(view, 4, DynamicFromObject(value))
+      "borderStyle" -> mViewManager.setBorderStyle(view, value as String?)
+      ViewProps.BORDER_WIDTH ->
+          mViewManager.setBorderWidth(view, 0, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_LEFT_WIDTH ->
+          mViewManager.setBorderWidth(view, 1, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_RIGHT_WIDTH ->
+          mViewManager.setBorderWidth(view, 2, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_TOP_WIDTH ->
+          mViewManager.setBorderWidth(view, 3, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_BOTTOM_WIDTH ->
+          mViewManager.setBorderWidth(view, 4, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_START_WIDTH ->
+          mViewManager.setBorderWidth(view, 5, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_END_WIDTH ->
+          mViewManager.setBorderWidth(view, 6, (value as Double?)?.toFloat() ?: Float.NaN)
+      ViewProps.BORDER_COLOR ->
+          mViewManager.setBorderColor(view, 0, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_LEFT_COLOR ->
+          mViewManager.setBorderColor(view, 1, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_RIGHT_COLOR ->
+          mViewManager.setBorderColor(view, 2, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_TOP_COLOR ->
+          mViewManager.setBorderColor(view, 3, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_BOTTOM_COLOR ->
+          mViewManager.setBorderColor(view, 4, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_START_COLOR ->
+          mViewManager.setBorderColor(view, 5, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_END_COLOR ->
+          mViewManager.setBorderColor(view, 6, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_BLOCK_COLOR ->
+          mViewManager.setBorderColor(view, 7, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_BLOCK_END_COLOR ->
+          mViewManager.setBorderColor(view, 8, ColorPropConverter.getColor(value, view.context))
+      ViewProps.BORDER_BLOCK_START_COLOR ->
+          mViewManager.setBorderColor(view, 9, ColorPropConverter.getColor(value, view.context))
+      "disabled" -> mViewManager.setDisabled(view, value as Boolean? ?: false)
+      else -> super.setProperty(view, propName, value)
+    }
+  }
+
+  override fun receiveCommand(
+      view: PreparedLayoutTextView,
+      commandName: String,
+      args: ReadableArray,
+  ): Unit = Unit
 }

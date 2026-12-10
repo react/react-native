@@ -125,6 +125,33 @@ public class ReactImageView(
     setLegacyVisibilityHandlingEnabled(true)
   }
 
+  internal fun recycleView() {
+    controller = null
+    sources.clear()
+    imageSource = null
+    cachedImageSource = null
+    diskCacheProbeCandidates = emptyList()
+    defaultImageDrawable = null
+    loadingImageDrawable = null
+    overlayColor = 0
+    scaleType = defaultValue()
+    tileMode = defaultTileMode()
+    isDirty = true
+    tilePostprocessor = null
+    iterativeBoxBlurPostProcessor = null
+    downloadListener = null
+    loadEventHandlers = 0
+    hasLoadEventHandlerProps = false
+    fadeDurationMs = -1
+    progressiveRenderingEnabled = false
+    headers = null
+    resizeMultiplier = 1.0f
+    resizeMethod = ImageResizeMethod.AUTO
+    clearColorFilter()
+    BackgroundStyleApplicator.reset(this)
+    hierarchy.reset()
+  }
+
   public fun updateCallerContext(callerContext: Any?) {
     if (this.callerContext != callerContext) {
       this.callerContext = callerContext

@@ -81,123 +81,150 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     super(reactContext);
   }
 
+  private static final BaseVMFocusChangeListener SHARED_FOCUS_CHANGE_LISTENER =
+      new BaseVMFocusChangeListener(null);
+
+  private static void clearTag(View view, int key) {
+    if (view.getTag(key) != null) {
+      view.setTag(key, null);
+    }
+  }
+
   @Override
   protected @Nullable T prepareToRecycleView(@NonNull ThemedReactContext reactContext, T view) {
     SafeAreaInsetsObserver.setEnabled(view, false);
 
-    // Reset tags
-    view.setTag(null);
-    view.setTag(R.id.pointer_events, null);
-    view.setTag(R.id.important_for_interaction, null);
-    view.setTag(R.id.react_test_id, null);
-    view.setTag(R.id.view_tag_native_id, null);
-    view.setTag(R.id.labelled_by, null);
-    view.setTag(R.id.accessibility_label, null);
-    view.setTag(R.id.accessibility_hint, null);
-    view.setTag(R.id.accessibility_role, null);
-    view.setTag(R.id.accessibility_state, null);
-    view.setTag(R.id.accessibility_actions, null);
-    view.setTag(R.id.accessibility_value, null);
-    view.setTag(R.id.accessibility_state_expanded, null);
-    view.setTag(R.id.accessibility_collection, null);
-    view.setTag(R.id.accessibility_collection_item, null);
-    view.setTag(R.id.role, null);
-    view.setTag(R.id.accessibility_order_parent, null);
-    view.setTag(R.id.original_focusability, null);
-    view.setTag(R.id.accessibility_state_disabled, null);
-    view.setEnabled(true);
-    view.setTag(R.id.view_clipped, null);
+    // Reset tags without allocating a SparseArray when none were set
+    if (view.getTag() != null) {
+      view.setTag(null);
+    }
+    clearTag(view, R.id.pointer_events);
+    clearTag(view, R.id.important_for_interaction);
+    clearTag(view, R.id.react_test_id);
+    clearTag(view, R.id.view_tag_native_id);
+    clearTag(view, R.id.labelled_by);
+    clearTag(view, R.id.accessibility_label);
+    clearTag(view, R.id.accessibility_hint);
+    clearTag(view, R.id.accessibility_role);
+    clearTag(view, R.id.accessibility_state);
+    clearTag(view, R.id.accessibility_actions);
+    clearTag(view, R.id.accessibility_value);
+    clearTag(view, R.id.accessibility_state_expanded);
+    clearTag(view, R.id.accessibility_collection);
+    clearTag(view, R.id.accessibility_collection_item);
+    clearTag(view, R.id.role);
+    clearTag(view, R.id.accessibility_order_parent);
+    clearTag(view, R.id.original_focusability);
+    clearTag(view, R.id.accessibility_state_disabled);
+    if (!view.isEnabled()) {
+      view.setEnabled(true);
+    }
+    clearTag(view, R.id.view_clipped);
 
-    // This indirectly calls (and resets):
-    // setTranslationX
-    // setTranslationY
-    // setRotation
-    // setRotationX
-    // setRotationY
-    // setScaleX
-    // setScaleY
-    // setCameraDistance
-    setTransformProperty(view, null, null);
-
-    // RenderNode params not covered by setTransformProperty above
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      view.resetPivot();
-    } else {
-      // no way of resetting pivot, or knowing whether it is set
+    // Only reset transform properties if any transform was applied
+    if (view.getTag(R.id.transform) != null
+        || view.getTag(R.id.transform_origin) != null
+        || view.getTranslationX() != 0f
+        || view.getTranslationY() != 0f
+        || view.getRotation() != 0f
+        || view.getRotationX() != 0f
+        || view.getRotationY() != 0f
+        || view.getScaleX() != 1f
+        || view.getScaleY() != 1f) {
+      setTransformProperty(view, null, null);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        view.resetPivot();
+      } else {
+        return null;
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        view.setAnimationMatrix(null);
+      }
+      clearTag(view, R.id.transform);
+      clearTag(view, R.id.transform_origin);
+      clearTag(view, R.id.invalidate_transform);
+      view.removeOnLayoutChangeListener(this);
+    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
       return null;
     }
-    view.setTop(0);
-    view.setBottom(0);
-    view.setLeft(0);
-    view.setRight(0);
-    view.setElevation(0);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      // failsafe - should already be set to null when animation finishes
-      view.setAnimationMatrix(null);
+
+    if (view.getTop() != 0) view.setTop(0);
+    if (view.getBottom() != 0) view.setBottom(0);
+    if (view.getLeft() != 0) view.setLeft(0);
+    if (view.getRight() != 0) view.setRight(0);
+    if (view.getElevation() != 0f) {
+      view.setElevation(0);
     }
 
-    view.setTag(R.id.transform, null);
-    view.setTag(R.id.transform_origin, null);
-    view.setTag(R.id.invalidate_transform, null);
-    view.removeOnLayoutChangeListener(this);
-
-    view.setTag(R.id.use_hardware_layer, null);
-    view.setTag(R.id.filter, null);
-    view.setTag(R.id.mix_blend_mode, null);
-    LayerEffectsHelper.apply(view, null, null);
+    boolean hasLayerEffects =
+        view.getTag(R.id.filter) != null
+            || view.getTag(R.id.use_hardware_layer) != null
+            || view.getTag(R.id.mix_blend_mode) != null
+            || view.getLayerType() != View.LAYER_TYPE_NONE;
+    if (hasLayerEffects) {
+      clearTag(view, R.id.use_hardware_layer);
+      clearTag(view, R.id.filter);
+      clearTag(view, R.id.mix_blend_mode);
+      LayerEffectsHelper.apply(view, null, null);
+    }
 
     // setShadowColor
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      view.setOutlineAmbientShadowColor(Color.BLACK);
-      view.setOutlineSpotShadowColor(Color.BLACK);
+      if (view.getOutlineAmbientShadowColor() != Color.BLACK) {
+        view.setOutlineAmbientShadowColor(Color.BLACK);
+      }
+      if (view.getOutlineSpotShadowColor() != Color.BLACK) {
+        view.setOutlineSpotShadowColor(Color.BLACK);
+      }
     }
 
     // Focus IDs
-    // Also see in AOSP source:
-    // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#4493
-    view.setNextFocusDownId(View.NO_ID);
-    view.setNextFocusForwardId(View.NO_ID);
-    view.setNextFocusLeftId(View.NO_ID);
-    view.setNextFocusRightId(View.NO_ID);
-    view.setNextFocusUpId(View.NO_ID);
+    if (view.getNextFocusDownId() != View.NO_ID) view.setNextFocusDownId(View.NO_ID);
+    if (view.getNextFocusForwardId() != View.NO_ID) view.setNextFocusForwardId(View.NO_ID);
+    if (view.getNextFocusLeftId() != View.NO_ID) view.setNextFocusLeftId(View.NO_ID);
+    if (view.getNextFocusRightId() != View.NO_ID) view.setNextFocusRightId(View.NO_ID);
+    if (view.getNextFocusUpId() != View.NO_ID) view.setNextFocusUpId(View.NO_ID);
 
-    // This is possibly subject to change and overridable per-platform, but these
-    // are the default view flags in View.java:
-    // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#2712
-    // `mViewFlags = SOUND_EFFECTS_ENABLED | HAPTIC_FEEDBACK_ENABLED | LAYOUT_DIRECTION_INHERIT`
-
-    // NOTE: setClickable MUST be called AFTER setOnClickListener because
-    // the latter has the side effect of setting isClickable=true on some views!
-    view.setOnClickListener(null);
-    setInteractable(view, false);
-    view.setClickable(false);
-    view.setFocusable(false);
-    view.setFocusableInTouchMode(false);
-
-    // Accessibility state the props apply to the view itself, as a new view has it. The delegate
-    // stays, since a view's constructor may have installed it, and forgets what it cached.
-    AccessibilityDelegateCompat accessibilityDelegate = ViewCompat.getAccessibilityDelegate(view);
-    if (accessibilityDelegate instanceof ReactAccessibilityDelegate) {
-      ((ReactAccessibilityDelegate) accessibilityDelegate).internal_prepareToRecycle();
+    if (view.hasOnClickListeners()) {
+      view.setOnClickListener(null);
     }
-    view.setContentDescription(null);
-    view.setSelected(false);
-    view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-    ViewCompat.setAccessibilityLiveRegion(view, ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    setInteractable(view, false);
+    if (view.isClickable()) view.setClickable(false);
+    if (view.isFocusable()) view.setFocusable(false);
+    if (view.isFocusableInTouchMode()) view.setFocusableInTouchMode(false);
+
+    if (ViewCompat.hasAccessibilityDelegate(view)) {
+      AccessibilityDelegateCompat accessibilityDelegate = ViewCompat.getAccessibilityDelegate(view);
+      if (accessibilityDelegate instanceof ReactAccessibilityDelegate) {
+        ((ReactAccessibilityDelegate) accessibilityDelegate).internal_prepareToRecycle();
+      }
+    }
+    if (view.getContentDescription() != null) view.setContentDescription(null);
+    if (view.isSelected()) view.setSelected(false);
+    if (view.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_AUTO) {
+      view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+    if (ViewCompat.getAccessibilityLiveRegion(view) != ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE) {
+      ViewCompat.setAccessibilityLiveRegion(view, ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE);
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && view.isScreenReaderFocusable()) {
       view.setScreenReaderFocusable(false);
     }
 
-    // Predictably, alpha defaults to 1:
-    // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#2186
-    // This accounts for resetting mBackfaceOpacity and mBackfaceVisibility
-    view.setAlpha(1);
+    if (view.getAlpha() != 1f) {
+      view.setAlpha(1);
+    }
 
-    // setPadding is a noop for most View types, but it is not for Text
-    setPadding(view, 0, 0, 0, 0);
+    if (view.getPaddingLeft() != 0
+        || view.getPaddingTop() != 0
+        || view.getPaddingRight() != 0
+        || view.getPaddingBottom() != 0) {
+      setPadding(view, 0, 0, 0, 0);
+    }
 
-    // Other stuff
-    view.setForeground(null);
+    if (view.getForeground() != null) {
+      view.setForeground(null);
+    }
 
     return view;
   }
@@ -206,9 +233,13 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   protected void addEventEmitters(@NonNull ThemedReactContext reactContext, @NonNull T view) {
     super.addEventEmitters(reactContext, view);
 
-    BaseVMFocusChangeListener focusChangeListener =
-        new BaseVMFocusChangeListener(view.getOnFocusChangeListener());
-    focusChangeListener.attach(view);
+    OnFocusChangeListener existing = view.getOnFocusChangeListener();
+    if (existing == null) {
+      view.setOnFocusChangeListener(SHARED_FOCUS_CHANGE_LISTENER);
+    } else if (existing != SHARED_FOCUS_CHANGE_LISTENER) {
+      BaseVMFocusChangeListener focusChangeListener = new BaseVMFocusChangeListener(existing);
+      focusChangeListener.attach(view);
+    }
   }
 
   @Override
@@ -216,7 +247,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     super.onDropViewInstance(view);
 
     @Nullable OnFocusChangeListener focusChangeListener = view.getOnFocusChangeListener();
-    if (focusChangeListener instanceof BaseVMFocusChangeListener) {
+    if (focusChangeListener instanceof BaseVMFocusChangeListener
+        && focusChangeListener != SHARED_FOCUS_CHANGE_LISTENER) {
       ((BaseVMFocusChangeListener) focusChangeListener).detach(view);
     }
 
@@ -745,7 +777,9 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     ReadableArray filter = (ReadableArray) view.getTag(R.id.filter);
     Boolean useHWLayer = (Boolean) view.getTag(R.id.use_hardware_layer);
 
-    LayerEffectsHelper.apply(view, filter, useHWLayer);
+    if (filter != null || useHWLayer != null || view.getLayerType() != View.LAYER_TYPE_NONE) {
+      LayerEffectsHelper.apply(view, filter, useHWLayer);
+    }
   }
 
   @Override

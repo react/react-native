@@ -10,6 +10,7 @@ package com.facebook.react.uimanager
 import android.view.View
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.ReadableNativeMap
 import com.facebook.react.uimanager.ViewManagersPropertyCache.PropSetter
 import java.util.HashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -52,7 +53,19 @@ public object ViewManagerPropertyUpdater {
       view: V,
       props: ReactStylesDiffMap,
   ) {
-    val iterator = props.backingMap.entryIterator
+    val backingMap = props.backingMap
+    if (backingMap is ReadableNativeMap) {
+      val keys = backingMap.getKeysArray()
+      if (keys.isEmpty()) {
+        return
+      }
+      val values = backingMap.getValuesArray()
+      for (i in keys.indices) {
+        delegate.setProperty(view, keys[i], values[i])
+      }
+      return
+    }
+    val iterator = backingMap.entryIterator
     while (iterator.hasNext()) {
       val entry = iterator.next()
       delegate.setProperty(view, entry.key, entry.value)
@@ -67,7 +80,19 @@ public object ViewManagerPropertyUpdater {
       props: ReactStylesDiffMap,
   ) {
     val setter = findManagerSetter(manager.javaClass)
-    val iterator = props.backingMap.entryIterator
+    val backingMap = props.backingMap
+    if (backingMap is ReadableNativeMap) {
+      val keys = backingMap.getKeysArray()
+      if (keys.isEmpty()) {
+        return
+      }
+      val values = backingMap.getValuesArray()
+      for (i in keys.indices) {
+        setter.setProperty(manager, view, keys[i], values[i])
+      }
+      return
+    }
+    val iterator = backingMap.entryIterator
     while (iterator.hasNext()) {
       val entry = iterator.next()
       setter.setProperty(manager, view, entry.key, entry.value)
