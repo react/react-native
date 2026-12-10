@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<35c5e44e308d1b782878562ada2c1cb3>>
+ * @generated SignedSource<<6dc42018f5baf5eae36f85fef087b308>>
  */
 
 /**
@@ -358,6 +358,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool redBoxV2IOS() override {
+    return false;
+  }
+
+  bool serializeModalPresentationIOS() override {
     return false;
   }
 
