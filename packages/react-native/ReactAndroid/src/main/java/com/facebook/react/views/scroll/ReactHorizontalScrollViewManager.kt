@@ -239,7 +239,7 @@ constructor(private val fpsListener: FpsListener? = null) :
     if (data.mAnimated) {
       scrollView.reactSmoothScrollTo(data.mDestX, data.mDestY)
     } else {
-      scrollView.scrollTo(data.mDestX, data.mDestY)
+      scrollView.scrollToForCommand(data.mDestX, data.mDestY)
     }
   }
 
