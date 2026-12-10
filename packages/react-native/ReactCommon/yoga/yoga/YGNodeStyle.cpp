@@ -203,6 +203,14 @@ float YGNodeStyleGetFlexShrink(const YGNodeConstRef nodeRef) {
       : node->style().flexShrink().unwrap();
 }
 
+void YGNodeStyleSetOrder(const YGNodeRef node, const int order) {
+  updateStyle<&Style::order, &Style::setOrder>(node, order);
+}
+
+int YGNodeStyleGetOrder(const YGNodeConstRef node) {
+  return resolveRef(node)->style().order();
+}
+
 void YGNodeStyleSetFlexBasis(const YGNodeRef node, const float flexBasis) {
   updateStyle<&Style::flexBasis, &Style::setFlexBasis>(
       node, StyleSizeLength::points(flexBasis));

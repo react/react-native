@@ -53,6 +53,8 @@ export component FlatList_maintainVisibleContentPosition() {
   const [windowSize, setWindowSize] = useState(51);
   const [scrollEventThrottle, setScrollEventThrottle] = useState(16);
   const [variableHeight, setVariableHeight] = useState(false);
+  // false keeps the platform default for removeClippedSubviews.
+  const [forceClip, setForceClip] = useState(false);
   const [scrollOffset, setScrollOffset] = useState(0);
   const flatListRef = useRef<FlatList<ListItem> | null>(null);
 
@@ -161,6 +163,7 @@ export component FlatList_maintainVisibleContentPosition() {
         windowSize={windowSize}
         scrollEventThrottle={scrollEventThrottle}
         onScroll={onScroll}
+        removeClippedSubviews={forceClip ? true : undefined}
         style={horizontal ? styles.listHorizontal : styles.list}
       />
       <View style={styles.controlsContainer}>
@@ -212,6 +215,15 @@ export component FlatList_maintainVisibleContentPosition() {
               onPress={addItemAtTopAndRemoveBottom}>
               <Text style={styles.smallButtonTextLabel}>
                 Add + Remove (net -2)
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.smallButtonContainer}>
+            <TouchableOpacity
+              style={styles.smallButtonText}
+              onPress={() => setForceClip(c => !c)}>
+              <Text style={styles.smallButtonTextLabel}>
+                {forceClip ? 'Clip: ON' : 'Clip: default'}
               </Text>
             </TouchableOpacity>
           </View>

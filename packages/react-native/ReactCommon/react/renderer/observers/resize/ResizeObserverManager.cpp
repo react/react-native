@@ -128,10 +128,12 @@ void ResizeObserverManager::connect(
   }
 
   notifyResizeObserversFunction_ = std::move(notifyResizeObserversFunction);
+  runtimeScheduler_ = &runtimeScheduler;
+  pendingWake_ = std::make_shared<std::atomic<bool>>(false);
+  shadowTreeRevisionProvider_ = uiManager.getShadowTreeRevisionProvider();
 
   runtimeScheduler.setResizeObserverDelegate(this);
   uiManager.registerCommitHook(*this);
-  shadowTreeRevisionProvider_ = uiManager.getShadowTreeRevisionProvider();
   commitHookRegistered_ = true;
 }
 
@@ -146,7 +148,11 @@ void ResizeObserverManager::disconnect(
   }
 
   runtimeScheduler.setResizeObserverDelegate(nullptr);
+  // UIManager holds its hook mutex during dispatch; unregister takes it
+  // exclusively and waits for in-flight calls before these members are reset.
   uiManager.unregisterCommitHook(*this);
+  runtimeScheduler_ = nullptr;
+  pendingWake_.reset();
   shadowTreeRevisionProvider_ = nullptr;
 
   // May run from inside `broadcastActiveResizeObservations` (a callback can
@@ -196,9 +202,8 @@ void ResizeObserverManager::shadowTreeDidCommit(
         affectedLayoutableNodes) noexcept {
   TraceSection s{"ResizeObserverManager::shadowTreeDidCommit"};
 
-  // Runs on the commit hook (any thread), so it only collects which observed
-  // targets went dirty; it must not compute observations or notify JS.
-  // `runResizeObservations` (JS thread) does that against the latest tree.
+  // The commit hook only collects dirty families. Sizes are computed by the
+  // resize-observation rendering step on the JS thread.
   auto surfaceId = shadowTree.getSurfaceId();
 
   std::unordered_set<const ShadowNodeFamily*> observedFamilies;
@@ -224,19 +229,31 @@ void ResizeObserverManager::shadowTreeDidCommit(
     }
   }
 
-  std::unique_lock lock(dirtyFamiliesMutex_);
-  // Record the commit even with no dirty family, so `runResizeObservations`
-  // re-checks for removed targets (they aren't in `affectedLayoutableNodes`).
-  committedSurfaceIds_.insert(surfaceId);
-  if (!newlyDirtyFamilies.empty()) {
+  {
+    std::unique_lock lock(dirtyFamiliesMutex_);
+    // Record the commit even with no dirty family, so `runResizeObservations`
+    // re-checks for removed targets (they aren't in `affectedLayoutableNodes`).
+    committedSurfaceIds_.insert(surfaceId);
+    if (newlyDirtyFamilies.empty()) {
+      return;
+    }
+
     auto& dirtyFamilies = dirtyFamiliesBySurfaceId_[surfaceId];
     dirtyFamilies.insert(newlyDirtyFamilies.begin(), newlyDirtyFamilies.end());
+  }
+
+  auto pendingWake = pendingWake_;
+  if (!pendingWake->exchange(true)) {
+    runtimeScheduler_->scheduleWork(
+        [pendingWake](jsi::Runtime&) { pendingWake->store(false); });
   }
 }
 
 #pragma mark - RuntimeSchedulerResizeObserverDelegate
 
-void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
+void ResizeObserverManager::runResizeObservations(
+    jsi::Runtime& runtime,
+    const CallbackInvoker& invokeCallback) {
   TraceSection s{"ResizeObserverManager::runResizeObservations"};
 
   // The broadcast below runs JS, which may commit synchronously and re-enter
@@ -273,8 +290,8 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
       break;
     }
 
-    auto shallowest =
-        broadcastActiveResizeObservations(runtime, gathered.activeObservations);
+    auto shallowest = broadcastActiveResizeObservations(
+        runtime, gathered.activeObservations, invokeCallback);
     if (!shallowest.has_value()) {
       break;
     }
@@ -284,7 +301,7 @@ void ResizeObserverManager::runResizeObservations(jsi::Runtime& runtime) {
 
   // https://w3c.github.io/csswg-drafts/resize-observer/#deliver-resize-loop-error
   if (hasSkippedObservations) {
-    notifyResizeObservers(runtime, true);
+    invokeCallback([&]() { notifyResizeObservers(runtime, true); });
   }
 }
 
@@ -410,7 +427,8 @@ ResizeObserverManager::gatherActiveResizeObservations(size_t depth) {
 
 std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
     jsi::Runtime& runtime,
-    std::vector<ActiveObservation>& active) {
+    std::vector<ActiveObservation>& active,
+    const CallbackInvoker& invokeCallback) {
   TraceSection s{"ResizeObserverManager::broadcastActiveResizeObservations"};
 
   if (active.empty() || notifyResizeObserversFunction_ == nullptr) {
@@ -430,26 +448,41 @@ std::optional<size_t> ResizeObserverManager::broadcastActiveResizeObservations(
   });
 
   std::optional<size_t> shallowestDepth;
-  {
-    std::unique_lock lock(pendingEntriesMutex_);
-    pendingEntries_.reserve(pendingEntries_.size() + active.size());
-    for (auto& observation : active) {
-      observation.observer->markAsReported(observation.result);
-      shallowestDepth = shallowestDepth.has_value()
-          ? std::min(shallowestDepth.value(), observation.result.targetDepth)
-          : observation.result.targetDepth;
-      pendingEntries_.push_back(std::move(*observation.result.entry));
-    }
+  std::vector<ResizeObserverEntry> entries;
+  // Instance handles are weak; root their JS identities across checkpoints.
+  std::vector<jsi::Value> targetInstanceHandles;
+  entries.reserve(active.size());
+  targetInstanceHandles.reserve(active.size());
+  for (auto& observation : active) {
+    targetInstanceHandles.push_back(
+        observation.result.entry->shadowNodeFamily->getInstanceHandle(runtime));
+    observation.observer->markAsReported(observation.result);
+    shallowestDepth = shallowestDepth.has_value()
+        ? std::min(shallowestDepth.value(), observation.result.targetDepth)
+        : observation.result.targetDepth;
+    entries.push_back(std::move(*observation.result.entry));
   }
 
-  if (!notifyResizeObservers(runtime, false)) {
-    return std::nullopt;
+  // Snapshot every entry before invoking JS, which can remove any observer.
+  active.clear();
+  auto entry = entries.begin();
+  while (entry != entries.end() && notifyResizeObserversFunction_ != nullptr) {
+    const auto observerId = entry->resizeObserverId;
+    {
+      std::unique_lock lock(pendingEntriesMutex_);
+      do {
+        pendingEntries_.push_back(std::move(*entry));
+        ++entry;
+      } while (entry != entries.end() && entry->resizeObserverId == observerId);
+    }
+
+    invokeCallback([&]() { notifyResizeObservers(runtime, false); });
   }
 
   return shallowestDepth;
 }
 
-bool ResizeObserverManager::notifyResizeObservers(
+void ResizeObserverManager::notifyResizeObservers(
     jsi::Runtime& runtime,
     bool hasResizeLoopError) {
   // Copy the callable: the notification runs JS, and a callback may
@@ -457,14 +490,19 @@ bool ResizeObserverManager::notifyResizeObservers(
   // still executing it.
   auto notifyResizeObserversFunction = notifyResizeObserversFunction_;
   if (notifyResizeObserversFunction == nullptr) {
-    return false;
+    return;
   }
 
   // No lock may be held here. JS pulls the entries with `takeRecords` and the
   // callbacks it then invokes can re-enter `observe`/`unobserve`/`disconnect`,
   // or commit synchronously (which re-enters the commit hook on this thread).
-  notifyResizeObserversFunction(runtime, hasResizeLoopError);
-  return true;
+  try {
+    notifyResizeObserversFunction(runtime, hasResizeLoopError);
+  } catch (...) {
+    std::unique_lock lock(pendingEntriesMutex_);
+    pendingEntries_.clear();
+    throw;
+  }
 }
 
 } // namespace facebook::react

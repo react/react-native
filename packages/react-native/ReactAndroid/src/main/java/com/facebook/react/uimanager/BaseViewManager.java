@@ -157,6 +157,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#4493
     view.setNextFocusDownId(View.NO_ID);
     view.setNextFocusForwardId(View.NO_ID);
+    view.setNextFocusLeftId(View.NO_ID);
     view.setNextFocusRightId(View.NO_ID);
     view.setNextFocusUpId(View.NO_ID);
 
@@ -414,10 +415,16 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       view.setTag(R.id.accessibility_state_disabled, null);
     }
     if (accessibilityState == null) {
+      view.setTag(R.id.accessibility_state, null);
+      view.setTag(R.id.accessibility_state_expanded, null);
+      view.setSelected(false);
+      updateViewContentDescription(view);
       return;
     }
     if (accessibilityState.hasKey("expanded")) {
       view.setTag(R.id.accessibility_state_expanded, accessibilityState.getBoolean("expanded"));
+    } else {
+      view.setTag(R.id.accessibility_state_expanded, null);
     }
     if (accessibilityState.hasKey("selected")) {
       boolean prevSelected = view.isSelected();
@@ -439,6 +446,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // For states which don't have corresponding methods in
     // AccessibilityNodeInfo, update the view's content description
     // here
+    updateViewContentDescription(view);
 
     final ReadableMapKeySetIterator i = accessibilityState.keySetIterator();
     while (i.hasNextKey()) {
@@ -447,7 +455,6 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
           || state.equals(STATE_EXPANDED)
           || (state.equals(STATE_CHECKED)
               && accessibilityState.getType(STATE_CHECKED) == ReadableType.String)) {
-        updateViewContentDescription(view);
         break;
       } else if (view.isAccessibilityFocused()) {
         // Internally Talkback ONLY uses TYPE_VIEW_CLICKED for "checked" and

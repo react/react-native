@@ -16,6 +16,7 @@
 #include <react/renderer/attributedstring/conversions.h>
 #include <react/renderer/components/textinput/BaseTextInputProps.h>
 #include <react/renderer/components/textinput/basePrimitives.h>
+#include <cstdint>
 #include <unordered_map>
 
 namespace facebook::react {
@@ -59,6 +60,35 @@ inline folly::dynamic toDynamic(const AndroidTextInputTextShadowOffsetStruct &va
   dynamicValue["height"] = value.height;
   return dynamicValue;
 }
+
+/*
+ * Whether JS listens to these events. ReactTextInputManager only sets up the
+ * native watchers for them when their props are sent. Stored in a uint8_t
+ * because a std::bitset takes at least a full machine word, even for 4 bits.
+ */
+struct AndroidTextInputEvents {
+  uint8_t bits{};
+
+  enum class Offset : uint8_t {
+    KeyPress = 0,
+    SelectionChange = 1,
+    ContentSizeChange = 2,
+    Scroll = 3,
+  };
+
+  constexpr bool operator[](const Offset offset) const
+  {
+    return ((bits >> static_cast<uint8_t>(offset)) & 1) != 0;
+  }
+
+  constexpr void set(const Offset offset, const bool value)
+  {
+    const auto mask = static_cast<uint8_t>(1 << static_cast<uint8_t>(offset));
+    bits = static_cast<uint8_t>(value ? (bits | mask) : (bits & ~mask));
+  }
+
+  bool operator==(const AndroidTextInputEvents &rhs) const = default;
+};
 
 class AndroidTextInputProps final : public BaseTextInputProps {
  public:
@@ -108,6 +138,9 @@ class AndroidTextInputProps final : public BaseTextInputProps {
   bool includeFontPadding{false};
   std::string fontWeight{};
   std::string fontFamily{};
+
+  // Named so it doesn't hide BaseViewProps::events.
+  AndroidTextInputEvents textInputEvents{};
 
   /**
    * Auxiliary information to detect if these props are set or not.

@@ -13,6 +13,7 @@
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
 
 import RNTesterText from '../../components/RNTesterText';
+import ConicGradientCornerCases from './ConicGradientCornerCases';
 import {StyleSheet, Text, View} from 'react-native';
 
 type ViewStyleProp = NonNullable<React.PropOf<View, 'style'>>;
@@ -61,6 +62,13 @@ exports.title = 'BackgroundImage';
 exports.category = 'UI';
 exports.description = 'Examples of background gradients applied to views.';
 exports.examples = [
+  {
+    title: 'Conic Gradient Corner Cases',
+    name: 'conic-corner-cases',
+    description:
+      'Compare geometry, positions, stops, tiling, and updates in string and object syntax.',
+    render: () => <ConicGradientCornerCases />,
+  },
   {
     title: 'Basic Linear Gradient',
     description: 'A simple linear gradient from top to bottom.',
@@ -177,6 +185,40 @@ exports.examples = [
               }}
               testID="background-image-radial-2"
             />
+          </View>
+        </View>
+      );
+    },
+  },
+  {
+    title: 'Conic Gradient',
+    description:
+      'Conic gradients rotate color stops clockwise around a configurable center.',
+    name: 'conic',
+    render(): React.Node {
+      return (
+        <View>
+          <View style={styles.row}>
+            <View style={styles.col}>
+              <Text>Quadrants</Text>
+              <BackgroundImageBox
+                style={{
+                  backgroundImage:
+                    'conic-gradient(from 0deg, #ff6b6b 0deg 90deg, #4ecdc4 90deg 180deg, #45b7d1 180deg 270deg, #f9ca24 270deg 360deg)',
+                }}
+                testID="background-image-conic-quadrants"
+              />
+            </View>
+            <View style={styles.col}>
+              <Text>Rotated and off-center</Text>
+              <BackgroundImageBox
+                style={{
+                  backgroundImage:
+                    'conic-gradient(from 45deg at 30% 70%, #ff6b6b, #4ecdc4, #ff6b6b)',
+                }}
+                testID="background-image-conic-position"
+              />
+            </View>
           </View>
         </View>
       );
@@ -438,6 +480,70 @@ exports.examples = [
             ],
           }}
           testID="background-image-object"
+        />
+      );
+    },
+  },
+  {
+    title: 'URL Image',
+    name: 'url-image',
+    render(): React.Node {
+      return (
+        <BackgroundImageBox
+          style={{
+            width: 200,
+            height: 200,
+            backgroundImage: 'url(https://reactnative.dev/img/tiny_logo.png)',
+            backgroundRepeat: 'no-repeat',
+          }}
+          testID="background-image-url"
+        />
+      );
+    },
+  },
+  {
+    title: 'URL Image from local file',
+    name: 'local-image',
+    render(): React.Node {
+      return (
+        <BackgroundImageBox
+          style={{
+            width: 200,
+            height: 200,
+            backgroundImage: [
+              {
+                type: 'url',
+                uri: require('../../assets/bunny.png'),
+              },
+            ],
+            backgroundSize: [{x: 200, y: 200}],
+            backgroundRepeat: 'no-repeat',
+          }}
+          testID="background-image-local"
+        />
+      );
+    },
+  },
+  {
+    title: 'URL Image from local file at its natural size',
+    name: 'local-image-natural-size',
+    description:
+      'A @3x asset draws at its size in points (33x33), not at its pixel size (99x99).',
+    render(): React.Node {
+      return (
+        <BackgroundImageBox
+          style={{
+            width: 99,
+            height: 99,
+            backgroundImage: [
+              {
+                type: 'url',
+                uri: require('../../assets/flux.png'),
+              },
+            ],
+            backgroundRepeat: 'no-repeat',
+          }}
+          testID="background-image-local-natural-size"
         />
       );
     },

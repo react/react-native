@@ -805,7 +805,32 @@ type RadialGradientValue = {
   }>,
 };
 
-export type BackgroundImageValue = LinearGradientValue | RadialGradientValue;
+type ConicGradientValue = {
+  type: 'conic-gradient',
+  from?: string,
+  position?: RadialGradientPosition,
+  colorStops: ReadonlyArray<
+    | {
+        color: ____ColorValue_Internal,
+        positions?: ReadonlyArray<string>,
+      }
+    | {
+        color?: null,
+        positions: Readonly<[string]>,
+      },
+  >,
+};
+
+type URLBackgroundImageValue = {
+  type: 'url',
+  uri: string | number,
+};
+
+export type GradientBackgroundImageValue =
+  LinearGradientValue | RadialGradientValue | ConicGradientValue;
+
+export type BackgroundImageValue =
+  GradientBackgroundImageValue | URLBackgroundImageValue;
 
 export type BackgroundSizeValue = {
   x: string | number,

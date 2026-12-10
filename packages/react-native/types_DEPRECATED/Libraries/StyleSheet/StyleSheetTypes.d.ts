@@ -413,7 +413,32 @@ type RadialGradientValue = {
   }>;
 };
 
-export type BackgroundImageValue = LinearGradientValue | RadialGradientValue;
+type ConicGradientValue = {
+  type: 'conic-gradient';
+  from?: string | undefined;
+  position?: RadialGradientPosition | undefined;
+  colorStops: ReadonlyArray<
+    | {
+        color: ColorValue | null;
+        positions?: ReadonlyArray<string> | undefined;
+      }
+    | {
+        color?: null | undefined;
+        positions: readonly [string];
+      }
+  >;
+};
+
+type URLBackgroundImageValue = {
+  type: 'url';
+  uri: string | number;
+};
+
+export type BackgroundImageValue =
+  | LinearGradientValue
+  | RadialGradientValue
+  | ConicGradientValue
+  | URLBackgroundImageValue;
 
 export type BackgroundSizeValue = {
   x: string | number;

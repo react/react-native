@@ -336,11 +336,21 @@ convertRawProp(const PropsParserContext &context, const RawProps &rawProps, cons
 
   yogaStyle.setDimension(
       yoga::Dimension::Width,
-      convertRawProp(context, rawProps, "width", sourceValue.dimension(yoga::Dimension::Width), {}));
+      convertRawProp(
+          context,
+          rawProps,
+          "width",
+          sourceValue.dimension(yoga::Dimension::Width),
+          yogaStyle.dimension(yoga::Dimension::Width)));
 
   yogaStyle.setDimension(
       yoga::Dimension::Height,
-      convertRawProp(context, rawProps, "height", sourceValue.dimension(yoga::Dimension::Height), {}));
+      convertRawProp(
+          context,
+          rawProps,
+          "height",
+          sourceValue.dimension(yoga::Dimension::Height),
+          yogaStyle.dimension(yoga::Dimension::Height)));
 
   yogaStyle.setMinDimension(
       yoga::Dimension::Width,

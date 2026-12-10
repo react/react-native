@@ -85,7 +85,7 @@ private constructor(
 
   private fun readDataType(bucketIndex: Int): MapBuffer.DataType {
     val value = readUnsignedShort(getKeyOffsetForBucketIndex(bucketIndex) + TYPE_OFFSET).toInt()
-    return if (ReactNativeFeatureFlags.enableAndroidTextMeasurementOptimizations()) {
+    return if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
       DATA_TYPES[value]
     } else {
       MapBuffer.DataType.values()[value]
@@ -296,7 +296,7 @@ private constructor(
 
     override val type: MapBuffer.DataType
       get() =
-          if (ReactNativeFeatureFlags.enableAndroidTextMeasurementOptimizations()) {
+          if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
             DATA_TYPES[readUnsignedShort(bucketOffset + TYPE_OFFSET).toInt()]
           } else {
             MapBuffer.DataType.values()[readUnsignedShort(bucketOffset + TYPE_OFFSET).toInt()]

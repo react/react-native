@@ -186,9 +186,7 @@ TextMeasurement TextLayoutManager::measure(
     return measurement;
   };
 
-  auto measurement =
-      (ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid() ||
-       ReactNativeFeatureFlags::enablePreparedTextLayout())
+  auto measurement = ReactNativeFeatureFlags::enablePreparedTextLayout()
       ? measureText()
       : textMeasureCache_.get(
             {.attributedString = attributedString,
@@ -283,13 +281,11 @@ LinesMeasurements TextLayoutManager::measureLines(
     return lineMeasurements;
   };
 
-  return ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid()
-      ? doMeasureLines()
-      : lineMeasureCache_.get(
-            {.attributedString = attributedString,
-             .paragraphAttributes = paragraphAttributes,
-             .size = size},
-            std::move(doMeasureLines));
+  return lineMeasureCache_.get(
+      {.attributedString = attributedString,
+       .paragraphAttributes = paragraphAttributes,
+       .size = size},
+      std::move(doMeasureLines));
 }
 
 TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
@@ -355,6 +351,10 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   }();
 
   if (needsNewReactTags) {
+    if (ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid()) {
+      return preparedText->withDivergentReactTags();
+    }
+
     std::vector<int> reactTags(fragments.size());
     for (size_t i = 0; i < reactTags.size(); i++) {
       reactTags[i] = fragments[i].parentShadowView.tag;

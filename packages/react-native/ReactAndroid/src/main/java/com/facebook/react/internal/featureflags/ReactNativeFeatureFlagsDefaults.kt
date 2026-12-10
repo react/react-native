@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a7054ef9b5d7afc724aca7e682bb1468>>
+ * @generated SignedSource<<92b3a86d99a5349c0eca81ae13597028>>
  */
 
 /**
@@ -29,7 +29,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun cxxNativeAnimatedEnabled(): Boolean = true
 
-  override fun defaultTextToOverflowHidden(): Boolean = true
+  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = false
 
   override fun deferTextInputTruncationIOS(): Boolean = false
 
@@ -39,21 +39,13 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = false
 
-  override fun disableImageViewPreallocationAndroid(): Boolean = false
-
   override fun disableMountItemReorderingAndroid(): Boolean = false
-
-  override fun disableSubviewClippingAndroid(): Boolean = false
-
-  override fun disableTextLayoutManagerCacheAndroid(): Boolean = false
-
-  override fun disableViewPreallocationAndroid(): Boolean = false
 
   override fun enableAccessibilityOrder(): Boolean = false
 
   override fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = false
 
-  override fun enableAndroidTextMeasurementOptimizations(): Boolean = true
+  override fun enableAliasedTextRoleInheritance(): Boolean = false
 
   override fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean = false
 
@@ -64,6 +56,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = true
 
   override fun enableDestroyShadowTreeRevisionAsync(): Boolean = false
+
+  override fun enableDirectSubtreeMutations(): Boolean = false
 
   override fun enableDoubleMeasurementFixAndroid(): Boolean = false
 
@@ -79,6 +73,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
 
+  override fun enableFlushSync(): Boolean = false
+
   override fun enableFollowUpMountItemDispatchAndroid(): Boolean = false
 
   override fun enableIOSCompressedTextFrameAdjustment(): Boolean = false
@@ -88,6 +84,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableIOSViewClipToPaddingBox(): Boolean = false
 
   override fun enableImagePrefetchingAndroid(): Boolean = false
+
+  override fun enableImagePrepareForDisplayIOS(): Boolean = true
 
   override fun enableImageTransparentTintColor(): Boolean = false
 
@@ -100,6 +98,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableImperativeFocus(): Boolean = false
 
   override fun enableInteractableResponderViews(): Boolean = false
+
+  override fun enableInteractiveInlineButtons(): Boolean = false
 
   override fun enableInteropViewManagerClassLookUpOptimizationIOS(): Boolean = false
 
@@ -149,6 +149,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean = false
 
+  override fun fixMultilineContentJumpAndroid(): Boolean = false
+
   override fun fixProgrammaticScrollMomentumEventsIOS(): Boolean = false
 
   override fun fixTextInlineViewLineHeight(): Boolean = false
@@ -191,7 +193,11 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun skipActivityIdentityAssertionOnHostPause(): Boolean = false
 
+  override fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean = false
+
   override fun skipUnchangedChildrenInDifferentiator(): Boolean = false
+
+  override fun skipUnhandledImageLoadEventsAndroid(): Boolean = false
 
   override fun syncAndroidClipBoundsWithOverflow(): Boolean = false
 
