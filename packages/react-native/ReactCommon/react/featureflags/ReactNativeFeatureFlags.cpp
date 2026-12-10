@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<96fa26d991e2b9087d6655178e206ac7>>
+ * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
  */
 
 /**
@@ -388,10 +388,6 @@ bool ReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommit() {
 
 bool ReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThread() {
   return getAccessor().updateRuntimeShadowNodeReferencesOnCommitThread();
-}
-
-bool ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling() {
-  return getAccessor().useAlwaysAvailableJSErrorHandling();
 }
 
 bool ReactNativeFeatureFlags::useFabricInterop() {

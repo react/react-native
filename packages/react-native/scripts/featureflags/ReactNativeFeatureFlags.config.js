@@ -1029,16 +1029,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    useAlwaysAvailableJSErrorHandling: {
-      defaultValue: false,
-      metadata: {
-        description:
-          'In Bridgeless mode, use the always available javascript error reporting pipeline.',
-        expectedReleaseValue: true,
-        purpose: 'release',
-      },
-      ossReleaseStage: 'none',
-    },
     useFabricInterop: {
       defaultValue: true,
       metadata: {

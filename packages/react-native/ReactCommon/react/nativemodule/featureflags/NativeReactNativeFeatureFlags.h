@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c77bd6a03bb6897d147346b5324e3879>>
+ * @generated SignedSource<<6f1e9d121fb0d5c45643d791e5d1638f>>
  */
 
 /**
@@ -219,8 +219,6 @@ class NativeReactNativeFeatureFlags
   bool updateRuntimeShadowNodeReferencesOnCommit(jsi::Runtime& runtime);
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread(jsi::Runtime& runtime);
-
-  bool useAlwaysAvailableJSErrorHandling(jsi::Runtime& runtime);
 
   bool useFabricInterop(jsi::Runtime& runtime);
 

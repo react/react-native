@@ -19,12 +19,9 @@ type Fn<Args, Return> = (...rest: Args) => Return;
  * when loading a module. This will report any errors encountered before
  * ExceptionsManager is configured.
  */
-let _globalHandler: ErrorHandler =
-  global.RN$useAlwaysAvailableJSErrorHandling === true
-    ? global.RN$handleException
-    : (e: unknown, isFatal: boolean) => {
-        throw e;
-      };
+let _globalHandler: ErrorHandler = (error: unknown) => {
+  throw error;
+};
 
 /**
  * The particular require runtime that we are using looks for a global

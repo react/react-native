@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<795c97473d755a5135a8dc7509879ec3>>
+ * @generated SignedSource<<5a61a310cac5a0d5771312299f7fe336>>
  * @flow strict
  * @noformat
  */
@@ -141,7 +141,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean>,
-  useAlwaysAvailableJSErrorHandling: Getter<boolean>,
   useFabricInterop: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
@@ -598,10 +597,6 @@ export const updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean> = create
  * When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.
  */
 export const updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean> = createNativeFlagGetter('updateRuntimeShadowNodeReferencesOnCommitThread', false);
-/**
- * In Bridgeless mode, use the always available javascript error reporting pipeline.
- */
-export const useAlwaysAvailableJSErrorHandling: Getter<boolean> = createNativeFlagGetter('useAlwaysAvailableJSErrorHandling', false);
 /**
  * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
  */
