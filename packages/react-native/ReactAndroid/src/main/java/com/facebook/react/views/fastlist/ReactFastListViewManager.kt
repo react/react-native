@@ -7,6 +7,7 @@
 
 package com.facebook.react.views.fastlist
 
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManagerDelegate
@@ -33,6 +34,11 @@ public class ReactFastListViewManager :
   @ReactProp(name = "itemCount")
   override fun setItemCount(view: ReactFastListView, value: Int) {
     view.setItemCount(value)
+  }
+
+  @ReactProp(name = "itemTypes")
+  override fun setItemTypes(view: ReactFastListView, value: ReadableArray?) {
+    view.setItemTypes(value)
   }
 
   @ReactProp(name = "estimatedItemSize", defaultFloat = 200f)
