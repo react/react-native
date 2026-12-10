@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f2343fcaf80c710f58480e00c4795739>>
+ * @generated SignedSource<<96fa26d991e2b9087d6655178e206ac7>>
  */
 
 /**
@@ -60,10 +60,6 @@ bool ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid() {
 
 bool ReactNativeFeatureFlags::disableMountItemReorderingAndroid() {
   return getAccessor().disableMountItemReorderingAndroid();
-}
-
-bool ReactNativeFeatureFlags::disableViewPreallocationAndroid() {
-  return getAccessor().disableViewPreallocationAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableAccessibilityOrder() {
