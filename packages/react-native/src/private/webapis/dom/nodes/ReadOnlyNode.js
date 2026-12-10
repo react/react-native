@@ -192,7 +192,7 @@ class ReadOnlyNode extends EventTarget {
    * @abstract
    */
   // $FlowFixMe[unsafe-getters-setters]
-  get textContent(): string {
+  get textContent(): string | null {
     throw new TypeError(
       '`textContent` is abstract and must be implemented in a subclass of `ReadOnlyNode`',
     );
