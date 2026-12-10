@@ -94,10 +94,11 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   BOOL _hasJsScrollListener;
   NSTimeInterval _scrollEventThrottleSec;
 
-  // Per-item measured heights in points (-1 = unmeasured yet).
+  // Per-item measured heights in points (-1 = unmeasured yet; 0 is a valid measured height).
   std::vector<CGFloat> _measuredHeights;
   double _measuredSum;
   NSInteger _measuredCount;
+  NSInteger _measuredPositiveCount;
   CGFloat _estimatedItemHeight;
 
   // Slot pool tracking.
@@ -118,6 +119,8 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   NSInteger _lastScrollDir; // +1 down, -1 up
   NSInteger _lastVisibleFirst;
   NSInteger _lastVisibleLast;
+  NSInteger _lastNotifiedVisibleFirst;
+  NSInteger _lastNotifiedVisibleLast;
   BOOL _initializedTopOffset;
 
   // Re-entrancy & throttling state.
@@ -141,6 +144,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     _scrollEventThrottleSec = 0.001;
     _measuredSum = 0.0;
     _measuredCount = 0;
+    _measuredPositiveCount = 0;
     _estimatedItemHeight = 200.0;
     _headerHeight = 0.0;
     _footerHeight = 0.0;
@@ -150,6 +154,8 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     _lastScrollDir = 1;
     _lastVisibleFirst = 0;
     _lastVisibleLast = -1;
+    _lastNotifiedVisibleFirst = -1;
+    _lastNotifiedVisibleLast = -1;
     _initializedTopOffset = NO;
     _isAdjustingContentOffset = NO;
     _isInSyncBind = NO;
@@ -363,6 +369,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   _measuredHeights.clear();
   _measuredSum = 0.0;
   _measuredCount = 0;
+  _measuredPositiveCount = 0;
   _estimatedItemHeight = 200.0;
   _itemToSlot.clear();
   _headerSlot = nil;
@@ -375,6 +382,8 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   _lastScrollDir = 1;
   _lastVisibleFirst = 0;
   _lastVisibleLast = -1;
+  _lastNotifiedVisibleFirst = -1;
+  _lastNotifiedVisibleLast = -1;
   _initializedTopOffset = NO;
   _isAdjustingContentOffset = NO;
   _isInSyncBind = NO;
@@ -460,17 +469,22 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 
   double sum = 0.0;
   NSInteger cnt = 0;
+  NSInteger posCnt = 0;
   for (NSInteger i = 0; i < safeCount; i++) {
     CGFloat h = _measuredHeights[(size_t)i];
-    if (h > 0.0) {
-      sum += h;
+    if (h >= 0.0) {
       cnt++;
+      if (h > 0.0) {
+        sum += h;
+        posCnt++;
+      }
     }
   }
   _measuredSum = sum;
   _measuredCount = cnt;
-  if (cnt > 0) {
-    _estimatedItemHeight = std::clamp<CGFloat>(static_cast<CGFloat>(sum / cnt), kMinEstimatePt, kMaxEstimatePt);
+  _measuredPositiveCount = posCnt;
+  if (posCnt > 0) {
+    _estimatedItemHeight = std::clamp<CGFloat>(static_cast<CGFloat>(sum / posCnt), kMinEstimatePt, kMaxEstimatePt);
   }
 
   if (_itemCount == 0) {
@@ -495,7 +509,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
         _slotBoundItem[(size_t)s] = itemIdx;
         _itemToSlot[itemIdx] = s;
       }
-      if (slot.measuredSlotHeight > 0.0) {
+      if (slot.measuredSlotHeight >= 0.0) {
         [self _recordMeasuredHeight:slot.measuredSlotHeight forItem:itemIdx];
       }
     }
@@ -507,10 +521,10 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
   NSInteger sIdx = slot.slotIndex;
   if (sIdx == RCTVirtualListSlotHeaderIndex) {
     _headerSlot = slot;
-    _headerHeight = slot.measuredSlotHeight;
+    _headerHeight = std::max<CGFloat>(0.0, slot.measuredSlotHeight);
   } else if (sIdx == RCTVirtualListSlotFooterIndex) {
     _footerSlot = slot;
-    _footerHeight = slot.measuredSlotHeight;
+    _footerHeight = std::max<CGFloat>(0.0, slot.measuredSlotHeight);
   } else if (sIdx >= 0 && sIdx < 64) {
     if (sIdx >= _poolSize) {
       [self _allocateSlotStorage:sIdx + 1];
@@ -523,7 +537,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
         _slotBoundItem[(size_t)sIdx] = itemIdx;
         _itemToSlot[itemIdx] = sIdx;
       }
-      if (itemIdx < _itemCount && slot.measuredSlotHeight > 0.0) {
+      if (itemIdx < _itemCount && slot.measuredSlotHeight >= 0.0) {
         [self _recordMeasuredHeight:slot.measuredSlotHeight forItem:itemIdx];
       }
     }
@@ -562,10 +576,10 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 {
   if (slotIndex == RCTVirtualListSlotHeaderIndex) {
     _headerSlot = slot;
-    _headerHeight = slot.measuredSlotHeight;
+    _headerHeight = std::max<CGFloat>(0.0, slot.measuredSlotHeight);
   } else if (slotIndex == RCTVirtualListSlotFooterIndex) {
     _footerSlot = slot;
-    _footerHeight = slot.measuredSlotHeight;
+    _footerHeight = std::max<CGFloat>(0.0, slot.measuredSlotHeight);
   } else if (slotIndex >= 0 && slotIndex < _poolSize) {
     _slots[(NSUInteger)slotIndex] = slot;
     _slotMountedItem[(size_t)slotIndex] = itemIndex;
@@ -597,15 +611,21 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
              itemIndex:(NSInteger)itemIndex
                 height:(CGFloat)newHeight
 {
+  BOOL heightChanged = NO;
+  BOOL affectsVisible = NO;
   if (slotIndex == RCTVirtualListSlotHeaderIndex) {
     CGFloat delta = newHeight - _headerHeight;
     _headerHeight = newHeight;
     if (_anchorIndex == 0 && _lastClampedOffsetY <= 1.0 && fabs(delta) > 0.01) {
       _anchorTop = _contentPaddingTop + _headerHeight;
     }
+    heightChanged = fabs(delta) > 0.01;
+    affectsVisible = YES;
   } else if (slotIndex == RCTVirtualListSlotFooterIndex) {
+    heightChanged = fabs(newHeight - _footerHeight) > 0.01;
     _footerHeight = newHeight;
-  } else if (slotIndex >= 0 && slotIndex < _poolSize && itemIndex >= 0 && itemIndex < _itemCount && newHeight > 0.0) {
+    affectsVisible = YES;
+  } else if (slotIndex >= 0 && slotIndex < _poolSize && itemIndex >= 0 && itemIndex < _itemCount && newHeight >= 0.0) {
     CGFloat oldH = [self _itemHeightAtIndex:itemIndex];
     BOOL changed = [self _recordMeasuredHeight:newHeight forItem:itemIndex];
     if (changed) {
@@ -615,38 +635,53 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
         [self _clampAnchor];
       }
     }
+    heightChanged = changed;
+    affectsVisible =
+        (itemIndex >= _lastVisibleFirst && itemIndex <= _lastVisibleLast) || _lastVisibleLast < _anchorIndex;
   }
 
   if (_scrollView.bounds.size.height > 0.0) {
     [self _updateScrollViewContentSize];
-    auto [visFirst, visLast] = [self _computeVisibleRange];
-    if (visFirst < _lastVisibleFirst || visLast > _lastVisibleLast) {
-      [self _layoutSlotsAndFillWithAllowSyncBind:YES];
-    } else {
-      [self _positionVisibleSlotsOnly];
+    if (affectsVisible) {
+      auto [visFirst, visLast] = [self _computeVisibleRange];
+      if (heightChanged || visFirst < _lastVisibleFirst || visLast > _lastVisibleLast) {
+        [self _layoutSlotsAndFillWithAllowSyncBind:NO];
+      } else {
+        [self _positionVisibleSlotsOnly];
+      }
     }
   }
 }
 
 - (BOOL)_recordMeasuredHeight:(CGFloat)heightPt forItem:(NSInteger)itemIndex
 {
-  if (itemIndex < 0 || itemIndex >= _itemCount || heightPt <= 0.0) {
+  if (itemIndex < 0 || itemIndex >= _itemCount || heightPt < 0.0) {
     return NO;
   }
   CGFloat prev = _measuredHeights[(size_t)itemIndex];
-  if (prev > 0.0 && fabs(prev - heightPt) < 0.25) {
+  if (prev >= 0.0 && fabs(prev - heightPt) < 0.25) {
     return NO;
   }
   if (prev < 0.0) {
-    _measuredSum += heightPt;
     _measuredCount++;
+    if (heightPt > 0.0) {
+      _measuredSum += heightPt;
+      _measuredPositiveCount++;
+    }
   } else {
-    _measuredSum += (heightPt - prev);
+    if (prev > 0.0) {
+      _measuredSum -= prev;
+      _measuredPositiveCount--;
+    }
+    if (heightPt > 0.0) {
+      _measuredSum += heightPt;
+      _measuredPositiveCount++;
+    }
   }
   _measuredHeights[(size_t)itemIndex] = heightPt;
-  if (_measuredCount > 0) {
+  if (_measuredPositiveCount > 0) {
     _estimatedItemHeight =
-        std::clamp<CGFloat>(static_cast<CGFloat>(_measuredSum / _measuredCount), kMinEstimatePt, kMaxEstimatePt);
+        std::clamp<CGFloat>(static_cast<CGFloat>(_measuredSum / _measuredPositiveCount), kMinEstimatePt, kMaxEstimatePt);
   }
   return YES;
 }
@@ -657,7 +692,7 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
     return _estimatedItemHeight;
   }
   CGFloat h = _measuredHeights[(size_t)index];
-  return (h > 0.0) ? h : _estimatedItemHeight;
+  return (h >= 0.0) ? h : _estimatedItemHeight;
 }
 
 #pragma mark - Anchor Layout & Virtualization
@@ -799,6 +834,9 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
 
   [self _positionVisibleSlotsOnly];
   [self _maybePrefetchAsync];
+  if (_lastVisibleFirst != _lastNotifiedVisibleFirst || _lastVisibleLast != _lastNotifiedVisibleLast) {
+    [self _dispatchBindSlots:{} visibleFirst:_lastVisibleFirst visibleLast:_lastVisibleLast synchronous:NO];
+  }
 }
 
 - (void)_positionVisibleSlotsOnly
@@ -1044,9 +1082,11 @@ RCTVirtualListSendScrollEventForNativeAnimations(UIScrollView *scrollView, NSInt
                visibleLast:(NSInteger)visibleLast
                synchronous:(BOOL)synchronous
 {
-  if (!_eventEmitter || assignments.empty()) {
+  if (!_eventEmitter || (synchronous && assignments.empty())) {
     return;
   }
+  _lastNotifiedVisibleFirst = visibleFirst;
+  _lastNotifiedVisibleLast = visibleLast;
 
   auto &emitter = static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter);
 

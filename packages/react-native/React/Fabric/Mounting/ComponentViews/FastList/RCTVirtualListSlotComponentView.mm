@@ -30,7 +30,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
     _props = RNVirtualListSlotShadowNode::defaultSharedProps();
     _slotIndex = RCTVirtualListSlotUnsetIndex;
     _itemIndex = RCTVirtualListSlotInvalidItemIndex;
-    _measuredSlotHeight = 0.0;
+    _measuredSlotHeight = RCTVirtualListSlotUnmeasuredHeight;
     _isSlotVisible = NO;
     _virtualY = kOffscreenVirtualY;
     _pendingBindingUpdate = NO;
@@ -56,7 +56,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
 
   if (nextSlotIndex != _slotIndex || nextItemIndex != _itemIndex) {
     if (nextItemIndex != _itemIndex) {
-      _measuredSlotHeight = 0.0;
+      _measuredSlotHeight = RCTVirtualListSlotUnmeasuredHeight;
     }
     _slotIndex = nextSlotIndex;
     _itemIndex = nextItemIndex;
@@ -72,7 +72,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
   [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
 
   CGFloat newHeight = static_cast<CGFloat>(layoutMetrics.frame.size.height);
-  if (fabs(newHeight - _measuredSlotHeight) > 0.01) {
+  if (_measuredSlotHeight < 0.0 || fabs(newHeight - _measuredSlotHeight) > 0.01) {
     _measuredSlotHeight = newHeight;
     _pendingLayoutUpdate = YES;
   }
@@ -85,7 +85,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
   [super finalizeUpdates:updateMask];
 
   CGFloat layoutHeight = static_cast<CGFloat>(_layoutMetrics.frame.size.height);
-  if (layoutHeight > 0.0 && fabs(layoutHeight - _measuredSlotHeight) > 0.01) {
+  if (layoutHeight >= 0.0 && (_measuredSlotHeight < 0.0 || fabs(layoutHeight - _measuredSlotHeight) > 0.01)) {
     _measuredSlotHeight = layoutHeight;
     _pendingLayoutUpdate = YES;
   }
@@ -102,7 +102,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
     if (bindingChanged) {
       [listView onSlotBindingUpdated:self slotIndex:_slotIndex itemIndex:_itemIndex];
     }
-    if ((layoutChanged || bindingChanged) && _measuredSlotHeight > 0.0) {
+    if ((layoutChanged || bindingChanged) && _measuredSlotHeight >= 0.0) {
       [listView onSlotMeasured:self slotIndex:_slotIndex itemIndex:_itemIndex height:_measuredSlotHeight];
     }
   }
@@ -142,7 +142,7 @@ static const CGFloat kOffscreenVirtualY = -100000.0;
   [super prepareForRecycle];
   _slotIndex = RCTVirtualListSlotUnsetIndex;
   _itemIndex = RCTVirtualListSlotInvalidItemIndex;
-  _measuredSlotHeight = 0.0;
+  _measuredSlotHeight = RCTVirtualListSlotUnmeasuredHeight;
   _isSlotVisible = NO;
   _virtualY = kOffscreenVirtualY;
   _pendingBindingUpdate = NO;

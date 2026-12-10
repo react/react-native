@@ -63,10 +63,11 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
   private var hasJsScrollListener: Boolean = false
   private var scrollEventThrottleMs: Int = 1
 
-  // Per-item measured heights in pixels (-1 = unmeasured yet).
+  // Per-item measured heights in pixels (-1 = unmeasured yet; 0 is a valid measured height).
   private var measuredHeights: IntArray = IntArray(0)
   private var measuredSum: Long = 0L
   private var measuredCount: Int = 0
+  private var measuredPositiveCount: Int = 0
   private var estimatedItemHeightPx: Int = PixelUtil.toPixelFromDIP(200f).roundToInt()
 
   // Slot pool tracking.
@@ -88,6 +89,8 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
   private var lastScrollDir: Int = 1 // +1 down, -1 up
   private var lastVisibleFirst: Int = 0
   private var lastVisibleLast: Int = -1
+  private var lastNotifiedVisibleFirst: Int = -1
+  private var lastNotifiedVisibleLast: Int = -1
 
   // Re-entrancy & async prefetch throttling.
   private var isInLayoutPass: Boolean = false
@@ -189,17 +192,22 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     // Recompute running average over valid items.
     var sum = 0L
     var cnt = 0
+    var posCnt = 0
     for (i in 0 until safeCount) {
       val h = newHeights[i]
-      if (h > 0) {
-        sum += h
+      if (h >= 0) {
         cnt++
+        if (h > 0) {
+          sum += h
+          posCnt++
+        }
       }
     }
     measuredSum = sum
     measuredCount = cnt
-    if (cnt > 0) {
-      estimatedItemHeightPx = (sum / cnt).toInt().coerceIn(MIN_ESTIMATE_PX, MAX_ESTIMATE_PX)
+    measuredPositiveCount = posCnt
+    if (posCnt > 0) {
+      estimatedItemHeightPx = (sum / posCnt).toInt().coerceIn(MIN_ESTIMATE_PX, MAX_ESTIMATE_PX)
     }
 
     if (itemCount == 0) {
@@ -209,6 +217,21 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     } else if (anchorIndex >= itemCount) {
       anchorIndex = itemCount - 1
       anchorTop = 0
+    }
+    // Re-sync any slots registered before itemCount was set (or when itemCount grows).
+    for (s in 0 until poolSize) {
+      val slot = slots[s] ?: continue
+      val itemIdx = slot.itemIndex
+      if (itemIdx in 0 until itemCount) {
+        slotMountedItem[s] = itemIdx
+        if (slotBoundItem[s] == INVALID_INDEX) {
+          slotBoundItem[s] = itemIdx
+          itemToSlot.put(itemIdx, s)
+        }
+        if (slot.measuredSlotHeight >= 0) {
+          recordMeasuredHeight(itemIdx, slot.measuredSlotHeight)
+        }
+      }
     }
     if (height > 0 && !isInLayoutPass) {
       layoutSlotsAndFill(allowSyncBind = false)
@@ -380,22 +403,25 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     when {
       sIdx == ReactFastListSlotView.HEADER_SLOT_INDEX -> {
         headerSlot = slot
-        headerHeightPx = slot.measuredSlotHeight
+        headerHeightPx = max(0, slot.measuredSlotHeight)
       }
       sIdx == ReactFastListSlotView.FOOTER_SLOT_INDEX -> {
         footerSlot = slot
-        footerHeightPx = slot.measuredSlotHeight
+        footerHeightPx = max(0, slot.measuredSlotHeight)
       }
-      sIdx in 0 until poolSize -> {
+      sIdx in 0 until 64 -> {
+        if (sIdx >= poolSize) {
+          setPoolSize(sIdx + 1)
+        }
         slots[sIdx] = slot
         val itemIdx = slot.itemIndex
-        if (itemIdx in 0 until itemCount) {
+        if (itemIdx >= 0) {
           slotMountedItem[sIdx] = itemIdx
           if (slotBoundItem[sIdx] == INVALID_INDEX) {
             slotBoundItem[sIdx] = itemIdx
             itemToSlot.put(itemIdx, sIdx)
           }
-          if (slot.measuredSlotHeight > 0) {
+          if (itemIdx < itemCount && slot.measuredSlotHeight >= 0) {
             recordMeasuredHeight(itemIdx, slot.measuredSlotHeight)
           }
         }
@@ -431,11 +457,11 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     when {
       slotIndex == ReactFastListSlotView.HEADER_SLOT_INDEX -> {
         headerSlot = slot
-        headerHeightPx = slot.measuredSlotHeight
+        headerHeightPx = max(0, slot.measuredSlotHeight)
       }
       slotIndex == ReactFastListSlotView.FOOTER_SLOT_INDEX -> {
         footerSlot = slot
-        footerHeightPx = slot.measuredSlotHeight
+        footerHeightPx = max(0, slot.measuredSlotHeight)
       }
       slotIndex in 0 until poolSize -> {
         slots[slotIndex] = slot
@@ -448,14 +474,22 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
             slotPendingBind[slotIndex] = false
             itemToSlot.put(itemIndex, slotIndex)
           }
+          if (slot.measuredSlotHeight == ReactFastListSlotView.UNMEASURED_HEIGHT && slot.isLaidOut) {
+            recordMeasuredHeight(itemIndex, slot.height)
+          }
         } else {
           slotPendingBind[slotIndex] = false
         }
         if (!isInSyncBind && height > 0) {
-          if (itemIndex in lastVisibleFirst..lastVisibleLast) {
-            positionVisibleSlotsOnly()
+          if (itemIndex in lastVisibleFirst..lastVisibleLast || lastVisibleLast < anchorIndex) {
+            if (!isInLayoutPass) {
+              layoutSlotsAndFill(allowSyncBind = false)
+            } else {
+              positionVisibleSlotsOnly()
+            }
+          } else {
+            maybePrefetchAsync()
           }
-          maybePrefetchAsync()
         }
       }
     }
@@ -467,6 +501,8 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
       itemIndex: Int,
       newHeight: Int,
   ) {
+    var heightChanged = false
+    var affectsVisible = false
     when {
       slotIndex == ReactFastListSlotView.HEADER_SLOT_INDEX -> {
         val delta = newHeight - headerHeightPx
@@ -474,11 +510,15 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
         if (anchorIndex == 0 && cumulativeScrollY <= 1.0 && delta != 0) {
           anchorTop = contentPaddingTopPx + headerHeightPx
         }
+        heightChanged = delta != 0
+        affectsVisible = true
       }
       slotIndex == ReactFastListSlotView.FOOTER_SLOT_INDEX -> {
+        heightChanged = newHeight != footerHeightPx
         footerHeightPx = newHeight
+        affectsVisible = true
       }
-      slotIndex in 0 until poolSize && itemIndex in 0 until itemCount && newHeight > 0 -> {
+      slotIndex in 0 until poolSize && itemIndex in 0 until itemCount && newHeight >= 0 -> {
         val oldH = getItemHeight(itemIndex)
         val changed = recordMeasuredHeight(itemIndex, newHeight)
         if (changed) {
@@ -491,15 +531,22 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
             clampAnchor()
           }
         }
+        heightChanged = changed
+        affectsVisible =
+            itemIndex in lastVisibleFirst..lastVisibleLast || lastVisibleLast < anchorIndex
       }
     }
-    if (!isInSyncBind && height > 0) {
-      positionVisibleSlotsOnly()
+    if (!isInSyncBind && height > 0 && affectsVisible) {
+      if (heightChanged && !isInLayoutPass) {
+        layoutSlotsAndFill(allowSyncBind = false)
+      } else {
+        positionVisibleSlotsOnly()
+      }
     }
   }
 
   private fun recordMeasuredHeight(itemIndex: Int, heightPx: Int): Boolean {
-    if (itemIndex !in 0 until itemCount || heightPx <= 0) {
+    if (itemIndex !in 0 until itemCount || heightPx < 0) {
       return false
     }
     val prev = measuredHeights[itemIndex]
@@ -507,15 +554,25 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
       return false
     }
     if (prev < 0) {
-      measuredSum += heightPx
       measuredCount++
+      if (heightPx > 0) {
+        measuredSum += heightPx
+        measuredPositiveCount++
+      }
     } else {
-      measuredSum += (heightPx - prev)
+      if (prev > 0) {
+        measuredSum -= prev
+        measuredPositiveCount--
+      }
+      if (heightPx > 0) {
+        measuredSum += heightPx
+        measuredPositiveCount++
+      }
     }
     measuredHeights[itemIndex] = heightPx
-    if (measuredCount > 0) {
+    if (measuredPositiveCount > 0) {
       estimatedItemHeightPx =
-          (measuredSum / measuredCount).toInt().coerceIn(MIN_ESTIMATE_PX, MAX_ESTIMATE_PX)
+          (measuredSum / measuredPositiveCount).toInt().coerceIn(MIN_ESTIMATE_PX, MAX_ESTIMATE_PX)
     }
     return true
   }
@@ -525,7 +582,7 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
       return estimatedItemHeightPx
     }
     val h = measuredHeights[index]
-    return if (h > 0) h else estimatedItemHeightPx
+    return if (h >= 0) h else estimatedItemHeightPx
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -1002,6 +1059,10 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
 
       positionVisibleSlotsOnly()
       maybePrefetchAsync()
+      if (lastVisibleFirst != lastNotifiedVisibleFirst ||
+          lastVisibleLast != lastNotifiedVisibleLast) {
+        dispatchBindSlotsEvent(emptyList(), lastVisibleFirst, lastVisibleLast, synchronous = false)
+      }
     } finally {
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
     }
@@ -1290,6 +1351,8 @@ public class ReactFastListView(context: Context) : ReactViewGroup(context) {
     val reactContext = context as? ReactContext ?: return
     val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id) ?: return
     val surfaceId = UIManagerHelper.getSurfaceId(this)
+    lastNotifiedVisibleFirst = visibleFirst
+    lastNotifiedVisibleLast = visibleLast
     dispatcher.dispatchEvent(
         BindSlotsEvent(surfaceId, id, packedAssignments, visibleFirst, visibleLast, synchronous),
     )

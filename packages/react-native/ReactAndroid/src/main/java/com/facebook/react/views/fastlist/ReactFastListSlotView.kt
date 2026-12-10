@@ -22,7 +22,7 @@ import com.facebook.react.views.view.ReactViewGroup
 public class ReactFastListSlotView(context: Context) : ReactViewGroup(context) {
   internal var slotIndex: Int = UNSET_SLOT_INDEX
   internal var itemIndex: Int = INVALID_ITEM_INDEX
-  internal var measuredSlotHeight: Int = 0
+  internal var measuredSlotHeight: Int = UNMEASURED_HEIGHT
   internal var isSlotVisible: Boolean = false
   internal var hasPendingOffscreenInvalidation: Boolean = false
 
@@ -75,7 +75,7 @@ public class ReactFastListSlotView(context: Context) : ReactViewGroup(context) {
     super.recycleView()
     slotIndex = UNSET_SLOT_INDEX
     itemIndex = INVALID_ITEM_INDEX
-    measuredSlotHeight = 0
+    measuredSlotHeight = UNMEASURED_HEIGHT
     isSlotVisible = false
     hasPendingOffscreenInvalidation = false
     translationY = OFFSCREEN_TRANSLATION_Y
@@ -86,6 +86,7 @@ public class ReactFastListSlotView(context: Context) : ReactViewGroup(context) {
     public const val UNSET_SLOT_INDEX: Int = -99
     public const val INVALID_ITEM_INDEX: Int = -1
     public const val INVALID_INDEX: Int = -1
+    public const val UNMEASURED_HEIGHT: Int = -1
     public const val HEADER_SLOT_INDEX: Int = -1
     public const val FOOTER_SLOT_INDEX: Int = -2
     private const val OFFSCREEN_TRANSLATION_Y: Float = -100000f

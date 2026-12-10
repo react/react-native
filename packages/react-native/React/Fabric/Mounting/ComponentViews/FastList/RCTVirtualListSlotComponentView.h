@@ -16,6 +16,7 @@ static const NSInteger RCTVirtualListSlotUnsetIndex = -99;
 static const NSInteger RCTVirtualListSlotInvalidItemIndex = -1;
 static const NSInteger RCTVirtualListSlotHeaderIndex = -1;
 static const NSInteger RCTVirtualListSlotFooterIndex = -2;
+static const CGFloat RCTVirtualListSlotUnmeasuredHeight = -1.0;
 
 /**
  * A recycled item slot managed by RCTVirtualListComponentView.
