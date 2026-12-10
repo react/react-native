@@ -114,7 +114,7 @@ static UIEdgeInsets RCTWindowSafeAreaInsetsInView(UIView *view)
       MAX(0, insets.right - (CGRectGetMaxX(bounds) - CGRectGetMaxX(frame))));
 }
 
-// The frame of a view as laid out by Yoga, ignoring its transform.
+// The frame of a view without its transform.
 //
 // `UIView.frame` includes the view's transform. Sticky headers (and anything else moved with
 // `transform`) report a different `frame` on every scroll, even though nothing was laid out

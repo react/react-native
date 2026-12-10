@@ -407,6 +407,30 @@ class TouchEventRecorder {
   XCTAssertEqual(view.scrollView.contentOffset.y, 120);
 }
 
+- (void)testMaintainVisibleContentPositionAnchoredOnAStickyHeaderIgnoresItsTransform
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto props = std::make_shared<ScrollViewProps>();
+  props->maintainVisibleContentPosition = ScrollViewMaintainVisibleContentPosition{.minIndexForVisible = 0};
+  [view updateProps:props oldProps:ScrollViewShadowNode::defaultSharedProps()];
+
+  RCTViewComponentView *contentView = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 1000)];
+  [view mountChildComponentView:contentView index:0];
+  // The scroll offset is still inside the header's own layout, so the header is the anchor.
+  UIView *stickyHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  stickyHeader.transform = CGAffineTransformMakeTranslation(0, 20);
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 110, 100, 50)];
+  [contentView addSubview:stickyHeader];
+  [contentView addSubview:row];
+  view.scrollView.contentOffset = CGPointMake(0, 20);
+
+  // Only the transform of the anchor changed, not its layout, so the offset must stay.
+  [view _prepareForMaintainVisibleScrollPosition];
+  stickyHeader.transform = CGAffineTransformMakeTranslation(0, 30);
+  [view _adjustForMaintainVisibleContentPosition];
+  XCTAssertEqual(view.scrollView.contentOffset.y, 20);
+}
+
 - (void)testViewJSResponderDisablesScrollingAndIsNotCancelled
 {
   UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
