@@ -61,10 +61,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  UIManager,
   View,
   findNodeHandle,
 } from 'react-native';
-import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
+import {
+  FastList,
+  ReactNativeFeatureFlags,
+} from 'react-native/react-private-interface';
 
 export type {ListRenderItemInfo, ListRenderItem, Separators};
 
@@ -1162,8 +1166,32 @@ class VirtualizedList extends StateSafePureComponent<
     });
   }
 
+  _shouldUseNativeFastList(): boolean {
+    if (
+      Platform.OS !== 'android' ||
+      FastList == null ||
+      horizontalOrDefault(this.props.horizontal) ||
+      this.props.inverted ||
+      this.props.disableVirtualization ||
+      this.props.renderScrollComponent != null ||
+      (this.props.stickyHeaderIndices != null &&
+        this.props.stickyHeaderIndices.length > 0) ||
+      this.props.maintainVisibleContentPosition != null ||
+      this.props.debug ||
+      (this.props.initialScrollIndex != null &&
+        this.props.initialScrollIndex > 0) ||
+      this._isNestedWithSameOrientation()
+    ) {
+      return false;
+    }
+    return Boolean(UIManager?.hasViewManagerConfig?.('RNVirtualList'));
+  }
+
   render(): React.Node {
     this._checkProps(this.props);
+    if (this._shouldUseNativeFastList()) {
+      return <FastList {...this.props} ref={this._captureScrollRef} />;
+    }
     const {ListEmptyComponent, ListFooterComponent, ListHeaderComponent} =
       this.props;
     const {data, horizontal} = this.props;

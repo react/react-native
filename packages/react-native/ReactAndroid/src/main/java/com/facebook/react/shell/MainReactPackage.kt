@@ -47,6 +47,8 @@ import com.facebook.react.modules.vibration.VibrationModule
 import com.facebook.react.modules.websocket.WebSocketModule
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.views.drawer.ReactDrawerLayoutManager
+import com.facebook.react.views.fastlist.ReactFastListSlotViewManager
+import com.facebook.react.views.fastlist.ReactFastListViewManager
 import com.facebook.react.views.image.ReactImageManager
 import com.facebook.react.views.modal.ReactModalHostManager
 import com.facebook.react.views.progressbar.ReactProgressBarViewManager
@@ -159,6 +161,8 @@ constructor(private val config: MainPackageConfig? = null) :
           SelectableTextViewManager(),
           ReactViewManager(),
           ReactVirtualViewManager(),
+          ReactFastListViewManager(),
+          ReactFastListSlotViewManager(),
           ReactUnimplementedViewManager(),
       )
 
@@ -205,6 +209,10 @@ constructor(private val config: MainPackageConfig? = null) :
           ReactViewManager.REACT_CLASS to ModuleSpec.viewManagerSpec { ReactViewManager() },
           ReactVirtualViewManager.REACT_CLASS to
               ModuleSpec.viewManagerSpec { ReactVirtualViewManager() },
+          ReactFastListViewManager.REACT_CLASS to
+              ModuleSpec.viewManagerSpec { ReactFastListViewManager() },
+          ReactFastListSlotViewManager.REACT_CLASS to
+              ModuleSpec.viewManagerSpec { ReactFastListSlotViewManager() },
           ReactUnimplementedViewManager.REACT_CLASS to
               ModuleSpec.viewManagerSpec { ReactUnimplementedViewManager() },
       )

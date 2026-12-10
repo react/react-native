@@ -83,7 +83,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'stable',
     },
     deferPreparedLayoutReactTagsToMountAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-12-04',
         description:
@@ -115,7 +115,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     disableIdleEventDispatchFrameCallbackRearmAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-07',
         description:
@@ -126,7 +126,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'experimental',
     },
     disableIdleMountItemFrameCallbackRearmAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-07',
         description:
@@ -159,12 +159,12 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     disableViewPreallocationAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-11-07',
         description:
           'Force disable view preallocation triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
+        expectedReleaseValue: true,
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
@@ -182,7 +182,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enableAccumulatedUpdatesInRawPropsAndroid: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-12-10',
         description:
@@ -225,7 +225,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enableCppPropsIteratorSetter: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-09-13',
         description:
@@ -246,7 +246,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableDestroyShadowTreeRevisionAsync: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-04-29',
         description:
@@ -257,7 +257,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableDirectSubtreeMutations: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-12-04',
         description:
@@ -291,7 +291,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enableExclusivePropsUpdateAndroid: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-11-11',
         description:
@@ -342,7 +342,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'experimental',
     },
     enableFlushSync: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         description:
           'Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
@@ -352,7 +352,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'canary',
     },
     enableFollowUpMountItemDispatchAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-29',
         description:
@@ -395,7 +395,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableImagePrefetchingAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-06-21',
         description:
@@ -588,7 +588,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enablePreallocatedPropsDiffOnInsertAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-30',
         description:
@@ -610,7 +610,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enablePropsUpdateReconciliationAndroid: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-07-12',
         description:
@@ -652,7 +652,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableViewRecycling: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-07-31',
         description:
@@ -784,7 +784,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     fixYogaFlexBasisFitContentInMainAxis: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-03-09',
         description:
@@ -859,7 +859,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     optimizedAnimatedPropUpdates: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-04-07',
         description:
@@ -988,7 +988,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     skipUnchangedChildrenInDifferentiator: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-10-20',
         description:
@@ -999,7 +999,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     skipUnhandledImageLoadEventsAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-12-06',
         description:

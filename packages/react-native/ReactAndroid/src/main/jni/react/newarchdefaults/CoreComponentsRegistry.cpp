@@ -91,6 +91,11 @@ void addCoreComponents(
           LayoutConformanceComponentDescriptor>());
   providerRegistry->add(
       concreteComponentDescriptorProvider<VirtualViewComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<RNVirtualListComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<
+          RNVirtualListSlotComponentDescriptor>());
 }
 
 } // namespace facebook::react::CoreComponentsRegistry

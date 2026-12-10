@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
+ * @generated SignedSource<<72621ca140425f204b635ddbfa239418>>
  * @flow strict
  * @noformat
  */
@@ -251,7 +251,7 @@ export const cxxNativeAnimatedEnabled: Getter<boolean> = createNativeFlagGetter(
 /**
  * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
  */
-export const deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean> = createNativeFlagGetter('deferPreparedLayoutReactTagsToMountAndroid', false);
+export const deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean> = createNativeFlagGetter('deferPreparedLayoutReactTagsToMountAndroid', true);
 /**
  * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
  */
@@ -263,11 +263,11 @@ export const disableEarlyViewCommandExecution: Getter<boolean> = createNativeFla
 /**
  * Make the batched-event-dispatch Choreographer frame callback one-shot on Android instead of re-posting itself every frame
  */
-export const disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleEventDispatchFrameCallbackRearmAndroid', false);
+export const disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleEventDispatchFrameCallbackRearmAndroid', true);
 /**
  * Stop re-arming the DISPATCH_UI Choreographer frame callback at vsync rate while no mount items are pending on Android; queueing new items re-arms it
  */
-export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleMountItemFrameCallbackRearmAndroid', false);
+export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleMountItemFrameCallbackRearmAndroid', true);
 /**
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
@@ -279,7 +279,7 @@ export const disableTextLayoutManagerCacheAndroid: Getter<boolean> = createNativ
 /**
  * Force disable view preallocation triggered from createNode off the main thread on Android
  */
-export const disableViewPreallocationAndroid: Getter<boolean> = createNativeFlagGetter('disableViewPreallocationAndroid', false);
+export const disableViewPreallocationAndroid: Getter<boolean> = createNativeFlagGetter('disableViewPreallocationAndroid', true);
 /**
  * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
  */
@@ -287,7 +287,7 @@ export const enableAccessibilityOrder: Getter<boolean> = createNativeFlagGetter(
 /**
  * When enabled, Android will accumulate updates in rawProps to reduce the number of mounting instructions for cascading re-renders.
  */
-export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = createNativeFlagGetter('enableAccumulatedUpdatesInRawPropsAndroid', false);
+export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = createNativeFlagGetter('enableAccumulatedUpdatesInRawPropsAndroid', true);
 /**
  * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
  */
@@ -303,7 +303,7 @@ export const enableBridgelessArchitecture: Getter<boolean> = createNativeFlagGet
 /**
  * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).
  */
-export const enableCppPropsIteratorSetter: Getter<boolean> = createNativeFlagGetter('enableCppPropsIteratorSetter', false);
+export const enableCppPropsIteratorSetter: Getter<boolean> = createNativeFlagGetter('enableCppPropsIteratorSetter', true);
 /**
  * This enables the fabric implementation of focus search so that we can focus clipped elements
  */
@@ -311,11 +311,11 @@ export const enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean> = 
 /**
  * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
  */
-export const enableDestroyShadowTreeRevisionAsync: Getter<boolean> = createNativeFlagGetter('enableDestroyShadowTreeRevisionAsync', false);
+export const enableDestroyShadowTreeRevisionAsync: Getter<boolean> = createNativeFlagGetter('enableDestroyShadowTreeRevisionAsync', true);
 /**
  * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
  */
-export const enableDirectSubtreeMutations: Getter<boolean> = createNativeFlagGetter('enableDirectSubtreeMutations', false);
+export const enableDirectSubtreeMutations: Getter<boolean> = createNativeFlagGetter('enableDirectSubtreeMutations', true);
 /**
  * When enabled a subset of components will avoid double measurement on Android.
  */
@@ -327,7 +327,7 @@ export const enableEagerRootViewAttachment: Getter<boolean> = createNativeFlagGe
 /**
  * When enabled, Android will disable Props 1.5 raw value merging when Props 2.0 is available.
  */
-export const enableExclusivePropsUpdateAndroid: Getter<boolean> = createNativeFlagGetter('enableExclusivePropsUpdateAndroid', false);
+export const enableExclusivePropsUpdateAndroid: Getter<boolean> = createNativeFlagGetter('enableExclusivePropsUpdateAndroid', true);
 /**
  * Enables Fabric commit branching to fix atomic JS updates.
  */
@@ -347,11 +347,11 @@ export const enableFlexboxAutoMinSizeInStrictMode: Getter<boolean> = createNativ
 /**
  * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
  */
-export const enableFlushSync: Getter<boolean> = createNativeFlagGetter('enableFlushSync', false);
+export const enableFlushSync: Getter<boolean> = createNativeFlagGetter('enableFlushSync', true);
 /**
  * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
  */
-export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNativeFlagGetter('enableFollowUpMountItemDispatchAndroid', false);
+export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNativeFlagGetter('enableFollowUpMountItemDispatchAndroid', true);
 /**
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */
@@ -367,7 +367,7 @@ export const enableIOSViewClipToPaddingBox: Getter<boolean> = createNativeFlagGe
 /**
  * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
  */
-export const enableImagePrefetchingAndroid: Getter<boolean> = createNativeFlagGetter('enableImagePrefetchingAndroid', false);
+export const enableImagePrefetchingAndroid: Getter<boolean> = createNativeFlagGetter('enableImagePrefetchingAndroid', true);
 /**
  * When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.
  */
@@ -439,7 +439,7 @@ export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('e
 /**
  * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
  */
-export const enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean> = createNativeFlagGetter('enablePreallocatedPropsDiffOnInsertAndroid', false);
+export const enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean> = createNativeFlagGetter('enablePreallocatedPropsDiffOnInsertAndroid', true);
 /**
  * Enables caching text layout artifacts for later reuse
  */
@@ -447,7 +447,7 @@ export const enablePreparedTextLayout: Getter<boolean> = createNativeFlagGetter(
 /**
  * When enabled, Android will receive prop updates based on the differences between the last rendered shadow node and the last committed shadow node.
  */
-export const enablePropsUpdateReconciliationAndroid: Getter<boolean> = createNativeFlagGetter('enablePropsUpdateReconciliationAndroid', false);
+export const enablePropsUpdateReconciliationAndroid: Getter<boolean> = createNativeFlagGetter('enablePropsUpdateReconciliationAndroid', true);
 /**
  * Enables the ResizeObserver Web API in React Native.
  */
@@ -463,7 +463,7 @@ export const enableViewCulling: Getter<boolean> = createNativeFlagGetter('enable
 /**
  * Enables View Recycling. When enabled, individual ViewManagers must still opt-in.
  */
-export const enableViewRecycling: Getter<boolean> = createNativeFlagGetter('enableViewRecycling', false);
+export const enableViewRecycling: Getter<boolean> = createNativeFlagGetter('enableViewRecycling', true);
 /**
  * Enables View Recycling for <Image> via ReactViewGroup/ReactViewManager.
  */
@@ -511,7 +511,7 @@ export const fixTextLayoutOnPixelDensityChange: Getter<boolean> = createNativeFl
 /**
  * Fix flex basis computation to not apply FitContent constraint in the main axis for non-measure container nodes, preventing unnecessary re-measurement in scroll containers.
  */
-export const fixYogaFlexBasisFitContentInMainAxis: Getter<boolean> = createNativeFlagGetter('fixYogaFlexBasisFitContentInMainAxis', false);
+export const fixYogaFlexBasisFitContentInMainAxis: Getter<boolean> = createNativeFlagGetter('fixYogaFlexBasisFitContentInMainAxis', true);
 /**
  * Enable system assertion validating that Fusebox is configured with a single host. When set, the CDP backend will dynamically disable features (Perf and Network) in the event that multiple hosts are registered (undefined behaviour), and broadcast this over `ReactNativeApplication.systemStateChanged`.
  */
@@ -539,7 +539,7 @@ export const keepTimersRunningWhileHostPausedAndroid: Getter<boolean> = createNa
 /**
  * When enabled, uses optimized platform-specific paths to apply animated props synchronously. On Android, this uses a batched int/double buffer protocol with a single JNI call. Other platforms apply the props of each view through the existing synchronous update.
  */
-export const optimizedAnimatedPropUpdates: Getter<boolean> = createNativeFlagGetter('optimizedAnimatedPropUpdates', false);
+export const optimizedAnimatedPropUpdates: Getter<boolean> = createNativeFlagGetter('optimizedAnimatedPropUpdates', true);
 /**
  * Override props at mounting with synchronously mounted (i.e. direct manipulation) props from Native Animated.
  */
@@ -587,11 +587,11 @@ export const skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean> =
 /**
  * When a node changes, the differ leaves out its children that are unchanged in both trees instead of describing and comparing them.
  */
-export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNativeFlagGetter('skipUnchangedChildrenInDifferentiator', false);
+export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNativeFlagGetter('skipUnchangedChildrenInDifferentiator', true);
 /**
  * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
  */
-export const skipUnhandledImageLoadEventsAndroid: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsAndroid', false);
+export const skipUnhandledImageLoadEventsAndroid: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsAndroid', true);
 /**
  * Override getClipBounds on Android views to return the padding box when overflow is hidden
  */

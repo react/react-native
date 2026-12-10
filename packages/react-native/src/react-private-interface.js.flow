@@ -44,3 +44,4 @@ export {
   getInternalInstanceHandleFromPublicInstance,
 } from '../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
 export {default as dispatchNativeEvent} from './private/renderer/events/dispatchNativeEvent';
+export {default as FastList} from './private/components/fastlist/FastList';

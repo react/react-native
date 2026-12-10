@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d1ab5abf90827325c5e8946f55da01a7>>
+ * @generated SignedSource<<69f66b6ee9f12a10645db1e9c528b21d>>
  */
 
 /**
@@ -29,25 +29,25 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun cxxNativeAnimatedEnabled(): Boolean = true
 
-  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = false
+  override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = true
 
   override fun deferTextInputTruncationIOS(): Boolean = false
 
   override fun disableEarlyViewCommandExecution(): Boolean = false
 
-  override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = false
+  override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = true
 
-  override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = false
+  override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = true
 
   override fun disableMountItemReorderingAndroid(): Boolean = false
 
   override fun disableTextLayoutManagerCacheAndroid(): Boolean = false
 
-  override fun disableViewPreallocationAndroid(): Boolean = false
+  override fun disableViewPreallocationAndroid(): Boolean = true
 
   override fun enableAccessibilityOrder(): Boolean = false
 
-  override fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = false
+  override fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = true
 
   override fun enableAliasedTextRoleInheritance(): Boolean = false
 
@@ -55,19 +55,19 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableBridgelessArchitecture(): Boolean = true
 
-  override fun enableCppPropsIteratorSetter(): Boolean = false
+  override fun enableCppPropsIteratorSetter(): Boolean = true
 
   override fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = true
 
-  override fun enableDestroyShadowTreeRevisionAsync(): Boolean = false
+  override fun enableDestroyShadowTreeRevisionAsync(): Boolean = true
 
-  override fun enableDirectSubtreeMutations(): Boolean = false
+  override fun enableDirectSubtreeMutations(): Boolean = true
 
   override fun enableDoubleMeasurementFixAndroid(): Boolean = false
 
   override fun enableEagerRootViewAttachment(): Boolean = false
 
-  override fun enableExclusivePropsUpdateAndroid(): Boolean = false
+  override fun enableExclusivePropsUpdateAndroid(): Boolean = true
 
   override fun enableFabricCommitBranching(): Boolean = false
 
@@ -77,9 +77,9 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
 
-  override fun enableFlushSync(): Boolean = false
+  override fun enableFlushSync(): Boolean = true
 
-  override fun enableFollowUpMountItemDispatchAndroid(): Boolean = false
+  override fun enableFollowUpMountItemDispatchAndroid(): Boolean = true
 
   override fun enableIOSCompressedTextFrameAdjustment(): Boolean = false
 
@@ -87,7 +87,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableIOSViewClipToPaddingBox(): Boolean = false
 
-  override fun enableImagePrefetchingAndroid(): Boolean = false
+  override fun enableImagePrefetchingAndroid(): Boolean = true
 
   override fun enableImagePrepareForDisplayIOS(): Boolean = true
 
@@ -123,11 +123,11 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableNativeCSSParsing(): Boolean = false
 
-  override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = false
+  override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = true
 
   override fun enablePreparedTextLayout(): Boolean = true
 
-  override fun enablePropsUpdateReconciliationAndroid(): Boolean = false
+  override fun enablePropsUpdateReconciliationAndroid(): Boolean = true
 
   override fun enableResizeObserverByDefault(): Boolean = false
 
@@ -135,7 +135,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableViewCulling(): Boolean = false
 
-  override fun enableViewRecycling(): Boolean = false
+  override fun enableViewRecycling(): Boolean = true
 
   override fun enableViewRecyclingForImage(): Boolean = true
 
@@ -159,7 +159,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun fixTextLayoutOnPixelDensityChange(): Boolean = false
 
-  override fun fixYogaFlexBasisFitContentInMainAxis(): Boolean = false
+  override fun fixYogaFlexBasisFitContentInMainAxis(): Boolean = true
 
   override fun fuseboxAssertSingleHostState(): Boolean = true
 
@@ -173,7 +173,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun keepTimersRunningWhileHostPausedAndroid(): Boolean = false
 
-  override fun optimizedAnimatedPropUpdates(): Boolean = false
+  override fun optimizedAnimatedPropUpdates(): Boolean = true
 
   override fun overrideBySynchronousMountPropsAtMountingAndroid(): Boolean = true
 
@@ -197,9 +197,9 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean = false
 
-  override fun skipUnchangedChildrenInDifferentiator(): Boolean = false
+  override fun skipUnchangedChildrenInDifferentiator(): Boolean = true
 
-  override fun skipUnhandledImageLoadEventsAndroid(): Boolean = false
+  override fun skipUnhandledImageLoadEventsAndroid(): Boolean = true
 
   override fun syncAndroidClipBoundsWithOverflow(): Boolean = false
 

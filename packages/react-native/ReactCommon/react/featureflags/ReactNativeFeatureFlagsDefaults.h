@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<35c5e44e308d1b782878562ada2c1cb3>>
+ * @generated SignedSource<<1979a62aaa8fa87896962bd0685a71cb>>
  */
 
 /**
@@ -42,7 +42,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool deferPreparedLayoutReactTagsToMountAndroid() override {
-    return false;
+    return true;
   }
 
   bool deferTextInputTruncationIOS() override {
@@ -54,11 +54,11 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    return false;
+    return true;
   }
 
   bool disableIdleMountItemFrameCallbackRearmAndroid() override {
-    return false;
+    return true;
   }
 
   bool disableMountItemReorderingAndroid() override {
@@ -70,7 +70,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableViewPreallocationAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableAccessibilityOrder() override {
@@ -78,7 +78,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAccumulatedUpdatesInRawPropsAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableAliasedTextRoleInheritance() override {
@@ -94,7 +94,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableCppPropsIteratorSetter() override {
-    return false;
+    return true;
   }
 
   bool enableCustomFocusSearchOnClippedElementsAndroid() override {
@@ -102,11 +102,11 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableDestroyShadowTreeRevisionAsync() override {
-    return false;
+    return true;
   }
 
   bool enableDirectSubtreeMutations() override {
-    return false;
+    return true;
   }
 
   bool enableDoubleMeasurementFixAndroid() override {
@@ -118,7 +118,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableExclusivePropsUpdateAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableFabricCommitBranching() override {
@@ -138,11 +138,11 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableFlushSync() override {
-    return false;
+    return true;
   }
 
   bool enableFollowUpMountItemDispatchAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableIOSCompressedTextFrameAdjustment() override {
@@ -158,7 +158,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImagePrefetchingAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableImagePrepareForDisplayIOS() override {
@@ -230,7 +230,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
-    return false;
+    return true;
   }
 
   bool enablePreparedTextLayout() override {
@@ -238,7 +238,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enablePropsUpdateReconciliationAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableResizeObserverByDefault() override {
@@ -254,7 +254,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableViewRecycling() override {
-    return false;
+    return true;
   }
 
   bool enableViewRecyclingForImage() override {
@@ -302,7 +302,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool fixYogaFlexBasisFitContentInMainAxis() override {
-    return false;
+    return true;
   }
 
   bool fuseboxAssertSingleHostState() override {
@@ -330,7 +330,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool optimizedAnimatedPropUpdates() override {
-    return false;
+    return true;
   }
 
   bool overrideBySynchronousMountPropsAtMountingAndroid() override {
@@ -378,11 +378,11 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool skipUnchangedChildrenInDifferentiator() override {
-    return false;
+    return true;
   }
 
   bool skipUnhandledImageLoadEventsAndroid() override {
-    return false;
+    return true;
   }
 
   bool syncAndroidClipBoundsWithOverflow() override {

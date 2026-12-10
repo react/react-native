@@ -38,6 +38,7 @@ import typeof {
 } from '../Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload';
 import typeof * as ReactNativeViewConfigRegistry from '../Libraries/Renderer/shims/ReactNativeViewConfigRegistry';
 import typeof deepFreezeAndThrowOnMutationInDev from '../Libraries/Utilities/deepFreezeAndThrowOnMutationInDev';
+import typeof FastList from './private/components/fastlist/FastList';
 import typeof * as ReactNativeFeatureFlags from './private/featureflags/ReactNativeFeatureFlags';
 import typeof dispatchNativeEvent from './private/renderer/events/dispatchNativeEvent';
 
@@ -130,5 +131,9 @@ module.exports = {
   // $FlowFixMe[unsafe-getters-setters]
   get dispatchNativeEvent(): dispatchNativeEvent {
     return require('./private/renderer/events/dispatchNativeEvent').default;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get FastList(): FastList {
+    return require('./private/components/fastlist/FastList').default;
   },
 };
