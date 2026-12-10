@@ -1077,6 +1077,241 @@ describe('deinit — scheme ownership', () => {
     expect(deinit().status).toBe('removed');
     expect(fs.existsSync(schemePath)).toBe(false);
   });
+
+  const APP_TARGET_UUID = 'AA0000000000000000000101';
+
+  // Upgrade path for projects previously affected by #60736: an earlier `add`
+  // put the pre-action (and marker) on a companion scheme; the next `update`
+  // moves to the same-named app scheme and must strip the stale pre-action from
+  // the companion so neither scheme carries residue after `deinit`.
+  it('cleans up the old companion scheme when update moves to the same-named app scheme, and deinit restores both', () => {
+    const {xcodeprojPath, sync, deinit, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const companionPath = path.join(schemesDir, 'Companion.xcscheme');
+    const companionOriginal = userAuthoredScheme(APP_TARGET_UUID).replace(
+      'BlueprintName = "MyApp"',
+      'BlueprintName = "Companion"',
+    );
+    const appOriginal = userAuthoredScheme(APP_TARGET_UUID);
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(companionPath, companionOriginal, 'utf8');
+
+    // Simulate a prior injection that landed on Companion.xcscheme.
+    expect(sync().status).toBe('injected');
+    expect(readMarker(xcodeprojPath).scheme).toEqual({
+      file: 'Companion.xcscheme',
+      created: false,
+    });
+    expect(fs.readFileSync(companionPath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+
+    // Both schemes exist during the upgrade, with Companion listed first.
+    fs.writeFileSync(schemePath, appOriginal, 'utf8');
+    const readdirSpy = jest
+      .spyOn(fs, 'readdirSync')
+      .mockImplementation((dir, ...rest) => {
+        if (dir === schemesDir) {
+          return ['Companion.xcscheme', 'MyApp.xcscheme'];
+        }
+        return jest.requireActual('node:fs').readdirSync(dir, ...rest);
+      });
+    try {
+      expect(sync().status).toBe('injected');
+    } finally {
+      readdirSpy.mockRestore();
+    }
+
+    expect(readMarker(xcodeprojPath).scheme).toEqual({
+      file: 'MyApp.xcscheme',
+      created: false,
+    });
+    expect(fs.readFileSync(schemePath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+    expect(fs.readFileSync(companionPath, 'utf8')).toBe(companionOriginal);
+
+    expect(deinit().status).toBe('removed');
+    expect(fs.readFileSync(companionPath, 'utf8')).toBe(companionOriginal);
+    expect(fs.readFileSync(schemePath, 'utf8')).toBe(appOriginal);
+  });
+
+  it('handles update cleanly when the previously recorded companion scheme was already deleted', () => {
+    const {xcodeprojPath, sync, deinit, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const companionPath = path.join(schemesDir, 'Companion.xcscheme');
+    const appOriginal = userAuthoredScheme(APP_TARGET_UUID);
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(
+      companionPath,
+      userAuthoredScheme(APP_TARGET_UUID),
+      'utf8',
+    );
+    sync();
+    expect(readMarker(xcodeprojPath).scheme.file).toBe('Companion.xcscheme');
+
+    fs.rmSync(companionPath);
+    fs.writeFileSync(schemePath, appOriginal, 'utf8');
+
+    expect(sync().status).toBe('injected');
+    expect(fs.existsSync(companionPath)).toBe(false);
+    expect(readMarker(xcodeprojPath).scheme).toEqual({
+      file: 'MyApp.xcscheme',
+      created: false,
+    });
+    expect(fs.readFileSync(schemePath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+
+    expect(deinit().status).toBe('removed');
+    expect(fs.readFileSync(schemePath, 'utf8')).toBe(appOriginal);
+  });
+
+  it('does not carry created: true onto a different user scheme when switching schemes on update', () => {
+    const {xcodeprojPath, sync, deinit, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const oldGeneratedPath = path.join(schemesDir, 'OldGenerated.xcscheme');
+    const oldOriginal = userAuthoredScheme(APP_TARGET_UUID);
+    const appOriginal = userAuthoredScheme(APP_TARGET_UUID);
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(oldGeneratedPath, oldOriginal, 'utf8');
+    sync();
+
+    // Mark the old scheme as created: true, then introduce the user's MyApp.xcscheme.
+    const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
+    const marker = readMarker(xcodeprojPath);
+    marker.scheme = {file: 'OldGenerated.xcscheme', created: true};
+    fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2) + '\n');
+    fs.writeFileSync(schemePath, appOriginal, 'utf8');
+
+    expect(sync().status).toBe('injected');
+    expect(readMarker(xcodeprojPath).scheme).toEqual({
+      file: 'MyApp.xcscheme',
+      created: false,
+    });
+    expect(fs.readFileSync(oldGeneratedPath, 'utf8')).toBe(oldOriginal);
+
+    expect(deinit().status).toBe('removed');
+    expect(fs.existsSync(schemePath)).toBe(true);
+    expect(fs.readFileSync(schemePath, 'utf8')).toBe(appOriginal);
+  });
+
+  it('preserves an unrelated same-named scheme across add, update, and deinit', () => {
+    const {xcodeprojPath, sync, deinit, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const unrelatedXml = userAuthoredScheme('OTHER_TARGET_UUID');
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(schemePath, unrelatedXml, 'utf8');
+
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(sync().status).toBe('injected');
+      expect(fs.readFileSync(schemePath, 'utf8')).toBe(unrelatedXml);
+      expect(readMarker(xcodeprojPath).scheme).toEqual({
+        file: null,
+        created: false,
+      });
+
+      expect(sync().status).toBe('injected');
+      expect(fs.readFileSync(schemePath, 'utf8')).toBe(unrelatedXml);
+
+      expect(deinit().status).toBe('removed');
+      expect(fs.existsSync(schemePath)).toBe(true);
+      expect(fs.readFileSync(schemePath, 'utf8')).toBe(unrelatedXml);
+      expect(warnSpy.mock.calls.join('\n')).toContain('MyApp.xcscheme');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('strips a stale pre-action from the old scheme even when the new run skips scheme creation', () => {
+    const {xcodeprojPath, sync, deinit, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const companionPath = path.join(schemesDir, 'Companion.xcscheme');
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(
+      companionPath,
+      userAuthoredScheme(APP_TARGET_UUID),
+      'utf8',
+    );
+    sync();
+    expect(fs.readFileSync(companionPath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+
+    // User re-targets Companion to another target and adds an unrelated MyApp.xcscheme.
+    const retargetedCompanion = fs
+      .readFileSync(companionPath, 'utf8')
+      .replaceAll(APP_TARGET_UUID, 'OTHER_TARGET_UUID');
+    const retargetedWithoutPreAction = userAuthoredScheme('OTHER_TARGET_UUID');
+    fs.writeFileSync(companionPath, retargetedCompanion, 'utf8');
+    const unrelatedApp = userAuthoredScheme('ANOTHER_TARGET_UUID');
+    fs.writeFileSync(schemePath, unrelatedApp, 'utf8');
+
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(sync().status).toBe('injected');
+      expect(readMarker(xcodeprojPath).scheme).toEqual({
+        file: null,
+        created: false,
+      });
+      expect(fs.readFileSync(companionPath, 'utf8')).toBe(
+        retargetedWithoutPreAction,
+      );
+      expect(fs.readFileSync(schemePath, 'utf8')).toBe(unrelatedApp);
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    expect(deinit().status).toBe('removed');
+    expect(fs.readFileSync(schemePath, 'utf8')).toBe(unrelatedApp);
+  });
+
+  it('does not strip the pre-action when the old marker filename aliases the same file on disk', () => {
+    const {xcodeprojPath, sync, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+    const aliasPath = path.join(schemesDir, 'Alias.xcscheme');
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(schemePath, userAuthoredScheme(APP_TARGET_UUID), 'utf8');
+    fs.symlinkSync(schemePath, aliasPath);
+
+    sync();
+    // Pretend the previous marker recorded the symlink alias name instead.
+    const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
+    const marker = readMarker(xcodeprojPath);
+    marker.scheme = {file: 'Alias.xcscheme', created: false};
+    fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2) + '\n');
+
+    expect(sync().status).toBe('injected');
+    expect(fs.readFileSync(schemePath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+    expect(readMarker(xcodeprojPath).scheme.file).toBe('MyApp.xcscheme');
+  });
+
+  it('ignores an empty or non-file prevMarker.scheme.file on update', () => {
+    const {xcodeprojPath, sync, schemePath} = setUp();
+    const schemesDir = path.dirname(schemePath);
+
+    fs.mkdirSync(schemesDir, {recursive: true});
+    fs.writeFileSync(schemePath, userAuthoredScheme(APP_TARGET_UUID), 'utf8');
+    sync();
+
+    const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
+    const marker = readMarker(xcodeprojPath);
+    marker.scheme = {file: '', created: false};
+    fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2) + '\n');
+
+    expect(sync().status).toBe('injected');
+    expect(fs.readFileSync(schemePath, 'utf8')).toContain(
+      'Sync SPM Autolinking',
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------
