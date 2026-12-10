@@ -10,6 +10,7 @@
 #include <cmath>
 
 #import <React/RCTConversions.h>
+#import <React/RCTLog.h>
 
 using namespace facebook::react;
 
@@ -359,6 +360,10 @@ UIConversationEntry *conversationEntry(UIConversationContext *context, NSDiction
   NSNumber *sentDate = fields[@"sentDate"];
   if (![sentDate isKindOfClass:[NSNumber class]] || CFGetTypeID((__bridge CFTypeRef)sentDate) == CFBooleanGetTypeID() ||
       !std::isfinite(sentDate.doubleValue)) {
+    RCTLogWarn(
+        @"TextInput conversationContext: skipped entry \"%@\" because its sentDate is not a number. "
+         "Pass a Unix timestamp in milliseconds, for example Date.now().",
+        conversationString(fields[@"entryIdentifier"]) ?: @"");
     return nil;
   }
 

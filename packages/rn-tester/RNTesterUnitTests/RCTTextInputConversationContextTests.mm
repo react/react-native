@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTLog.h>
 #import <React/RCTTextInputComponentView.h>
 #import <React/RCTUITextView.h>
 #import <XCTest/XCTest.h>
@@ -116,7 +117,21 @@ static std::shared_ptr<const TextInputProps> parseTextInputProps(
     } mutableCopy];
 
     auto baseProps = parseTextInputProps(@{@"conversationContext" : context});
+    NSMutableArray<NSString *> *warnings = [NSMutableArray new];
+    RCTLogFunction previousLogFunction = RCTGetLogFunction();
+    RCTSetLogFunction(
+        ^(RCTLogLevel level,
+          __unused RCTLogSource source,
+          __unused NSString *fileName,
+          __unused NSNumber *lineNumber,
+          NSString *message) {
+          if (level == RCTLogLevelWarning && [message containsString:@"skipped entry"]) {
+            [warnings addObject:message];
+          }
+        });
     [view updateProps:baseProps oldProps:nullptr];
+    RCTSetLogFunction(previousLogFunction);
+    XCTAssertEqual(warnings.count, 3u);
     UITextField *field = (UITextField *)backedTextInput(view);
     XCTAssertTrue([field isKindOfClass:[UITextField class]]);
     XCTAssertFalse([field.delegate respondsToSelector:@selector(textField:insertInputSuggestion:)]);
