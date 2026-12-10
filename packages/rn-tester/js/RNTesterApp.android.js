@@ -8,9 +8,22 @@
  * @format
  */
 
+// $FlowFixMe[untyped-import]
+import BlueskyFeedRepro from './examples/BlueskyFeed/BlueskyFeedRepro';
 import RNTesterApp from './RNTesterAppShared';
+import * as React from 'react';
 import {AppRegistry} from 'react-native';
 
-AppRegistry.registerComponent('RNTesterApp', () => RNTesterApp);
+// $FlowFixMe[unclear-type]
+function RNTesterAppRoot(props: any): React.Node {
+  if (
+    props?.exampleFromAppetizeParams === 'rntester://example/BlueskyFeedExample'
+  ) {
+    return <BlueskyFeedRepro />;
+  }
+  return <RNTesterApp {...props} />;
+}
+
+AppRegistry.registerComponent('RNTesterApp', () => RNTesterAppRoot);
 
 module.exports = RNTesterApp;
