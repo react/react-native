@@ -1339,10 +1339,12 @@ public class FabricUIManager
       UiThreadUtil.assertOnUiThread();
       EventEmitterWrapper eventEmitter = mMountingManager.getEventEmitter(surfaceId, reactTag);
       if (eventEmitter != null) {
-        // add() returns true only if there are no equivalent events already in the set
-        boolean firstEventForFrame =
-            mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
-        if (firstEventForFrame) {
+        // Deduplicate coalescable events within the same frame, but never drop non-coalescable
+        // ones.
+        boolean shouldDispatch =
+            !canCoalesceEvent
+                || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
+        if (shouldDispatch) {
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
