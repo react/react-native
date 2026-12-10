@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<64b811a8bc77379f6c5213d90af42738>>
+ * @generated SignedSource<<795c97473d755a5135a8dc7509879ec3>>
  * @flow strict
  * @noformat
  */
@@ -59,7 +59,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
   disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean>,
   disableMountItemReorderingAndroid: Getter<boolean>,
-  disableViewPreallocationAndroid: Getter<boolean>,
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
@@ -271,10 +270,6 @@ export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = cr
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
 export const disableMountItemReorderingAndroid: Getter<boolean> = createNativeFlagGetter('disableMountItemReorderingAndroid', false);
-/**
- * Force disable view preallocation triggered from createNode off the main thread on Android
- */
-export const disableViewPreallocationAndroid: Getter<boolean> = createNativeFlagGetter('disableViewPreallocationAndroid', false);
 /**
  * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
  */

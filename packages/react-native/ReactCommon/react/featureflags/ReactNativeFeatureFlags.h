@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<178661bef392ade020533eba381b175c>>
+ * @generated SignedSource<<eaf5180c2c1e378f20dfff5f2fa37f2a>>
  */
 
 /**
@@ -85,11 +85,6 @@ class ReactNativeFeatureFlags {
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   RN_EXPORT static bool disableMountItemReorderingAndroid();
-
-  /**
-   * Force disable view preallocation triggered from createNode off the main thread on Android
-   */
-  RN_EXPORT static bool disableViewPreallocationAndroid();
 
   /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
