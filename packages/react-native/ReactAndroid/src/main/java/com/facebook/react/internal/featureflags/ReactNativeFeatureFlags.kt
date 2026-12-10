@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7d20a6f058166d727ad2e103c4c09e66>>
+ * @generated SignedSource<<a2672ab7c6b03ec7cc0383ea8386a74d>>
  */
 
 /**
@@ -323,6 +323,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = accessor.enablePreallocatedPropsDiffOnInsertAndroid()
+
+  /**
+   * On Android 16+ with targetSdk 36+, ReactActivity creates its back callback disabled so Android can play the predictive back animation. Back reaches JS only while a BackHandler listener asks for it with `intercept: true`.
+   */
+  @JvmStatic
+  public fun enablePredictiveBackAndroid(): Boolean = accessor.enablePredictiveBackAndroid()
 
   /**
    * Enables caching text layout artifacts for later reuse

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a12161711b658a12970ac70438a70af>>
+ * @generated SignedSource<<86a454ee15dddb0fb6b857d6a39cd2d8>>
  */
 
 /**
@@ -486,6 +486,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePreallocatedPropsDiffOnInsertAndroid();
+  }
+
+  bool enablePredictiveBackAndroid() override {
+    auto value = values_["enablePredictiveBackAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePredictiveBackAndroid();
   }
 
   bool enablePreparedTextLayout() override {
