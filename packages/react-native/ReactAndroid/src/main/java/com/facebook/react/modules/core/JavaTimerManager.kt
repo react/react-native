@@ -7,6 +7,10 @@
 
 package com.facebook.react.modules.core
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
+import android.os.Bundle
 import android.util.SparseArray
 import android.view.Choreographer
 import com.facebook.proguard.annotations.DoNotStrip
@@ -15,6 +19,7 @@ import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableArray
+import com.facebook.react.common.LifecycleState
 import com.facebook.react.common.SystemClock.currentTimeMillis
 import com.facebook.react.common.SystemClock.nanoTime
 import com.facebook.react.common.SystemClock.uptimeMillis
@@ -23,7 +28,9 @@ import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.jstasks.HeadlessJsTaskContext
 import com.facebook.react.jstasks.HeadlessJsTaskEventListener
+import java.util.Collections
 import java.util.PriorityQueue
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
@@ -53,6 +60,7 @@ public open class JavaTimerManager(
   private val isPaused = AtomicBoolean(true)
   private val isDestroyed = AtomicBoolean(false)
   private val isRunningTasks = AtomicBoolean(false)
+  @Volatile private var appForegroundTracker: AppForegroundTracker? = null
   private val timerFrameCallback = TimerFrameCallback()
   private val idleFrameCallback = IdleFrameCallback()
   private var currentIdleCallbackRunnable: IdleCallbackRunnable? = null
@@ -71,8 +79,13 @@ public open class JavaTimerManager(
       // The host may never resume (e.g. no React screen is shown), so start timers here.
       UiThreadUtil.runOnUiThread {
         if (!isDestroyed.get()) {
-          setChoreographerCallback()
-          maybeSetChoreographerIdleCallback()
+          (reactApplicationContext.applicationContext as? Application)?.let {
+            appForegroundTracker = AppForegroundTracker(it)
+          }
+          if (appForegroundTracker?.isInForeground != false) {
+            setChoreographerCallback()
+            maybeSetChoreographerIdleCallback()
+          }
         }
       }
     }
@@ -119,17 +132,27 @@ public open class JavaTimerManager(
     isDestroyed.set(true)
     clearFrameCallback()
     clearChoreographerIdleCallback()
+    // Registration happens on the UI thread, so unregister there to not race with it.
+    UiThreadUtil.runOnUiThread {
+      appForegroundTracker?.unregister()
+      appForegroundTracker = null
+    }
   }
 
   // Timers always stop once the instance is destroyed: its JS thread and runtime are gone, so
-  // headless tasks left active on its context can no longer run JS. With the flag, timers
-  // otherwise follow the instance lifetime like iOS, so JS work keeps progressing while no React
-  // screen is resumed.
+  // headless tasks left active on its context can no longer run JS. With the flag, timers keep
+  // running while no React screen is resumed but another activity of the app is (e.g. a native
+  // screen covers the React one), and stop while no activity of the app is resumed: in the
+  // background, where iOS suspends the app but Android keeps the process running, and between one
+  // screen pausing and the next resuming, as they do without the flag.
   private fun isStopped(): Boolean =
       isDestroyed.get() ||
-          (!ReactNativeFeatureFlags.keepTimersRunningWhileHostPausedAndroid() &&
-              isPaused.get() &&
-              !isRunningTasks.get())
+          (!isRunningTasks.get() &&
+              if (ReactNativeFeatureFlags.keepTimersRunningWhileHostPausedAndroid()) {
+                appForegroundTracker?.isInForeground == false
+              } else {
+                isPaused.get()
+              })
 
   @LegacyArchitecture
   private fun maybeSetChoreographerIdleCallback() {
@@ -299,6 +322,70 @@ public open class JavaTimerManager(
       }
     }
     return false
+  }
+
+  // Tracks whether any activity of the app is resumed, independently of the React host.
+  private inner class AppForegroundTracker(private val application: Application) :
+      Application.ActivityLifecycleCallbacks {
+    // Tracked by identity: a pause of an activity resumed before registration must not cancel the
+    // resume of another one.
+    private val resumedActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+
+    // Activities resumed before registration aren't seen by these callbacks, so the process
+    // importance decides the initial state.
+    @Volatile
+    var isInForeground: Boolean =
+        ActivityManager.RunningAppProcessInfo()
+            .also { ActivityManager.getMyMemoryState(it) }
+            .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+      private set
+
+    init {
+      // Unlike other activities resumed before registration, the React host's is known to be.
+      if (reactApplicationContext.lifecycleState == LifecycleState.RESUMED) {
+        reactApplicationContext.currentActivity?.let {
+          resumedActivities.add(it)
+          isInForeground = true
+        }
+      }
+      application.registerActivityLifecycleCallbacks(this)
+    }
+
+    fun unregister() {
+      application.unregisterActivityLifecycleCallbacks(this)
+    }
+
+    override fun onActivityResumed(activity: Activity) {
+      resumedActivities.add(activity)
+      if (!isInForeground) {
+        isInForeground = true
+        setChoreographerCallback()
+        maybeSetChoreographerIdleCallback()
+      }
+    }
+
+    override fun onActivityPaused(activity: Activity) {
+      resumedActivities.remove(activity)
+      if (resumedActivities.isEmpty() && isInForeground) {
+        isInForeground = false
+        clearFrameCallback()
+        maybeIdleCallback()
+      }
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+    // Covered by onActivityResumed, which follows once the activity comes to the front. Starting
+    // alone doesn't count: the next screen starts before the previous one stops, which would leave
+    // no gap for timers to stop in, unlike without the flag.
+    override fun onActivityStarted(activity: Activity) = Unit
+
+    // Covered by onActivityPaused, which always comes before a resumed activity stops.
+    override fun onActivityStopped(activity: Activity) = Unit
+
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+    override fun onActivityDestroyed(activity: Activity) = Unit
   }
 
   private inner class TimerFrameCallback : Choreographer.FrameCallback {
