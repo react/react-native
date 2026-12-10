@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<acbe0655ea4f2516469ef331dc271018>>
+ * @generated SignedSource<<0695ff174c6a677b9b60a523ae94f207>>
  */
 
 /**
@@ -151,6 +151,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableSwiftUIBasedFilters(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableTimerSleepAndroid(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableTimersOnMainThreadIOS(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableViewCulling(): Boolean
 

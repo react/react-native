@@ -17,16 +17,17 @@
   RCTAssert(_runLoop == [NSRunLoop currentRunLoop], @"This method must be called on the CADisplayLink run loop")
 
 @implementation RCTDisplayLink {
-  CADisplayLink *_jsDisplayLink;
+  CADisplayLink *_displayLink;
   id<RCTFrameUpdateObserver> _frameUpdateObserver;
   NSRunLoop *_runLoop;
+  BOOL _invalidated;
 }
 
 - (instancetype)initWithFrameUpdateObserver:(id<RCTFrameUpdateObserver>)observer
 {
   if ((self = [super init])) {
     _frameUpdateObserver = observer;
-    _jsDisplayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(_jsThreadUpdate:)];
+    _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(_displayLinkDidFire:)];
 
     __weak typeof(self) weakSelf = self;
     observer.pauseCallback = ^{
@@ -41,11 +42,13 @@
       }
 
       if ([NSRunLoop currentRunLoop] == strongSelf->_runLoop) {
-        [weakSelf updateJSDisplayLinkState];
+        [weakSelf updateDisplayLinkState];
       } else {
-        CFRunLoopPerformBlock(cfRunLoop, kCFRunLoopDefaultMode, ^{
+        // Common modes, so that a timer created while the main run loop tracks
+        // a scroll still resumes the display link when it runs there.
+        CFRunLoopPerformBlock(cfRunLoop, kCFRunLoopCommonModes, ^{
           @autoreleasepool {
-            [weakSelf updateJSDisplayLinkState];
+            [weakSelf updateDisplayLinkState];
           }
         });
         CFRunLoopWakeUp(cfRunLoop);
@@ -58,8 +61,12 @@
 
 - (void)addToRunLoop:(NSRunLoop *)runLoop
 {
+  if (_invalidated) {
+    // The instance was torn down before the display link was scheduled.
+    return;
+  }
   _runLoop = runLoop;
-  [_jsDisplayLink addToRunLoop:runLoop forMode:NSRunLoopCommonModes];
+  [_displayLink addToRunLoop:runLoop forMode:NSRunLoopCommonModes];
 }
 
 - (void)dealloc
@@ -69,32 +76,34 @@
 
 - (void)invalidate
 {
+  _invalidated = YES;
   // ensure the observer callback does not hold a reference to weak self via pauseCallback
   [_frameUpdateObserver setPauseCallback:nil];
   _frameUpdateObserver = nil;
 
-  [_jsDisplayLink invalidate];
+  [_displayLink invalidate];
 }
 
-- (void)_jsThreadUpdate:(CADisplayLink *)displayLink
+- (void)_displayLinkDidFire:(CADisplayLink *)displayLink
 {
   RCTAssertRunLoop();
 
-  // This always runs on the JS thread run loop, which is the queue the frame
-  // update observer expects its callbacks on, so dispatch inline.
+  // This runs on the run loop the display link was added to: the JS thread's,
+  // or the main thread's with `enableTimersOnMainThreadIOS`. RCTTiming, the
+  // frame update observer, handles frames on either.
   RCTFrameUpdate *frameUpdate = [[RCTFrameUpdate alloc] initWithDisplayLink:displayLink];
   if (!_frameUpdateObserver.paused) {
     [_frameUpdateObserver didUpdateFrame:frameUpdate];
   }
 
-  [self updateJSDisplayLinkState];
+  [self updateDisplayLinkState];
 }
 
-- (void)updateJSDisplayLinkState
+- (void)updateDisplayLinkState
 {
   RCTAssertRunLoop();
 
-  _jsDisplayLink.paused = _frameUpdateObserver == nil || _frameUpdateObserver.paused;
+  _displayLink.paused = _frameUpdateObserver == nil || _frameUpdateObserver.paused;
 }
 
 @end

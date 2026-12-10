@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<760f445175300967868d0d8a4a944e56>>
  */
 
 /**
@@ -401,6 +401,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableTimerSleepAndroid(): Boolean = accessor.enableTimerSleepAndroid()
+
+  /**
+   * Runs the display link that fires JS timers and requestAnimationFrame on the main run loop instead of the JS thread, so they can be queued while JS is busy and React transitions yield to them, as on Android.
+   */
+  @JvmStatic
+  public fun enableTimersOnMainThreadIOS(): Boolean = accessor.enableTimersOnMainThreadIOS()
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

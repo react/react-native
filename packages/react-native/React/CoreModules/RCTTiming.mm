@@ -15,6 +15,7 @@
 #import <React/RCTConvert.h>
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 static const NSTimeInterval kMinimumSleepInterval = 1;
 static const NSTimeInterval kNoTimerTarget = INFINITY;
@@ -381,8 +382,15 @@ static NSTimeInterval RCTMonotonicTime()
                                         userInfo:nil
                                          repeats:NO];
     _sleepTimerTarget = sleepTarget;
-    // CFRunLoopAddTimer, unlike NSRunLoop, is safe to call from any thread.
-    CFRunLoopAddTimer(CFRunLoopGetCurrent(), (__bridge CFRunLoopTimerRef)_sleepTimer, kCFRunLoopDefaultMode);
+    // With `enableTimersOnMainThreadIOS`, the display link runs on the main run
+    // loop and so does the sleep timer, whichever thread schedules it, in common
+    // modes so that it also fires while a scroll view tracks a touch.
+    // CFRunLoopAddTimer is safe to call from any thread.
+    if (facebook::react::ReactNativeFeatureFlags::enableTimersOnMainThreadIOS()) {
+      CFRunLoopAddTimer(CFRunLoopGetMain(), (__bridge CFRunLoopTimerRef)_sleepTimer, kCFRunLoopCommonModes);
+    } else {
+      CFRunLoopAddTimer(CFRunLoopGetCurrent(), (__bridge CFRunLoopTimerRef)_sleepTimer, kCFRunLoopDefaultMode);
+    }
   } else if (sleepTarget <= _sleepTimerTarget) {
     // Convert to an absolute time only when setting the run loop's wakeup.
     CFRunLoopTimerSetNextFireDate((__bridge CFRunLoopTimerRef)_sleepTimer, CFAbsoluteTimeGetCurrent() + delay);
