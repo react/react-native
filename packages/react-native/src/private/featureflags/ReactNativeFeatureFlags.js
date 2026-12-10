@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<311c035a683d2c577ed60519f4ebca9d>>
+ * @generated SignedSource<<103f70cdb3ca8e1fb66b343645a96624>>
  * @flow strict
  * @noformat
  */
@@ -59,7 +59,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
   disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean>,
   disableMountItemReorderingAndroid: Getter<boolean>,
-  disableTextLayoutManagerCacheAndroid: Getter<boolean>,
   disableViewPreallocationAndroid: Getter<boolean>,
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
@@ -273,10 +272,6 @@ export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = cr
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
 export const disableMountItemReorderingAndroid: Getter<boolean> = createNativeFlagGetter('disableMountItemReorderingAndroid', false);
-/**
- * Turns off the global measurement cache used by TextLayoutManager on Android.
- */
-export const disableTextLayoutManagerCacheAndroid: Getter<boolean> = createNativeFlagGetter('disableTextLayoutManagerCacheAndroid', false);
 /**
  * Force disable view preallocation triggered from createNode off the main thread on Android
  */

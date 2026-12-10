@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c23bf9944cdd57fa6727263f06a5abf5>>
+ * @generated SignedSource<<85536e2cb9a840fcd45be5414c688e85>>
  */
 
 /**
@@ -126,15 +126,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableMountItemReorderingAndroid();
-  }
-
-  bool disableTextLayoutManagerCacheAndroid() override {
-    auto value = values_["disableTextLayoutManagerCacheAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableTextLayoutManagerCacheAndroid();
   }
 
   bool disableViewPreallocationAndroid() override {

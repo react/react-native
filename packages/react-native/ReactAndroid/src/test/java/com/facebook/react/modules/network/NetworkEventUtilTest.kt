@@ -393,6 +393,9 @@ class NetworkEventUtilTest {
     assertThat(preview).contains("filename=\"photo.jpg\"")
     assertThat(preview).contains("[Binary data, 2048 bytes]")
     assertThat(preview).doesNotContain("[Preview unavailable]")
+    // NetworkingModule sends every upload wrapped in a ProgressRequestBody
+    assertThat(NetworkEventUtil.getRequestBodyPreview(ProgressRequestBody(body) { _, _, _ -> }))
+        .isEqualTo(preview)
   }
 
   @Test

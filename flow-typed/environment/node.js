@@ -4221,7 +4221,7 @@ declare module 'timers' {
     ref(): this;
     refresh(): this;
     unref(): this;
-    [key: $SymbolToPrimitive]: () => number;
+    [Symbol.toPrimitive](): number;
     // [key: $SymbolDispose]: () => void;
   }
 

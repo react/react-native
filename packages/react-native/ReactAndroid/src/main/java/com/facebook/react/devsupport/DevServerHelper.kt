@@ -47,6 +47,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okio.Okio
 
 /**
@@ -325,12 +326,11 @@ public open class DevServerHelper(
 
     try {
       client.newCall(request).execute().use { response ->
-        if (!response.isSuccessful || response.body() == null) {
+        val body: ResponseBody? = response.body() // Nullable before OkHttp 5
+        if (!response.isSuccessful || body == null) {
           return null
         }
-        Okio.sink(outputFile).use { output ->
-          Okio.buffer(response.body()?.source()!!).readAll(output)
-        }
+        Okio.sink(outputFile).use { output -> Okio.buffer(body.source()).readAll(output) }
         return outputFile
       }
     } catch (e: Exception) {

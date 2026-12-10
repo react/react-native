@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ffaaf15d7c5de679dae1ef433bcc89d0>>
+ * @generated SignedSource<<77aefef879fff74be485d36d6b020afb>>
  */
 
 /**
@@ -40,8 +40,6 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean
 
   @DoNotStrip public fun disableMountItemReorderingAndroid(): Boolean
-
-  @DoNotStrip public fun disableTextLayoutManagerCacheAndroid(): Boolean
 
   @DoNotStrip public fun disableViewPreallocationAndroid(): Boolean
 

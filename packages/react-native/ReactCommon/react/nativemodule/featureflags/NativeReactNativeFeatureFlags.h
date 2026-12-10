@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1c41e6cb70edc2cfa7e90c8532114289>>
+ * @generated SignedSource<<cc6db1008a07c8d91673ca1eff6842b5>>
  */
 
 /**
@@ -55,8 +55,6 @@ class NativeReactNativeFeatureFlags
   bool disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime& runtime);
 
   bool disableMountItemReorderingAndroid(jsi::Runtime& runtime);
-
-  bool disableTextLayoutManagerCacheAndroid(jsi::Runtime& runtime);
 
   bool disableViewPreallocationAndroid(jsi::Runtime& runtime);
 
