@@ -14,7 +14,9 @@
 #import <react/utils/FollyConvert.h>
 
 #import <React/RCTBackedTextInputViewProtocol.h>
+#import <React/RCTBridgeModuleDecorator.h>
 #import <React/RCTLocalizedString.h>
+#import <React/RCTLog.h>
 #import <React/RCTScrollViewComponentView.h>
 #import <React/RCTUITextField.h>
 #import <React/RCTUITextView.h>
@@ -24,6 +26,8 @@
 #import "RCTTextInputNativeCommands.h"
 #import "RCTTextInputUtils.h"
 
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <react/utils/ManagedObjectWrapper.h>
 #import <limits>
 #import "RCTFabricComponentsPlugins.h"
 
@@ -60,6 +64,63 @@ using namespace facebook::react;
 @end
 
 static NSSet<NSNumber *> *returnKeyTypesSet;
+
+#pragma mark - Paste helpers
+
+// `RCTBlobManager` is in another library, so it is found at runtime.
+@protocol RCTTextInputPasteBlobStore <NSObject>
+- (NSString *)store:(NSData *)data;
+@end
+
+// Lowercase MIME type without parameters, such as `;charset=utf-8`.
+static NSString *RCTBaseMIMEType(NSString *mimeType)
+{
+  NSString *baseType = [mimeType componentsSeparatedByString:@";"].firstObject;
+  return [baseType stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+}
+
+static BOOL RCTMIMETypeMatchesPatterns(NSString *mimeType, NSArray<NSString *> *patterns)
+{
+  NSString *lowercaseMIMEType = RCTBaseMIMEType(mimeType);
+  for (NSString *pattern in patterns) {
+    NSString *lowercasePattern = RCTBaseMIMEType(pattern);
+    if ([lowercasePattern isEqualToString:@"*/*"] || [lowercasePattern isEqualToString:lowercaseMIMEType]) {
+      return YES;
+    }
+    if ([lowercasePattern hasSuffix:@"/*"] &&
+        [lowercaseMIMEType hasPrefix:[lowercasePattern substringToIndex:lowercasePattern.length - 1]]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+static NSString *_Nullable RCTAcceptedPasteFileMIMEType(NSString *pasteboardType, NSArray<NSString *> *patterns)
+{
+  NSString *preferredMIMEType = [UTType typeWithIdentifier:pasteboardType].preferredMIMEType;
+  if (preferredMIMEType == nil) {
+    return nil;
+  }
+  // Text is pasted as text. SVG, JSON and XML conform to `UTTypeText`, but they can be files.
+  NSString *mimeType = RCTBaseMIMEType(preferredMIMEType);
+  if ([mimeType hasPrefix:@"text/"] || !RCTMIMETypeMatchesPatterns(mimeType, patterns)) {
+    return nil;
+  }
+  return mimeType;
+}
+
+static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
+{
+  NSString *baseName = @"file";
+  for (NSString *kind in @[ @"image", @"video", @"audio" ]) {
+    if ([mimeType hasPrefix:[kind stringByAppendingString:@"/"]]) {
+      baseName = kind;
+      break;
+    }
+  }
+  NSString *extension = [UTType typeWithIdentifier:pasteboardType].preferredFilenameExtension;
+  return extension != nil ? [baseName stringByAppendingPathExtension:extension] : baseName;
+}
 
 @implementation RCTTextInputComponentView {
   TextInputShadowNode::ConcreteState::Shared _state;
@@ -372,6 +433,12 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     _backedTextInputView.disableKeyboardShortcuts = newTextInputProps.disableKeyboardShortcuts;
   }
 
+  if (newTextInputProps.acceptPasteTypes != oldTextInputProps.acceptPasteTypes &&
+      _backedTextInputView.isFirstResponder) {
+    // The keyboard reads `supportsImagePaste` when it becomes active.
+    [_backedTextInputView reloadInputViews];
+  }
+
   if (newTextInputProps.acceptDragAndDropTypes != oldTextInputProps.acceptDragAndDropTypes) {
     if (!newTextInputProps.acceptDragAndDropTypes.has_value()) {
       _backedTextInputView.acceptDragAndDropTypes = nil;
@@ -454,6 +521,156 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     _backedTextInputView.conversationContext = nil;
   }
 #endif
+}
+
+#pragma mark - RCTBackedTextInputDelegate (Paste)
+
+- (nullable NSArray<NSString *> *)_acceptPasteTypes
+{
+  const auto &props = static_cast<const TextInputProps &>(*_props);
+  if (!props.acceptPasteTypes.has_value()) {
+    return nil;
+  }
+  NSMutableArray<NSString *> *types = [NSMutableArray arrayWithCapacity:props.acceptPasteTypes->size()];
+  for (const auto &type : props.acceptPasteTypes.value()) {
+    [types addObject:[NSString stringWithUTF8String:type.c_str()]];
+  }
+  return types;
+}
+
+- (nullable id<RCTTextInputPasteBlobStore>)_pasteBlobStore
+{
+  if (!_state) {
+    return nil;
+  }
+  RCTBridgeModuleDecorator *decorator = unwrapManagedObject(_state->getData().bridgeModuleDecorator);
+  id blobModule = [decorator.moduleRegistry moduleForName:"BlobModule"];
+  return [blobModule respondsToSelector:@selector(store:)] ? blobModule : nil;
+}
+
+- (BOOL)textInputShouldPaste
+{
+#if TARGET_OS_TV
+  return YES;
+#else
+  NSArray<NSString *> *acceptPasteTypes = [self _acceptPasteTypes];
+  if (acceptPasteTypes == nil) {
+    return YES;
+  }
+
+  UIPasteboard *pasteboard = [UIPasteboard generalPasteboard];
+  NSString *text = pasteboard.hasStrings ? pasteboard.string : nil;
+  if (text == nil && pasteboard.hasURLs) {
+    text = pasteboard.URL.absoluteString;
+  }
+
+  NSMutableArray<NSDictionary<NSString *, id> *> *files = [NSMutableArray new];
+  NSArray<NSArray<NSString *> *> *typesPerItem = [pasteboard pasteboardTypesForItemSet:nil];
+  if (acceptPasteTypes.count > 0) {
+    [typesPerItem enumerateObjectsUsingBlock:^(NSArray<NSString *> *itemTypes, NSUInteger index, BOOL *stop) {
+      // Pasteboard types are ordered by fidelity.
+      for (NSString *pasteboardType in itemTypes) {
+        NSString *mimeType = RCTAcceptedPasteFileMIMEType(pasteboardType, acceptPasteTypes);
+        if (mimeType == nil) {
+          continue;
+        }
+        id data = [pasteboard dataForPasteboardType:pasteboardType inItemSet:[NSIndexSet indexSetWithIndex:index]]
+                      .firstObject;
+        if (![data isKindOfClass:[NSData class]]) {
+          RCTLogWarn(@"TextInput: could not read pasted content of type %@", pasteboardType);
+          continue;
+        }
+        [files addObject:@{
+          @"data" : data,
+          @"type" : mimeType,
+          @"name" : RCTPastedFileName(pasteboardType, mimeType),
+        }];
+        break;
+      }
+    }];
+  }
+
+  // Each item gives at most one file. When all items are files, do not paste their text form, such as SVG source.
+  if (files.count > 0 && files.count == typesPerItem.count) {
+    text = nil;
+  }
+
+  [self _emitPasteWithText:text files:files];
+
+  // With only files, skip the default paste.
+  return text != nil || files.count == 0;
+#endif
+}
+
+- (BOOL)textInputCanPasteAcceptedContent
+{
+#if TARGET_OS_TV
+  return NO;
+#else
+  NSArray<NSString *> *acceptPasteTypes = [self _acceptPasteTypes];
+  if (acceptPasteTypes.count == 0) {
+    return NO;
+  }
+  for (NSArray<NSString *> *itemTypes in [[UIPasteboard generalPasteboard] pasteboardTypesForItemSet:nil]) {
+    for (NSString *pasteboardType in itemTypes) {
+      if (RCTAcceptedPasteFileMIMEType(pasteboardType, acceptPasteTypes) != nil) {
+        return YES;
+      }
+    }
+  }
+  return NO;
+#endif
+}
+
+- (BOOL)textInputSupportsImagePaste
+{
+  for (NSString *pattern in [self _acceptPasteTypes]) {
+    NSString *lowercasePattern = RCTBaseMIMEType(pattern);
+    if ([lowercasePattern isEqualToString:@"*/*"] || [lowercasePattern hasPrefix:@"image/"]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)_emitPasteWithText:(nullable NSString *)text files:(NSArray<NSDictionary<NSString *, id> *> *)files
+{
+  if (!_eventEmitter) {
+    return;
+  }
+
+  TextInputEventEmitter::PasteMetrics metrics;
+  if (text != nil) {
+    metrics.types.emplace_back("text/plain");
+    metrics.text = std::string(text.UTF8String ?: "");
+  }
+
+  if (files.count > 0) {
+    id<RCTTextInputPasteBlobStore> blobStore = [self _pasteBlobStore];
+    if (blobStore == nil) {
+      RCTLogWarn(@"TextInput: the Blob module is not available, so pasted files are not delivered to onPaste.");
+    }
+    double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
+    for (NSDictionary<NSString *, id> *file in files) {
+      NSData *data = file[@"data"];
+      NSString *blobId = [blobStore store:data];
+      if (blobId == nil) {
+        continue;
+      }
+      metrics.files.push_back({
+          .blobId = std::string(blobId.UTF8String),
+          .size = static_cast<int64_t>(data.length),
+          .type = std::string([file[@"type"] UTF8String]),
+          .name = std::string([file[@"name"] UTF8String]),
+          .lastModified = lastModified,
+      });
+    }
+    if (!metrics.files.empty()) {
+      metrics.types.emplace_back("Files");
+    }
+  }
+
+  static_cast<const TextInputEventEmitter &>(*_eventEmitter).onPaste(metrics);
 }
 
 #pragma mark - RCTBackedTextInputDelegate

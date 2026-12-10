@@ -21,8 +21,18 @@ class TextInputComponentDescriptor final : public ConcreteComponentDescriptor<Te
  public:
   TextInputComponentDescriptor(const ComponentDescriptorParameters &parameters)
       : ConcreteComponentDescriptor<TextInputShadowNode>(parameters),
-        textLayoutManager_(std::make_shared<TextLayoutManager>(contextContainer_))
+        textLayoutManager_(std::make_shared<TextLayoutManager>(contextContainer_)),
+        bridgeModuleDecorator_(
+            contextContainer_->find<std::shared_ptr<void>>("RCTBridgeModuleDecorator").value_or(nullptr))
   {
+  }
+
+  State::Shared createInitialState(const Props::Shared &props, const ShadowNodeFamily::Shared &family) const override
+  {
+    auto stateData = TextInputShadowNode::initialStateData(props, family, *this);
+    stateData.bridgeModuleDecorator = bridgeModuleDecorator_;
+    return std::make_shared<TextInputShadowNode::ConcreteState>(
+        std::make_shared<const TextInputState>(std::move(stateData)), family);
   }
 
  protected:
@@ -36,6 +46,7 @@ class TextInputComponentDescriptor final : public ConcreteComponentDescriptor<Te
 
  private:
   const std::shared_ptr<TextLayoutManager> textLayoutManager_;
+  const std::shared_ptr<void> bridgeModuleDecorator_;
 };
 
 } // namespace facebook::react

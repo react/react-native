@@ -9,6 +9,7 @@
  */
 
 import type {HostInstance} from '../../../src/private/types/HostInstance';
+import type File from '../../Blob/File';
 import type {
   BlurEvent,
   FocusEvent,
@@ -190,6 +191,22 @@ type TextInputKeyPressEventData = Readonly<{
  */
 export type TextInputKeyPressEvent =
   NativeSyntheticEvent<TextInputKeyPressEventData>;
+
+/**
+ * The subset of the web `DataTransfer` that a paste uses.
+ */
+export interface TextInputDataTransfer {
+  readonly types: ReadonlyArray<string>;
+  readonly files: ReadonlyArray<File>;
+  getData(format: string): string;
+}
+
+type TextInputPasteEventData = Readonly<{
+  clipboardData: TextInputDataTransfer,
+  ...
+}>;
+
+export type TextInputPasteEvent = NativeSyntheticEvent<TextInputPasteEventData>;
 
 type TextInputEndEditingEventData = Readonly<{
   ...TargetEvent,
@@ -622,6 +639,12 @@ type TextInputBaseProps = Readonly<{
   experimental_acceptDragAndDropTypes?: ?ReadonlyArray<string>,
 
   /**
+   * MIME types, such as `image/png` or `image/*`, that `onPaste` receives as
+   * files. Text is always accepted. Files are never inserted into the input.
+   */
+  acceptPasteTypes?: ?ReadonlyArray<string>,
+
+  /**
    * Can tell `TextInput` to automatically capitalize certain characters.
    *
    * - `characters`: all characters.
@@ -961,6 +984,12 @@ type TextInputBaseProps = Readonly<{
    * Fires before `onChange` callbacks.
    */
   onKeyPress?: ?(e: TextInputKeyPressEvent) => unknown,
+
+  /**
+   * Callback that is called when the user pastes, before `onChange`.
+   * `preventDefault()` cannot cancel the paste.
+   */
+  onPaste?: ?(e: TextInputPasteEvent) => unknown,
 
   /**
    * Called when a single tap gesture is detected.
