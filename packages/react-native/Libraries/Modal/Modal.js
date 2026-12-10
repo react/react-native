@@ -82,6 +82,8 @@ type ModalBasePropsCore = {
   /**
    * The backdrop color of the modal's container. Defaults to `white` if
    * `transparent` is `false`. Ignored if `transparent` is `true`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color.
    */
   backdropColor?: ColorValue,
 
@@ -155,6 +157,26 @@ export type ModalPropsIOS = {
 };
 
 export type ModalPropsAndroid = {
+  /**
+   * Size the native window to its content instead of filling the parent.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   *
+   * @default `false`
+   * @platform android
+   */
+  contentSized?: ?boolean,
+
+  /**
+   * Request closing on a completed outside tap when `contentSized` is enabled.
+   * The callback must update `visible` to dismiss the modal. Outside taps
+   * do not reach the presenting screen, even when dismissal is disabled.
+   *
+   * @default `false`
+   * @platform android
+   */
+  dismissOnClickOutside?: ?boolean,
+
   /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
@@ -330,6 +352,8 @@ class Modal extends React.Component<ModalProps, ModalState> {
         animationType={animationType}
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
+        contentSized={Platform.OS === 'android' && this.props.contentSized}
+        dismissOnClickOutside={this.props.dismissOnClickOutside}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
@@ -351,7 +375,13 @@ class Modal extends React.Component<ModalProps, ModalState> {
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
-              style={[styles.container, this.props.style, containerStyles]}
+              style={[
+                Platform.OS === 'android' && this.props.contentSized === true
+                  ? null
+                  : styles.container,
+                this.props.style,
+                containerStyles,
+              ]}
               collapsable={false}>
               {innerChildren}
             </View>

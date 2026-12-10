@@ -43,7 +43,9 @@ export interface ModalBaseProps {
 
   /**
    * The `backdropColor` props sets the background color of the modal's container.
-   * Defaults to `white` if not provided and transparent is `false`. Ignored if `transparent` is `true`.
+   * Defaults to `white` if not provided and transparent is `false`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color. Ignored if `transparent` is `true`.
    */
   backdropColor?: ColorValue | undefined;
 
@@ -94,6 +96,21 @@ export interface ModalPropsIOS {
 }
 
 export interface ModalPropsAndroid {
+  /**
+   * Sizes the Android window to its content instead of the parent window.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   * @platform android
+   */
+  contentSized?: boolean | undefined;
+
+  /**
+   * Invokes `onRequestClose` for a completed outside tap on a content-sized window.
+   * Outside taps do not reach the presenting screen, even when dismissal is disabled.
+   * @platform android
+   */
+  dismissOnClickOutside?: boolean | undefined;
+
   /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */
