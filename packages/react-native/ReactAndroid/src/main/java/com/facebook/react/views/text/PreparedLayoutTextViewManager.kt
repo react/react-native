@@ -25,6 +25,7 @@ import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ReferenceStateWrapper
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -58,6 +59,9 @@ internal class PreparedLayoutTextViewManager :
   }
 
   override fun getName(): String = REACT_CLASS
+
+  override fun getDelegate(): ViewManagerDelegate<PreparedLayoutTextView> =
+      PreparedLayoutTextViewManagerDelegate(this)
 
   override fun updateViewAccessibility(view: PreparedLayoutTextView) {
     ReactTextViewAccessibilityDelegate.setDelegate(

@@ -16,6 +16,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.views.image.ReactImageManager
+import com.facebook.react.views.text.PreparedLayoutTextViewManager
 import com.facebook.react.views.text.ReactTextViewManager
 import com.facebook.react.views.text.SelectableTextViewManager
 import com.facebook.react.views.view.ReactViewManager
@@ -62,6 +63,7 @@ class UIManagerModuleConstantsHelperTest {
     assertThat(ReactTextViewManager().nativeProps).containsEntry("numberOfLines", "number")
     assertThat(SelectableTextViewManager().nativeProps).containsEntry("numberOfLines", "number")
     assertThat(ReactImageManager().nativeProps).containsEntry("blurRadius", "number")
+    assertThat(PreparedLayoutTextViewManager().nativeProps).containsEntry("borderWidth", "number")
   }
 
   @Test

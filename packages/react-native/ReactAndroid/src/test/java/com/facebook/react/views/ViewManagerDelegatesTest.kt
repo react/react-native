@@ -23,6 +23,9 @@ import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.views.image.ReactImageManager
 import com.facebook.react.views.image.ReactImageManagerDelegate
 import com.facebook.react.views.image.ReactImageView
+import com.facebook.react.views.text.PreparedLayoutTextView
+import com.facebook.react.views.text.PreparedLayoutTextViewManager
+import com.facebook.react.views.text.PreparedLayoutTextViewManagerDelegate
 import com.facebook.react.views.text.ReactTextView
 import com.facebook.react.views.text.ReactTextViewManager
 import com.facebook.react.views.text.ReactTextViewManagerDelegate
@@ -80,6 +83,13 @@ class ViewManagerDelegatesTest {
   }
 
   @Test
+  fun preparedLayoutTextViewManagerDelegateMakesTheCallsOfTheReflectiveSetters() {
+    assertSameCalls(PreparedLayoutTextViewManager::class.java, PreparedLayoutTextView::class.java) {
+      PreparedLayoutTextViewManagerDelegate(it)
+    }
+  }
+
+  @Test
   fun wrongValuesNameThePropAndTheManager() {
     assertSameError(ReactViewManager(), ReactViewGroup::class.java, "backfaceVisibility", null) {
       ReactViewManagerDelegate(it)
@@ -102,6 +112,14 @@ class ViewManagerDelegatesTest {
     assertSameError(ReactImageManager(), ReactImageView::class.java, "blurRadius", "wide") {
       ReactImageManagerDelegate(it)
     }
+    assertSameError(
+        PreparedLayoutTextViewManager(),
+        PreparedLayoutTextView::class.java,
+        "borderWidth",
+        "wide",
+    ) {
+      PreparedLayoutTextViewManagerDelegate(it)
+    }
   }
 
   @Test
@@ -112,6 +130,8 @@ class ViewManagerDelegatesTest {
     assertThat(delegateOf(SelectableTextViewManager()))
         .isInstanceOf(ReactTextViewManagerDelegate::class.java)
     assertThat(delegateOf(ReactImageManager())).isInstanceOf(ReactImageManagerDelegate::class.java)
+    assertThat(delegateOf(PreparedLayoutTextViewManager()))
+        .isInstanceOf(PreparedLayoutTextViewManagerDelegate::class.java)
     assertThat(delegateOf(object : ReactTextViewManager() {}))
         .isInstanceOf(ViewManagerPropertyUpdater.GenericViewManagerDelegate::class.java)
 
