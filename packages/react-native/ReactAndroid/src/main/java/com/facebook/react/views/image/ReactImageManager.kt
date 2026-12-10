@@ -12,17 +12,21 @@ import android.graphics.PorterDuff
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.controller.AbstractDraweeControllerBuilder
+import com.facebook.react.bridge.ColorPropConverter
 import com.facebook.react.bridge.Dynamic
+import com.facebook.react.bridge.DynamicFromObject
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.BaseViewManagerDelegate
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -44,6 +48,10 @@ public constructor(
   // This is kept for backward compatibility but should eventually be removed together with
   // the constructor.
   private var callerContext: Any? = null
+
+  private val _delegate: ViewManagerDelegate<ReactImageView> = ReactImageManagerDelegate(this)
+
+  protected override fun getDelegate(): ViewManagerDelegate<ReactImageView> = _delegate
 
   /**
    * Alternative constructor which allows to provide a callerContext as an [Object]
@@ -319,4 +327,54 @@ public constructor(
     private const val ON_ERROR: String = "onError"
     private const val ON_LOAD_END: String = "onLoadEnd"
   }
+}
+
+private class ReactImageManagerDelegate(viewManager: ReactImageManager) :
+    BaseViewManagerDelegate<ReactImageView, ReactImageManager>(viewManager) {
+  override fun setProperty(view: ReactImageView, propName: String, value: Any?) {
+    when (propName) {
+      "accessible" -> mViewManager.setAccessible(view, value as Boolean? ?: false)
+      "src" -> mViewManager.setSrc(view, value as ReadableArray?)
+      "source" -> mViewManager.setSource(view, value as ReadableArray?)
+      "blurRadius" -> mViewManager.setBlurRadius(view, (value as Number?)?.toFloat() ?: 0f)
+      "internal_analyticTag" -> mViewManager.setInternal_AnalyticsTag(view, value as String?)
+      "defaultSource" -> mViewManager.setDefaultSource(view, DynamicFromObject(value))
+      "loadingIndicatorSrc" ->
+          mViewManager.setLoadingIndicatorSource(view, DynamicFromObject(value))
+      "borderColor" ->
+          mViewManager.setBorderColor(view, ColorPropConverter.getColor(value, view.context))
+      "overlayColor" ->
+          mViewManager.setOverlayColor(view, ColorPropConverter.getColor(value, view.context))
+      "borderWidth" -> mViewManager.setBorderWidth(view, (value as Number?)?.toFloat() ?: 0f)
+      ViewProps.BORDER_RADIUS -> mViewManager.setBorderRadius(view, 0, DynamicFromObject(value))
+      ViewProps.BORDER_TOP_LEFT_RADIUS ->
+          mViewManager.setBorderRadius(view, 1, DynamicFromObject(value))
+      ViewProps.BORDER_TOP_RIGHT_RADIUS ->
+          mViewManager.setBorderRadius(view, 2, DynamicFromObject(value))
+      ViewProps.BORDER_BOTTOM_RIGHT_RADIUS ->
+          mViewManager.setBorderRadius(view, 3, DynamicFromObject(value))
+      ViewProps.BORDER_BOTTOM_LEFT_RADIUS ->
+          mViewManager.setBorderRadius(view, 4, DynamicFromObject(value))
+      ViewProps.RESIZE_MODE -> mViewManager.setResizeMode(view, value as String?)
+      ViewProps.RESIZE_METHOD -> mViewManager.setResizeMethod(view, value as String?)
+      "resizeMultiplier" ->
+          mViewManager.setResizeMultiplier(view, (value as Number?)?.toFloat() ?: 0f)
+      "tintColor" ->
+          mViewManager.setTintColor(view, ColorPropConverter.getColor(value, view.context))
+      "progressiveRenderingEnabled" ->
+          mViewManager.setProgressiveRenderingEnabled(view, value as Boolean? ?: false)
+      "fadeDuration" -> mViewManager.setFadeDuration(view, (value as Number?)?.toInt() ?: -1)
+      "shouldNotifyLoadEvents" ->
+          mViewManager.setLoadHandlersRegistered(view, value as Boolean? ?: false)
+      "onLoadStart" -> mViewManager.setLoadEventHandler(view, 0, DynamicFromObject(value))
+      "onProgress" -> mViewManager.setLoadEventHandler(view, 1, DynamicFromObject(value))
+      "onLoad" -> mViewManager.setLoadEventHandler(view, 2, DynamicFromObject(value))
+      "onLoadEnd" -> mViewManager.setLoadEventHandler(view, 3, DynamicFromObject(value))
+      "onError" -> mViewManager.setLoadEventHandler(view, 4, DynamicFromObject(value))
+      "headers" -> mViewManager.setHeaders(view, value as ReadableMap?)
+      else -> super.setProperty(view, propName, value)
+    }
+  }
+
+  override fun receiveCommand(view: ReactImageView, commandName: String, args: ReadableArray) = Unit
 }
