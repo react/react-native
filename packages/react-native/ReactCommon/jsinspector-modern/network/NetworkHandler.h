@@ -69,6 +69,11 @@ class NetworkHandler {
       const std::optional<cdp::network::Response> &redirectResponse);
 
   /**
+   * @cdp Network.requestServedFromCache
+   */
+  void onRequestServedFromCache(const std::string &requestId);
+
+  /**
    * @cdp Network.requestWillBeSentExtraInfo
    */
   void onRequestWillBeSentExtraInfo(const std::string &requestId, const Headers &headers);
