@@ -32,6 +32,9 @@ class ReactNativePodsUtils
         'RN_ALLOW_FRAMEWORKS',
     ]
 
+    PERFETTO_FLAG = "-DWITH_PERFETTO=1"
+    PERFETTO_HEADER_SEARCH_PATH = "\"${PODS_ROOT}/Headers/Public/perfetto\""
+
     # URI::File.build validates path components as ASCII, so escape the filesystem path first.
     def self.local_file_uri(path)
         URI::File.build(path: URI::DEFAULT_PARSER.escape(path)).to_s
@@ -637,6 +640,45 @@ class ReactNativePodsUtils
             else
                 self.remove_compiler_flag_from_project(installer, "-D#{macro}")
             end
+        end
+    end
+
+    def self.perfetto_enabled?
+        return ENV['RCT_ENABLE_PERFETTO'] == '1'
+    end
+
+    # Returns why React Native cannot be built with Perfetto in this setup, or nil if it can.
+    def self.perfetto_configuration_error(build_rncore_from_source:, hermes_enabled:, use_frameworks:)
+        if !build_rncore_from_source
+            return "RCT_ENABLE_PERFETTO=1 compiles React Native with Perfetto, so it cannot use the prebuilt " \
+                "React.xcframework. Set RCT_USE_PREBUILT_RNCORE=0 to build React Native from source."
+        end
+        if !hermes_enabled
+            return "RCT_ENABLE_PERFETTO=1 requires Hermes."
+        end
+        if use_frameworks != nil
+            return "RCT_ENABLE_PERFETTO=1 does not support use_frameworks! yet. Build React Native as static libraries."
+        end
+        return nil
+    end
+
+    # cxxreact/TraceSection.h defines a different TraceSection when WITH_PERFETTO is set, so every
+    # target that includes it must agree on the macro: it is applied to the whole project. With the
+    # macro it includes <perfetto.h>, so every pod also gets the perfetto pod's headers, which
+    # CocoaPods only gives to the pods that depend on it.
+    def self.set_perfetto_flags(installer)
+        if self.perfetto_enabled?
+            self.add_compiler_flag_to_project(installer, PERFETTO_FLAG)
+            pods_project = installer.pods_project
+            pods_project.build_configurations.each do |config|
+                config.build_settings["HEADER_SEARCH_PATHS"] = self.add_search_path_if_not_included(
+                    config.build_settings["HEADER_SEARCH_PATHS"] || "$(inherited)",
+                    PERFETTO_HEADER_SEARCH_PATH
+                )
+            end
+            pods_project.save()
+        else
+            self.remove_compiler_flag_from_project(installer, PERFETTO_FLAG)
         end
     end
 

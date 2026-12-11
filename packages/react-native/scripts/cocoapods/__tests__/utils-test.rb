@@ -41,6 +41,7 @@ class UtilsTests < Test::Unit::TestCase
         ENV['RCT_REMOVE_LEGACY_COMPONENT_INTEROP'] = nil
         ENV['RN_STRICT_API'] = nil
         ENV['RN_ALLOW_FRAMEWORKS'] = nil
+        ENV['RCT_ENABLE_PERFETTO'] = nil
         system_reset_commands
         $RN_PLATFORMS = nil
     end
@@ -686,6 +687,108 @@ class UtilsTests < Test::Unit::TestCase
         # Assert
         assert_strict_cxx_api_flags(user_project_mock, strict: false, allow_frameworks: false)
         assert_strict_cxx_api_flags(pods_project_mock, strict: false, allow_frameworks: false)
+    end
+
+    # ==================================== #
+    # Test - Perfetto                      #
+    # ==================================== #
+
+    def test_perfettoConfigurationError_whenBuildingFromSourceWithHermes_returnsNil
+        assert_nil(ReactNativePodsUtils.perfetto_configuration_error(
+            build_rncore_from_source: true, hermes_enabled: true, use_frameworks: nil
+        ))
+    end
+
+    def test_perfettoConfigurationError_whenUsingPrebuiltRNCore_asksToBuildFromSource
+        error = ReactNativePodsUtils.perfetto_configuration_error(
+            build_rncore_from_source: false, hermes_enabled: true, use_frameworks: nil
+        )
+
+        assert(error.include?("RCT_USE_PREBUILT_RNCORE=0"))
+    end
+
+    def test_perfettoConfigurationError_whenHermesIsDisabled_requiresHermes
+        error = ReactNativePodsUtils.perfetto_configuration_error(
+            build_rncore_from_source: true, hermes_enabled: false, use_frameworks: nil
+        )
+
+        assert(error.include?("requires Hermes"))
+    end
+
+    def test_perfettoConfigurationError_whenUsingFrameworks_rejectsFrameworks
+        ["static", "dynamic"].each do |linkage|
+            error = ReactNativePodsUtils.perfetto_configuration_error(
+                build_rncore_from_source: true, hermes_enabled: true, use_frameworks: linkage
+            )
+
+            assert(error.include?("use_frameworks!"))
+        end
+    end
+
+    def assert_perfetto_flag(project_mock, enabled:)
+        project_mock.build_configurations.each do |config|
+            ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"].each do |key|
+                assert_equal(enabled, config.build_settings[key].include?("-DWITH_PERFETTO=1"))
+            end
+        end
+    end
+
+    def test_setPerfettoFlags_whenUnset_addsNothing
+        # Arrange
+        user_project_mock = prepare_empty_user_project_mock()
+        pods_project_mock = strict_cxx_api_pods_project_mock()
+
+        # Act
+        ReactNativePodsUtils.set_perfetto_flags(strict_cxx_api_installer_mock(user_project_mock, pods_project_mock))
+
+        # Assert
+        assert_perfetto_flag(user_project_mock, enabled: false)
+        assert_perfetto_flag(pods_project_mock, enabled: false)
+    end
+
+    def test_setPerfettoFlags_whenEnabled_addsFlagToUserAndPodsProjects
+        # Arrange
+        ENV['RCT_ENABLE_PERFETTO'] = '1'
+        user_project_mock = prepare_empty_user_project_mock()
+        pods_project_mock = strict_cxx_api_pods_project_mock()
+
+        # Act
+        ReactNativePodsUtils.set_perfetto_flags(strict_cxx_api_installer_mock(user_project_mock, pods_project_mock))
+
+        # Assert
+        assert_perfetto_flag(user_project_mock, enabled: true)
+        assert_perfetto_flag(pods_project_mock, enabled: true)
+    end
+
+    def test_setPerfettoFlags_whenEnabled_addsPerfettoHeadersToPodsProject
+        # Arrange
+        ENV['RCT_ENABLE_PERFETTO'] = '1'
+        pods_project_mock = strict_cxx_api_pods_project_mock()
+
+        # Act
+        ReactNativePodsUtils.set_perfetto_flags(strict_cxx_api_installer_mock(prepare_empty_user_project_mock(), pods_project_mock))
+
+        # Assert
+        pods_project_mock.build_configurations.each do |config|
+            assert_equal("$(inherited) \"${PODS_ROOT}/Headers/Public/perfetto\"", config.build_settings["HEADER_SEARCH_PATHS"])
+        end
+    end
+
+    def test_setPerfettoFlags_whenDisabled_removesPreviouslyAddedFlag
+        # Arrange
+        ENV['RCT_ENABLE_PERFETTO'] = '1'
+        user_project_mock = prepare_empty_user_project_mock()
+        pods_project_mock = strict_cxx_api_pods_project_mock()
+        installer = strict_cxx_api_installer_mock(user_project_mock, pods_project_mock)
+        ReactNativePodsUtils.set_perfetto_flags(installer)
+
+        # Act
+        ENV['RCT_ENABLE_PERFETTO'] = '0'
+        ReactNativePodsUtils.set_perfetto_flags(installer)
+
+        # Assert
+        assert_perfetto_flag(user_project_mock, enabled: false)
+        assert_perfetto_flag(pods_project_mock, enabled: false)
     end
 
     # ==================================== #

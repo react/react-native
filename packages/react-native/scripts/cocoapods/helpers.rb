@@ -80,6 +80,11 @@ module Helpers
             :git => "https://github.com/google/double-conversion.git",
         }
 
+        @@perfetto_config = {
+            :version => "46.0",
+            :git => "https://github.com/google/perfetto.git",
+        }
+
         def self.min_ios_version_supported
             return '15.1'
         end
@@ -142,6 +147,14 @@ module Helpers
 
         def self.set_double_conversion_config(new_double_conversion_config)
             @@double_conversion_config.update(new_double_conversion_config)
+        end
+
+        def self.perfetto_config
+            return @@perfetto_config
+        end
+
+        def self.set_perfetto_config(new_perfetto_config)
+            @@perfetto_config.update(new_perfetto_config)
         end
 
         def self.cxx_language_standard
