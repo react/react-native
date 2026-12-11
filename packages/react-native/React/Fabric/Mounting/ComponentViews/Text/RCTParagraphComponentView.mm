@@ -20,6 +20,9 @@
 #import <react/renderer/textlayoutmanager/TextLayoutManager.h>
 #import <react/utils/ManagedObjectWrapper.h>
 
+#include <algorithm>
+#include <vector>
+
 #import "RCTConversions.h"
 #import "RCTFabricComponentsPlugins.h"
 
@@ -123,14 +126,19 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 @implementation RCTParagraphTextSelectionRect {
   CGRect _rect;
+  NSWritingDirection _writingDirection;
   BOOL _containsStart;
   BOOL _containsEnd;
 }
 
-- (instancetype)initWithRect:(CGRect)rect containsStart:(BOOL)containsStart containsEnd:(BOOL)containsEnd
+- (instancetype)initWithRect:(CGRect)rect
+            writingDirection:(NSWritingDirection)writingDirection
+               containsStart:(BOOL)containsStart
+                 containsEnd:(BOOL)containsEnd
 {
   if (self = [super init]) {
     _rect = rect;
+    _writingDirection = writingDirection;
     _containsStart = containsStart;
     _containsEnd = containsEnd;
   }
@@ -144,7 +152,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 - (NSWritingDirection)writingDirection
 {
-  return NSWritingDirectionNatural;
+  return _writingDirection;
 }
 
 - (BOOL)containsStart
@@ -267,22 +275,25 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
   // A relayout yields a new state even for unchanged text (the attributed
   // string records fragment layout metrics); redraw only when content or
   // paragraph attributes changed. Attachments are sized from those metrics.
+  BOOL contentChanged = YES;
   BOOL needsDisplay = YES;
   if (newState && _textView.state) {
     const auto &newData = newState->getData();
     // Compare with the state the view last drew, which recycling can make differ from `oldState`.
     const auto &oldData = _textView.state->getData();
-    needsDisplay = !newData.attributedString.isContentEqual(oldData.attributedString) ||
-        newData.paragraphAttributes != oldData.paragraphAttributes ||
-        RCTAttributedStringHasAttachments(newData.attributedString);
+    contentChanged = !newData.attributedString.isContentEqual(oldData.attributedString) ||
+        newData.paragraphAttributes != oldData.paragraphAttributes;
+    needsDisplay = contentChanged || RCTAttributedStringHasAttachments(newData.attributedString);
   }
   _textView.state = newState;
   if (needsDisplay) {
     [_textView setNeedsDisplay];
-#if !TARGET_OS_TV
-    [self _textContentDidChange];
-#endif
   }
+#if !TARGET_OS_TV
+  if (contentChanged) {
+    [self _textContentDidChange];
+  }
+#endif
 
   // If the attributed string has changed, we need to notify the accessibility system that something changed,
   // otherwise it may hold on to stale values (this happens most often when an element is updated async)
@@ -588,6 +599,55 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
   return NSMakeRange(start, end - start);
 }
 
+// The glyphs that draw: `numberOfLines` and the frame height leave the rest of the text out, and the last line can
+// hide a tail behind an ellipsis.
+- (NSRange)_visibleGlyphRangeInLayoutManager:(NSLayoutManager *)layoutManager
+{
+  NSRange glyphRange = [layoutManager glyphRangeForTextContainer:layoutManager.textContainers.firstObject];
+  if (glyphRange.length > 0) {
+    NSRange lastLineGlyphRange;
+    [layoutManager lineFragmentRectForGlyphAtIndex:NSMaxRange(glyphRange) - 1 effectiveRange:&lastLineGlyphRange];
+    NSRange truncatedGlyphRange =
+        [layoutManager truncatedGlyphRangeInLineFragmentForGlyphAtIndex:lastLineGlyphRange.location];
+    if (truncatedGlyphRange.location != NSNotFound && truncatedGlyphRange.location >= glyphRange.location) {
+      glyphRange.length = truncatedGlyphRange.location - glyphRange.location;
+    }
+  }
+  if (glyphRange.length > 0 && NSMaxRange(glyphRange) < layoutManager.numberOfGlyphs) {
+    // The line break before hidden text does not draw: leave it out, so that the selection ends at the visible text.
+    NSString *string = layoutManager.textStorage.string;
+    NSUInteger characterIndex = [layoutManager characterIndexForGlyphAtIndex:NSMaxRange(glyphRange) - 1];
+    if ([NSCharacterSet.newlineCharacterSet characterIsMember:[string characterAtIndex:characterIndex]]) {
+      glyphRange.length--;
+    }
+  }
+  return glyphRange;
+}
+
+// The text offset after the last visible character.
+- (NSUInteger)_visibleTextEndInLayoutManager:(NSLayoutManager *)layoutManager
+{
+  NSRange glyphRange = [self _visibleGlyphRangeInLayoutManager:layoutManager];
+  return NSMaxRange([layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:nullptr]);
+}
+
+static BOOL RCTGlyphIsRightToLeft(NSLayoutManager *layoutManager, NSUInteger glyphIndex)
+{
+  unsigned char bidiLevel = 0;
+  [layoutManager getGlyphsInRange:NSMakeRange(glyphIndex, 1)
+                           glyphs:nullptr
+                       properties:nullptr
+                 characterIndexes:nullptr
+                       bidiLevels:&bidiLevel];
+  return (bidiLevel & 1) != 0;
+}
+
+static NSWritingDirection RCTGlyphWritingDirection(NSLayoutManager *layoutManager, NSUInteger glyphIndex)
+{
+  return RCTGlyphIsRightToLeft(layoutManager, glyphIndex) ? NSWritingDirectionRightToLeft
+                                                          : NSWritingDirectionLeftToRight;
+}
+
 #pragma mark - UIResponder
 
 - (BOOL)canBecomeFirstResponder
@@ -853,11 +913,47 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
 - (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)position
                                           inDirection:(UITextStorageDirection)direction
 {
-  return NSWritingDirectionNatural;
+  NSUInteger length = [self _textLength];
+  if (length == 0) {
+    return NSWritingDirectionNatural;
+  }
+  NSUInteger index = RCTParagraphTextOffset(position);
+  if (direction == UITextStorageDirectionBackward && index > 0) {
+    index--;
+  }
+  return [self _baseWritingDirectionAtCharacterIndex:MIN(index, length - 1)];
 }
 
 - (void)setBaseWritingDirection:(NSWritingDirection)writingDirection forRange:(UITextRange *)range
 {
+}
+
+- (NSWritingDirection)_baseWritingDirectionAtCharacterIndex:(NSUInteger)index
+{
+  NSTextStorage *textStorage = [self _selectionTextStorage];
+  NSParagraphStyle *paragraphStyle = [textStorage attribute:NSParagraphStyleAttributeName
+                                                    atIndex:index
+                                             effectiveRange:nullptr];
+  if (paragraphStyle != nil && paragraphStyle.baseWritingDirection != NSWritingDirectionNatural) {
+    return paragraphStyle.baseWritingDirection;
+  }
+
+  // A natural paragraph takes the direction of its first strong character. No character in a paragraph has a bidi
+  // level lower than the level of the paragraph, so the lowest level gives the direction.
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSRange paragraphRange = [textStorage.string paragraphRangeForRange:NSMakeRange(index, 0)];
+  NSRange glyphRange = [layoutManager glyphRangeForCharacterRange:paragraphRange actualCharacterRange:nullptr];
+  std::vector<unsigned char> bidiLevels(glyphRange.length);
+  NSUInteger glyphCount = [layoutManager getGlyphsInRange:glyphRange
+                                                   glyphs:nullptr
+                                               properties:nullptr
+                                         characterIndexes:nullptr
+                                               bidiLevels:bidiLevels.data()];
+  if (glyphCount == 0) {
+    return NSWritingDirectionLeftToRight;
+  }
+  unsigned char lowestLevel = *std::min_element(bidiLevels.begin(), bidiLevels.begin() + glyphCount);
+  return (lowestLevel & 1) != 0 ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
 }
 
 #pragma mark - UITextInput Geometry
@@ -874,36 +970,40 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
 - (CGRect)caretRectForPosition:(UITextPosition *)position
 {
   NSTextStorage *textStorage = [self _selectionTextStorage];
-  NSUInteger length = textStorage.length;
-  if (length == 0) {
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  NSUInteger visibleEnd = layoutManager != nil ? [self _visibleTextEndInLayoutManager:layoutManager] : 0;
+  if (visibleEnd == 0) {
     return CGRectZero;
   }
 
-  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
-  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
-  NSUInteger offset = MIN(RCTParagraphTextOffset(position), length);
-
-  // The caret goes before the character at `offset`, or after the last character at the end of the text.
-  BOOL atEnd = offset == length;
-  NSUInteger glyphIndex = [layoutManager glyphIndexForCharacterAtIndex:atEnd ? length - 1 : offset];
-  CGRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:nullptr];
-  CGFloat x;
-  if (atEnd) {
+  // A position in text that does not draw gets the caret at the end of the visible text.
+  NSUInteger offset = MIN(RCTParagraphTextOffset(position), visibleEnd);
+  BOOL atEnd = offset == visibleEnd;
+  CGRect caretRect;
+  if (atEnd && visibleEnd == textStorage.length && !CGRectIsEmpty(layoutManager.extraLineFragmentRect)) {
+    // The text ends with a line break, so the end is at the start of the empty last line.
+    CGRect lineRect = layoutManager.extraLineFragmentRect;
+    caretRect = CGRectMake(lineRect.origin.x, lineRect.origin.y, 2, lineRect.size.height);
+  } else {
+    // The caret goes on the leading side of the character at `offset`, or on the trailing side of the last
+    // visible character.
+    NSUInteger glyphIndex = [layoutManager glyphIndexForCharacterAtIndex:atEnd ? visibleEnd - 1 : offset];
+    CGRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:nullptr];
     CGRect glyphRect = [layoutManager boundingRectForGlyphRange:NSMakeRange(glyphIndex, 1)
                                                 inTextContainer:textContainer];
-    x = CGRectGetMaxX(glyphRect);
-  } else {
-    x = lineRect.origin.x + [layoutManager locationForGlyphAtIndex:glyphIndex].x;
+    BOOL rightToLeft = RCTGlyphIsRightToLeft(layoutManager, glyphIndex);
+    CGFloat x = atEnd != rightToLeft ? CGRectGetMaxX(glyphRect) : CGRectGetMinX(glyphRect);
+    caretRect = CGRectMake(x, lineRect.origin.y, 2, lineRect.size.height);
   }
-
-  CGRect caretRect = CGRectMake(x, lineRect.origin.y, 2, lineRect.size.height);
   return CGRectOffset(caretRect, _textLayoutFrame.origin.x, _textLayoutFrame.origin.y);
 }
 
 - (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range
 {
   NSTextStorage *textStorage = [self _selectionTextStorage];
-  if (textStorage == nil) {
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  if (layoutManager == nil) {
     return @[];
   }
 
@@ -912,26 +1012,93 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
     return @[];
   }
 
-  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
-  NSRange glyphRange = [layoutManager glyphRangeForCharacterRange:characterRange actualCharacterRange:nullptr];
+  NSRange glyphRange = NSIntersectionRange(
+      [layoutManager glyphRangeForCharacterRange:characterRange actualCharacterRange:nullptr],
+      [self _visibleGlyphRangeInLayoutManager:layoutManager]);
+  if (glyphRange.length == 0) {
+    return @[];
+  }
 
-  NSMutableArray<NSValue *> *rects = [NSMutableArray new];
+  // Get the rects line by line: for a range across lines, TextKit merges the rects of full lines into one.
+  NSMutableArray<NSValue *> *lineGlyphRanges = [NSMutableArray new];
+  [layoutManager enumerateLineFragmentsForGlyphRange:glyphRange
+                                          usingBlock:^(
+                                              __unused CGRect lineRect,
+                                              __unused CGRect usedRect,
+                                              __unused NSTextContainer *container,
+                                              NSRange lineGlyphRange,
+                                              __unused BOOL *stop) {
+                                            NSRange lineSelection = NSIntersectionRange(lineGlyphRange, glyphRange);
+                                            if (lineSelection.length > 0) {
+                                              [lineGlyphRanges addObject:[NSValue valueWithRange:lineSelection]];
+                                            }
+                                          }];
+
   CGPoint origin = _textLayoutFrame.origin;
-  [layoutManager
-      enumerateEnclosingRectsForGlyphRange:glyphRange
-                  withinSelectedGlyphRange:glyphRange
-                           inTextContainer:textContainer
-                                usingBlock:^(CGRect rect, __unused BOOL *stop) {
-                                  [rects addObject:[NSValue valueWithCGRect:CGRectOffset(rect, origin.x, origin.y)]];
-                                }];
+  NSMutableArray<NSValue *> *rects = [NSMutableArray new];
+  NSMutableArray<NSNumber *> *lineDirections = [NSMutableArray new];
+  for (NSValue *lineGlyphRange in lineGlyphRanges) {
+    NSRange lineSelection = lineGlyphRange.rangeValue;
+    NSWritingDirection lineDirection = [self
+        _baseWritingDirectionAtCharacterIndex:[layoutManager characterIndexForGlyphAtIndex:lineSelection.location]];
+    [layoutManager
+        enumerateEnclosingRectsForGlyphRange:lineSelection
+                    withinSelectedGlyphRange:lineSelection
+                             inTextContainer:textContainer
+                                  usingBlock:^(CGRect rect, __unused BOOL *stop) {
+                                    [rects addObject:[NSValue valueWithCGRect:CGRectOffset(rect, origin.x, origin.y)]];
+                                    [lineDirections addObject:@(lineDirection)];
+                                  }];
+  }
+  if (rects.count == 0) {
+    return @[];
+  }
+
+  // In bidirectional text, the start and the end of the range are not always in the first and the last rect.
+  NSUInteger startGlyphIndex = glyphRange.location;
+  NSUInteger endGlyphIndex = NSMaxRange(glyphRange) - 1;
+  CGRect startGlyphRect = CGRectOffset(
+      [layoutManager boundingRectForGlyphRange:NSMakeRange(startGlyphIndex, 1) inTextContainer:textContainer],
+      origin.x,
+      origin.y);
+  CGRect endGlyphRect = CGRectOffset(
+      [layoutManager boundingRectForGlyphRange:NSMakeRange(endGlyphIndex, 1) inTextContainer:textContainer],
+      origin.x,
+      origin.y);
+  CGPoint startPoint = CGPointMake(CGRectGetMidX(startGlyphRect), CGRectGetMidY(startGlyphRect));
+  CGPoint endPoint = CGPointMake(CGRectGetMidX(endGlyphRect), CGRectGetMidY(endGlyphRect));
+  NSUInteger startRectIndex = NSNotFound;
+  NSUInteger endRectIndex = NSNotFound;
+  for (NSUInteger index = 0; index < rects.count; index++) {
+    CGRect rect = rects[index].CGRectValue;
+    if (startRectIndex == NSNotFound && CGRectContainsPoint(rect, startPoint)) {
+      startRectIndex = index;
+    }
+    if (CGRectContainsPoint(rect, endPoint)) {
+      endRectIndex = index;
+    }
+  }
+  if (startRectIndex == NSNotFound) {
+    startRectIndex = 0;
+  }
+  if (endRectIndex == NSNotFound) {
+    endRectIndex = rects.count - 1;
+  }
 
   NSMutableArray<UITextSelectionRect *> *selectionRects = [NSMutableArray arrayWithCapacity:rects.count];
-  [rects enumerateObjectsUsingBlock:^(NSValue *rect, NSUInteger index, __unused BOOL *stop) {
-    [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc] initWithRect:rect.CGRectValue
-                                                                    containsStart:index == 0
-                                                                      containsEnd:index == rects.count - 1]];
-  }];
+  for (NSUInteger index = 0; index < rects.count; index++) {
+    NSWritingDirection writingDirection = (NSWritingDirection)lineDirections[index].integerValue;
+    if (index == startRectIndex) {
+      writingDirection = RCTGlyphWritingDirection(layoutManager, startGlyphIndex);
+    } else if (index == endRectIndex) {
+      writingDirection = RCTGlyphWritingDirection(layoutManager, endGlyphIndex);
+    }
+    [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc] initWithRect:rects[index].CGRectValue
+                                                                 writingDirection:writingDirection
+                                                                    containsStart:index == startRectIndex
+                                                                      containsEnd:index == endRectIndex]];
+  }
   return selectionRects;
 }
 
@@ -949,17 +1116,18 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
 - (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point
 {
   NSTextStorage *textStorage = [self _selectionTextStorage];
-  NSUInteger length = textStorage.length;
-  if (length == 0) {
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSUInteger visibleEnd = layoutManager != nil ? [self _visibleTextEndInLayoutManager:layoutManager] : 0;
+  if (visibleEnd == 0) {
     return [RCTParagraphTextPosition positionWithOffset:0];
   }
 
   CGFloat fraction = 0;
   NSUInteger index = [self _characterIndexForPoint:point fraction:&fraction];
-  if (index < length && fraction > 0.5) {
+  if (index < visibleEnd && fraction > 0.5) {
     index = NSMaxRange([textStorage.string rangeOfComposedCharacterSequenceAtIndex:index]);
   }
-  return [RCTParagraphTextPosition positionWithOffset:MIN(index, length)];
+  return [RCTParagraphTextPosition positionWithOffset:MIN(index, visibleEnd)];
 }
 
 - (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point withinRange:(UITextRange *)range
@@ -973,11 +1141,13 @@ static NSUInteger RCTParagraphTextOffset(UITextPosition *position)
 - (nullable UITextRange *)characterRangeAtPoint:(CGPoint)point
 {
   NSTextStorage *textStorage = [self _selectionTextStorage];
-  if (textStorage.length == 0) {
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSUInteger visibleEnd = layoutManager != nil ? [self _visibleTextEndInLayoutManager:layoutManager] : 0;
+  if (visibleEnd == 0) {
     return nil;
   }
 
-  NSUInteger index = MIN([self _characterIndexForPoint:point fraction:nullptr], textStorage.length - 1);
+  NSUInteger index = MIN([self _characterIndexForPoint:point fraction:nullptr], visibleEnd - 1);
   return [RCTParagraphTextRange rangeWithRange:[textStorage.string rangeOfComposedCharacterSequenceAtIndex:index]];
 }
 #else

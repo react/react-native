@@ -154,7 +154,6 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
   [layoutManager ensureLayoutForTextContainer:textContainer];
-  [self processTruncatedAttributedText:textStorage textContainer:textContainer layoutManager:layoutManager];
   return textStorage;
 }
 

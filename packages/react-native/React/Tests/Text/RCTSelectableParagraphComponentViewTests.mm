@@ -91,7 +91,14 @@ using facebook::react::TextShadowNode;
   XCTAssertEqual(elements.count, 1);
   XCTAssertTrue(elements.firstObject.accessibilityTraits & UIAccessibilityTraitLink);
   XCTAssertEqual([paragraphView canBecomeFirstResponder], selectable);
-  XCTAssertEqual([paragraphView canPerformAction:@selector(copy:) withSender:nil], selectable);
+  // Copy needs a selection; Select All makes one.
+  XCTAssertFalse([paragraphView canPerformAction:@selector(copy:) withSender:nil]);
+  XCTAssertEqual([paragraphView canPerformAction:@selector(selectAll:) withSender:nil], selectable);
+  if (selectable) {
+    [paragraphView selectAll:nil];
+    XCTAssertTrue([paragraphView canPerformAction:@selector(copy:) withSender:nil]);
+    XCTAssertFalse([paragraphView canPerformAction:@selector(selectAll:) withSender:nil]);
+  }
   XCTAssertEqual(
       [paragraphView touchEventEmitterAtPoint:CGPointMake(1000, 1000)].get(), paragraph->getEventEmitter().get());
 
