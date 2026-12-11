@@ -15,6 +15,7 @@ plugins {
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.download) apply false
   alias(libs.plugins.kotlin.android) apply false
+  alias(libs.plugins.binary.compatibility.validator) apply false
 }
 
 buildscript { dependencies { classpath("com.facebook.react:react-native-gradle-plugin") } }
