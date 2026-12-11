@@ -1443,18 +1443,17 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       if (uri == null || item.text != null || item.htmlText != null) {
         continue
       }
-      val mimeType =
+      val itemMimeType =
           try {
-                pastedItemMimeType(uri, clip)
-              } catch (e: RuntimeException) {
-                // `getType` throws SecurityException or IllegalArgumentException for a URI that
-                // this
-                // app cannot read. Skip the item, as a file that cannot be read.
-                FLog.w(TAG, "Could not get the type of pasted content", e)
-                fileItems.add(item)
-                continue
-              }
-              ?.let(::baseMimeType) ?: continue
+            pastedItemMimeType(uri, clip)
+          } catch (e: RuntimeException) {
+            // `getType` throws SecurityException or IllegalArgumentException for a URI that
+            // this app cannot read. Skip the item, as a file that cannot be read.
+            FLog.w(TAG, "Could not get the type of pasted content", e)
+            fileItems.add(item)
+            continue
+          }
+      val mimeType = itemMimeType?.let(::baseMimeType) ?: continue
       if (mimeType.startsWith("text/")) {
         continue
       }
@@ -1512,10 +1511,9 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             val length =
                 if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
                 else descriptor.parcelFileDescriptor.statSize
-            // A byte array cannot hold more than Int.MAX_VALUE bytes. A file that is larger than
-            // the
-            // free heap is skipped before the read, because the failed allocation blocks the UI
-            // thread before it throws OutOfMemoryError.
+            // A byte array cannot hold more than Int.MAX_VALUE bytes. A file that is
+            // larger than the free heap is skipped before the read, because the failed
+            // allocation blocks the UI thread before it throws OutOfMemoryError.
             if (length > Int.MAX_VALUE || length > freeHeapBytes()) {
               FLog.w(TAG, "Pasted content is too large to read")
               return null
