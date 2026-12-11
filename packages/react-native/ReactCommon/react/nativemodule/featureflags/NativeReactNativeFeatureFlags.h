@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a782f866af72d0d314ce2c539695eef4>>
+ * @generated SignedSource<<abde5699eda425ca0adb774c7f433762>>
  */
 
 /**
@@ -147,6 +147,8 @@ class NativeReactNativeFeatureFlags
   bool enableNetworkImageResizingAndroid(jsi::Runtime& runtime);
 
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
+
+  bool enablePlainTextLayoutAndroid(jsi::Runtime& runtime);
 
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
 

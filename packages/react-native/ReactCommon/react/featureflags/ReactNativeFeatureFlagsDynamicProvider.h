@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<e2fd699b0299b7b34b4fcbea6f294960>>
  */
 
 /**
@@ -540,6 +540,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+  }
+
+  bool enablePlainTextLayoutAndroid() override {
+    auto value = values_["enablePlainTextLayoutAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePlainTextLayoutAndroid();
   }
 
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {

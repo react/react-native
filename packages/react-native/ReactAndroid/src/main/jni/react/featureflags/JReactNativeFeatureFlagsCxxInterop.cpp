@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<acd51494035144fe86fb171b6398fb36>>
  */
 
 /**
@@ -366,6 +366,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePercentHeightAgainstDefiniteOwnerInStrictMode");
+    return method(javaProvider_);
+  }
+
+  bool enablePlainTextLayoutAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePlainTextLayoutAndroid");
     return method(javaProvider_);
   }
 
@@ -996,6 +1002,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enablePercentHeightAgainstDefiniteOwner
   return ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enablePlainTextLayoutAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enablePlainTextLayoutAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enablePreallocatedPropsDiffOnInsertAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid();
@@ -1482,6 +1493,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enablePercentHeightAgainstDefiniteOwnerInStrictMode",
         JReactNativeFeatureFlagsCxxInterop::enablePercentHeightAgainstDefiniteOwnerInStrictMode),
+      makeNativeMethod(
+        "enablePlainTextLayoutAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enablePlainTextLayoutAndroid),
       makeNativeMethod(
         "enablePreallocatedPropsDiffOnInsertAndroid",
         JReactNativeFeatureFlagsCxxInterop::enablePreallocatedPropsDiffOnInsertAndroid),

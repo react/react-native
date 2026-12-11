@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7fdf5485cbf4b9c2d5ea8fc4f75631cc>>
+ * @generated SignedSource<<347ac79f7767cfb933777da12f210dfb>>
  */
 
 /**
@@ -244,6 +244,10 @@ bool ReactNativeFeatureFlags::enableNetworkImageResizingAndroid() {
 
 bool ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode() {
   return getAccessor().enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+}
+
+bool ReactNativeFeatureFlags::enablePlainTextLayoutAndroid() {
+  return getAccessor().enablePlainTextLayoutAndroid();
 }
 
 bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
