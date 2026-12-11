@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.View.OnFocusChangeListener;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
+import android.widget.EditText;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -470,6 +471,12 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   protected void resetDisabledFromAccessibilityState(@NonNull T view) {}
 
   private void updateViewContentDescription(@NonNull T view) {
+    if (view instanceof EditText) {
+      // EditText does not support contentDescription as an accessibility label on Android;
+      // ReactAccessibilityDelegate exposes accessibilityLabel via hintText instead.
+      view.setContentDescription(null);
+      return;
+    }
     final String accessibilityLabel = (String) view.getTag(R.id.accessibility_label);
     final ReadableMap accessibilityState = (ReadableMap) view.getTag(R.id.accessibility_state);
     final List<String> contentDescription = new ArrayList<>();
