@@ -339,7 +339,8 @@ void PerformanceTracer::reportResourceReceiveResponse(
     int statusCode,
     const Headers& headers,
     int encodedDataLength,
-    folly::dynamic timingData) {
+    folly::dynamic timingData,
+    bool fromCache) {
   if (!tracingAtomic_) {
     return;
   }
@@ -359,6 +360,27 @@ void PerformanceTracer::reportResourceReceiveResponse(
           .protocol = "h2",
           .statusCode = statusCode,
           .timing = std::move(timingData),
+          .fromCache = fromCache,
+          .threadId = getCurrentThreadId(),
+      });
+}
+
+void PerformanceTracer::reportResourceMarkAsCached(
+    const std::string& devtoolsRequestId,
+    HighResTimeStamp start) {
+  if (!tracingAtomic_) {
+    return;
+  }
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!tracingAtomic_) {
+    return;
+  }
+
+  enqueueEvent(
+      PerformanceTracerResourceMarkAsCached{
+          .requestId = devtoolsRequestId,
+          .start = start,
           .threadId = getCurrentThreadId(),
       });
 }
@@ -752,8 +774,8 @@ void PerformanceTracer::enqueueTraceEventsFromPerformanceTracerEvent(
             }
             folly::dynamic data = folly::dynamic::object(
                 "encodedDataLength", event.encodedDataLength)(
-                "headers", headersEntries)("mimeType", event.mimeType)(
-                "protocol", event.protocol)(
+                "fromCache", event.fromCache)("headers", headersEntries)(
+                "mimeType", event.mimeType)("protocol", event.protocol)(
                 "requestId", std::move(event.requestId))(
                 "statusCode", event.statusCode)(
                 "timing", std::move(event.timing));
@@ -768,6 +790,22 @@ void PerformanceTracer::enqueueTraceEventsFromPerformanceTracerEvent(
                     .s = 't',
                     .tid = event.threadId,
                     .args = folly::dynamic::object("data", std::move(data)),
+                });
+          },
+          [&](PerformanceTracerResourceMarkAsCached&& event) {
+            events.emplace_back(
+                TraceEvent{
+                    .name = "ResourceMarkAsCached",
+                    .cat = {Category::Timeline},
+                    .ph = 'I',
+                    .ts = event.start,
+                    .pid = processId_,
+                    .s = 't',
+                    .tid = event.threadId,
+                    .args = folly::dynamic::object(
+                        "data",
+                        folly::dynamic::object(
+                            "requestId", std::move(event.requestId))),
                 });
           },
           [&](PerformanceTracerResourceFinish&& event) {
