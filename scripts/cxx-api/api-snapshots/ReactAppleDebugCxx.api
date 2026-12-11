@@ -2650,6 +2650,10 @@ protocol RCTDisplayRefreshable {
   public virtual void displayDidRefresh:(CADisplayLink* displayLink);
 }
 
+protocol RCTDragGestureOwnership : public NSObject {
+  public virtual BOOL ownsDragGesture();
+}
+
 protocol RCTEnhancedScrollViewOverridingDelegate : public NSObject {
   public virtual BOOL touchesShouldCancelInContentView:(UIView* view);
 }
