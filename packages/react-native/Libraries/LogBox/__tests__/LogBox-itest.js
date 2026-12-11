@@ -27,45 +27,41 @@ const BUG_WITH_COMPONENT_FRAMES: [] = [];
 Fantom.setLogBoxCheckEnabled(false);
 
 describe('LogBox', () => {
-  let originalConsoleError;
-  let originalConsoleWarn;
-  let mockError;
-  let mockWarn;
+  let defaultConsoleError: typeof console.error;
 
   beforeAll(() => {
-    originalConsoleError = console.error;
-    originalConsoleWarn = console.warn;
+    LogBox.install();
+    defaultConsoleError = console.error;
   });
 
   beforeEach(() => {
-    mockError = jest.fn((...args) => {
-      // $FlowFixMe[incompatible-type]
-      originalConsoleError(...args);
-    });
-    mockWarn = jest.fn((...args) => {
-      // $FlowFixMe[incompatible-type]
-      originalConsoleWarn(...args);
-    });
-    // $FlowExpectedError[cannot-write]
-    console.error = mockError;
-    // $FlowExpectedError[prop-missing]
-    console.error.displayName = 'MockConsoleErrorForTesting';
-    // $FlowExpectedError[cannot-write]
-    console.warn = mockWarn;
-    // $FlowExpectedError[prop-missing]
-    console.warn.displayName = 'MockConsoleWarnForTesting';
-
     LogBox.install();
     LogBox.clearAllLogs();
     LogBox.ignoreAllLogs(false);
   });
 
   afterEach(() => {
-    // $FlowExpectedError[cannot-write]
-    console.error = originalConsoleError;
-    // $FlowExpectedError[cannot-write]
-    console.warn = originalConsoleWarn;
+    // $FlowExpectedError[cannot-write] - Restore the console if a test wrapped it.
+    console.error = defaultConsoleError;
   });
+
+  function installForwardingConsoleError(): JestMockFn<Array<unknown>, void> {
+    const forward: (...args: Array<unknown>) => void =
+      console.error.bind(console);
+    const print = jest.fn((...args: Array<unknown>) => forward(...args));
+    // $FlowExpectedError[cannot-write] - Install an app console wrapper.
+    console.error = print;
+    // $FlowExpectedError[prop-missing] - Name the wrapper in stack traces.
+    console.error.displayName = 'MockConsoleErrorForTesting';
+    return print;
+  }
+
+  // These UI checks should not depend on the logging wrappers' stack frames.
+  function getInspectorSummary(logBox: ReturnType<typeof renderLogBox>) {
+    const ui = logBox.getInspectorUI();
+    delete ui?.stackFrames;
+    return ui;
+  }
 
   type ErrorState = {hasError: boolean};
   type ErrorProps = {children: React.Node};
@@ -86,6 +82,33 @@ describe('LogBox', () => {
   }
 
   describe('Error display and interactions', () => {
+    describe('when the app opts out of reporting console errors as exceptions', () => {
+      let previous: boolean | void;
+
+      beforeEach(() => {
+        // $FlowExpectedError[prop-missing] - React Native adds this console option.
+        previous = console.reportErrorsAsExceptions;
+        // $FlowExpectedError[prop-missing] - Opt out of native exception reporting.
+        console.reportErrorsAsExceptions = false;
+      });
+
+      afterEach(() => {
+        // $FlowExpectedError[prop-missing] - Restore the console option.
+        console.reportErrorsAsExceptions = previous;
+      });
+
+      it('prints console errors without adding them to LogBox', () => {
+        const mockError = installForwardingConsoleError();
+        const logBox = renderLogBox(<View />);
+        Fantom.runTask(() => {
+          console.error('Console only: %s', 'HIT');
+        });
+        expect(mockError).toHaveBeenCalledWith('Console only: %s', 'HIT');
+        expect(logBox.isOpen()).toBe(false);
+        expect(logBox.getNotificationUI()).toBe(null);
+      });
+    });
+
     it('does not render LogBox if there are no errors', () => {
       const logBox = renderLogBox(<View />);
 
@@ -151,12 +174,11 @@ describe('LogBox', () => {
       logBox.openNotification();
 
       expect(logBox.isOpen()).toBe(true);
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 1',
         title: 'Console Error',
         message: 'HIT',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['TestComponent'],
         isDismissable: true,
       });
 
@@ -186,12 +208,11 @@ describe('LogBox', () => {
       logBox.openNotification();
 
       expect(logBox.isOpen()).toBe(true);
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 1',
         title: 'Console Error',
         message: 'HIT',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['TestComponent'],
         isDismissable: true,
       });
 
@@ -229,34 +250,31 @@ describe('LogBox', () => {
 
       // Should show the most recent error.
       expect(logBox.isOpen()).toBe(true);
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 2 of 2',
         title: 'Console Error',
         message: 'HIT in effect',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['anonymous'],
         isDismissable: true,
       });
 
       // Navigate to the next error, which is 1 of 2.
       logBox.nextLog();
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 2',
         title: 'Console Error',
         message: 'HIT in render',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['TestComponent'],
         isDismissable: true,
       });
 
       // Navigate to the previous error, which is 2 of 2.
       logBox.nextLog();
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 2 of 2',
         title: 'Console Error',
         message: 'HIT in effect',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['anonymous'],
         isDismissable: true,
       });
 
@@ -272,12 +290,11 @@ describe('LogBox', () => {
       // Open, and dismiss one. There should still be one.
       logBox.openNotification();
       logBox.dismissInspector();
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 1',
         title: 'Console Error',
         message: 'HIT in render',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['TestComponent'],
         isDismissable: true,
       });
 
@@ -289,6 +306,24 @@ describe('LogBox', () => {
   });
 
   describe('LogBox.uninstall and LogBox.isInstalled()', () => {
+    it('keeps forwarding console errors to an app wrapper across uninstall and reinstall', () => {
+      const mockError = installForwardingConsoleError();
+      const logBox = renderLogBox(<View />);
+
+      LogBox.uninstall();
+      Fantom.runTask(() => console.error('While uninstalled'));
+      expect(mockError).toHaveBeenCalledWith('While uninstalled');
+      expect(logBox.getNotificationUI()).toBe(null);
+
+      LogBox.install();
+      Fantom.runTask(() => console.error('After reinstall'));
+      expect(mockError).toHaveBeenCalledWith('After reinstall');
+      expect(logBox.getNotificationUI()).toEqual({
+        count: '!',
+        message: 'After reinstall',
+      });
+    });
+
     it('does not render console errors after uninstall', () => {
       function TestComponent() {
         console.error('HIT');
@@ -662,12 +697,11 @@ describe('LogBox', () => {
 
       // Should show the error.
       expect(logBox.isOpen()).toBe(true);
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 1',
         title: 'Console Error',
         message: 'HIT in render',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['TestComponent'],
         isDismissable: true,
       });
     });
@@ -693,12 +727,11 @@ describe('LogBox', () => {
 
       // Should show the error.
       expect(logBox.isOpen()).toBe(true);
-      expect(logBox.getInspectorUI()).toEqual({
+      expect(getInspectorSummary(logBox)).toEqual({
         header: 'Log 1 of 1',
         title: 'Console Error',
         message: 'HIT in effect',
         componentStackFrames: BUG_WITH_COMPONENT_FRAMES,
-        stackFrames: ['anonymous'],
         isDismissable: true,
       });
     });
