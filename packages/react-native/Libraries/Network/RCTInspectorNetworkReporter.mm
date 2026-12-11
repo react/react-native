@@ -96,24 +96,22 @@ static std::mutex responseBuffersMutex;
 {
   RequestInfo requestInfo;
   requestInfo.url = [request.URL absoluteString].UTF8String;
-  requestInfo.httpMethod = [request.HTTPMethod UTF8String];
+  std::optional<ResponseInfo> redirectResponseInfo;
+
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
-  // Debug build: Process additional request info for CDP reporting
+  requestInfo.httpMethod = [request.HTTPMethod UTF8String];
   requestInfo.headers = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
   requestInfo.httpBody = convertRequestBodyToStringTruncated(request);
-#endif
 
-  std::optional<ResponseInfo> redirectResponseInfo;
   if (redirectResponse != nil) {
     ResponseInfo responseInfo;
     responseInfo.url = redirectResponse.URL.absoluteString.UTF8String;
     responseInfo.statusCode = static_cast<uint16_t>(redirectResponse.statusCode);
-#ifdef REACT_NATIVE_DEBUGGER_ENABLED
     responseInfo.headers =
         convertNSDictionaryToHeaders((NSDictionary<NSString *, NSString *> *)redirectResponse.allHeaderFields);
-#endif
     redirectResponseInfo = std::move(responseInfo);
   }
+#endif
 
   NetworkReporter::getInstance().reportRequestStart(
       requestId.UTF8String, requestInfo, encodedDataLength, redirectResponseInfo);
@@ -126,10 +124,9 @@ static std::mutex responseBuffersMutex;
 
 + (void)reportConnectionTiming:(NSString *)requestId request:(NSURLRequest *)request
 {
-  Headers headersMap;
+  std::optional<Headers> headersMap;
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
-  // Debug build: Process additional request info for CDP reporting
   headersMap = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
 #endif
 
@@ -142,12 +139,15 @@ static std::mutex responseBuffersMutex;
                     headers:(NSDictionary<NSString *, NSString *> *)headers
 {
   ResponseInfo responseInfo;
-  responseInfo.url = response.URL.absoluteString.UTF8String;
   responseInfo.statusCode = statusCode;
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
-  // Debug build: Process additional request info for CDP reporting
+  responseInfo.url = response.URL.absoluteString.UTF8String;
   responseInfo.headers = convertNSDictionaryToHeaders(headers);
+#else
+  if (response.MIMEType != nil) {
+    responseInfo.headers = Headers{{"Content-Type", response.MIMEType.UTF8String}};
+  }
 #endif
 
   NetworkReporter::getInstance().reportResponseStart(
@@ -156,7 +156,9 @@ static std::mutex responseBuffersMutex;
 
 + (void)reportDataReceived:(NSString *)requestId data:(NSData *)data
 {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   NetworkReporter::getInstance().reportDataReceived(requestId.UTF8String, (int)data.length, std::nullopt);
+#endif
 }
 
 + (void)reportResponseEnd:(NSString *)requestId encodedDataLength:(int)encodedDataLength
