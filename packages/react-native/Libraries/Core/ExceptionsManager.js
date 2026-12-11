@@ -17,6 +17,7 @@ import {
   getExceptionData,
   unstable_setExceptionDecorator,
 } from '../../src/private/errorreporting/ExceptionData';
+import {reportExceptionData} from '../../src/private/errorreporting/NativeErrorReporter';
 import SyntheticError from '../../src/private/errorreporting/SyntheticError';
 
 export {SyntheticError};
@@ -59,7 +60,7 @@ function reportException(
         }
         global.RN$notifyOfFatalException?.();
       }
-      NativeExceptionsManager.reportException(data);
+      reportExceptionData(data);
     }
   }
 }
