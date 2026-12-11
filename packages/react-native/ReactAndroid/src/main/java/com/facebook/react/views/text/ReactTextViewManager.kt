@@ -59,6 +59,11 @@ public constructor(
     BaseViewManager<ReactTextView, LayoutShadowNode>(),
     IViewManagerWithChildren,
     ReactTextViewManagerCallback {
+
+  /** Whether [onPostProcessSpannable] does anything with the text. */
+  internal val postProcessesSpannables: Boolean
+    get() = reactTextViewManagerCallback != null
+
   init {
     if (ReactNativeFeatureFlags.enableViewRecyclingForText()) {
       setupViewRecycling()

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<178661bef392ade020533eba381b175c>>
+ * @generated SignedSource<<11b07a1969eaacd01865eb4cb2130ddd>>
  */
 
 /**
@@ -285,6 +285,11 @@ class ReactNativeFeatureFlags {
    * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
    */
   RN_EXPORT static bool enableNativeCSSParsing();
+
+  /**
+   * Lays out Android text with a single plain style without style spans, with the style on the paint instead. Needs enablePreparedTextLayout.
+   */
+  RN_EXPORT static bool enablePlainTextLayoutAndroid();
 
   /**
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.

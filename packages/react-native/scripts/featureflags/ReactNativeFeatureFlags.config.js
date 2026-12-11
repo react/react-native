@@ -576,6 +576,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enablePlainTextLayoutAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-11',
+        description:
+          'Lays out Android text with a single plain style without style spans, with the style on the paint instead. Needs enablePreparedTextLayout.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePreallocatedPropsDiffOnInsertAndroid: {
       defaultValue: false,
       metadata: {

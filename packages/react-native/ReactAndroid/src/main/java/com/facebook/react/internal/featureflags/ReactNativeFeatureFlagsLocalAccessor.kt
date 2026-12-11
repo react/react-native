@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<889ae5be3704880bceabd687bb367c46>>
+ * @generated SignedSource<<2acc1ac887c3162e00ff5e5c82d73806>>
  */
 
 /**
@@ -73,6 +73,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
+  private var enablePlainTextLayoutAndroidCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
@@ -615,6 +616,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableNativeCSSParsing()
       accessedFeatureFlags.add("enableNativeCSSParsing")
       enableNativeCSSParsingCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePlainTextLayoutAndroid(): Boolean {
+    var cached = enablePlainTextLayoutAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enablePlainTextLayoutAndroid()
+      accessedFeatureFlags.add("enablePlainTextLayoutAndroid")
+      enablePlainTextLayoutAndroidCache = cached
     }
     return cached
   }

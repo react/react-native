@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0b6fca85c411c9ef68592c1296ccbc4d>>
+ * @generated SignedSource<<4a331b9b401760b927c99dfa873d09f0>>
  */
 
 /**
@@ -323,6 +323,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableNativeCSSParsing(): Boolean = accessor.enableNativeCSSParsing()
+
+  /**
+   * Lays out Android text with a single plain style without style spans, with the style on the paint instead. Needs enablePreparedTextLayout.
+   */
+  @JvmStatic
+  public fun enablePlainTextLayoutAndroid(): Boolean = accessor.enablePlainTextLayoutAndroid()
 
   /**
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.

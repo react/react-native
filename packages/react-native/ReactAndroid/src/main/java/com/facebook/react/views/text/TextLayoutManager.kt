@@ -547,6 +547,7 @@ internal object TextLayoutManager {
       val height: Double,
   )
 
+  // Keep isPlainTextFragment in sync with the spans this creates.
   @OptIn(UnstableReactNativeAPI::class)
   private fun buildSpannableFromFragmentsOptimized(
       assets: AssetManager,
@@ -554,13 +555,16 @@ internal object TextLayoutManager {
       fragments: MapBuffer,
       outputReactTags: IntArray?,
       textEffectRegistry: TextEffectRegistry?,
+      firstFragmentProps: TextAttributeProps? = null,
   ): Spannable {
     val text = StringBuilder()
     val parsedFragments = ArrayList<FragmentAttributes>(fragments.count)
 
     for (i in 0 until fragments.count) {
       val fragment = fragments.getMapBuffer(i)
-      val props = TextAttributeProps.fromMapBuffer(fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES))
+      val props =
+          firstFragmentProps?.takeIf { i == 0 }
+              ?: TextAttributeProps.fromMapBuffer(fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES))
       val fragmentText = TextTransform.apply(fragment.getString(FR_KEY_STRING), props.textTransform)
       text.append(fragmentText)
       parsedFragments.add(
@@ -852,6 +856,7 @@ internal object TextLayoutManager {
       reactTextViewManagerCallback: ReactTextViewManagerCallback?,
       outputReactTags: IntArray?,
       textEffectRegistry: TextEffectRegistry? = null,
+      firstFragmentProps: TextAttributeProps? = null,
   ): Spannable {
     if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
       val spannable =
@@ -861,6 +866,7 @@ internal object TextLayoutManager {
               fragments,
               outputReactTags,
               textEffectRegistry,
+              firstFragmentProps,
           )
 
       reactTextViewManagerCallback?.onPostProcessSpannable(spannable)
@@ -1486,6 +1492,32 @@ internal object TextLayoutManager {
       textEffectRegistry: TextEffectRegistry? = null,
   ): PreparedLayout {
     val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
+    val baseTextAttributes =
+        TextAttributeProps.fromMapBuffer(attributedString.getMapBuffer(AS_KEY_BASE_ATTRIBUTES))
+    var firstFragmentProps: TextAttributeProps? = null
+    if (ReactNativeFeatureFlags.enablePlainTextLayoutAndroid() && fragments.count == 1) {
+      val fragment = fragments.getMapBuffer(0)
+      val props = TextAttributeProps.fromMapBuffer(fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES))
+      createPlainTextPreparedLayout(
+              assets,
+              fontWeightAdjustment,
+              attributedString,
+              fragment,
+              props,
+              baseTextAttributes,
+              paragraphAttributes,
+              width,
+              widthYogaMeasureMode,
+              height,
+              heightYogaMeasureMode,
+              reactTextViewManagerCallback,
+          )
+          ?.let {
+            return it
+          }
+      firstFragmentProps = props
+    }
+
     val reactTags = IntArray(fragments.count)
     val text =
         createSpannableFromAttributedString(
@@ -1495,13 +1527,39 @@ internal object TextLayoutManager {
             reactTextViewManagerCallback,
             reactTags,
             textEffectRegistry,
+            firstFragmentProps,
         )
-    val baseTextAttributes =
-        TextAttributeProps.fromMapBuffer(attributedString.getMapBuffer(AS_KEY_BASE_ATTRIBUTES))
+    return createPreparedLayout(
+        text,
+        newPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment),
+        reactTags,
+        baseTextAttributes,
+        attributedString,
+        paragraphAttributes,
+        width,
+        widthYogaMeasureMode,
+        height,
+        heightYogaMeasureMode,
+    )
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun createPreparedLayout(
+      text: Spannable,
+      paint: TextPaint,
+      reactTags: IntArray,
+      baseTextAttributes: TextAttributeProps,
+      attributedString: ReadableMapBuffer,
+      paragraphAttributes: ReadableMapBuffer,
+      width: Float,
+      widthYogaMeasureMode: YogaMeasureMode,
+      height: Float,
+      heightYogaMeasureMode: YogaMeasureMode,
+  ): PreparedLayout {
     val result =
         createLayout(
             text,
-            newPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment),
+            paint,
             attributedString,
             paragraphAttributes,
             width,
@@ -1536,6 +1594,124 @@ internal object TextLayoutManager {
         sourceText = text,
     )
   }
+
+  /**
+   * Lays out text made of a single fragment whose only styles are its font, size, letter spacing
+   * and color, and whose font metrics are its paragraph's base attributes, as text without style
+   * spans. The paint made from the base attributes, with the fragment's color, measures and draws
+   * it the same as the spans would. Android then measures and draws the text without walking style
+   * spans. Returns null for any other text.
+   */
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun createPlainTextPreparedLayout(
+      assets: AssetManager,
+      fontWeightAdjustment: Int,
+      attributedString: ReadableMapBuffer,
+      fragment: MapBuffer,
+      props: TextAttributeProps,
+      baseTextAttributes: TextAttributeProps,
+      paragraphAttributes: ReadableMapBuffer,
+      width: Float,
+      widthYogaMeasureMode: YogaMeasureMode,
+      height: Float,
+      heightYogaMeasureMode: YogaMeasureMode,
+      reactTextViewManagerCallback: ReactTextViewManagerCallback?,
+  ): PreparedLayout? {
+    // A callback may read or add spans, which this text doesn't have.
+    if (postProcessesSpannables(reactTextViewManagerCallback)) {
+      return null
+    }
+    if (fragment.contains(FR_KEY_IS_ATTACHMENT) && fragment.getBoolean(FR_KEY_IS_ATTACHMENT)) {
+      return null
+    }
+    // Font size fitting changes the size spans, which this text does not have.
+    if (
+        paragraphAttributes.contains(PA_KEY_ADJUST_FONT_SIZE_TO_FIT) &&
+            paragraphAttributes.getBoolean(PA_KEY_ADJUST_FONT_SIZE_TO_FIT)
+    ) {
+      return null
+    }
+    if (!isPlainTextFragment(props)) {
+      return null
+    }
+    // Android measures some things with the paint alone, which spanned text keeps at the base
+    // attributes: the ellipsis, and the empty line after a trailing newline. Those only match when
+    // the fragment's font metrics are the base's.
+    if (!hasBaseFontMetrics(props, baseTextAttributes)) {
+      return null
+    }
+    val string = TextTransform.apply(fragment.getString(FR_KEY_STRING), props.textTransform)
+
+    val text = SpannableString(string)
+    // Touch handling finds the fragment under a touch through this span.
+    text.setSpan(ReactFragmentIndexSpan(0), 0, text.length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+
+    // The fragment's font metrics are the base attributes', which the paint has already, so only
+    // the color is left to apply.
+    val paint = newPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment)
+    if (props.isColorSet) {
+      props.color?.let { paint.color = it }
+    }
+    val reactTag =
+        if (fragment.contains(FR_KEY_REACT_TAG)) fragment.getInt(FR_KEY_REACT_TAG) else View.NO_ID
+
+    return createPreparedLayout(
+        text,
+        paint,
+        intArrayOf(reactTag),
+        baseTextAttributes,
+        attributedString,
+        paragraphAttributes,
+        width,
+        widthYogaMeasureMode,
+        height,
+        heightYogaMeasureMode,
+    )
+  }
+
+  private fun postProcessesSpannables(callback: ReactTextViewManagerCallback?): Boolean =
+      when (callback) {
+        null -> false
+        // A subclass may override onPostProcessSpannable itself.
+        else ->
+            when (callback.javaClass) {
+              PreparedLayoutTextViewManager::class.java ->
+                  (callback as PreparedLayoutTextViewManager).postProcessesSpannables
+              ReactTextViewManager::class.java ->
+                  (callback as ReactTextViewManager).postProcessesSpannables
+              else -> true
+            }
+      }
+
+  private fun hasBaseFontMetrics(
+      props: TextAttributeProps,
+      base: TextAttributeProps,
+  ): Boolean =
+      props.fontSize == base.fontSize &&
+          props.fontStyle == base.fontStyle &&
+          props.fontWeight == base.fontWeight &&
+          props.fontFamily == base.fontFamily &&
+          props.fontFeatureSettings == base.fontFeatureSettings &&
+          props.fontVariationSettings == base.fontVariationSettings &&
+          props.isLetterSpacingSet == base.isLetterSpacingSet &&
+          (!props.isLetterSpacingSet || props.letterSpacing == base.letterSpacing)
+
+  /**
+   * Whether every span [buildSpannableFromFragmentsOptimized] creates for this fragment can be
+   * replaced by paint attributes. Spans that draw nothing (a transparent background, full opacity)
+   * don't count.
+   */
+  private fun isPlainTextFragment(props: TextAttributeProps): Boolean =
+      !isInlineInteractiveRole(props.role, props.accessibilityRole) &&
+          !(props.isBackgroundColorSet && Color.alpha(props.backgroundColor ?: 0) != 0) &&
+          (props.opacity.isNaN() || props.opacity == 1f) &&
+          !props.isUnderlineTextDecorationSet &&
+          !props.isLineThroughTextDecorationSet &&
+          !((props.textShadowOffsetDx != 0f ||
+              props.textShadowOffsetDy != 0f ||
+              props.textShadowRadius != 0f) && Color.alpha(props.textShadowColor) != 0) &&
+          props.lineHeight.isNaN() &&
+          props.textEffects.isEmpty()
 
   /**
    * How much taller rounding line heights up to whole pixels made a layout than the line heights

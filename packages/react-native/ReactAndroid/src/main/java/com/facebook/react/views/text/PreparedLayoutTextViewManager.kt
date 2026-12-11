@@ -42,6 +42,10 @@ internal class PreparedLayoutTextViewManager :
     ReactTextViewManagerCallback {
   private val reactTextViewManagerCallback: ReactTextViewManagerCallback?
 
+  /** Whether [onPostProcessSpannable] does anything with the text. */
+  internal val postProcessesSpannables: Boolean
+    get() = reactTextViewManagerCallback != null
+
   @JvmOverloads
   constructor(reactTextViewManagerCallback: ReactTextViewManagerCallback? = null) : super() {
     this.reactTextViewManagerCallback = reactTextViewManagerCallback
