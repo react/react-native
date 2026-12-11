@@ -34,7 +34,7 @@ export const TARGET_KEY = Symbol('target');
 export const EVENT_INIT_TIMESTAMP_KEY = Symbol('eventInitTimestamp');
 
 export interface EventInitWithTimestamp extends EventInit {
-  [EVENT_INIT_TIMESTAMP_KEY]?: number;
+  readonly [key: symbol]: number | void;
 }
 
 // Internal slots used by the React Native renderer to pass pre-resolved
