@@ -420,7 +420,7 @@ facebook::react::ComponentDescriptorProvider facebook::react::concreteComponentD
 template <typename DestinationTimePointT, typename SourceTimePointT, typename DestnationClockT = typename DestinationTimePointT::clock, typename SourceClockT = typename SourceTimePointT::clock>
 DestinationTimePointT facebook::react::clockCast(SourceTimePointT timePoint);
 template <typename T, typename U = T>
-T facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const char* name, const T& sourceValue, const U& defaultValue);
+T facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, facebook::react::RawPropName name, const T& sourceValue, const U& defaultValue);
 template <typename T>
 T facebook::react::get(const facebook::react::AnimatedPropBase& animatedProp);
 template <typename T>
@@ -1892,6 +1892,12 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
 
+class facebook::react::RawPropName {
+  public constexpr std::string_view view() const noexcept;
+  template <std::size_t Size>
+  public consteval RawPropName(const char(&name)[Size]);
+}
+
 class facebook::react::RawProps {
   public RawProps();
   public RawProps(const facebook::react::RawProps& other) noexcept;
@@ -1899,8 +1905,9 @@ class facebook::react::RawProps {
   public RawProps(facebook::react::RawProps&& other) noexcept = default;
   public RawProps(folly::dynamic dynamic) noexcept;
   public bool isEmpty() const noexcept;
-  public const facebook::react::RawValue* at(const char* name) const noexcept;
   public const facebook::react::RawValue* at(const char* name, const char* prefix, const char* suffix) const noexcept;
+  public const facebook::react::RawValue* at(facebook::react::RawPropName name) const noexcept;
+  public const facebook::react::RawValue* atRuntime(std::string_view name) const noexcept;
   public const folly::dynamic* getDynamic() const noexcept;
   public facebook::react::RawProps& operator=(const facebook::react::RawProps& other) noexcept = delete;
   public facebook::react::RawProps& operator=(facebook::react::RawProps&& other) noexcept = delete;

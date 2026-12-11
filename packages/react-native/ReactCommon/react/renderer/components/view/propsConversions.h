@@ -384,37 +384,37 @@ convertRawProp(const PropsParserContext &context, const RawProps &rawProps, cons
 }
 
 struct CascadedRectangleCornersNames {
-  const char *topLeft;
-  const char *topRight;
-  const char *bottomLeft;
-  const char *bottomRight;
-  const char *topStart;
-  const char *topEnd;
-  const char *bottomStart;
-  const char *bottomEnd;
-  const char *endEnd;
-  const char *endStart;
-  const char *startEnd;
-  const char *startStart;
-  const char *all;
+  RawPropName topLeft;
+  RawPropName topRight;
+  RawPropName bottomLeft;
+  RawPropName bottomRight;
+  RawPropName topStart;
+  RawPropName topEnd;
+  RawPropName bottomStart;
+  RawPropName bottomEnd;
+  RawPropName endEnd;
+  RawPropName endStart;
+  RawPropName startEnd;
+  RawPropName startStart;
+  RawPropName all;
 };
 
 struct CascadedRectangleEdgesNames {
-  const char *left;
-  const char *right;
-  const char *top;
-  const char *bottom;
-  const char *start;
-  const char *end;
-  const char *horizontal;
-  const char *vertical;
-  const char *block;
-  const char *blockEnd;
-  const char *blockStart;
-  const char *inline_;
-  const char *inlineEnd;
-  const char *inlineStart;
-  const char *all;
+  RawPropName left;
+  RawPropName right;
+  RawPropName top;
+  RawPropName bottom;
+  RawPropName start;
+  RawPropName end;
+  RawPropName horizontal;
+  RawPropName vertical;
+  RawPropName block;
+  RawPropName blockEnd;
+  RawPropName blockStart;
+  RawPropName inline_;
+  RawPropName inlineEnd;
+  RawPropName inlineStart;
+  RawPropName all;
 };
 
 // This can be deleted when non-iterator ViewProp parsing is deleted
