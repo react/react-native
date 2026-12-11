@@ -33,6 +33,10 @@ type Props<T> = {
   bottomInset?: number,
   page: 'examples_page' | 'components_page',
   sections: ReadonlyArray<SectionData<T>>,
+  filterText?: string,
+  onFilterTextChange?: (filterText: string) => unknown,
+  category?: string,
+  onCategoryChange?: (category: string) => unknown,
   ...
 };
 
@@ -41,8 +45,31 @@ type State = {filter: string, category: string, ...};
 class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
   state: State = {filter: '', category: ''};
 
+  _getFilterText(): string {
+    return this.props.filterText ?? this.state.filter;
+  }
+
+  _getCategory(): string {
+    return this.props.category ?? this.state.category;
+  }
+
+  _handleFilterTextChange: (text: string) => void = text => {
+    if (this.props.filterText === undefined) {
+      this.setState({filter: text});
+    }
+    this.props.onFilterTextChange?.(text);
+  };
+
+  _handleCategoryChange: (category: string) => void = category => {
+    if (this.props.category === undefined) {
+      this.setState({category});
+    }
+    this.props.onCategoryChange?.(category);
+  };
+
   render(): React.Node {
-    const filterText = this.state.filter;
+    const filterText = this._getFilterText();
+    const category = this._getCategory();
     let filterRegex = /.*/;
 
     try {
@@ -56,7 +83,6 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
     }
 
     const filter = (example: T) => {
-      const category = this.state.category;
       return (
         this.props.disableSearch ||
         this.props.filter({example, filterRegex, category})
@@ -68,7 +94,7 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
       data: section.data.filter(filter),
     }));
 
-    if (this.state.filter.trim() !== '' || this.state.category.trim() !== '') {
+    if (filterText.trim() !== '' || category.trim() !== '') {
       filteredSections = filteredSections.filter(
         section => section.title !== 'Recently Viewed',
       );
@@ -137,9 +163,7 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
                   autoCapitalize="none"
                   autoCorrect={false}
                   clearButtonMode="always"
-                  onChangeText={text => {
-                    this.setState(() => ({filter: text}));
-                  }}
+                  onChangeText={this._handleFilterTextChange}
                   placeholder="Search..."
                   placeholderTextColor={theme.PlaceholderTextColor}
                   underlineColorAndroid="transparent"
@@ -152,14 +176,13 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
                     },
                   ]}
                   testID={this.props.testID}
-                  value={this.state.filter}
+                  value={this._getFilterText()}
                 />
               </View>
               {!this.props.hideFilterPills && (
                 <RNTesterListFilters
-                  onFilterButtonPress={filterLabel =>
-                    this.setState({category: filterLabel})
-                  }
+                  currentFilter={this._getCategory()}
+                  onFilterButtonPress={this._handleCategoryChange}
                 />
               )}
             </View>
