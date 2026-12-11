@@ -27,6 +27,7 @@ export {default as NativeExceptionsManager} from '../Libraries/Core/NativeExcept
 export {default as NativeRedBox} from '../Libraries/NativeModules/specs/NativeRedBox';
 export {default as NativeSourceCode} from '../Libraries/NativeModules/specs/NativeSourceCode';
 export {PressabilityDebugView} from '../Libraries/Pressability/PressabilityDebug';
+export {default as TextInputState} from '../Libraries/Components/TextInput/TextInputState';
 export {default as insetsDiffer} from '../Libraries/Utilities/differ/insetsDiffer';
 export {default as pointsDiffer} from '../Libraries/Utilities/differ/pointsDiffer';
 export {default as processColorArray} from '../Libraries/StyleSheet/processColorArray';
