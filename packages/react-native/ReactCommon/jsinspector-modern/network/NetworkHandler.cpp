@@ -58,8 +58,15 @@ void NetworkHandler::disableAgent(size_t agentId) {
   if (agents_.empty()) {
     enabled_.store(false, std::memory_order_release);
 
-    std::lock_guard<std::mutex> lock2(requestBodyMutex_);
-    responseBodyBuffer_.clear();
+    {
+      std::lock_guard<std::mutex> metadataLock(requestMetadataMutex_);
+      resourceTypeMap_.clear();
+      requestInitiatorById_.clear();
+    }
+    {
+      std::lock_guard<std::mutex> bodyLock(requestBodyMutex_);
+      responseBodyBuffer_.clear();
+    }
   }
 }
 
@@ -172,6 +179,11 @@ void NetworkHandler::onLoadingFinished(
     return;
   }
 
+  {
+    std::lock_guard<std::mutex> lock(requestMetadataMutex_);
+    resourceTypeMap_.erase(requestId);
+  }
+
   auto params = cdp::network::LoadingFinishedParams{
       .requestId = requestId,
       .timestamp = getCurrentUnixTimestampSeconds(),
@@ -189,21 +201,27 @@ void NetworkHandler::onLoadingFailed(
     return;
   }
 
+  std::string resourceType = "Other";
   {
     std::lock_guard<std::mutex> lock(requestMetadataMutex_);
-    auto params = cdp::network::LoadingFailedParams{
-        .requestId = requestId,
-        .timestamp = getCurrentUnixTimestampSeconds(),
-        .type = resourceTypeMap_.find(requestId) != resourceTypeMap_.end()
-            ? resourceTypeMap_.at(requestId)
-            : "Other",
-        .errorText = cancelled ? "net::ERR_ABORTED" : "net::ERR_FAILED",
-        .canceled = cancelled,
-    };
-
-    sendToAllAgents(
-        cdp::jsonNotification("Network.loadingFailed", params.toDynamic()));
+    if (auto it = resourceTypeMap_.find(requestId);
+        it != resourceTypeMap_.end()) {
+      resourceType = std::move(it->second);
+      resourceTypeMap_.erase(it);
+    }
+    requestInitiatorById_.erase(requestId);
   }
+
+  auto params = cdp::network::LoadingFailedParams{
+      .requestId = requestId,
+      .timestamp = getCurrentUnixTimestampSeconds(),
+      .type = std::move(resourceType),
+      .errorText = cancelled ? "net::ERR_ABORTED" : "net::ERR_FAILED",
+      .canceled = cancelled,
+  };
+
+  sendToAllAgents(
+      cdp::jsonNotification("Network.loadingFailed", params.toDynamic()));
 }
 
 void NetworkHandler::onWebSocketCreated(
