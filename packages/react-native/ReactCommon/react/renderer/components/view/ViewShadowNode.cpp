@@ -75,7 +75,8 @@ void ViewShadowNode::initialize() noexcept {
       !viewProps.accessibilityActions.empty() ||
       viewProps.onAccessibilityEscape || viewProps.onAccessibilityMagicTap ||
       viewProps.accessibilityShowsLargeContentViewer ||
-      viewProps.accessibilityIgnoresInvertColors;
+      viewProps.accessibilityIgnoresInvertColors ||
+      viewProps.clipPath != nullptr;
 
   bool formsView = formsStackingContext ||
       isColorMeaningful(viewProps.backgroundColor) || hasBorder() ||
