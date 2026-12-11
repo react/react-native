@@ -50,6 +50,10 @@ module.exports = {
     'cpp',
     'h',
   ] /*:: as ReadonlyArray<string> */,
+  modulePathIgnorePatterns: [
+    ...baseConfig.modulePathIgnorePatterns,
+    '<rootDir>/private/react-native-fantom/build/',
+  ] /*:: as ReadonlyArray<string> */,
   testRegex: FANTOM_TEST_REGEX,
   testPathIgnorePatterns: baseConfig.testPathIgnorePatterns,
   transformIgnorePatterns: ['.*'],
