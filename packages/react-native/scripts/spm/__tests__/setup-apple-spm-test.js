@@ -138,6 +138,14 @@ function mkXcodeproj(appRoot, name, {cocoapods = false} = {}) {
   return dir;
 }
 
+// Create an xcodeproj fixture stored as project.xcproj (Xcode 27.2).
+function mkXcprojXcodeproj(appRoot, name) {
+  const dir = path.join(appRoot, name);
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, 'project.xcproj'), '{}\n');
+  return dir;
+}
+
 // A Debug or Release artifact slot that passes validation: every required
 // XCFramework directory, listed in artifacts.json.
 function writeCompleteArtifactSlot(root, flavor) {
@@ -1009,6 +1017,105 @@ describe('CocoaPods conversion', () => {
     expectCocoaPodsAdvice();
     expectNoPipelineOutput(xcodeproj);
     expect(fs.readFileSync(podfilePath, 'utf8')).toBe(STOCK_PODFILE);
+  });
+
+  describe('a project stored as project.xcproj', () => {
+    const CONVERT_ADVICE =
+      'Convert it with `xcodebuild -project MyApp.xcodeproj -convert-project pbxproj`';
+    const RESTORE_ADVICE =
+      'restore the project.pbxproj version of the project from version control';
+
+    function mkInjectedXcprojProject() {
+      const xcodeproj = mkXcprojXcodeproj(appRoot, 'MyApp.xcodeproj');
+      mkInjectedXcodeproj(appRoot, 'MyApp.xcodeproj', {
+        gitignore: {created: true, lines: ['build/']},
+      });
+      fs.writeFileSync(path.join(appRoot, '.gitignore'), 'build/\n');
+      return xcodeproj;
+    }
+
+    function expectRefused(action) {
+      expect(process.exitCode).toBe(1);
+      expect(errors()).toContain(
+        `MyApp.xcodeproj is stored as project.xcproj, which \`spm ${action}\` cannot edit.`,
+      );
+      expect(mockPodCalls).toEqual([]);
+      expect(fs.existsSync(path.join(appRoot, 'build'))).toBe(false);
+    }
+
+    it('refuses `spm add` before any change, and says how to convert it', async () => {
+      const xcodeproj = mkXcprojXcodeproj(appRoot, 'MyApp.xcodeproj');
+      fs.writeFileSync(podfilePath, STOCK_PODFILE);
+
+      await runAdd('--deintegrate');
+
+      expectRefused('add');
+      expect(errors()).toContain(CONVERT_ADVICE);
+      expectNoPipelineOutput(xcodeproj);
+      expect(mockInjectorCalls).toEqual([]);
+    });
+
+    it('refuses `spm update` of an injected project before any change', async () => {
+      const xcodeproj = mkInjectedXcprojProject();
+      const marker = fs.readFileSync(
+        path.join(xcodeproj, SPM_INJECTED_MARKER),
+        'utf8',
+      );
+      mockAutolinkingSourceDir = appRoot;
+      mockInjectorCalls = [];
+
+      await main(['update']);
+
+      expectRefused('update');
+      expect(errors()).toContain(RESTORE_ADVICE);
+      expect(mockInjectorCalls).toEqual([]);
+      expect(
+        fs.readFileSync(path.join(xcodeproj, SPM_INJECTED_MARKER), 'utf8'),
+      ).toBe(marker);
+    });
+
+    it('refuses to edit the project at the end of `spm scaffold`', async () => {
+      mkInjectedXcprojProject();
+      const artifacts = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'spm-artifacts-'),
+      );
+      writeCompleteArtifactSlot(artifacts, 'debug');
+      writeCompleteArtifactSlot(artifacts, 'release');
+      mockAutolinkingSourceDir = appRoot;
+      mockInjectorCalls = [];
+
+      await main([
+        'scaffold',
+        '--skip-codegen',
+        '--version',
+        '0.85.0',
+        '--download',
+        'skip',
+        '--artifacts',
+        artifacts,
+      ]).finally(() => fs.rmSync(artifacts, {recursive: true, force: true}));
+
+      expect(process.exitCode).toBe(1);
+      expect(errors()).toContain('`spm scaffold` cannot edit.');
+      expect(errors()).toContain(RESTORE_ADVICE);
+      expect(mockInjectorCalls).toEqual([]);
+    });
+
+    it('refuses `spm deinit`, and keeps the marker and .gitignore', async () => {
+      const xcodeproj = mkInjectedXcprojProject();
+
+      await main(['deinit']);
+
+      expectRefused('deinit');
+      expect(errors()).toContain(RESTORE_ADVICE);
+      expect(fs.existsSync(path.join(xcodeproj, SPM_INJECTED_MARKER))).toBe(
+        true,
+      );
+      expect(fs.readFileSync(path.join(appRoot, '.gitignore'), 'utf8')).toBe(
+        'build/\n',
+      );
+      expect(output(logSpy)).not.toContain('nothing to remove');
+    });
   });
 
   describe('deinit', () => {

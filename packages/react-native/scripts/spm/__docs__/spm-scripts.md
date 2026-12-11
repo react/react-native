@@ -365,6 +365,20 @@ recorded. It removes the settings that version added and puts back any value it
 replaced. An array that version promoted from a scalar goes back to its original
 value, so **members you added to it by hand are lost**.
 
+### `project.xcproj` projects
+
+Xcode 27.2 can store a project as `project.xcproj` instead of `project.pbxproj`.
+Such a project builds, and its Sync build phase runs as usual. `add`, `update`,
+`scaffold` and `deinit` edit `project.pbxproj` only, and stop with an error on a
+`project.xcproj` project. `scaffold` writes its manifests first.
+
+- **Before `spm add`**: convert the project with
+  `xcodebuild -project MyApp.xcodeproj -convert-project pbxproj`, run `spm add`,
+  then convert it back with `-convert-project xcproj`.
+- **After `spm add`**: restore the `project.pbxproj` version of the project from
+  version control. Converting an injected project back assigns new object IDs,
+  which `.spm-injected.json` does not list, so `update` and `deinit` refuse it.
+
 ## Environment variables
 
 | Variable                                     | Effect                                                                                                                                                                                                                        |
@@ -738,6 +752,7 @@ across apps; refresh it with `react-native spm update --download force`.
 | `<Name> (<id>) is a precompiled framework from an autolinking plugin, but the Xcode project does not link it` (exit 2) | A plugin provides a framework on this machine that the committed project does not link. Run `npx react-native spm update` and commit the project: every machine on the team then has to precompile the framework.                                                                                                                                                           |
 | `The Xcode project links <Name>.framework, but no autolinking plugin provides it on this machine` (exit 2)             | The committed project links a framework that this machine has not precompiled. Running `npx react-native spm update` removes the framework from the committed project for the whole team. Instead, precompile it, then run `npx react-native spm sync`.                                                                                                                     |
 | `spm update` or `spm deinit` fails: "has new object IDs since `spm add`"                                               | The project's objects no longer carry the IDs that `add` recorded. Xcode assigns new IDs when it converts a project to `project.xcproj` and back. Restore `project.pbxproj` from version control, to a version from before the IDs changed.                                                                                                                                 |
+| `spm add`, `update` or `deinit` fails: "is stored as project.xcproj"                                                   | These actions edit `project.pbxproj` only. See [`project.xcproj` projects](#projectxcproj-projects).                                                                                                                                                                                                                                                                        |
 | `SPM Swift name collision`                                                                                             | Two libraries resolved to one Swift name, or one took a name React Native reserves. Set `swiftpmConfig.name` in the library's package.json — see [Library names](#library-names)                                                                                                                                                                                            |
 | Missing headers                                                                                                        | Re-run `react-native spm`                                                                                                                                                                                                                                                                                                                                                   |
 | "not contained in target"                                                                                              | Re-run setup (regenerates file-level symlinks)                                                                                                                                                                                                                                                                                                                              |
