@@ -153,23 +153,72 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         return
       }
       field = mimeTypes
-      if (mimeTypes == null) {
-        ViewCompat.setOnReceiveContentListener(this, null, null)
-      } else {
+      if (mimeTypes != null) {
         warmUpMimeTypeMap()
-        ViewCompat.setOnReceiveContentListener(
-            this,
-            receiveContentMimeTypes(mimeTypes),
-            pasteContentListener,
-        )
       }
-      if (isFocused) {
-        inputMethodManager.restartInput(this)
-      }
+      updateReceiveContentListener()
     }
 
-  private val pasteContentListener = OnReceiveContentListener { _, payload ->
-    onReceivePasteContent(payload)
+  private var subclassReceiveContentMimeTypes: Array<String>? = null
+  private var subclassReceiveContentListener: OnReceiveContentListener? = null
+
+  /**
+   * A view has only one receive-content listener, and `onPaste` uses it. A subclass that handles
+   * received content, such as keyboard images, sets its listener here and not with
+   * [ViewCompat.setOnReceiveContentListener], so that `onPaste` does not replace or remove it.
+   *
+   * The listener gets the content that matches [mimeTypes] before `onPaste`. The content that it
+   * returns goes on to `onPaste` and then to the default handling. Pass null to remove the
+   * listener.
+   */
+  protected fun setReceiveContentListener(
+      mimeTypes: Array<String>?,
+      listener: OnReceiveContentListener?,
+  ) {
+    if (listener == null || mimeTypes.isNullOrEmpty()) {
+      subclassReceiveContentMimeTypes = null
+      subclassReceiveContentListener = null
+    } else {
+      subclassReceiveContentMimeTypes = mimeTypes.copyOf()
+      subclassReceiveContentListener = listener
+    }
+    updateReceiveContentListener()
+  }
+
+  private fun updateReceiveContentListener() {
+    val pasteTypes = acceptPasteTypes
+    val subclassTypes = subclassReceiveContentMimeTypes
+    if (pasteTypes == null && subclassTypes == null) {
+      ViewCompat.setOnReceiveContentListener(this, null, null)
+    } else {
+      val mimeTypes = linkedSetOf<String>()
+      pasteTypes?.let { mimeTypes.addAll(receiveContentMimeTypes(it)) }
+      subclassTypes?.let { mimeTypes.addAll(it) }
+      ViewCompat.setOnReceiveContentListener(
+          this,
+          mimeTypes.toTypedArray(),
+          receiveContentListener,
+      )
+    }
+    if (isFocused) {
+      inputMethodManager.restartInput(this)
+    }
+  }
+
+  private val receiveContentListener = OnReceiveContentListener { view, payload ->
+    val subclassListener = subclassReceiveContentListener
+    val subclassTypes = subclassReceiveContentMimeTypes
+    val remaining =
+        if (
+            subclassListener != null &&
+                subclassTypes != null &&
+                subclassTypes.any { payload.clip.description.hasMimeType(it) }
+        ) {
+          subclassListener.onReceiveContent(view, payload)
+        } else {
+          payload
+        }
+    remaining?.let(::onReceivePasteContent)
   }
 
   private var disableFullscreen: Boolean
@@ -1394,7 +1443,18 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       if (uri == null || item.text != null || item.htmlText != null) {
         continue
       }
-      val mimeType = pastedItemMimeType(uri, clip)?.let(::baseMimeType) ?: continue
+      val mimeType =
+          try {
+                pastedItemMimeType(uri, clip)
+              } catch (e: RuntimeException) {
+                // `getType` throws SecurityException or IllegalArgumentException for a URI that
+                // this
+                // app cannot read. Skip the item, as a file that cannot be read.
+                FLog.w(TAG, "Could not get the type of pasted content", e)
+                fileItems.add(item)
+                continue
+              }
+              ?.let(::baseMimeType) ?: continue
       if (mimeType.startsWith("text/")) {
         continue
       }
@@ -1452,8 +1512,11 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             val length =
                 if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
                 else descriptor.parcelFileDescriptor.statSize
-            // A byte array cannot hold more than Int.MAX_VALUE bytes.
-            if (length > Int.MAX_VALUE) {
+            // A byte array cannot hold more than Int.MAX_VALUE bytes. A file that is larger than
+            // the
+            // free heap is skipped before the read, because the failed allocation blocks the UI
+            // thread before it throws OutOfMemoryError.
+            if (length > Int.MAX_VALUE || length > freeHeapBytes()) {
               FLog.w(TAG, "Pasted content is too large to read")
               return null
             }
@@ -1666,6 +1729,12 @@ private fun warmUpMimeTypeMap() {
         )
         .start()
   }
+}
+
+/** The bytes that the heap can still grow by. */
+private fun freeHeapBytes(): Long {
+  val runtime = Runtime.getRuntime()
+  return runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
 }
 
 /** Lowercase MIME type without parameters, such as `;charset=utf-8`. */

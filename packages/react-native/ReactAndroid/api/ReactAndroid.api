@@ -6319,6 +6319,7 @@ public class com/facebook/react/views/textinput/ReactEditText : androidx/appcomp
 	public final fun setOnKeyPress (Z)V
 	public final fun setOverflow (Ljava/lang/String;)V
 	public final fun setPlaceholder (Ljava/lang/String;)V
+	protected final fun setReceiveContentListener ([Ljava/lang/String;Landroidx/core/view/OnReceiveContentListener;)V
 	public final fun setReturnKeyType (Ljava/lang/String;)V
 	public final fun setScrollWatcher (Lcom/facebook/react/views/textinput/ScrollWatcher;)V
 	public final fun setSelectTextOnFocus (Z)V
