@@ -109,6 +109,18 @@ static NSString *_Nullable RCTAcceptedPasteFileMIMEType(NSString *pasteboardType
   return mimeType;
 }
 
+// Like Android, an item with plain text is pasted as text, also when it has a file type, such as the
+// web archive that Safari adds to copied text.
+static BOOL RCTPasteboardItemHasPlainText(NSArray<NSString *> *itemTypes)
+{
+  for (NSString *pasteboardType in itemTypes) {
+    if ([[UTType typeWithIdentifier:pasteboardType] conformsToType:UTTypePlainText]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
 {
   NSString *baseName = @"file";
@@ -559,7 +571,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   }
 
   UIPasteboard *pasteboard = [UIPasteboard generalPasteboard];
-  NSString *text = pasteboard.hasStrings ? pasteboard.string : nil;
+  // `pasteboard.string` has only the first item. UIKit inserts the strings of all items, joined with a space.
+  NSArray<NSString *> *strings = pasteboard.hasStrings ? pasteboard.strings : nil;
+  NSString *text = strings.count > 0 ? [strings componentsJoinedByString:@" "] : nil;
   if (text == nil && pasteboard.hasURLs) {
     text = pasteboard.URL.absoluteString;
   }
@@ -568,6 +582,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   NSArray<NSArray<NSString *> *> *typesPerItem = [pasteboard pasteboardTypesForItemSet:nil];
   if (acceptPasteTypes.count > 0) {
     [typesPerItem enumerateObjectsUsingBlock:^(NSArray<NSString *> *itemTypes, NSUInteger index, BOOL *stop) {
+      if (RCTPasteboardItemHasPlainText(itemTypes)) {
+        return;
+      }
       // Pasteboard types are ordered by fidelity.
       for (NSString *pasteboardType in itemTypes) {
         NSString *mimeType = RCTAcceptedPasteFileMIMEType(pasteboardType, acceptPasteTypes);
@@ -612,6 +629,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
     return NO;
   }
   for (NSArray<NSString *> *itemTypes in [[UIPasteboard generalPasteboard] pasteboardTypesForItemSet:nil]) {
+    if (RCTPasteboardItemHasPlainText(itemTypes)) {
+      continue;
+    }
     for (NSString *pasteboardType in itemTypes) {
       if (RCTAcceptedPasteFileMIMEType(pasteboardType, acceptPasteTypes) != nil) {
         return YES;
