@@ -28,6 +28,7 @@ import com.facebook.react.uimanager.ReactAxOrderHelper
 import com.facebook.react.uimanager.Spacing
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -486,6 +487,11 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   }
 
   override fun getName(): String = REACT_CLASS
+
+  // Subclasses keep the reflective delegate, which also finds the props they declare
+  override fun getDelegate(): ViewManagerDelegate<ReactViewGroup> =
+      if (javaClass == ReactViewManager::class.java) ReactViewManagerDelegate(this)
+      else super.getDelegate()
 
   public override fun createViewInstance(context: ThemedReactContext): ReactViewGroup =
       ReactViewGroup(context)

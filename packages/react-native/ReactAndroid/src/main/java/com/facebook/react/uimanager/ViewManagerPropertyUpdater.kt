@@ -184,7 +184,7 @@ public object ViewManagerPropertyUpdater {
   }
 
   internal class GenericViewManagerDelegate<T : View>(private val manager: ViewManager<T, *>) :
-      ViewManagerDelegate<T> {
+      ViewManagerDelegate<T>, AnnotatedPropsDelegate {
     private val setter = findManagerSetter(manager.javaClass)
 
     @Suppress("ACCIDENTAL_OVERRIDE")
