@@ -25,6 +25,7 @@ import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
 import org.gradle.workers.WorkerExecutor
 
+@UntrackedTask(because = "Gradle can't replicate Metro's cache invalidation")
 abstract class BundleHermesCTask : DefaultTask() {
 
   init {
