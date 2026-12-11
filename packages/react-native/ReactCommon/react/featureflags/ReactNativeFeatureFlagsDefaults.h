@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0864f0a0847e230604ff6f42463f658c>>
+ * @generated SignedSource<<672bce7d38fdf064dd51cc86a66890c4>>
  */
 
 /**
@@ -62,10 +62,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableMountItemReorderingAndroid() override {
-    return false;
-  }
-
-  bool disableViewPreallocationAndroid() override {
     return false;
   }
 
@@ -242,7 +238,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableSwiftUIBasedFilters() override {
-    return false;
+    return true;
   }
 
   bool enableSynchronousTransformOverlay() override {
@@ -398,10 +394,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread() override {
-    return false;
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
     return false;
   }
 

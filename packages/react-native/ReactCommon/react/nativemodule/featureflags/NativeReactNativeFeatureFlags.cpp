@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<de8e82237c4439264dd2aeefb4f4759b>>
+ * @generated SignedSource<<bff4dd2f4aaa57ed18acfb3fe1a48263>>
  */
 
 /**
@@ -87,11 +87,6 @@ bool NativeReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroi
 bool NativeReactNativeFeatureFlags::disableMountItemReorderingAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::disableMountItemReorderingAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableViewPreallocationAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableViewPreallocationAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableAccessibilityOrder(
@@ -507,11 +502,6 @@ bool NativeReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommit(
 bool NativeReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThread(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThread();
-}
-
-bool NativeReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling();
 }
 
 bool NativeReactNativeFeatureFlags::useFabricInterop(

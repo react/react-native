@@ -134,16 +134,20 @@ internal object TextLayoutManager {
       ConcurrentHashMap<ReactContext, ConcurrentHashMap<Int, Spannable>>()
 
   // These wrappers mirror Android 15 APIs but use reflection because some internal targets still
-  // compile against Android 14. They return null when the API is unavailable or cannot be invoked.
-  private val setUseBoundsForWidthMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  // compile against Android 14. Resolved once in <clinit> (JVM-guaranteed thread-safe, avoiding
+  // SynchronizedLazyImpl on the hot layout path).
+  private val setUseBoundsForWidthMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          StaticLayout.Builder::class
+              .java
+              .getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun setUseBoundsForWidth(
       builder: StaticLayout.Builder,
@@ -155,18 +159,21 @@ internal object TextLayoutManager {
         null
       }
 
-  private val setShiftDrawingOffsetForStartOverhangMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod(
-              "setShiftDrawingOffsetForStartOverhang",
-              Boolean::class.javaPrimitiveType,
-          )
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  private val setShiftDrawingOffsetForStartOverhangMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          StaticLayout.Builder::class
+              .java
+              .getMethod(
+                  "setShiftDrawingOffsetForStartOverhang",
+                  Boolean::class.javaPrimitiveType,
+              )
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun setShiftDrawingOffsetForStartOverhang(
       builder: StaticLayout.Builder,
@@ -181,13 +188,16 @@ internal object TextLayoutManager {
         null
       }
 
-  private val computeDrawingBoundingBoxMethod: java.lang.reflect.Method? by lazy {
-    try {
-      Layout::class.java.getMethod("computeDrawingBoundingBox")
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  private val computeDrawingBoundingBoxMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          Layout::class.java.getMethod("computeDrawingBoundingBox")
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun computeDrawingBoundingBox(layout: Layout): RectF? =
       try {
@@ -222,48 +232,34 @@ internal object TextLayoutManager {
     getSpannableCache(reactContext)?.remove(reactTag)
   }
 
-  fun isRTL(attributedString: MapBuffer): Boolean {
-    // TODO: Don't read AS_KEY_FRAGMENTS, which may be expensive, and is not present when using
-    // cached Spannable
+  private fun firstFragmentTextAttributes(attributedString: MapBuffer): MapBuffer? {
     if (!attributedString.contains(AS_KEY_FRAGMENTS)) {
-      return false
+      return null
     }
-
     val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
     if (fragments.count == 0) {
-      return false
+      return null
     }
+    return fragments.getMapBuffer(0).getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
+  }
 
-    val fragment = fragments.getMapBuffer(0)
-    val textAttributes = fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
-
+  fun isRTL(attributedString: MapBuffer): Boolean {
+    val textAttributes = firstFragmentTextAttributes(attributedString) ?: return false
     if (!textAttributes.contains(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION)) {
       return false
     }
-
     return TextAttributeProps.getLayoutDirection(
         textAttributes.getString(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION),
     ) == LayoutDirection.RTL
   }
 
   private fun getTextAlignmentAttr(attributedString: MapBuffer): String? {
-    // TODO: Don't read AS_KEY_FRAGMENTS, which may be expensive, and is not present when using
-    // cached Spannable
-    if (!attributedString.contains(AS_KEY_FRAGMENTS)) {
-      return null
+    val textAttributes = firstFragmentTextAttributes(attributedString) ?: return null
+    return if (textAttributes.contains(TextAttributeProps.TA_KEY_ALIGNMENT)) {
+      textAttributes.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
+    } else {
+      null
     }
-
-    val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
-    if (fragments.count != 0) {
-      val fragment = fragments.getMapBuffer(0)
-      val textAttributes = fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
-
-      if (textAttributes.contains(TextAttributeProps.TA_KEY_ALIGNMENT)) {
-        return textAttributes.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
-      }
-    }
-
-    return null
   }
 
   private fun getTextJustificationMode(alignmentAttr: String?): Int {
@@ -282,12 +278,12 @@ internal object TextLayoutManager {
       attributedString: MapBuffer,
       spanned: Spannable,
       alignmentAttr: String?,
+      isParagraphRTL: Boolean = isRTL(attributedString),
   ): Layout.Alignment {
     // Android will align text based on the script, so normal and opposite alignment needs to be
     // swapped when the directions of paragraph and script don't match.
     // I.e. paragraph is LTR but script is RTL, text needs to be aligned to the left, which means
     // ALIGN_OPPOSITE needs to be used to align RTL script to the left
-    val isParagraphRTL = isRTL(attributedString)
     val isScriptRTL = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(spanned, 0, spanned.length)
     val swapNormalAndOpposite = isParagraphRTL != isScriptRTL
 
@@ -1350,8 +1346,23 @@ internal object TextLayoutManager {
         else null
 
     // T226571629: textAlign should be moved to ParagraphAttributes
-    val alignmentAttr = getTextAlignmentAttr(attributedString)
-    val alignment = getTextAlignment(attributedString, text, alignmentAttr)
+    val firstFragmentAttrs = firstFragmentTextAttributes(attributedString)
+    val alignmentAttr =
+        if (
+            firstFragmentAttrs != null &&
+                firstFragmentAttrs.contains(TextAttributeProps.TA_KEY_ALIGNMENT)
+        ) {
+          firstFragmentAttrs.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
+        } else {
+          null
+        }
+    val isParagraphRTL =
+        firstFragmentAttrs != null &&
+            firstFragmentAttrs.contains(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION) &&
+            TextAttributeProps.getLayoutDirection(
+                firstFragmentAttrs.getString(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION),
+            ) == LayoutDirection.RTL
+    val alignment = getTextAlignment(attributedString, text, alignmentAttr, isParagraphRTL)
     val justificationMode = getTextJustificationMode(alignmentAttr)
 
     if (adjustFontSizeToFit) {
@@ -1800,6 +1811,10 @@ internal object TextLayoutManager {
         calculateWidth(layout, text, width, widthYogaMeasureMode, calculatedLineCount)
     val calculatedHeight =
         calculateHeight(layout, height, heightYogaMeasureMode, calculatedLineCount)
+
+    if (text.getSpans(0, text.length, TextInlineViewPlaceholderSpan::class.java).isEmpty()) {
+      return floatArrayOf(calculatedWidth.pxToDp(), calculatedHeight.pxToDp())
+    }
 
     val retList = ArrayList<Float>()
     retList.add(calculatedWidth.pxToDp())

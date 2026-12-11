@@ -318,7 +318,9 @@ public class ReactVitoImageView(
 
     // Evict from all Fresco caches on reload, matching OSS ReactImageView behavior
     if (cacheControl == ImageCacheControl.RELOAD) {
-      imageSource?.uri?.let { ImagePipelineFactory.getInstance().imagePipeline.evictFromCache(it) }
+      imageSource?.uri?.let { uri ->
+        ImagePipelineFactory.getImagePipelineOrNull()?.evictFromCache(uri)
+      }
     }
 
     val imageOptions =

@@ -147,17 +147,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    disableViewPreallocationAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-07',
-        description:
-          'Force disable view preallocation triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     enableAccessibilityOrder: {
       defaultValue: false,
       metadata: {
@@ -619,7 +608,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'canary',
     },
     enableSwiftUIBasedFilters: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-07-30',
         description:
@@ -627,7 +616,7 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     enableSynchronousTransformOverlay: {
       defaultValue: false,
@@ -1048,16 +1037,6 @@ const definitions: FeatureFlagDefinitions = {
           'When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    useAlwaysAvailableJSErrorHandling: {
-      defaultValue: false,
-      metadata: {
-        description:
-          'In Bridgeless mode, use the always available javascript error reporting pipeline.',
-        expectedReleaseValue: true,
-        purpose: 'release',
       },
       ossReleaseStage: 'none',
     },

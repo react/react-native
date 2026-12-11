@@ -662,6 +662,7 @@ public class NetworkingModule(
                     response.code(),
                     NetworkEventUtil.okHttpHeadersToMap(response.headers()),
                     responseBody?.contentLength() ?: 0L,
+                    NetworkEventUtil.isServedFromCache(response),
                 )
 
                 try {
@@ -718,7 +719,7 @@ public class NetworkingModule(
                           reactApplicationContext,
                           requestId,
                           devToolsRequestId,
-                          responseBody.contentLength(),
+                          encodedDataLength(response, responseBody),
                       )
                       return
                     }
@@ -733,7 +734,7 @@ public class NetworkingModule(
                         reactApplicationContext,
                         requestId,
                         devToolsRequestId,
-                        responseBody.contentLength(),
+                        encodedDataLength(response, responseBody),
                     )
                     return
                   }
@@ -774,7 +775,7 @@ public class NetworkingModule(
                       reactApplicationContext,
                       requestId,
                       devToolsRequestId,
-                      responseBody.contentLength(),
+                      encodedDataLength(response, responseBody),
                   )
                 } catch (e: IOException) {
                   NetworkEventUtil.onRequestError(
@@ -826,6 +827,9 @@ public class NetworkingModule(
         },
     )
   }
+
+  private fun encodedDataLength(response: Response, responseBody: ResponseBody): Long =
+      if (NetworkEventUtil.isServedFromCache(response)) 0L else responseBody.contentLength()
 
   @Throws(IOException::class)
   private fun readWithProgress(

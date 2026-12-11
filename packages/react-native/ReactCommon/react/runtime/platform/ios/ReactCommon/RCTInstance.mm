@@ -376,16 +376,6 @@ using namespace facebook::react;
                                                                  jsInvoker:jsCallInvoker
                                              devMenuConfigurationDecorator:_devMenuConfigurationDecorator];
 
-#if RCT_DEV
-  /**
-   * Instantiating DevMenu has the side-effect of registering
-   * shortcuts for CMD + d, CMD + i,  and CMD + n via RCTDevMenu.
-   * Therefore, when TurboModules are enabled, we must manually create this
-   * NativeModule.
-   */
-  [_turboModuleManager moduleForName:"RCTDevMenu"];
-#endif // end RCT_DEV
-
   // Initialize RCTModuleRegistry so that TurboModules can require other TurboModules.
   [_bridgeModuleDecorator.moduleRegistry setTurboModuleRegistry:_turboModuleManager];
 
@@ -407,6 +397,17 @@ using namespace facebook::react;
     for (NSString *moduleName in modulesRequiringMainQueueSetup) {
       [self->_bridgeModuleDecorator.moduleRegistry moduleForName:[moduleName UTF8String]];
     }
+
+#if RCT_DEV
+    /**
+     * Instantiating DevMenu has the side-effect of registering
+     * shortcuts for CMD + d, CMD + i,  and CMD + n via RCTDevMenu.
+     * Therefore, when TurboModules are enabled, we must manually create this
+     * NativeModule. It requires main queue setup, so create it here rather than
+     * blocking the thread that started the instance on the main queue.
+     */
+    [self->_turboModuleManager moduleForName:"RCTDevMenu"];
+#endif // end RCT_DEV
 
     RCTScreenSize();
     RCTScreenScale();

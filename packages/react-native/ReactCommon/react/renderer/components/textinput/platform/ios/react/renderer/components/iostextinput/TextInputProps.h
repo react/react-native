@@ -26,6 +26,8 @@ class TextInputProps final : public BaseTextInputProps {
 
 #pragma mark - Props
   const TextInputTraits traits{};
+  const std::shared_ptr<const folly::dynamic> conversationContext{};
+  const bool onInsertInputSuggestion{false};
 
   /*
    * "Private" (only used by TextInput.js) props

@@ -2379,8 +2379,10 @@ class facebook::react::State {
   protected const facebook::react::StateData::Shared& getDataPointer() const;
   protected facebook::react::ShadowNodeFamily::Weak family_;
   protected facebook::react::StateData::Shared data_;
-  protected mutable bool isObsolete_;
+  protected mutable std::atomic<bool> isObsolete_;
   protected size_t revision_;
+  public State(const facebook::react::State& other);
+  public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
   public size_t getRevision() const;
@@ -2517,10 +2519,26 @@ class facebook::react::TextInputEventEmitter : public facebook::react::ViewEvent
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+}
+
+enum facebook::react::TextInputEventEmitter::InputSuggestionKind {
+  Base,
+  PhotoSearch,
+  SmartReply,
+}
+
+struct facebook::react::TextInputEventEmitter::InputSuggestionMetrics {
+  public facebook::react::TextInputEventEmitter::InputSuggestionKind kind;
+  public std::string smartReply;
+  public std::vector<std::string> whatValues;
+  public std::vector<std::string> whenValues;
+  public std::vector<std::string> whereValues;
+  public std::vector<std::string> whoValues;
 }
 
 struct facebook::react::TextInputEventEmitter::KeyPressMetrics {

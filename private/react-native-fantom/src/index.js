@@ -9,6 +9,7 @@
  */
 
 import type {DisplayMetrics} from '../../../packages/react-native/Libraries/Utilities/Dimensions';
+import type {NativeErrorReport} from '../../../packages/react-native/src/private/testing/fantom/specs/NativeFantom';
 import type {HostPlatform} from './Constants';
 import type {
   FantomRenderedOutput,
@@ -281,6 +282,16 @@ ErrorUtils.setGlobalHandler((error: unknown, _isFatal: boolean) => {
     pendingError = error;
   }
 });
+
+/**
+ * Captures reports received by the native JS error handler during `callback`.
+ * The callback is synchronous, and normal error reporting is not suppressed.
+ */
+export function captureNativeErrors(
+  callback: () => void,
+): ReadonlyArray<NativeErrorReport> {
+  return NativeFantom.captureNativeErrors(callback);
+}
 
 /**
  * Runs a task on the event loop.

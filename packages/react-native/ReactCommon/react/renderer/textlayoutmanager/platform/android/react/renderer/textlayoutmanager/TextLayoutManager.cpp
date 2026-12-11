@@ -85,8 +85,9 @@ TextMeasurement doMeasure(
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) {
   const int attachmentCount = countAttachments(attributedString);
-  auto env = jni::Environment::current();
-  auto attachmentPositions = env->NewFloatArray(attachmentCount * 2);
+  auto env = attachmentCount > 0 ? jni::Environment::current() : nullptr;
+  jfloatArray attachmentPositions =
+      attachmentCount > 0 ? env->NewFloatArray(attachmentCount * 2) : nullptr;
 
   auto minimumSize = layoutConstraints.minimumSize;
   auto maximumSize = layoutConstraints.maximumSize;
@@ -110,13 +111,14 @@ TextMeasurement doMeasure(
       maximumSize.height,
       attachmentPositions);
 
-  jfloat* attachmentDataElements =
-      env->GetFloatArrayElements(attachmentPositions, nullptr /*isCopy*/);
-  std::span<float> attachmentData{
-      attachmentDataElements, static_cast<size_t>(attachmentCount * 2)};
-
   auto attachments = TextMeasurement::Attachments{};
   if (attachmentCount > 0) {
+    jfloat* attachmentDataElements =
+        env->GetFloatArrayElements(attachmentPositions, nullptr /*isCopy*/);
+    std::span<float> attachmentData{
+        attachmentDataElements, static_cast<size_t>(attachmentCount * 2)};
+
+    attachments.reserve(attachmentCount);
     for (const auto& fragment : attributedString.getFragments()) {
       if (fragment.isAttachment()) {
         float top = attachmentData[attachments.size() * 2];
@@ -138,12 +140,12 @@ TextMeasurement doMeasure(
         }
       }
     }
-  }
 
-  // Clean up allocated ref
-  env->ReleaseFloatArrayElements(
-      attachmentPositions, attachmentDataElements, JNI_ABORT);
-  env->DeleteLocalRef(attachmentPositions);
+    // Clean up allocated ref
+    env->ReleaseFloatArrayElements(
+        attachmentPositions, attachmentDataElements, JNI_ABORT);
+    env->DeleteLocalRef(attachmentPositions);
+  }
 
   return TextMeasurement{.size = size, .attachments = attachments};
 }
@@ -204,8 +206,6 @@ TextMeasurement TextLayoutManager::measureCachedSpannableById(
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
-  auto env = jni::Environment::current();
-  auto attachmentPositions = env->NewFloatArray(0);
   auto minimumSize = layoutConstraints.minimumSize;
   auto maximumSize = layoutConstraints.maximumSize;
 
@@ -222,11 +222,7 @@ TextMeasurement TextLayoutManager::measureCachedSpannableById(
       maximumSize.width,
       minimumSize.height,
       maximumSize.height,
-      attachmentPositions);
-
-  // Clean up allocated ref - it still takes up space in the JNI ref table even
-  // though it's 0 length
-  env->DeleteLocalRef(attachmentPositions);
+      nullptr);
 
   // TODO: currently we do not support attachments for cached IDs - should we?
   auto attachments = TextMeasurement::Attachments{};
