@@ -69,6 +69,11 @@ internal class ReactModalHostManager :
     // iOS only
   }
 
+  @ReactProp(name = "contentSized", defaultBoolean = false)
+  override fun setContentSized(view: ReactModalHostView, value: Boolean) {
+    view.contentSized = value
+  }
+
   @ReactProp(name = "presentationStyle")
   override fun setPresentationStyle(view: ReactModalHostView, value: String?): Unit = Unit
 
