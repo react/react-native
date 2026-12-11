@@ -206,6 +206,26 @@ class TextAttributePropsTest {
     assertThat(textDecorationLine("underline-strikethrough")).isEqualTo(true to true)
   }
 
+  @Test
+  fun mapBufferSetsLigatureFontVariants() {
+    val textAttributes =
+        TextAttributeProps.fromMapBuffer(
+            WritableMapBuffer()
+                .put(
+                    TextAttributeProps.TA_KEY_FONT_VARIANT,
+                    WritableMapBuffer()
+                        .put(0, "small-caps")
+                        .put(1, "no-common-ligatures")
+                        .put(2, "discretionary-ligatures")
+                        .put(3, "historical-ligatures")
+                        .put(4, "no-contextual"),
+                ),
+        )
+
+    assertThat(textAttributes.fontFeatureSettings)
+        .isEqualTo("'smcp', 'liga' off, 'clig' off, 'dlig', 'hlig', 'calt' off")
+  }
+
   /** Returns whether underline and line-through are set for the given textDecorationLine. */
   private fun textDecorationLine(value: String): Pair<Boolean, Boolean> {
     val textAttributes =
