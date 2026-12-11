@@ -12,6 +12,7 @@
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/jni/WritableNativeMap.h>
 #include <react/renderer/animationbackend/AnimatedProps.h>
+#include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/root/RootShadowNode.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -19,11 +20,13 @@
 #include <react/renderer/core/ComponentDescriptor.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/RawProps.h>
+#include <react/renderer/graphics/Transform.h>
 #include <react/renderer/mounting/MountingOverrideDelegate.h>
 #include <react/renderer/mounting/MountingTransaction.h>
 #include <react/renderer/mounting/ShadowView.h>
 #include <react/renderer/scheduler/Scheduler.h>
 #include <react/renderer/telemetry/TransactionTelemetry.h>
+#include <numbers>
 
 namespace facebook::react {
 
@@ -300,6 +303,52 @@ void FabricMountingManagerTestHelper::synchronouslyUpdateAnimatedProps(
   mountingManager_->synchronouslyUpdateAnimatedProps(updates);
 }
 
+void FabricMountingManagerTestHelper::synchronouslyUpdateTypedAnimatedProps(
+    jint typedTag,
+    jint mixedTag,
+    jint fallbackTag) {
+  std::unordered_map<Tag, AnimatedProps> updates;
+
+  // View 1: pure typed AnimatedProps::props (scalar, color, radii, transform).
+  {
+    AnimatedPropsBuilder builder;
+    builder.setOpacity(0.25f);
+    builder.setBackgroundColor(
+        SharedColor(static_cast<Color>(static_cast<int32_t>(0xff112233))));
+    CascadedBorderRadii radii{};
+    radii.all = ValueUnit{12.0f, UnitType::Point};
+    builder.setBorderRadii(radii);
+    Transform transform = Transform::Translate(10.0f, -5.0f, 0.0f) *
+        Transform::RotateZ(static_cast<Float>(std::numbers::pi / 2.0)) *
+        Transform::Scale(2.0f, 2.0f, 2.0f);
+    builder.setTransform(transform);
+    updates.emplace(typedTag, builder.get());
+  }
+
+  // View 2: mixed rawProps + overriding typed AnimatedProps::props.
+  {
+    AnimatedPropsBuilder builder;
+    builder.setOpacity(0.75f);
+    auto props = builder.get();
+    props.rawProps = std::make_unique<RawProps>(
+        folly::dynamic::object("opacity", 0.1)("elevation", 6.0));
+    updates.emplace(mixedTag, std::move(props));
+  }
+
+  // View 3: typed props with an unsupported prop -> CMD_RAW_PROPS fallback.
+  {
+    AnimatedPropsBuilder builder;
+    builder.setOpacity(0.5f);
+    builder.setShadowOffset(Size{.width = 2.0f, .height = 3.0f});
+    auto props = builder.get();
+    props.rawProps = std::make_unique<RawProps>(
+        folly::dynamic::object("testID", "typed-fallback"));
+    updates.emplace(fallbackTag, std::move(props));
+  }
+
+  mountingManager_->synchronouslyUpdateAnimatedProps(updates);
+}
+
 void FabricMountingManagerTestHelper::startSurfaceWithConstraints(
     jint surfaceId,
     jfloat widthDp,
@@ -530,6 +579,10 @@ void FabricMountingManagerTestHelper::registerNatives() {
       makeNativeMethod(
           "synchronouslyUpdateAnimatedProps",
           FabricMountingManagerTestHelper::synchronouslyUpdateAnimatedProps),
+      makeNativeMethod(
+          "synchronouslyUpdateTypedAnimatedProps",
+          FabricMountingManagerTestHelper::
+              synchronouslyUpdateTypedAnimatedProps),
       makeNativeMethod(
           "startSurfaceWithConstraints",
           FabricMountingManagerTestHelper::startSurfaceWithConstraints),
