@@ -28,6 +28,10 @@ export const STOP_IMMEDIATE_PROPAGATION_FLAG_KEY = Symbol(
 export const STOP_PROPAGATION_FLAG_KEY = Symbol('stopPropagationFlag');
 export const TARGET_KEY = Symbol('target');
 
+export const EMPTY_COMPOSED_PATH: ReadonlyArray<EventTarget> = Object.freeze(
+  [],
+);
+
 // For internal construction of events using a custom timestamp (instead of
 // event object creation), for use cases like dispatching events from the host
 // platform using the original timestamps.
@@ -37,11 +41,12 @@ export interface EventInitWithTimestamp extends EventInit {
   [EVENT_INIT_TIMESTAMP_KEY]?: number;
 }
 
-// Internal slots used by the React Native renderer to pass pre-resolved
-// React prop names ("onPointerUp" / "onPointerUpCapture") through the event
-// to subclasses of `EventTarget` (i.e. `ReactNativeElement`). This avoids
-// recomputing `getEventTypePropName(event.type, isCapture)` per ancestor per
-// phase during dispatch, which is hot.
+// Internal slots used by the React Native renderer to store the React prop
+// names ("onPointerUp" / "onPointerUpCapture") on the event. `EventTarget`
+// dispatch reads them once and passes them to the declarative listener lookup
+// of each target (i.e. `ReactNativeElement`). This avoids recomputing
+// `getEventTypePropName(event.type, isCapture)` per target per phase during
+// dispatch, which is hot.
 export const BUBBLED_PROP_NAME_KEY = Symbol('bubbledPropName');
 export const CAPTURED_PROP_NAME_KEY = Symbol('capturedPropName');
 
