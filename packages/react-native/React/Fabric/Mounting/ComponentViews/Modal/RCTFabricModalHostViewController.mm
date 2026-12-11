@@ -84,6 +84,14 @@
 {
   return RCTStatusBarAppearance.updateAnimation;
 }
+
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100 /* __IPHONE_27_1 */
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior API_AVAILABLE(ios(27.1))
+{
+  return RCTStatusBarAppearance.verticalBarDisabled ? UIVerticalBarBehaviorDisabled
+                                                    : [super preferredVerticalBarBehavior];
+}
+#endif
 #endif
 
 - (void)viewDidDisappear:(BOOL)animated

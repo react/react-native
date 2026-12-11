@@ -34,6 +34,10 @@ RCT_EXPORT_MODULE()
 {
 }
 
+- (void)setVerticalBarBehavior:(NSString *)behavior
+{
+}
+
 - (facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants>)getConstants
 {
   return facebook::react::typedConstants<JS::NativeStatusBarManagerIOS::Constants>({

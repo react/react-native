@@ -18,9 +18,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, nonatomic, readonly) UIStatusBarStyle style;
 @property (class, nonatomic, readonly) BOOL hidden;
 @property (class, nonatomic, readonly) UIStatusBarAnimation updateAnimation;
+@property (class, nonatomic, readonly) BOOL verticalBarDisabled;
 
 + (void)setStyle:(UIStatusBarStyle)style animated:(BOOL)animated;
 + (void)setHidden:(BOOL)hidden withAnimation:(UIStatusBarAnimation)animation;
++ (void)setVerticalBarDisabled:(BOOL)disabled;
 
 @end
 

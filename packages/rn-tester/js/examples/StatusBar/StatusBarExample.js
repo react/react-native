@@ -11,6 +11,7 @@
 'use strict';
 
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
+import type {StatusBarVerticalBarBehaviorIOS} from 'react-native';
 
 import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
@@ -295,6 +296,32 @@ function StatusBarVerticalBarEdgeExample(): React.Node {
   );
 }
 
+function StatusBarVerticalBarBehaviorExample(): React.Node {
+  const [behavior, setBehavior] =
+    React.useState<StatusBarVerticalBarBehaviorIOS>('automatic');
+  const edge = useVerticalBarEdgeIOS();
+
+  return (
+    <View>
+      <StatusBar verticalBarBehaviorIOS={behavior} />
+      {(['automatic', 'disabled'] as const).map(value => (
+        <TouchableHighlight
+          key={value}
+          style={styles.wrapper}
+          onPress={() => setBehavior(value)}>
+          <View style={styles.button}>
+            <RNTesterText style={styles.buttonText}>
+              verticalBarBehaviorIOS: '{value}'
+              {behavior === value ? ' (selected)' : ''}
+            </RNTesterText>
+          </View>
+        </TouchableHighlight>
+      ))}
+      <RNTesterText>Vertical bar edge: {edge ?? 'none'}</RNTesterText>
+    </View>
+  );
+}
+
 class ModalExample extends React.Component<{...}, $FlowFixMe> {
   state: $FlowFixMe | {modalVisible: boolean} = {
     modalVisible: false,
@@ -370,6 +397,14 @@ exports.examples = [
     name: 'vertical-bar-edge',
     render(): React.Node {
       return <StatusBarVerticalBarEdgeExample />;
+    },
+    platform: 'ios',
+  },
+  {
+    title: 'StatusBar vertical bar behavior',
+    name: 'vertical-bar-behavior',
+    render(): React.Node {
+      return <StatusBarVerticalBarBehaviorExample />;
     },
     platform: 'ios',
   },

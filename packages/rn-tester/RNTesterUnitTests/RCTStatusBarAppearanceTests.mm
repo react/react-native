@@ -21,6 +21,7 @@
 @interface RCTStatusBarManager (RCTStatusBarAppearanceTests)
 - (void)setStyle:(NSString *)style animated:(BOOL)animated;
 - (void)setHidden:(BOOL)hidden withAnimation:(NSString *)withAnimation;
+- (void)setVerticalBarBehavior:(NSString *)behavior;
 @end
 
 @interface RCTStatusBarAppearanceTestViewController : UIViewController
@@ -62,6 +63,7 @@
   [RCTUtilsUIOverride setPresentedViewController:nil];
   [RCTStatusBarAppearance setStyle:_initialStyle animated:NO];
   [RCTStatusBarAppearance setHidden:_initialHidden withAnimation:_initialAnimation];
+  [RCTStatusBarAppearance setVerticalBarDisabled:NO];
   [super tearDown];
 }
 
@@ -194,5 +196,32 @@
   XCTAssertTrue(modalViewController.prefersStatusBarHidden);
   XCTAssertEqual(modalViewController.preferredStatusBarUpdateAnimation, UIStatusBarAnimationSlide);
 }
+
+- (void)testStatusBarManagerSetVerticalBarBehaviorUpdatesAppearance
+{
+  [[RCTStatusBarManager new] setVerticalBarBehavior:@"disabled"];
+  [self waitForMainQueue];
+  XCTAssertTrue(RCTStatusBarAppearance.verticalBarDisabled);
+
+  [[RCTStatusBarManager new] setVerticalBarBehavior:@"automatic"];
+  [self waitForMainQueue];
+  XCTAssertFalse(RCTStatusBarAppearance.verticalBarDisabled);
+}
+
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100 /* __IPHONE_27_1 */
+- (void)testViewControllersReportVerticalBarBehavior
+{
+  if (@available(iOS 27.1, *)) {
+    UIViewController *rootViewController = [[RCTDefaultReactNativeFactoryDelegate new] createRootViewController];
+    RCTFabricModalHostViewController *modalViewController = [RCTFabricModalHostViewController new];
+    XCTAssertEqual(rootViewController.preferredVerticalBarBehavior, UIVerticalBarBehaviorAutomatic);
+    XCTAssertEqual(modalViewController.preferredVerticalBarBehavior, UIVerticalBarBehaviorAutomatic);
+
+    [RCTStatusBarAppearance setVerticalBarDisabled:YES];
+    XCTAssertEqual(rootViewController.preferredVerticalBarBehavior, UIVerticalBarBehaviorDisabled);
+    XCTAssertEqual(modalViewController.preferredVerticalBarBehavior, UIVerticalBarBehaviorDisabled);
+  }
+}
+#endif
 
 @end
