@@ -167,15 +167,13 @@ LayoutMetrics LayoutableShadowNode::computeRelativeLayoutMetrics(
     // Move frame to the coordinate space of the current node.
     resultFrame.origin += currentFrame.origin;
 
-    auto currentTransform =
-        resolveTransform(*currentShadowNode, policy.transformOverrideProvider);
-
     if (shouldApplyTransformation) {
       // If a node has a transform, we need to use the center of that node as
       // the origin of the transform when transforming its children (which
       // affects the result of transforms like `scale` and `rotate`).
-      resultFrame = currentTransform.applyWithCenter(
-          resultFrame, currentFrame.getCenter());
+      resultFrame =
+          resolveTransform(*currentShadowNode, policy.transformOverrideProvider)
+              .applyWithCenter(resultFrame, currentFrame.getCenter());
     }
 
     if (i != 0 && policy.includeTransform) {
@@ -203,8 +201,9 @@ LayoutMetrics LayoutableShadowNode::computeRelativeLayoutMetrics(
             overflowRect,
             resolveEdgeMargins(*policy.clipMargin, currentFrame.size));
       }
-      overflowRect = currentTransform.applyWithCenter(
-          overflowRect, currentFrame.getCenter());
+      overflowRect =
+          resolveTransform(*currentShadowNode, policy.transformOverrideProvider)
+              .applyWithCenter(overflowRect, currentFrame.getCenter());
       resultFrame = Rect::intersect(resultFrame, overflowRect);
       if (resultFrame.size.width == 0 && resultFrame.size.height == 0) {
         return EmptyLayoutMetrics;

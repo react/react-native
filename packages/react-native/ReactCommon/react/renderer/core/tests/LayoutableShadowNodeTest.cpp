@@ -1465,11 +1465,14 @@ class SingleNodeTransformOverrideProvider
 
   std::optional<Transform> getTransformOverride(
       const LayoutableShadowNode& shadowNode) const override {
+    callCount++;
     if (shadowNode.getTag() == tag_) {
       return transform_;
     }
     return std::nullopt;
   }
+
+  mutable int callCount{0};
 
  private:
   Tag tag_;
@@ -1561,13 +1564,16 @@ TEST(LayoutableShadowNodeTest, relativeLayoutMetricsWithTransformOverride) {
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 111);
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 122);
 
-  // `includeTransform = false` ignores the override as well.
+  // `includeTransform = false` ignores the override as well, without querying
+  // the provider.
+  auto callCount = provider.callCount;
   relativeLayoutMetrics = LayoutableShadowNode::computeRelativeLayoutMetrics(
       childShadowNode->getFamily(),
       *parentShadowNode,
       {.includeTransform = false, .transformOverrideProvider = &provider});
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 10);
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
+  EXPECT_EQ(provider.callCount, callCount);
 
   // Hit-testing uses the override too: (150, 100) is outside of the committed
   // frame of the child, but inside of the overridden one.
