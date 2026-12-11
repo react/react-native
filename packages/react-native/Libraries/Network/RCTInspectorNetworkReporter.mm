@@ -119,6 +119,11 @@ static std::mutex responseBuffersMutex;
       requestId.UTF8String, requestInfo, encodedDataLength, redirectResponseInfo);
 }
 
++ (void)reportServedFromCache:(NSString *)requestId
+{
+  NetworkReporter::getInstance().reportServedFromCache(requestId.UTF8String);
+}
+
 + (void)reportConnectionTiming:(NSString *)requestId request:(NSURLRequest *)request
 {
   Headers headersMap;
