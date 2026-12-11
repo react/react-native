@@ -12,6 +12,7 @@ import com.facebook.common.logging.FLog
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.CLIPPING_PROHIBITED_VIEW
 import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.RVG_ADD_CHILDREN_FOR_ACCESSIBILITY
+import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.RVG_CLIPPING_BAND
 import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.RVG_IS_VIEW_CLIPPED
 import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.RVG_ON_VIEW_REMOVED
 import com.facebook.react.bridge.ReactSoftExceptionLogger.Categories.SOFT_ASSERTIONS
@@ -23,6 +24,7 @@ internal object ReactSoftExceptionLogger {
   @Retention(AnnotationRetention.SOURCE)
   @StringDef(
       RVG_ADD_CHILDREN_FOR_ACCESSIBILITY,
+      RVG_CLIPPING_BAND,
       RVG_IS_VIEW_CLIPPED,
       RVG_ON_VIEW_REMOVED,
       CLIPPING_PROHIBITED_VIEW,
@@ -35,6 +37,7 @@ internal object ReactSoftExceptionLogger {
   object Categories {
     const val RVG_ADD_CHILDREN_FOR_ACCESSIBILITY: String =
         "ReactViewGroup.addChildrenForAccessibility"
+    const val RVG_CLIPPING_BAND: String = "ReactViewGroup.clippingBand"
     const val RVG_IS_VIEW_CLIPPED: String = "ReactViewGroup.isViewClipped"
     const val RVG_ON_VIEW_REMOVED: String = "ReactViewGroup.onViewRemoved"
     const val CLIPPING_PROHIBITED_VIEW: String = "ReactClippingProhibitedView"
