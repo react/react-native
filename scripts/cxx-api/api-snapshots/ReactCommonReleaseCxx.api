@@ -71,6 +71,7 @@ struct facebook::hermes::ISetEventLoopControl : public facebook::jsi::ICast {
 }
 
 
+const char facebook::react::ElementComponentName[];
 const char facebook::react::ViewComponentName[];
 const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
@@ -100,6 +101,7 @@ using facebook::react::ComponentName = const char*;
 using facebook::react::CornerInsets = facebook::react::RectangleCorners<Float>;
 using facebook::react::EdgeInsets = facebook::react::RectangleEdges<Float>;
 using facebook::react::EdgeMargins = facebook::react::RectangleEdges<facebook::react::MarginValue>;
+using facebook::react::ElementComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::ElementShadowNode>;
 using facebook::react::EventListener = std::function<bool(const facebook::react::RawEvent& event)>;
 using facebook::react::EventPipe = std::function<void(facebook::jsi::Runtime& runtime, facebook::react::EventTarget* eventTarget, const std::string& type, facebook::react::ReactEventPriority priority, const facebook::react::EventPayload& payload, facebook::react::HighResTimeStamp eventTimestamp)>;
 using facebook::react::EventPipeConclusion = std::function<void(facebook::jsi::Runtime& runtime)>;
@@ -244,6 +246,7 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext& co
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::BorderCurve& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::BorderStyle& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::Cursor& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::ElementTagName& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::ImportantForAccessibility& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::OutlineStyle& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::PointerEventsMode& result);
@@ -283,6 +286,7 @@ void facebook::react::parseUnprocessedTransformOriginString(const std::string& v
 void facebook::react::registerCxxModuleToGlobalModuleMap(std::string name, std::function<std::shared_ptr<facebook::react::TurboModule>(std::shared_ptr<facebook::react::CallInvoker> jsInvoker)> moduleProviderFunc);
 void facebook::react::setDefaultColorSpace(facebook::react::ColorSpace newColorSpace);
 void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, facebook::jsi::Runtime& runtime, const facebook::react::BaseTouch& touch);
+void facebook::react::updateViewTraits(const facebook::react::ViewProps& viewProps, facebook::react::ShadowNodeTraits& traits) noexcept;
 bool facebook::react::operator==(const facebook::react::LayoutConstraints& lhs, const facebook::react::LayoutConstraints& rhs);
 bool facebook::react::operator==(const facebook::react::LayoutContext& lhs, const facebook::react::LayoutContext& rhs);
 bool facebook::react::operator==(const facebook::react::Size& rhs, const facebook::react::Size& lhs) noexcept;
@@ -494,6 +498,26 @@ class facebook::react::ContextContainer {
 }
 
 class facebook::react::DebugStringConvertible {
+}
+
+class facebook::react::ElementProps : public facebook::react::ViewProps {
+  public ElementProps() = default;
+  public ElementProps(const facebook::react::PropsParserContext& context, const facebook::react::ElementProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public facebook::react::ElementTagName nodeName;
+  public std::optional<std::string_view> getTagName() const override;
+  public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
+}
+
+class facebook::react::ElementShadowNode : public facebook::react::AbstractViewShadowNode<facebook::react::ElementComponentName, facebook::react::ElementProps> {
+  public ElementShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
+  public ElementShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
+}
+
+class facebook::react::ElementTagName {
+  public ElementTagName() = default;
+  public ElementTagName(std::string_view name);
+  public bool operator==(const facebook::react::ElementTagName& other) const = default;
+  public std::string_view view() const;
 }
 
 class facebook::react::Error {
@@ -945,6 +969,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public facebook::react::Props& operator=(const facebook::react::Props& other) = delete;
   public std::string nativeId;
   public using Shared = std::shared_ptr<const facebook::react::Props>;
+  public virtual std::optional<std::string_view> getTagName() const;
   public virtual ~Props() = default;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
@@ -1201,7 +1226,7 @@ class facebook::react::ViewComponentDescriptor : public facebook::react::Concret
   public ViewComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters);
 }
 
-class facebook::react::ViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ViewComponentName, facebook::react::ViewProps, facebook::react::ViewEventEmitter> {
+class facebook::react::ViewShadowNode : public facebook::react::AbstractViewShadowNode<facebook::react::ViewComponentName> {
   public ViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
 }
@@ -2161,6 +2186,12 @@ class facebook::react::ConcreteViewShadowNode : public facebook::react::Concrete
   public virtual bool canBeTouchTarget() const override;
   public virtual bool canChildrenBeTouchTarget() const override;
   public virtual facebook::react::Transform getTransform() const override;
+}
+
+template <const char* concreteComponentName, typename ViewPropsT = facebook::react::ViewProps, typename ViewEventEmitterT = facebook::react::ViewEventEmitter>
+class facebook::react::AbstractViewShadowNode : public facebook::react::ConcreteViewShadowNode<concreteComponentName, ViewPropsT, ViewEventEmitterT> {
+  public AbstractViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
+  public AbstractViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
 }
 
 template <facebook::react::ComponentName concreteComponentName, typename BaseShadowNodeT, typename PropsT, typename EventEmitterT = facebook::react::EventEmitter, typename StateDataT = facebook::react::StateData>
