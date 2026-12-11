@@ -20,6 +20,7 @@ import static com.facebook.react.uimanager.UIManagerHelper.PADDING_TOP_INDEX;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.graphics.Point;
 import android.os.SystemClock;
 import android.view.View;
@@ -188,6 +189,9 @@ public class FabricUIManager
   private final ViewManagerRegistry mViewManagerRegistry;
 
   private final TextEffectRegistry mTextEffectRegistry = new TextEffectRegistry();
+  private volatile @Nullable ReactTextViewManagerCallback mReactTextViewManagerCallback = null;
+  private volatile boolean mReactTextViewManagerCallbackResolved = false;
+  private volatile @Nullable AssetManager mCachedAssets = null;
 
   private final BatchEventDispatchedListener mBatchEventDispatchedListener;
 
@@ -663,6 +667,28 @@ public class FabricUIManager
         null);
   }
 
+  private @Nullable ReactTextViewManagerCallback getReactTextViewManagerCallback() {
+    if (!mReactTextViewManagerCallbackResolved) {
+      ViewManager<?, ?> textViewManager =
+          mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
+      mReactTextViewManagerCallback =
+          textViewManager instanceof ReactTextViewManagerCallback
+              ? (ReactTextViewManagerCallback) textViewManager
+              : null;
+      mReactTextViewManagerCallbackResolved = true;
+    }
+    return mReactTextViewManagerCallback;
+  }
+
+  private AssetManager getCachedAssets() {
+    AssetManager assets = mCachedAssets;
+    if (assets == null) {
+      assets = mReactApplicationContext.getAssets();
+      mCachedAssets = assets;
+    }
+    return assets;
+  }
+
   @AnyThread
   @ThreadConfined(ANY)
   @UnstableReactNativeAPI
@@ -674,11 +700,8 @@ public class FabricUIManager
       float minHeight,
       float maxHeight,
       @Nullable float[] attachmentsPositions) {
-
-    ViewManager<?, ?> textViewManager = mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
-
     return TextLayoutManager.measureText(
-        mReactApplicationContext.getAssets(),
+        getCachedAssets(),
         ReactTypefaceUtils.getFontWeightAdjustment(mReactApplicationContext),
         attributedString,
         paragraphAttributes,
@@ -686,9 +709,7 @@ public class FabricUIManager
         getYogaMeasureMode(minWidth, maxWidth),
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight),
-        textViewManager instanceof ReactTextViewManagerCallback
-            ? (ReactTextViewManagerCallback) textViewManager
-            : null,
+        getReactTextViewManagerCallback(),
         attachmentsPositions,
         mTextEffectRegistry,
         mReactApplicationContext);
@@ -704,10 +725,8 @@ public class FabricUIManager
       float maxWidth,
       float minHeight,
       float maxHeight) {
-    ViewManager<?, ?> textViewManager = mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
-
     return TextLayoutManager.createPreparedLayout(
-        mReactApplicationContext.getAssets(),
+        getCachedAssets(),
         ReactTypefaceUtils.getFontWeightAdjustment(mReactApplicationContext),
         attributedString,
         paragraphAttributes,
@@ -715,9 +734,7 @@ public class FabricUIManager
         getYogaMeasureMode(minWidth, maxWidth),
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight),
-        textViewManager instanceof ReactTextViewManagerCallback
-            ? (ReactTextViewManagerCallback) textViewManager
-            : null,
+        getReactTextViewManagerCallback(),
         mTextEffectRegistry);
   }
 
