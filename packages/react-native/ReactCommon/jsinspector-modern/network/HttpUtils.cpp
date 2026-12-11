@@ -7,9 +7,27 @@
 
 #include "HttpUtils.h"
 
-#include <algorithm>
+#include <cctype>
+#include <string_view>
 
 namespace facebook::react::jsinspector_modern {
+
+namespace {
+
+bool equalsIgnoreCaseAscii(std::string_view a, std::string_view b) {
+  if (a.size() != b.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(a[i])) !=
+        std::tolower(static_cast<unsigned char>(b[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
 
 std::string httpReasonPhrase(uint16_t status) {
   switch (status) {
@@ -148,27 +166,20 @@ std::string httpReasonPhrase(uint16_t status) {
 
 std::string mimeTypeFromHeaders(
     const std::map<std::string, std::string>& headers) {
-  std::string mimeType = "application/octet-stream";
-
   for (const auto& [name, value] : headers) {
-    std::string lowerName = name;
-    std::transform(
-        lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-    if (lowerName == "content-type") {
+    if (equalsIgnoreCaseAscii(name, "content-type")) {
       // Parse MIME type (discarding any parameters after ";") from the
       // Content-Type header
       // https://datatracker.ietf.org/doc/html/rfc7231#section-3.1.1.1
       size_t pos = value.find(';');
       if (pos != std::string::npos) {
-        mimeType = value.substr(0, pos);
-      } else {
-        mimeType = value;
+        return value.substr(0, pos);
       }
-      break;
+      return value;
     }
   }
 
-  return mimeType;
+  return "application/octet-stream";
 }
 
 } // namespace facebook::react::jsinspector_modern

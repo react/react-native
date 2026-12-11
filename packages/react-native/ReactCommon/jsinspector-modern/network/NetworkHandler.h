@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 
 namespace facebook::react::jsinspector_modern {
 
@@ -183,8 +184,8 @@ class NetworkHandler {
   size_t nextAgentId_{0};
   std::mutex agentsMutex_;
 
-  std::map<std::string, std::string> resourceTypeMap_{};
-  std::map<std::string, folly::dynamic> requestInitiatorById_{};
+  std::unordered_map<std::string, std::string> resourceTypeMap_{};
+  std::unordered_map<std::string, folly::dynamic> requestInitiatorById_{};
   std::mutex requestMetadataMutex_{};
 
   BoundedRequestBuffer responseBodyBuffer_{};

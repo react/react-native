@@ -156,8 +156,10 @@ RCT_EXPORT_MODULE()
   webSocket.reactTag = @(socketID);
   // Prefer the DevTools request ID created by the JS caller, which carries the
   // request initiator stack trace for CDP reporting.
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   NSString *devToolsRequestId = options.unstable_devToolsRequestId();
   webSocket.inspectorRequestId = devToolsRequestId.length > 0 ? devToolsRequestId : [[NSUUID UUID] UUIDString];
+#endif
   if (!_sockets) {
     _sockets = [NSMutableDictionary new];
   }

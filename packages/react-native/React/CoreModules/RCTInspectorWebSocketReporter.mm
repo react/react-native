@@ -34,8 +34,12 @@ std::string toStdString(NSString *string)
  */
 BOOL isReportingEnabled(NSString *requestId)
 {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   return requestId != nil && ReactNativeFeatureFlags::fuseboxWebSocketEventsEnabled() &&
       NetworkReporter::getInstance().isDebuggingEnabled();
+#else
+  return NO;
+#endif
 }
 
 Headers convertNSDictionaryToHeaders(const NSDictionary<NSString *, NSString *> *headers)
