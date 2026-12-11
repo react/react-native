@@ -18,7 +18,7 @@
 @end
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
-@interface RCTBackedTextViewDelegateAdapter (InputSuggestion)
+@interface RCTBackedTextViewDelegateAdapter (InputSuggestion) <UITextViewDelegate>
 @property (nonatomic, assign) BOOL handlesInputSuggestions;
 @end
 #endif
