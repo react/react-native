@@ -5773,6 +5773,7 @@ struct facebook::react::BaseTouch {
   public facebook::react::Point screenPoint;
   public facebook::react::Tag target;
   public int identifier;
+  public void setPlatformPayloadOnObject(facebook::jsi::Object&, facebook::jsi::Runtime&) const;
 }
 
 struct facebook::react::BaseTouch::Comparator {
@@ -6256,6 +6257,11 @@ struct facebook::react::FilterFunction {
   public facebook::react::FilterType type;
   public folly::dynamic toDynamic() const;
   public std::variant<facebook::react::Float, facebook::react::DropShadowParams> parameters;
+}
+
+struct facebook::react::HostPlatformScrollViewTraits {
+  public static constexpr bool positionsRightToLeftContent;
+  public static constexpr facebook::react::Float defaultDecelerationRate;
 }
 
 struct facebook::react::ImageRequestItem {

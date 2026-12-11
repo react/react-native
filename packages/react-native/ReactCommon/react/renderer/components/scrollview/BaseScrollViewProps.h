@@ -11,6 +11,7 @@
 
 #include <React/RendererCore.h>
 #include <React/View.h>
+#include <react/renderer/components/scrollview/HostPlatformScrollViewTraits.h>
 #include <react/renderer/components/scrollview/primitives.h>
 
 #include <optional>
@@ -41,12 +42,7 @@ class BaseScrollViewProps : public ViewProps {
   bool automaticallyAdjustContentInsets{};
   bool automaticallyAdjustsScrollIndicatorInsets{true};
   bool automaticallyAdjustKeyboardInsets{false};
-#ifdef ANDROID
-  // ReactScrollView's initial rate.
-  static constexpr Float kDefaultDecelerationRate = 0.985f;
-#else
-  static constexpr Float kDefaultDecelerationRate = 0.998f;
-#endif
+  static constexpr Float kDefaultDecelerationRate = HostPlatformScrollViewTraits::defaultDecelerationRate;
   Float decelerationRate{kDefaultDecelerationRate};
   Float endDraggingSensitivityMultiplier{1};
   bool directionalLockEnabled{};
