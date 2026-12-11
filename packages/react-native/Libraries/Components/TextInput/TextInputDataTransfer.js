@@ -44,6 +44,10 @@ export default class TextInputDataTransfer implements TextInputDataTransferType 
   }
 }
 
+// TODO: Native stores each pasted file in the Blob module before it sends the
+// event, and only this function attaches the collector that frees the blob. If
+// the input unmounts, or `onPaste` is removed, before JS handles the event, the
+// blob is never freed. The blob lifetime should follow the event payload.
 function createFile(data: BlobData): File {
   const BlobManager = require('../../Blob/BlobManager').default;
   const FileClass = require('../../Blob/File').default;

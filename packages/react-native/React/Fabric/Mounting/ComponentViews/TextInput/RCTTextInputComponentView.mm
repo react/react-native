@@ -607,15 +607,22 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
     }];
   }
 
+  // Decide after the store: when no file is delivered (for example, without the Blob module), the default paste
+  // runs, so the paste is not lost.
+  std::vector<TextInputEventEmitter::PasteFile> pastedFiles = [self _storePastedFiles:files];
+  BOOL hasPastedFiles = !pastedFiles.empty();
+
   // Each item gives at most one file. When all items are files, do not paste their text form, such as SVG source.
-  if (files.count > 0 && files.count == typesPerItem.count) {
+  // When only some items are files, UIKit pastes the whole pasteboard, so the text form of the file items is
+  // inserted too, because iOS cannot paste only some items. No app that makes such a clip is known.
+  if (hasPastedFiles && files.count == typesPerItem.count) {
     text = nil;
   }
 
-  [self _emitPasteWithText:text files:files];
+  [self _emitPasteWithText:text files:std::move(pastedFiles)];
 
   // With only files, skip the default paste.
-  return text != nil || files.count == 0;
+  return text != nil || !hasPastedFiles;
 #endif
 }
 
@@ -653,7 +660,36 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   return NO;
 }
 
-- (void)_emitPasteWithText:(nullable NSString *)text files:(NSArray<NSDictionary<NSString *, id> *> *)files
+- (std::vector<TextInputEventEmitter::PasteFile>)_storePastedFiles:(NSArray<NSDictionary<NSString *, id> *> *)files
+{
+  std::vector<TextInputEventEmitter::PasteFile> pastedFiles;
+  if (files.count == 0) {
+    return pastedFiles;
+  }
+  id<RCTTextInputPasteBlobStore> blobStore = [self _pasteBlobStore];
+  if (blobStore == nil) {
+    RCTLogWarn(@"TextInput: the Blob module is not available, so pasted files are not delivered to onPaste.");
+    return pastedFiles;
+  }
+  double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
+  for (NSDictionary<NSString *, id> *file in files) {
+    NSData *data = file[@"data"];
+    NSString *blobId = [blobStore store:data];
+    if (blobId == nil) {
+      continue;
+    }
+    pastedFiles.push_back({
+        .blobId = std::string(blobId.UTF8String),
+        .size = static_cast<int64_t>(data.length),
+        .type = std::string([file[@"type"] UTF8String]),
+        .name = std::string([file[@"name"] UTF8String]),
+        .lastModified = lastModified,
+    });
+  }
+  return pastedFiles;
+}
+
+- (void)_emitPasteWithText:(nullable NSString *)text files:(std::vector<TextInputEventEmitter::PasteFile>)files
 {
   if (!_eventEmitter) {
     return;
@@ -664,30 +700,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
     metrics.types.emplace_back("text/plain");
     metrics.text = std::string(text.UTF8String ?: "");
   }
-
-  if (files.count > 0) {
-    id<RCTTextInputPasteBlobStore> blobStore = [self _pasteBlobStore];
-    if (blobStore == nil) {
-      RCTLogWarn(@"TextInput: the Blob module is not available, so pasted files are not delivered to onPaste.");
-    }
-    double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
-    for (NSDictionary<NSString *, id> *file in files) {
-      NSData *data = file[@"data"];
-      NSString *blobId = [blobStore store:data];
-      if (blobId == nil) {
-        continue;
-      }
-      metrics.files.push_back({
-          .blobId = std::string(blobId.UTF8String),
-          .size = static_cast<int64_t>(data.length),
-          .type = std::string([file[@"type"] UTF8String]),
-          .name = std::string([file[@"name"] UTF8String]),
-          .lastModified = lastModified,
-      });
-    }
-    if (!metrics.files.empty()) {
-      metrics.types.emplace_back("Files");
-    }
+  if (!files.empty()) {
+    metrics.types.emplace_back("Files");
+    metrics.files = std::move(files);
   }
 
   static_cast<const TextInputEventEmitter &>(*_eventEmitter).onPaste(metrics);

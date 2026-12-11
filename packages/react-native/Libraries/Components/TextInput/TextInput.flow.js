@@ -641,6 +641,7 @@ type TextInputBaseProps = Readonly<{
   /**
    * MIME types, such as `image/png` or `image/*`, that `onPaste` receives as
    * files. Text is always accepted. Files are never inserted into the input.
+   * This prop has no effect when `onPaste` is not set.
    */
   acceptPasteTypes?: ?ReadonlyArray<string>,
 
@@ -988,6 +989,8 @@ type TextInputBaseProps = Readonly<{
   /**
    * Callback that is called when the user pastes, before `onChange`.
    * `preventDefault()` cannot cancel the paste.
+   * The event can have no text and no files, for example when the pasted
+   * content is a file that `acceptPasteTypes` does not accept, as on the web.
    */
   onPaste?: ?(e: TextInputPasteEvent) => unknown,
 
