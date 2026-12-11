@@ -21,6 +21,13 @@ class JReadableMapBuffer : public jni::HybridClass<JReadableMapBuffer> {
 
   static jni::local_ref<JReadableMapBuffer::jhybridobject> createWithContents(MapBuffer &&map);
 
+  /**
+   * Wraps the serialized bytes of a caller-owned [MapBuffer] as a direct Java
+   * ByteBuffer without allocating a HybridClass destructor. The caller must
+   * keep [map] alive for the duration of the synchronous JNI call.
+   */
+  static jni::local_ref<jni::JByteBuffer> wrapAsByteBuffer(const MapBuffer &map);
+
   explicit JReadableMapBuffer(MapBuffer &&map);
 
   std::vector<uint8_t> data() const;
