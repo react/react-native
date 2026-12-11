@@ -1105,8 +1105,8 @@ static CGRect RCTGlyphRect(NSLayoutManager *layoutManager, NSUInteger glyphIndex
   }
 
   // As UITextView does, give the highlight in rects that contain no start or end, and the start and the end in
-  // zero-width rects at the caret positions. UIKit puts the selection handles on those. The caret handles bidirectional text, text that
-  // does not draw, and the empty line after a final line break.
+  // zero-width rects at the caret positions. UIKit puts the selection handles on those. The caret handles bidirectional
+  // text, text that does not draw, and the empty line after a final line break.
   NSMutableArray<UITextSelectionRect *> *selectionRects = [NSMutableArray arrayWithCapacity:rects.count + 2];
   for (NSUInteger index = 0; index < rects.count; index++) {
     [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc]
