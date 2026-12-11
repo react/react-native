@@ -29,6 +29,11 @@ const Components: Array<RNTesterModuleInfo> = [
     category: 'ListView',
   },
   {
+    key: 'VirtualListExample',
+    module: require('../examples/VirtualList/VirtualListExample').default,
+    category: 'ListView',
+  },
+  {
     key: 'ImageExample',
     module: require('../examples/Image/ImageExample'),
     category: 'Basic',

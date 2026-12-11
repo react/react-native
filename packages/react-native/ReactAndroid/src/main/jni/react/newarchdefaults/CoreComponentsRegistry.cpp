@@ -24,6 +24,8 @@
 #include <react/renderer/components/text/TextEffectComponentDescriptor.h>
 #include <react/renderer/components/view/LayoutConformanceComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
+#include <react/renderer/components/virtuallist/RNVirtualListComponentDescriptor.h>
+#include <react/renderer/components/virtuallist/RNVirtualListSlotComponentDescriptor.h>
 #include <react/renderer/components/virtualview/VirtualViewComponentDescriptor.h>
 
 namespace facebook::react::CoreComponentsRegistry {
@@ -91,6 +93,11 @@ void addCoreComponents(
           LayoutConformanceComponentDescriptor>());
   providerRegistry->add(
       concreteComponentDescriptorProvider<VirtualViewComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<RNVirtualListComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<
+          RNVirtualListSlotComponentDescriptor>());
 }
 
 } // namespace facebook::react::CoreComponentsRegistry

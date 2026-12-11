@@ -31,6 +31,8 @@ Class<RCTComponentViewProtocol> RCTFabricComponentsProvider(const char *name) {
     {"UnimplementedNativeView", RCTUnimplementedNativeViewCls},
     {"View", RCTViewCls},
     {"VirtualView", VirtualViewCls},
+    {"RNVirtualList", RNVirtualListCls},
+    {"RNVirtualListSlot", RNVirtualListSlotCls},
     {"Image", RCTImageCls},
     {"ModalHostView", RCTModalHostViewCls},
   };

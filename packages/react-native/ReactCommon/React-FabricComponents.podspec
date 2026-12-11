@@ -155,6 +155,12 @@ Pod::Spec.new do |s|
       sss.header_dir           = "react/renderer/components/virtualview"
     end
 
+    ss.subspec "virtuallist" do |sss|
+      sss.source_files         = podspec_sources("react/renderer/components/virtuallist/**/*.{m,mm,cpp,h}", "react/renderer/components/virtuallist/**/*.h")
+      sss.exclude_files        = "react/renderer/components/virtuallist/tests"
+      sss.header_dir           = "react/renderer/components/virtuallist"
+    end
+
     # Legacy header paths for backwards compat
     ss.subspec "rncore" do |sss|
       sss.source_files         = podspec_sources("react/renderer/components/rncore/**/*.h", "react/renderer/components/rncore/**/*.h")

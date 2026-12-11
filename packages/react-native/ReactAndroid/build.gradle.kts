@@ -257,6 +257,11 @@ val preparePrefab by
                           "../ReactCommon/react/renderer/components/virtualview/",
                           "react/renderer/components/virtualview/",
                       ),
+                      // virtuallist
+                      Pair(
+                          "../ReactCommon/react/renderer/components/virtuallist/",
+                          "react/renderer/components/virtuallist/",
+                      ),
                       // react_newarchdefaults
                       Pair("src/main/jni/react/newarchdefaults", ""),
                       // react_nativemodule_core

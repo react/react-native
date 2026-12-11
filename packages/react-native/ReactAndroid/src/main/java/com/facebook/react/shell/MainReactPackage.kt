@@ -64,6 +64,8 @@ import com.facebook.react.views.textinput.ReactTextInputManager
 import com.facebook.react.views.unimplementedview.ReactUnimplementedViewManager
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.react.views.virtual.view.ReactVirtualViewManager
+import com.facebook.react.views.virtuallist.ReactVirtualListSlotViewManager
+import com.facebook.react.views.virtuallist.ReactVirtualListViewManager
 
 /**
  * Package defining basic modules and view managers.
@@ -159,6 +161,8 @@ constructor(private val config: MainPackageConfig? = null) :
           SelectableTextViewManager(),
           ReactViewManager(),
           ReactVirtualViewManager(),
+          ReactVirtualListViewManager(),
+          ReactVirtualListSlotViewManager(),
           ReactUnimplementedViewManager(),
       )
 
@@ -205,6 +209,10 @@ constructor(private val config: MainPackageConfig? = null) :
           ReactViewManager.REACT_CLASS to ModuleSpec.viewManagerSpec { ReactViewManager() },
           ReactVirtualViewManager.REACT_CLASS to
               ModuleSpec.viewManagerSpec { ReactVirtualViewManager() },
+          ReactVirtualListViewManager.REACT_CLASS to
+              ModuleSpec.viewManagerSpec { ReactVirtualListViewManager() },
+          ReactVirtualListSlotViewManager.REACT_CLASS to
+              ModuleSpec.viewManagerSpec { ReactVirtualListSlotViewManager() },
           ReactUnimplementedViewManager.REACT_CLASS to
               ModuleSpec.viewManagerSpec { ReactUnimplementedViewManager() },
       )
