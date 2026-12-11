@@ -6258,6 +6258,11 @@ struct facebook::react::FilterFunction {
   public std::variant<facebook::react::Float, facebook::react::DropShadowParams> parameters;
 }
 
+struct facebook::react::HostPlatformScrollViewTraits {
+  public static constexpr bool positionsRightToLeftContent;
+  public static constexpr facebook::react::Float defaultDecelerationRate;
+}
+
 struct facebook::react::ImageRequestItem {
   public facebook::react::ImageRequestParams imageRequestParams;
   public facebook::react::ImageSource imageSource;
