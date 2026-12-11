@@ -360,8 +360,12 @@ class ReactPlugin : Plugin<Project> {
     // by ReactSettingsPlugin.kt
     val rootGeneratedAutolinkingFile =
         project.rootProject.layout.buildDirectory.file("generated/autolinking/autolinking.json")
-    val pureCxxDependencies =
-        getPureCxxCodegenDependencies(rootGeneratedAutolinkingFile.get().asFile)
+    val dependencies =
+        JsonUtils.fromAutolinkingConfigJson(rootGeneratedAutolinkingFile.get().asFile)
+            ?.dependencies
+            ?.values
+            .orEmpty()
+    val pureCxxDependencies = getPureCxxCodegenDependencies(dependencies)
     val pureCxxCodegenTasks =
         configurePureCxxDependenciesCodegen(
             project,
@@ -401,6 +405,23 @@ class ReactPlugin : Plugin<Project> {
         ) { task ->
           task.autolinkInputFile.set(rootGeneratedAutolinkingFile)
           task.generatedOutputDirectory.set(generatedAutolinkingJniDir)
+
+          // The CLI assumes the default Gradle build directory when it reports a generated path.
+          // Resolve only that path against the library's layout; custom CMake projects own theirs.
+          val codegenFile = "generated/source/codegen/jni/CMakeLists.txt"
+          for (dependency in dependencies) {
+            val android = dependency.platforms?.android ?: continue
+            if (android.isPureCxxDependency == true || android.libraryName == null) continue
+            val defaultPath = File(android.sourceDir, "build/$codegenFile").invariantSeparatorsPath
+            if (android.cmakeListsPath != defaultPath) continue
+            val library = project.rootProject.findProject(":${dependency.nameCleansed}") ?: continue
+            task.generatedCmakePaths.put(
+                dependency.name,
+                library.layout.buildDirectory.file(codegenFile).map {
+                  it.asFile.invariantSeparatorsPath
+                },
+            )
+          }
 
           if (pureCxxDependencies.isNotEmpty()) {
             task.generatedPureCxxSourceDirectory.set(generatedPureCxxSourceDir)
@@ -476,10 +497,9 @@ class ReactPlugin : Plugin<Project> {
   }
 
   internal fun getPureCxxCodegenDependencies(
-      autolinkingFile: File,
+      dependencies: Collection<ModelAutolinkingDependenciesJson>,
   ): List<ModelAutolinkingDependenciesJson> {
-    val model = JsonUtils.fromAutolinkingConfigJson(autolinkingFile)
-    return model?.dependencies?.values?.filter { dependency ->
+    return dependencies.filter { dependency ->
       val android = dependency.platforms?.android
 
       if (android?.isPureCxxDependency != true || android.libraryName == null) {
@@ -489,7 +509,7 @@ class ReactPlugin : Plugin<Project> {
       val packageJson = File(dependency.root, "package.json")
       val codegenConfig = JsonUtils.fromPackageJson(packageJson)?.codegenConfig
       codegenConfig != null && codegenConfig.includesGeneratedCode != true
-    } ?: emptyList()
+    }
   }
 
   internal fun taskNameSuffixForDependency(dependency: ModelAutolinkingDependenciesJson): String =
