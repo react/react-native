@@ -15,6 +15,7 @@ import type {RNTesterModule} from '../../types/RNTesterTypes';
 import hotdog from '../../assets/hotdog.jpg';
 import RNTesterText from '../../components/RNTesterText';
 import TextLegend from '../../components/TextLegend';
+import TextSelectionExample from './TextSelectionExample';
 import TextSharedExamples from './TextSharedExamples';
 import TextWidthModeExample from './TextWidthModeExample';
 
@@ -1283,36 +1284,12 @@ const examples = [
     },
   },
   {
-    title: 'selectable attribute',
-    name: 'selectable',
+    title: 'Partial text selection',
+    name: 'partialSelection',
+    description:
+      'Needs the enableIOSPartialTextSelection feature flag. Without it, a long press shows a menu that copies the whole text.',
     render(): React.Node {
-      return (
-        <View testID="selectable-text">
-          <RNTesterText selectable>
-            This text is selectable if you press and hold. Drag the handles to
-            change the selection, and use the native iOS edit menu to copy, look
-            up, translate or share the selected words.
-          </RNTesterText>
-          <RNTesterText selectable style={{marginTop: 10}}>
-            Nested text is selectable as one paragraph:{' '}
-            <RNTesterText style={{fontWeight: 'bold'}}>bold</RNTesterText>,{' '}
-            <RNTesterText style={{fontStyle: 'italic', color: 'purple'}}>
-              italic
-            </RNTesterText>{' '}
-            and <RNTesterText style={{fontSize: 22}}>large</RNTesterText>.
-          </RNTesterText>
-          <RNTesterText
-            selectable
-            style={{marginTop: 10, padding: 10, textAlign: 'center'}}>
-            Centered text with padding is selectable too.
-          </RNTesterText>
-          <RNTesterText selectable numberOfLines={2} style={{marginTop: 10}}>
-            This long paragraph is cut after two lines. Press and hold a word in
-            the visible lines to select it. Select All selects and copies the
-            full text, also the part that is cut.
-          </RNTesterText>
-        </View>
-      );
+      return <TextSelectionExample />;
     },
   },
   {

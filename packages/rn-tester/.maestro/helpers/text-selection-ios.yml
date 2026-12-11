@@ -1,0 +1,117 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      RNTesterReleaseLevel: experimental
+# Open the link when the app is ready. Opening it with `openLink` alone would
+# start the app again without the launch arguments.
+- extendedWaitUntil:
+    visible: 'Components'
+    timeout: 120000
+- openLink: rntester://example/Text/partialSelection
+- runFlow: ./confirm-open-link.yml
+- extendedWaitUntil:
+    visible:
+      id: 'text-selection-example'
+    timeout: 120000
+
+# A long press selects a word and shows the edit menu. No keyboard shows.
+- longPressOn:
+    id: 'text-selection-basic'
+- assertVisible: 'Copy'
+- assertVisible: 'Select All'
+- assertNotVisible: 'Paste'
+- assertNotVisible: 'space'
+
+# Select All, then copy the whole text and paste it in a text input.
+- tapOn: 'Select All'
+- tapOn:
+    id: 'text-selection-basic'
+- tapOn: 'Copy'
+- tapOn:
+    id: 'text-selection-paste-target'
+- longPressOn:
+    id: 'text-selection-paste-target'
+- tapOn: 'Paste'
+- assertVisible:
+    id: 'text-selection-paste-target'
+    text: 'Press and hold a word to select it. Drag the handles to change the selection.'
+# A tap outside of the text input hides the keyboard.
+- tapOn:
+    id: 'text-selection-link-presses'
+
+# A long press on a link selects text and does not press the link. A tap
+# presses it.
+- longPressOn: 'this link'
+- assertVisible: 'Copy'
+- assertVisible:
+    id: 'text-selection-link-presses'
+    text: 'Link presses: 0'
+- tapOn:
+    id: 'text-selection-link-presses'
+- tapOn: 'this link'
+- assertVisible: 'Link presses: 1'
+
+# The same for selectable text in a Pressable.
+- longPressOn:
+    id: 'text-selection-pressable'
+- assertVisible: 'Copy'
+- assertVisible: 'Pressable presses: 0'
+- tapOn:
+    id: 'text-selection-pressable-presses'
+- tapOn:
+    id: 'text-selection-pressable'
+- assertVisible: 'Pressable presses: 1'
+
+# An inline view in selectable text still gets taps. Inline views are not in
+# the accessibility tree, so tap the start of the line, where the button is.
+- tapOn:
+    id: 'text-selection-inline-view'
+    point: '4%,50%'
+- assertVisible: 'Inline button presses: 1'
+- longPressOn:
+    id: 'text-selection-inline-view'
+    point: '70%,50%'
+- assertVisible: 'Copy'
+- assertVisible: 'Inline button presses: 1'
+- tapOn:
+    id: 'text-selection-inline-presses'
+
+# pointerEvents none keeps the text from being selected; box-none does not.
+- longPressOn:
+    id: 'text-selection-pointer-events-none'
+- assertNotVisible: 'Copy'
+- longPressOn:
+    id: 'text-selection-pointer-events-box-none'
+- assertVisible: 'Copy'
+- tapOn:
+    id: 'text-selection-inline-presses'
+
+# Truncated, right-to-left and centered text can be selected.
+- longPressOn:
+    id: 'text-selection-truncated'
+- assertVisible: 'Copy'
+- tapOn:
+    id: 'text-selection-inline-presses'
+- longPressOn:
+    id: 'text-selection-rtl'
+- assertVisible: 'Copy'
+- tapOn:
+    id: 'text-selection-inline-presses'
+- longPressOn:
+    id: 'text-selection-centered'
+- assertVisible: 'Copy'
+- tapOn:
+    id: 'text-selection-inline-presses'
+
+# New text clears the selection, and the new text can be selected.
+- longPressOn:
+    id: 'text-selection-changing'
+- assertVisible: 'Copy'
+- tapOn:
+    id: 'text-selection-change-button'
+- assertVisible: 'The text changed.'
+- assertNotVisible: 'Copy'
+- longPressOn: 'The text changed.'
+- assertVisible: 'Copy'

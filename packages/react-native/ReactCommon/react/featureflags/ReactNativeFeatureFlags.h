@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f20f175d0628995e9659684d0803f997>>
+ * @generated SignedSource<<45f6e9863cda812e5dd67a033c67bddf>>
  */
 
 /**
@@ -190,6 +190,11 @@ class ReactNativeFeatureFlags {
    * Adjusts iOS Text drawing frames for compressed explicit line heights.
    */
   RN_EXPORT static bool enableIOSCompressedTextFrameAdjustment();
+
+  /**
+   * Lets the user select part of a selectable Text on iOS with the system selection handles, instead of only copying the whole text from a context menu.
+   */
+  RN_EXPORT static bool enableIOSPartialTextSelection();
 
   /**
    * Applies base offset for each line of text separately on iOS.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<efc3269aad4b903c9b26333e69742c53>>
+ * @generated SignedSource<<44542195d5090546cad1e7c20d483e33>>
  * @flow strict
  * @noformat
  */
@@ -78,6 +78,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
+  enableIOSPartialTextSelection: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
@@ -339,6 +340,10 @@ export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNat
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */
 export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNativeFlagGetter('enableIOSCompressedTextFrameAdjustment', false);
+/**
+ * Lets the user select part of a selectable Text on iOS with the system selection handles, instead of only copying the whole text from a context menu.
+ */
+export const enableIOSPartialTextSelection: Getter<boolean> = createNativeFlagGetter('enableIOSPartialTextSelection', false);
 /**
  * Applies base offset for each line of text separately on iOS.
  */

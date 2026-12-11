@@ -1,0 +1,8 @@
+appId: ${APP_ID} # iOS: com.meta.RNTester.localDevelopment | Android: com.facebook.react.uiapp
+---
+# Partial selection of selectable Text on iOS. The experimental release level
+# turns on the enableIOSPartialTextSelection feature flag.
+- runFlow:
+    when:
+      platform: iOS
+    file: ./helpers/text-selection-ios.yml

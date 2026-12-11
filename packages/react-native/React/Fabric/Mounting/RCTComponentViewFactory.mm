@@ -16,6 +16,7 @@
 #import <unordered_map>
 #import <unordered_set>
 
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #import <react/renderer/componentregistry/componentNameByReactViewName.h>
 #import <react/renderer/componentregistry/native/NativeComponentRegistryBinding.h>
@@ -38,6 +39,7 @@
 #endif // RCT_REMOVE_LEGACY_COMPONENT_INTEROP
 #import <React/RCTMountingTransactionObserving.h>
 #import <React/RCTParagraphComponentView.h>
+#import <React/RCTPartialSelectionParagraphComponentView.h>
 #import <React/RCTRootComponentView.h>
 #import <React/RCTTextInputComponentView.h>
 #import <React/RCTUnimplementedViewComponentView.h>
@@ -97,8 +99,16 @@ static Class<RCTComponentViewProtocol> RCTComponentViewClassWithName(const char 
   dispatch_once(&onceToken, ^{
     componentViewFactory = [RCTComponentViewFactory new];
     [componentViewFactory registerComponentViewClass:[RCTRootComponentView class]];
-    [componentViewFactory registerComponentViewClass:[RCTParagraphComponentView class]];
-    [componentViewFactory registerComponentViewClass:[RCTSelectableParagraphComponentView class]];
+#if !TARGET_OS_TV
+    if (ReactNativeFeatureFlags::enableIOSPartialTextSelection()) {
+      [componentViewFactory registerComponentViewClass:[RCTPartialSelectionParagraphComponentView class]];
+      [componentViewFactory registerComponentViewClass:[RCTPartialSelectionSelectableParagraphComponentView class]];
+    } else
+#endif
+    {
+      [componentViewFactory registerComponentViewClass:[RCTParagraphComponentView class]];
+      [componentViewFactory registerComponentViewClass:[RCTSelectableParagraphComponentView class]];
+    }
     componentViewFactory->_providerRegistry.add(
         concreteComponentDescriptorProvider<LayoutConformanceComponentDescriptor>());
 

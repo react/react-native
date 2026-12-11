@@ -374,6 +374,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSPartialTextSelection: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-11',
+        description:
+          'Lets the user select part of a selectable Text on iOS with the system selection handles, instead of only copying the whole text from a context menu.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'experimental',
+    },
     enableIOSTextBaselineOffsetPerLine: {
       defaultValue: false,
       metadata: {

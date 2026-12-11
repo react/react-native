@@ -76,6 +76,15 @@ static NSString *const kBundlePath = @"js/RNTesterApp.ios";
 
 - (RCTReleaseLevel)releaseLevel
 {
+  // End-to-end tests can launch RNTester with the feature flags of another release level, for example with the
+  // launch arguments `-RNTesterReleaseLevel experimental`.
+  NSString *releaseLevel = [[NSUserDefaults standardUserDefaults] stringForKey:@"RNTesterReleaseLevel"];
+  if ([releaseLevel isEqualToString:@"canary"]) {
+    return RCTReleaseLevel::Canary;
+  }
+  if ([releaseLevel isEqualToString:@"experimental"]) {
+    return RCTReleaseLevel::Experimental;
+  }
   return RCTReleaseLevel::Stable;
 }
 
