@@ -1119,6 +1119,24 @@ static CGRect RCTGlyphRect(NSLayoutManager *layoutManager, NSUInteger glyphIndex
       [self caretRectForPosition:[RCTParagraphTextPosition positionWithOffset:characterRange.location]];
   CGRect endCaretRect =
       [self caretRectForPosition:[RCTParagraphTextPosition positionWithOffset:NSMaxRange(characterRange)]];
+  NSUInteger lastGlyphIndex = NSMaxRange(glyphRange) - 1;
+  NSUInteger lastCharacterIndex = [layoutManager characterIndexForGlyphAtIndex:lastGlyphIndex];
+  BOOL endsWithLineBreak =
+      [NSCharacterSet.newlineCharacterSet characterIsMember:[textStorage.string characterAtIndex:lastCharacterIndex]];
+  if (!endsWithLineBreak && NSMaxRange(characterRange) < [self _visibleTextEndInLayoutManager:layoutManager]) {
+    // The caret goes before the character after the range. In bidirectional text, that character can be far from the
+    // range on the same line. Then put the end on the trailing side of the last selected glyph. When the next
+    // character is on the next line, keep the end there, as UITextView does.
+    NSRange lastLineGlyphRange;
+    CGRect lineRect = [layoutManager lineFragmentRectForGlyphAtIndex:lastGlyphIndex effectiveRange:&lastLineGlyphRange];
+    NSUInteger nextGlyphIndex = [layoutManager glyphIndexForCharacterAtIndex:NSMaxRange(characterRange)];
+    if (NSLocationInRange(nextGlyphIndex, lastLineGlyphRange)) {
+      CGRect glyphRect = RCTGlyphRect(layoutManager, lastGlyphIndex);
+      CGFloat x =
+          RCTGlyphIsRightToLeft(layoutManager, lastGlyphIndex) ? CGRectGetMinX(glyphRect) : CGRectGetMaxX(glyphRect);
+      endCaretRect = CGRectMake(x + origin.x, lineRect.origin.y + origin.y, 0, lineRect.size.height);
+    }
+  }
   startCaretRect.size.width = 0;
   endCaretRect.size.width = 0;
   [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc]
@@ -1128,7 +1146,7 @@ static CGRect RCTGlyphRect(NSLayoutManager *layoutManager, NSUInteger glyphIndex
                                      containsEnd:NO]];
   [selectionRects addObject:[[RCTParagraphTextSelectionRect alloc]
                                     initWithRect:endCaretRect
-                                writingDirection:RCTGlyphWritingDirection(layoutManager, NSMaxRange(glyphRange) - 1)
+                                writingDirection:RCTGlyphWritingDirection(layoutManager, lastGlyphIndex)
                                    containsStart:NO
                                      containsEnd:YES]];
   return selectionRects;
