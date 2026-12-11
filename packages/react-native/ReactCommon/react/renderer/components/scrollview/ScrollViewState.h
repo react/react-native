@@ -51,7 +51,7 @@ class ScrollViewState final {
       : contentOffset({(Float)data["contentOffsetLeft"].getDouble(), (Float)data["contentOffsetTop"].getDouble()}),
         contentBoundingRect({}),
         scrollAwayPaddingTop((Float)data["scrollAwayPaddingTop"].getDouble()),
-        scrollAwayPaddingBottom((Float)data.getDefault("scrollAwayPaddingBottom", 0.0).asDouble()) {};
+        scrollAwayPaddingBottom(static_cast<int>(data.getDefault("scrollAwayPaddingBottom", 0.0).asDouble())) {};
 
   folly::dynamic getDynamic() const
   {
