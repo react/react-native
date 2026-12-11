@@ -18,6 +18,7 @@ import type {
 } from './snapshotContext';
 
 import {getConstants} from '../src/Constants';
+import createEach from './each';
 import expect from './expect';
 import {createMockFunction} from './mocks';
 import patchWeakRef from './patchWeakRef';
@@ -204,6 +205,19 @@ global.it.skip =
       globalIt(title, implementation);
       globalModifiers.pop();
     };
+
+// $FlowExpectedError[prop-missing]
+global.describe.each = createEach(global.describe);
+// $FlowExpectedError[prop-missing]
+global.describe.only.each = createEach(global.describe.only);
+// $FlowExpectedError[prop-missing]
+global.describe.skip.each = createEach(global.describe.skip);
+// $FlowExpectedError[prop-missing]
+global.it.each = createEach(global.it);
+// $FlowExpectedError[prop-missing]
+global.it.only.each = createEach(global.it.only);
+// $FlowExpectedError[prop-missing]
+global.it.skip.each = createEach(global.it.skip);
 
 global.jest = {
   fn: createMockFunction,
