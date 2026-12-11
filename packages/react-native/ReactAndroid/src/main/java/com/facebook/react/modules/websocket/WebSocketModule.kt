@@ -21,6 +21,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.buildReadableMap
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.network.CustomClientBuilder
@@ -68,7 +69,9 @@ public class WebSocketModule(context: ReactApplicationContext) :
 
   /** Whether WebSocket events should be reported to the modern debugger server. */
   private fun isInspectorNetworkReportingEnabled(): Boolean =
-      ReactNativeFeatureFlags.fuseboxWebSocketEventsEnabled()
+      (ReactBuildConfig.DEBUG || ReactBuildConfig.UNSTABLE_ENABLE_FUSEBOX_RELEASE) &&
+          ReactNativeFeatureFlags.fuseboxWebSocketEventsEnabled() &&
+          InspectorNetworkReporter.isDebuggingEnabled()
 
   /**
    * Run [block] with the connection's CDP request ID, when WebSocket event reporting to the modern
