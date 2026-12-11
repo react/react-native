@@ -29,46 +29,32 @@ declare interface ConsoleTask {
   run<T>(f: () => T): T;
 }
 
-// $FlowExpectedError[libdef-override] Flow core definitions are incomplete.
-declare var console: {
-  // Logging
-  log(...data: ReadonlyArray<unknown>): void,
-  trace(...data: ReadonlyArray<unknown>): void,
-  debug(...data: ReadonlyArray<unknown>): void,
-  info(...data: ReadonlyArray<unknown>): void,
-  warn(...data: ReadonlyArray<unknown>): void,
-  error(...data: ReadonlyArray<unknown>): void,
+interface Console {
+  assert(condition?: boolean, ...data: ReadonlyArray<unknown>): void;
+  clear(): void;
+  count(label?: string): void;
+  countReset(label?: string): void;
+  debug(...data: ReadonlyArray<unknown>): void;
+  dir(item?: unknown, options?: unknown): void;
+  dirxml(...data: ReadonlyArray<unknown>): void;
+  error(...data: ReadonlyArray<unknown>): void;
+  group(...data: ReadonlyArray<unknown>): void;
+  groupCollapsed(...data: ReadonlyArray<unknown>): void;
+  groupEnd(): void;
+  info(...data: ReadonlyArray<unknown>): void;
+  log(...data: ReadonlyArray<unknown>): void;
+  table(tabularData?: unknown, properties?: string[]): void;
+  time(label?: string): void;
+  timeEnd(label?: string): void;
+  timeLog(label?: string, ...data: ReadonlyArray<unknown>): void;
+  timeStamp(label?: string): void;
+  trace(...data: ReadonlyArray<unknown>): void;
+  warn(...data: ReadonlyArray<unknown>): void;
+}
 
-  // Grouping
-  group(...data: ReadonlyArray<unknown>): void,
-  groupCollapsed(...data: ReadonlyArray<unknown>): void,
-  groupEnd(): void,
-
-  // Printing
-  table(
-    tabularData:
-      | Readonly<{[key: string]: unknown, ...}>
-      | ReadonlyArray<Readonly<{[key: string]: unknown, ...}>>
-      | ReadonlyArray<ReadonlyArray<unknown>>,
-  ): void,
-  dir(...data: ReadonlyArray<unknown>): void,
-  dirxml(...data: ReadonlyArray<unknown>): void,
-  clear(): void,
-
-  // Utilities
-  assert(condition: unknown, ...data: ReadonlyArray<unknown>): void,
-
-  // Profiling
-  profile(name?: string): void,
-  profileEnd(name?: string): void,
-
-  // Counts
-  count(label?: string): void,
-  countReset(label?: string): void,
-
-  // Timing / tracing
-  time(label?: string): void,
-  timeEnd(label?: string): void,
+interface Console {
+  profile(name?: string): void;
+  profileEnd(name?: string): void;
   timeStamp(
     label?: string,
     start?: string | number,
@@ -76,13 +62,13 @@ declare var console: {
     trackName?: string,
     trackGroup?: string,
     color?: DevToolsColor,
-    detail?: {[string]: unknown},
-  ): void,
+    detail?: {[key: string]: unknown},
+  ): void;
+  createTask(label: string): ConsoleTask;
+}
 
-  // Stack tagging
-  createTask(label: string): ConsoleTask,
-  ...
-};
+// $FlowExpectedError[libdef-override] Flow core definitions are incomplete.
+declare var console: Console;
 
 declare class Navigator {
   product: 'ReactNative';
@@ -107,7 +93,7 @@ declare class PerformanceEntry {
   entryType: string;
   name: string;
   startTime: DOMHighResTimeStamp;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 // https://w3c.github.io/user-timing/#performancemark
@@ -126,7 +112,7 @@ declare class PerformanceServerTiming {
   description: string;
   duration: DOMHighResTimeStamp;
   name: string;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 // https://www.w3.org/TR/resource-timing-2/#sec-performanceresourcetiming
@@ -195,14 +181,14 @@ type EventCountsForEachCallbackType =
 
 // https://www.w3.org/TR/event-timing/#eventcounts
 declare interface EventCounts {
-  entries(): Iterator<[string, number]>;
+  entries(): IteratorObject<[string, number]>;
 
   forEach(callback: EventCountsForEachCallbackType): void;
   get(key: string): ?number;
   has(key: string): boolean;
-  keys(): Iterator<string>;
+  keys(): IteratorObject<string>;
   size: number;
-  values(): Iterator<number>;
+  values(): IteratorObject<number>;
 }
 
 declare class Performance {
@@ -223,7 +209,7 @@ declare class Performance {
     endMark?: string,
   ): PerformanceMeasure;
   now(): DOMHighResTimeStamp;
-  toJSON(): {[string]: unknown};
+  toJSON(): {[key: string]: unknown};
 }
 
 declare var performance: Performance;
@@ -282,6 +268,63 @@ declare class FormData {
   values(): Iterator<FormDataEntryValue>;
 }
 
+declare class DOMException extends Error {
+  constructor(message?: string, name?: string): void;
+  readonly code: number;
+  static readonly INDEX_SIZE_ERR: 1;
+  static readonly DOMSTRING_SIZE_ERR: 2;
+  static readonly HIERARCHY_REQUEST_ERR: 3;
+  static readonly WRONG_DOCUMENT_ERR: 4;
+  static readonly INVALID_CHARACTER_ERR: 5;
+  static readonly NO_DATA_ALLOWED_ERR: 6;
+  static readonly NO_MODIFICATION_ALLOWED_ERR: 7;
+  static readonly NOT_FOUND_ERR: 8;
+  static readonly NOT_SUPPORTED_ERR: 9;
+  static readonly INUSE_ATTRIBUTE_ERR: 10;
+  static readonly INVALID_STATE_ERR: 11;
+  static readonly SYNTAX_ERR: 12;
+  static readonly INVALID_MODIFICATION_ERR: 13;
+  static readonly NAMESPACE_ERR: 14;
+  static readonly INVALID_ACCESS_ERR: 15;
+  static readonly VALIDATION_ERR: 16;
+  static readonly TYPE_MISMATCH_ERR: 17;
+  static readonly SECURITY_ERR: 18;
+  static readonly NETWORK_ERR: 19;
+  static readonly ABORT_ERR: 20;
+  static readonly URL_MISMATCH_ERR: 21;
+  static readonly QUOTA_EXCEEDED_ERR: 22;
+  static readonly TIMEOUT_ERR: 23;
+  static readonly INVALID_NODE_TYPE_ERR: 24;
+  static readonly DATA_CLONE_ERR: 25;
+  readonly INDEX_SIZE_ERR: 1;
+  readonly DOMSTRING_SIZE_ERR: 2;
+  readonly HIERARCHY_REQUEST_ERR: 3;
+  readonly WRONG_DOCUMENT_ERR: 4;
+  readonly INVALID_CHARACTER_ERR: 5;
+  readonly NO_DATA_ALLOWED_ERR: 6;
+  readonly NO_MODIFICATION_ALLOWED_ERR: 7;
+  readonly NOT_FOUND_ERR: 8;
+  readonly NOT_SUPPORTED_ERR: 9;
+  readonly INUSE_ATTRIBUTE_ERR: 10;
+  readonly INVALID_STATE_ERR: 11;
+  readonly SYNTAX_ERR: 12;
+  readonly INVALID_MODIFICATION_ERR: 13;
+  readonly NAMESPACE_ERR: 14;
+  readonly INVALID_ACCESS_ERR: 15;
+  readonly VALIDATION_ERR: 16;
+  readonly TYPE_MISMATCH_ERR: 17;
+  readonly SECURITY_ERR: 18;
+  readonly NETWORK_ERR: 19;
+  readonly ABORT_ERR: 20;
+  readonly URL_MISMATCH_ERR: 21;
+  readonly QUOTA_EXCEEDED_ERR: 22;
+  readonly TIMEOUT_ERR: 23;
+  readonly INVALID_NODE_TYPE_ERR: 24;
+  readonly DATA_CLONE_ERR: 25;
+}
+
+declare function structuredClone<T>(value: T): T;
+
 declare class DOMRectReadOnly {
   readonly bottom: number;
   constructor(x: number, y: number, width: number, height: number): void;
@@ -320,17 +363,36 @@ declare class DOMRect extends DOMRectReadOnly {
 }
 
 declare class DOMRectList {
-  @@iterator(): Iterator<DOMRect>;
+  [Symbol.iterator](): Iterator<DOMRect>;
   item(index: number): DOMRect;
   length: number;
   [index: number]: DOMRect;
+}
+
+// Native readonly nodes are nominally distinct from the browser Node class.
+declare namespace React {
+  interface FragmentInstanceNode {
+    readonly nodeType: number;
+    readonly isConnected: boolean;
+  }
+
+  interface FragmentInstance {
+    compareDocumentPosition(otherNode: FragmentInstanceNode): number;
+    getClientRects(): ReadonlyArray<DOMRectReadOnly>;
+    getRootNode(options?: {
+      composed: boolean,
+      ...
+    }): FragmentInstanceNode | FragmentInstance;
+    observeUsing(observer: IntersectionObserver | ResizeObserver): void;
+    unobserveUsing(observer: IntersectionObserver | ResizeObserver): void;
+  }
 }
 
 declare class MutationRecord {
   // Always an empty NodeList for `attributes` and `characterData` mutations.
   // React Native currently only supports `childList`, so this contains the
   // added nodes for that mutation type.
-  readonly addedNodes: NodeList<Node>;
+  readonly addedNodes: NodeListOf<Node>;
   // Always `null` in React Native (only `childList` mutations are supported).
   readonly attributeName: null;
   // Always `null` in React Native (only `childList` mutations are supported).
@@ -343,7 +405,7 @@ declare class MutationRecord {
   // Always an empty NodeList for `attributes` and `characterData` mutations.
   // React Native currently only supports `childList`, so this contains the
   // removed nodes for that mutation type.
-  readonly removedNodes: NodeList<Node>;
+  readonly removedNodes: NodeListOf<Node>;
   readonly target: Node;
   // React Native currently only supports `childList` mutations.
   readonly type: 'childList';
@@ -393,6 +455,7 @@ declare type IntersectionObserverCallback = (
 declare type IntersectionObserverOptions = {
   root?: Node | null,
   rootMargin?: string,
+  scrollMargin?: string,
   threshold?: number | Array<number>,
   // React Native-specific extension. Thresholds expressed as a fraction of the
   // root's size (instead of the target's size).
@@ -400,8 +463,8 @@ declare type IntersectionObserverOptions = {
   ...
 };
 
-// The `delay`, `scrollMargin` and `trackVisibility` options are not supported
-// in React Native and will throw if provided.
+// The `delay` and `trackVisibility` options are not supported in React Native
+// and will throw if provided.
 declare class IntersectionObserver {
   constructor(
     callback: IntersectionObserverCallback,
@@ -411,10 +474,41 @@ declare class IntersectionObserver {
   observe(target: Element): void;
   readonly root: Element | null;
   readonly rootMargin: string;
+  readonly scrollMargin: string;
   // React Native-specific extension. The thresholds expressed as a fraction of
   // the root's size (set via the `rnRootThreshold` option).
   readonly rnRootThresholds: ReadonlyArray<number> | null;
   readonly thresholds: ReadonlyArray<number>;
+  unobserve(target: Element): void;
+}
+
+declare class ResizeObserverSize {
+  readonly blockSize: number;
+  readonly inlineSize: number;
+}
+
+declare class ResizeObserverEntry {
+  readonly borderBoxSize: ReadonlyArray<ResizeObserverSize>;
+  readonly contentBoxSize: ReadonlyArray<ResizeObserverSize>;
+  readonly contentRect: DOMRectReadOnly;
+  readonly devicePixelContentBoxSize: ReadonlyArray<ResizeObserverSize>;
+  readonly target: Element;
+}
+
+declare type ResizeObserverCallback = (
+  entries: ReadonlyArray<ResizeObserverEntry>,
+  observer: ResizeObserver,
+) => unknown;
+
+declare type ResizeObserverOptions = {
+  box?: 'content-box' | 'border-box' | 'device-pixel-content-box',
+  ...
+};
+
+declare class ResizeObserver {
+  constructor(callback: ResizeObserverCallback): void;
+  disconnect(): void;
+  observe(target: Element, options?: ResizeObserverOptions): void;
   unobserve(target: Element): void;
 }
 
@@ -463,14 +557,14 @@ declare class XMLHttpRequest extends EventTarget {
   LOADING: number;
   msCaching: string;
   msCachingEnabled(): boolean;
-  onabort: ProgressEventHandler;
-  onerror: ProgressEventHandler;
-  onload: ProgressEventHandler;
-  onloadend: ProgressEventHandler;
-  onloadstart: ProgressEventHandler;
-  onprogress: ProgressEventHandler;
+  onabort: (event: ProgressEvent) => unknown;
+  onerror: (event: ProgressEvent) => unknown;
+  onload: (event: ProgressEvent) => unknown;
+  onloadend: (event: ProgressEvent) => unknown;
+  onloadstart: (event: ProgressEvent) => unknown;
+  onprogress: (event: ProgressEvent) => unknown;
   onreadystatechange: (ev: $FlowFixMe) => unknown;
-  ontimeout: ProgressEventHandler;
+  ontimeout: (event: ProgressEvent) => unknown;
   open(
     method: string,
     url: string,
@@ -502,13 +596,13 @@ declare class XMLHttpRequest extends EventTarget {
 }
 
 declare class XMLHttpRequestEventTarget extends EventTarget {
-  onabort: ProgressEventHandler;
-  onerror: ProgressEventHandler;
-  onload: ProgressEventHandler;
-  onloadend: ProgressEventHandler;
-  onloadstart: ProgressEventHandler;
-  onprogress: ProgressEventHandler;
-  ontimeout: ProgressEventHandler;
+  onabort: (event: ProgressEvent) => unknown;
+  onerror: (event: ProgressEvent) => unknown;
+  onload: (event: ProgressEvent) => unknown;
+  onloadend: (event: ProgressEvent) => unknown;
+  onloadstart: (event: ProgressEvent) => unknown;
+  onprogress: (event: ProgressEvent) => unknown;
+  ontimeout: (event: ProgressEvent) => unknown;
 }
 
 // this part of spec is not finished yet, apparently
@@ -519,7 +613,7 @@ type HeadersInit =
 // TODO Heades and URLSearchParams are almost the same thing.
 // Could it somehow be abstracted away?
 declare class Headers {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
   append(name: string, value: string): void;
   constructor(init?: HeadersInit): void;
   delete(name: string): void;
@@ -541,7 +635,7 @@ declare class Headers {
 }
 
 declare class URLSearchParams {
-  @@iterator(): Iterator<[string, string]>;
+  [Symbol.iterator](): Iterator<[string, string]>;
 
   append(name: string, value: string): void;
 
@@ -550,7 +644,7 @@ declare class URLSearchParams {
       | string
       | URLSearchParams
       | Array<[string, string]>
-      | {[string]: string, ...},
+      | {[key: string]: string, ...},
   ): void;
   delete(name: string, value?: string): void;
   entries(): Iterator<[string, string]>;
@@ -609,7 +703,7 @@ type BodyInit =
 
 type RequestInfo = Request | URL | string;
 
-type RequestOptions = {
+type RequestInit = {
   body?: ?BodyInit,
   cache?: CacheType,
   credentials?: CredentialsType,
@@ -668,7 +762,7 @@ declare class Request {
 
   cache: CacheType;
   clone(): Request;
-  constructor(input: RequestInfo, init?: RequestOptions): void;
+  constructor(input: RequestInfo, init?: RequestInit): void;
   credentials: CredentialsType;
   formData(): Promise<FormData>;
   headers: Headers;
@@ -704,7 +798,7 @@ declare class AbortSignal extends EventTarget {
 
 declare function fetch(
   input: RequestInfo,
-  init?: RequestOptions,
+  init?: RequestInit,
 ): Promise<Response>;
 
 declare class Location {
@@ -722,11 +816,6 @@ declare class Location {
   replace(url: string): void;
   search: string;
   toString(): string;
-}
-
-declare class CanvasCaptureMediaStream extends MediaStream {
-  canvas: HTMLCanvasElement;
-  requestFrame(): void;
 }
 
 declare type FileSystemHandleKind = 'file' | 'directory';
@@ -753,9 +842,9 @@ declare class FileSystemFileHandle extends FileSystemHandle {
 
   getFile(): Promise<File>;
   createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle>;
-  createWritable(options?: {|
+  createWritable(options?: {
     keepExistingData?: boolean,
-  |}): Promise<FileSystemWritableFileStream>;
+  }): Promise<FileSystemWritableFileStream>;
 }
 
 // https://fs.spec.whatwg.org/#api-filesystemdirectoryhandle
@@ -766,17 +855,17 @@ declare class FileSystemDirectoryHandle extends FileSystemHandle {
 
   getDirectoryHandle(
     name: string,
-    options?: {|create?: boolean|},
+    options?: {create?: boolean},
   ): Promise<FileSystemDirectoryHandle>;
   getFileHandle(
     name: string,
-    options?: {|create?: boolean|},
+    options?: {create?: boolean},
   ): Promise<FileSystemFileHandle>;
-  removeEntry(name: string, options?: {|recursive?: boolean|}): Promise<void>;
+  removeEntry(name: string, options?: {recursive?: boolean}): Promise<void>;
   resolve(possibleDescendant: FileSystemHandle): Promise<Array<string> | null>;
 
   // Async iterator functions
-  @@asyncIterator(): AsyncIterator<[string, FileSystemHandle]>;
+  [Symbol.asyncIterator](): AsyncIterator<[string, FileSystemHandle]>;
   entries(): AsyncIterator<[string, FileSystemHandle]>;
   keys(): AsyncIterator<string>;
   values(): AsyncIterator<FileSystemHandle>;
@@ -787,9 +876,9 @@ declare class FileSystemSyncAccessHandle {
   close(): void;
   flush(): void;
   getSize(): number;
-  read(buffer: ArrayBuffer, options?: {|at: number|}): number;
+  read(buffer: ArrayBuffer, options?: {at: number}): number;
   truncate(newSize: number): void;
-  write(buffer: ArrayBuffer, options?: {|at: number|}): number;
+  write(buffer: ArrayBuffer, options?: {at: number}): number;
 }
 
 declare class MediaStream {}
@@ -799,6 +888,6 @@ declare class FileSystemWritableFileStream {}
 
 type PermissionState = 'granted' | 'denied' | 'prompt';
 
-type FileSystemHandlePermissionDescriptor = {|
+type FileSystemHandlePermissionDescriptor = {
   mode: 'read' | 'readwrite',
-|};
+};

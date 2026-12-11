@@ -75,15 +75,22 @@ public object ViewProps {
   public const val BACKGROUND_IMAGE: String = "backgroundImage"
   // Backwards-compatible alias for the original experimental_ prefixed prop name.
   public const val EXPERIMENTAL_BACKGROUND_IMAGE: String = "experimental_backgroundImage"
-  public const val BACKGROUND_SIZE: String = "experimental_backgroundSize"
-  public const val BACKGROUND_POSITION: String = "experimental_backgroundPosition"
-  public const val BACKGROUND_REPEAT: String = "experimental_backgroundRepeat"
+  public const val BACKGROUND_SIZE: String = "backgroundSize"
+  // Backwards-compatible alias for the original experimental_ prefixed prop name.
+  public const val EXPERIMENTAL_BACKGROUND_SIZE: String = "experimental_backgroundSize"
+  public const val BACKGROUND_POSITION: String = "backgroundPosition"
+  // Backwards-compatible alias for the original experimental_ prefixed prop name.
+  public const val EXPERIMENTAL_BACKGROUND_POSITION: String = "experimental_backgroundPosition"
+  public const val BACKGROUND_REPEAT: String = "backgroundRepeat"
+  // Backwards-compatible alias for the original experimental_ prefixed prop name.
+  public const val EXPERIMENTAL_BACKGROUND_REPEAT: String = "experimental_backgroundRepeat"
   public const val FOREGROUND_COLOR: String = "foregroundColor"
   public const val COLOR: String = "color"
   public const val FONT_SIZE: String = "fontSize"
   public const val FONT_WEIGHT: String = "fontWeight"
   public const val FONT_STYLE: String = "fontStyle"
   public const val FONT_VARIANT: String = "fontVariant"
+  public const val FONT_VARIATION_SETTINGS: String = "fontVariationSettings"
   public const val FONT_FAMILY: String = "fontFamily"
   public const val LINE_HEIGHT: String = "lineHeight"
   public const val LETTER_SPACING: String = "letterSpacing"
@@ -115,6 +122,12 @@ public object ViewProps {
   public const val BORDER_TOP_WIDTH: String = "borderTopWidth"
   public const val BORDER_RIGHT_WIDTH: String = "borderRightWidth"
   public const val BORDER_BOTTOM_WIDTH: String = "borderBottomWidth"
+  public const val BORDER_BLOCK_WIDTH: String = "borderBlockWidth"
+  public const val BORDER_BLOCK_END_WIDTH: String = "borderBlockEndWidth"
+  public const val BORDER_BLOCK_START_WIDTH: String = "borderBlockStartWidth"
+  public const val BORDER_INLINE_WIDTH: String = "borderInlineWidth"
+  public const val BORDER_INLINE_END_WIDTH: String = "borderInlineEndWidth"
+  public const val BORDER_INLINE_START_WIDTH: String = "borderInlineStartWidth"
   public const val BORDER_RADIUS: String = "borderRadius"
   public const val BORDER_TOP_LEFT_RADIUS: String = "borderTopLeftRadius"
   public const val BORDER_TOP_RIGHT_RADIUS: String = "borderTopRightRadius"
@@ -128,6 +141,9 @@ public object ViewProps {
   public const val BORDER_BLOCK_COLOR: String = "borderBlockColor"
   public const val BORDER_BLOCK_END_COLOR: String = "borderBlockEndColor"
   public const val BORDER_BLOCK_START_COLOR: String = "borderBlockStartColor"
+  public const val BORDER_INLINE_COLOR: String = "borderInlineColor"
+  public const val BORDER_INLINE_END_COLOR: String = "borderInlineEndColor"
+  public const val BORDER_INLINE_START_COLOR: String = "borderInlineStartColor"
   public const val BORDER_TOP_START_RADIUS: String = "borderTopStartRadius"
   public const val BORDER_TOP_END_RADIUS: String = "borderTopEndRadius"
   public const val BORDER_BOTTOM_START_RADIUS: String = "borderBottomStartRadius"
@@ -151,6 +167,7 @@ public object ViewProps {
   public const val SHADOW_COLOR: String = "shadowColor"
   public const val Z_INDEX: String = "zIndex"
   public const val RENDER_TO_HARDWARE_TEXTURE: String = "renderToHardwareTextureAndroid"
+  public const val ON_SAFE_AREA_INSETS_CHANGE: String = "experimental_onSafeAreaInsetsChange"
   public const val ACCESSIBILITY_LABEL: String = "accessibilityLabel"
   public const val ACCESSIBILITY_COLLECTION: String = "accessibilityCollection"
   public const val ACCESSIBILITY_COLLECTION_ITEM: String = "accessibilityCollectionItem"
@@ -187,77 +204,80 @@ public object ViewProps {
   internal const val ON_CLICK: String = "onClick"
   internal const val ON_CLICK_CAPTURE: String = "onClickCapture"
   @JvmField
-  public val BORDER_SPACING_TYPES: IntArray = intArrayOf(
-      Spacing.ALL,
-      Spacing.START,
-      Spacing.END,
-      Spacing.TOP,
-      Spacing.BOTTOM,
-      Spacing.LEFT,
-      Spacing.RIGHT,
-  )
-  @JvmField
-  public val PADDING_MARGIN_SPACING_TYPES: IntArray = intArrayOf(
-      Spacing.ALL,
-      Spacing.VERTICAL,
-      Spacing.HORIZONTAL,
-      Spacing.START,
-      Spacing.END,
-      Spacing.TOP,
-      Spacing.BOTTOM,
-      Spacing.LEFT,
-      Spacing.RIGHT,
-  )
-  private val LAYOUT_ONLY_PROPS: HashSet<String> = HashSet(
-      listOf(
-          ALIGN_SELF,
-          ALIGN_ITEMS,
-          COLLAPSABLE,
-          FLEX,
-          FLEX_BASIS,
-          FLEX_DIRECTION,
-          FLEX_GROW,
-          ROW_GAP,
-          COLUMN_GAP,
-          GAP,
-          FLEX_SHRINK,
-          FLEX_WRAP,
-          JUSTIFY_CONTENT,
-          ALIGN_CONTENT,
-          DISPLAY, /* position */
-          POSITION,
-          RIGHT,
-          TOP,
-          BOTTOM,
-          LEFT,
-          START,
-          END, /* dimensions */
-          WIDTH,
-          HEIGHT,
-          MIN_WIDTH,
-          MAX_WIDTH,
-          MIN_HEIGHT,
-          MAX_HEIGHT, /* margins */
-          MARGIN,
-          MARGIN_VERTICAL,
-          MARGIN_HORIZONTAL,
-          MARGIN_LEFT,
-          MARGIN_RIGHT,
-          MARGIN_TOP,
-          MARGIN_BOTTOM,
-          MARGIN_START,
-          MARGIN_END, /* paddings */
-          PADDING,
-          PADDING_VERTICAL,
-          PADDING_HORIZONTAL,
-          PADDING_LEFT,
-          PADDING_RIGHT,
-          PADDING_TOP,
-          PADDING_BOTTOM,
-          PADDING_START,
-          PADDING_END,
+  public val BORDER_SPACING_TYPES: IntArray =
+      intArrayOf(
+          Spacing.ALL,
+          Spacing.START,
+          Spacing.END,
+          Spacing.TOP,
+          Spacing.BOTTOM,
+          Spacing.LEFT,
+          Spacing.RIGHT,
       )
-  )
+  @JvmField
+  public val PADDING_MARGIN_SPACING_TYPES: IntArray =
+      intArrayOf(
+          Spacing.ALL,
+          Spacing.VERTICAL,
+          Spacing.HORIZONTAL,
+          Spacing.START,
+          Spacing.END,
+          Spacing.TOP,
+          Spacing.BOTTOM,
+          Spacing.LEFT,
+          Spacing.RIGHT,
+      )
+  private val LAYOUT_ONLY_PROPS: HashSet<String> =
+      HashSet(
+          listOf(
+              ALIGN_SELF,
+              ALIGN_ITEMS,
+              COLLAPSABLE,
+              FLEX,
+              FLEX_BASIS,
+              FLEX_DIRECTION,
+              FLEX_GROW,
+              ROW_GAP,
+              COLUMN_GAP,
+              GAP,
+              FLEX_SHRINK,
+              FLEX_WRAP,
+              JUSTIFY_CONTENT,
+              ALIGN_CONTENT,
+              DISPLAY, /* position */
+              POSITION,
+              RIGHT,
+              TOP,
+              BOTTOM,
+              LEFT,
+              START,
+              END, /* dimensions */
+              WIDTH,
+              HEIGHT,
+              MIN_WIDTH,
+              MAX_WIDTH,
+              MIN_HEIGHT,
+              MAX_HEIGHT, /* margins */
+              MARGIN,
+              MARGIN_VERTICAL,
+              MARGIN_HORIZONTAL,
+              MARGIN_LEFT,
+              MARGIN_RIGHT,
+              MARGIN_TOP,
+              MARGIN_BOTTOM,
+              MARGIN_START,
+              MARGIN_END, /* paddings */
+              PADDING,
+              PADDING_VERTICAL,
+              PADDING_HORIZONTAL,
+              PADDING_LEFT,
+              PADDING_RIGHT,
+              PADDING_TOP,
+              PADDING_BOTTOM,
+              PADDING_START,
+              PADDING_END,
+          ),
+      )
 
   @JvmStatic
   public fun isLayoutOnly(map: ReadableMap, prop: String): Boolean {

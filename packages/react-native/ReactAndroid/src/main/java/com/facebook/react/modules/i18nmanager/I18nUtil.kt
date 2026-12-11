@@ -10,6 +10,7 @@ package com.facebook.react.modules.i18nmanager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.view.View
+import androidx.core.os.ConfigurationCompat
 import androidx.core.text.TextUtilsCompat
 import java.util.Locale
 
@@ -21,7 +22,7 @@ public class I18nUtil private constructor() {
    */
   public fun isRTL(context: Context): Boolean =
       applicationHasRtlSupport(context) &&
-          (isRTLForced(context) || (isRTLAllowed(context) && isDevicePreferredLanguageRTL))
+          (isRTLForced(context) || (isRTLAllowed(context) && isDevicePreferredLanguageRTL(context)))
 
   /**
    * Android relies on the presence of `android:supportsRtl="true"` being set in order to resolve
@@ -60,13 +61,13 @@ public class I18nUtil private constructor() {
     setPref(context, KEY_FOR_PREFS_FORCERTL, forceRTL)
   }
 
-  private val isDevicePreferredLanguageRTL: Boolean
-    // Check if the current device language is RTL
-    get() {
-      val directionality =
-          TextUtilsCompat.getLayoutDirectionFromLocale(Locale.getAvailableLocales()[0])
-      return directionality == View.LAYOUT_DIRECTION_RTL
-    }
+  // Check if the current device language is RTL
+  private fun isDevicePreferredLanguageRTL(context: Context): Boolean {
+    val locale =
+        ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
+    val directionality = TextUtilsCompat.getLayoutDirectionFromLocale(locale)
+    return directionality == View.LAYOUT_DIRECTION_RTL
+  }
 
   private fun isPrefSet(context: Context, key: String, defaultValue: Boolean): Boolean =
       context
@@ -99,7 +100,7 @@ public class I18nUtil private constructor() {
         ReplaceWith("instance"),
     )
     @JvmName(
-        "DEPRECATED\$getInstance"
+        "DEPRECATED\$getInstance",
     ) // We intentionally don't want to expose this accessor to Java.
     public fun getInstance(): I18nUtil = instance
   }

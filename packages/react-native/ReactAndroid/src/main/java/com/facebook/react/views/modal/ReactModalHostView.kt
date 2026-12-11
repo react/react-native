@@ -204,8 +204,14 @@ public class ReactModalHostView(context: ThemedReactContext) :
         }
         val dialogContext =
             ContextUtils.findContextOfType(nonNullDialog.context, Activity::class.java)
-        if (dialogContext == null || !dialogContext.isFinishing) {
-          nonNullDialog.dismiss()
+        // A destroyed Activity (e.g. relaunched on a configuration change without finishing) has
+        // already removed the dialog's window, so dismissing it would throw.
+        if (dialogContext == null || !(dialogContext.isFinishing || dialogContext.isDestroyed)) {
+          try {
+            nonNullDialog.dismiss()
+          } catch (e: IllegalArgumentException) {
+            FLog.e(TAG, "ReactModalHostView: error while dismissing dialog: ", e.message)
+          }
         }
       }
       dialog = null
@@ -328,7 +334,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
             }
             return false
           }
-        }
+        },
     )
 
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -395,6 +401,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
       // Navigation bar cannot be translucent without status bar being translucent too
       if (navigationBarTranslucent) {
         dialogWindow.enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && transparent) {
+          dialogWindow.isNavigationBarContrastEnforced = false
+        }
       } else {
         dialogWindow.disableEdgeToEdge()
         dialogWindow.setStatusBarTranslucency(statusBarTranslucent)
@@ -567,7 +576,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
                       .getNativeModule(UIManagerModule::class.java)
                       ?.updateNodeSize(id, viewWidth, viewHeight)
                 }
-              }
+              },
           )
         }
       }

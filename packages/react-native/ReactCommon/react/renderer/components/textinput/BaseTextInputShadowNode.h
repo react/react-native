@@ -7,21 +7,21 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include <glog/logging.h>
 
+#include <React/RendererCore.h>
+#include <React/Utils.h>
+#include <React/View.h>
 #include <react/renderer/attributedstring/AttributedString.h>
 #include <react/renderer/attributedstring/AttributedStringBox.h>
 #include <react/renderer/components/text/BaseTextShadowNode.h>
 #include <react/renderer/components/textinput/BaseTextInputProps.h>
 #include <react/renderer/components/textinput/TextInputState.h>
-#include <react/renderer/components/view/ConcreteViewShadowNode.h>
-#include <react/renderer/components/view/YogaLayoutableShadowNode.h>
-#include <react/renderer/core/LayoutConstraints.h>
-#include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/textlayoutmanager/TextLayoutContext.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManager.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManagerExtended.h>
-#include <react/utils/ContextContainer.h>
 
 namespace facebook::react {
 
@@ -47,7 +47,7 @@ class BaseTextInputShadowNode
 
   using BaseShadowNode::ConcreteViewShadowNode;
 
-  static ShadowNodeTraits BaseTraits()
+  static constexpr ShadowNodeTraits BaseTraits()
   {
     auto traits = BaseShadowNode::BaseTraits();
     traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
@@ -157,7 +157,9 @@ class BaseTextInputShadowNode
     const auto &stateData = BaseShadowNode::getStateData();
     const auto &reactTreeAttributedString = getAttributedString(layoutContext);
 
-    if (stateData.reactTreeAttributedString.isContentEqual(reactTreeAttributedString)) {
+    if (stateData.reactTreeAttributedString.isContentEqual(reactTreeAttributedString) &&
+        stateData.reactTreeAttributedString.getBaseTextAttributes() ==
+            reactTreeAttributedString.getBaseTextAttributes()) {
       return;
     }
 

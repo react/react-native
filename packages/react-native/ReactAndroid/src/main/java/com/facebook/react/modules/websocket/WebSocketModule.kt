@@ -6,6 +6,7 @@
  */
 
 @file:Suppress("DEPRECATION_ERROR") // Conflicting okhttp versions
+@file:OptIn(UnstableReactNativeAPI::class)
 
 package com.facebook.react.modules.websocket
 
@@ -19,14 +20,19 @@ import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.buildReadableMap
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.network.CustomClientBuilder
 import com.facebook.react.modules.network.ForwardingCookieHandler
+import com.facebook.react.modules.network.InspectorNetworkReporter
+import com.facebook.react.modules.network.NetworkEventUtil
 import com.facebook.react.modules.network.OkHttpClientProvider
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.HashMap
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
@@ -47,16 +53,31 @@ public class WebSocketModule(context: ReactApplicationContext) :
     public fun onMessage(byteString: ByteString, params: WritableMap)
   }
 
-  private val webSocketConnections: MutableMap<Int, WebSocket> = ConcurrentHashMap()
+  private val webSocketConnections = WebSocketConnections()
   private val contentHandlers: MutableMap<Int, ContentHandler> = ConcurrentHashMap()
   private val cookieHandler: ForwardingCookieHandler = ForwardingCookieHandler()
 
+  /** CDP request IDs used to report each connection's events to the modern debugger server. */
+  private val inspectorRequestIds: MutableMap<Int, String> = ConcurrentHashMap()
+
   override fun invalidate() {
-    for (socket in webSocketConnections.values) {
-      socket.close(1_001 /* endpoint is going away */, null)
-    }
-    webSocketConnections.clear()
+    webSocketConnections.invalidate()
     contentHandlers.clear()
+    inspectorRequestIds.clear()
+  }
+
+  /** Whether WebSocket events should be reported to the modern debugger server. */
+  private fun isInspectorNetworkReportingEnabled(): Boolean =
+      ReactNativeFeatureFlags.fuseboxWebSocketEventsEnabled()
+
+  /**
+   * Run [block] with the connection's CDP request ID, when WebSocket event reporting to the modern
+   * debugger server is enabled.
+   */
+  private inline fun reportToInspector(id: Int, block: (requestId: String) -> Unit) {
+    if (isInspectorNetworkReportingEnabled()) {
+      inspectorRequestIds[id]?.let(block)
+    }
   }
 
   private fun sendEvent(eventName: String, params: ReadableMap) {
@@ -142,107 +163,158 @@ public class WebSocketModule(context: ReactApplicationContext) :
       }
     }
 
-    client.newWebSocket(
-        builder.build(),
-        object : WebSocketListener() {
-          override fun onOpen(webSocket: WebSocket, response: Response) {
-            webSocketConnections[id] = webSocket
-            val params = buildReadableMap {
-              put("id", id)
-              put("protocol", response.header("Sec-WebSocket-Protocol", ""))
+    val request = builder.build()
+
+    val connection =
+        try {
+          webSocketConnections.create(id)
+        } catch (error: IllegalStateException) {
+          notifyWebSocketFailed(id, error.message)
+          return
+        }
+
+    var inspectorRequestId: String? = null
+    val socket =
+        try {
+          if (isInspectorNetworkReportingEnabled()) {
+            // Prefer the DevTools request ID created by the JS caller, which carries
+            // the request initiator stack trace for CDP reporting.
+            val devToolsRequestId =
+                if (
+                    options?.hasKey("unstable_devToolsRequestId") == true &&
+                        options.getType("unstable_devToolsRequestId") == ReadableType.String
+                ) {
+                  options.getString("unstable_devToolsRequestId")
+                } else {
+                  null
+                }
+            val requestId = devToolsRequestId ?: UUID.randomUUID().toString()
+            inspectorRequestId = requestId
+            inspectorRequestIds[id] = requestId
+            InspectorNetworkReporter.reportWebSocketCreated(requestId, url)
+            InspectorNetworkReporter.reportWebSocketWillSendHandshakeRequest(
+                requestId,
+                NetworkEventUtil.okHttpHeadersToMap(request.headers()),
+            )
+          }
+
+          client.newWebSocket(
+              request,
+              object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                  if (!webSocketConnections.opened(connection, webSocket)) return
+                  reportToInspector(id) { requestId ->
+                    InspectorNetworkReporter.reportWebSocketHandshakeResponseReceived(
+                        requestId,
+                        response.code(),
+                        NetworkEventUtil.okHttpHeadersToMap(response.headers()),
+                    )
+                  }
+                  val params = buildReadableMap {
+                    put("id", id)
+                    put("protocol", response.header("Sec-WebSocket-Protocol", ""))
+                  }
+                  sendEvent("websocketOpen", params)
+                }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                  webSocketConnections.peerClosing(connection, webSocket, code, reason)
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                  if (!webSocketConnections.finish(connection, webSocket)) return
+                  reportToInspector(id) { requestId ->
+                    InspectorNetworkReporter.reportWebSocketClosed(requestId)
+                  }
+                  inspectorRequestIds.remove(id)
+                  val params = buildReadableMap {
+                    put("id", id)
+                    put("code", code)
+                    put("reason", reason)
+                  }
+                  sendEvent("websocketClosed", params)
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                  if (!webSocketConnections.finish(connection, webSocket)) return
+                  reportToInspector(id) { requestId ->
+                    InspectorNetworkReporter.reportWebSocketClosed(requestId)
+                  }
+                  inspectorRequestIds.remove(id)
+                  notifyWebSocketFailed(id, t.message)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                  if (!webSocketConnections.readable(connection, webSocket)) return
+                  reportToInspector(id) { requestId ->
+                    InspectorNetworkReporter.reportWebSocketMessageReceived(requestId, text)
+                  }
+                  val params = Arguments.createMap()
+                  params.putInt("id", id)
+                  params.putString("type", "text")
+
+                  val contentHandler = contentHandlers[id]
+                  if (contentHandler != null) {
+                    contentHandler.onMessage(text, params)
+                  } else {
+                    params.putString("data", text)
+                  }
+                  sendEvent("websocketMessage", params)
+                }
+
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                  if (!webSocketConnections.readable(connection, webSocket)) return
+                  reportToInspector(id) { requestId ->
+                    InspectorNetworkReporter.reportWebSocketMessageReceived(requestId, bytes)
+                  }
+                  val params = Arguments.createMap()
+                  params.putInt("id", id)
+                  params.putString("type", "binary")
+
+                  val contentHandler = contentHandlers[id]
+                  if (contentHandler != null) {
+                    contentHandler.onMessage(bytes, params)
+                  } else {
+                    val text = bytes.base64()
+
+                    params.putString("data", text)
+                  }
+
+                  sendEvent("websocketMessage", params)
+                }
+              },
+          )
+        } catch (error: Exception) {
+          if (webSocketConnections.finish(connection, null)) {
+            inspectorRequestId?.let { requestId ->
+              inspectorRequestIds.remove(id, requestId)
+              InspectorNetworkReporter.reportWebSocketClosed(requestId)
             }
-            sendEvent("websocketOpen", params)
+            notifyWebSocketFailed(id, error.message)
           }
-
-          override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            webSocket.close(code, reason)
-          }
-
-          override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            val params = buildReadableMap {
-              put("id", id)
-              put("code", code)
-              put("reason", reason)
-            }
-            sendEvent("websocketClosed", params)
-          }
-
-          override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            notifyWebSocketFailed(id, t.message)
-          }
-
-          override fun onMessage(webSocket: WebSocket, text: String) {
-            val params = Arguments.createMap()
-            params.putInt("id", id)
-            params.putString("type", "text")
-
-            val contentHandler = contentHandlers[id]
-            if (contentHandler != null) {
-              contentHandler.onMessage(text, params)
-            } else {
-              params.putString("data", text)
-            }
-            sendEvent("websocketMessage", params)
-          }
-
-          override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-            val params = Arguments.createMap()
-            params.putInt("id", id)
-            params.putString("type", "binary")
-
-            val contentHandler = contentHandlers[id]
-            if (contentHandler != null) {
-              contentHandler.onMessage(bytes, params)
-            } else {
-              val text = bytes.base64()
-
-              params.putString("data", text)
-            }
-
-            sendEvent("websocketMessage", params)
-          }
-        },
-    )
+          return
+        }
+    webSocketConnections.attach(connection, socket)
   }
 
   override fun close(code: Double, reason: String?, socketID: Double) {
     val id = socketID.toInt()
-    val client = webSocketConnections[id]
-    if (client == null) {
-      // WebSocket is already closed
-      // Don't do anything, mirror the behavior on web
-      return
-    }
     try {
-      client.close(code.toInt(), reason)
-      webSocketConnections.remove(id)
-      contentHandlers.remove(id)
+      webSocketConnections.close(id, code.toInt(), reason ?: "")
     } catch (e: Exception) {
       FLog.e(ReactConstants.TAG, "Could not close WebSocket connection for id $id", e)
+    } finally {
+      contentHandlers.remove(id)
     }
   }
 
   override fun send(message: String, socketID: Double) {
     val id = socketID.toInt()
-    val client = webSocketConnections[id]
-    if (client == null) {
-      // This is a programmer error -- display development warning
-      var params = buildReadableMap {
-        put("id", id)
-        put("message", "client is null")
-      }
-      sendEvent("websocketFailed", params)
-      params = buildReadableMap {
-        put("id", id)
-        put("code", 0)
-        put("reason", "client is null")
-      }
-      sendEvent("websocketClosed", params)
-      webSocketConnections.remove(id)
-      contentHandlers.remove(id)
-      return
-    }
+    val client = webSocketConnections.socketForSend(id, ::notifyMissingSocket) ?: return
     try {
+      reportToInspector(id) { requestId ->
+        InspectorNetworkReporter.reportWebSocketMessageSent(requestId, message)
+      }
       client.send(message)
     } catch (e: Exception) {
       notifyWebSocketFailed(id, e.message)
@@ -251,26 +323,12 @@ public class WebSocketModule(context: ReactApplicationContext) :
 
   override fun sendBinary(base64String: String, socketID: Double) {
     val id = socketID.toInt()
-    val client = webSocketConnections[id]
-    if (client == null) {
-      // This is a programmer error -- display development warning
-      var params = buildReadableMap {
-        put("id", id)
-        put("message", "client is null")
-      }
-      sendEvent("websocketFailed", params)
-      params = buildReadableMap {
-        put("id", id)
-        put("code", 0)
-        put("reason", "client is null")
-      }
-      sendEvent("websocketClosed", params)
-      webSocketConnections.remove(id)
-      contentHandlers.remove(id)
-      return
-    }
+    val client = webSocketConnections.socketForSend(id, ::notifyMissingSocket) ?: return
     try {
       val decodedString = checkNotNull(ByteString.decodeBase64(base64String)) { "bytes == null" }
+      reportToInspector(id) { requestId ->
+        InspectorNetworkReporter.reportWebSocketMessageSent(requestId, decodedString)
+      }
       client.send(decodedString)
     } catch (e: Exception) {
       notifyWebSocketFailed(id, e.message)
@@ -278,25 +336,11 @@ public class WebSocketModule(context: ReactApplicationContext) :
   }
 
   public fun sendBinary(byteString: ByteString, id: Int) {
-    val client = webSocketConnections[id]
-    if (client == null) {
-      // This is a programmer error -- display development warning
-      var params = buildReadableMap {
-        put("id", id)
-        put("message", "client is null")
-      }
-      sendEvent("websocketFailed", params)
-      params = buildReadableMap {
-        put("id", id)
-        put("code", 0)
-        put("reason", "client is null")
-      }
-      sendEvent("websocketClosed", params)
-      webSocketConnections.remove(id)
-      contentHandlers.remove(id)
-      return
-    }
+    val client = webSocketConnections.socketForSend(id, ::notifyMissingSocket) ?: return
     try {
+      reportToInspector(id) { requestId ->
+        InspectorNetworkReporter.reportWebSocketMessageSent(requestId, byteString)
+      }
       client.send(byteString)
     } catch (e: Exception) {
       notifyWebSocketFailed(id, e.message)
@@ -305,29 +349,24 @@ public class WebSocketModule(context: ReactApplicationContext) :
 
   override fun ping(socketID: Double) {
     val id = socketID.toInt()
-    val client = webSocketConnections[id]
-    if (client == null) {
-      // This is a programmer error -- display development warning
-      var params = buildReadableMap {
-        put("id", id)
-        put("message", "client is null")
-      }
-      sendEvent("websocketFailed", params)
-      params = buildReadableMap {
-        put("id", id)
-        put("code", 0)
-        put("reason", "client is null")
-      }
-      sendEvent("websocketClosed", params)
-      webSocketConnections.remove(id)
-      contentHandlers.remove(id)
-      return
-    }
+    val client = webSocketConnections.socketForSend(id, ::notifyMissingSocket) ?: return
     try {
       client.send(ByteString.EMPTY)
     } catch (e: Exception) {
       notifyWebSocketFailed(id, e.message)
     }
+  }
+
+  private fun notifyMissingSocket(id: Int) {
+    notifyWebSocketFailed(id, "client is null")
+    val params = buildReadableMap {
+      put("id", id)
+      put("code", 0)
+      put("reason", "client is null")
+    }
+    sendEvent("websocketClosed", params)
+    contentHandlers.remove(id)
+    inspectorRequestIds.remove(id)
   }
 
   private fun notifyWebSocketFailed(id: Int, message: String?) {
@@ -346,7 +385,7 @@ public class WebSocketModule(context: ReactApplicationContext) :
    */
   private fun getCookie(uri: String): String? {
     try {
-      val origin = URI(getDefaultOrigin(uri))
+      val origin = getCookieLookupUri(uri)
       val cookieMap = cookieHandler.get(origin, HashMap<String, List<String>>())
       val cookieList = cookieMap["Cookie"]
       if (cookieList.isNullOrEmpty()) {
@@ -378,6 +417,16 @@ public class WebSocketModule(context: ReactApplicationContext) :
       customClientBuilder?.apply(builder)
     }
 
+    /** Map a WebSocket URI's scheme to its HTTP(S) equivalent, e.g. "wss" -> "https". */
+    private fun httpSchemeFor(requestURI: URI): String =
+        when (requestURI.scheme) {
+          "wss" -> "https"
+          "ws" -> "http"
+          "http",
+          "https" -> requestURI.scheme
+          else -> ""
+        }
+
     /**
      * Get the default HTTP(S) origin for a specific WebSocket URI
      *
@@ -387,14 +436,7 @@ public class WebSocketModule(context: ReactApplicationContext) :
     private fun getDefaultOrigin(uri: String): String {
       try {
         val requestURI = URI(uri)
-        val scheme =
-            when (requestURI.scheme) {
-              "wss" -> "https"
-              "ws" -> "http"
-              "http",
-              "https" -> requestURI.scheme
-              else -> ""
-            }
+        val scheme = httpSchemeFor(requestURI)
 
         val defaultOrigin =
             if (requestURI.port != -1) {
@@ -406,6 +448,32 @@ public class WebSocketModule(context: ReactApplicationContext) :
         return defaultOrigin
       } catch (e: URISyntaxException) {
         throw IllegalArgumentException("Unable to set $uri as default origin header")
+      }
+    }
+
+    /**
+     * Get the URI used to look up cookies for a specific WebSocket URI, keeping its path so that
+     * path-scoped cookies are matched correctly. Query and fragment are dropped since cookies are
+     * scoped by path, not by query or fragment (RFC 6265). userInfo is also dropped so that
+     * credentials embedded in the URL are never forwarded to the cookie store.
+     *
+     * @param uri
+     * @return A URI with the endpoint converted to HTTP protocol (http[s]://host[:port]/path)
+     */
+    private fun getCookieLookupUri(uri: String): URI {
+      try {
+        val requestURI = URI(uri)
+        return URI(
+            httpSchemeFor(requestURI),
+            null,
+            requestURI.host,
+            requestURI.port,
+            requestURI.path,
+            null,
+            null,
+        )
+      } catch (e: URISyntaxException) {
+        throw IllegalArgumentException("Unable to get cookie lookup URI from $uri")
       }
     }
   }

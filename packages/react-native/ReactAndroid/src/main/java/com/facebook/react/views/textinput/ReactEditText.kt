@@ -12,13 +12,20 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.NinePatchDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.Spannable
+import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
@@ -35,7 +42,9 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -47,10 +56,10 @@ import androidx.core.view.ViewCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReactSoftExceptionLogger.logSoftException
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlags
-import com.facebook.react.uimanager.BackgroundStyleApplicator.clipToPaddingBox
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBackgroundColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBackgroundColor
@@ -58,6 +67,7 @@ import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderRadius
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderStyle
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderWidth
+import com.facebook.react.uimanager.BackgroundStyleApplicator.updatePaddingBoxClip
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.PixelUtil.toDIPFromPixel
@@ -73,6 +83,7 @@ import com.facebook.react.views.text.ReactTextUpdate
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.getFontWeightAdjustment
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontStyle
+import com.facebook.react.views.text.ReactTypefaceUtils.parseFontVariationSettings
 import com.facebook.react.views.text.ReactTypefaceUtils.parseFontWeight
 import com.facebook.react.views.text.TextAttributes
 import com.facebook.react.views.text.TextLayoutManager
@@ -88,6 +99,7 @@ import com.facebook.react.views.text.internal.span.ReactStrikethroughSpan
 import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -129,6 +141,9 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   private var scrollWatcher: ScrollWatcher?
   private var keyListener: InternalKeyListener? = null
   private var detectScrollMovement = false
+  private var touchDownX = 0f
+  private var touchDownY = 0f
+  private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private var onKeyPress = false
   private var selectionWasCollapsed = true
   private val textAttributes: TextAttributes
@@ -136,12 +151,17 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   private var fontFamily: String? = null
   private var fontWeight = ReactConstants.UNSET
   private var fontStyle = ReactConstants.UNSET
+  internal var parsedFontVariationSettings: String? = null
+    private set
+
   private var autoFocus = false
   private var contextMenuHidden = false
   private var didAttachToWindow = false
   private var selectTextOnFocus = false
   private var placeholder: String? = null
-  private var overflow = Overflow.VISIBLE
+  internal var overflow = Overflow.VISIBLE
+    private set
+
   private var wasMultiline = false
 
   public var stateWrapper: StateWrapper? = null
@@ -160,6 +180,16 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
   internal val isMultiline: Boolean
     get() = (inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+
+  // Mirrors TextView.shouldAdvanceFocusOnEnter, which advances focus on Enter for both email
+  // address and subject even when multiline (newlines don't make sense there).
+  private val isEmailInput: Boolean
+    get() =
+        (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            (inputType and InputType.TYPE_MASK_VARIATION).let {
+              it == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                  it == InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT
+            }
 
   private val isSecureText: Boolean
     get() =
@@ -216,6 +246,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     textAttributes = TextAttributes()
 
     applyTextAttributes()
+    outlineProvider = TextFieldOutlineProvider()
 
     // Turn off hardware acceleration for Oreo (T40484798)
     // see https://issuetracker.google.com/issues/67102093
@@ -259,6 +290,13 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             if (contextMenuHidden) {
               return false
             }
+            // setTextIsSelectable(true) (see onAttachedToWindow) makes the platform Editor
+            // treat this view as read-only selectable text and skip its "Show the IME to be
+            // able to replace text" branch when a selection or insertion action mode starts
+            // (Editor#startActionModeInternal gates it on !isTextSelectable()). Compensate
+            // here so long-pressing an editable input summons the keyboard, matching stock
+            // EditText behavior.
+            showSoftKeyboardIfEditable()
             menu.removeItem(android.R.id.pasteAsPlainText)
             return true
           }
@@ -278,7 +316,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (DEBUG_MODE) {
       FLog.e(TAG, "finalize[$id] delete cached spannable")
     }
-    TextLayoutManager.deleteCachedSpannableForTag(id)
+    TextLayoutManager.deleteCachedSpannableForTag(UIManagerHelper.getReactContext(this), id)
   }
 
   // After the text changes inside an EditText, TextView checks if a layout() has been requested.
@@ -302,6 +340,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   override fun onTouchEvent(ev: MotionEvent): Boolean {
     when (ev.action) {
       MotionEvent.ACTION_DOWN -> {
+        touchDownX = ev.x
+        touchDownY = ev.y
         detectScrollMovement = true
         // Disallow parent views to intercept touch events, until we can detect if we should be
         // capturing these touches or not.
@@ -310,26 +350,49 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
       MotionEvent.ACTION_MOVE ->
           if (detectScrollMovement) {
-            if (
-                !canScrollVertically(-1) &&
-                    !canScrollVertically(1) &&
-                    !canScrollHorizontally(-1) &&
-                    !canScrollHorizontally(1)
-            ) {
-              // We cannot scroll, let parent views take care of these touches.
-              this.parent.requestDisallowInterceptTouchEvent(false)
+            val deltaX = ev.x - touchDownX
+            val deltaY = ev.y - touchDownY
+            val dominantAxisDistance = max(abs(deltaX), abs(deltaY))
+            if (dominantAxisDistance > touchSlop) {
+              if (!canScrollInGestureDirection(deltaX, deltaY)) {
+                // We cannot scroll, let parent views take care of these touches.
+                this.parent.requestDisallowInterceptTouchEvent(false)
+              }
+              detectScrollMovement = false
             }
-            detectScrollMovement = false
           }
     }
-    return super.onTouchEvent(ev)
+    return try {
+      super.onTouchEvent(ev)
+    } catch (e: IndexOutOfBoundsException) {
+      // AOSP Editor can query a stale Layout line when the text shrinks during a cursor or
+      // selection handle drag (e.g. Editor.performCursorDrag -> DynamicLayout.getLineStart).
+      logSoftException(TAG, e)
+      true
+    }
+  }
+
+  private fun canScrollInGestureDirection(deltaX: Float, deltaY: Float): Boolean {
+    if (abs(deltaY) > abs(deltaX)) {
+      val canScrollUp = deltaY > 0 && canScrollVertically(-1)
+      val canScrollDown = deltaY <= 0 && canScrollVertically(1)
+      return canScrollUp || canScrollDown
+    } else {
+      val canScrollLeft = deltaX > 0 && canScrollHorizontally(-1)
+      val canScrollRight = deltaX <= 0 && canScrollHorizontally(1)
+      return canScrollLeft || canScrollRight
+    }
   }
 
   // Consume 'Enter' key events: TextView tries to give focus to the next TextInput, but it can't
   // since we only allow JS to change focus, which in turn causes TextView to crash.
   override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-    if (keyCode == KeyEvent.KEYCODE_ENTER && !isMultiline) {
+    val isEnterKey = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+    if (isEnterKey && !isMultiline) {
       hideSoftKeyboard()
+      return true
+    }
+    if (isEnterKey && ((event.flags and KeyEvent.FLAG_EDITOR_ACTION) != 0 || isEmailInput)) {
       return true
     }
     return super.onKeyUp(keyCode, event)
@@ -338,6 +401,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   override fun setLineHeight(lineHeight: Int) {
     textAttributes.lineHeight = lineHeight.toFloat()
     // We don't call super.setLineHeight() because LineHeight is fully managed by ReactNative
+    updateHint()
   }
 
   override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
@@ -371,7 +435,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
    */
   override fun onTextContextMenuItem(id: Int): Boolean =
       super.onTextContextMenuItem(
-          if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id
+          if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id,
       )
 
   internal fun clearFocusAndMaybeRefocus() {
@@ -608,6 +672,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     }
     wasMultiline = isMultiline
 
+    updatePlaceholderEllipsize()
+
     // We override the KeyListener so that all keys on the soft input keyboard as well as hardware
     // keyboards work. Some KeyListeners like DigitsKeyListener will display the keyboard but not
     // accept all input from it
@@ -621,8 +687,39 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   public fun setPlaceholder(placeholder: String?) {
     if (placeholder != this.placeholder) {
       this.placeholder = placeholder
-      hint = placeholder
+      updateHint()
     }
+    updatePlaceholderEllipsize()
+  }
+
+  // The text takes its line height from a span (see addSpansFromStyleAttributes); the hint needs
+  // the same span, or it is drawn with the font's own line height, off the text's baseline.
+  private fun updateHint() {
+    val placeholder = placeholder
+    val lineHeight = textAttributes.lineHeight
+    hint =
+        // A removed lineHeight prop comes back as 0, and a 0-high span would hide the hint.
+        if (placeholder.isNullOrEmpty() || lineHeight.isNaN() || lineHeight <= 0f) {
+          placeholder
+        } else {
+          SpannableString(placeholder).apply {
+            setSpan(
+                CustomLineHeightSpan(textAttributes.effectiveLineHeight),
+                0,
+                length,
+                Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+            )
+          }
+        }
+  }
+
+  private fun updatePlaceholderEllipsize() {
+    ellipsize =
+        if (!isMultiline) {
+          TextUtils.TruncateAt.END
+        } else {
+          null
+        }
   }
 
   public fun setFontFamily(fontFamily: String?) {
@@ -646,6 +743,14 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     }
   }
 
+  internal fun setReactFontVariationSettings(fontVariationSettings: String?) {
+    val newParsedFontVariationSettings = parseFontVariationSettings(fontVariationSettings)
+    if (newParsedFontVariationSettings != parsedFontVariationSettings) {
+      parsedFontVariationSettings = newParsedFontVariationSettings
+      typefaceDirty = true
+    }
+  }
+
   override fun setFontFeatureSettings(fontFeatureSettings: String?) {
     if (fontFeatureSettings != getFontFeatureSettings()) {
       super.setFontFeatureSettings(fontFeatureSettings)
@@ -662,6 +767,13 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
     val newTypeface = applyStyles(typeface, fontStyle, fontWeight, fontFamily, context.assets)
     typeface = newTypeface
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      // TextView skips unchanged settings even after a typeface change, so clear them first.
+      if (getFontVariationSettings() != null && parsedFontVariationSettings != null) {
+        super.setFontVariationSettings(null)
+      }
+      super.setFontVariationSettings(parsedFontVariationSettings)
+    }
 
     // Match behavior of CustomStyleSpan and enable SUBPIXEL_TEXT_FLAG when setting anything
     // nonstandard
@@ -669,7 +781,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         fontStyle != ReactConstants.UNSET ||
             fontWeight != ReactConstants.UNSET ||
             fontFamily != null ||
-            fontFeatureSettings != null
+            fontFeatureSettings != null ||
+            parsedFontVariationSettings != null
     paintFlags =
         if (enableSubpixelText) {
           paintFlags or Paint.SUBPIXEL_TEXT_FLAG
@@ -822,11 +935,16 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       span.spacing == textAttributes.effectiveLetterSpacing
     }
 
+    val effectiveFontStyle = if (fontStyle == ReactConstants.UNSET) Typeface.NORMAL else fontStyle
+    val effectiveFontWeight =
+        if (fontWeight == ReactConstants.UNSET) ReactFontManager.TypefaceStyle.NORMAL
+        else fontWeight
     stripSpansOfKind(sb, CustomStyleSpan::class.java) { span: CustomStyleSpan ->
-      span.style == fontStyle &&
+      span.style == effectiveFontStyle &&
           span.fontFamily == fontFamily &&
-          span.weight == fontWeight &&
-          span.fontFeatureSettings == fontFeatureSettings
+          span.weight == effectiveFontWeight &&
+          span.fontFeatureSettings == fontFeatureSettings &&
+          span.fontVariationSettings == parsedFontVariationSettings
     }
   }
 
@@ -901,13 +1019,15 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         fontStyle != ReactConstants.UNSET ||
             fontWeight != ReactConstants.UNSET ||
             fontFamily != null ||
-            fontFeatureSettings != null
+            fontFeatureSettings != null ||
+            parsedFontVariationSettings != null
     ) {
       workingText.setSpan(
           CustomStyleSpan(
               fontStyle,
               fontWeight,
               fontFeatureSettings,
+              parsedFontVariationSettings,
               fontFamily,
               context.assets,
               getFontWeightAdjustment(context),
@@ -925,6 +1045,14 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   }
 
   protected fun showSoftKeyboard(): Boolean = inputMethodManager.showSoftInput(this, 0)
+
+  // Mirrors the guard on requestFocusProgrammatically(), plus editability ("editable"
+  // prop maps to isEnabled): never summon the keyboard for a read-only input.
+  private fun showSoftKeyboardIfEditable() {
+    if (isEnabled && isInTouchMode && showSoftInputOnFocus) {
+      showSoftKeyboard()
+    }
+  }
 
   protected fun hideSoftKeyboard() {
     inputMethodManager.hideSoftInputFromWindow(windowToken, 0)
@@ -980,10 +1108,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   public override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
 
-    if (
-        ReactNativeNewArchitectureFeatureFlags.enableBridgelessArchitecture() &&
-            ReactNativeFeatureFlags.enableFontScaleChangesUpdatingLayout()
-    ) {
+    if (ReactNativeNewArchitectureFeatureFlags.enableBridgelessArchitecture()) {
       applyTextAttributes()
     }
   }
@@ -1090,6 +1215,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (!effectiveLetterSpacing.isNaN()) {
       letterSpacing = effectiveLetterSpacing
     }
+    updateHint()
   }
 
   /**
@@ -1171,7 +1297,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         sb.length,
         Spannable.SPAN_INCLUSIVE_INCLUSIVE,
     )
-    TextLayoutManager.setCachedSpannableForTag(id, sb)
+    TextLayoutManager.setCachedSpannableForTag(UIManagerHelper.getReactContext(this), id, sb)
   }
 
   public fun setEventDispatcher(eventDispatcher: EventDispatcher?) {
@@ -1179,20 +1305,12 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   }
 
   public fun setOverflow(overflow: String?) {
-    if (overflow == null) {
-      this.overflow = Overflow.VISIBLE
-    } else {
-      val parsedOverflow = Overflow.fromString(overflow)
-      this.overflow = parsedOverflow ?: Overflow.VISIBLE
-    }
-
+    this.overflow = Overflow.fromString(overflow)
     invalidate()
   }
 
   public override fun onDraw(canvas: Canvas) {
-    if (overflow != Overflow.VISIBLE) {
-      clipToPaddingBox(this, canvas)
-    }
+    updatePaddingBoxClip(this, canvas, overflow != Overflow.VISIBLE)
 
     val spanned = text as? Spanned
     if (spanned != null) {
@@ -1280,7 +1398,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
      */
     override fun getInputType() = _inputType
 
-    public fun setInputType(inputType: Int) {
+    fun setInputType(inputType: Int) {
       _inputType = inputType
     }
 
@@ -1300,6 +1418,35 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
     override fun clearMetaKeyState(view: View, content: Editable, states: Int) {
       keyListener.clearMetaKeyState(view, content, states)
+    }
+  }
+
+  /**
+   * Uses the view bounds as the outline when the padding is below the theme EditText background's
+   * own padding, which would otherwise collapse the outline to a strip through the text.
+   */
+  private class TextFieldOutlineProvider : ViewOutlineProvider() {
+    private val backgroundPadding = Rect()
+
+    override fun getOutline(view: View, outline: Outline) {
+      ViewOutlineProvider.BACKGROUND.getOutline(view, outline)
+      val background = view.background ?: return
+      if (isThemeTextFieldBackground(background) && hasLessPaddingThan(background, view)) {
+        outline.setRect(0, 0, view.width, view.height)
+      }
+    }
+
+    private fun isThemeTextFieldBackground(background: Drawable): Boolean {
+      val selector = (background as? InsetDrawable)?.drawable as? StateListDrawable
+      return selector?.current is NinePatchDrawable
+    }
+
+    private fun hasLessPaddingThan(background: Drawable, view: View): Boolean {
+      background.getPadding(backgroundPadding)
+      return view.paddingLeft < backgroundPadding.left ||
+          view.paddingTop < backgroundPadding.top ||
+          view.paddingRight < backgroundPadding.right ||
+          view.paddingBottom < backgroundPadding.bottom
     }
   }
 

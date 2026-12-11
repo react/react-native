@@ -30,7 +30,6 @@ import * as RendererProxy from '../../ReactNative/RendererProxy';
 export opaque type PublicRootInstance = unknown;
 
 export function createPublicRootInstance(rootTag: RootTag): PublicRootInstance {
-  // $FlowExpectedError[incompatible-return]
   return createReactNativeDocument(rootTag);
 }
 
@@ -54,6 +53,8 @@ export function createPublicTextInstance(
 ): ReadOnlyText {
   return new ReadOnlyText(internalInstanceHandle, ownerDocument);
 }
+
+export type PublicTextInstance = ReturnType<typeof createPublicTextInstance>;
 
 export function getNativeTagFromPublicInstance(
   publicInstance: ReactNativeElement,

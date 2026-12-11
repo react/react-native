@@ -8,7 +8,6 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
 import type {
   DOMHighResTimeStamp,
   PerformanceEntryInit,
@@ -16,10 +15,7 @@ import type {
 } from './PerformanceEntry';
 
 import {PerformanceEntry} from './PerformanceEntry';
-import MaybeNativePerformance from './specs/NativePerformance';
-import nullthrows from 'nullthrows';
-
-const NativePerformance = nullthrows(MaybeNativePerformance);
+import NativePerformance from './specs/NativePerformance';
 
 export type PerformanceEventTimingJSON = {
   ...PerformanceEntryJSON,
@@ -48,14 +44,17 @@ export class PerformanceEventTiming extends PerformanceEntry {
     this.#interactionId = init.interactionId ?? 0;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get processingStart(): DOMHighResTimeStamp {
     return this.#processingStart;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get processingEnd(): DOMHighResTimeStamp {
     return this.#processingEnd;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get interactionId(): number {
     return this.#interactionId;
   }
@@ -79,7 +78,6 @@ export const PerformanceEventTiming_public: typeof PerformanceEventTiming =
     );
   };
 
-// $FlowExpectedError[prop-missing]
 PerformanceEventTiming_public.prototype = PerformanceEventTiming.prototype;
 
 type EventCountsForEachCallbackType =
@@ -100,7 +98,6 @@ function getCachedEventCounts(): Map<string, number> {
   );
   cachedEventCounts = eventCounts;
 
-  // $FlowFixMe[incompatible-type]
   global.queueMicrotask(() => {
     // To be consistent with the calls to the API from the same task,
     // but also not to refetch the data from native too often,
@@ -118,11 +115,12 @@ function getCachedEventCounts(): Map<string, number> {
  * https://www.w3.org/TR/event-timing/#eventcounts
  */
 export class EventCounts {
+  // $FlowFixMe[unsafe-getters-setters]
   get size(): number {
     return getCachedEventCounts().size;
   }
 
-  entries(): Iterator<[string, number]> {
+  entries(): IteratorObject<[string, number]> {
     return getCachedEventCounts().entries();
   }
 
@@ -156,5 +154,4 @@ export const EventCounts_public: typeof EventCounts =
     );
   };
 
-// $FlowExpectedError[prop-missing]
 EventCounts_public.prototype = EventCounts.prototype;

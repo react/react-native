@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @fantom_flags enableFabricCommitBranching:*
- * @fantom_flags enableNativeEventTargetEventDispatching:true
  * @fantom_flags enableImperativeEvents:*
  * @flow strict-local
  * @format
@@ -17,38 +16,27 @@ import type {HostInstance} from 'react-native';
 
 import ensureInstance from '../../../../__tests__/utilities/ensureInstance';
 import TextInputState from '../../../../../../Libraries/Components/TextInput/TextInputState';
+import {NativeVirtualText} from '../../../../../../Libraries/Text/TextNativeComponent';
 import * as Fantom from '@react-native/fantom';
+import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {ScrollView, Text, TextInput, View} from 'react-native';
 import {
-  NativeText,
-  NativeVirtualText,
-} from 'react-native/Libraries/Text/TextNativeComponent';
-import * as ReactNativeFeatureFlags from 'react-native/src/private/featureflags/ReactNativeFeatureFlags';
-import Event from 'react-native/src/private/webapis/dom/events/Event';
-import ReactNativeElement from 'react-native/src/private/webapis/dom/nodes/ReactNativeElement';
-import ReadOnlyElement from 'react-native/src/private/webapis/dom/nodes/ReadOnlyElement';
-import ReadOnlyNode from 'react-native/src/private/webapis/dom/nodes/ReadOnlyNode';
-import HTMLCollection from 'react-native/src/private/webapis/dom/oldstylecollections/HTMLCollection';
-import NodeList from 'react-native/src/private/webapis/dom/oldstylecollections/NodeList';
+  Modal,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  unstable_NativeText as NativeText,
+} from 'react-native';
+import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
-function ensureReactNativeElement(value: unknown): ReactNativeElement {
-  return ensureInstance(value, ReactNativeElement);
-}
-
-// The public imperative EventTarget API is not part of the static type of this
-// final class (it is only present at runtime, gated by feature flags), so we
-// cast to an interface with optional members to inspect/use it without Flow
-// errors. Optional members make this a valid upcast and let us assert both
-// presence (`'function'`) and absence (`'undefined'`).
+// The public imperative EventTarget API is gated at runtime. Read-only
+// optional members let these tests inspect its presence or absence.
 type MaybeEventTarget = interface {
-  addEventListener?: (type: string, callback: (event: Event) => void) => void,
-  removeEventListener?: (
-    type: string,
-    callback: (event: Event) => void,
-  ) => void,
-  dispatchEvent?: (event: Event) => boolean,
+  readonly addEventListener?: unknown,
+  readonly removeEventListener?: unknown,
+  readonly dispatchEvent?: unknown,
 };
 
 /* eslint-disable no-bitwise */
@@ -62,7 +50,7 @@ describe('ReactNativeElement', () => {
       root.render(<View ref={ref} />);
     });
 
-    expect(ref.current).toBeInstanceOf(ReactNativeElement);
+    expect(ref.current).toBeInstanceOf(HTMLElement);
   });
 
   describe('extends `ReadOnlyNode`', () => {
@@ -74,7 +62,7 @@ describe('ReactNativeElement', () => {
         root.render(<View ref={ref} />);
       });
 
-      expect(ref.current).toBeInstanceOf(ReadOnlyNode);
+      expect(ref.current).toBeInstanceOf(Node);
     });
 
     describe('nodeType', () => {
@@ -96,15 +84,15 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
-        const childNodeC = ensureReactNativeElement(childNodeCRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
+        const childNodeC = nullthrows(childNodeCRef.current);
 
-        expect(parentNode.nodeType).toBe(ReadOnlyNode.ELEMENT_NODE);
-        expect(childNodeA.nodeType).toBe(ReadOnlyNode.ELEMENT_NODE);
-        expect(childNodeB.nodeType).toBe(ReadOnlyNode.ELEMENT_NODE);
-        expect(childNodeC.nodeType).toBe(ReadOnlyNode.ELEMENT_NODE);
+        expect(parentNode.nodeType).toBe(Node.ELEMENT_NODE);
+        expect(childNodeA.nodeType).toBe(Node.ELEMENT_NODE);
+        expect(childNodeB.nodeType).toBe(Node.ELEMENT_NODE);
+        expect(childNodeC.nodeType).toBe(Node.ELEMENT_NODE);
       });
     });
 
@@ -127,10 +115,10 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
-        const childNodeC = ensureReactNativeElement(childNodeCRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
+        const childNodeC = nullthrows(childNodeCRef.current);
 
         expect(parentNode.nodeValue).toBe(null);
         expect(childNodeA.nodeValue).toBe(null);
@@ -158,10 +146,10 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
-        const childNodeC = ensureReactNativeElement(childNodeCRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
+        const childNodeC = nullthrows(childNodeCRef.current);
 
         const childNodes = parentNode.childNodes;
         expect(childNodes).toBeInstanceOf(NodeList);
@@ -225,21 +213,19 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentANode = ensureReactNativeElement(parentANodeRef.current);
-        const childANode = ensureReactNativeElement(childANodeRef.current);
-        const parentBNode = ensureReactNativeElement(parentBNodeRef.current);
-        const childBNode = ensureReactNativeElement(childBNodeRef.current);
+        const parentANode = nullthrows(parentANodeRef.current);
+        const childANode = nullthrows(childANodeRef.current);
+        const parentBNode = nullthrows(parentBNodeRef.current);
+        const childBNode = nullthrows(childBNodeRef.current);
 
         expect(childANode.getRootNode()).toBe(childBNode.getRootNode());
         const document = childANode.getRootNode();
 
         expect(document.childNodes.length).toBe(1);
-        expect(document.childNodes[0]).toBeInstanceOf(ReactNativeElement);
+        expect(document.childNodes[0]).toBeInstanceOf(HTMLElement);
 
         const documentElement = document.childNodes[0];
-        expect(documentElement.childNodes[0]).toBeInstanceOf(
-          ReactNativeElement,
-        );
+        expect(documentElement.childNodes[0]).toBeInstanceOf(HTMLElement);
         expect(documentElement.childNodes[0]).toBe(parentANode);
         expect(documentElement.childNodes[1]).toBe(parentBNode);
 
@@ -281,10 +267,10 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
-        const childNodeC = ensureReactNativeElement(childNodeCRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
+        const childNodeC = nullthrows(childNodeCRef.current);
 
         expect(parentNode.isConnected).toBe(true);
         expect(parentNode.firstChild).toBe(childNodeA);
@@ -398,6 +384,44 @@ describe('ReactNativeElement', () => {
         expect(childNodeC.parentNode).toBe(null);
         expect(childNodeC.parentElement).toBe(null);
       });
+
+      it('returns the containing element as the parent of a modal host view, not the document', () => {
+        const parentRef = createRef<HostInstance>();
+        const modalRef = createRef<HostInstance>();
+
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <View ref={parentRef}>
+              <Modal ref={modalRef} />
+            </View>,
+          );
+        });
+
+        const parentNode = nullthrows(parentRef.current);
+        const modalNode = nullthrows(modalRef.current);
+        const document = ensureInstance(parentNode.ownerDocument, Document);
+
+        // Capture the relations before tearing down, so cleanup runs even if
+        // the assertions below fail.
+        const modalParentNode = modalNode.parentNode;
+        const modalParentElement = modalNode.parentElement;
+
+        // Unmount and drain the queue so the modal's AppContainer passive
+        // effects (in __DEV__) don't trip the global "MessageQueue is not
+        // empty" validation hook.
+        root.destroy();
+        Fantom.runWorkLoop();
+
+        // The <Modal> host view is a root-kind shadow node, but its parent
+        // must still be its actual containing element, NOT the document.
+        // Two-phase event propagation (e.g. focus/blur bubbling to ancestors
+        // rendered above the modal) walks this parent chain, so returning the
+        // document here silently severs bubbling at the modal boundary.
+        expect(modalParentNode).toBe(parentNode);
+        expect(modalParentElement).toBe(parentNode);
+        expect(modalParentNode).not.toBe(document);
+      });
     });
 
     describe('compareDocumentPosition / contains', () => {
@@ -423,57 +447,55 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
-        const childNodeAA = ensureReactNativeElement(childNodeAARef.current);
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
-        const childNodeBB = ensureReactNativeElement(childNodeBBRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
+        const childNodeAA = nullthrows(childNodeAARef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
+        const childNodeBB = nullthrows(childNodeBBRef.current);
 
         // Node/self
         expect(parentNode.compareDocumentPosition(parentNode)).toBe(0);
         expect(parentNode.contains(parentNode)).toBe(true);
         // Parent/child
         expect(parentNode.compareDocumentPosition(childNodeA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_CONTAINED_BY |
-            ReadOnlyNode.DOCUMENT_POSITION_FOLLOWING,
+          Node.DOCUMENT_POSITION_CONTAINED_BY |
+            Node.DOCUMENT_POSITION_FOLLOWING,
         );
         expect(parentNode.contains(childNodeA)).toBe(true);
         // Child/parent
         expect(childNodeA.compareDocumentPosition(parentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_CONTAINS |
-            ReadOnlyNode.DOCUMENT_POSITION_PRECEDING,
+          Node.DOCUMENT_POSITION_CONTAINS | Node.DOCUMENT_POSITION_PRECEDING,
         );
         expect(childNodeA.contains(parentNode)).toBe(false);
         // Grandparent/grandchild
         expect(parentNode.compareDocumentPosition(childNodeAA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_CONTAINED_BY |
-            ReadOnlyNode.DOCUMENT_POSITION_FOLLOWING,
+          Node.DOCUMENT_POSITION_CONTAINED_BY |
+            Node.DOCUMENT_POSITION_FOLLOWING,
         );
         expect(parentNode.contains(childNodeAA)).toBe(true);
         // Grandchild/grandparent
         expect(childNodeAA.compareDocumentPosition(parentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_CONTAINS |
-            ReadOnlyNode.DOCUMENT_POSITION_PRECEDING,
+          Node.DOCUMENT_POSITION_CONTAINS | Node.DOCUMENT_POSITION_PRECEDING,
         );
         expect(childNodeAA.contains(parentNode)).toBe(false);
         // Sibling/sibling
         expect(childNodeA.compareDocumentPosition(childNodeB)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_FOLLOWING,
+          Node.DOCUMENT_POSITION_FOLLOWING,
         );
         expect(childNodeA.contains(childNodeB)).toBe(false);
         // Sibling/sibling
         expect(childNodeB.compareDocumentPosition(childNodeA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_PRECEDING,
+          Node.DOCUMENT_POSITION_PRECEDING,
         );
         expect(childNodeB.contains(childNodeA)).toBe(false);
         // Cousing/cousing
         expect(childNodeAA.compareDocumentPosition(childNodeBB)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_FOLLOWING,
+          Node.DOCUMENT_POSITION_FOLLOWING,
         );
         expect(childNodeAA.contains(childNodeBB)).toBe(false);
         // Cousing/cousing
         expect(childNodeBB.compareDocumentPosition(childNodeAA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_PRECEDING,
+          Node.DOCUMENT_POSITION_PRECEDING,
         );
         expect(childNodeBB.contains(childNodeAA)).toBe(false);
 
@@ -489,22 +511,22 @@ describe('ReactNativeElement', () => {
 
         // Node/disconnected
         expect(parentNode.compareDocumentPosition(childNodeAA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(parentNode.contains(childNodeAA)).toBe(false);
         // Disconnected/node
         expect(childNodeAA.compareDocumentPosition(parentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(childNodeAA.contains(parentNode)).toBe(false);
         // Disconnected/disconnected
         expect(childNodeAA.compareDocumentPosition(childNodeBB)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(childNodeAA.contains(childNodeBB)).toBe(false);
         // Disconnected/disconnected
         expect(childNodeBB.compareDocumentPosition(childNodeAA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(childNodeBB.contains(childNodeAA)).toBe(false);
         // Disconnected/self
@@ -524,26 +546,24 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const altParentNode = ensureReactNativeElement(
-          altParentNodeRef.current,
-        );
+        const altParentNode = nullthrows(altParentNodeRef.current);
 
         // Node/same position in different tree
         expect(altParentNode.compareDocumentPosition(parentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(parentNode.compareDocumentPosition(altParentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(parentNode.contains(altParentNode)).toBe(false);
         expect(altParentNode.contains(parentNode)).toBe(false);
 
         // Node/child position in different tree
         expect(altParentNode.compareDocumentPosition(childNodeA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(childNodeA.compareDocumentPosition(altParentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(altParentNode.contains(childNodeA)).toBe(false);
         expect(childNodeA.contains(altParentNode)).toBe(false);
@@ -557,10 +577,10 @@ describe('ReactNativeElement', () => {
         expect(parentNode.contains(parentNode)).toBe(true);
 
         expect(parentNode.compareDocumentPosition(childNodeA)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
         expect(parentNode.compareDocumentPosition(altParentNode)).toBe(
-          ReadOnlyNode.DOCUMENT_POSITION_DISCONNECTED,
+          Node.DOCUMENT_POSITION_DISCONNECTED,
         );
       });
     });
@@ -575,7 +595,7 @@ describe('ReactNativeElement', () => {
         root.render(<View ref={ref} />);
       });
 
-      expect(ref.current).toBeInstanceOf(ReadOnlyElement);
+      expect(ref.current).toBeInstanceOf(Element);
     });
 
     describe('children / childElementCount', () => {
@@ -597,16 +617,10 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(parentRef.current);
-        const childElementA = ensureReactNativeElement(
-          childElementARef.current,
-        );
-        const childElementB = ensureReactNativeElement(
-          childElementBRef.current,
-        );
-        const childElementC = ensureReactNativeElement(
-          childElementCRef.current,
-        );
+        const parentElement = nullthrows(parentRef.current);
+        const childElementA = nullthrows(childElementARef.current);
+        const childElementB = nullthrows(childElementBRef.current);
+        const childElementC = nullthrows(childElementCRef.current);
 
         const children = parentElement.children;
         expect(children).toBeInstanceOf(HTMLCollection);
@@ -667,16 +681,10 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(parentRef.current);
-        const childElementA = ensureReactNativeElement(
-          childElementARef.current,
-        );
-        const childElementB = ensureReactNativeElement(
-          childElementBRef.current,
-        );
-        const childElementC = ensureReactNativeElement(
-          childElementCRef.current,
-        );
+        const parentElement = nullthrows(parentRef.current);
+        const childElementA = nullthrows(childElementARef.current);
+        const childElementB = nullthrows(childElementBRef.current);
+        const childElementC = nullthrows(childElementCRef.current);
 
         expect(parentElement.firstElementChild).toBe(childElementA);
         expect(parentElement.lastElementChild).toBe(childElementC);
@@ -777,8 +785,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNodeA = ensureReactNativeElement(childNodeARef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNodeA = nullthrows(childNodeARef.current);
 
         expect(parentNode.textContent).toBe('Hello world!');
         expect(childNodeA.textContent).toBe('world!');
@@ -803,7 +811,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const childNodeB = ensureReactNativeElement(childNodeBRef.current);
+        const childNodeB = nullthrows(childNodeBRef.current);
 
         expect(parentNode.textContent).toBe('Hello world again and again!');
         expect(childNodeA.textContent).toBe('world ');
@@ -833,7 +841,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         const boundingClientRect = element.getBoundingClientRect();
         expect(boundingClientRect).toBeInstanceOf(DOMRect);
@@ -878,7 +886,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         const boundingClientRect = element.getBoundingClientRect();
         expect(boundingClientRect).toBeInstanceOf(DOMRect);
@@ -913,7 +921,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const textElement = ensureReactNativeElement(textRef.current);
+        const textElement = nullthrows(textRef.current);
 
         // Text element should have a valid bounding rect
         const textBoundingRect = textElement.getBoundingClientRect();
@@ -962,10 +970,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const outerTextElement = ensureReactNativeElement(outerTextRef.current);
-        const nestedTextElement = ensureReactNativeElement(
-          nestedTextRef.current,
-        );
+        const outerTextElement = nullthrows(outerTextRef.current);
+        const nestedTextElement = nullthrows(nestedTextRef.current);
 
         // Outer text element should have a valid bounding rect
         const outerTextBoundingRect = outerTextElement.getBoundingClientRect();
@@ -1021,7 +1027,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.scrollLeft).toBeCloseTo(5.1);
         expect(element.scrollTop).toBeCloseTo(10.2);
@@ -1051,7 +1057,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.scrollWidth).toBe(200);
         expect(element.scrollHeight).toBe(1500);
@@ -1083,7 +1089,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.clientWidth).toBe(200);
         expect(element.clientHeight).toBe(250);
@@ -1115,7 +1121,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.clientLeft).toBe(200);
         expect(element.clientTop).toBe(250);
@@ -1144,7 +1150,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.id).toBe('<react-native-element-id>');
       });
@@ -1163,7 +1169,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.id).toBe('<react-native-element-id>');
       });
@@ -1178,7 +1184,7 @@ describe('ReactNativeElement', () => {
           root.render(<View ref={elementRef} />);
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.tagName).toBe('RN:View');
       });
@@ -1195,8 +1201,8 @@ describe('ReactNativeElement', () => {
         root.render(<View ref={ref} />);
       });
 
-      const node = ensureReactNativeElement(ref.current);
-      expect(node).toBeInstanceOf(ReactNativeElement);
+      const node = nullthrows(ref.current);
+      expect(node).toBeInstanceOf(HTMLElement);
     });
 
     describe('offsetWidth / offsetHeight', () => {
@@ -1220,7 +1226,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.offsetWidth).toBe(50);
         expect(element.offsetHeight).toBe(100);
@@ -1253,8 +1259,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(parentRef.current);
-        const element = ensureReactNativeElement(elementRef.current);
+        const parentElement = nullthrows(parentRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.offsetTop).toBe(11);
         expect(element.offsetLeft).toBe(5);
@@ -1304,8 +1310,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(parentRef.current);
-        const element = ensureReactNativeElement(elementRef.current);
+        const parentElement = nullthrows(parentRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.offsetTop).toBe(11);
         expect(element.offsetLeft).toBe(5);
@@ -1332,7 +1338,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const element = ensureReactNativeElement(elementRef.current);
+        const element = nullthrows(elementRef.current);
 
         expect(element.offsetTop).toBe(11);
         expect(element.offsetLeft).toBe(5);
@@ -1350,7 +1356,7 @@ describe('ReactNativeElement', () => {
           root.render(<TextInput ref={nodeRef} />);
         });
 
-        const node = ensureReactNativeElement(nodeRef.current);
+        const node = nullthrows(nodeRef.current);
 
         const blurTextInput = jest.fn();
 
@@ -1375,7 +1381,7 @@ describe('ReactNativeElement', () => {
           root.render(<TextInput ref={ref} />);
         });
 
-        const node = ensureReactNativeElement(ref.current);
+        const node = nullthrows(ref.current);
 
         const focusTextInput = jest.fn();
 
@@ -1405,13 +1411,28 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const node = ensureReactNativeElement(ref.current);
+        const node = nullthrows(ref.current);
 
         const callback = jest.fn();
         node.measure(callback);
 
         expect(callback).toHaveBeenCalledTimes(1);
         expect(callback.mock.calls).toEqual([[10, 10, 100, 100, 10, 10]]);
+      });
+
+      it('component.measure(...) releases its callback when it throws', () => {
+        const root = Fantom.createRoot();
+        const ref = createRef<HostInstance>();
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} />);
+        });
+
+        const node = nullthrows(ref.current);
+        expect(() =>
+          node.measure(() => {
+            throw new Error('measurement callback failed');
+          }),
+        ).toThrow('measurement callback failed');
       });
 
       it('unmounted.measure(...) does nothing', () => {
@@ -1427,7 +1448,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const node = ensureReactNativeElement(ref.current);
+        const node = nullthrows(ref.current);
 
         Fantom.runTask(() => {
           root.render(<></>);
@@ -1454,7 +1475,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const node = ensureReactNativeElement(ref.current);
+        const node = nullthrows(ref.current);
 
         const callback = jest.fn();
         node.measureInWindow(callback);
@@ -1476,7 +1497,7 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const node = ensureReactNativeElement(ref.current);
+        const node = nullthrows(ref.current);
 
         Fantom.runTask(() => {
           root.render(<></>);
@@ -1508,8 +1529,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNode = ensureReactNativeElement(childRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNode = nullthrows(childRef.current);
 
         const callback = jest.fn();
         childNode.measureLayout(parentNode, callback);
@@ -1536,8 +1557,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNode = ensureReactNativeElement(childRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNode = nullthrows(childRef.current);
 
         Fantom.runTask(() => {
           root.render(
@@ -1569,8 +1590,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNode = ensureReactNativeElement(childRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNode = nullthrows(childRef.current);
 
         Fantom.runTask(() => {
           root.render(
@@ -1602,8 +1623,8 @@ describe('ReactNativeElement', () => {
           );
         });
 
-        const parentNode = ensureReactNativeElement(parentRef.current);
-        const childNode = ensureReactNativeElement(childRef.current);
+        const parentNode = nullthrows(parentRef.current);
+        const childNode = nullthrows(childRef.current);
 
         Fantom.runTask(() => {
           root.render(<></>);
@@ -1633,7 +1654,7 @@ describe('ReactNativeElement', () => {
             .toJSX(),
         ).toEqual(<rn-view testID={'first test id'} />);
 
-        const element = ensureReactNativeElement(nodeRef.current);
+        const element = nullthrows(nodeRef.current);
 
         Fantom.runTask(() => {
           element.setNativeProps({testID: 'second test id'});
@@ -1651,13 +1672,11 @@ describe('ReactNativeElement', () => {
   });
 
   describe('imperative EventTarget API', () => {
-    // These tests run with `enableNativeEventTargetEventDispatching:true` and
-    // `enableImperativeEvents:*` (see the `@fantom_flags` pragmas). The public
+    // These tests run with `enableImperativeEvents:*` (see the
+    // `@fantom_flags` pragma). The public
     // EventTarget API is gated behind `enableImperativeEvents`: when it is off
     // the methods are removed from this final class, when it is on they are
     // available.
-    const {isOSS} = Fantom.getConstants();
-
     if (!ReactNativeFeatureFlags.enableImperativeEvents()) {
       describe('when `enableImperativeEvents` is off (default)', () => {
         it('removes the public EventTarget methods', () => {
@@ -1668,9 +1687,7 @@ describe('ReactNativeElement', () => {
             root.render(<View ref={ref} />);
           });
 
-          const element = ensureReactNativeElement(
-            ref.current,
-          ) as MaybeEventTarget;
+          const element = nullthrows(ref.current) as MaybeEventTarget;
           expect(typeof element.addEventListener).toBe('undefined');
           expect(typeof element.removeEventListener).toBe('undefined');
           expect(typeof element.dispatchEvent).toBe('undefined');
@@ -1678,31 +1695,28 @@ describe('ReactNativeElement', () => {
 
         // Removing the public API must not affect native/prop event delivery,
         // which goes through the internal (symbol-keyed) dispatch path.
-        (isOSS ? it.skip : it)(
-          'still delivers native events to prop handlers',
-          () => {
-            const ref = createRef<HostInstance>();
-            const onPointerUp = jest.fn();
-            const root = Fantom.createRoot();
+        it('still delivers native events to prop handlers', () => {
+          const ref = createRef<HostInstance>();
+          const onPointerUp = jest.fn();
+          const root = Fantom.createRoot();
 
-            Fantom.runTask(() => {
-              root.render(<View ref={ref} onPointerUp={onPointerUp} />);
-            });
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={onPointerUp} />);
+          });
 
-            expect(onPointerUp).toHaveBeenCalledTimes(0);
+          expect(onPointerUp).toHaveBeenCalledTimes(0);
 
-            Fantom.dispatchNativeEvent(
-              ref,
-              'onPointerUp',
-              {x: 0, y: 0},
-              {
-                category: Fantom.NativeEventCategory.Discrete,
-              },
-            );
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
 
-            expect(onPointerUp).toHaveBeenCalledTimes(1);
-          },
-        );
+          expect(onPointerUp).toHaveBeenCalledTimes(1);
+        });
       });
     }
 
@@ -1716,9 +1730,7 @@ describe('ReactNativeElement', () => {
             root.render(<View ref={ref} />);
           });
 
-          const element = ensureReactNativeElement(
-            ref.current,
-          ) as MaybeEventTarget;
+          const element = nullthrows(ref.current) as MaybeEventTarget;
           expect(typeof element.addEventListener).toBe('function');
           expect(typeof element.removeEventListener).toBe('function');
           expect(typeof element.dispatchEvent).toBe('function');
@@ -1732,9 +1744,7 @@ describe('ReactNativeElement', () => {
             root.render(<View ref={ref} />);
           });
 
-          const element = ensureReactNativeElement(
-            ref.current,
-          ) as MaybeEventTarget;
+          const element = ensureInstance(ref.current, EventTarget);
           const listener = jest.fn();
 
           element.addEventListener?.('custom', listener);

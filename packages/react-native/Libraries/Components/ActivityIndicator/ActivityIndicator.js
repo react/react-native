@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -13,6 +13,7 @@
 import type {HostInstance} from '../../../src/private/types/HostInstance';
 import type {ViewProps} from '../View/ViewPropTypes';
 
+import resolveAriaProps from '../../../src/private/components/view/resolveAriaProps';
 import StyleSheet, {type ColorValue} from '../../StyleSheet/StyleSheet';
 import Platform from '../../Utilities/Platform';
 import View from '../View/View';
@@ -38,11 +39,7 @@ type ActivityIndicatorIOSProps = Readonly<{
   hidesWhenStopped?: ?boolean,
 }>;
 
-/** @build-types emit-as-interface Uniwind compatibility */
-export type ActivityIndicatorProps = Readonly<{
-  ...ViewProps,
-  ...ActivityIndicatorIOSProps,
-
+type ActivityIndicatorPropsCore = Readonly<{
   /**
    * Whether to show the indicator (`true`) or hide it (`false`).
    */
@@ -65,6 +62,13 @@ export type ActivityIndicatorProps = Readonly<{
    * @type {@platform android} number
    */
   size?: ?IndicatorSize,
+}>;
+
+/** @build-types emit-as-interface Uniwind compatibility */
+export type ActivityIndicatorProps = Readonly<{
+  ...ViewProps,
+  ...ActivityIndicatorIOSProps,
+  ...ActivityIndicatorPropsCore,
 }>;
 
 /**
@@ -115,7 +119,7 @@ const ActivityIndicator: component(
   style,
   ...restProps
 }: {
-  ref?: any,
+  ref?: React.RefSetter<ActivityIndicatorInstance>,
   ...ActivityIndicatorProps,
 }) => {
   let sizeStyle;
@@ -139,7 +143,7 @@ const ActivityIndicator: component(
     animating,
     color,
     hidesWhenStopped,
-    ...restProps,
+    ...resolveAriaProps(restProps),
     ref: forwardedRef,
     style: sizeStyle,
     size: sizeProp,
@@ -155,7 +159,6 @@ const ActivityIndicator: component(
       onLayout={onLayout}
       style={StyleSheet.compose(styles.container, style)}>
       {Platform.OS === 'android' ? (
-        // $FlowFixMe[prop-missing] Flow doesn't know when this is the android component
         // $FlowFixMe[incompatible-type]
         <PlatformActivityIndicator {...nativeProps} {...androidProps} />
       ) : (

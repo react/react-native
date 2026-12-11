@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -40,6 +40,7 @@ class File extends Blob {
   /**
    * Name of the file.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get name(): string {
     invariant(this.data.name != null, 'Files must have a name set.');
     return this.data.name;
@@ -48,6 +49,7 @@ class File extends Blob {
   /*
    * Last modified time of the file.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get lastModified(): number {
     return this.data.lastModified || 0;
   }

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -19,7 +19,6 @@ if (
   typeof NativeBlobModule.getConstants().BLOB_URI_SCHEME === 'string'
 ) {
   const constants = NativeBlobModule.getConstants();
-  // $FlowFixMe[incompatible-type] asserted above
   // $FlowFixMe[unsafe-addition]
   BLOB_URL_PREFIX = constants.BLOB_URI_SCHEME + ':';
   if (typeof constants.BLOB_URI_HOST === 'string') {
@@ -76,10 +75,9 @@ export class URL {
     // Do nothing.
   }
 
-  // $FlowFixMe[missing-local-annot]
   constructor(url: string, base?: string | URL) {
     let baseUrl = null;
-    if (!base || validateBaseUrl(url)) {
+    if (base == null || base === '' || validateBaseUrl(url)) {
       this._url = url;
       if (this._url.includes('#')) {
         const split = this._url.split('#');
@@ -112,21 +110,24 @@ export class URL {
       if (baseUrl.endsWith('/')) {
         baseUrl = baseUrl.slice(0, baseUrl.length - 1);
       }
-      if (!url.startsWith('/')) {
-        url = `/${url}`;
+      let path = url;
+      if (!path.startsWith('/')) {
+        path = `/${path}`;
       }
-      if (baseUrl.endsWith(url)) {
-        url = '';
+      if (baseUrl.endsWith(path)) {
+        path = '';
       }
-      this._url = `${baseUrl}${url}`;
+      this._url = `${baseUrl}${path}`;
     }
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get hash(): string {
     const hashMatch = this._url.match(/#([^/]*)/);
     return hashMatch ? `#${hashMatch[1]}` : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get host(): string {
     const hostMatch = this._url.match(/^https?:\/\/(?:[^@]+@)?([^:/?#]+)/);
     const portMatch = this._url.match(/:(\d+)(?=[/?#]|$)/);
@@ -135,45 +136,54 @@ export class URL {
       : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get hostname(): string {
     const hostnameMatch = this._url.match(/^https?:\/\/(?:[^@]+@)?([^:/?#]+)/);
     return hostnameMatch ? hostnameMatch[1] : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get href(): string {
     return this.toString();
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get origin(): string {
     const matches = this._url.match(/^(https?:\/\/[^/]+)/);
     return matches ? matches[1] : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get password(): string {
     const passwordMatch = this._url.match(/https?:\/\/.*:(.*)@/);
     return passwordMatch ? passwordMatch[1] : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get pathname(): string {
     const pathMatch = this._url.match(/https?:\/\/[^/]+(\/[^?#]*)?/);
     return pathMatch ? pathMatch[1] || '/' : '/';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get port(): string {
     const portMatch = this._url.match(/:(\d+)(?=[/?#]|$)/);
     return portMatch ? portMatch[1] : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get protocol(): string {
     const protocolMatch = this._url.match(/^([a-zA-Z][a-zA-Z\d+\-.]*):/);
     return protocolMatch ? protocolMatch[1] + ':' : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get search(): string {
     const searchMatch = this._url.match(/\?([^#]*)/);
     return searchMatch ? `?${searchMatch[1]}` : '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set search(value: string) {
     // Remove leading '?' if present
     const searchString = value.startsWith('?') ? value.slice(1) : value;
@@ -192,6 +202,7 @@ export class URL {
     this._searchParamsInstance = null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get searchParams(): URLSearchParams {
     if (this._searchParamsInstance == null) {
       this._searchParamsInstance = new URLSearchParams(this.search);
@@ -222,6 +233,7 @@ export class URL {
     }
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get username(): string {
     const usernameMatch = this._url.match(/^https?:\/\/([^:@]+)(?::[^@]*)?@/);
     return usernameMatch ? usernameMatch[1] : '';

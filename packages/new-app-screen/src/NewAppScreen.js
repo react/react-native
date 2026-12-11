@@ -9,20 +9,33 @@
  */
 
 import Links from './Links';
+import RuntimeVersion from './RuntimeVersion';
 import {ThemedText, useTheme} from './Theme';
 import * as React from 'react';
 import {
   Image,
+  Pressable,
   ReactNativeVersion,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableHighlight,
   View,
   useColorScheme,
   useWindowDimensions,
 } from 'react-native';
-import openURLInBrowser from 'react-native/Libraries/Core/Devtools/openURLInBrowser';
+import {getDevServer} from 'react-native/unstable-internals-do-not-use';
+
+function openURLInBrowser(url: string): void {
+  fetch(getDevServer().url + 'open-url', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({url}),
+  }).catch(error => {
+    console.error('Failed to open URL in browser:', error);
+  });
+}
 
 export type NewAppScreenProps = Readonly<{
   templateFileName?: string,
@@ -79,27 +92,29 @@ export default function NewAppScreen({
           <View style={styles.linksContainer}>
             <ThemedText style={styles.linksTitle}>Learn & Explore</ThemedText>
             {Links.map(({title, description, url}, i) => (
-              <TouchableHighlight
+              <Pressable
                 key={i}
-                activeOpacity={0.6}
-                underlayColor={colors.background}
                 onPress={() => openURLInBrowser(url)}
-                style={[
+                style={({pressed}) => [
                   styles.link,
-                  // eslint-disable-next-line react-native/no-inline-styles
                   {
                     maxWidth: isLargeScreen ? 240 : 360,
                     borderColor: colors.cardOutline,
-                    backgroundColor: colors.cardBackground,
+                    backgroundColor: pressed
+                      ? colors.background
+                      : colors.cardBackground,
                   },
                 ]}>
-                <View>
-                  <ThemedText style={styles.linkText}>{title}</ThemedText>
-                  <ThemedText style={{color: colors.textSecondary}}>
-                    {description}
-                  </ThemedText>
-                </View>
-              </TouchableHighlight>
+                {({pressed}) => (
+                  // eslint-disable-next-line react-native/no-inline-styles
+                  <View style={{opacity: pressed ? 0.6 : 1}}>
+                    <ThemedText style={styles.linkText}>{title}</ThemedText>
+                    <ThemedText style={{color: colors.textSecondary}}>
+                      {description}
+                    </ThemedText>
+                  </View>
+                )}
+              </Pressable>
             ))}
           </View>
         </View>
@@ -122,9 +137,9 @@ function getHermesLabel(): React.Node {
   }
 
   return (
+    // $FlowFixMe[incompatible-type]
     <ThemedText color="secondary" style={styles.label}>
-      JS Engine: Hermes (
-      {global.HermesInternal.getRuntimeProperties?.()['OSS Release Version']})
+      JS Engine: Hermes ({RuntimeVersion.hermes})
     </ThemedText>
   );
 }

@@ -12,15 +12,15 @@
 
 const CodegenUtils = require('../codegen-utils');
 const {codegenLog} = require('./utils');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const {globSync} = require('tinyglobby');
 
 function generateSchemaInfos(
   libraries /*: ReadonlyArray<$FlowFixMe> */,
+  platform /*: string */,
 ) /*: Array<$FlowFixMe> */ {
-  // $FlowFixMe[incompatible-type]
-  return libraries.map(generateSchemaInfo);
+  return libraries.map(library => generateSchemaInfo(library, platform));
 }
 
 function generateSchemaInfo(
@@ -54,7 +54,7 @@ const APPLE_PLATFORMS = ['ios', 'macos', 'tvos', 'visionos'];
 function extractSupportedApplePlatforms(
   dependency /*: string */,
   dependencyPath /*: string */,
-) /*: ?{[string]: boolean} */ {
+) /*: ?{[key: string]: boolean} */ {
   codegenLog('Searching for podspec in the project dependencies.', true);
   const podspecs = globSync('*.podspec', {
     cwd: dependencyPath,
@@ -90,7 +90,7 @@ function extractSupportedApplePlatforms(
         getCocoaPodsPlatformKey(platform),
       ),
     }),
-    {} /*:: as {[string]: boolean} */,
+    {} /*:: as {[key: string]: boolean} */,
   );
 
   const supportedPlatformsList = Object.keys(supportedPlatformsMap).filter(

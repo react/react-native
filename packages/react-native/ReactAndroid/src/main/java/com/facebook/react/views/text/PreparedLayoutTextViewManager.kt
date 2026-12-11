@@ -12,7 +12,7 @@ package com.facebook.react.views.text
 import android.text.Spannable
 import android.text.Spanned
 import android.view.View
-import com.facebook.react.R
+import com.facebook.react.bridge.Dynamic
 import com.facebook.react.internal.SystraceSection
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
@@ -20,7 +20,7 @@ import com.facebook.react.uimanager.BaseViewManager
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.LayoutShadowNode
 import com.facebook.react.uimanager.LengthPercentage
-import com.facebook.react.uimanager.LengthPercentageType
+import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ReferenceStateWrapper
 import com.facebook.react.uimanager.StateWrapper
@@ -32,7 +32,7 @@ import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.uimanager.style.Overflow
-import com.facebook.react.views.text.ReactTextViewAccessibilityDelegate.AccessibilityLinks
+import com.facebook.react.views.view.ImportantForInteractionHelper
 import java.util.HashMap
 
 @ReactModule(name = PreparedLayoutTextViewManager.REACT_CLASS)
@@ -67,7 +67,7 @@ internal class PreparedLayoutTextViewManager :
     )
   }
 
-  public override fun createViewInstance(context: ThemedReactContext): PreparedLayoutTextView =
+  override fun createViewInstance(context: ThemedReactContext): PreparedLayoutTextView =
       PreparedLayoutTextView(context)
 
   override fun updateExtraData(view: PreparedLayoutTextView, extraData: Any) {
@@ -75,20 +75,9 @@ internal class PreparedLayoutTextViewManager :
       val preparedLayout = extraData as PreparedLayout
       view.preparedLayout = preparedLayout
 
-      // If this text view contains any clickable spans, set a view tag and reset the accessibility
-      // delegate so that these can be picked up by the accessibility system.
-      if (preparedLayout.layout.text is Spanned) {
-        val spannedText = preparedLayout.layout.text as Spanned
-        val accessibilityLinks = AccessibilityLinks(spannedText)
-        view.setTag(
-            R.id.accessibility_links,
-            if (accessibilityLinks.size() > 0) accessibilityLinks else null,
-        )
-        ReactTextViewAccessibilityDelegate.resetDelegate(
-            view,
-            view.isFocusable,
-            view.importantForAccessibility,
-        )
+      val text = preparedLayout.layout.text
+      if (text is Spanned) {
+        ReactTextViewAccessibilityDelegate.updateAccessibilityLinks(view, text)
       }
     }
   }
@@ -107,24 +96,30 @@ internal class PreparedLayoutTextViewManager :
   }
 
   @ReactProp(name = "overflow")
-  fun setOverflow(view: PreparedLayoutTextView, overflow: String?): Unit {
-    view.overflow = overflow?.let { Overflow.fromString(it) } ?: Overflow.VISIBLE
+  fun setOverflow(view: PreparedLayoutTextView, overflow: String?) {
+    view.overflow = Overflow.fromString(overflow)
+    ImportantForInteractionHelper.setImportantForInteraction(
+        view,
+        // <Text> has no pointerEvents prop, so it always behaves as AUTO.
+        PointerEvents.AUTO,
+        view.overflow,
+    )
   }
 
   @ReactProp(name = "accessible")
-  fun setAccessible(view: PreparedLayoutTextView, accessible: Boolean): Unit {
+  fun setAccessible(view: PreparedLayoutTextView, accessible: Boolean) {
     view.isFocusable = accessible
   }
 
   @ReactProp(name = "selectable", defaultBoolean = false)
-  fun setSelectable(view: PreparedLayoutTextView, isSelectable: Boolean): Unit {
+  fun setSelectable(view: PreparedLayoutTextView, isSelectable: Boolean) {
     check(!isSelectable) {
       "selectable Text should use SelectableTextViewManager instead of PreparedLayoutViewManager"
     }
   }
 
   @ReactProp(name = "selectionColor", customType = "Color")
-  fun setSelectionColor(view: PreparedLayoutTextView, color: Int?): Unit {
+  fun setSelectionColor(view: PreparedLayoutTextView, color: Int?) {
     if (color == null) {
       view.selectionColor = DefaultStyleValuesUtil.getDefaultTextColorHighlight(view.context)
     } else {
@@ -141,17 +136,14 @@ internal class PreparedLayoutTextViewManager :
               ViewProps.BORDER_BOTTOM_RIGHT_RADIUS,
               ViewProps.BORDER_BOTTOM_LEFT_RADIUS,
           ],
-      defaultFloat = Float.NaN,
   )
-  fun setBorderRadius(view: PreparedLayoutTextView, index: Int, borderRadius: Float): Unit {
-    val radius =
-        if (borderRadius.isNaN()) null
-        else LengthPercentage(borderRadius, LengthPercentageType.POINT)
-    BackgroundStyleApplicator.setBorderRadius(view, BorderRadiusProp.values()[index], radius)
+  fun setBorderRadius(view: PreparedLayoutTextView, index: Int, rawBorderRadius: Dynamic) {
+    val borderRadius = LengthPercentage.setFromDynamic(rawBorderRadius)
+    BackgroundStyleApplicator.setBorderRadius(view, BorderRadiusProp.values()[index], borderRadius)
   }
 
   @ReactProp(name = "borderStyle")
-  fun setBorderStyle(view: PreparedLayoutTextView, borderStyle: String?): Unit {
+  fun setBorderStyle(view: PreparedLayoutTextView, borderStyle: String?) {
     val parsedBorderStyle = if (borderStyle == null) null else BorderStyle.fromString(borderStyle)
     BackgroundStyleApplicator.setBorderStyle(view, parsedBorderStyle)
   }
@@ -169,7 +161,7 @@ internal class PreparedLayoutTextViewManager :
           ],
       defaultFloat = Float.NaN,
   )
-  fun setBorderWidth(view: PreparedLayoutTextView, index: Int, width: Float): Unit {
+  fun setBorderWidth(view: PreparedLayoutTextView, index: Int, width: Float) {
     BackgroundStyleApplicator.setBorderWidth(view, LogicalEdge.values()[index], width)
   }
 
@@ -189,12 +181,12 @@ internal class PreparedLayoutTextViewManager :
           ],
       customType = "Color",
   )
-  fun setBorderColor(view: PreparedLayoutTextView, index: Int, color: Int?): Unit {
+  fun setBorderColor(view: PreparedLayoutTextView, index: Int, color: Int?) {
     BackgroundStyleApplicator.setBorderColor(view, LogicalEdge.values()[index], color)
   }
 
   @ReactProp(name = "disabled", defaultBoolean = false)
-  fun setDisabled(view: PreparedLayoutTextView, disabled: Boolean): Unit {
+  fun setDisabled(view: PreparedLayoutTextView, disabled: Boolean) {
     view.isEnabled = !disabled
   }
 
@@ -204,7 +196,7 @@ internal class PreparedLayoutTextViewManager :
       top: Int,
       right: Int,
       bottom: Int,
-  ): Unit {
+  ) {
     view.setPadding(left, top, right, bottom)
   }
 

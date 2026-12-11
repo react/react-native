@@ -9,13 +9,18 @@
  */
 
 import type {PluginObj} from '@babel/core';
+import type {
+  Identifier as BabelNodeIdentifier,
+  Node as BabelNode,
+  TSQualifiedName as BabelNodeTSQualifiedName,
+} from '@babel/types';
 
 const generate = require('@babel/generator').default;
 const {parse} = require('@babel/parser');
 const traverse = require('@babel/traverse').default;
 const t = require('@babel/types');
-const {createHash} = require('crypto');
 const debug = require('debug')('build-types:transforms:versionExportedApis');
+const {createHash} = require('node:crypto');
 
 /**
  * A visitor that annotates all exported types in the API snapshot with a
@@ -233,7 +238,6 @@ function createVersionExportedApis(
           ) {
             const specifiers = nodePath.node.specifiers.map(specifier => {
               // $FlowFixMe[incompatible-type] nodePath is refined above
-              // $FlowFixMe[incompatible-use]
               const name: string = specifier.exported.name;
               if (declarations.has(name)) {
                 const hash = generateTypeHash(name);
@@ -404,7 +408,6 @@ function createVersionExportedApis(
         if (current.right && current.right.name) {
           fullName = '.' + current.right.name + fullName;
         }
-        // $FlowFixMe[prop-missing]
         // $FlowFixMe[incompatible-type]
         current = current.left;
       }

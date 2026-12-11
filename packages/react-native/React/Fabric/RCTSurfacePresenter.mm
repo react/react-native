@@ -29,7 +29,9 @@
 
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/componentregistry/ComponentDescriptorFactory.h>
+#import <react/renderer/components/image/ImageComponentDescriptor.h>
 #import <react/renderer/components/text/BaseTextProps.h>
+#import <react/renderer/imagemanager/ImageManager.h>
 #import <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #import <react/renderer/scheduler/SchedulerToolbox.h>
 #import <react/utils/ContextContainer.h>
@@ -96,12 +98,19 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
     _bridgelessBindingsExecutor = bridgelessBindingsExecutor;
     _contextContainer = contextContainer;
 
+    // One `ImageManager` for `<Image>` and `url()` background images, because `RCTImageLoader` must not get
+    // requests from more than one queue. Its constructor requires the image loader.
+    if (!contextContainer->find<std::shared_ptr<ImageManager>>(ImageManagerKey).has_value() &&
+        contextContainer->find<std::shared_ptr<void>>("RCTImageLoader").has_value()) {
+      contextContainer->insert(ImageManagerKey, std::make_shared<ImageManager>(contextContainer));
+    }
+
     _surfaceRegistry = [RCTSurfaceRegistry new];
     _mountingManager = [RCTMountingManager new];
     _mountingManager.contextContainer = contextContainer;
     _mountingManager.delegate = self;
 
-    if (ReactNativeFeatureFlags::enableFabricCommitBranching()) {
+    if (ReactNativeFeatureFlags::enableFabricCommitBranchingMergeOnMainThread()) {
       _mergeRunLoopObserverDelegate = std::make_shared<ReactRevisionMergeRunLoopObserverDelegate>(self);
       _mergeRunLoopObserver = std::make_unique<const MainRunLoopObserver>(
           RunLoopObserver::Activity::BeforeWaiting, _mergeRunLoopObserverDelegate);
@@ -234,6 +243,7 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   }
 
   [self _stopAllSurfacesWithScheduler:scheduler];
+  scheduler.delegate = nil;
 
   return YES;
 }
@@ -292,11 +302,17 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   toolbox.runtimeExecutor = runtimeExecutor;
   toolbox.bridgelessBindingsExecutor = _bridgelessBindingsExecutor;
 
-  toolbox.eventBeatFactory =
-      [runtimeScheduler](std::shared_ptr<EventBeat::OwnerBox> ownerBox) -> std::unique_ptr<EventBeat> {
+  __weak RCTMountingManager *weakMountingManager = _mountingManager;
+  toolbox.eventBeatFactory = [runtimeScheduler, weakMountingManager](
+                                 std::shared_ptr<EventBeat::OwnerBox> ownerBox) -> std::unique_ptr<EventBeat> {
     auto runLoopObserver =
         std::make_unique<const MainRunLoopObserver>(RunLoopObserver::Activity::BeforeWaiting, ownerBox->owner);
-    return std::make_unique<AppleEventBeat>(std::move(ownerBox), std::move(runLoopObserver), *runtimeScheduler);
+    auto windowLayerResolver = [weakMountingManager](Tag tag) -> CALayer * {
+      RCTMountingManager *mountingManager = weakMountingManager;
+      return [mountingManager.componentViewRegistry findComponentViewWithTag:tag].window.layer;
+    };
+    return std::make_unique<AppleEventBeat>(
+        std::move(ownerBox), std::move(runLoopObserver), *runtimeScheduler, std::move(windowLayerResolver));
   };
 
   RCTScheduler *scheduler = [[RCTScheduler alloc] initWithToolbox:toolbox];
@@ -344,7 +360,7 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
 
 - (void)schedulerShouldMergeReactRevision:(SurfaceId)surfaceId
 {
-  if (RCTIsMainQueue()) {
+  if (RCTIsMainQueue() || !ReactNativeFeatureFlags::enableFabricCommitBranchingMergeOnMainThread()) {
     [self _mergeReactRevisionForSurfaceId:surfaceId];
     return;
   }
@@ -363,7 +379,6 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
 
 - (void)_mergeReactRevisionForSurfaceId:(SurfaceId)surfaceId
 {
-  RCTAssertMainQueue();
   RCTScheduler *scheduler = [self scheduler];
   if (!scheduler) {
     return;
@@ -424,11 +439,14 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   [_mountingManager setIsJSResponder:isJSResponder blockNativeResponder:blockNativeResponder forShadowView:shadowView];
 }
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (void)addObserver:(id<RCTSurfacePresenterObserver>)observer
 {
   std::unique_lock lock(_observerListMutex);
   _observers.push_back(observer);
 }
+#pragma clang diagnostic pop
 
 - (void)removeObserver:(id<RCTSurfacePresenterObserver>)observer
 {

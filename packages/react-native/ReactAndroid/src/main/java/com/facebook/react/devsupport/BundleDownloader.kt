@@ -26,6 +26,7 @@ import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okio.BufferedSource
 import okio.Okio
 import org.json.JSONException
@@ -101,7 +102,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
                 downloadBundleFromURLCall = null
                 val url = call.request().url().toString()
                 callback.onFailure(
-                    makeGeneric(url, "Could not connect to development server.", "URL: $url", e)
+                    makeGeneric(url, "Could not connect to development server.", "URL: $url", e),
                 )
               }
 
@@ -130,7 +131,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
                     // In case the server doesn't support multipart/mixed responses, fallback to
                     // normal
                     // download.
-                    val body = resp.body()
+                    val body: ResponseBody? = resp.body() // Nullable before OkHttp 5
                     if (body != null) {
                       body.use {
                         processBundleResult(
@@ -150,13 +151,13 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
                               "Development server response body was empty.",
                               "URL: $url",
                               null,
-                          )
+                          ),
                       )
                     }
                   }
                 }
               }
-            }
+            },
         )
   }
 
@@ -169,7 +170,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
       bundleInfo: BundleInfo?,
       callback: DevBundleDownloadListener,
   ) {
-    val responseBody = response.body()
+    val responseBody: ResponseBody? = response.body() // Nullable before OkHttp 5
     if (responseBody == null) {
       callback.onFailure(
           DebugServerException(
@@ -182,8 +183,8 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
 
 
                     """
-                  .trimIndent())
-          )
+                  .trimIndent()),
+          ),
       )
       return
     }
@@ -253,7 +254,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
                   )
                 }
               }
-            }
+            },
         )
 
     if (!completed) {
@@ -268,8 +269,8 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
 
 
                     """
-                  .trimIndent())
-          )
+                  .trimIndent()),
+          ),
       )
     }
   }

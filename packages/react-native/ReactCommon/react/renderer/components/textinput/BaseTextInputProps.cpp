@@ -104,7 +104,7 @@ BaseTextInputProps::BaseTextInputProps(
           rawProps,
           "editable",
           sourceProps.editable,
-          {})),
+          true)),
       readOnly(convertRawProp(
           context,
           rawProps,
@@ -151,7 +151,7 @@ void BaseTextInputProps::setProp(
   // propnames parsed here and outside of ParagraphAttributes. For example,
   // textBreakStrategy is duplicated.
   // This code is also duplicated in ParagraphProps.
-  static auto paDefaults = ParagraphAttributes{};
+  static constinit auto paDefaults = ParagraphAttributes{};
   switch (hash) {
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
@@ -171,20 +171,26 @@ void BaseTextInputProps::setProp(
         paDefaults,
         value,
         paragraphAttributes,
+        textWidthMode,
+        "experimental_textWidthMode");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults,
+        value,
+        paragraphAttributes,
         adjustsFontSizeToFit,
         "adjustsFontSizeToFit");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,
         paragraphAttributes,
-        minimumFontSize,
-        "minimumFontSize");
+        minimumFontScale,
+        "minimumFontScale");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,
         paragraphAttributes,
-        maximumFontSize,
-        "maximumFontSize");
+        minimumFontSize,
+        "minimumFontSize");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,
@@ -197,6 +203,10 @@ void BaseTextInputProps::setProp(
         paragraphAttributes,
         android_hyphenationFrequency,
         "android_hyphenationFrequency");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults, value, paragraphAttributes, lineBreak, "lineBreak");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults, value, paragraphAttributes, wordBreak, "wordBreak");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,

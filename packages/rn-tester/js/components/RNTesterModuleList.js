@@ -8,6 +8,7 @@
  * @format
  */
 
+import {maxContentWidthStyle} from './RNTesterLayout';
 import {RNTesterThemeContext} from './RNTesterTheme';
 import RNTPressableRow from './RNTPressableRow';
 import {memo} from 'react';
@@ -63,7 +64,7 @@ const renderSectionHeader = ({section}: {section: any, ...}) => (
 );
 
 const RNTesterModuleList: React.ComponentType<any> = memo(
-  ({sections, handleModuleCardPress}: any) => {
+  ({sections, handleModuleCardPress, bottomInset = 0}: any) => {
     const filter = ({example, filterRegex, category}: any) =>
       filterRegex.test(example.module.title) &&
       (!category || example.category === category);
@@ -95,12 +96,15 @@ const RNTesterModuleList: React.ComponentType<any> = memo(
               sections={filteredSections}
               extraData={filteredSections}
               renderItem={renderListItem}
+              contentContainerStyle={maxContentWidthStyle}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustContentInsets={false}
               keyboardDismissMode="on-drag"
               renderSectionHeader={renderSectionHeader}
               // eslint-disable-next-line react/no-unstable-nested-components
-              ListFooterComponent={() => <View style={{height: 80}} />}
+              ListFooterComponent={() => (
+                <View style={{height: Math.max(80, bottomInset)}} />
+              )}
             />
           )}
         />

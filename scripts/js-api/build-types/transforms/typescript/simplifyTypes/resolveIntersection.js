@@ -11,6 +11,12 @@
 
 import type {BaseVisitorState} from './visitorState';
 import type {NodePath} from '@babel/traverse';
+import type {
+  Comment as BabelNodeComment,
+  TSPropertySignature as BabelNodeTSPropertySignature,
+  TSType as BabelNodeTSType,
+  TSTypeAnnotation as BabelNodeTSTypeAnnotation,
+} from '@babel/types';
 
 import {replaceWithCleanup} from './utils';
 
@@ -78,13 +84,11 @@ export function resolveIntersection(
         continue;
       }
 
-      // $FlowExpectedError[sketchy-null-bool] Missing prop is the same as false
-      if (!prop.optional) {
+      if (prop.optional !== true) {
         requiredKeys.add(key);
       }
 
-      // $FlowExpectedError[sketchy-null-bool] Missing prop is the same as false
-      if (!prop.readonly) {
+      if (prop.readonly !== true) {
         mutableKeys.add(key);
       }
 

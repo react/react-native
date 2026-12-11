@@ -66,7 +66,8 @@ const Item = ({item, section, separators}) => {
 
 type Props = Readonly<{
   // $FlowFixMe[unclear-type]
-  exampleProps: Partial<React.ElementConfig<typeof SectionList<any>>>,
+  exampleProps: Partial<React.ComponentProps<typeof SectionList<any>>>,
+  exampleTestID?: ?string,
   onTest?: ?() => void,
   testLabel?: ?string,
   testOutput?: ?string,
@@ -86,7 +87,7 @@ const SectionListBaseExample: component(
   ...Props,
 }): React.Node => {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID={props.exampleTestID}>
       {props.testOutput != null ? (
         <View testID="test_container" style={styles.testContainer}>
           <Text style={styles.output} numberOfLines={1} testID="output">
@@ -110,8 +111,6 @@ const SectionListBaseExample: component(
         keyExtractor={(item, index) => item + index}
         style={styles.list}
         renderItem={Item}
-        /* $FlowFixMe[prop-missing] Error revealed after improved builtin React
-         * utility types */
         renderSectionHeader={({section: {title}}) => (
           <Text style={styles.header}>{title}</Text>
         )}

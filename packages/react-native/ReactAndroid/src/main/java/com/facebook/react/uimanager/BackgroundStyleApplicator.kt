@@ -16,10 +16,13 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import androidx.annotation.ColorInt
+import com.facebook.react.R
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.uimanager.PixelUtil.dpToPx
@@ -33,6 +36,7 @@ import com.facebook.react.uimanager.drawable.MIN_INSET_BOX_SHADOW_SDK_VERSION
 import com.facebook.react.uimanager.drawable.MIN_OUTSET_BOX_SHADOW_SDK_VERSION
 import com.facebook.react.uimanager.drawable.OutlineDrawable
 import com.facebook.react.uimanager.drawable.OutsetBoxShadowDrawable
+import com.facebook.react.uimanager.drawable.RippleMaskDrawable
 import com.facebook.react.uimanager.style.BackgroundImageLayer
 import com.facebook.react.uimanager.style.BackgroundPosition
 import com.facebook.react.uimanager.style.BackgroundRepeat
@@ -63,7 +67,7 @@ public object BackgroundStyleApplicator {
    * @param color The color to set, or null to remove the background color
    */
   @JvmStatic
-  public fun setBackgroundColor(view: View, @ColorInt color: Int?): Unit {
+  public fun setBackgroundColor(view: View, @ColorInt color: Int?) {
     // No color to set, and no color already set
     if (
         (color == null || color == Color.TRANSPARENT) &&
@@ -85,12 +89,17 @@ public object BackgroundStyleApplicator {
   public fun setBackgroundImage(
       view: View,
       backgroundImageLayers: List<BackgroundImageLayer>?,
-  ): Unit {
+  ) {
     ensureBackgroundImageDrawable(view).backgroundImageLayers = backgroundImageLayers
   }
 
   @JvmStatic
-  internal fun setBackgroundSize(view: View, backgroundSizes: List<BackgroundSize>?): Unit {
+  internal fun cancelBackgroundImageURLRequests(view: View) {
+    getBackgroundImage(view)?.cancelBackgroundImageURLRequests()
+  }
+
+  @JvmStatic
+  internal fun setBackgroundSize(view: View, backgroundSizes: List<BackgroundSize>?) {
     ensureBackgroundImageDrawable(view).backgroundSize = backgroundSizes
   }
 
@@ -98,12 +107,12 @@ public object BackgroundStyleApplicator {
   internal fun setBackgroundPosition(
       view: View,
       backgroundPositions: List<BackgroundPosition>?,
-  ): Unit {
+  ) {
     ensureBackgroundImageDrawable(view).backgroundPosition = backgroundPositions
   }
 
   @JvmStatic
-  internal fun setBackgroundRepeat(view: View, backgroundRepeats: List<BackgroundRepeat>?): Unit {
+  internal fun setBackgroundRepeat(view: View, backgroundRepeats: List<BackgroundRepeat>?) {
     ensureBackgroundImageDrawable(view).backgroundRepeat = backgroundRepeats
   }
 
@@ -127,7 +136,7 @@ public object BackgroundStyleApplicator {
    * @param width The border width in DIPs, or null to remove
    */
   @JvmStatic
-  public fun setBorderWidth(view: View, edge: LogicalEdge, width: Float?): Unit {
+  public fun setBorderWidth(view: View, edge: LogicalEdge, width: Float?) {
     val composite = ensureCompositeBackgroundDrawable(view)
     composite.borderInsets = composite.borderInsets ?: BorderInsets()
     composite.borderInsets?.setBorderWidth(edge, width)
@@ -176,7 +185,7 @@ public object BackgroundStyleApplicator {
    * @param color The border color, or null to remove
    */
   @JvmStatic
-  public fun setBorderColor(view: View, edge: LogicalEdge, @ColorInt color: Int?): Unit {
+  public fun setBorderColor(view: View, edge: LogicalEdge, @ColorInt color: Int?) {
     ensureBorderDrawable(view).setBorderColor(edge, color)
   }
 
@@ -205,7 +214,7 @@ public object BackgroundStyleApplicator {
       view: View,
       corner: BorderRadiusProp,
       radius: LengthPercentage?,
-  ): Unit {
+  ) {
     val compositeBackgroundDrawable = ensureCompositeBackgroundDrawable(view)
     compositeBackgroundDrawable.borderRadius =
         compositeBackgroundDrawable.borderRadius ?: BorderRadiusStyle()
@@ -222,6 +231,13 @@ public object BackgroundStyleApplicator {
     compositeBackgroundDrawable.background?.invalidateSelf()
     compositeBackgroundDrawable.backgroundImage?.invalidateSelf()
     compositeBackgroundDrawable.border?.invalidateSelf()
+
+    // Update feedback underlay and overlay
+    updateRippleMaskBorderRadius(
+        compositeBackgroundDrawable.feedbackUnderlay,
+        compositeBackgroundDrawable.borderRadius,
+    )
+    updateRippleMaskBorderRadius(view.foreground, compositeBackgroundDrawable.borderRadius)
 
     if (Build.VERSION.SDK_INT >= MIN_OUTSET_BOX_SHADOW_SDK_VERSION) {
       for (shadow in
@@ -305,7 +321,7 @@ public object BackgroundStyleApplicator {
    * @param outlineOffset The outline offset in DIPs
    */
   @JvmStatic
-  public fun setOutlineOffset(view: View, outlineOffset: Float): Unit {
+  public fun setOutlineOffset(view: View, outlineOffset: Float) {
     val outline = ensureOutlineDrawable(view)
     outline.outlineOffset = outlineOffset.dpToPx()
   }
@@ -325,7 +341,7 @@ public object BackgroundStyleApplicator {
    * @param outlineStyle The outline style (solid, dashed, dotted), or null to remove
    */
   @JvmStatic
-  public fun setOutlineStyle(view: View, outlineStyle: OutlineStyle?): Unit {
+  public fun setOutlineStyle(view: View, outlineStyle: OutlineStyle?) {
     val outline = ensureOutlineDrawable(view)
     if (outlineStyle != null) {
       outline.outlineStyle = outlineStyle
@@ -358,7 +374,7 @@ public object BackgroundStyleApplicator {
    * @param view The view to get the outline width from
    * @return The outline width in pixels, or null if not set
    */
-  public fun getOutlineWidth(view: View): Float? = getOutlineDrawable(view)?.outlineOffset
+  public fun getOutlineWidth(view: View): Float? = getOutlineDrawable(view)?.outlineWidth
 
   /**
    * Sets box shadows for the view.
@@ -368,8 +384,8 @@ public object BackgroundStyleApplicator {
    */
   @JvmStatic
   public fun setBoxShadow(view: View, shadows: List<BoxShadow>) {
-    var innerShadows = mutableListOf<InsetBoxShadowDrawable>()
-    var outerShadows = mutableListOf<OutsetBoxShadowDrawable>()
+    val innerShadows = mutableListOf<InsetBoxShadowDrawable>()
+    val outerShadows = mutableListOf<OutsetBoxShadowDrawable>()
 
     val compositeBackgroundDrawable = ensureCompositeBackgroundDrawable(view)
     val borderInsets = compositeBackgroundDrawable.borderInsets
@@ -398,7 +414,7 @@ public object BackgroundStyleApplicator {
                 offsetY = offsetY,
                 blurRadius = blurRadius,
                 spread = spreadDistance,
-            )
+            ),
         )
       } else if (!inset && Build.VERSION.SDK_INT >= MIN_OUTSET_BOX_SHADOW_SDK_VERSION) {
         outerShadows.add(
@@ -410,7 +426,7 @@ public object BackgroundStyleApplicator {
                 offsetY = offsetY,
                 blurRadius = blurRadius,
                 spread = spreadDistance,
-            )
+            ),
         )
       }
     }
@@ -448,7 +464,20 @@ public object BackgroundStyleApplicator {
    */
   @JvmStatic
   public fun setFeedbackUnderlay(view: View, drawable: Drawable?) {
-    view.background = ensureCompositeBackgroundDrawable(view).withNewFeedbackUnderlay(drawable)
+    val compositeBackgroundDrawable = ensureCompositeBackgroundDrawable(view)
+    updateRippleMaskBorderRadius(drawable, compositeBackgroundDrawable.borderRadius)
+    view.background = compositeBackgroundDrawable.withNewFeedbackUnderlay(drawable)
+  }
+
+  /**
+   * Sets a feedback overlay drawable for the view.
+   *
+   * @param view The view to apply the feedback overlay to
+   * @param drawable The drawable to use as feedback overlay, or null to remove
+   */
+  internal fun setFeedbackOverlay(view: View, drawable: Drawable?) {
+    updateRippleMaskBorderRadius(drawable, getCompositeBackgroundDrawable(view)?.borderRadius)
+    view.foreground = drawable
   }
 
   /**
@@ -463,6 +492,88 @@ public object BackgroundStyleApplicator {
   @JvmStatic
   public fun clipToPaddingBox(view: View, canvas: Canvas) {
     clipToPaddingBoxWithAntiAliasing(view, canvas, null)
+  }
+
+  /**
+   * Clips [view]'s content to its padding box when [clip] is true, like [clipToPaddingBox], and
+   * removes any clip applied by an earlier call when [clip] is false. Views call it on every draw,
+   * before drawing what the clip applies to.
+   *
+   * See [updatePaddingBoxOutlineClip]; when the outline clip does not apply, the canvas is clipped
+   * as [clipToPaddingBox] does.
+   */
+  @JvmStatic
+  public fun updatePaddingBoxClip(view: View, canvas: Canvas, clip: Boolean) {
+    if (!updatePaddingBoxOutlineClip(view, canvas, clip) && clip) {
+      clipToPaddingBox(view, canvas)
+    }
+  }
+
+  /**
+   * Clips [view] to its padding box with its outline ([View.setClipToOutline]) when [clip] is true
+   * and the outline can describe the padding box, and removes an outline clip set by an earlier
+   * call otherwise. Returns whether the outline clip is in effect; when it is not, the caller clips
+   * the canvas itself.
+   *
+   * Before Android 11, HWUI's Canvas.clipPath is not anti-aliased, so a rounded padding box clipped
+   * with it has stepped corners. On Android 9 and 10 the outline clip is anti-aliased and draws no
+   * offscreen layer, but describes only a round rect, so it is used when the padding box is one: a
+   * single circular radius, no border, and nothing drawn outside the bounds (box shadows, outline,
+   * a feedback ripple) for it to cut off. Any other padding box keeps the canvas clip: masking it
+   * with a layer, as [clipToPaddingBoxWithAntiAliasing] does for images, costs a frame's budget on
+   * these devices for a screen of bordered cards.
+   */
+  @JvmStatic
+  public fun updatePaddingBoxOutlineClip(view: View, canvas: Canvas, clip: Boolean): Boolean {
+    // The outline clip is a RenderNode property, so software drawing (e.g. view.draw into a
+    // bitmap) ignores it. Leave it for the next hardware draw: clearing it here would not re-record
+    // the display list it was recorded for.
+    if (!canvas.isHardwareAccelerated) {
+      return false
+    }
+    val ownsOutlineClip = view.getTag(R.id.padding_box_outline_clip) == true
+    val useOutlineClip = clip && canClipPaddingBoxWithOutline(view, ownsOutlineClip)
+    if (useOutlineClip && !ownsOutlineClip) {
+      view.setTag(R.id.padding_box_outline_clip, true)
+      view.clipToOutline = true
+    } else if (!useOutlineClip) {
+      clearPaddingBoxOutlineClip(view)
+    }
+    return useOutlineClip
+  }
+
+  /**
+   * Android 9 and 10 clip with a non-anti-aliased Canvas.clipPath. Earlier versions are left alone:
+   * their OpenGL renderer replaces, rather than intersects, an inherited round-rect outline clip,
+   * so nested rounded clips would escape their parent.
+   */
+  private fun usesOutlineForRoundedClip(): Boolean =
+      Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.Q
+
+  private fun canClipPaddingBoxWithOutline(view: View, ownsOutlineClip: Boolean): Boolean {
+    if (
+        !usesOutlineForRoundedClip() ||
+            !(ownsOutlineClip || !view.clipToOutline) ||
+            view.outlineProvider !== ViewOutlineProvider.BACKGROUND ||
+            view.getTag(R.id.filter) != null
+    ) {
+      return false
+    }
+
+    val composite = getCompositeBackgroundDrawable(view) ?: return false
+    // The outline clip also clips the view's own background, so a feedback ripple drawn there
+    // (bounded or borderless in place) would be cut where the canvas clip never cut it.
+    return composite.outerShadows.isEmpty() &&
+        composite.feedbackUnderlay == null &&
+        (composite.outline?.outlineWidth ?: 0f) == 0f &&
+        composite.getUniformBorderRadiusWithoutBorder() != null
+  }
+
+  private fun clearPaddingBoxOutlineClip(view: View) {
+    if (view.getTag(R.id.padding_box_outline_clip) == true) {
+      view.setTag(R.id.padding_box_outline_clip, null)
+      view.clipToOutline = false
+    }
   }
 
   /**
@@ -535,18 +646,20 @@ public object BackgroundStyleApplicator {
     paddingBoxRect.bottom = composite.bounds.bottom - (computedBorderInsets?.bottom?.dpToPx() ?: 0f)
 
     if (composite.borderRadius?.hasRoundedBorders() == true) {
-      val paddingBoxPath = createPaddingBoxPath(
-          view,
-          composite,
-          paddingBoxRect,
-          computedBorderInsets,
-      )
+      val paddingBoxPath =
+          createPaddingBoxPath(
+              view,
+              composite,
+              paddingBoxRect,
+              computedBorderInsets,
+          )
       paddingBoxPath.offset(drawingRect.left.toFloat(), drawingRect.top.toFloat())
 
-      // On Android 28 and below, use antialiased clipping with Porter-Duff compositing. On newer
-      // Android versions, use the standard clipPath.
+      // HWUI's clipPath is not anti-aliased before Android 11, so on Android 10 and below use
+      // antialiased clipping with Porter-Duff compositing. Newer versions use the standard
+      // clipPath.
       if (
-          Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+          Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q &&
               view.width > 0 &&
               view.height > 0 &&
               drawContent != null
@@ -633,6 +746,7 @@ public object BackgroundStyleApplicator {
    */
   @JvmStatic
   public fun reset(view: View) {
+    clearPaddingBoxOutlineClip(view)
     if (view.background is CompositeBackgroundDrawable) {
       view.background = (view.background as CompositeBackgroundDrawable).originalBackground
     }
@@ -651,6 +765,16 @@ public object BackgroundStyleApplicator {
 
   private fun getCompositeBackgroundDrawable(view: View): CompositeBackgroundDrawable? =
       view.background as? CompositeBackgroundDrawable
+
+  private fun updateRippleMaskBorderRadius(
+      drawable: Drawable?,
+      borderRadius: BorderRadiusStyle?,
+  ) {
+    val mask =
+        (drawable as? RippleDrawable)?.findDrawableByLayerId(android.R.id.mask)
+            as? RippleMaskDrawable
+    mask?.borderRadius = borderRadius
+  }
 
   private fun ensureBackgroundDrawable(view: View): BackgroundDrawable {
     val compositeBackgroundDrawable = ensureCompositeBackgroundDrawable(view)
@@ -763,38 +887,46 @@ public object BackgroundStyleApplicator {
 
     val paddingBoxPath = Path()
 
-    val innerTopLeftRadiusX = getInnerBorderRadius(
-        computedBorderRadius?.topLeft?.horizontal?.dpToPx(),
-        computedBorderInsets?.left?.dpToPx(),
-    )
-    val innerTopLeftRadiusY = getInnerBorderRadius(
-        computedBorderRadius?.topLeft?.vertical?.dpToPx(),
-        computedBorderInsets?.top?.dpToPx(),
-    )
-    val innerTopRightRadiusX = getInnerBorderRadius(
-        computedBorderRadius?.topRight?.horizontal?.dpToPx(),
-        computedBorderInsets?.right?.dpToPx(),
-    )
-    val innerTopRightRadiusY = getInnerBorderRadius(
-        computedBorderRadius?.topRight?.vertical?.dpToPx(),
-        computedBorderInsets?.top?.dpToPx(),
-    )
-    val innerBottomRightRadiusX = getInnerBorderRadius(
-        computedBorderRadius?.bottomRight?.horizontal?.dpToPx(),
-        computedBorderInsets?.right?.dpToPx(),
-    )
-    val innerBottomRightRadiusY = getInnerBorderRadius(
-        computedBorderRadius?.bottomRight?.vertical?.dpToPx(),
-        computedBorderInsets?.bottom?.dpToPx(),
-    )
-    val innerBottomLeftRadiusX = getInnerBorderRadius(
-        computedBorderRadius?.bottomLeft?.horizontal?.dpToPx(),
-        computedBorderInsets?.left?.dpToPx(),
-    )
-    val innerBottomLeftRadiusY = getInnerBorderRadius(
-        computedBorderRadius?.bottomLeft?.vertical?.dpToPx(),
-        computedBorderInsets?.bottom?.dpToPx(),
-    )
+    val innerTopLeftRadiusX =
+        getInnerBorderRadius(
+            computedBorderRadius?.topLeft?.horizontal?.dpToPx(),
+            computedBorderInsets?.left?.dpToPx(),
+        )
+    val innerTopLeftRadiusY =
+        getInnerBorderRadius(
+            computedBorderRadius?.topLeft?.vertical?.dpToPx(),
+            computedBorderInsets?.top?.dpToPx(),
+        )
+    val innerTopRightRadiusX =
+        getInnerBorderRadius(
+            computedBorderRadius?.topRight?.horizontal?.dpToPx(),
+            computedBorderInsets?.right?.dpToPx(),
+        )
+    val innerTopRightRadiusY =
+        getInnerBorderRadius(
+            computedBorderRadius?.topRight?.vertical?.dpToPx(),
+            computedBorderInsets?.top?.dpToPx(),
+        )
+    val innerBottomRightRadiusX =
+        getInnerBorderRadius(
+            computedBorderRadius?.bottomRight?.horizontal?.dpToPx(),
+            computedBorderInsets?.right?.dpToPx(),
+        )
+    val innerBottomRightRadiusY =
+        getInnerBorderRadius(
+            computedBorderRadius?.bottomRight?.vertical?.dpToPx(),
+            computedBorderInsets?.bottom?.dpToPx(),
+        )
+    val innerBottomLeftRadiusX =
+        getInnerBorderRadius(
+            computedBorderRadius?.bottomLeft?.horizontal?.dpToPx(),
+            computedBorderInsets?.left?.dpToPx(),
+        )
+    val innerBottomLeftRadiusY =
+        getInnerBorderRadius(
+            computedBorderRadius?.bottomLeft?.vertical?.dpToPx(),
+            computedBorderInsets?.bottom?.dpToPx(),
+        )
 
     paddingBoxPath.addRoundRect(
         paddingBoxRect,

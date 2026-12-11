@@ -8,10 +8,22 @@
  * @format
  */
 
+// Shared with the core prebuild (kept dependency-light for this cross-package
+// require): the headers-only xcframework recipe and the deps namespace spec.
+const {
+  DEPS_NAMESPACES,
+} = require('../../../packages/react-native/scripts/ios-prebuild/headers-spec');
+const {
+  buildDepsHeadersXcframework,
+  stubSlicesFromXcframework,
+} = require('../../../packages/react-native/scripts/ios-prebuild/headers-xcframework');
+const {
+  stripLocalSymbols,
+} = require('../../../packages/react-native/scripts/ios-prebuild/strip-symbols');
 const {HEADERS_FOLDER, TARGET_FOLDER} = require('./constants');
-const {execSync} = require('child_process');
-const fs = require('fs');
-const path = require('path');
+const {execSync} = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 /*::
 import type { Dependency, Platform } from './types';
@@ -65,13 +77,28 @@ async function createFramework(
 
   // Copy Symbols to symbols folder - copy before headers since we're using the folders inside the xcframework
   // to get the arch slices.
-  copySymbols(scheme, output, frameworkPaths);
+  copySymbols(scheme, output, frameworkPaths, configuration);
 
   // Copy headers to the framework - start by building the Header folder
   copyHeaders(scheme, dependencies, rootFolder);
 
+  // Emit the headers-only ReactNativeDependenciesHeaders.xcframework sidecar
+  // from the root Headers/ just assembled. The binary xcframework is
+  // FRAMEWORK-type, so its root Headers/ is invisible to SwiftPM
+  // (`HeadersPath` is rejected on framework entries) — the LIBRARY-type
+  // sidecar is what auto-serves the deps namespaces. Root Headers/ is
+  // slice-uniform (copied once after create-xcframework), so the sidecar
+  // stages it per slice, with slice parity derived from the binary artifact.
+  const headersXcfw = buildDepsHeadersXcframework(
+    rootFolder,
+    path.join(output, 'Headers'),
+    DEPS_NAMESPACES,
+    stubSlicesFromXcframework(output),
+  );
+
   if (identity) {
     signXCFramework(identity, output);
+    signXCFramework(identity, headersXcfw);
   }
 }
 
@@ -182,6 +209,7 @@ function copySymbols(
   scheme /*: string */,
   outputFolder /*:string*/,
   frameworkPaths /*:Array<string>*/,
+  configuration /*: string */,
 ) {
   console.log('Copying dSym files...');
 
@@ -235,6 +263,15 @@ function copySymbols(
     );
     fs.mkdirSync(targetSymbolPath, {recursive: true});
     execSync(`cp -r "${sourceSymbolPath}/" "${targetSymbolPath}"`);
+    // Strip only once the slice's dSYM is safely copied: it is generated
+    // from the unstripped binary and is the only source of those symbols.
+    if (configuration === 'Release') {
+      stripLocalSymbols(
+        path.join(targetFolder, `${scheme}.framework`),
+        scheme,
+        message => console.log(` ${message}`),
+      );
+    }
   });
 }
 

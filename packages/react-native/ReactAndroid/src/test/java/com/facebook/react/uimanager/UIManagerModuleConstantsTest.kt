@@ -48,7 +48,7 @@ class UIManagerModuleConstantsTest {
                 mutableMapOf(
                     "Small" to 1,
                     "Large" to 2,
-                )
+                ),
         )
 
     override fun getNativeProps(): MutableMap<String, String> = mutableMapOf("fooProp" to "number")
@@ -71,8 +71,7 @@ class UIManagerModuleConstantsTest {
     val viewManagers = listOf(manager)
 
     val uiManagerModule = UIManagerModule(reactContext, viewManagers, 0)
-    val viewManagerConstants =
-        uiManagerModule.constants?.get(VIEW_MANAGER_NAME) as Map<String, Any>?
+    val viewManagerConstants = uiManagerModule.constants[VIEW_MANAGER_NAME] as Map<String, Any>?
 
     Assertions.assertThat(viewManagerConstants)
         .containsKey(BUBBLING_EVENTS_TYPES_KEY)
@@ -88,7 +87,7 @@ class UIManagerModuleConstantsTest {
     val viewManagers = listOf(manager)
 
     val uiManagerModule = UIManagerModule(reactContext, viewManagers, 0)
-    val viewManagerConstants = uiManagerModule.constants?.get(VIEW_MANAGER_NAME) as Map<String, Any>
+    val viewManagerConstants = uiManagerModule.constants[VIEW_MANAGER_NAME] as Map<String, Any>
 
     Assertions.assertThat(viewManagerConstants).containsKey(BUBBLING_EVENTS_TYPES_KEY)
     val bubblingEventTypes = viewManagerConstants[BUBBLING_EVENTS_TYPES_KEY] as Map<String, Any>
@@ -104,7 +103,7 @@ class UIManagerModuleConstantsTest {
     val viewManagers = listOf(manager)
 
     val uiManagerModule = UIManagerModule(reactContext, viewManagers, 0)
-    val viewManagerConstants = uiManagerModule.constants?.get(VIEW_MANAGER_NAME) as Map<String, Any>
+    val viewManagerConstants = uiManagerModule.constants[VIEW_MANAGER_NAME] as Map<String, Any>
 
     Assertions.assertThat(viewManagerConstants).containsKey(DIRECT_EVENTS_TYPES_KEY)
     val directEventTypes = viewManagerConstants[DIRECT_EVENTS_TYPES_KEY] as Map<String, Any>
@@ -123,10 +122,9 @@ class UIManagerModuleConstantsTest {
     val constants = uiManagerModule.constants
     Assertions.assertThat(constants).containsKey(VIEW_MANAGER_NAME)
 
-    Assertions.assertThat(constants!![VIEW_MANAGER_NAME] as Map<String, Any>)
-        .containsKey("Constants")
+    Assertions.assertThat(constants[VIEW_MANAGER_NAME] as Map<String, Any>).containsKey("Constants")
     Assertions.assertThat(
-            valueAtPath(constants, VIEW_MANAGER_NAME, "Constants") as Map<String, Any>?
+            valueAtPath(constants, VIEW_MANAGER_NAME, "Constants") as Map<String, Any>?,
         )
         .containsKey("PhotoSizeType")
   }
@@ -140,7 +138,7 @@ class UIManagerModuleConstantsTest {
     val uiManagerModule = UIManagerModule(reactContext, viewManagers, 0)
     val constants = uiManagerModule.constants.orEmpty()
     Assertions.assertThat(
-            valueAtPath(constants, VIEW_MANAGER_NAME, "NativeProps", "fooProp") as String?
+            valueAtPath(constants, VIEW_MANAGER_NAME, "NativeProps", "fooProp") as String?,
         )
         .isEqualTo("number")
   }
@@ -160,7 +158,7 @@ class UIManagerModuleConstantsTest {
                             "keyToOverride" to "innerValueX",
                             "anotherKey" to "valueX",
                         ),
-                )
+                ),
         )
 
     val managerY = ConcreteViewManager("ManagerY")
@@ -175,13 +173,13 @@ class UIManagerModuleConstantsTest {
                             "keyToOverride" to "innerValueY",
                             "extraKey" to "valueY",
                         ),
-                )
+                ),
         )
 
     val viewManagers = listOf(managerX, managerY)
     val uiManagerModule = UIManagerModule(reactContext, viewManagers, 0)
     val constants = uiManagerModule.constants
-    val viewManagerConstants = constants!!["ManagerX"] as Map<String, Any>
+    val viewManagerConstants = constants["ManagerX"] as Map<String, Any>
     Assertions.assertThat(viewManagerConstants[DIRECT_EVENTS_TYPES_KEY] as Map<String, Any>)
         .containsKey("onTwirl")
     val twirlMap =
@@ -208,7 +206,7 @@ class UIManagerModuleConstantsTest {
                 mapOf(
                     "bubbled" to "onTwirl",
                     "captured" to "onTwirlCaptured",
-                )
+                ),
         )
 
     private val TWIRL_DIRECT_EVENT_MAP: Map<String, Any> = mapOf("registrationName" to "onTwirl")

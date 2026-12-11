@@ -6,6 +6,7 @@
  */
 
 #include "HostTarget.h"
+#include "ExecutionContextManager.h"
 #include "HostAgent.h"
 #include "HostTargetTraceRecording.h"
 #include "HostTargetTracing.h"
@@ -336,7 +337,7 @@ StaticHostTargetMetadata getStaticHostMetadata() {
 
   return {
       .isProfilingBuild = inspectorFlags.getIsProfilingBuild(),
-      .networkInspectionEnabled = inspectorFlags.getNetworkInspectionEnabled(),
+      .networkInspectionEnabled = true,
       .frameRecordingEnabled = inspectorFlags.getFrameRecordingEnabled()};
 }
 

@@ -55,7 +55,7 @@ public object ColorPropConverter {
       val resourcePaths =
           value.getArray(JSON_KEY)
               ?: throw JSApplicationCausedNativeException(
-                  "ColorValue: The `$JSON_KEY` must be an array of color resource path strings."
+                  "ColorValue: The `$JSON_KEY` must be an array of color resource path strings.",
               )
 
       for (i in 0 until resourcePaths.size()) {
@@ -72,7 +72,7 @@ public object ColorPropConverter {
       )
 
       throw JSApplicationCausedNativeException(
-          "ColorValue: None of the paths in the `$JSON_KEY` array resolved to a color resource."
+          "ColorValue: None of the paths in the `$JSON_KEY` array resolved to a color resource.",
       )
     }
 
@@ -111,7 +111,7 @@ public object ColorPropConverter {
       val resourcePaths =
           value.getArray(JSON_KEY)
               ?: throw JSApplicationCausedNativeException(
-                  "ColorValue: The `$JSON_KEY` must be an array of color resource path strings."
+                  "ColorValue: The `$JSON_KEY` must be an array of color resource path strings.",
               )
 
       for (i in 0 until resourcePaths.size()) {
@@ -128,7 +128,7 @@ public object ColorPropConverter {
       )
 
       throw JSApplicationCausedNativeException(
-          "ColorValue: None of the paths in the `$JSON_KEY` array resolved to a color resource."
+          "ColorValue: None of the paths in the `$JSON_KEY` array resolved to a color resource.",
       )
     }
 
@@ -226,6 +226,9 @@ public object ColorPropConverter {
     val theme = context.theme
 
     if (theme.resolveAttribute(resourceId, outValue, true)) {
+      if (outValue.type == TypedValue.TYPE_STRING) {
+        return ResourcesCompat.getColor(context.resources, outValue.resourceId, theme)
+      }
       return outValue.data
     }
 

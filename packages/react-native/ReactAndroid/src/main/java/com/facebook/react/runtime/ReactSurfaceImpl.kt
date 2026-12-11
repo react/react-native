@@ -23,7 +23,6 @@ import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.fabric.SurfaceHandlerBinding
 import com.facebook.react.interfaces.TaskInterface
 import com.facebook.react.interfaces.fabric.ReactSurface
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.modules.i18nmanager.I18nUtil
 import com.facebook.react.runtime.internal.bolts.Task
 import com.facebook.react.uimanager.events.EventDispatcher
@@ -123,8 +122,8 @@ internal constructor(
         reactHost
             ?: return Task.forError(
                 IllegalStateException(
-                    "Trying to call ReactSurface.prerender(), but no ReactHost is attached."
-                )
+                    "Trying to call ReactSurface.prerender(), but no ReactHost is attached.",
+                ),
             )
     return host.prerenderSurface(this)
   }
@@ -132,7 +131,7 @@ internal constructor(
   override fun start(): TaskInterface<Void> {
     if (surfaceViewRef.get() == null) {
       return Task.forError(
-          IllegalStateException("Trying to call ReactSurface.start(), but view is not created.")
+          IllegalStateException("Trying to call ReactSurface.start(), but view is not created."),
       )
     }
 
@@ -140,8 +139,8 @@ internal constructor(
         reactHost
             ?: return Task.forError(
                 IllegalStateException(
-                    "Trying to call ReactSurface.start(), but no ReactHost is attached."
-                )
+                    "Trying to call ReactSurface.start(), but no ReactHost is attached.",
+                ),
             )
     return host.startSurface(this)
   }
@@ -151,8 +150,8 @@ internal constructor(
         reactHost
             ?: return Task.forError(
                 IllegalStateException(
-                    "Trying to call ReactSurface.stop(), but no ReactHost is attached."
-                )
+                    "Trying to call ReactSurface.stop(), but no ReactHost is attached.",
+                ),
             )
     return host.stopSurface(this)
   }
@@ -204,7 +203,7 @@ internal constructor(
 
   internal companion object {
     @JvmStatic
-    public fun createWithView(
+    fun createWithView(
         context: Context,
         moduleName: String,
         initialProps: Bundle?,
@@ -216,10 +215,7 @@ internal constructor(
 
     private fun isRTL(context: Context): Boolean = I18nUtil.instance.isRTL(context)
 
-    private fun getFontScale(context: Context): Float =
-        if (ReactNativeFeatureFlags.enableFontScaleChangesUpdatingLayout())
-            context.resources.configuration.fontScale
-        else 1f
+    private fun getFontScale(context: Context): Float = context.resources.configuration.fontScale
 
     private fun doRTLSwap(context: Context): Boolean =
         I18nUtil.instance.doLeftAndRightSwapInRTL(context)

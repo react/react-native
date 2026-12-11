@@ -24,11 +24,12 @@ export default function patchWeakRef(): void {
 
   initialized = true;
 
-  // $FlowExpectedError[method-unbinding]
   const originalDeref = WeakRef.prototype.deref;
 
   // $FlowExpectedError[cannot-write]
-  WeakRef.prototype.deref = function patchedDeref<T>(this: WeakRef<T>): T {
+  WeakRef.prototype.deref = function patchedDeref<T extends WeakKey>(
+    this: WeakRef<T>,
+  ): T {
     // Lazily require the module to avoid loading it before the test logic.
     const Fantom = require('@react-native/fantom');
 
@@ -38,6 +39,8 @@ export default function patchWeakRef(): void {
       );
     }
 
+    /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+     * unsoundness in flow */
     return originalDeref.call(this);
   };
 

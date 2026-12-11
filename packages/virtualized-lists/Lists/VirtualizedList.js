@@ -64,7 +64,7 @@ import {
   View,
   findNodeHandle,
 } from 'react-native';
-import * as ReactNativeFeatureFlags from 'react-native/src/private/featureflags/ReactNativeFeatureFlags';
+import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
 export type {ListRenderItemInfo, ListRenderItem, Separators};
 
@@ -81,6 +81,25 @@ type ViewabilityHelperCallbackTuple = {
     ...
   }) => void,
   ...
+};
+
+type CrossOrientationChildRegistration = {
+  cellKey: string,
+  lastSuppressed: ?boolean,
+};
+
+type NestedChildRegistration = {
+  cellKey: string,
+  horizontal?: boolean,
+  ref: VirtualizedList,
+};
+
+type ParentRegistration = {
+  cellKey: string,
+  horizontal: boolean,
+  register: (childList: NestedChildRegistration) => void,
+  sameOrientation: boolean,
+  unregister: (childList: {ref: VirtualizedList}) => void,
 };
 
 type State = {
@@ -255,8 +274,7 @@ class VirtualizedList extends StateSafePureComponent<
       return;
     }
 
-    const {horizontal, rtl} = this._orientation();
-    if (horizontal && rtl && !this._listMetrics.hasContentLength()) {
+    if (this._isHorizontalRTL() && !this._listMetrics.hasContentLength()) {
       console.warn(
         'scrollToOffset may not be called in RTL before content is laid out',
       );
@@ -277,9 +295,7 @@ class VirtualizedList extends StateSafePureComponent<
       const cartOffset = this._listMetrics.cartesianOffset(
         offset + this._scrollMetrics.visibleLength,
       );
-      /* $FlowFixMe[constant-condition] Error discovered during Constant
-       * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-      return horizontal ? {x: cartOffset} : {y: cartOffset};
+      return {x: cartOffset};
     } else {
       return horizontal ? {x: offset} : {y: offset};
     }
@@ -332,7 +348,7 @@ class VirtualizedList extends StateSafePureComponent<
     }
   }
 
-  setNativeProps(props: Object) {
+  setNativeProps(props: LegacyObject) {
     if (this._scrollRef) {
       this._scrollRef.setNativeProps(props);
     }
@@ -360,19 +376,162 @@ class VirtualizedList extends StateSafePureComponent<
     }
   };
 
-  _registerAsNestedChild = (childList: {
-    cellKey: string,
-    ref: VirtualizedList,
-  }): void => {
-    this._nestedChildLists.add(childList.ref, childList.cellKey);
-    if (this._hasInteracted) {
-      childList.ref.recordInteraction();
+  _registerAsNestedChild = (childList: NestedChildRegistration): void => {
+    if (
+      childList.horizontal == null ||
+      childList.horizontal === horizontalOrDefault(this.props.horizontal)
+    ) {
+      this._nestedChildLists.add(childList.ref, childList.cellKey);
+      if (this._hasInteracted) {
+        childList.ref.recordInteraction();
+      }
+      const suppressViewableItems = this._shouldSuppressViewableItems();
+      if (suppressViewableItems !== childList.ref._isAncestorSuppressed) {
+        childList.ref._onParentViewportChanged(suppressViewableItems);
+      }
+      return;
     }
+
+    let childLists = this._crossOrientationChildLists;
+    if (childLists == null) {
+      childLists = new Map();
+      this._crossOrientationChildLists = childLists;
+    }
+    const registration: CrossOrientationChildRegistration = {
+      cellKey: childList.cellKey,
+      lastSuppressed: null,
+    };
+    childLists.set(childList.ref, registration);
+    const suppressViewableItems =
+      this._getCellVisibilityByKey(childList.cellKey) === false;
+    this._updateChildSuppression(
+      registration,
+      childList.ref,
+      suppressViewableItems,
+    );
   };
 
   _unregisterAsNestedChild = (childList: {ref: VirtualizedList}): void => {
-    this._nestedChildLists.remove(childList.ref);
+    const childLists = this._crossOrientationChildLists;
+    if (childLists != null && childLists.delete(childList.ref)) {
+      if (childLists.size === 0) {
+        this._crossOrientationChildLists = null;
+      }
+    } else {
+      this._nestedChildLists.remove(childList.ref);
+    }
   };
+
+  _getCellVisibilityByKey = (
+    cellKey: string,
+    pendingScrollUpdateCount: number = this.state.pendingScrollUpdateCount,
+  ): ?boolean => {
+    if (this._shouldSuppressViewableItems() || pendingScrollUpdateCount > 0) {
+      return false;
+    }
+
+    const cell = this._cellRefs[cellKey]?.current;
+    if (cell == null) {
+      return null;
+    }
+
+    const index = cell.props.index;
+    const itemCount = this.props.getItemCount(this.props.data);
+    if (
+      index < 0 ||
+      index >= itemCount ||
+      VirtualizedList._getItemKey(this.props, index) !== cellKey
+    ) {
+      return false;
+    }
+
+    const cellMetrics = this._listMetrics.getCellMetrics(index, this.props);
+    if (cellMetrics == null) {
+      return false;
+    }
+
+    const {crossAxisLength, offset, visibleLength} = this._getScrollMetrics();
+    if (crossAxisLength <= 0 || visibleLength <= 0) {
+      return false;
+    }
+    const top = cellMetrics.offset - offset;
+    const bottom = top + cellMetrics.length;
+    return top < visibleLength && bottom > 0;
+  };
+
+  _onParentViewportChanged = (suppressViewableItems: boolean): void => {
+    this._isAncestorSuppressed = suppressViewableItems;
+    this._updateViewableItems(
+      this.props,
+      this.state.cellsAroundViewport,
+      suppressViewableItems,
+    );
+    this._nestedChildLists.forEach(child => {
+      child._onParentViewportChanged(suppressViewableItems);
+    });
+    this._notifyCrossOrientationChildren(suppressViewableItems);
+  };
+
+  _notifyCrossOrientationChildren(
+    ancestorSuppressed: boolean = false,
+    pendingScrollUpdateCount: number = this.state.pendingScrollUpdateCount,
+  ): void {
+    let firstError: null | {value: unknown} = null;
+    this._crossOrientationChildLists?.forEach((registration, child) => {
+      const suppressViewableItems =
+        ancestorSuppressed ||
+        this._getCellVisibilityByKey(
+          registration.cellKey,
+          pendingScrollUpdateCount,
+        ) === false;
+      try {
+        this._updateChildSuppression(
+          registration,
+          child,
+          suppressViewableItems,
+        );
+      } catch (error: unknown) {
+        if (firstError == null) {
+          firstError = {value: error};
+        }
+      }
+    });
+    if (firstError != null) {
+      throw firstError.value;
+    }
+  }
+
+  _updateChildSuppression(
+    registration: CrossOrientationChildRegistration,
+    child: VirtualizedList,
+    suppressViewableItems: boolean,
+  ): void {
+    if (registration.lastSuppressed === suppressViewableItems) {
+      return;
+    }
+    const previousSuppressed = registration.lastSuppressed;
+    registration.lastSuppressed = suppressViewableItems;
+    try {
+      child._onParentViewportChanged(suppressViewableItems);
+    } catch (error: unknown) {
+      registration.lastSuppressed = previousSuppressed;
+      throw error;
+    }
+  }
+
+  _shouldSuppressViewableItems(): boolean {
+    if (this._isAncestorSuppressed) {
+      return true;
+    }
+    const context = this.context;
+    if (context?.cellKey == null) {
+      return false;
+    }
+    if (!!context.horizontal === horizontalOrDefault(this.props.horizontal)) {
+      return false;
+    }
+    return context.getCellVisibilityByKey?.(context.cellKey) === false;
+  }
 
   state: State;
 
@@ -437,13 +596,6 @@ class VirtualizedList extends StateSafePureComponent<
       'VirtualizedList: The windowSize prop must be present and set to a value greater than 0.',
     );
 
-    invariant(
-      /* $FlowFixMe[constant-condition] Error discovered during Constant
-       * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-      getItemCount,
-      'VirtualizedList: The "getItemCount" prop must be provided',
-    );
-
     const itemCount = getItemCount(data);
 
     if (
@@ -460,7 +612,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     if (__DEV__ && !this._hasWarned.flexWrap) {
-      // $FlowFixMe[underconstrained-implicit-instantiation]
       const flatStyles = StyleSheet.flatten(this.props.contentContainerStyle);
       if (flatStyles != null && flatStyles.flexWrap === 'wrap') {
         console.warn(
@@ -504,6 +655,41 @@ class VirtualizedList extends StateSafePureComponent<
   ): string {
     const item = props.getItem(props.data, index);
     return VirtualizedList._keyExtractor(item, index, props);
+  }
+
+  /**
+   * The render window and mask to move to from `state`, or null when they
+   * don't change. It reads nothing from the caller, only its arguments and the
+   * scroll and layout metrics of `list` as they are when it runs, so the
+   * `_updateCellsToRender` updater and the check before it compute the same
+   * result for the same state.
+   */
+  static _computeCellsUpdate(
+    list: VirtualizedList,
+    props: VirtualizedListProps,
+    state: State,
+  ): ?{
+    cellsAroundViewport: {first: number, last: number},
+    renderMask: CellRenderMask,
+  } {
+    const cellsAroundViewport = list._adjustCellsAroundViewport(
+      props,
+      state.cellsAroundViewport,
+      state.pendingScrollUpdateCount,
+    );
+    const renderMask = VirtualizedList._createRenderMask(
+      props,
+      cellsAroundViewport,
+      list._getNonViewportRenderRegions(props),
+    );
+    if (
+      cellsAroundViewport.first === state.cellsAroundViewport.first &&
+      cellsAroundViewport.last === state.cellsAroundViewport.last &&
+      renderMask.equals(state.renderMask)
+    ) {
+      return null;
+    }
+    return {cellsAroundViewport, renderMask};
   }
 
   static _createRenderMask(
@@ -696,19 +882,14 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   componentDidMount() {
-    if (this._isNestedWithSameOrientation()) {
-      this.context.registerAsNestedChild({
-        ref: this,
-        cellKey: this.context.cellKey,
-      });
-    }
+    this._reconcileParentRegistration();
   }
 
   componentWillUnmount() {
-    if (this._isNestedWithSameOrientation()) {
-      this.context.unregisterAsNestedChild({ref: this});
-    }
+    this._unregisterFromParent(false);
+    // $FlowFixMe[incompatible-type]
     clearTimeout(this._updateCellsToRenderTimeoutID);
+    this._updateCellsToRenderTimeoutID = null;
     this._viewabilityTuples.forEach(tuple => {
       tuple.viewabilityHelper.dispose();
     });
@@ -722,18 +903,26 @@ class VirtualizedList extends StateSafePureComponent<
     // first and last could be stale (e.g. if a new, shorter items props is passed in), so we make
     // sure we're rendering a reasonable range here.
     const itemCount = newProps.getItemCount(newProps.data);
-    if (itemCount === prevState.renderMask.numCells()) {
-      return prevState;
-    }
-
-    let maintainVisibleContentPositionAdjustment: ?number = null;
     const prevFirstVisibleItemKey = prevState.firstVisibleItemKey;
     const minIndexForVisible =
       newProps.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
     const newFirstVisibleItemKey =
-      newProps.getItemCount(newProps.data) > minIndexForVisible
+      itemCount > minIndexForVisible
         ? VirtualizedList._getItemKey(newProps, minIndexForVisible)
         : null;
+    // React applies queued state updaters before getDerivedStateFromProps, so
+    // `_updateCellsToRender` may have already sized `renderMask` for the new
+    // data. An unchanged count then doesn't rule out a prepend, so with
+    // maintainVisibleContentPosition the key must be unchanged as well.
+    if (
+      itemCount === prevState.renderMask.numCells() &&
+      (newProps.maintainVisibleContentPosition == null ||
+        newFirstVisibleItemKey === prevFirstVisibleItemKey)
+    ) {
+      return prevState;
+    }
+
+    let maintainVisibleContentPositionAdjustment: ?number = null;
     if (
       newProps.maintainVisibleContentPosition != null &&
       prevFirstVisibleItemKey != null &&
@@ -777,15 +966,15 @@ class VirtualizedList extends StateSafePureComponent<
       firstVisibleItemKey: newFirstVisibleItemKey,
       pendingScrollUpdateCount:
         maintainVisibleContentPositionAdjustment != null
-          ? prevState.pendingScrollUpdateCount + 1
+          ? 1
           : prevState.pendingScrollUpdateCount,
     };
   }
 
   _pushCells(
-    cells: Array<Object>,
+    cells: Array<any>,
     stickyHeaderIndices: Array<number>,
-    stickyIndicesFromProps: Set<number>,
+    stickyIndicesFromProps: ?Set<number>,
     first: number,
     last: number,
     inversionStyle: StyleProp<ViewStyle>,
@@ -813,7 +1002,7 @@ class VirtualizedList extends StateSafePureComponent<
       const key = VirtualizedList._keyExtractor(item, ii, this.props);
 
       this._indicesToKeys.set(ii, key);
-      if (stickyIndicesFromProps.has(ii + stickyOffset)) {
+      if (stickyIndicesFromProps?.has(ii + stickyOffset)) {
         stickyHeaderIndices.push(cells.length);
       }
 
@@ -835,9 +1024,7 @@ class VirtualizedList extends StateSafePureComponent<
           onUpdateSeparators={this._onUpdateSeparators}
           onCellFocusCapture={this._onCellFocusCapture}
           onUnmount={this._onCellUnmount}
-          ref={ref => {
-            this._cellRefs[key] = ref;
-          }}
+          ref={this._getCellRef(key)}
           renderItem={renderItem}
           {...(shouldListenForLayout && {
             onCellLayout: this._onCellLayout,
@@ -869,10 +1056,10 @@ class VirtualizedList extends StateSafePureComponent<
     };
   }
 
-  _onUpdateSeparators = (keys: Array<?string>, newProps: Object) => {
+  _onUpdateSeparators = (keys: Array<?string>, newProps: any) => {
     keys.forEach(key => {
-      const ref = key != null && this._cellRefs[key];
-      ref && ref.updateSeparatorProps(newProps);
+      const cell = key != null ? this._cellRefs[key]?.current : null;
+      cell?.updateSeparatorProps(newProps);
     });
   };
 
@@ -882,6 +1069,55 @@ class VirtualizedList extends StateSafePureComponent<
       nestedContext &&
       !!nestedContext.horizontal === horizontalOrDefault(this.props.horizontal)
     );
+  }
+
+  _reconcileParentRegistration(): void {
+    const context = this.context;
+    const cellKey = context?.cellKey;
+    if (context == null || cellKey == null) {
+      this._unregisterFromParent();
+      return;
+    }
+
+    const horizontal = horizontalOrDefault(this.props.horizontal);
+    const sameOrientation = !!context.horizontal === horizontal;
+    if (!sameOrientation && context.getCellVisibilityByKey == null) {
+      this._unregisterFromParent();
+      return;
+    }
+
+    const registration = this._parentRegistration;
+    if (
+      registration != null &&
+      registration.cellKey === cellKey &&
+      registration.horizontal === horizontal &&
+      registration.sameOrientation === sameOrientation &&
+      registration.register === context.registerAsNestedChild &&
+      registration.unregister === context.unregisterAsNestedChild
+    ) {
+      return;
+    }
+
+    this._unregisterFromParent(false);
+    context.registerAsNestedChild({ref: this, cellKey, horizontal});
+    this._parentRegistration = {
+      cellKey,
+      horizontal,
+      register: context.registerAsNestedChild,
+      sameOrientation,
+      unregister: context.unregisterAsNestedChild,
+    };
+  }
+
+  _unregisterFromParent(resetSuppression: boolean = true): void {
+    const registration = this._parentRegistration;
+    if (registration != null) {
+      this._parentRegistration = null;
+      registration.unregister({ref: this});
+    }
+    if (resetSuppression && this._isAncestorSuppressed) {
+      this._onParentViewportChanged(false);
+    }
   }
 
   _getSpacerKey = (isVertical: boolean): string =>
@@ -910,7 +1146,7 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   _renderEmptyComponent(
-    element: ExactReactElement_DEPRECATED<any>,
+    element: React.MixedElement,
     inversionStyle: StyleProp<ViewStyle>,
   ): React.Node {
     // $FlowFixMe[prop-missing] React.Element internal inspection
@@ -921,13 +1157,6 @@ class VirtualizedList extends StateSafePureComponent<
     }
 
     return cloneElement(element, {
-      onLayout: (event: LayoutChangeEvent) => {
-        this._onLayoutEmpty(event);
-        // $FlowFixMe[prop-missing] React.Element internal inspection
-        if (element.props.onLayout) {
-          element.props.onLayout(event);
-        }
-      },
       // $FlowFixMe[prop-missing] React.Element internal inspection
       style: StyleSheet.compose(inversionStyle, element.props.style),
     });
@@ -944,19 +1173,22 @@ class VirtualizedList extends StateSafePureComponent<
         : styles.verticallyInverted
       : null;
     const cells: Array<any | React.Node> = [];
-    const stickyIndicesFromProps = new Set(this.props.stickyHeaderIndices);
+    // Avoid allocating a Set on every render when no sticky headers are
+    // configured (the common case).
+    const stickyHeaderIndicesProp = this.props.stickyHeaderIndices;
+    const stickyIndicesFromProps =
+      stickyHeaderIndicesProp != null ? new Set(stickyHeaderIndicesProp) : null;
     const stickyHeaderIndices = [];
 
     // 1. Add cell for ListHeaderComponent
     if (ListHeaderComponent) {
-      if (stickyIndicesFromProps.has(0)) {
+      if (stickyIndicesFromProps?.has(0)) {
         stickyHeaderIndices.push(0);
       }
       const element = isValidElement(ListHeaderComponent) ? (
         ListHeaderComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListHeaderComponent />
       );
       cells.push(
@@ -985,12 +1217,11 @@ class VirtualizedList extends StateSafePureComponent<
     // 2a. Add a cell for ListEmptyComponent if applicable
     const itemCount = this.props.getItemCount(data);
     if (itemCount === 0 && ListEmptyComponent) {
-      const element: ExactReactElement_DEPRECATED<any> = (
+      const element: React.MixedElement = (
         isValidElement(ListEmptyComponent) ? (
           ListEmptyComponent
         ) : (
           // $FlowFixMe[not-a-component]
-          // $FlowFixMe[incompatible-type]
           <ListEmptyComponent />
         )
       ) as any;
@@ -1079,7 +1310,6 @@ class VirtualizedList extends StateSafePureComponent<
         ListFooterComponent
       ) : (
         // $FlowFixMe[not-a-component]
-        // $FlowFixMe[incompatible-type]
         <ListFooterComponent />
       );
       cells.push(
@@ -1146,6 +1376,10 @@ class VirtualizedList extends StateSafePureComponent<
           getOutermostParentListRef: this._getOutermostParentListRef,
           registerAsNestedChild: this._registerAsNestedChild,
           unregisterAsNestedChild: this._unregisterAsNestedChild,
+          getCellVisibilityByKey:
+            ReactNativeFeatureFlags.fixCrossOrientationNestedListViewability()
+              ? this._getCellVisibilityByKey
+              : undefined,
         }}>
         {cloneElement(
           (
@@ -1154,7 +1388,7 @@ class VirtualizedList extends StateSafePureComponent<
           )(
             // $FlowExpectedError[incompatible-type] scrollProps is a superset of ScrollViewProps
             scrollProps,
-          ) as ExactReactElement_DEPRECATED<any>,
+          ) as React.JSX.Element,
           {
             ref: this._captureScrollRef,
           },
@@ -1200,6 +1434,7 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   componentDidUpdate(prevProps: VirtualizedListProps) {
+    this._reconcileParentRegistration();
     const {data, extraData, getItemLayout} = this.props;
     if (data !== prevProps.data || extraData !== prevProps.extraData) {
       // clear the viewableIndices cache to also trigger
@@ -1231,7 +1466,9 @@ class VirtualizedList extends StateSafePureComponent<
     }
   }
 
-  _cellRefs: {[string]: null | CellRenderer<any>} = {};
+  // One ref object per cell key, kept across renders so React doesn't detach
+  // and re-attach every cell's ref on each commit.
+  _cellRefs: {[key: string]: {current: null | CellRenderer<any>}} = {};
   _fillRateHelper: FillRateHelper;
   _listMetrics: ListMetricsAggregator = new ListMetricsAggregator();
   _footerLength = 0;
@@ -1239,17 +1476,28 @@ class VirtualizedList extends StateSafePureComponent<
   _hasTriggeredInitialScrollToIndex = false;
   _hasInteracted = false;
   _hasMore = false;
-  _hasWarned: {[string]: boolean} = {};
+  _hasWarned: {[key: string]: boolean} = {};
   _headerLength = 0;
   _hiPriInProgress: boolean = false; // flag to prevent infinite hiPri cell limit update
+  _hiPriUpdateId: number = 0;
   _indicesToKeys: Map<number, string> = new Map();
+  _isAncestorSuppressed: boolean = false;
   _lastFocusedCellKey: ?string = null;
   _nestedChildLists: ChildListCollection<VirtualizedList> =
     new ChildListCollection();
+  _crossOrientationChildLists: ?Map<
+    VirtualizedList,
+    CrossOrientationChildRegistration,
+  > = null;
+  _parentRegistration: ?ParentRegistration = null;
   _offsetFromParentVirtualizedList: number = 0;
+  // Whether a state update is queued that React hasn't processed yet. While
+  // one is, `this.state` is behind the state the next updater will see.
+  _hasPendingStateUpdate: boolean = false;
   _pendingViewabilityUpdate: boolean = false;
   _prevParentOffset: number = 0;
   _scrollMetrics: {
+    crossAxisLength: number,
     dOffset: number,
     dt: number,
     offset: number,
@@ -1258,6 +1506,7 @@ class VirtualizedList extends StateSafePureComponent<
     visibleLength: number,
     zoomScale: number,
   } = {
+    crossAxisLength: 0,
     dOffset: 0,
     dt: 10,
     offset: 0,
@@ -1269,7 +1518,7 @@ class VirtualizedList extends StateSafePureComponent<
   _scrollRef: ?React.ElementRef<typeof ScrollView> = null;
   _sentStartForContentLength = 0;
   _sentEndForContentLength = 0;
-  _updateCellsToRenderTimeoutID: ?TimeoutID = null;
+  _updateCellsToRenderTimeoutID: ?ReturnType<typeof setTimeout> = null;
   _viewabilityTuples: Array<ViewabilityHelperCallbackTuple> = [];
 
   _captureScrollRef = (ref: ?React.ElementRef<typeof ScrollView>) => {
@@ -1301,14 +1550,11 @@ class VirtualizedList extends StateSafePureComponent<
           '`',
       );
       return (
-        // $FlowFixMe[prop-missing] Invalid prop usage
-        // $FlowFixMe[incompatible-use]
         <ScrollView
           {...props}
           refreshControl={
             props.refreshControl == null ? (
               <RefreshControl
-                // $FlowFixMe[incompatible-type]
                 refreshing={props.refreshing}
                 onRefresh={onRefresh}
                 progressViewOffset={props.progressViewOffset}
@@ -1320,8 +1566,6 @@ class VirtualizedList extends StateSafePureComponent<
         />
       );
     } else {
-      // $FlowFixMe[prop-missing] Invalid prop usage
-      // $FlowFixMe[incompatible-use]
       return <ScrollView {...props} />;
     }
   };
@@ -1345,6 +1589,7 @@ class VirtualizedList extends StateSafePureComponent<
     this._triggerRemeasureForChildListsInCell(cellKey);
     this._computeBlankness();
     this._updateViewableItems(this.props, this.state.cellsAroundViewport);
+    this._notifyCrossOrientationChildren();
   };
 
   _onCellFocusCapture = (cellKey: string) => {
@@ -1356,6 +1601,15 @@ class VirtualizedList extends StateSafePureComponent<
       this._updateCellsToRender();
     }
   };
+
+  _getCellRef(cellKey: string): {current: null | CellRenderer<any>} {
+    let ref = this._cellRefs[cellKey];
+    if (ref == null) {
+      ref = {current: null};
+      this._cellRefs[cellKey] = ref;
+    }
+    return ref;
+  }
 
   _onCellUnmount = (cellKey: string) => {
     delete this._cellRefs[cellKey];
@@ -1381,6 +1635,7 @@ class VirtualizedList extends StateSafePureComponent<
         this.context.getOutermostParentListRef().getScrollRef(),
         (x, y, width, height) => {
           this._offsetFromParentVirtualizedList = this._selectOffset({x, y});
+          const crossAxisLength = this._selectCrossAxisLength({width, height});
           this._listMetrics.notifyListContentLayout({
             layout: {width, height},
             orientation: this._orientation(),
@@ -1390,10 +1645,12 @@ class VirtualizedList extends StateSafePureComponent<
           );
 
           const metricsChanged =
+            this._scrollMetrics.crossAxisLength !== crossAxisLength ||
             this._scrollMetrics.visibleLength !== scrollMetrics.visibleLength ||
             this._scrollMetrics.offset !== scrollMetrics.offset;
 
           if (metricsChanged) {
+            this._scrollMetrics.crossAxisLength = crossAxisLength;
             this._scrollMetrics.visibleLength = scrollMetrics.visibleLength;
             this._scrollMetrics.offset = scrollMetrics.offset;
 
@@ -1402,8 +1659,10 @@ class VirtualizedList extends StateSafePureComponent<
             this._nestedChildLists.forEach(childList => {
               childList.measureLayoutRelativeToContainingList();
             });
+            this._notifyCrossOrientationChildren();
           }
         },
+        // $FlowFixMe[missing-local-annot]
         error => {
           console.warn(
             "VirtualizedList: Encountered an error while measuring a list's" +
@@ -1420,6 +1679,9 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   _onLayout = (e: LayoutChangeEvent) => {
+    this._scrollMetrics.crossAxisLength = this._selectCrossAxisLength(
+      e.nativeEvent.layout,
+    );
     if (this._isNestedWithSameOrientation()) {
       // Need to adjust our scroll metrics to be relative to our containing
       // VirtualizedList before we can make claims about list item viewability
@@ -1428,14 +1690,11 @@ class VirtualizedList extends StateSafePureComponent<
       this._scrollMetrics.visibleLength = this._selectLength(
         e.nativeEvent.layout,
       );
+      this._notifyCrossOrientationChildren();
     }
     this.props.onLayout && this.props.onLayout(e);
     this._scheduleCellsToRenderUpdate();
     this._maybeCallOnEdgeReached();
-  };
-
-  _onLayoutEmpty = (e: LayoutChangeEvent) => {
-    this.props.onLayout && this.props.onLayout(e);
   };
 
   _getFooterCellKey(): string {
@@ -1527,8 +1786,24 @@ class VirtualizedList extends StateSafePureComponent<
       : metrics.width;
   }
 
+  _selectCrossAxisLength(
+    metrics: Readonly<{
+      height: number,
+      width: number,
+      ...
+    }>,
+  ): number {
+    return !horizontalOrDefault(this.props.horizontal)
+      ? metrics.width
+      : metrics.height;
+  }
+
   _selectOffset({x, y}: Readonly<{x: number, y: number, ...}>): number {
-    return this._orientation().horizontal ? x : y;
+    return horizontalOrDefault(this.props.horizontal) ? x : y;
+  }
+
+  _isHorizontalRTL(): boolean {
+    return horizontalOrDefault(this.props.horizontal) && I18nManager.isRTL;
   }
 
   _orientation(): ListOrientation {
@@ -1702,7 +1977,7 @@ class VirtualizedList extends StateSafePureComponent<
     this._onScroll(e);
   }
 
-  _onScroll = (e: Object) => {
+  _onScroll = (e: any) => {
     this._nestedChildLists.forEach(childList => {
       childList._onScroll(e);
     });
@@ -1710,6 +1985,9 @@ class VirtualizedList extends StateSafePureComponent<
       this.props.onScroll(e);
     }
     const timestamp = e.timeStamp;
+    let crossAxisLength = this._selectCrossAxisLength(
+      e.nativeEvent.layoutMeasurement,
+    );
     let visibleLength = this._selectLength(e.nativeEvent.layoutMeasurement);
     let contentLength = this._selectLength(e.nativeEvent.contentSize);
     let offset = this._offsetFromScrollEvent(e);
@@ -1726,6 +2004,7 @@ class VirtualizedList extends StateSafePureComponent<
           visibleLength,
           offset,
         }));
+      crossAxisLength = this._scrollMetrics.crossAxisLength;
     }
 
     const dt = this._scrollMetrics.timestamp
@@ -1751,6 +2030,7 @@ class VirtualizedList extends StateSafePureComponent<
     // For invalid negative values (w/ RTL), set this to 1.
     const zoomScale = e.nativeEvent.zoomScale < 0 ? 1 : e.nativeEvent.zoomScale;
     this._scrollMetrics = {
+      crossAxisLength,
       dt,
       dOffset,
       offset,
@@ -1760,11 +2040,14 @@ class VirtualizedList extends StateSafePureComponent<
       zoomScale,
     };
     if (this.state.pendingScrollUpdateCount > 0) {
-      this.setState<'pendingScrollUpdateCount'>(state => ({
-        pendingScrollUpdateCount: state.pendingScrollUpdateCount - 1,
-      }));
+      this._hasPendingStateUpdate = true;
+      this.setState<'pendingScrollUpdateCount'>(() => {
+        this._hasPendingStateUpdate = false;
+        return {pendingScrollUpdateCount: 0};
+      });
     }
     this._updateViewableItems(this.props, this.state.cellsAroundViewport);
+    this._notifyCrossOrientationChildren(false, 0);
     if (!this.props) {
       return;
     }
@@ -1778,8 +2061,7 @@ class VirtualizedList extends StateSafePureComponent<
 
   _offsetFromScrollEvent(e: ScrollEvent): number {
     const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
-    const {horizontal, rtl} = this._orientation();
-    if (horizontal && rtl) {
+    if (this._isHorizontalRTL()) {
       return (
         this._selectLength(contentSize) -
         (this._selectOffset(contentOffset) +
@@ -1811,7 +2093,12 @@ class VirtualizedList extends StateSafePureComponent<
         clearTimeout(this._updateCellsToRenderTimeoutID);
         this._updateCellsToRenderTimeoutID = null;
       }
-      this._updateCellsToRender();
+      const hiPriUpdateId = ++this._hiPriUpdateId;
+      this._updateCellsToRender(() => {
+        if (this._hiPriUpdateId === hiPriUpdateId) {
+          this._hiPriInProgress = false;
+        }
+      });
       return;
     } else {
       if (this._updateCellsToRenderTimeoutID == null) {
@@ -1917,31 +2204,32 @@ class VirtualizedList extends StateSafePureComponent<
     this.props.onMomentumScrollEnd && this.props.onMomentumScrollEnd(e);
   };
 
-  _updateCellsToRender = () => {
+  _updateCellsToRender = (onUpdateComplete?: () => void) => {
     this._updateViewableItems(this.props, this.state.cellsAroundViewport);
+    this._notifyCrossOrientationChildren();
 
+    // This runs on every scroll event, and most of the time the window of
+    // rendered cells doesn't change. The updater below would then return null,
+    // but React would still schedule and run a render pass to find that out,
+    // so do the same computation here first. It only gives the same answer
+    // while no other update is pending (`this.state` would be behind) and once
+    // the list has been laid out (before that, layout callbacks arrive back to
+    // back and the updater would see metrics from after this call).
+    if (
+      !this._hasPendingStateUpdate &&
+      this._scrollMetrics.visibleLength > 0 &&
+      this._listMetrics.getContentLength() > 0 &&
+      VirtualizedList._computeCellsUpdate(this, this.props, this.state) == null
+    ) {
+      onUpdateComplete?.();
+      return;
+    }
+
+    this._hasPendingStateUpdate = true;
     this.setState<'cellsAroundViewport' | 'renderMask'>((state, props) => {
-      const cellsAroundViewport = this._adjustCellsAroundViewport(
-        props,
-        state.cellsAroundViewport,
-        state.pendingScrollUpdateCount,
-      );
-      const renderMask = VirtualizedList._createRenderMask(
-        props,
-        cellsAroundViewport,
-        this._getNonViewportRenderRegions(props),
-      );
-
-      if (
-        cellsAroundViewport.first === state.cellsAroundViewport.first &&
-        cellsAroundViewport.last === state.cellsAroundViewport.last &&
-        renderMask.equals(state.renderMask)
-      ) {
-        return null;
-      }
-
-      return {cellsAroundViewport, renderMask};
-    });
+      this._hasPendingStateUpdate = false;
+      return VirtualizedList._computeCellsUpdate(this, props, state);
+    }, onUpdateComplete);
   };
 
   _createViewToken = (
@@ -1973,13 +2261,13 @@ class VirtualizedList extends StateSafePureComponent<
     // Keep a viewport's worth of content around the last focused cell to allow
     // random navigation around it without any blanking. E.g. tabbing from one
     // focused item out of viewport to another.
-    if (!(
-      this._lastFocusedCellKey && this._cellRefs[this._lastFocusedCellKey]
-    )) {
+    const lastFocusedCellRenderer =
+      this._lastFocusedCellKey != null
+        ? this._cellRefs[this._lastFocusedCellKey]?.current
+        : null;
+    if (lastFocusedCellRenderer == null) {
       return [];
     }
-
-    const lastFocusedCellRenderer = this._cellRefs[this._lastFocusedCellKey];
     const focusedCellIndex = lastFocusedCellRenderer.props.index;
     const itemCount = props.getItemCount(props.data);
 
@@ -2028,21 +2316,32 @@ class VirtualizedList extends StateSafePureComponent<
   _updateViewableItems(
     props: CellMetricProps,
     cellsAroundViewport: {first: number, last: number},
+    suppressViewableItems?: boolean,
   ) {
     // If we have any pending scroll updates it means that the scroll metrics
     // are out of date and we should not call any of the visibility callbacks.
-    if (this.state.pendingScrollUpdateCount > 0) {
+    if (
+      suppressViewableItems !== true &&
+      this.state.pendingScrollUpdateCount > 0
+    ) {
       return;
     }
+    const visibleLength =
+      this._scrollMetrics.crossAxisLength > 0
+        ? this._scrollMetrics.visibleLength
+        : 0;
+    const shouldSuppressViewableItems =
+      suppressViewableItems ?? this._shouldSuppressViewableItems();
     this._viewabilityTuples.forEach(tuple => {
       tuple.viewabilityHelper.onUpdate(
         props,
         this._scrollMetrics.offset,
-        this._scrollMetrics.visibleLength,
+        visibleLength,
         this._listMetrics,
         this._createViewToken,
         tuple.onViewableItemsChanged,
         cellsAroundViewport,
+        shouldSuppressViewableItems,
       );
     });
   }

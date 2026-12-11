@@ -8,12 +8,10 @@
  * @format
  */
 
-// $FlowFixMe[cannot-resolve-module] libdef missing in RN OSS
-import type {Timeout} from 'timers';
+import type {Timeout} from 'node:timers';
 
-// $FlowFixMe[cannot-resolve-module] libdef missing in RN OSS
-import {setTimeout} from 'timers';
-import util from 'util';
+import {setTimeout} from 'node:timers';
+import util from 'node:util';
 
 const debug = require('debug')('Metro:InspectorProxy');
 const debugCDPMessages = require('debug')('Metro:InspectorProxyCDPMessages');
@@ -40,9 +38,10 @@ function getCDPLogPrefix(destination: CDPMessageDestination): string {
 }
 
 export default class CdpDebugLogging {
-  #cdpMessagesLoggingBatchingFn: {
-    [CDPMessageDestination]: (message: string) => void,
-  } = {
+  #cdpMessagesLoggingBatchingFn: Record<
+    CDPMessageDestination,
+    (message: string) => void,
+  > = {
     DebuggerToProxy: () => {},
     ProxyToDebugger: () => {},
     DeviceToProxy: () => {},
@@ -56,9 +55,10 @@ export default class CdpDebugLogging {
   }
 
   #initializeThrottledCDPMessageLogging(): void {
-    const batchingCounters: {
-      [CDPMessageDestination]: {count: number, size: number},
-    } = {
+    const batchingCounters: Record<
+      CDPMessageDestination,
+      {count: number, size: number},
+    > = {
       DebuggerToProxy: {count: 0, size: 0},
       ProxyToDebugger: {count: 0, size: 0},
       DeviceToProxy: {count: 0, size: 0},

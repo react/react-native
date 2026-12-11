@@ -7,10 +7,15 @@
 
 #pragma once
 
-#include <react/renderer/components/view/ViewProps.h>
-#include <react/renderer/core/PropsParserContext.h>
-#include <react/renderer/graphics/Color.h>
-#include <react/renderer/imagemanager/primitives.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <optional>
+#include <string>
+
+#include <React/Graphics.h>
+#include <React/ImageManager.h>
+#include <React/RendererCore.h>
+#include <React/View.h>
 
 namespace facebook::react {
 
@@ -28,17 +33,25 @@ class ImageProps final : public ViewProps {
   ImageSources sources{};
   ImageSource defaultSource{};
   ImageSource loadingIndicatorSource{};
-  ImageResizeMode resizeMode{ImageResizeMode::Stretch};
+  ImageResizeMode resizeMode{ImageResizeMode::Cover};
   Float blurRadius{};
   EdgeInsets capInsets{};
-  SharedColor tintColor{};
+  std::optional<SharedColor> tintColor{};
   std::string internal_analyticTag{};
   std::string resizeMethod{"auto"};
   Float resizeMultiplier{1.f};
   bool shouldNotifyLoadEvents{};
+#ifdef ANDROID
+  // Whether JS has each load event handler. Android can send only those events.
+  bool onLoadStart{};
+  bool onProgress{};
+  bool onLoad{};
+  bool onLoadEnd{};
+  bool onError{};
+#endif
   SharedColor overlayColor{};
-  Float fadeDuration{300.f};
-  bool progressiveRenderingEnabled{};
+  std::optional<Float> fadeDuration{};
+  std::optional<bool> progressiveRenderingEnabled{};
 
 #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;

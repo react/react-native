@@ -39,6 +39,9 @@ struct CppMountItem final {
 
   static CppMountItem UpdateOverflowInsetMountItem(const ShadowView &shadowView);
 
+  // Empty view for the side a mount item does not use.
+  static const ShadowView &emptyShadowView();
+
 #pragma mark - Type
 
   enum Type {
@@ -59,9 +62,13 @@ struct CppMountItem final {
 #pragma mark - Fields
 
   Type type = {Create};
-  Tag parentTag = -1;
-  ShadowView oldChildShadowView = {};
-  ShadowView newChildShadowView = {};
+  Tag parentTag = kNoTag;
+  // Not owned: these point into a MountingTransaction's mutations, or at
+  // emptyShadowView(). The transaction must stay alive until the item is
+  // written into the JNI batch. Copying the views would cost three atomic
+  // reference count updates per view on creation and again on destruction.
+  const ShadowView &oldChildShadowView;
+  const ShadowView &newChildShadowView;
   int index = {};
 };
 

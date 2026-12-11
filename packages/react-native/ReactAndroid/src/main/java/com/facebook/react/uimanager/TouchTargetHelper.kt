@@ -136,7 +136,7 @@ public object TouchTargetHelper {
 
       if (firstReactAncestor > 0 && firstReactAncestor <= pathAccumulator.size) {
         // Drop non-React views from the path trace
-        pathAccumulator.subList(firstReactAncestor, pathAccumulator.size)
+        pathAccumulator.subList(0, firstReactAncestor).clear()
       }
 
       if (reactTargetView != null) {
@@ -212,6 +212,10 @@ public object TouchTargetHelper {
       val childrenCount = viewGroup.childCount
       for (i in childrenCount - 1 downTo 0) {
         val child = viewGroup.getChildAt(i)
+        // A child Android would not dispatch to (ViewGroup.canViewReceivePointerEvents).
+        if (child.visibility != View.VISIBLE && child.animation == null) {
+          continue
+        }
         val childPoint = tempPoint
         if (!getChildPoint(eventCoords[0], eventCoords[1], viewGroup, child, childPoint)) {
           // Child's transform is non-invertible (e.g. scaleX: 0 or scaleY: 0): the child is
@@ -355,23 +359,25 @@ public object TouchTargetHelper {
       }
       PointerEvents.BOX_ONLY -> {
         // This view may be the target, its children don't matter
-        val targetView = findTouchTargetView(
-            eventCoords,
-            view,
-            EnumSet.of(TouchTargetReturnType.SELF),
-            pathAccumulator,
-        )
+        val targetView =
+            findTouchTargetView(
+                eventCoords,
+                view,
+                EnumSet.of(TouchTargetReturnType.SELF),
+                pathAccumulator,
+            )
         targetView?.let { pathAccumulator?.add(ViewTarget(view.id, view)) }
         targetView
       }
       PointerEvents.BOX_NONE -> {
         // This view can't be the target, but its children might.
-        val targetView = findTouchTargetView(
-            eventCoords,
-            view,
-            EnumSet.of(TouchTargetReturnType.CHILD),
-            pathAccumulator,
-        )
+        val targetView =
+            findTouchTargetView(
+                eventCoords,
+                view,
+                EnumSet.of(TouchTargetReturnType.CHILD),
+                pathAccumulator,
+            )
 
         if (targetView != null) {
           pathAccumulator?.add(ViewTarget(view.id, view))
@@ -410,12 +416,13 @@ public object TouchTargetHelper {
           return view
         }
 
-        val result = findTouchTargetView(
-            eventCoords,
-            view,
-            EnumSet.of(TouchTargetReturnType.SELF, TouchTargetReturnType.CHILD),
-            pathAccumulator,
-        )
+        val result =
+            findTouchTargetView(
+                eventCoords,
+                view,
+                EnumSet.of(TouchTargetReturnType.SELF, TouchTargetReturnType.CHILD),
+                pathAccumulator,
+            )
         result?.let { pathAccumulator?.add(ViewTarget(view.id, view)) }
         result
       }

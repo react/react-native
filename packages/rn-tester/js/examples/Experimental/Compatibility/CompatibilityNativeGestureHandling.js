@@ -40,6 +40,7 @@ function CompatibilityNativeGestureHandling(): React.Node {
           .map((_, index) => {
             return (
               <EventfulView
+                // $FlowFixMe[incompatible-type]
                 log={console.log}
                 onDown
                 onCancel

@@ -22,9 +22,9 @@ import {
   runCommand,
   runCommandSync,
 } from '../utils';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const FANTOM_DIR = path.resolve(__dirname, '..', '..');
 const RN_ROOT = path.resolve(FANTOM_DIR, '..', '..');
@@ -48,13 +48,12 @@ function getRepoRoot(): string {
 function getLLVMCommand(command: 'llvm-profdata' | 'llvm-cov'): string {
   return path.join(
     getRepoRoot(),
-    'arvr',
-    'third-party',
-    'toolchains',
+    'fbcode',
+    'third-party-buck',
     'platform010',
     'build',
     'llvm-fb',
-    '17',
+    '21',
     'bin',
     command,
   );
@@ -63,7 +62,7 @@ function getLLVMCommand(command: 'llvm-profdata' | 'llvm-cov'): string {
 export default async function processLLVMCoverage(
   profrawFilePath: string,
   binaryPath: string,
-): Promise<{[string]: FileCoverageData}> {
+): Promise<{[key: string]: FileCoverageData}> {
   if (!fs.existsSync(profrawFilePath)) {
     printConsoleLog({
       type: 'console-log',

@@ -17,12 +17,14 @@ import RNTesterText from '../../components/RNTesterText';
 import TextLegend from '../../components/TextLegend';
 import TextAdjustsDynamicLayoutExample from './TextAdjustsDynamicLayoutExample';
 import TextSharedExamples from './TextSharedExamples';
+import TextWidthModeExample from './TextWidthModeExample';
 
 const TextInlineView = require('../../components/TextInlineView');
 const React = require('react');
 const {
   Image,
   LayoutAnimation,
+  PixelRatio,
   StyleSheet,
   Text,
   TextInput,
@@ -154,6 +156,14 @@ class AdjustingFontSize extends React.Component<
         </RNTesterText>
 
         <RNTesterText
+          numberOfLines={1}
+          adjustsFontSizeToFit={true}
+          minimumFontScale={0.5}
+          style={{fontSize: 40, marginVertical: 6}}>
+          Can limit how small the text becomes with minimumFontScale
+        </RNTesterText>
+
+        <RNTesterText
           adjustsFontSizeToFit={true}
           numberOfLines={1}
           style={{fontSize: 30, marginVertical: 6}}>
@@ -216,6 +226,26 @@ class AdjustingFontSize extends React.Component<
       </View>
     );
   }
+}
+
+function AdjustsFontSizeToFitHeightExample(props: {}): React.Node {
+  // Each label fits its container's width at its full font size but is too
+  // tall for it, so adjustsFontSizeToFit shrinks it to fit the height. Every
+  // label should be fully visible and vertically centered in its box.
+  return (
+    <View testID="text-adjusts-font-size-to-fit-height">
+      {[40, 48, 64].map(fontSize => (
+        <View key={fontSize} style={styles.adjustsFontSizeToFitHeightBox}>
+          <Text
+            adjustsFontSizeToFit={true}
+            numberOfLines={1}
+            style={{fontSize}}>
+            Done
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 function TextLinkifyExample(props: {}): React.Node {
@@ -498,29 +528,41 @@ function AllowFontScalingExample(props: {}): React.Node {
 function MaxFontSizeMultiplierExample(props: {}): React.Node {
   return (
     <View testID={'max-font-size-multiplier'}>
-      <Text>
+      <RNTesterText>
         When allowFontScaling is enabled, you can use the maxFontSizeMultiplier
         prop to set an upper limit on how much the font size will be scaled.
-      </Text>
-      <Text
+      </RNTesterText>
+      <RNTesterText
         allowFontScaling={true}
         maxFontSizeMultiplier={1}
         style={{marginTop: 10}}>
         This text will not scale up (max 1x)
-      </Text>
-      <Text allowFontScaling={true} maxFontSizeMultiplier={1.5}>
+      </RNTesterText>
+      <RNTesterText allowFontScaling={true} maxFontSizeMultiplier={1.5}>
         This text will scale up (max 1.5x)
-      </Text>
-      <Text allowFontScaling={true} maxFontSizeMultiplier={1}>
+      </RNTesterText>
+      <RNTesterText allowFontScaling={true} maxFontSizeMultiplier={1}>
         <Text>Inherit max (max 1x)</Text>
-      </Text>
-      <Text allowFontScaling={true} maxFontSizeMultiplier={1}>
+      </RNTesterText>
+      <RNTesterText allowFontScaling={true} maxFontSizeMultiplier={1}>
         <Text maxFontSizeMultiplier={1.5}>
           Override inherited max (max 1.5x)
         </Text>
-      </Text>
-      <Text allowFontScaling={true} maxFontSizeMultiplier={1}>
+      </RNTesterText>
+      <RNTesterText allowFontScaling={true} maxFontSizeMultiplier={1}>
         <Text maxFontSizeMultiplier={0}>Ignore inherited max (no max)</Text>
+      </RNTesterText>
+      <Text
+        allowFontScaling={true}
+        maxFontSizeMultiplier={1}
+        style={{
+          marginTop: 10,
+          lineHeight: 20,
+          letterSpacing: 1,
+          backgroundColor: 'lightgray',
+        }}>
+        lineHeight and letterSpacing are capped too (max 1x): these lines keep
+        the same spacing at any system font size
       </Text>
     </View>
   );
@@ -582,6 +624,38 @@ function HyphenationExample(props: {}): React.Node {
         <RNTesterText style={{color: 'red'}}>Full: </RNTesterText>
         WillHaveAHyphenWhenBreakingForNewLine
       </RNTesterText>
+    </>
+  );
+}
+
+const LINE_BREAK_SAMPLE =
+  'キャッシュをチェックしてショートカットからコンピューターのメモリーをクリーンアップします。';
+
+function LineBreakExample(props: {}): React.Node {
+  // Each paragraph has a background so that a mismatch between the measured
+  // height and the drawn lines is visible. Requires Android 13 (API 33).
+  return (
+    <>
+      {(['auto', 'loose', 'normal', 'strict'] as const).map(lineBreak => (
+        <View key={lineBreak} style={{marginBottom: 8}}>
+          <RNTesterText style={{color: 'red'}}>
+            lineBreak="{lineBreak}"
+          </RNTesterText>
+          <RNTesterText lineBreak={lineBreak} style={styles.lineBreakSample}>
+            {LINE_BREAK_SAMPLE}
+          </RNTesterText>
+        </View>
+      ))}
+      {(['normal', 'auto-phrase'] as const).map(wordBreak => (
+        <View key={wordBreak} style={{marginBottom: 8}}>
+          <RNTesterText style={{color: 'red'}}>
+            wordBreak="{wordBreak}"
+          </RNTesterText>
+          <RNTesterText wordBreak={wordBreak} style={styles.lineBreakSample}>
+            {LINE_BREAK_SAMPLE}
+          </RNTesterText>
+        </View>
+      ))}
     </>
   );
 }
@@ -1335,7 +1409,106 @@ function TextBaseLineLayoutExample(props: {}): React.Node {
   );
 }
 
+function FitContentWholePixelWidthExample(props: {}): React.Node {
+  // Each label is measured, then measured again with its own width as its
+  // maximum, because its container is only as wide as the label and the
+  // container's padding. That maximum picks up floating point error from the
+  // padding and from the conversion to DIPs and back, so it can fall a hair
+  // short of the label's width. Each row is about a pixel wider than the last.
+  // No label should wrap.
+  const rows = [];
+  for (let i = 0; i < 17; i++) {
+    rows.push(
+      <View key={i} style={styles.fitContentRow}>
+        <View style={styles.fitContentLabelContainer}>
+          <Text
+            style={[
+              styles.fitContentLabel,
+              {letterSpacing: -0.25 + i / (18 * PixelRatio.get())},
+            ]}>
+            Add payment method
+          </Text>
+        </View>
+      </View>,
+    );
+  }
+  return <View testID="text-fit-content-whole-pixel-width">{rows}</View>;
+}
+
+function AdjustsFontSizeToFitWholePixelHeightExample(props: {}): React.Node {
+  // Each label's line height is a whole number of pixels, and so is the space
+  // its container leaves for it below the container's padding. That space
+  // picks up floating point error from the padding and from the conversion to
+  // DIPs and back, so it can fall a hair short of the line height. Each row is
+  // a pixel taller than the last. No label should shrink.
+  const pixelRatio = PixelRatio.get();
+  const rows = [];
+  for (let i = 0; i < 17; i++) {
+    const lineHeight = (Math.round(20 * pixelRatio) + i) / pixelRatio;
+    rows.push(
+      <View
+        key={i}
+        style={[
+          styles.adjustsFontSizeToFitRow,
+          {height: lineHeight + styles.adjustsFontSizeToFitRow.paddingTop},
+        ]}>
+        <Text
+          adjustsFontSizeToFit={true}
+          numberOfLines={1}
+          style={[styles.adjustsFontSizeToFitLabel, {lineHeight}]}>
+          Add payment method
+        </Text>
+      </View>,
+    );
+  }
+  return (
+    <View testID="text-adjusts-font-size-to-fit-whole-pixel-height">
+      {rows}
+    </View>
+  );
+}
+
+function AdjustsFontSizeToFitLineHeightExample(props: {}): React.Node {
+  // Each label's lines exactly fill its container. Android lays lines out a
+  // whole number of pixels tall, so it rounds up a line height that isn't one.
+  // Each row's line height is half a pixel taller than the last, so it
+  // alternates between whole and fractional pixels, and some of the whole ones
+  // convert to a hair over a whole number of pixels. No label should shrink.
+  const pixelRatio = PixelRatio.get();
+  const rows = [];
+  for (const numberOfLines of [1, 2]) {
+    for (let i = 0; i < 9; i++) {
+      const lineHeight = (Math.round(16 * pixelRatio) + i / 2) / pixelRatio;
+      rows.push(
+        <View
+          key={`${numberOfLines}-${i}`}
+          style={[
+            styles.adjustsFontSizeToFitLineHeightRow,
+            numberOfLines > 1 &&
+              styles.adjustsFontSizeToFitLineHeightWrappingRow,
+            {height: numberOfLines * lineHeight},
+          ]}>
+          <Text
+            adjustsFontSizeToFit={true}
+            numberOfLines={numberOfLines}
+            style={[styles.adjustsFontSizeToFitLineHeightLabel, {lineHeight}]}>
+            Add payment method
+          </Text>
+        </View>,
+      );
+    }
+  }
+  return <View testID="text-adjusts-font-size-to-fit-line-height">{rows}</View>;
+}
+
 const examples = [
+  {
+    title: 'Wrapped text width mode',
+    name: 'textWidthMode',
+    description:
+      'Compares automatic constrained text width with text sized to its longest rendered line.',
+    render: TextWidthModeExample,
+  },
   {
     title: 'Background Color and Border Width',
     name: 'background-border-width',
@@ -1413,6 +1586,11 @@ const examples = [
     },
   },
   {
+    title: 'adjustsFontSizeToFit shrinking to fit a height',
+    name: 'adjustsFontSizeToFitHeight',
+    render: AdjustsFontSizeToFitHeightExample,
+  },
+  {
     title: 'Wrap',
     name: 'wrap',
     render(): React.Node {
@@ -1425,10 +1603,32 @@ const examples = [
     },
   },
   {
+    title: 'Fit-content text at whole pixel widths',
+    name: 'fitContentWholePixelWidth',
+    render: FitContentWholePixelWidthExample,
+  },
+  {
+    title: 'adjustsFontSizeToFit at whole pixel heights',
+    name: 'adjustsFontSizeToFitWholePixelHeight',
+    render: AdjustsFontSizeToFitWholePixelHeightExample,
+  },
+  {
+    title: 'adjustsFontSizeToFit with lineHeight',
+    name: 'adjustsFontSizeToFitLineHeight',
+    render: AdjustsFontSizeToFitLineHeightExample,
+  },
+  {
     title: 'Hyphenation',
     name: 'hyphenation',
     render(): React.Node {
       return <HyphenationExample />;
+    },
+  },
+  {
+    title: 'Line break (lineBreak, wordBreak)',
+    name: 'lineBreak',
+    render(): React.Node {
+      return <LineBreakExample />;
     },
   },
   {
@@ -1439,6 +1639,51 @@ const examples = [
         <RNTesterText testID="text-padding" style={{padding: 10}}>
           This text is indented by 10px padding on all sides.
         </RNTesterText>
+      );
+    },
+  },
+  {
+    title: 'Android 15+ glyph overhang (last line must not disappear)',
+    name: 'androidGlyphOverhangLineBreaking',
+    render(): React.Node {
+      // Android's generic `cursive` family (Dancing Script) has glyphs whose
+      // ink extends past their advance. In a shrink-wrapping container the view
+      // is measured on advances; if the drawn TextView breaks lines on bounds
+      // instead, the trailing colored "f" wraps to a line outside the measured
+      // height and is never painted. Every row must show its green "f".
+      const rows = [
+        'Enjoy your',
+        'Enjoy your coffee',
+        'Enjoy your coffee, my',
+        'Enjoy your morning coffee, my friend',
+      ];
+      return (
+        <View>
+          {rows.map(text => (
+            <View key={text} style={{flexDirection: 'row', gap: 8}}>
+              <View style={styles.overhangBubble}>
+                <RNTesterText
+                  allowFontScaling={false}
+                  style={{fontFamily: 'cursive', fontSize: 18, lineHeight: 27}}>
+                  {text}
+                  <Text style={{color: 'green'}}> f</Text>
+                </RNTesterText>
+              </View>
+              <View style={styles.overhangBubble}>
+                <RNTesterText
+                  allowFontScaling={false}
+                  style={{fontSize: 18, lineHeight: 27}}>
+                  {text}
+                  <Text style={{color: 'green'}}> f</Text>
+                </RNTesterText>
+              </View>
+            </View>
+          ))}
+          <RNTesterText style={{marginTop: 8}}>
+            Left: cursive (overhangs). Right: default font (control). A missing
+            green f on the left is the bug.
+          </RNTesterText>
+        </View>
       );
     },
   },
@@ -1656,6 +1901,13 @@ const examples = [
     },
   },
   {
+    title: 'Inline views with line height',
+    name: 'inlineViewsLineHeight',
+    render(): React.Node {
+      return <TextInlineView.ChangeLineHeight />;
+    },
+  },
+  {
     title: 'Inline views with multiple nested texts',
     name: 'inlineViewsMultiple',
     render(): React.Node {
@@ -1846,6 +2098,15 @@ const examples = [
 ];
 
 const styles = StyleSheet.create({
+  overhangBubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '48%',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 8,
+    marginBottom: 8,
+  },
   backgroundColorText: {
     left: 5,
     backgroundColor: 'rgba(100, 100, 100, 0.3)',
@@ -1860,6 +2121,49 @@ const styles = StyleSheet.create({
   },
   wrappedText: {
     maxWidth: 300,
+  },
+  fitContentRow: {
+    backgroundColor: '#E4E6EB',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  fitContentLabelContainer: {
+    alignItems: 'center',
+    paddingHorizontal: 60.15,
+  },
+  fitContentLabel: {
+    fontSize: 15,
+    maxWidth: '100%',
+  },
+  adjustsFontSizeToFitRow: {
+    backgroundColor: '#E4E6EB',
+    marginBottom: 2,
+    paddingTop: 7.1,
+  },
+  adjustsFontSizeToFitLabel: {
+    fontSize: 16,
+  },
+  adjustsFontSizeToFitLineHeightRow: {
+    backgroundColor: '#E4E6EB',
+    marginBottom: 2,
+  },
+  adjustsFontSizeToFitLineHeightWrappingRow: {
+    width: 90,
+  },
+  adjustsFontSizeToFitLineHeightLabel: {
+    fontSize: 12,
+  },
+  lineBreakSample: {
+    backgroundColor: '#eee',
+    fontSize: 16,
+    width: 150,
+  },
+  adjustsFontSizeToFitHeightBox: {
+    backgroundColor: '#E4E6EB',
+    height: 40,
+    justifyContent: 'center',
+    marginBottom: 2,
   },
 });
 

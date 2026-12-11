@@ -16,8 +16,8 @@ const {
   parseiOSAnnotations,
   writeFileSyncIfChanged,
 } = require('./utils');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const MODULE_PROVIDERS_H_TEMPLATE_PATH = path.join(
   TEMPLATES_FOLDER_PATH,
@@ -44,7 +44,7 @@ function generateRCTModuleProviders(
   codegenLog(`Generated artifact: ${finalPathH}`);
 
   codegenLog('Generating RCTModuleProviders.mm');
-  let modulesInLibraries /*: {[string]: Array<$FlowFixMe>} */ = {};
+  let modulesInLibraries /*: {[key: string]: Array<$FlowFixMe>} */ = {};
 
   let app = pkgJson.codegenConfig
     ? {config: pkgJson.codegenConfig, libraryPath: projectRoot}

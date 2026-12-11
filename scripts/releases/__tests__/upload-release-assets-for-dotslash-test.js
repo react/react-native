@@ -10,6 +10,10 @@
 
 'use strict';
 
+// @octokit/rest is ESM-only, which Jest can't load, and these tests pass their
+// own client.
+jest.mock('@octokit/rest', () => ({Octokit: jest.fn()}));
+
 const {
   getReleaseAssetMap,
   uploadReleaseAssetsForDotSlashFile,
@@ -19,10 +23,10 @@ const {
   removeCurlPaths,
   sanitizeSnapshots,
 } = require('./snapshot-utils');
-const fs = require('fs/promises');
-const http = require('http');
-const os = require('os');
-const path = require('path');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 
 let server, serverUrl, tmpDir, consoleLog;
 

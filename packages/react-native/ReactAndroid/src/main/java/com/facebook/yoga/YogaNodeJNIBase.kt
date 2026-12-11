@@ -38,9 +38,9 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
   internal constructor() : this(YogaNative.jni_YGNodeNewJNI())
 
   internal constructor(
-      yogaConfig: YogaConfig
+      yogaConfig: YogaConfig,
   ) : this(
-      YogaNative.jni_YGNodeNewWithConfigJNI((yogaConfig as YogaConfigJNIBase).getNativePointer())
+      YogaNative.jni_YGNodeNewWithConfigJNI((yogaConfig as YogaConfigJNIBase).getNativePointer()),
   ) {
     config = yogaConfig
   }
@@ -134,7 +134,7 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     val childList =
         children
             ?: throw IllegalStateException(
-                "Trying to remove a child of a YogaNode that does not have children"
+                "Trying to remove a child of a YogaNode that does not have children",
             )
     val child = childList.removeAt(i)
     child.owner = null
@@ -292,6 +292,12 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
     get() = YogaNative.jni_YGNodeStyleGetFlexShrinkJNI(nativePointer)
     set(value) {
       YogaNative.jni_YGNodeStyleSetFlexShrinkJNI(nativePointer, value)
+    }
+
+  override var order: Int
+    get() = YogaNative.jni_YGNodeStyleGetOrderJNI(nativePointer)
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetOrderJNI(nativePointer, value)
     }
 
   override val flexBasis: YogaValue
@@ -524,6 +530,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
   override fun setMeasureFunction(measureFunction: YogaMeasureFunction?) {
     this.measureFunction = measureFunction
     YogaNative.jni_YGNodeSetHasMeasureFuncJNI(nativePointer, measureFunction != null)
+  }
+
+  override fun setNodeType(nodeType: YogaNodeType) {
+    YogaNative.jni_YGNodeSetNodeTypeJNI(nativePointer, nodeType.intValue())
   }
 
   override fun setMinContentMeasureFunction(measureFunction: YogaMeasureFunction?) {

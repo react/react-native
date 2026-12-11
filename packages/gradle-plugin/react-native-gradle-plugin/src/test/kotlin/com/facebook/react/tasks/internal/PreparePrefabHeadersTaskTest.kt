@@ -55,7 +55,7 @@ class PreparePrefabHeadersTaskTest {
         createTestTask<PreparePrefabHeadersTask>(project = project) {
           it.outputDir.set(outputDir)
           it.input.set(
-              listOf(PrefabPreprocessingEntry("sample_library", "input/" to expectedPrefix))
+              listOf(PrefabPreprocessingEntry("sample_library", "input/" to expectedPrefix)),
           )
         }
 
@@ -77,7 +77,7 @@ class PreparePrefabHeadersTaskTest {
         createTestTask<PreparePrefabHeadersTask>(project = project) {
           it.outputDir.set(outputDir)
           it.input.set(
-              listOf(PrefabPreprocessingEntry("sample_library", "input/" to expectedPrefix))
+              listOf(PrefabPreprocessingEntry("sample_library", "input/" to expectedPrefix)),
           )
         }
 
@@ -104,7 +104,7 @@ class PreparePrefabHeadersTaskTest {
                       "sample_library",
                       listOf("input/component1/" to "", "input/component2/" to ""),
                   ),
-              )
+              ),
           )
         }
 
@@ -128,7 +128,7 @@ class PreparePrefabHeadersTaskTest {
               listOf(
                   PrefabPreprocessingEntry("libraryone", "input/lib1/" to ""),
                   PrefabPreprocessingEntry("librarytwo", "input/lib2/" to ""),
-              )
+              ),
           )
         }
 
@@ -159,7 +159,7 @@ class PreparePrefabHeadersTaskTest {
                       "librarytwo",
                       listOf("input/lib2/" to "", "input/shared/" to "shared/"),
                   ),
-              )
+              ),
           )
         }
 
@@ -202,6 +202,45 @@ class PreparePrefabHeadersTaskTest {
     assertThat(File(outputDir, "sample_library/boost/preprocessor/detail/preprocessor_detail.hpp"))
         .exists()
     assertThat(File(outputDir, "sample_library/boost/anothermodule/wedontuse.hpp")).doesNotExist()
+  }
+
+  @Test
+  fun preparePrefabHeadersTask_declaresTheHeadersItCopiesAsInputs() {
+    val header = File(tempFolder.root, "input/hello.h").apply { createNewPathAndFile() }
+    File(tempFolder.root, "input/hello.cpp").createNewPathAndFile()
+
+    val project = createProject(projectDir = tempFolder.root)
+    val task =
+        createTestTask<PreparePrefabHeadersTask>(project = project) {
+          it.outputDir.set(tempFolder.newFolder("output"))
+          it.input.set(listOf(PrefabPreprocessingEntry("sample_library", "input/" to "")))
+        }
+
+    // Gradle reports the files by canonical path, and on macOS the temporary folder is behind a
+    // symbolic link (/var).
+    assertThat(task.inputs.files.files.map { it.canonicalFile })
+        .containsExactly(header.canonicalFile)
+  }
+
+  @Test
+  fun preparePrefabHeadersTask_withARemovedHeader_removesItsCopy() {
+    val outputDir = tempFolder.newFolder("output")
+    val removedHeader = File(tempFolder.root, "input/removed.h").apply { createNewPathAndFile() }
+    File(tempFolder.root, "input/kept.h").createNewPathAndFile()
+
+    val project = createProject(projectDir = tempFolder.root)
+    val task =
+        createTestTask<PreparePrefabHeadersTask>(project = project) {
+          it.outputDir.set(outputDir)
+          it.input.set(listOf(PrefabPreprocessingEntry("sample_library", "input/" to "")))
+        }
+
+    task.taskAction()
+    removedHeader.delete()
+    task.taskAction()
+
+    assertThat(File(outputDir, "sample_library/removed.h")).doesNotExist()
+    assertThat(File(outputDir, "sample_library/kept.h")).exists()
   }
 
   private fun File.createNewPathAndFile() {

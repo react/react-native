@@ -7,6 +7,14 @@
 
 const noop = () => { };
 
+const domException = new DOMException('message', 'DataCloneError');
+const domExceptionCode: number = domException.code;
+const dataCloneErrorCode: 25 = DOMException.DATA_CLONE_ERR;
+const clonedValue: {nested: {value: number}} = structuredClone({
+    nested: {value: 1},
+});
+console.log(domExceptionCode, dataCloneErrorCode, clonedValue.nested.value);
+
 function testInterval() {
     clearInterval(null);
     clearInterval(undefined);
@@ -135,6 +143,30 @@ function testRequestAnimationFrame(){
       // @ts-expect-error
       resultHaveToBeNum
     );
+}
+
+function testRequestIdleCallback() {
+    cancelIdleCallback(null);
+    cancelIdleCallback(undefined);
+
+    let handle = requestIdleCallback(deadline => {
+        const didTimeout: boolean = deadline.didTimeout;
+        const remaining: number = deadline.timeRemaining();
+        console.log(didTimeout, remaining);
+    });
+    cancelIdleCallback(handle);
+
+    handle = requestIdleCallback(noop, { timeout: 100 });
+    cancelIdleCallback(handle);
+
+    handle = requestIdleCallback(noop, {});
+    cancelIdleCallback(handle);
+
+    // @ts-expect-error
+    requestIdleCallback(noop, { timeout: 'wrong-type' });
+
+    // @ts-expect-error
+    cancelIdleCallback('wrong-type');
 }
 
 const fetchCopy: WindowOrWorkerGlobalScope['fetch'] = fetch;

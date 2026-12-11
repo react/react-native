@@ -17,11 +17,22 @@
 
 RCT_EXPORT_MODULE()
 
-RCT_EXPORT_METHOD(getHeight : (RCTResponseSenderBlock)callback) {}
+- (void)getHeight:(RCTResponseSenderBlock)callback
+{
+}
 
-RCT_EXPORT_METHOD(setStyle : (NSString *)style animated : (BOOL)animated) {}
+- (NSString *_Nullable)getVerticalBarEdge
+{
+  return nil;
+}
 
-RCT_EXPORT_METHOD(setHidden : (BOOL)hidden withAnimation : (NSString *)withAnimation) {}
+- (void)setStyle:(NSString *)style animated:(BOOL)animated
+{
+}
+
+- (void)setHidden:(BOOL)hidden withAnimation:(NSString *)withAnimation
+{
+}
 
 - (facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants>)getConstants
 {

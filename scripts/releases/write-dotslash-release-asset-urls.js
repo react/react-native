@@ -24,8 +24,8 @@ const {
   validateDotSlashArtifactData,
 } = require('./utils/dotslash-utils');
 const {diff: jestDiff} = require('jest-diff');
-const path = require('path');
-const {parseArgs} = require('util');
+const path = require('node:path');
+const {parseArgs} = require('node:util');
 
 const FIRST_PARTY_DOTSLASH_FILES = [
   'packages/debugger-shell/bin/react-native-devtools',
@@ -39,7 +39,7 @@ async function main() {
     allowPositionals: true,
     options: {
       help: {type: 'boolean'},
-    } /*:: as {[string]: util$ParseArgsOption} */,
+    } /*:: as {[key: string]: util$ParseArgsOption} */,
   });
 
   if (help) {

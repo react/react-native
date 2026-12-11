@@ -8,7 +8,6 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
 import type {
   DOMHighResTimeStamp,
   PerformanceEntryInit,
@@ -18,8 +17,10 @@ import type {
   ExtensionTrackEntryPayload,
 } from './UserTimingExtensibility';
 
-import {getCurrentTimeStamp} from './internals/Utilities';
 import {PerformanceEntry} from './PerformanceEntry';
+import NativePerformance from './specs/NativePerformance';
+
+const {now} = NativePerformance;
 
 export type DetailType =
   | unknown
@@ -47,13 +48,14 @@ class PerformanceMarkTemplate extends PerformanceEntry {
   constructor(markName: string, markOptions?: PerformanceMarkOptions) {
     super('mark', {
       name: markName,
-      startTime: markOptions?.startTime ?? getCurrentTimeStamp(),
+      startTime: markOptions?.startTime ?? now(),
       duration: 0,
     });
 
     this.__detail = markOptions?.detail ?? null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get detail(): DetailType {
     return this.__detail;
   }
@@ -73,13 +75,12 @@ export const PerformanceMark: typeof PerformanceMarkTemplate =
   ) {
     this.__entryType = 'mark';
     this.__name = markName;
-    this.__startTime = markOptions?.startTime ?? getCurrentTimeStamp();
+    this.__startTime = markOptions?.startTime ?? now();
     this.__duration = 0;
 
     this.__detail = markOptions?.detail ?? null;
   };
 
-// $FlowExpectedError[prop-missing]
 PerformanceMark.prototype = PerformanceMarkTemplate.prototype;
 
 class PerformanceMeasureTemplate extends PerformanceEntry {
@@ -94,6 +95,7 @@ class PerformanceMeasureTemplate extends PerformanceEntry {
     this.__detail = init?.detail ?? null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get detail(): DetailType {
     return this.__detail;
   }
@@ -114,7 +116,6 @@ export const PerformanceMeasure: typeof PerformanceMeasureTemplate =
     this.__detail = init.detail ?? null;
   };
 
-// $FlowExpectedError[prop-missing]
 PerformanceMeasure.prototype = PerformanceMeasureTemplate.prototype;
 
 export const PerformanceMeasure_public: typeof PerformanceMeasure =
@@ -126,5 +127,4 @@ export const PerformanceMeasure_public: typeof PerformanceMeasure =
     );
   };
 
-// $FlowExpectedError[prop-missing]
 PerformanceMeasure_public.prototype = PerformanceMeasure.prototype;

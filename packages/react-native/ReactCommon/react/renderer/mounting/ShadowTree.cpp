@@ -10,8 +10,8 @@
 #include <cxxreact/TraceSection.h>
 #include <jsinspector-modern/tracing/PerformanceTracerSection.h>
 #include <react/debug/react_native_assert.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
-#include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/core/LayoutPrimitives.h>
 #include <react/renderer/mounting/ShadowTreeRevision.h>
@@ -347,7 +347,8 @@ CommitStatus ShadowTree::tryCommit(
       getShadowTreeCommitSourceName(commitOptions.source));
 
   auto isReactBranch = ReactNativeFeatureFlags::enableFabricCommitBranching() &&
-      commitOptions.source == CommitSource::React;
+      (commitOptions.source == CommitSource::React ||
+       commitOptions.source == CommitSource::AnimationEndSync);
 
   // Commits on the JS branch are never synchronous.
   react_native_assert(!isReactBranch || !commitOptions.mountSynchronously);
@@ -462,7 +463,8 @@ CommitStatus ShadowTree::tryCommit(
     }
   }
 
-  emitLayoutEvents(affectedLayoutableNodes);
+  delegate_.shadowTreeDidCommit(
+      *this, newRevision.rootShadowNode, affectedLayoutableNodes);
 
   if (isReactBranch) {
     scheduleReactRevisionPromotion();
@@ -491,6 +493,7 @@ void ShadowTree::mount(ShadowTreeRevision revision, bool mountSynchronously)
 }
 
 void ShadowTree::mergeReactRevision() const {
+  TraceSection s("ShadowTree::mergeReactRevision");
   ShadowTreeRevision promotedRevision;
   std::vector<ShadowTreeRevision> promotedRevisions;
   // If props updates accumulation is guaranteed, we can merge the promoted
@@ -567,7 +570,7 @@ void ShadowTree::mergeReactRevision() const {
   }
 }
 
-void ShadowTree::promoteReactRevision() const {
+bool ShadowTree::promoteReactRevision() const {
   // Promote only when props updates accumulation is guaranteed. Otherwise,
   // queuedReactRevisions_ will be used instead.
   if (isPropsUpdatesAccumulationGuaranteed()) {
@@ -578,7 +581,7 @@ void ShadowTree::promoteReactRevision() const {
       // have more than one promotion in a row. In this case, all but the first
       // one should no-op.
       if (!currentReactRevision_.has_value()) {
-        return;
+        return false;
       }
       currentReactRevision = currentReactRevision_.value();
     }
@@ -591,7 +594,7 @@ void ShadowTree::promoteReactRevision() const {
     UniqueLock lock = uniqueRevisionLock(false);
 
     if (queuedReactRevisions_.empty()) {
-      return;
+      return false;
     }
 
     // Move all queued revisions to the promoted revisions.
@@ -602,7 +605,7 @@ void ShadowTree::promoteReactRevision() const {
     queuedReactRevisions_.clear();
   }
 
-  delegate_.shadowTreeDidPromoteReactRevision(*this);
+  return true;
 }
 
 void ShadowTree::scheduleReactRevisionPromotion() const {
@@ -631,25 +634,6 @@ void ShadowTree::commitEmptyTree() const {
             });
       },
       {/* default commit options */});
-}
-
-void ShadowTree::emitLayoutEvents(
-    std::vector<const LayoutableShadowNode*>& affectedLayoutableNodes) const {
-  TraceSection s(
-      "ShadowTree::emitLayoutEvents",
-      "affectedLayoutableNodes",
-      affectedLayoutableNodes.size());
-
-  for (const auto* layoutableNode : affectedLayoutableNodes) {
-    if (auto viewProps =
-            dynamic_cast<const ViewProps*>(layoutableNode->getProps().get())) {
-      if (viewProps->onLayout) {
-        static_cast<const BaseViewEventEmitter&>(
-            *layoutableNode->getEventEmitter())
-            .onLayout(layoutableNode->getLayoutMetrics());
-      }
-    }
-  }
 }
 
 void ShadowTree::notifyDelegatesOfUpdates() const {

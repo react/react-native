@@ -10,7 +10,7 @@
 #include <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #include <cxxreact/TraceSection.h>
 #include <jsinspector-modern/tracing/EventLoopReporter.h>
-#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/performance/timeline/PerformanceEntryReporter.h>
 #include <react/renderer/consistency/ScopedShadowTreeRevisionLock.h>
 #include <react/timing/primitives.h>
 #include <react/utils/OnScopeExit.h>
@@ -28,6 +28,12 @@ HighResDuration getResolvedTimeoutForIdleTask(HighResDuration customTimeout) {
 
 int64_t durationToMilliseconds(HighResDuration duration) {
   return duration.toNanoseconds() / static_cast<int64_t>(1e6);
+}
+
+[[noreturn]] void rethrowMicrotaskError(
+    jsi::Runtime& /*unused*/,
+    jsi::JSError& error) {
+  throw error;
 }
 
 } // namespace
@@ -153,7 +159,7 @@ void RuntimeScheduler_Modern::executeNowOnTheSameThread(
     RawCallback&& callback) {
   TraceSection s("RuntimeScheduler::executeNowOnTheSameThread");
 
-  static thread_local jsi::Runtime* runtimePtr = nullptr;
+  static constinit thread_local jsi::Runtime* runtimePtr = nullptr;
 
   auto currentTime = now_();
   auto priority = SchedulerPriority::ImmediatePriority;
@@ -230,6 +236,11 @@ void RuntimeScheduler_Modern::setIntersectionObserverDelegate(
     RuntimeSchedulerIntersectionObserverDelegate*
         intersectionObserverDelegate) {
   intersectionObserverDelegate_ = intersectionObserverDelegate;
+}
+
+void RuntimeScheduler_Modern::setResizeObserverDelegate(
+    RuntimeSchedulerResizeObserverDelegate* resizeObserverDelegate) {
+  resizeObserverDelegate_ = resizeObserverDelegate;
 }
 
 #pragma mark - Private
@@ -329,14 +340,17 @@ void RuntimeScheduler_Modern::runEventLoopTick(
   executeTask(runtime, task, didUserCallbackTimeout);
 
   // "Perform a microtask checkpoint" step.
-  performMicrotaskCheckpoint(runtime);
+  performMicrotaskCheckpoint(
+      runtime, [this](jsi::Runtime& runtime, jsi::JSError& error) {
+        handleTaskError(runtime, error);
+      });
 
   auto taskEndTime = now_();
   markYieldingOpportunity(taskEndTime);
   reportLongTasks(task, taskStartTime, taskEndTime);
 
   // "Update the rendering" step.
-  updateRendering(taskEndTime);
+  updateRendering(runtime, taskEndTime);
 
   currentTask_ = nullptr;
 }
@@ -346,7 +360,9 @@ void RuntimeScheduler_Modern::runEventLoopTick(
  * event loop. See
  * https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering.
  */
-void RuntimeScheduler_Modern::updateRendering(HighResTimeStamp taskEndTime) {
+void RuntimeScheduler_Modern::updateRendering(
+    jsi::Runtime& runtime,
+    HighResTimeStamp taskEndTime) {
   TraceSection s("RuntimeScheduler::updateRendering");
 
   // This is the integration of the Event Timing API in the Event Loop.
@@ -355,6 +371,30 @@ void RuntimeScheduler_Modern::updateRendering(HighResTimeStamp taskEndTime) {
   if (eventTimingDelegate != nullptr) {
     eventTimingDelegate->dispatchPendingEventTimingEntries(
         taskEndTime, surfaceIdsWithPendingRenderingUpdates_);
+  }
+
+  // This is the integration of the Resize Observer API in the Event Loop. See
+  // https://w3c.github.io/csswg-drafts/resize-observer/#broadcast-resize-notifications-h
+  // The delegate runs the spec's depth-bounded gather/broadcast loop
+  // internally; this call site stays a single invocation per tick.
+  if (resizeObserverDelegate_ != nullptr) {
+    // Uncaught errors must unwind the observer pass before fatal handling can
+    // tear down delegates referenced by pending rendering callbacks.
+    try {
+      resizeObserverDelegate_->runResizeObservations(
+          runtime, [&](const std::function<void()>& callback) {
+            callback();
+            performMicrotaskCheckpoint(runtime, rethrowMicrotaskError);
+          });
+    } catch (jsi::JSError& error) {
+      handleTaskError(runtime, error);
+      return;
+    } catch (std::exception& ex) {
+      jsi::JSError error(
+          runtime, std::string("Non-JS exception: ") + ex.what());
+      handleTaskError(runtime, error);
+      return;
+    }
   }
 
   // This is the integration of the Intersection Observer API in the Event Loop.
@@ -399,7 +439,7 @@ void RuntimeScheduler_Modern::executeTask(
   } catch (jsi::JSError& error) {
     handleTaskError(runtime, error);
   } catch (std::exception& ex) {
-    jsi::JSError error(runtime, std::string("Non-js exception: ") + ex.what());
+    jsi::JSError error(runtime, std::string("Non-JS exception: ") + ex.what());
     handleTaskError(runtime, error);
   }
 }
@@ -412,7 +452,8 @@ void RuntimeScheduler_Modern::executeTask(
  * Iterates on \c drainMicrotasks until it completes or hits the retries bound.
  */
 void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
-    jsi::Runtime& runtime) {
+    jsi::Runtime& runtime,
+    const RuntimeSchedulerTaskErrorHandler& onMicrotaskError) {
   if (performingMicrotaskCheckpoint_) {
     return;
   }
@@ -436,11 +477,11 @@ void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
         break;
       }
     } catch (jsi::JSError& error) {
-      handleTaskError(runtime, error);
+      onMicrotaskError(runtime, error);
     } catch (std::exception& ex) {
       jsi::JSError error(
-          runtime, std::string("Non-js exception: ") + ex.what());
-      handleTaskError(runtime, error);
+          runtime, std::string("Non-JS exception: ") + ex.what());
+      onMicrotaskError(runtime, error);
     }
     retries++;
   }
@@ -469,17 +510,17 @@ void RuntimeScheduler_Modern::reportLongTasks(
 void RuntimeScheduler_Modern::handleTaskError(
     jsi::Runtime& runtime,
     jsi::JSError& error) {
-  if (ReactNativeFeatureFlags::enableRuntimeSchedulerQueueClearingOnError()) {
-    clearQueues();
-  }
+  clearQueues();
 
   onTaskError_(runtime, error);
 }
 
 void RuntimeScheduler_Modern::clearQueues() {
+  // Destroyed after the lock is released: task destructors may schedule work.
+  decltype(taskQueue_) drainedTasks;
   {
     std::unique_lock lock(schedulingMutex_);
-    taskQueue_ = {};
+    drainedTasks.swap(taskQueue_);
     isEventLoopScheduled_ = false;
   }
 

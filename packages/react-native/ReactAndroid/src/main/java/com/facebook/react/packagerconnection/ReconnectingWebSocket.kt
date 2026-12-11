@@ -59,11 +59,17 @@ public class ReconnectingWebSocket(
     }
   }
 
-  private fun reconnect() {
+  private fun reconnect(detail: String? = null, cause: Throwable? = null) {
     check(!closed) { "Can't reconnect closed client" }
 
     if (!suppressConnectionErrors) {
-      FLog.w(TAG, "Couldn't connect to \"$url\", will silently retry")
+      val suffix = if (detail == null) "" else " ($detail)"
+      val message = "Couldn't connect to \"$url\"$suffix, will silently retry"
+      if (cause == null) {
+        FLog.w(TAG, message)
+      } else {
+        FLog.w(TAG, message, cause)
+      }
       suppressConnectionErrors = true
     }
 
@@ -71,16 +77,18 @@ public class ReconnectingWebSocket(
   }
 
   public fun closeQuietly() {
-    closed = true
-    closeWebSocketQuietly()
-    messageCallback = null
+    synchronized(this) {
+      closed = true
+      closeWebSocketQuietly()
+      messageCallback = null
+    }
 
     connectionCallback?.onDisconnected()
   }
 
   private fun closeWebSocketQuietly() {
     try {
-      webSocket?.close(1_000, "End of session")
+      webSocket?.close(CLOSE_NORMAL, CLOSE_REASON)
     } catch (e: Exception) {
       // swallow, no need to handle it here
     }
@@ -94,6 +102,10 @@ public class ReconnectingWebSocket(
 
   @Synchronized
   override fun onOpen(webSocket: WebSocket, response: Response) {
+    if (closed) {
+      webSocket.close(CLOSE_NORMAL, CLOSE_REASON)
+      return
+    }
     this.webSocket = webSocket
     suppressConnectionErrors = false
 
@@ -107,7 +119,10 @@ public class ReconnectingWebSocket(
     }
     if (!closed) {
       connectionCallback?.onDisconnected()
-      reconnect()
+      // `t` distinguishes a rejected upgrade from never reaching the server: okhttp
+      // reports the former as `Expected HTTP 101 response but was '<code> <message>'`,
+      // so `response` carries nothing extra worth reading off it here.
+      reconnect(cause = t)
     }
   }
 
@@ -126,7 +141,7 @@ public class ReconnectingWebSocket(
     this.webSocket = null
     if (!closed) {
       connectionCallback?.onDisconnected()
-      reconnect()
+      reconnect("closed by peer with code $code: \"$reason\"")
     }
   }
 
@@ -146,5 +161,7 @@ public class ReconnectingWebSocket(
     private val TAG: String = ReconnectingWebSocket::class.java.simpleName
 
     private const val RECONNECT_DELAY_MS = 2_000L
+    private const val CLOSE_NORMAL = 1_000
+    private const val CLOSE_REASON = "End of session"
   }
 }

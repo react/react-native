@@ -2,6 +2,7 @@ name: E2E Android Template App
 
 permissions:
   contents: read
+  actions: read
 
 on:
   workflow_call:
@@ -9,6 +10,9 @@ on:
       fail-on-error:
         type: boolean
         default: false
+      retry-attempt:
+        type: number
+        default: 0
     outputs:
       status:
         description: 'The result of the E2E tests (success or failure)'
@@ -16,9 +20,11 @@ on:
 
 jobs:
   test:
-    runs-on: 4-core-ubuntu
+    runs-on: ubuntu-latest
     outputs:
       status: ${{ steps.report-status.outputs.status }}
+      failure-debug: ${{ steps.report-status.outputs.failure-debug }}
+      failure-release: ${{ steps.report-status.outputs.failure-release }}
     strategy:
       fail-fast: false
       matrix:
@@ -30,65 +36,92 @@ jobs:
         uses: ./.github/actions/setup-node
       - name: Run yarn
         uses: ./.github/actions/yarn-install
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          java-version: '17'
-          distribution: 'zulu'
-      - name: Download Maven Local
-        uses: actions/download-artifact@v7
-        with:
-          name: maven-local
-          path: /tmp/react-native-tmp/maven-local
+      # Debug APKs load JavaScript from Metro, so only that lane needs a
+      # generated project workspace.
       - name: Download React Native Package
-        uses: actions/download-artifact@v7
+        if: matrix.flavor == 'debug'
+        uses: ./.github/actions/download-artifact
         with:
-          name: react-native-package
+          name: react-native-package-android
           path: /tmp/react-native-tmp
-      - name: Print /tmp folder
-        run: ls -lR /tmp/react-native-tmp
-      - name: Prepare artifacts
-        id: prepare-artifacts
+      - name: Prepare Metro workspace
+        if: matrix.flavor == 'debug'
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
-          echo "React Native tgs is $REACT_NATIVE_PKG"
-
-          MAVEN_LOCAL=/tmp/react-native-tmp/maven-local
-          echo "Maven local path is $MAVEN_LOCAL"
 
           # For stable branches, we want to use the stable branch of the template
           # In all the other cases, we want to use "main"
-          BRANCH=${{ github.ref_name }}
+          BRANCH=${{ github.base_ref || github.ref_name }}
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi
-          node ./scripts/e2e/init-project-e2e.js --projectName RNTestProject --currentBranch $BRANCH  --directory /tmp/RNTestProject --pathToLocalReactNative $REACT_NATIVE_PKG
-
-          echo "Feed maven local to gradle.properties"
-          cd /tmp/RNTestProject
-          echo -e "\nreact.internal.mavenLocalRepo=$MAVEN_LOCAL" >> android/gradle.properties
-
-          # Build
-          cd android
-          CAPITALIZED_FLAVOR=$(echo "${{ matrix.flavor }}" | awk '{print toupper(substr($0, 1, 1)) substr($0, 2)}')
-          ./gradlew assemble$CAPITALIZED_FLAVOR --no-daemon -PreactNativeArchitectures=x86
-
+          node ./scripts/e2e/init-project-e2e.js \
+            --projectName RNTestProject \
+            --currentBranch "$BRANCH" \
+            --directory /tmp/RNTestProject \
+            --pathToLocalReactNative "$REACT_NATIVE_PKG"
+      - name: Download template app APK
+        uses: ./.github/actions/download-artifact
+        with:
+          name: android-templateapp-${{ matrix.flavor }}
+          path: /tmp/android-templateapp
+      - name: Download previous per-flow test state
+        if: ${{ inputs.retry-attempt > 0 }}
+        continue-on-error: true
+        uses: ./.github/actions/download-artifact
+        with:
+          name: e2e_android_templateapp_state_${{ matrix.flavor }}_arm64-v8a_NewArch
+          path: /tmp/maestro-android-state
+      - name: Check for unfinished E2E flows
+        id: test-state
+        shell: bash
+        run: |
+          SHOULD_RUN=true
+          if [[ -f /tmp/maestro-android-state/results.json ]] && \
+            jq -e '(.flows | length > 0) and all(.flows[]; .status == "passed")' /tmp/maestro-android-state/results.json > /dev/null; then
+            SHOULD_RUN=false
+          fi
+          echo "should-run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
       - name: Run E2E Tests
         id: run-tests
+        if: steps.test-state.outputs.should-run == 'true'
         continue-on-error: true
         uses: ./.github/actions/maestro-android
-        timeout-minutes: 60
+        timeout-minutes: 90
         with:
-          app-path: /tmp/RNTestProject/android/app/build/outputs/apk/${{ matrix.flavor }}/app-${{ matrix.flavor }}.apk
+          app-path: /tmp/android-templateapp/app-${{ matrix.flavor }}.apk
           app-id: com.rntestproject
           maestro-flow: ./scripts/e2e/.maestro/
-          install-java: 'false'
           flavor: ${{ matrix.flavor }}
-          working-directory: /tmp/RNTestProject
+          working-directory: ${{ matrix.flavor == 'debug' && '/tmp/RNTestProject' || '.' }}
+          emulator-api-level: '35'
+          emulator-target: google_apis
+          emulator-arch: x86_64
+      - name: Store per-flow test state
+        if: always()
+        uses: ./.github/actions/upload-artifact
+        with:
+          name: e2e_android_templateapp_state_${{ matrix.flavor }}_arm64-v8a_NewArch
+          overwrite: true
+          if-no-files-found: warn
+          path: /tmp/maestro-android-state/results.json
       - name: Report status
         id: report-status
-        if: ${{ always() && steps.run-tests.outcome == 'failure' }}
-        run: echo "status=failure" >> $GITHUB_OUTPUT
+        if: always()
+        uses: actions/github-script@v8
+        env:
+          STEP_RESULTS: ${{ toJSON(steps) }}
+          JOB_STATUS: ${{ job.status }}
+          TEST_FLAVOR: ${{ matrix.flavor }}
+        with:
+          script: |
+            const {recordJobFailure} = require('./.github/workflow-scripts/report-test-results');
+            await recordJobFailure({github, context, core,
+              steps: JSON.parse(process.env.STEP_RESULTS),
+              flavor: process.env.TEST_FLAVOR,
+              runnerName: process.env.RUNNER_NAME,
+              jobStatus: process.env.JOB_STATUS,
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
 
   report:
     needs: test
@@ -97,13 +130,18 @@ jobs:
     outputs:
       status: ${{ steps.check.outputs.status }}
     steps:
-      - id: check
-        run: |
-          if [[ "${{ needs.test.outputs.status }}" == "failure" ]]; then
-            echo "status=failure" >> $GITHUB_OUTPUT
-          else
-            echo "status=success" >> $GITHUB_OUTPUT
-          fi
-      - name: Fail if needed
-        if: ${{ inputs.fail-on-error && steps.check.outputs.status == 'failure' }}
-        run: exit 1
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Report failed jobs
+        id: check
+        uses: actions/github-script@v8
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        with:
+          script: |
+            const {reportTestResults} = require('./.github/workflow-scripts/report-test-results');
+            await reportTestResults({context, core,
+              needs: JSON.parse(process.env.JOB_RESULTS),
+              failOnError: process.env.FAIL_ON_ERROR === 'true',
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

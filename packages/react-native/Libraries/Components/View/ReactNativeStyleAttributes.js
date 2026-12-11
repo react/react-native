@@ -12,7 +12,9 @@ import type {AnyAttributeType} from '../../Renderer/shims/ReactNativeTypes';
 
 import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
 import processAspectRatio from '../../StyleSheet/processAspectRatio';
-import processBackgroundImage from '../../StyleSheet/processBackgroundImage';
+import processBackgroundImage, {
+  processBackgroundImageAssets,
+} from '../../StyleSheet/processBackgroundImage';
 import processBackgroundPosition from '../../StyleSheet/processBackgroundPosition';
 import processBackgroundRepeat from '../../StyleSheet/processBackgroundRepeat';
 import processBackgroundSize from '../../StyleSheet/processBackgroundSize';
@@ -20,6 +22,7 @@ import processBoxShadow from '../../StyleSheet/processBoxShadow';
 import processColor from '../../StyleSheet/processColor';
 import processFilter from '../../StyleSheet/processFilter';
 import processFontVariant from '../../StyleSheet/processFontVariant';
+import processFontVariationSettings from '../../StyleSheet/processFontVariationSettings';
 import processTransform from '../../StyleSheet/processTransform';
 import processTransformOrigin from '../../StyleSheet/processTransformOrigin';
 import sizesDiffer from '../../Utilities/differ/sizesDiffer';
@@ -44,7 +47,7 @@ export const boxShadowAttribute: AnyAttributeType = nativeCSSParsing
   : {process: processBoxShadow};
 
 export const backgroundImageAttribute: AnyAttributeType = nativeCSSParsing
-  ? true
+  ? {process: processBackgroundImageAssets}
   : {process: processBackgroundImage};
 
 export const backgroundSizeAttribute: AnyAttributeType = nativeCSSParsing
@@ -71,11 +74,15 @@ export const fontVariantAttribute: AnyAttributeType = nativeCSSParsing
   ? true
   : {process: processFontVariant};
 
+export const fontVariationSettingsAttribute: AnyAttributeType = {
+  process: processFontVariationSettings,
+};
+
 export const aspectRatioAttribute: AnyAttributeType = nativeCSSParsing
   ? true
   : {process: processAspectRatio};
 
-const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
+const ReactNativeStyleAttributes: {[key: string]: AnyAttributeType, ...} = {
   /**
    * Layout
    */
@@ -83,8 +90,14 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
   alignItems: true,
   alignSelf: true,
   aspectRatio: aspectRatioAttribute,
+  borderBlockEndWidth: true,
+  borderBlockStartWidth: true,
+  borderBlockWidth: true,
   borderBottomWidth: true,
   borderEndWidth: true,
+  borderInlineEndWidth: true,
+  borderInlineStartWidth: true,
+  borderInlineWidth: true,
   borderLeftWidth: true,
   borderRightWidth: true,
   borderStartWidth: true,
@@ -200,16 +213,22 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
   /**
    * BackgroundSize
    */
+  backgroundSize: backgroundSizeAttribute,
+  /** @deprecated Use `backgroundSize` instead. */
   experimental_backgroundSize: backgroundSizeAttribute,
 
   /**
    * BackgroundPosition
    */
+  backgroundPosition: backgroundPositionAttribute,
+  /** @deprecated Use `backgroundPosition` instead. */
   experimental_backgroundPosition: backgroundPositionAttribute,
 
   /**
    * BackgroundRepeat
    */
+  backgroundRepeat: backgroundRepeatAttribute,
+  /** @deprecated Use `backgroundRepeat` instead. */
   experimental_backgroundRepeat: backgroundRepeatAttribute,
 
   /**
@@ -230,6 +249,9 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
   borderEndColor: colorAttribute,
   borderEndEndRadius: true,
   borderEndStartRadius: true,
+  borderInlineColor: colorAttribute,
+  borderInlineEndColor: colorAttribute,
+  borderInlineStartColor: colorAttribute,
   borderLeftColor: colorAttribute,
   borderRadius: true,
   borderRightColor: colorAttribute,
@@ -254,10 +276,12 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
    * Text
    */
   color: colorAttribute,
+  experimental_textWidthMode: true,
   fontFamily: true,
   fontSize: true,
   fontStyle: true,
   fontVariant: fontVariantAttribute,
+  fontVariationSettings: fontVariationSettingsAttribute,
   fontWeight: true,
   includeFontPadding: true,
   letterSpacing: true,

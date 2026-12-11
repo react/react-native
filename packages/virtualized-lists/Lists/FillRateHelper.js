@@ -31,7 +31,7 @@ class Info {
 
 const DEBUG = false;
 
-let _listeners: Array<(Info) => void> = [];
+let _listeners: Array<(v: Info) => void> = [];
 let _minSampleCount = 10;
 /* $FlowFixMe[constant-condition] Error discovered during Constant Condition
  * roll out. See https://fburl.com/workplace/1v97vimq. */
@@ -43,7 +43,7 @@ let _sampleRate = DEBUG ? 1 : null;
  * samples (e.g. to log them), make sure to call `FillRateHelper.setSampleRate(0.0-1.0)`.
  *
  * Listeners and sample rate are global for all `VirtualizedList`s - typical usage will combine with
- * `SceneTracker.getActiveScene` to determine the context of the events.
+ * the active scene/route to determine the context of the events.
  */
 class FillRateHelper {
   _anyBlankStartTime: ?number = null;
@@ -53,7 +53,7 @@ class FillRateHelper {
   _mostlyBlankStartTime: ?number = null;
   _samplesStartTime: ?number = null;
 
-  static addListener(callback: FillRateInfo => void): {
+  static addListener(callback: (v: FillRateInfo) => void): {
     remove: () => void,
     ...
   } {

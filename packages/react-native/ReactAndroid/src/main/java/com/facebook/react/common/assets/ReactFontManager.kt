@@ -11,9 +11,12 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.os.Build
+import android.util.Log
 import android.util.SparseArray
 import androidx.core.content.res.ResourcesCompat
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.build.ReactBuildConfig
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Responsible for loading and caching Typeface objects.
@@ -30,8 +33,9 @@ import com.facebook.react.common.ReactConstants
  */
 public class ReactFontManager {
 
-  private val fontCache: MutableMap<String, AssetFontFamily> = mutableMapOf()
-  private val customTypefaceCache: MutableMap<String, Typeface> = mutableMapOf()
+  // Read during text layout on any thread and written by font registration from other threads.
+  private val fontCache: ConcurrentHashMap<String, AssetFontFamily> = ConcurrentHashMap()
+  private val customTypefaceCache: ConcurrentHashMap<String, Typeface> = ConcurrentHashMap()
 
   /** The set of font family names that have been registered via [addCustomFont]. */
   public val customFontFamilies: Set<String>
@@ -62,13 +66,14 @@ public class ReactFontManager {
       typefaceStyle: TypefaceStyle,
       assetManager: AssetManager?,
   ): Typeface {
-    if (customTypefaceCache.containsKey(fontFamilyName)) {
+    val customTypeface = customTypefaceCache[fontFamilyName]
+    if (customTypeface != null) {
       // Apply `typefaceStyle` because custom fonts configure variants using `app:fontStyle` and
       // `app:fontWeight` in their resource XML configuration file.
-      return typefaceStyle.apply(customTypefaceCache[fontFamilyName])
+      return typefaceStyle.apply(customTypeface)
     }
 
-    val assetFontFamily = fontCache.getOrPut(fontFamilyName) { AssetFontFamily() }
+    val assetFontFamily = fontCache.computeIfAbsent(fontFamilyName) { AssetFontFamily() }
     val style = typefaceStyle.nearestStyle
     return assetFontFamily.getTypefaceForStyle(style)
         ?: createAssetTypeface(fontFamilyName, style, assetManager).also {
@@ -83,7 +88,7 @@ public class ReactFontManager {
    *
    * ReactFontManager.getInstance().addCustomFont(this, "Srisakdi", R.font.srisakdi);
    */
-  public fun addCustomFont(context: Context, fontFamily: String, fontId: Int): Unit {
+  public fun addCustomFont(context: Context, fontFamily: String, fontId: Int) {
     addCustomFont(fontFamily, ResourcesCompat.getFont(context, fontId))
   }
 
@@ -91,7 +96,7 @@ public class ReactFontManager {
    * Equivalent method to {@see addCustomFont(Context, String, int)} which accepts a Typeface
    * object.
    */
-  public fun addCustomFont(fontFamily: String, font: Typeface?): Unit {
+  public fun addCustomFont(fontFamily: String, font: Typeface?) {
     if (font != null) {
       customTypefaceCache[fontFamily] = font
     }
@@ -105,9 +110,11 @@ public class ReactFontManager {
    * @see [Typeface.ITALIC]
    * @see [Typeface.BOLD_ITALIC]
    */
-  public fun setTypeface(fontFamilyName: String, style: Int, typeface: Typeface?): Unit {
+  public fun setTypeface(fontFamilyName: String, style: Int, typeface: Typeface?) {
     if (typeface != null) {
-      fontCache.getOrPut(fontFamilyName) { AssetFontFamily() }.setTypefaceForStyle(style, typeface)
+      fontCache
+          .computeIfAbsent(fontFamilyName) { AssetFontFamily() }
+          .setTypefaceForStyle(style, typeface)
     }
   }
 
@@ -162,6 +169,8 @@ public class ReactFontManager {
     private val EXTENSIONS = arrayOf("", "_bold", "_italic", "_bold_italic")
     private val FILE_EXTENSIONS = arrayOf(".ttf", ".otf")
     private const val FONTS_ASSET_PATH = "fonts/"
+    // Android's default font family.
+    private const val DEFAULT_FAMILY = "sans-serif"
 
     private val _instance = ReactFontManager()
 
@@ -184,7 +193,16 @@ public class ReactFontManager {
           }
         }
       }
-      return Typeface.create(fontFamilyName, style)
+
+      val typeface = Typeface.create(fontFamilyName, style)
+      // Like RCTLogInfo on iOS, only log in debug builds.
+      if (ReactBuildConfig.DEBUG) {
+        // Typeface.create returns the default typeface for unknown family names.
+        if (fontFamilyName != DEFAULT_FAMILY && typeface == Typeface.defaultFromStyle(style)) {
+          Log.i(ReactConstants.TAG, "Unrecognized font family '$fontFamilyName'")
+        }
+      }
+      return typeface
     }
   }
 
@@ -192,8 +210,9 @@ public class ReactFontManager {
   private class AssetFontFamily {
     private val typefaceSparseArray: SparseArray<Typeface?> = SparseArray(4)
 
-    fun getTypefaceForStyle(style: Int): Typeface? = typefaceSparseArray[style]
+    @Synchronized fun getTypefaceForStyle(style: Int): Typeface? = typefaceSparseArray[style]
 
+    @Synchronized
     fun setTypefaceForStyle(style: Int, typeface: Typeface?) {
       typefaceSparseArray.put(style, typeface)
     }

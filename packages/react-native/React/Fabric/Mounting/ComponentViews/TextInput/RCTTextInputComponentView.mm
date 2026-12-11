@@ -11,8 +11,10 @@
 #import <react/renderer/components/iostextinput/TextInputComponentDescriptor.h>
 #import <react/renderer/textlayoutmanager/RCTAttributedTextUtils.h>
 #import <react/renderer/textlayoutmanager/TextLayoutManager.h>
+#import <react/utils/FollyConvert.h>
 
 #import <React/RCTBackedTextInputViewProtocol.h>
+#import <React/RCTLocalizedString.h>
 #import <React/RCTScrollViewComponentView.h>
 #import <React/RCTUITextField.h>
 #import <React/RCTUITextView.h>
@@ -30,6 +32,20 @@ static const CGFloat kSingleLineKeyboardBottomOffset = 15.0;
 
 using namespace facebook::react;
 
+@protocol RCTBackedTextInputViewInternal <NSObject>
+- (void)rct_invalidatePendingTextInputEdit;
+- (void)rct_enqueueTextInputEditWithRange:(NSRange)range replacementText:(NSString *)replacementText;
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+- (void)rct_setHandlesInputSuggestions:(BOOL)handlesInputSuggestions;
+#endif
+@end
+
+@interface RCTUITextField (Internal) <RCTBackedTextInputViewInternal>
+@end
+
+@interface RCTUITextView (Internal) <RCTBackedTextInputViewInternal>
+@end
+
 @interface RCTTextInputComponentView () <
     RCTBackedTextInputDelegate,
     RCTTextInputViewProtocol
@@ -38,13 +54,16 @@ using namespace facebook::react;
     UIDropInteractionDelegate
 #endif
     >
+
+- (BOOL)enqueueMaxLengthCorrectionIfNeeded;
+
 @end
 
 static NSSet<NSNumber *> *returnKeyTypesSet;
 
 @implementation RCTTextInputComponentView {
   TextInputShadowNode::ConcreteState::Shared _state;
-  UIView<RCTBackedTextInputViewProtocol> *_backedTextInputView;
+  UIView<RCTBackedTextInputViewProtocol, RCTBackedTextInputViewInternal> *_backedTextInputView;
   NSUInteger _mostRecentEventCount;
   NSAttributedString *_lastStringStateWasUpdatedWith;
 
@@ -139,9 +158,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
-  if (facebook::react::ReactNativeFeatureFlags::enableFontScaleChangesUpdatingLayout() &&
-      UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
-          previousTraitCollection.preferredContentSizeCategory) {
+  if (UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
+      previousTraitCollection.preferredContentSizeCategory) {
     const auto &newTextInputProps = static_cast<const TextInputProps &>(*_props);
     _backedTextInputView.defaultTextAttributes =
         RCTNSTextAttributesFromTextAttributes(newTextInputProps.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
@@ -165,7 +183,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   } else {
     // Focus on text selection frame
     focusRect = selection.rect;
-    BOOL isMultiline = [_backedTextInputView isKindOfClass:[UITextView class]];
+    BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
+                              : [_backedTextInputView isKindOfClass:[UITextView class]];
     if (!isMultiline) {
       focusRect.size.height += kSingleLineKeyboardBottomOffset;
     }
@@ -193,18 +212,38 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   const auto &newTextInputProps = static_cast<const TextInputProps &>(*props);
 
   // Traits:
+  BOOL needsReloadInputViews = NO;
+
   if (newTextInputProps.multiline != oldTextInputProps.multiline) {
     [self _setMultiline:newTextInputProps.multiline];
   }
 
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+  if (@available(iOS 18.4, *)) {
+    const auto &context = newTextInputProps.conversationContext;
+    if (context != oldTextInputProps.conversationContext || (context && !oldProps)) {
+      UIConversationContext *conversationContext =
+          context ? RCTTextInputConversationContextFromJSON(convertFollyDynamicToId(*context)) : nil;
+      _backedTextInputView.conversationContext = conversationContext;
+      // The keyboard reads the context on open, so notify UIKit if the input is already focused.
+      if (_backedTextInputView.isFirstResponder) {
+        [_backedTextInputView.inputDelegate conversationContext:conversationContext didChange:_backedTextInputView];
+      }
+    }
+    [_backedTextInputView rct_setHandlesInputSuggestions:newTextInputProps.onInsertInputSuggestion];
+  }
+#endif
+
   if (newTextInputProps.traits.autocapitalizationType != oldTextInputProps.traits.autocapitalizationType) {
     _backedTextInputView.autocapitalizationType =
         RCTUITextAutocapitalizationTypeFromAutocapitalizationType(newTextInputProps.traits.autocapitalizationType);
+    needsReloadInputViews = YES;
   }
 
   if (newTextInputProps.traits.autoCorrect != oldTextInputProps.traits.autoCorrect) {
     _backedTextInputView.autocorrectionType =
         RCTUITextAutocorrectionTypeFromOptionalBool(newTextInputProps.traits.autoCorrect);
+    needsReloadInputViews = YES;
   }
 
   if (newTextInputProps.traits.contextMenuHidden != oldTextInputProps.traits.contextMenuHidden) {
@@ -236,6 +275,14 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   if (newTextInputProps.traits.spellCheck != oldTextInputProps.traits.spellCheck) {
     _backedTextInputView.spellCheckingType =
         RCTUITextSpellCheckingTypeFromOptionalBool(newTextInputProps.traits.spellCheck);
+    needsReloadInputViews = YES;
+  }
+
+  // Without the call to reloadInputViews, a change to the capitalization, autocorrection or spell checking of the
+  // focused field (the first responder) doesn't reach the keyboard until the field loses and regains focus. One
+  // reload covers all three when they change together.
+  if (needsReloadInputViews && _backedTextInputView.isFirstResponder) {
+    [_backedTextInputView reloadInputViews];
   }
 
   if (newTextInputProps.traits.caretHidden != oldTextInputProps.traits.caretHidden) {
@@ -257,10 +304,18 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 
   if (newTextInputProps.traits.keyboardType != oldTextInputProps.traits.keyboardType) {
     _backedTextInputView.keyboardType = RCTUIKeyboardTypeFromKeyboardType(newTextInputProps.traits.keyboardType);
+    // Without the call to reloadInputViews, the keyboard will not change until the textInput field (the first
+    // responder) loses and regains focus.
+    if (_backedTextInputView.isFirstResponder) {
+      [_backedTextInputView reloadInputViews];
+    }
   }
 
   if (newTextInputProps.traits.returnKeyType != oldTextInputProps.traits.returnKeyType) {
     _backedTextInputView.returnKeyType = RCTUIReturnKeyTypeFromReturnKeyType(newTextInputProps.traits.returnKeyType);
+    if (_backedTextInputView.isFirstResponder) {
+      [_backedTextInputView reloadInputViews];
+    }
   }
 
   if (newTextInputProps.traits.textContentType != oldTextInputProps.traits.textContentType) {
@@ -280,7 +335,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     [self _setShowSoftInputOnFocus:newTextInputProps.traits.showSoftInputOnFocus];
   }
 
-  // Traits `blurOnSubmit`, `clearTextOnFocus`, and `selectTextOnFocus` were omitted intentionally here
+  // Traits `clearTextOnFocus` and `selectTextOnFocus` were omitted intentionally here
   // because they are being checked on-demand.
 
   // Other props:
@@ -352,8 +407,12 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   }
 
   if (_mostRecentEventCount == _state->getData().mostRecentEventCount) {
+    NSAttributedString *attributedString = RCTNSAttributedStringFromAttributedStringBox(data.attributedStringBox);
+    if (![attributedString.string isEqualToString:_backedTextInputView.attributedText.string]) {
+      [_backedTextInputView rct_invalidatePendingTextInputEdit];
+    }
     _comingFromJS = YES;
-    [self _setAttributedString:RCTNSAttributedStringFromAttributedStringBox(data.attributedStringBox)];
+    [self _setAttributedString:attributedString];
     _comingFromJS = NO;
   }
 }
@@ -377,6 +436,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
+  [_backedTextInputView rct_invalidatePendingTextInputEdit];
   _state.reset();
   _backedTextInputView.attributedText = nil;
   _mostRecentEventCount = 0;
@@ -388,6 +448,12 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   _backedTextInputView.inputAccessoryView = nil;
   _hasInputAccessoryView = false;
   [_backedTextInputView resignFirstResponder];
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+  if (@available(iOS 18.4, *)) {
+    [_backedTextInputView rct_setHandlesInputSuggestions:NO];
+    _backedTextInputView.conversationContext = nil;
+  }
+#endif
 }
 
 #pragma mark - RCTBackedTextInputDelegate
@@ -457,6 +523,11 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     }
   }
 
+  if (facebook::react::ReactNativeFeatureFlags::deferTextInputTruncationIOS() &&
+      _backedTextInputView.markedTextRange != nil) {
+    return text;
+  }
+
   if (props.maxLength < std::numeric_limits<int>::max()) {
     NSInteger allowedLength = props.maxLength - _backedTextInputView.attributedText.string.length + range.length;
 
@@ -484,9 +555,40 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   return YES;
 }
 
+- (BOOL)enqueueMaxLengthCorrectionIfNeeded
+{
+  if (!facebook::react::ReactNativeFeatureFlags::deferTextInputTruncationIOS() ||
+      _backedTextInputView.markedTextRange != nil) {
+    return NO;
+  }
+
+  const auto &props = static_cast<const TextInputProps &>(*_props);
+  NSString *text = _backedTextInputView.attributedText.string;
+  if (props.maxLength < 0 || text.length <= static_cast<NSUInteger>(props.maxLength)) {
+    return NO;
+  }
+
+  auto truncationLocation = static_cast<NSUInteger>(props.maxLength);
+  if (truncationLocation > 0) {
+    NSRange characterRange = [text rangeOfComposedCharacterSequenceAtIndex:truncationLocation - 1];
+    if (NSMaxRange(characterRange) > truncationLocation) {
+      truncationLocation = characterRange.location;
+    }
+  }
+
+  [_backedTextInputView
+      rct_enqueueTextInputEditWithRange:NSMakeRange(truncationLocation, text.length - truncationLocation)
+                        replacementText:@""];
+  return YES;
+}
+
 - (void)textInputDidChange
 {
   if (_comingFromJS) {
+    return;
+  }
+
+  if ([self enqueueMaxLengthCorrectionIfNeeded]) {
     return;
   }
 
@@ -509,6 +611,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     return;
   }
 
+  if ([self enqueueMaxLengthCorrectionIfNeeded]) {
+    return;
+  }
+
   // T207198334: Setting a new AttributedString (_comingFromJS) will trigger a selection change before the backing
   // string is updated, so indicies won't point to what we want yet. Only respond to user selection change, and let
   // `_setAttributedString` handle updating typing attributes if content changes.
@@ -525,12 +631,51 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   }
 }
 
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+- (void)textInputDidInsertInputSuggestion:(UIInputSuggestion *)suggestion API_AVAILABLE(ios(18.4))
+{
+  if (!_eventEmitter) {
+    return;
+  }
+
+  TextInputEventEmitter::InputSuggestionMetrics metrics;
+  if ([suggestion isKindOfClass:[UISmartReplySuggestion class]]) {
+    metrics.kind = TextInputEventEmitter::InputSuggestionKind::SmartReply;
+    metrics.smartReply = RCTStringFromNSString(((UISmartReplySuggestion *)suggestion).smartReply ?: @"");
+  } else {
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270000
+    if (@available(iOS 27.0, *)) {
+      if ([suggestion isKindOfClass:[UIPhotoSearchSuggestion class]]) {
+        UIPhotoSearchSuggestion *photoSearch = (UIPhotoSearchSuggestion *)suggestion;
+        auto toVector = [](NSArray<NSString *> *values) {
+          std::vector<std::string> result;
+          result.reserve(values.count);
+          for (NSString *value in values) {
+            result.push_back(RCTStringFromNSString(value));
+          }
+          return result;
+        };
+        metrics.kind = TextInputEventEmitter::InputSuggestionKind::PhotoSearch;
+        metrics.whoValues = toVector(photoSearch.whoValues);
+        metrics.whatValues = toVector(photoSearch.whatValues);
+        metrics.whereValues = toVector(photoSearch.whereValues);
+        metrics.whenValues = toVector(photoSearch.whenValues);
+      }
+    }
+#endif
+  }
+  static_cast<const TextInputEventEmitter &>(*_eventEmitter).onInsertInputSuggestion(metrics);
+}
+#endif
+
 #pragma mark - RCTBackedTextInputDelegate (UIScrollViewDelegate)
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView
 {
   if (_eventEmitter) {
-    static_cast<const TextInputEventEmitter &>(*_eventEmitter).onScroll([self _textInputMetrics]);
+    auto metrics = [self _textInputMetrics];
+    metrics.responderIgnoreScroll = !(scrollView.isDragging || scrollView.isDecelerating);
+    static_cast<const TextInputEventEmitter &>(*_eventEmitter).onScroll(metrics);
   }
 }
 
@@ -541,9 +686,20 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   RCTTextInputHandleCommand(self, commandName, args);
 }
 
+#if TARGET_OS_TV
+- (UIView *)viewToFocus
+{
+  return _backedTextInputView;
+}
+#endif
+
 - (void)focus
 {
+#if TARGET_OS_TV
+  [super focus];
+#else
   [_backedTextInputView becomeFirstResponder];
+#endif
 
   const auto &props = static_cast<const TextInputProps &>(*_props);
 
@@ -573,6 +729,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   if (_mostRecentEventCount != eventCount) {
     return;
   }
+  [_backedTextInputView rct_invalidatePendingTextInputEdit];
   _comingFromJS = YES;
   if (value && ![value isEqualToString:_backedTextInputView.attributedText.string]) {
     NSAttributedString *attributedString =
@@ -603,25 +760,25 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 {
   switch (returnKeyType) {
     case UIReturnKeyGo:
-      return @"Go";
+      return RCTLocalizedString("Go", "keyboard return key button label for go action");
     case UIReturnKeyNext:
-      return @"Next";
+      return RCTLocalizedString("Next", "keyboard return key button label for next action");
     case UIReturnKeySearch:
-      return @"Search";
+      return RCTLocalizedString("Search", "keyboard return key button label for search action");
     case UIReturnKeySend:
-      return @"Send";
+      return RCTLocalizedString("Send", "keyboard return key button label for send action");
     case UIReturnKeyYahoo:
-      return @"Yahoo";
+      return RCTLocalizedString("Yahoo", "keyboard return key button label for Yahoo");
     case UIReturnKeyGoogle:
-      return @"Google";
+      return RCTLocalizedString("Google", "keyboard return key button label for Google");
     case UIReturnKeyRoute:
-      return @"Route";
+      return RCTLocalizedString("Route", "keyboard return key button label for route action");
     case UIReturnKeyJoin:
-      return @"Join";
+      return RCTLocalizedString("Join", "keyboard return key button label for join action");
     case UIReturnKeyEmergencyCall:
-      return @"Emergency Call";
+      return RCTLocalizedString("Emergency Call", "keyboard return key button label for emergency call action");
     default:
-      return @"Done";
+      return RCTLocalizedString("Done", "keyboard return key button label for done action");
   }
 }
 
@@ -774,19 +931,26 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   UITextRange *selectedRange = _backedTextInputView.selectedTextRange;
   NSInteger oldTextLength = _backedTextInputView.attributedText.string.length;
   _backedTextInputView.attributedText = attributedString;
-  // Updating the UITextView attributedText, for example changing the lineHeight, the color or adding
-  // a new paragraph with \n, causes the cursor to move to the end of the Text and scroll.
-  // This is fixed by restoring the cursor position and scrolling to that position (iOS issue 652653).
-  // Maintaining a cursor position relative to the end of the old text.
-  NSInteger offsetStart = [_backedTextInputView offsetFromPosition:_backedTextInputView.beginningOfDocument
-                                                        toPosition:selectedRange.start];
-  NSInteger offsetFromEnd = oldTextLength - offsetStart;
-  NSInteger newOffset = attributedString.string.length - offsetFromEnd;
-  UITextPosition *position = [_backedTextInputView positionFromPosition:_backedTextInputView.beginningOfDocument
-                                                                 offset:newOffset];
-  [_backedTextInputView setSelectedTextRange:[_backedTextInputView textRangeFromPosition:position toPosition:position]
-                              notifyDelegate:YES];
-  [_backedTextInputView scrollRangeToVisible:NSMakeRange(offsetStart, 0)];
+  // A single-line input that is not being edited has no cursor to keep: UIKit places one when editing begins.
+  // Restoring it anyway makes UIKit scroll the field editor to it when the text doesn't fit, and the editor keeps
+  // that offset after the text fits again, so text typed later in this view (also after recycling) is drawn too high.
+  BOOL isMultiline = _props ? static_cast<const TextInputProps &>(*_props).multiline
+                            : [_backedTextInputView isKindOfClass:[UITextView class]];
+  if (isMultiline || _backedTextInputView.isFirstResponder) {
+    // Updating the UITextView attributedText, for example changing the lineHeight, the color or adding
+    // a new paragraph with \n, causes the cursor to move to the end of the Text and scroll.
+    // This is fixed by restoring the cursor position and scrolling to that position (iOS issue 652653).
+    // Maintaining a cursor position relative to the end of the old text.
+    NSInteger offsetStart = [_backedTextInputView offsetFromPosition:_backedTextInputView.beginningOfDocument
+                                                          toPosition:selectedRange.start];
+    NSInteger offsetFromEnd = oldTextLength - offsetStart;
+    NSInteger newOffset = attributedString.string.length - offsetFromEnd;
+    UITextPosition *position = [_backedTextInputView positionFromPosition:_backedTextInputView.beginningOfDocument
+                                                                   offset:newOffset];
+    [_backedTextInputView setSelectedTextRange:[_backedTextInputView textRangeFromPosition:position toPosition:position]
+                                notifyDelegate:YES];
+    [_backedTextInputView scrollRangeToVisible:NSMakeRange(offsetStart, 0)];
+  }
 
   // A zero-length selection range can cause the caret position to change on iOS,
   // and we have already updated the caret position, so we can safely ignore caret changing in this place.
@@ -824,7 +988,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 - (void)_setMultiline:(BOOL)multiline
 {
   [_backedTextInputView removeFromSuperview];
-  UIView<RCTBackedTextInputViewProtocol> *backedTextInputView = multiline ? [RCTUITextView new] : [RCTUITextField new];
+  UIView<RCTBackedTextInputViewProtocol, RCTBackedTextInputViewInternal> *backedTextInputView =
+      multiline ? [RCTUITextView new] : [RCTUITextField new];
   backedTextInputView.frame = _backedTextInputView.frame;
   RCTCopyBackedTextInput(_backedTextInputView, backedTextInputView);
   _backedTextInputView = backedTextInputView;
@@ -870,8 +1035,12 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
                      }
                    }];
 
-  BOOL shouldFallbackToBareTextComparison =
-      [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"dictation"] ||
+  BOOL shouldFallbackDictation = [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"dictation"];
+  if (@available(iOS 16.0, *)) {
+    shouldFallbackDictation = shouldFallbackDictation || _backedTextInputView.dictationRecognizing;
+  }
+
+  BOOL shouldFallbackToBareTextComparison = shouldFallbackDictation ||
       [_backedTextInputView.textInputMode.primaryLanguage isEqualToString:@"ko-KR"] ||
       _backedTextInputView.markedTextRange || _backedTextInputView.isSecureTextEntry || fontHasBeenUpdatedBySystem;
 

@@ -10,7 +10,7 @@
 
 let initialized = false;
 
-export default function setUpDefaltReactNativeEnvironment(
+export default function setUpDefaultReactNativeEnvironment(
   enableDeveloperTools: boolean = true,
 ) {
   if (initialized) {
@@ -21,8 +21,9 @@ export default function setUpDefaltReactNativeEnvironment(
 
   require('../../../Libraries/Core/setUpGlobals');
   require('./setUpDOM').default();
-  require('../../../Libraries/Core/setUpPerformance');
+  require('./setUpPerformance').default();
   require('../../../Libraries/Core/polyfillPromise');
+  require('../../../Libraries/Core/polyfillArrayES2023Methods');
   require('../../../Libraries/Core/setUpTimers');
   if (__DEV__ && enableDeveloperTools) {
     require('../../../Libraries/Core/setUpReactDevTools');
@@ -52,5 +53,11 @@ export default function setUpDefaltReactNativeEnvironment(
     require('../../../src/private/featureflags/ReactNativeFeatureFlags').enableMutationObserverByDefault()
   ) {
     require('./setUpMutationObserver').default();
+  }
+
+  if (
+    require('../../../src/private/featureflags/ReactNativeFeatureFlags').enableResizeObserverByDefault()
+  ) {
+    require('./setUpResizeObserver').default();
   }
 }

@@ -7,14 +7,17 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/RendererCore.h>
+#include <React/Utils.h>
 #include <react/jni/SafeReleaseJniRef.h>
 #include <react/renderer/attributedstring/AttributedStringBox.h>
 #include <react/renderer/attributedstring/ParagraphAttributes.h>
-#include <react/renderer/core/LayoutConstraints.h>
 #include <react/renderer/textlayoutmanager/JPreparedLayout.h>
 #include <react/renderer/textlayoutmanager/TextLayoutContext.h>
 #include <react/renderer/textlayoutmanager/TextMeasureCache.h>
-#include <react/utils/ContextContainer.h>
+#include <react/utils/SimpleThreadSafeCache.h>
 
 #include <fbjni/fbjni.h>
 #include <memory>
@@ -29,7 +32,49 @@ class TextLayoutManager;
  */
 class TextLayoutManager {
  public:
-  using PreparedTextLayout = SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>;
+  /*
+   * A prepared layout's Java object. Copies share one JNI global reference, so
+   * returning a cached layout or storing it in state doesn't create another.
+   */
+  class PreparedTextLayout {
+   public:
+    PreparedTextLayout() = default;
+    explicit PreparedTextLayout(jni::global_ref<JPreparedLayout> ref)
+        : ref_(std::make_shared<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>>(std::move(ref)))
+    {
+    }
+
+    PreparedTextLayout withDivergentReactTags() const
+    {
+      return {ref_, true};
+    }
+
+    JPreparedLayout::javaobject get() const
+    {
+      return ref_ ? ref_->get() : nullptr;
+    }
+
+    bool hasDivergentReactTags() const noexcept
+    {
+      return hasDivergentReactTags_;
+    }
+
+    explicit operator bool() const noexcept
+    {
+      return ref_ && *ref_;
+    }
+
+   private:
+    PreparedTextLayout(
+        std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref,
+        bool hasDivergentReactTags)
+        : ref_(std::move(ref)), hasDivergentReactTags_(hasDivergentReactTags)
+    {
+    }
+
+    std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref_;
+    bool hasDivergentReactTags_{false};
+  };
 
   TextLayoutManager(const std::shared_ptr<const ContextContainer> &contextContainer);
 

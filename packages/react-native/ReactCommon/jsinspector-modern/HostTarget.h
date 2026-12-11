@@ -7,7 +7,8 @@
 
 #pragma once
 
-#include "ExecutionContextManager.h"
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include "HostCommand.h"
 #include "InspectorInterfaces.h"
 #include "InstanceTarget.h"
@@ -17,6 +18,7 @@
 #include "WeakList.h"
 
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -41,6 +43,7 @@
 
 namespace facebook::react::jsinspector_modern {
 
+class ExecutionContextManager;
 class HostTargetSession;
 class HostAgent;
 class HostTracingAgent;

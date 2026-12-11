@@ -13,6 +13,8 @@
 #include <react/renderer/debug/DebugStringConvertibleItem.h>
 #include <react/utils/FloatComparison.h>
 
+#include <cmath>
+
 namespace facebook::react {
 
 static TextAttributes convertRawProp(
@@ -67,6 +69,12 @@ static TextAttributes convertRawProp(
       "fontVariant",
       sourceTextAttributes.fontVariant,
       defaultTextAttributes.fontVariant);
+  textAttributes.fontVariationSettings = convertRawProp(
+      context,
+      rawProps,
+      "fontVariationSettings",
+      sourceTextAttributes.fontVariationSettings,
+      defaultTextAttributes.fontVariationSettings);
   textAttributes.allowFontScaling = convertRawProp(
       context,
       rawProps,
@@ -262,6 +270,12 @@ void BaseTextProps::setProp(
     REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, fontVariant, "fontVariant");
     REBUILD_FIELD_SWITCH_CASE(
+        defaults,
+        value,
+        textAttributes,
+        fontVariationSettings,
+        "fontVariationSettings");
+    REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, allowFontScaling, "allowFontScaling");
     REBUILD_FIELD_SWITCH_CASE(
         defaults,
@@ -393,6 +407,14 @@ void BaseTextProps::appendTextAttributesProps(
         : folly::dynamic(nullptr);
   }
 
+  if (textAttributes.fontVariationSettings !=
+      oldProps->textAttributes.fontVariationSettings) {
+    result["fontVariationSettings"] =
+        textAttributes.fontVariationSettings.has_value()
+        ? folly::dynamic(*textAttributes.fontVariationSettings)
+        : folly::dynamic(nullptr);
+  }
+
   if (textAttributes.allowFontScaling !=
       oldProps->textAttributes.allowFontScaling) {
     result["allowFontScaling"] = textAttributes.allowFontScaling.has_value()
@@ -416,7 +438,9 @@ void BaseTextProps::appendTextAttributesProps(
   if (!floatEquality(
           textAttributes.letterSpacing,
           oldProps->textAttributes.letterSpacing)) {
-    result["letterSpacing"] = textAttributes.letterSpacing;
+    result["letterSpacing"] = std::isnan(textAttributes.letterSpacing)
+        ? folly::dynamic(nullptr)
+        : textAttributes.letterSpacing;
   }
 
   if (textAttributes.textTransform != oldProps->textAttributes.textTransform) {

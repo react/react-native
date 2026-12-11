@@ -10,8 +10,6 @@
 
 import Event, {type EventInit} from '../../webapis/dom/events/Event';
 
-// flowlint unsafe-getters-setters:off
-
 export type DispatchConfig =
   | Readonly<{registrationName: string, dependencies?: ReadonlyArray<string>}>
   | Readonly<{
@@ -30,38 +28,28 @@ export type DispatchConfig =
  * dispatching.
  */
 export default class LegacySyntheticEvent extends Event {
-  _nativeEvent: {[string]: unknown};
-  _propagationStopped: boolean;
+  _nativeEvent: {[key: string]: unknown};
   _dispatchConfig: DispatchConfig | null;
 
   constructor(
     type: string,
     options: EventInit,
-    nativeEvent: {[string]: unknown},
+    nativeEvent: {[key: string]: unknown},
     dispatchConfig?: ?DispatchConfig,
   ) {
     super(type, options);
     this._nativeEvent = nativeEvent;
-    this._propagationStopped = false;
     this._dispatchConfig = dispatchConfig ?? null;
   }
 
-  get nativeEvent(): {[string]: unknown} {
+  // $FlowFixMe[unsafe-getters-setters]
+  get nativeEvent(): {[key: string]: unknown} {
     return this._nativeEvent;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get dispatchConfig(): DispatchConfig | null {
     return this._dispatchConfig;
-  }
-
-  stopPropagation(): void {
-    super.stopPropagation();
-    this._propagationStopped = true;
-  }
-
-  stopImmediatePropagation(): void {
-    super.stopImmediatePropagation();
-    this._propagationStopped = true;
   }
 
   /**
@@ -85,6 +73,6 @@ export default class LegacySyntheticEvent extends Event {
    * has been called.
    */
   isPropagationStopped(): boolean {
-    return this._propagationStopped;
+    return this.cancelBubble;
   }
 }

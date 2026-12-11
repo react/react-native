@@ -8,8 +8,6 @@
  * @format
  */
 
-const {isTaggedLatest} = require('../scm-utils');
-
 let execResult = null;
 
 jest
@@ -26,16 +24,18 @@ jest
       process.exit(exitCode);
     },
   }))
-  .mock('fs', () => ({
+  .mock('node:fs', () => ({
     existsSync: jest.fn().mockImplementation(_ => true),
   }))
-  .mock('path', () => ({
+  .mock('node:path', () => ({
     dirname: jest
       .fn()
       .mockImplementation(filePath =>
         filePath.includes('/') ? filePath.split('/')[0] : '.',
       ),
   }));
+
+const {isTaggedLatest} = require('../scm-utils');
 
 describe('scm-utils', () => {
   beforeEach(() => {

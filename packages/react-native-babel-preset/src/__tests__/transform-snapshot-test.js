@@ -13,8 +13,8 @@
 // $FlowExpectedError[untyped-import] - Preset is untyped
 const preset = require('../index');
 const babel = require('@babel/core');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const FIXTURES_DIR = path.join(__dirname, '__fixtures__');
 const OUTPUT_DIR = path.join(FIXTURES_DIR, 'output');
@@ -107,18 +107,6 @@ const testConfigs = [
     description: 'Without babel runtime helpers',
   },
   {
-    name: 'hermes-stable-dev-preserve-class-private',
-    options: {
-      dev: true,
-      unstable_transformProfile: 'hermes-stable',
-      customTransformOptions: {
-        unstable_preserveClassPrivate: true,
-      },
-    },
-    description:
-      'Hermes stable transform profile in development mode with unstable_preserveClassPrivate enabled',
-  },
-  {
     name: 'hermes-stable-dev-preserve-async',
     options: {
       dev: true,
@@ -158,7 +146,7 @@ const testConfigs = [
 
 function transformCode(
   code: string,
-  options: {[string]: unknown},
+  options: {[key: string]: unknown},
 ): string | null {
   const result = babel.transformSync(code, {
     babelrc: false,
@@ -167,6 +155,33 @@ function transformCode(
     presets: [[preset, options]],
     sourceMaps: false,
     compact: false,
+  });
+  return result?.code ?? null;
+}
+
+function transformCodeWithSourceOptimization(
+  code: string,
+  options: {[key: string]: unknown},
+): string | null {
+  const config = preset.getPreset(code, options);
+  const result = babel.transformSync(code, {
+    ...config,
+    babelrc: false,
+    configFile: false,
+    filename: MOCK_FILENAME,
+    sourceMaps: false,
+  });
+  return result?.code ?? null;
+}
+
+function transformWithoutBabelApi(code: string): string | null {
+  const config = preset.getPreset(code, {dev: false});
+  const result = babel.transformSync(code, {
+    ...config,
+    babelrc: false,
+    configFile: false,
+    filename: MOCK_FILENAME,
+    sourceMaps: false,
   });
   return result?.code ?? null;
 }
@@ -181,7 +196,10 @@ function ensureDirectoryExists(dir: string): void {
   }
 }
 
-function makeHeader(description: string, options: {[string]: unknown}): string {
+function makeHeader(
+  description: string,
+  options: {[key: string]: unknown},
+): string {
   return `/**
  * Copyright (c) Meta Platforms, Inc. and affiliates.
  *
@@ -267,6 +285,54 @@ describe('react-native-babel-preset transform snapshots', () => {
   );
 
   describe('specific feature transformations', () => {
+    it('builds the default config without options or a Babel API', () => {
+      expect(() => preset()).not.toThrow();
+    });
+
+    it('uses the default transform profile without a Babel API', () => {
+      const result = transformWithoutBabelApi('class Animal {}');
+      expect(result).toContain('class Animal');
+    });
+
+    it('adds display names when React.createClass contains trivia', () => {
+      const code = `
+        const Component = React /* comment */ . createClass({
+          render() { return null; }
+        });
+      `;
+      const result = transformCodeWithSourceOptimization(code, {dev: false});
+      expect(result).toContain('displayName:"Component"');
+    });
+
+    it('runs codegen when the type arguments are separated by trivia', () => {
+      const code = `
+        // @flow strict-local
+        import {
+          codegenNativeComponent,
+          type HostComponent,
+          type ViewProps,
+        } from 'react-native';
+
+        type NativeProps = Readonly<{
+          ...ViewProps,
+        }>;
+
+        export default codegenNativeComponent /* comment */ <NativeProps>(
+          'View',
+        ) as HostComponent<NativeProps>;
+      `;
+      const config = preset.getPreset(code, {});
+      const result = babel.transformSync(code, {
+        ...config,
+        babelrc: false,
+        configFile: false,
+        filename: MOCK_FILENAME,
+        sourceMaps: false,
+      });
+
+      expect(result?.code).toContain('__INTERNAL_VIEW_CONFIG');
+    });
+
     it('handles async generators', () => {
       const code = `
         async function* gen() {
@@ -279,22 +345,47 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).toContain('_wrapAsyncGenerator');
     });
 
-    it('handles optional chaining', () => {
+    it('preserves optional chaining in dev with hermes-stable profile', () => {
       const code = `const x = obj?.a?.b?.c;`;
       const result = transformCode(code, {
         dev: true,
         unstable_transformProfile: 'hermes-stable',
       });
-      expect(result).not.toContain('?.');
+      expect(result).toContain('obj?.a?.b?.c');
     });
 
-    it('handles nullish coalescing', () => {
+    it('preserves nullish coalescing in dev with hermes-stable profile', () => {
       const code = `const x = a ?? b;`;
       const result = transformCode(code, {
         dev: true,
         unstable_transformProfile: 'hermes-stable',
       });
-      expect(result).not.toContain('??');
+      expect(result).toContain('a ?? b');
+    });
+
+    it('preserves generators, for-of and optional catch binding in dev without Babel runtime', () => {
+      const code = `
+        function* gen() {
+          try {
+            yield 1;
+          } catch {
+            yield 2;
+          }
+        }
+        for (const x of gen()) {
+          console.log(x);
+        }
+      `;
+      const result = transformCode(code, {
+        dev: true,
+        unstable_transformProfile: 'hermes-stable',
+        enableBabelRuntime: false,
+      });
+      expect(result).toContain('function* gen()');
+      expect(result).toContain('x of gen()');
+      expect(result).toContain('catch {');
+      expect(result).not.toContain('_regenerator');
+      expect(result).not.toContain('_createForOfIteratorHelperLoose');
     });
 
     it('handles flow enums', () => {
@@ -304,7 +395,9 @@ describe('react-native-babel-preset transform snapshots', () => {
         const s: Status = Status.Active;
       `;
       const result = transformCode(code, {dev: false});
-      expect(result).toContain('Status');
+      expect(result).toContain(
+        'var Status = require("flow-enums-runtime").Mirrored(["Active", "Inactive"]);',
+      );
     });
 
     it('preserves classes with hermes-stable profile in prod', () => {
@@ -367,7 +460,9 @@ describe('react-native-babel-preset transform snapshots', () => {
     it('handles destructuring with defaults', () => {
       const code = `const {a, b = 10, ...rest} = obj;`;
       const result = transformCode(code, {dev: false});
-      expect(result).toContain('_objectWithoutProperties');
+      expect(result).toContain('b = 10');
+      expect(result).toContain('...rest');
+      expect(result).not.toContain('_objectWithoutProperties');
     });
 
     it('handles JSX transformation', () => {
@@ -408,40 +503,98 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).toContain('export');
     });
 
-    it('preserves private class fields with unstable_preserveClassPrivate', () => {
+    it('preserves private class elements with Hermes V1 profiles', () => {
       const code = `
         class Counter {
           #count = 0;
           #privateMethod() { return this.#count; }
           increment() { this.#count++; }
+          static isCounter(value) { return #count in value; }
         }
       `;
-      const result = transformCode(code, {
-        dev: false,
-        unstable_transformProfile: 'hermes-stable',
-        customTransformOptions: {
-          unstable_preserveClassPrivate: true,
-        },
-      });
-      expect(result).toContain('#count');
-      expect(result).toContain('#privateMethod');
+      for (const unstable_transformProfile of [
+        'hermes-stable',
+        'hermes-canary',
+      ]) {
+        for (const dev of [false, true]) {
+          const result = transformCode(code, {dev, unstable_transformProfile});
+          expect(result).toContain('#count = 0');
+          expect(result).toContain('#privateMethod()');
+          expect(result).toContain('#count in value');
+          expect(result).not.toContain('_classPrivateFieldLooseKey');
+        }
+      }
     });
 
-    it('transforms private class fields without unstable_preserveClassPrivate', () => {
+    it('transforms private class fields when the profile lowers classes', () => {
       const code = `
         class Counter {
           #count = 0;
           #privateMethod() { return this.#count; }
-          increment() { this.#count++; }
         }
       `;
       const result = transformCode(code, {
         dev: false,
-        unstable_transformProfile: 'hermes-stable',
+        unstable_transformProfile: 'hermes-legacy',
       });
       expect(result).not.toContain('#count');
       expect(result).not.toContain('#privateMethod');
       expect(result).toContain('_classPrivateFieldLooseKey');
+    });
+
+    it('preserves class static blocks with hermes-stable profile', () => {
+      const code = `
+        class Config {
+          static #secret = 1;
+          static {
+            Config.value = Config.#secret;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+      });
+      expect(result).toContain('static {');
+      expect(result).toContain('#secret');
+    });
+
+    it('transforms class static blocks when the profile lowers classes', () => {
+      const code = `
+        class Config {
+          static value = 0;
+          static {
+            Config.value = 2;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-legacy',
+      });
+      expect(result).not.toContain('static {');
+      expect(result).toContain('Config.value = 2');
+    });
+
+    it('transforms class static blocks that use private fields and super', () => {
+      const code = `
+        class Base {
+          static base = 1;
+        }
+        class Config extends Base {
+          static #secret = 1;
+          static value = 0;
+          static {
+            Config.value = Config.#secret + super.base;
+          }
+        }
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-legacy',
+      });
+      expect(result).not.toContain('static {');
+      expect(result).not.toContain('#secret');
     });
 
     it('preserves async/await with unstable_preserveAsync', () => {
@@ -450,6 +603,23 @@ describe('react-native-babel-preset transform snapshots', () => {
           const response = await fetch('/api');
           return response.json();
         }
+        const fetchJson = async url => (await fetch(url)).json();
+      `;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+        customTransformOptions: {
+          unstable_preserveAsync: true,
+        },
+      });
+      expect(result).toContain('async function fetchData');
+      expect(result).toContain('await fetch');
+      expect(result).toContain('async url =>');
+      expect(result).not.toContain('_asyncToGenerator');
+    });
+
+    it('lowers async generators with unstable_preserveAsync', () => {
+      const code = `
         async function* asyncGen() {
           yield await Promise.resolve(1);
           yield await Promise.resolve(2);
@@ -462,11 +632,9 @@ describe('react-native-babel-preset transform snapshots', () => {
           unstable_preserveAsync: true,
         },
       });
-      expect(result).toContain('async function fetchData');
-      expect(result).toContain('await fetch');
-      expect(result).toContain('async function* asyncGen');
+      expect(result).not.toMatch(/async\s+function\s*\*/);
+      expect(result).toContain('_wrapAsyncGenerator');
       expect(result).not.toContain('_asyncToGenerator');
-      expect(result).not.toContain('_wrapAsyncGenerator');
     });
 
     it('transforms async/await without unstable_preserveAsync', () => {
@@ -543,13 +711,16 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).not.toContain('_slicedToArray');
     });
 
-    it('transforms destructuring without unstable_preserveDestructuring', () => {
+    it('transforms destructuring when unstable_preserveDestructuring is false', () => {
       const code = `
         const {a, b, ...rest} = obj;
       `;
       const result = transformCode(code, {
         dev: false,
         unstable_transformProfile: 'hermes-stable',
+        customTransformOptions: {
+          unstable_preserveDestructuring: false,
+        },
       });
       expect(result).toContain('_objectWithoutProperties');
     });

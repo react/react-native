@@ -86,6 +86,9 @@ static jsi::Value textInputMetricsScrollPayload(
       "zoomScale",
       textInputMetrics.zoomScale != 0.0f ? textInputMetrics.zoomScale : 1);
 
+  payload.setProperty(
+      runtime, "responderIgnoreScroll", textInputMetrics.responderIgnoreScroll);
+
   return payload;
 };
 
@@ -130,6 +133,57 @@ static jsi::Value keyPressMetricsPayload(
       runtime, "key", jsi::String::createFromUtf8(runtime, key));
   return payload;
 };
+
+static jsi::Array stringArrayPayload(
+    jsi::Runtime& runtime,
+    const std::vector<std::string>& values) {
+  auto array = jsi::Array(runtime, values.size());
+  for (size_t i = 0; i < values.size(); i++) {
+    array.setValueAtIndex(
+        runtime, i, jsi::String::createFromUtf8(runtime, values[i]));
+  }
+  return array;
+}
+
+static jsi::Value inputSuggestionPayload(
+    jsi::Runtime& runtime,
+    const TextInputEventEmitter::InputSuggestionMetrics&
+        inputSuggestionMetrics) {
+  auto payload = jsi::Object(runtime);
+  switch (inputSuggestionMetrics.kind) {
+    case TextInputEventEmitter::InputSuggestionKind::Base:
+      payload.setProperty(runtime, "kind", "base");
+      break;
+    case TextInputEventEmitter::InputSuggestionKind::SmartReply:
+      payload.setProperty(runtime, "kind", "smartReply");
+      payload.setProperty(
+          runtime,
+          "smartReply",
+          jsi::String::createFromUtf8(
+              runtime, inputSuggestionMetrics.smartReply));
+      break;
+    case TextInputEventEmitter::InputSuggestionKind::PhotoSearch:
+      payload.setProperty(runtime, "kind", "photoSearch");
+      payload.setProperty(
+          runtime,
+          "whoValues",
+          stringArrayPayload(runtime, inputSuggestionMetrics.whoValues));
+      payload.setProperty(
+          runtime,
+          "whatValues",
+          stringArrayPayload(runtime, inputSuggestionMetrics.whatValues));
+      payload.setProperty(
+          runtime,
+          "whereValues",
+          stringArrayPayload(runtime, inputSuggestionMetrics.whereValues));
+      payload.setProperty(
+          runtime,
+          "whenValues",
+          stringArrayPayload(runtime, inputSuggestionMetrics.whenValues));
+      break;
+  }
+  return payload;
+}
 
 void TextInputEventEmitter::onFocus(const Metrics& textInputMetrics) const {
   dispatchTextInputEvent("focus", textInputMetrics);
@@ -176,6 +230,14 @@ void TextInputEventEmitter::onScroll(const Metrics& textInputMetrics) const {
   dispatchEvent("scroll", [textInputMetrics](jsi::Runtime& runtime) {
     return textInputMetricsScrollPayload(runtime, textInputMetrics);
   });
+}
+
+void TextInputEventEmitter::onInsertInputSuggestion(
+    const InputSuggestionMetrics& inputSuggestionMetrics) const {
+  dispatchEvent(
+      "insertInputSuggestion", [inputSuggestionMetrics](jsi::Runtime& runtime) {
+        return inputSuggestionPayload(runtime, inputSuggestionMetrics);
+      });
 }
 
 void TextInputEventEmitter::dispatchTextInputEvent(

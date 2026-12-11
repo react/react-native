@@ -1,16 +1,18 @@
 [versions]
 # Android versions
 minSdk = "24"
-targetSdk = "36"
+targetSdk = "37"
 compileSdk = "37"
 buildTools = "37.0.0"
-ndkVersion = "27.1.12297006"
+ndkVersion = "28.2.13676358"
 # Dependencies versions
 agp = "9.2.1"
+androidx-activity = "1.10.1"
 androidx-annotation = "1.6.0"
 androidx-appcompat = "1.7.0"
 androidx-autofill = "1.3.0"
-androidx-collection = "1.4.0"
+androidx-collection = "1.4.4"
+androidx-exifinterface = "1.4.2"
 androidx-benchmark-macro-junit4 = "1.3.3"
 androidx-profileinstaller = "1.4.1"
 androidx-swiperefreshlayout = "1.1.0"
@@ -19,26 +21,25 @@ androidx-test-junit = "1.2.1"
 androidx-tracing = "1.1.0"
 androidx-window = "1.5.1"
 assertj = "3.21.0"
-binary-compatibility-validator = "0.13.2"
+binary-compatibility-validator = "0.17.0"
 download = "5.4.0"
 espresso-core = "3.6.1"
-fbjni = "0.7.0"
-fresco = "3.7.0"
+fbjni = "0.8.1"
+fresco = "3.10.0"
 infer-annotation = "0.18.0"
 javax-annotation-api = "1.3.2"
 javax-inject = "1"
 jsc-android = "2026004.0.1"
 jsr305 = "3.0.2"
 junit = "4.13.2"
-kotlin = "2.2.0"
-ktfmt = "0.22.0"
+kotlin = "2.4.21"
 mockito = "3.12.4"
 mockito-kotlin = "3.2.0"
 nexus-publish = "2.0.0"
 okhttp = "4.9.2"
 okio = "2.9.0"
 robolectric = "4.15.1"
-soloader = "0.12.1"
+soloader = "0.13.0"
 uiautomator = "2.3.0"
 xstream = "1.4.20"
 yoga-proguard-annotations = "1.19.0"
@@ -50,14 +51,17 @@ fmt="12.1.0"
 folly="2024.11.18.00"
 glog="0.3.5"
 gflags="2.2.0"
-nlohmannjson="3.11.2"
+googletest="1.18.0"
+nlohmannjson="3.12.0"
 
 [libraries]
+androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
 androidx-appcompat-resources = { module = "androidx.appcompat:appcompat-resources", version.ref = "androidx-appcompat" }
 androidx-autofill = { module = "androidx.autofill:autofill", version.ref = "androidx-autofill" }
 androidx-collection = { module = "androidx.collection:collection", version.ref = "androidx-collection" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "androidx-benchmark-macro-junit4" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso-core" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-junit" }
@@ -74,6 +78,15 @@ fresco = { module = "com.facebook.fresco:fresco", version.ref = "fresco" }
 fresco-middleware = { module = "com.facebook.fresco:middleware", version.ref = "fresco" }
 fresco-imagepipeline-okhttp3 = { module = "com.facebook.fresco:imagepipeline-okhttp3", version.ref = "fresco" }
 fresco-ui-common = { module = "com.facebook.fresco:ui-common", version.ref = "fresco" }
+fresco-ui-core = { module = "com.facebook.fresco:ui-core", version.ref = "fresco" }
+fresco-urimod = { module = "com.facebook.fresco:urimod", version.ref = "fresco" }
+fresco-vito = { module = "com.facebook.fresco:vito", version.ref = "fresco" }
+fresco-vito-core = { module = "com.facebook.fresco:vito-core", version.ref = "fresco" }
+fresco-vito-core-java-impl = { module = "com.facebook.fresco:vito-core-java-impl", version.ref = "fresco" }
+fresco-vito-options = { module = "com.facebook.fresco:vito-options", version.ref = "fresco" }
+fresco-vito-provider = { module = "com.facebook.fresco:vito-provider", version.ref = "fresco" }
+fresco-vito-source = { module = "com.facebook.fresco:vito-source", version.ref = "fresco" }
+fresco-vito-view = { module = "com.facebook.fresco:vito-view", version.ref = "fresco" }
 infer-annotation = { module = "com.facebook.infer.annotation:infer-annotation", version.ref = "infer-annotation" }
 soloader = { module = "com.facebook.soloader:soloader", version.ref = "soloader" }
 yoga-proguard-annotations = { module = "com.facebook.yoga:proguard-annotations", version.ref = "yoga-proguard-annotations" }
@@ -85,6 +98,7 @@ okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 javax-inject = { module = "javax.inject:javax.inject", version.ref = "javax-inject" }
 javax-annotation-api = { module = "javax.annotation:javax.annotation-api", version.ref = "javax-annotation-api" }
 jsc-android = { module = "io.github.react-native-community:jsc-android", version.ref = "jsc-android" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 junit = {module = "junit:junit", version.ref = "junit" }
 assertj = {module = "org.assertj:assertj-core", version.ref = "assertj" }
@@ -97,7 +111,6 @@ thoughtworks = {module = "com.thoughtworks.xstream:xstream", version.ref = "xstr
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 download = { id = "de.undercouch.download", version.ref = "download" }
-ktfmt = { id = "com.ncorti.ktfmt.gradle", version.ref = "ktfmt" }
 nexus-publish = { id = "io.github.gradle-nexus.publish-plugin", version.ref = "nexus-publish" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binary-compatibility-validator" }

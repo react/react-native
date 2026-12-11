@@ -16,8 +16,10 @@
 
 /*::
 import type {BabelCoreOptions, Plugins, TransformResult} from '@babel/core';
+import type {File as BabelNodeFile} from '@babel/types';
 import type {
   BabelTransformer,
+  BabelTransformerArgs,
   MetroBabelFileMetadata,
 } from 'metro-babel-transformer';
 */
@@ -25,10 +27,10 @@ import type {
 const {parseSync, transformFromAstSync} = require('@babel/core');
 const {getCacheKey: getPresetCacheKey} = require('@react-native/babel-preset');
 const makeHMRConfig = require('@react-native/babel-preset/src/configs/hmr');
-const crypto = require('crypto');
-const fs = require('fs');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const nullthrows = require('nullthrows');
-const path = require('path');
 
 const cacheKeyParts = [getPresetCacheKey(), fs.readFileSync(__filename)];
 
@@ -99,9 +101,13 @@ const getBabelRC = (function () {
     // If a babel config file doesn't exist in the project then
     // the default preset for react-native will be used instead.
     // $FlowFixMe[incompatible-use] `extends` is missing in null or undefined.
-    // $FlowFixMe[incompatible-type] `extends` is missing in null or undefined.
     if (!babelRC.extends) {
-      const {experimentalImportSupport, ...presetOptions} = options;
+      const {
+        babelRuntimeModuleName,
+        babelRuntimeVersion,
+        experimentalImportSupport,
+        ...presetOptions
+      } = options;
 
       // $FlowFixMe[incompatible-use] `presets` is missing in null or undefined.
       babelRC.presets = [
@@ -111,7 +117,14 @@ const getBabelRC = (function () {
             projectRoot,
             ...presetOptions,
             disableImportExportTransform: experimentalImportSupport,
-            enableBabelRuntime: options.enableBabelRuntime,
+            // A version is only safe to target alongside the module it
+            // describes, so Metro's `@babel/runtime` is passed as a pair.
+            ...(babelRuntimeModuleName != null && babelRuntimeVersion != null
+              ? {
+                  babelRuntimeModuleName,
+                  enableBabelRuntime: babelRuntimeVersion,
+                }
+              : {enableBabelRuntime: options.enableBabelRuntime}),
           },
         ],
       ];
@@ -127,9 +140,7 @@ const getBabelRC = (function () {
  */
 function buildBabelConfig(
   filename /*: string */,
-  /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
-   * LTI update could not be added via codemod */
-  options,
+  options /*: BabelTransformerArgs['options'] */,
   plugins /*:: ?: Plugins*/ = [],
 ) /*: BabelCoreOptions*/ {
   const babelRC = getBabelRC(options);
@@ -158,7 +169,10 @@ function buildBabelConfig(
     ...plugins,
   ]);
 
-  if (options.dev && options.hot) {
+  // Callers that don't define `$RefreshReg$` and `$RefreshSig$` (e.g. Jest)
+  // opt out with `hot: false`. Metro doesn't pass `hot`.
+  // $FlowFixMe[prop-missing] `hot` is our own option, not one of Metro's.
+  if (options.dev && options.hot !== false) {
     // Note: this intentionally doesn't include the path separator because
     // I'm not sure which one it should use on Windows, and false positives
     // are unlikely anyway. If you later decide to include the separator,
@@ -186,6 +200,7 @@ const transform /*: BabelTransformer['transform'] */ = ({
   src,
   plugins,
 }) => {
+  const {babelRuntimeModuleName, babelRuntimeVersion} = options;
   const babelConfig /*: BabelCoreOptions */ = {
     // ES modules require sourceType='module' but OSS may not always want that
     sourceType: 'unambiguous',
@@ -196,7 +211,16 @@ const transform /*: BabelTransformer['transform'] */ = ({
       name: 'metro',
       bundler: 'metro',
       platform: options.platform,
+      inlinePlatform: options.inlinePlatform,
+      experimentalImportSupport: options.experimentalImportSupport,
       unstable_transformProfile: options.unstable_transformProfile,
+      // Metro's own `@babel/runtime`, for a preset configured by a project
+      // Babel config. The keys match the preset's own options.
+      ...(babelRuntimeModuleName != null && babelRuntimeVersion != null
+        ? {babelRuntimeModuleName, enableBabelRuntime: babelRuntimeVersion}
+        : null),
+      // Whether `metro:inline` specifiers will resolve.
+      supportsInlineModules: options.supportsInlineModules,
     },
     ast: true,
 
@@ -212,7 +236,7 @@ const transform /*: BabelTransformer['transform'] */ = ({
     !options.hermesParser
       ? parseSync(src, babelConfig)
       : // $FlowFixMe[incompatible-exact]
-        require('hermes-parser').parse(src, {
+        require('flow-parser').parse(src, {
           babel: true,
           reactRuntimeTarget: '19',
           sourceType: babelConfig.sourceType,

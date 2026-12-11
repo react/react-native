@@ -7,12 +7,14 @@
 
 #pragma once
 
-#include <react/renderer/core/graphicsConversions.h>
+#include <react/cxxstableapi/PrivateGuard.h>
+
+#include <React/MapBuffer.h>
+#include <React/RendererCore.h>
+#include <React/Utils.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/imagemanager/ImageRequestParams.h>
 #include <react/renderer/imagemanager/primitives.h>
-#include <react/renderer/mapbuffer/MapBuffer.h>
-#include <react/renderer/mapbuffer/MapBufferBuilder.h>
-#include <react/utils/to_underlying.h>
 #include <vector>
 
 namespace facebook::react {
@@ -75,8 +77,16 @@ inline void serializeImageRequestParams(MapBufferBuilder &builder, const ImageRe
   if (isColorMeaningful(imageRequestParams.overlayColor)) {
     builder.putInt(IS_KEY_OVERLAY_COLOR, toAndroidRepr(imageRequestParams.overlayColor));
   }
-  if (isColorMeaningful(imageRequestParams.tintColor)) {
-    builder.putInt(IS_KEY_TINT_COLOR, toAndroidRepr(imageRequestParams.tintColor));
+  if (ReactNativeFeatureFlags::enableImageTransparentTintColor()) {
+    if (imageRequestParams.tintColor.has_value()) {
+      builder.putInt(IS_KEY_TINT_COLOR, toAndroidRepr(imageRequestParams.tintColor.value()));
+    }
+  } else {
+    // pre-`std::optional` behavior
+    SharedColor tintColor = imageRequestParams.tintColor.value_or(SharedColor{});
+    if (isColorMeaningful(tintColor)) {
+      builder.putInt(IS_KEY_TINT_COLOR, toAndroidRepr(tintColor));
+    }
   }
   builder.putInt(IS_KEY_FADE_DURATION, static_cast<int32_t>(imageRequestParams.fadeDuration));
   builder.putBool(IS_KEY_PROGRESSIVE_RENDERING_ENABLED, imageRequestParams.progressiveRenderingEnabled);

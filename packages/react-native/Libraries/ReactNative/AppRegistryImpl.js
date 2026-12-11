@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -22,7 +22,6 @@ import type {
   WrapperComponentProvider,
 } from './AppRegistry.flow';
 
-import SceneTracker from '../Utilities/SceneTracker';
 import DeprecatedPerformanceLoggerStub from './DeprecatedPerformanceLoggerStub';
 import {coerceDisplayMode} from './DisplayMode';
 import HeadlessJsTaskError from './HeadlessJsTaskError';
@@ -105,7 +104,8 @@ export function registerComponent(
       initialProps: appParameters.initialProps,
       rootTag: appParameters.rootTag,
       WrapperComponent:
-        wrapperComponentProvider && wrapperComponentProvider(appParameters),
+        wrapperComponentProvider &&
+        wrapperComponentProvider(appParameters, appKey),
       rootViewStyle:
         rootViewStyleProvider && rootViewStyleProvider(appParameters),
       isLogBox: appKey === 'LogBox',
@@ -113,7 +113,7 @@ export function registerComponent(
       displayMode,
     });
   };
-  if (section) {
+  if (section === true) {
     sections[appKey] = runnables[appKey];
   }
   return appKey;
@@ -212,7 +212,6 @@ export function runApplication(
       "* A module failed to load due to an error and `AppRegistry.registerComponent` wasn't called.",
   );
 
-  SceneTracker.setActiveScene({name: appKey});
   runnables[appKey](appParameters, coerceDisplayMode(displayMode));
 }
 
@@ -221,7 +220,7 @@ export function runApplication(
  */
 export function setSurfaceProps(
   appKey: string,
-  appParameters: Object,
+  appParameters: AppParameters,
   displayMode?: number,
 ): void {
   if (appKey !== 'LogBox') {
@@ -265,7 +264,6 @@ export function registerHeadlessTask(
   taskKey: string,
   taskProvider: TaskProvider,
 ): void {
-  // $FlowFixMe[object-this-reference]
   registerCancellableHeadlessTask(taskKey, taskProvider, () => () => {
     /* Cancel is no-op */
   });
@@ -301,7 +299,7 @@ export function registerCancellableHeadlessTask(
 export function startHeadlessTask(
   taskId: number,
   taskKey: string,
-  data: any,
+  data: unknown,
 ): void {
   const NativeHeadlessJsTaskSupport =
     require('./NativeHeadlessJsTaskSupport').default;
@@ -327,8 +325,7 @@ export function startHeadlessTask(
         NativeHeadlessJsTaskSupport &&
         reason instanceof HeadlessJsTaskError
       ) {
-        // $FlowFixMe[unused-promise]
-        NativeHeadlessJsTaskSupport.notifyTaskRetry(taskId).then(
+        void NativeHeadlessJsTaskSupport.notifyTaskRetry(taskId).then(
           retryPosted => {
             if (!retryPosted) {
               NativeHeadlessJsTaskSupport.notifyTaskFinished(taskId);

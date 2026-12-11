@@ -6,7 +6,6 @@
  */
 
 #import "RCTBridge.h"
-#import "RCTBridge+Inspector.h"
 #import "RCTBridge+Private.h"
 
 #import <objc/runtime.h>
@@ -24,17 +23,29 @@
 #import "RCTInspectorUtils.h"
 #import "RCTJSThread.h"
 #import "RCTLog.h"
-#import "RCTModuleData.h"
-#import "RCTPausedInDebuggerOverlayController.h"
 #import "RCTPerformanceLogger.h"
-#import "RCTProfile.h"
 #import "RCTReloadCommand.h"
 #import "RCTUtils.h"
 
+#if !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 static NSMutableArray<Class> *RCTModuleClasses;
 static dispatch_queue_t RCTModuleClassesSyncQueue;
+
+// RCTGetModuleClasses may run before (or without) any RCTRegisterModule call, e.g. in
+// apps that register no legacy modules, so both entry points must initialize the registry.
+static void RCTEnsureModuleClassesRegistry()
+{
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    RCTModuleClasses = [NSMutableArray new];
+    RCTModuleClassesSyncQueue =
+        dispatch_queue_create("com.facebook.react.ModuleClassesSyncQueue", DISPATCH_QUEUE_CONCURRENT);
+  });
+}
+
 NSArray<Class> *RCTGetModuleClasses(void)
 {
+  RCTEnsureModuleClassesRegistry();
   __block NSArray<Class> *result;
   dispatch_sync(RCTModuleClassesSyncQueue, ^{
     result = [RCTModuleClasses copy];
@@ -53,7 +64,6 @@ NSSet<NSString *> *getCoreModuleClasses(void)
       @"RCTActivityIndicatorViewManager",
       @"RCTDebuggingOverlayManager",
       @"RCTModalHostViewManager",
-      @"RCTModalManager",
       @"RCTRefreshControlManager",
       @"RCTSafeAreaViewManager",
       @"RCTScrollContentViewManager",
@@ -83,7 +93,6 @@ NSSet<NSString *> *getCoreModuleClasses(void)
       @"RCTStatusBarManager",
       @"RCTTiming",
       @"RCTWebSocketModule",
-      @"RCTNativeAnimatedModule",
       @"RCTNativeAnimatedTurboModule",
       @"RCTBlobManager",
       @"RCTFileReaderModule",
@@ -115,6 +124,7 @@ NSSet<NSString *> *getCoreModuleClasses(void)
 
   return coreModuleClasses;
 }
+#endif // !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 
 static NSMutableArray<NSString *> *modulesLoadedWithOldArch;
 void addModuleLoadedWithOldArch(NSString * /*moduleName*/);
@@ -133,6 +143,7 @@ NSMutableArray<NSString *> *getModulesLoadedWithOldArch(void)
   return modulesLoadedWithOldArch;
 }
 
+#if !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 /**
  * Register the given class as a bridge module. All modules must be registered
  * prior to the first bridge initialization.
@@ -144,12 +155,7 @@ void RCTRegisterModule(Class moduleClass)
   if (RCTAreLegacyLogsEnabled() && ![getCoreModuleClasses() containsObject:[moduleClass description]]) {
     addModuleLoadedWithOldArch([moduleClass description]);
   }
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    RCTModuleClasses = [NSMutableArray new];
-    RCTModuleClassesSyncQueue =
-        dispatch_queue_create("com.facebook.react.ModuleClassesSyncQueue", DISPATCH_QUEUE_CONCURRENT);
-  });
+  RCTEnsureModuleClassesRegistry();
 
   RCTAssert(
       [moduleClass conformsToProtocol:@protocol(RCTBridgeModule)],
@@ -161,6 +167,7 @@ void RCTRegisterModule(Class moduleClass)
     [RCTModuleClasses addObject:moduleClass];
   });
 }
+#endif // !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 
 /**
  * This function returns the module name for a given class.
@@ -174,22 +181,12 @@ NSString *RCTBridgeModuleNameForClass(Class cls)
       cls);
 #endif
 
-  NSString *name = [cls moduleName];
+  NSString *name = [cls respondsToSelector:@selector(moduleName)] ? [cls moduleName] : nil;
   if (name.length == 0) {
     name = NSStringFromClass(cls);
   }
 
   return RCTDropReactPrefixes(name);
-}
-
-BOOL RCTTurboModuleEnabled(void)
-{
-  return YES;
-}
-
-void RCTEnableTurboModule(BOOL enabled)
-{
-  // The new Architecture is enabled by default and we are ignoring changes to the TurboModule system.
 }
 
 #ifndef RCT_REMOVE_LEGACY_MODULE_INTEROP
@@ -228,34 +225,7 @@ void RCTSetTurboModuleInteropBridgeProxyLogLevel(RCTBridgeProxyLoggingLevel logL
   bridgeProxyLoggingLevel = logLevel;
 }
 
-BOOL kDispatchAccessibilityManagerInitOntoMain = NO;
-BOOL RCTUIManagerDispatchAccessibilityManagerInitOntoMain(void)
-{
-  return kDispatchAccessibilityManagerInitOntoMain;
-}
-
-void RCTUIManagerSetDispatchAccessibilityManagerInitOntoMain(BOOL enabled)
-{
-  kDispatchAccessibilityManagerInitOntoMain = enabled;
-}
-
 @implementation RCTBridge
-- (instancetype)initWithDelegate:(id<RCTBridgeDelegate>)delegate launchOptions:(NSDictionary *)launchOptions
-{
-  return self;
-}
-
-- (instancetype)initWithBundleURL:(NSURL *)bundleURL
-                   moduleProvider:(__strong RCTBridgeModuleListProvider)block
-                    launchOptions:(NSDictionary *)launchOptions
-{
-  return self;
-}
-
-- (void)enqueueJSCall:(NSString *)moduleDotMethod args:(NSArray *)args
-{
-}
-
 - (void)enqueueJSCall:(NSString *)module
                method:(NSString *)method
                  args:(NSArray *)args
@@ -291,38 +261,7 @@ void RCTUIManagerSetDispatchAccessibilityManagerInitOntoMain(BOOL enabled)
   return nil;
 }
 
-- (NSArray *)modulesConformingToProtocol:(Protocol *)protocol
-{
-  return @[];
-}
-
-- (BOOL)moduleIsInitialized:(Class)moduleClass
-{
-  return NO;
-}
-
-- (void)reload __attribute__((deprecated("Use RCTReloadCommand instead")))
-{
-}
-
-- (void)reloadWithReason:(NSString *)reason __attribute__((deprecated("Use RCTReloadCommand instead")))
-{
-}
-
 - (void)onFastRefresh
-{
-}
-
-- (void)requestReload __attribute__((deprecated("Use RCTReloadCommand instead")))
-{
-}
-
-- (BOOL)isBatchActive
-{
-  return NO;
-}
-
-- (void)setUp
 {
 }
 

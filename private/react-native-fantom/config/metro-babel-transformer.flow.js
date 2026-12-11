@@ -14,8 +14,8 @@ import type {
 } from 'metro-babel-transformer';
 
 import MetroBabelTransformer from '@react-native/metro-babel-transformer';
-import crypto from 'crypto';
-import fs from 'fs';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const transform: BabelTransformer['transform'] = (
   args: BabelTransformerArgs,
@@ -24,7 +24,6 @@ const transform: BabelTransformer['transform'] = (
     ...args,
     plugins: [
       ...(args.plugins ?? []),
-      // $FlowExpectedError[untyped-import]
       require('./babel-plugins/inject-debugger-statements-in-tests'),
       ...(args.options.customTransformOptions?.collectCoverage === 'true'
         ? [
@@ -57,9 +56,11 @@ module.exports = {
     const cacheKeyParts = [
       MetroBabelTransformer.getCacheKey?.() ?? '',
       fs.readFileSync(__filename),
+      fs.readFileSync(require.resolve('./assetPlugin')),
       fs.readFileSync(
         require.resolve('./babel-plugins/inject-debugger-statements-in-tests'),
       ),
+      fs.readFileSync(require.resolve('./fantomTestFiles')),
     ];
     cacheKeyParts.forEach(part => key.update(part));
     return key.digest('hex');

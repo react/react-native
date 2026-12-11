@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
             ShadowReadableNativeMap::class,
             ShadowWritableNativeArray::class,
             ShadowReadableNativeArray::class,
-        ]
+        ],
 )
 class SurfaceMountingManagerSynchronousMountPropsTest {
   private lateinit var mountingManager: MountingManager
@@ -65,7 +65,7 @@ class SurfaceMountingManagerSynchronousMountPropsTest {
   @Before
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
-    val reactContext = ReactTestHelper.createCatalystContextForTest()
+    val reactContext = ReactTestHelper.createTestReactApplicationContext()
     themedReactContext = ThemedReactContext(reactContext, reactContext, null, -1)
     mountingManager =
         MountingManager(

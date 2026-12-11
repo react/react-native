@@ -35,8 +35,8 @@ const generateModuleJavaSpec = require('./modules/GenerateModuleJavaSpec.js');
 const generateModuleJniCpp = require('./modules/GenerateModuleJniCpp.js');
 const generateModuleJniH = require('./modules/GenerateModuleJniH.js');
 const generateModuleObjCpp = require('./modules/GenerateModuleObjCpp');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const ALL_GENERATORS = {
   generateComponentDescriptorH: generateComponentDescriptorH.generate,
@@ -77,7 +77,7 @@ export type GenerateFunction = (
 ) => FilesOutput;
 
 export type LibraryGeneratorsFunctions = Readonly<{
-  [string]: Array<GenerateFunction>,
+  [key: string]: Array<GenerateFunction>,
 }>;
 
 export type LibraryOptions = Readonly<{
@@ -92,9 +92,9 @@ export type LibraryOptions = Readonly<{
 }>;
 
 export type SchemasOptions = Readonly<{
-  schemas: {[string]: SchemaType},
+  schemas: {[key: string]: SchemaType},
   outputDirectory: string,
-  supportedApplePlatforms?: {[string]: {[string]: boolean}},
+  supportedApplePlatforms?: {[key: string]: {[key: string]: boolean}},
 }>;
 
 export type LibraryGenerators =

@@ -29,12 +29,12 @@
   "main": "./index.js",
   "exports": {
     ".": {
-      "react-native-legacy-deep-imports": "./types/index.d.ts",
+      "react-native-legacy-deep-imports": "./types_DEPRECATED/index.d.ts",
       "types": "./types_generated/index.d.ts",
       "default": "./index.js"
     },
     "./Libraries/*": {
-      "react-native-legacy-deep-imports": "./Libraries/*.d.ts",
+      "react-native-legacy-deep-imports": "./types_DEPRECATED/Libraries/*.d.ts",
       "types": null,
       "default": "./Libraries/*.js"
     },
@@ -42,7 +42,9 @@
       "types": null,
       "default": "./Libraries/*.js"
     },
-    "./scripts/*": "./scripts/*",
+    "./scripts/*": "./scripts/*.js",
+    "./scripts/*.sh": "./scripts/*.sh",
+    "./scripts/*.rb": "./scripts/*.rb",
     "./asset-registry": {
       "types": null,
       "default": "./src/asset-registry.js"
@@ -76,7 +78,6 @@
     "LICENSE",
     "React-Core.podspec",
     "React-Core-prebuilt.podspec",
-    "react-native.config.js",
     "React.podspec",
     "React",
     "!React/Fabric/RCTThirdPartyFabricComponentsProvider.*",
@@ -112,6 +113,9 @@
     "scripts/react_native_pods_utils/script_phases.sh",
     "scripts/react_native_pods.rb",
     "scripts/react-native-xcode.sh",
+    "scripts/setup-apple-spm.js",
+    "scripts/spm",
+    "scripts/xcode/asset-catalog.sh",
     "scripts/xcode/ccache-clang.sh",
     "scripts/xcode/ccache-clang++.sh",
     "scripts/xcode/ccache.conf",
@@ -123,7 +127,7 @@
     "src",
     "!src/private/testing",
     "third-party-podspecs",
-    "types",
+    "types_DEPRECATED",
     "types_generated",
     "!**/__docs__/**",
     "!**/__fixtures__/**",
@@ -137,8 +141,8 @@
     "featureflags": "node ./scripts/featureflags/index.js"
   },
   "peerDependencies": {
-    "@types/react": "^19.1.1",
-    "react": "^19.2.3"
+    "@types/react": "^19.3.0",
+    "react": "^19.3.0"
   },
   "peerDependenciesMeta": {
     "@types/react": {
@@ -154,22 +158,21 @@
     "@react-native/virtualized-lists": "0.87.0-main",
     "anser": "^1.4.9",
     "ansi-regex": "^5.0.0",
-    "babel-plugin-syntax-hermes-parser": "0.36.1",
+    "flow-parser": "0.340.0",
     "base64-js": "^1.5.1",
-    "commander": "^12.0.0",
     "flow-enums-runtime": "^0.0.6",
     "hermes-compiler": "0.0.0",
     "invariant": "^2.2.4",
-    "memoize-one": "^5.0.0",
-    "metro-runtime": "^0.87.0",
-    "metro-source-map": "^0.87.0",
+    "memoize-one": "^6.0.0",
+    "metro-runtime": "^0.88.0",
+    "metro-source-map": "^0.88.0",
     "nullthrows": "^1.1.1",
     "pretty-format": "^29.7.0",
     "promise": "^8.3.0",
-    "react-devtools-core": "^6.1.5",
+    "react-devtools-core": "^8.0.0",
     "react-refresh": "^0.14.0",
     "regenerator-runtime": "^0.13.2",
-    "scheduler": "0.27.0",
+    "scheduler": "0.28.0",
     "semver": "^7.1.3",
     "stacktrace-parser": "^0.1.10",
     "tinyglobby": "^0.2.15",
@@ -197,9 +200,6 @@
               "unstableRequiresMainQueueSetup": true
             },
             "PlatformConstants": {
-              "unstableRequiresMainQueueSetup": true
-            },
-            "SampleTurboModule": {
               "unstableRequiresMainQueueSetup": true
             },
             "StatusBarManager": {

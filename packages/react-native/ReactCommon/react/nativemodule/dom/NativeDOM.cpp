@@ -11,6 +11,8 @@
 #include <react/renderer/dom/DOM.h>
 #include <react/renderer/uimanager/PointerEventsProcessor.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
+#include <react/renderer/uimanager/consistency/ShadowTreeRevisionProvider.h>
+#include <react/utils/OnScopeExit.h>
 
 #ifdef RN_DISABLE_OSS_PLUGIN_HEADER
 #include "Plugins.h"
@@ -85,6 +87,31 @@ bool isRootShadowNode(const ShadowNode& shadowNode) {
   return shadowNode.getTraits().check(ShadowNodeTraits::Trait::RootNodeKind);
 }
 
+// The shape of the `textLayout` event's payload: an object with a `lines`
+// array.
+jsi::Object textLayoutToJSI(
+    jsi::Runtime& rt,
+    const LinesMeasurements& linesMeasurements) {
+  auto lines = jsi::Array(rt, linesMeasurements.size());
+  for (size_t i = 0; i < linesMeasurements.size(); ++i) {
+    const auto& lineMeasurement = linesMeasurements[i];
+    auto line = jsi::Object(rt);
+    line.setProperty(rt, "text", lineMeasurement.text);
+    line.setProperty(rt, "x", lineMeasurement.frame.origin.x);
+    line.setProperty(rt, "y", lineMeasurement.frame.origin.y);
+    line.setProperty(rt, "width", lineMeasurement.frame.size.width);
+    line.setProperty(rt, "height", lineMeasurement.frame.size.height);
+    line.setProperty(rt, "descender", lineMeasurement.descender);
+    line.setProperty(rt, "capHeight", lineMeasurement.capHeight);
+    line.setProperty(rt, "ascender", lineMeasurement.ascender);
+    line.setProperty(rt, "xHeight", lineMeasurement.xHeight);
+    lines.setValueAtIndex(rt, i, line);
+  }
+  auto textLayout = jsi::Object(rt);
+  textLayout.setProperty(rt, "lines", lines);
+  return textLayout;
+}
+
 } // namespace
 
 #pragma mark - NativeDOM
@@ -92,7 +119,7 @@ bool isRootShadowNode(const ShadowNode& shadowNode) {
 NativeDOM::NativeDOM(std::shared_ptr<CallInvoker> jsInvoker)
     : NativeDOMCxxSpec(std::move(jsInvoker)) {}
 
-#pragma mark - Methods from the `Node` interface (for `ReadOnlyNode`).
+#pragma mark - Methods from the Node interface (for ReadOnlyNode).
 
 double NativeDOM::compareDocumentPosition(
     jsi::Runtime& rt,
@@ -119,7 +146,7 @@ double NativeDOM::compareDocumentPosition(
 
       if (isRootShadowNode(*otherShadowNode)) {
         // If the other is a root node, we just need to check if it is its
-        // `documentElement`
+        // documentElement
         return (surfaceId == otherShadowNode->getSurfaceId())
             ? dom::DOCUMENT_POSITION_CONTAINED_BY |
                 dom::DOCUMENT_POSITION_FOLLOWING
@@ -198,15 +225,21 @@ jsi::Value NativeDOM::getParentNode(
   }
 
   auto shadowNode = getShadowNode(rt, nativeNodeReference);
-  if (isRootShadowNode(*shadowNode)) {
-    // The parent of the root node is the document.
-    return jsi::Value{shadowNode->getSurfaceId()};
-  }
 
   auto currentRevision =
       getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     return jsi::Value::undefined();
+  }
+
+  // The parent of the surface's root node is the document. Only the actual
+  // root node qualifies: nested nodes that carry the `RootNodeKind` trait
+  // (e.g. <Modal>, portals/overlays) still have a real parent in the shadow
+  // tree and must report it. Otherwise capture/bubble event propagation is
+  // silently severed at that boundary (a listener on an ancestor rendered
+  // above the modal would never receive descendant focus/blur, etc.).
+  if (ShadowNode::sameFamily(*currentRevision, *shadowNode)) {
+    return jsi::Value{shadowNode->getSurfaceId()};
   }
 
   auto parentShadowNode = dom::getParentNode(currentRevision, *shadowNode);
@@ -232,7 +265,7 @@ bool NativeDOM::isConnected(jsi::Runtime& rt, jsi::Value nativeNodeReference) {
   return dom::isConnected(currentRevision, *shadowNode);
 }
 
-#pragma mark - Methods from the `Element` interface (for `ReactNativeElement`).
+#pragma mark - Methods from the Element interface (for ReactNativeElement).
 
 std::tuple<
     /* topWidth: */ int,
@@ -333,6 +366,22 @@ std::string NativeDOM::getTextContent(
   return dom::getTextContent(currentRevision, *shadowNode);
 }
 
+jsi::Value NativeDOM::getTextLayout(
+    jsi::Runtime& rt,
+    std::shared_ptr<const ShadowNode> shadowNode) {
+  auto currentRevision =
+      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+  if (currentRevision == nullptr) {
+    return textLayoutToJSI(rt, {});
+  }
+  auto linesMeasurements =
+      dom::getTextLayoutLines(currentRevision, *shadowNode);
+  if (linesMeasurements == nullptr) {
+    return textLayoutToJSI(rt, {});
+  }
+  return textLayoutToJSI(rt, *linesMeasurements);
+}
+
 bool NativeDOM::hasPointerCapture(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
@@ -358,7 +407,7 @@ void NativeDOM::setPointerCapture(
       static_cast<PointerIdentifier>(pointerId), shadowNode);
 }
 
-#pragma mark - Methods from the `HTMLElement` interface (for `ReactNativeElement`).
+#pragma mark - Methods from the HTMLElement interface (for ReactNativeElement).
 
 std::tuple<
     /* offsetParent: */ jsi::Value,
@@ -401,12 +450,13 @@ jsi::Value NativeDOM::linkRootNode(
   return Bridging<std::shared_ptr<const ShadowNode>>::toJs(rt, currentRevision);
 }
 
-#pragma mark - Legacy layout APIs (for `ReactNativeElement`).
+#pragma mark - Legacy layout APIs (for ReactNativeElement).
 
 void NativeDOM::measure(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
-    const MeasureOnSuccessCallback& callback) {
+    MeasureOnSuccessCallback callback) {
+  OnScopeExit releaseCallback([&] { callback.reset(rt); });
   auto currentRevision =
       getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
@@ -428,7 +478,8 @@ void NativeDOM::measure(
 void NativeDOM::measureInWindow(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
-    const MeasureInWindowOnSuccessCallback& callback) {
+    MeasureInWindowOnSuccessCallback callback) {
+  OnScopeExit releaseCallback([&] { callback.reset(rt); });
   auto currentRevision =
       getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
@@ -445,7 +496,8 @@ void NativeDOM::measureLayout(
     std::shared_ptr<const ShadowNode> shadowNode,
     std::shared_ptr<const ShadowNode> relativeToShadowNode,
     jsi::Function onFail,
-    const MeasureLayoutOnSuccessCallback& onSuccess) {
+    MeasureLayoutOnSuccessCallback onSuccess) {
+  OnScopeExit releaseCallback([&] { onSuccess.reset(rt); });
   auto currentRevision =
       getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
@@ -466,7 +518,7 @@ void NativeDOM::measureLayout(
   onSuccess(rect.x, rect.y, rect.width, rect.height);
 }
 
-#pragma mark - Legacy direct manipulation APIs (for `ReactNativeElement`).
+#pragma mark - Legacy direct manipulation APIs (for ReactNativeElement).
 
 void NativeDOM::setNativeProps(
     jsi::Runtime& rt,

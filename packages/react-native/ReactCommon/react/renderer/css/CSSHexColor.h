@@ -7,60 +7,61 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <string_view>
-
-#include <react/utils/toLower.h>
 
 namespace facebook::react {
 
 namespace detail {
-enum class HexColorType {
-  Long,
-  Short,
-};
+inline constexpr auto hexDigits = [] {
+  std::array<int8_t, 256> digits;
+  digits.fill(-1);
+  for (int8_t digit = 0; digit < 10; ++digit) {
+    digits['0' + digit] = digit;
+  }
+  for (int8_t digit = 10; digit < 16; ++digit) {
+    digits['A' + (digit - 10)] = digit;
+    digits['a' + (digit - 10)] = digit;
+  }
+  return digits;
+}();
 
-constexpr uint8_t hexToNumeric(std::string_view hex, HexColorType hexType)
+template <typename CSSColor, size_t DigitsPerChannel>
+constexpr std::optional<CSSColor> parseHexDigits(std::string_view value, bool hasAlpha)
 {
-  int result = 0;
-  for (char c : hex) {
-    int value = 0;
-    if (c >= '0' && c <= '9') {
-      value = c - '0';
+  auto decodeChannel = [&](size_t channel) {
+    auto offset = channel * DigitsPerChannel;
+    int8_t high = hexDigits[static_cast<uint8_t>(value[offset])];
+    if constexpr (DigitsPerChannel == 1) {
+      return high;
     } else {
-      value = toLower(c) - 'a' + 10;
+      int8_t low = hexDigits[static_cast<uint8_t>(value[offset + 1])];
+      return (high * 16) | low;
     }
-    result *= 16;
-    result += value;
+  };
+
+  auto red = decodeChannel(0);
+  auto green = decodeChannel(1);
+  auto blue = decodeChannel(2);
+  constexpr int opaque = DigitsPerChannel == 1 ? 15 : 255;
+  auto alpha = hasAlpha ? decodeChannel(3) : opaque;
+  // An invalid digit is negative even after packing, so one sign check
+  // validates all channels before narrowing them to bytes.
+  if ((red | green | blue | alpha) < 0) {
+    return {};
   }
 
-  if (hexType == HexColorType::Short) {
-    return static_cast<uint8_t>(result * 16 + result);
-  } else {
-    return static_cast<uint8_t>(result);
-  }
-}
-
-constexpr bool isHexDigit(char c)
-{
-  return (c >= '0' && c <= '9') || (toLower(c) >= 'a' && toLower(c) <= 'f');
-}
-
-constexpr bool isValidHexColor(std::string_view hex)
-{
-  // The syntax of a <hex-color> is a <hash-token> token whose value consists
-  // of 3, 4, 6, or 8 hexadecimal digits.
-  if (hex.size() != 3 && hex.size() != 4 && hex.size() != 6 && hex.size() != 8) {
-    return false;
-  }
-
-  for (auto c : hex) {
-    if (!isHexDigit(c)) {
-      return false;
-    }
-  }
-
-  return true;
+  // Multiplication by 17 duplicates a shorthand digit into both nibbles.
+  constexpr int scale = DigitsPerChannel == 1 ? 17 : 1;
+  return CSSColor{
+      static_cast<uint8_t>(red * scale),
+      static_cast<uint8_t>(green * scale),
+      static_cast<uint8_t>(blue * scale),
+      static_cast<uint8_t>(alpha * scale)};
 }
 } // namespace detail
 
@@ -72,32 +73,12 @@ constexpr bool isValidHexColor(std::string_view hex)
 template <typename CSSColor>
 constexpr std::optional<CSSColor> parseCSSHexColor(std::string_view hexColorValue)
 {
-  if (detail::isValidHexColor(hexColorValue)) {
-    if (hexColorValue.length() == 3) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(1, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(2, 1), detail::HexColorType::Short),
-          255u};
-    } else if (hexColorValue.length() == 4) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(1, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(2, 1), detail::HexColorType::Short),
-          hexToNumeric(hexColorValue.substr(3, 1), detail::HexColorType::Short)};
-    } else if (hexColorValue.length() == 6) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(2, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(4, 2), detail::HexColorType::Long),
-          255u};
-    } else if (hexColorValue.length() == 8) {
-      return CSSColor{
-          hexToNumeric(hexColorValue.substr(0, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(2, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(4, 2), detail::HexColorType::Long),
-          hexToNumeric(hexColorValue.substr(6, 2), detail::HexColorType::Long)};
-    }
+  const auto size = hexColorValue.size();
+  if (size == 3 || size == 4) {
+    return detail::parseHexDigits<CSSColor, 1>(hexColorValue, size == 4);
+  }
+  if (size == 6 || size == 8) {
+    return detail::parseHexDigits<CSSColor, 2>(hexColorValue, size == 8);
   }
   return {};
 }

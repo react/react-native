@@ -76,12 +76,21 @@ const Components: Array<RNTesterModuleInfo> = [
     category: 'Basic',
   },
   {
+    key: 'SafeAreaInsetsExample',
+    module: require('../examples/SafeAreaInsets/SafeAreaInsetsExample'),
+  },
+  {
     key: 'SafeAreaViewExample',
     module: require('../examples/SafeAreaView/SafeAreaViewExample'),
   },
   {
     key: 'ScrollViewExample',
     module: require('../examples/ScrollView/ScrollViewExample'),
+    category: 'Basic',
+  },
+  {
+    key: 'ScrollViewMaintainVisibleContentPositionExample',
+    module: require('../examples/ScrollView/ScrollViewMaintainVisibleContentPositionExample'),
     category: 'Basic',
   },
   {
@@ -278,6 +287,11 @@ const APIs: Array<RNTesterModuleInfo> = (
       module: require('../examples/PointerEvents/PointerEventsExample'),
     },
     {
+      key: 'PushNotificationIOSExample',
+      module: require('../examples/PushNotificationIOS/PushNotificationIOSExample'),
+      category: 'iOS',
+    },
+    {
       key: 'RCTRootViewIOSExample',
       module: require('../examples/RCTRootView/RCTRootViewIOSExample'),
     },
@@ -292,6 +306,10 @@ const APIs: Array<RNTesterModuleInfo> = (
     {
       key: 'SnapshotExample',
       module: require('../examples/Snapshot/SnapshotExample'),
+    },
+    {
+      key: 'TestLibraryExample',
+      module: require('../examples/TestLibrary/TestLibraryExample'),
     },
     {
       key: 'TimerExample',
@@ -349,7 +367,6 @@ const APIs: Array<RNTesterModuleInfo> = (
       module: require('../examples/XHR/XHRExample'),
     },
     // Basic check to detect the availability of the IntersectionObserver API.
-    // $FlowExpectedError[cannot-resolve-name]
     ...(typeof IntersectionObserver === 'function'
       ? [
           {
@@ -360,13 +377,22 @@ const APIs: Array<RNTesterModuleInfo> = (
         ]
       : []),
     // Basic check to detect the availability of the MutationObserver API.
-    // $FlowExpectedError[cannot-resolve-name]
     ...(typeof MutationObserver === 'function'
       ? [
           {
             key: 'MutationObserver',
             category: 'UI',
             module: require('../examples/MutationObserver/MutationObserverIndex'),
+          },
+        ]
+      : []),
+    // Basic check to detect the availability of the ResizeObserver API.
+    ...(typeof ResizeObserver === 'function'
+      ? [
+          {
+            key: 'ResizeObserver',
+            category: 'UI',
+            module: require('../examples/ResizeObserver/ResizeObserverIndex'),
           },
         ]
       : []),
