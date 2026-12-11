@@ -16,7 +16,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {Modal} from 'react-native';
+import {Modal, View} from 'react-native';
 
 const DEFAULT_MODAL_CHILD_VIEW = (
   <rn-view backgroundColor="rgba(255, 255, 255, 1)" flex="1" left="0" top="0" />
@@ -49,6 +49,149 @@ describe('<Modal>', () => {
         </rn-modalHostView>,
       );
     });
+
+    describe('contentSized', () => {
+      it('wraps content to the screen bounds rather than the declaring parent', () => {
+        const modalRef = createRef<HostInstance>();
+        const contentRef = createRef<HostInstance>();
+        const itemStyle = {width: 100, height: 20};
+
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 50}}>
+              <Modal ref={modalRef} contentSized={true}>
+                <View
+                  ref={contentRef}
+                  style={{flexDirection: 'row', flexWrap: 'wrap'}}>
+                  <View style={itemStyle} />
+                  <View style={itemStyle} />
+                  <View style={itemStyle} />
+                </View>
+              </Modal>
+            </View>,
+          );
+        });
+        Fantom.runOnUIThread(() => {
+          Fantom.enqueueModalSizeUpdate(modalRef, {width: 180, height: 240});
+        });
+        Fantom.runWorkLoop();
+
+        const content = nullthrows(contentRef.current);
+        const narrowScreen = content.getBoundingClientRect();
+        expect(narrowScreen.width).toBeGreaterThan(50);
+        expect(narrowScreen.width).toBeLessThanOrEqual(180);
+
+        Fantom.runOnUIThread(() => {
+          Fantom.enqueueModalSizeUpdate(modalRef, {width: 360, height: 240});
+        });
+        Fantom.runWorkLoop();
+
+        const wideScreen = content.getBoundingClientRect();
+        expect(wideScreen.width).toBeGreaterThan(narrowScreen.width);
+        expect(wideScreen.height).toBeLessThan(narrowScreen.height);
+      });
+
+      it('forwards window prop changes while content remains empty', () => {
+        const modalRef = createRef<HostInstance>();
+        const contentRef = createRef<HostInstance>();
+        const renderModal = (updated: boolean) => (
+          <Modal
+            ref={modalRef}
+            contentSized={true}
+            transparent={updated}
+            animationType={updated ? 'fade' : 'none'}>
+            <View
+              ref={contentRef}
+              collapsable={false}
+              style={{width: 100, height: 0}}
+            />
+          </Modal>
+        );
+
+        Fantom.runTask(() => root.render(renderModal(false)));
+        Fantom.runOnUIThread(() => {
+          Fantom.enqueueModalSizeUpdate(modalRef, {width: 180, height: 240});
+        });
+        Fantom.runWorkLoop();
+        Fantom.runTask(() => root.render(renderModal(true)));
+
+        expect(
+          nullthrows(contentRef.current).getBoundingClientRect().height,
+        ).toBe(0);
+        expect(
+          root
+            .getRenderedOutput({props: ['animationType', 'transparent']})
+            .toJSX(),
+        ).toEqual(
+          <rn-modalHostView animationType="fade" transparent="true">
+            <rn-view>
+              <rn-view />
+            </rn-view>
+          </rn-modalHostView>,
+        );
+      });
+
+      it('forwards content sizing and resets when removed', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal contentSized={true} />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['contentSized']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView contentSized="true">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['contentSized']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('does not apply the default container style', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal contentSized={true} />);
+        });
+
+        expect(
+          root
+            .getRenderedOutput({
+              props: ['backgroundColor', 'flex', 'left', 'top'],
+            })
+            .toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view flexShrink="1" />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('keeps a style backgroundColor', () => {
+        Fantom.runTask(() => {
+          root.render(
+            <Modal contentSized={true} style={{backgroundColor: 'red'}} />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['backgroundColor']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view backgroundColor="rgba(255, 0, 0, 1)" />
+          </rn-modalHostView>,
+        );
+      });
+    });
+
     describe('animationType', () => {
       it('renders a Modal with animationType="none" by default', () => {
         Fantom.runTask(() => {

@@ -74,6 +74,9 @@ type RCTModalHostViewNativeProps = Readonly<{
    */
   hardwareAccelerated?: WithDefault<boolean, false>,
 
+  /** Whether the Android window should match the modal content bounds. */
+  contentSized?: WithDefault<boolean, false>,
+
   /**
    * The `onRequestClose` callback is called when the user taps the hardware
    * back button on Android or the menu button on Apple TV.
