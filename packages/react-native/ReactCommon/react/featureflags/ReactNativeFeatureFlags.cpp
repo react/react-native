@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
+ * @generated SignedSource<<8e6f0aae8500273ab88a6c78beba0ec1>>
  */
 
 /**
@@ -232,6 +232,10 @@ bool ReactNativeFeatureFlags::enablePropsUpdateReconciliationAndroid() {
 
 bool ReactNativeFeatureFlags::enableResizeObserverByDefault() {
   return getAccessor().enableResizeObserverByDefault();
+}
+
+bool ReactNativeFeatureFlags::enableSharedIdenticalProps() {
+  return getAccessor().enableSharedIdenticalProps();
 }
 
 bool ReactNativeFeatureFlags::enableSwiftUIBasedFilters() {

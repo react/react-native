@@ -1118,6 +1118,27 @@ void YogaLayoutableShadowNode::swapLeftAndRightInYogaStyleProps() {
 
 void YogaLayoutableShadowNode::swapLeftAndRightInViewProps() {
   if (getTraits().check(ShadowNodeTraits::ViewKind)) {
+    if (ReactNativeFeatureFlags::enableSharedIdenticalProps()) {
+      // Swap on a copy, as other nodes may share these props
+      const auto& viewProps = static_cast<const ViewProps&>(*props_);
+      if (!viewProps.borderRadii.topLeft && !viewProps.borderRadii.topRight &&
+          !viewProps.borderRadii.bottomLeft &&
+          !viewProps.borderRadii.bottomRight && !viewProps.borderColors.left &&
+          !viewProps.borderColors.right && !viewProps.borderStyles.left &&
+          !viewProps.borderStyles.right) {
+        return;
+      }
+      // The root's descriptor has no `ContextContainer`
+      static const ContextContainer kEmptyContextContainer{};
+      const auto& componentDescriptor = getComponentDescriptor();
+      const auto& contextContainer = componentDescriptor.getContextContainer();
+      PropsParserContext propsParserContext{
+          getSurfaceId(),
+          contextContainer ? *contextContainer : kEmptyContextContainer};
+      props_ = componentDescriptor.cloneProps(
+          propsParserContext, props_, RawProps{});
+    }
+
     // TODO: Do not mutate props directly.
     auto& props =
         const_cast<ViewProps&>(static_cast<const ViewProps&>(*props_));

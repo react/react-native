@@ -65,6 +65,14 @@ class RawPropsParser final {
   void preparse(const RawProps &rawProps) const noexcept;
 
   /*
+   * Assigns this parser to `rawProps` like `RawProps::parse`, taking the
+   * properties of its JSI object from `entries`, which hold them in the
+   * object's order, instead of reading the object. Moves the values out of
+   * `entries`.
+   */
+  void preparse(const RawProps &rawProps, std::vector<RawProps::JsiEntry> &entries) const noexcept;
+
+  /*
    * Non-generic part of `prepare`.
    */
   void postPrepare() noexcept;

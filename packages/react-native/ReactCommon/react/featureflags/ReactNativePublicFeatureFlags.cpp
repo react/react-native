@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<edb5f3ea1228c0bf6832969117b159da>>
+ * @generated SignedSource<<6b968356000b52e636bdaa9956810841>>
  */
 
 /**
@@ -44,6 +44,10 @@ bool ReactNativeFeatureFlags_DO_NOT_USE::enableNativeCSSParsing() {
 
 bool ReactNativeFeatureFlags_DO_NOT_USE::enablePropsUpdateReconciliationAndroid() {
   return ReactNativeFeatureFlags::enablePropsUpdateReconciliationAndroid();
+}
+
+bool ReactNativeFeatureFlags_DO_NOT_USE::enableSharedIdenticalProps() {
+  return ReactNativeFeatureFlags::enableSharedIdenticalProps();
 }
 
 bool ReactNativeFeatureFlags_DO_NOT_USE::useSharedAnimatedBackend() {

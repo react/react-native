@@ -9,6 +9,15 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <array>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
 #include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/core/InstanceHandle.h>
 #include <react/renderer/core/Props.h>
@@ -146,6 +155,75 @@ class ComponentDescriptor {
    * `ModalHostViewComponentDescriptor`.
    */
   virtual void adopt(ShadowNode &shadowNode) const = 0;
+
+ private:
+  template <class ShadowNodeT>
+  friend class ConcreteComponentDescriptor;
+  friend class PropsSharingTest;
+
+  /*
+   * Maps keys made from primitive prop values to the `Props` created from
+   * them, for as long as some holder keeps those `Props` alive.
+   * Thread-safe.
+   */
+  class SharedPropsTable final {
+   public:
+    Props::Shared find(std::string_view key) const;
+
+    /*
+     * Stores `props` under `key` and returns them, or returns the `Props`
+     * that another thread stored under `key` first.
+     */
+    Props::Shared insert(std::string_view key, Props::Shared props);
+
+    size_t size() const;
+
+   private:
+    static constexpr size_t kMinSweepThreshold = 256;
+
+    struct KeyHash {
+      using is_transparent = void;
+      size_t operator()(std::string_view key) const noexcept
+      {
+        return std::hash<std::string_view>{}(key);
+      }
+    };
+
+    mutable std::mutex mutex_;
+    std::unordered_map<std::string, std::weak_ptr<const Props>, KeyHash, std::equal_to<>> entries_;
+
+    // Size at which `insert` next removes the entries of released `Props`
+    size_t sweepThreshold_{kMinSweepThreshold};
+  };
+
+  /*
+   * The key under which `Props` are shared, built in place so that a lookup,
+   * which usually finds the `Props`, allocates nothing for it. Props whose
+   * key does not fit, because they hold long strings that rarely repeat, are
+   * not shared.
+   */
+  struct SharedPropsKey {
+    std::array<char, 512> bytes;
+    size_t size{0};
+
+    std::string_view view() const
+    {
+      return {bytes.data(), size};
+    }
+  };
+
+  /*
+   * Reads every property of the JSI object of `rawProps` into `entries`, and
+   * makes their key. Returns false when `Props` made from them cannot be
+   * shared because a value is not a primitive or the key does not fit.
+   */
+  static bool readSharedPropsEntries(
+      SurfaceId surfaceId,
+      const RawProps &rawProps,
+      std::vector<RawProps::JsiEntry> &entries,
+      SharedPropsKey &key);
+
+  std::unique_ptr<SharedPropsTable> sharedPropsTable_;
 };
 
 /*
