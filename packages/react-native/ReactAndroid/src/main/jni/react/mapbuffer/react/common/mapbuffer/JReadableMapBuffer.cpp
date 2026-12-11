@@ -28,6 +28,13 @@ JReadableMapBuffer::createWithContents(MapBuffer&& map) {
   return javaPart;
 }
 
+jni::local_ref<jni::JByteBuffer> JReadableMapBuffer::wrapAsByteBuffer(
+    const MapBuffer& map) {
+  react_native_assert((map.bytes_.size() != 0) && "Error no content in map");
+  return jni::JByteBuffer::wrapBytes(
+      const_cast<uint8_t*>(map.bytes_.data()), map.bytes_.size());
+}
+
 JReadableMapBuffer::JReadableMapBuffer(MapBuffer&& map)
     : serializedData_(std::move(map.bytes_)) {
   react_native_assert(
