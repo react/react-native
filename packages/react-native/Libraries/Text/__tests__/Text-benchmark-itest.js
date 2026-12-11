@@ -16,6 +16,19 @@ import {Text} from 'react-native';
 
 let root;
 let testElements: React.MixedElement;
+let rerenderTreeA: React.MixedElement;
+let rerenderTreeB: React.MixedElement;
+
+const sharedTextStyle = {
+  fontSize: 14,
+  lineHeight: 20,
+  color: '#222222',
+  paddingHorizontal: 8,
+};
+const extraTextStyle = {
+  letterSpacing: 0.2,
+  marginBottom: 4,
+};
 
 Fantom.unstable_benchmark
   .suite('Text')
@@ -73,4 +86,61 @@ Fantom.unstable_benchmark
         root.destroy();
       },
     }),
+  )
+  .test(
+    're-render 500 text components with style array',
+    () => {
+      testElements =
+        testElements === rerenderTreeA ? rerenderTreeB : rerenderTreeA;
+      Fantom.runTask(() => root.render(testElements));
+    },
+    {
+      beforeAll: () => {
+        const styleArr = [sharedTextStyle, extraTextStyle];
+        const build = (tick: number) => (
+          <>
+            {Array.from({length: 500}, (_, i) => (
+              <Text key={i} style={styleArr}>
+                {`Item ${i} (${tick})`}
+              </Text>
+            ))}
+          </>
+        );
+        rerenderTreeA = build(0);
+        rerenderTreeB = build(1);
+        root = Fantom.createRoot();
+        testElements = rerenderTreeA;
+        Fantom.runTask(() => root.render(rerenderTreeA));
+      },
+      afterAll: () => {
+        root.destroy();
+      },
+    },
+  )
+  .test(
+    're-render 500 text components with no style',
+    () => {
+      testElements =
+        testElements === rerenderTreeA ? rerenderTreeB : rerenderTreeA;
+      Fantom.runTask(() => root.render(testElements));
+    },
+    {
+      beforeAll: () => {
+        const build = (tick: number) => (
+          <>
+            {Array.from({length: 500}, (_, i) => (
+              <Text key={i}>{`Item ${i} (${tick})`}</Text>
+            ))}
+          </>
+        );
+        rerenderTreeA = build(0);
+        rerenderTreeB = build(1);
+        root = Fantom.createRoot();
+        testElements = rerenderTreeA;
+        Fantom.runTask(() => root.render(rerenderTreeA));
+      },
+      afterAll: () => {
+        root.destroy();
+      },
+    },
   );
