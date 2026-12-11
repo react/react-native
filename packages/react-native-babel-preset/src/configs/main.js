@@ -196,9 +196,12 @@ const getPreset = (src, options, babel) => {
     extraPlugins.push([require('@babel/plugin-transform-classes')]);
   }
 
-  extraPlugins.push([
-    require('@babel/plugin-transform-named-capturing-groups-regex'),
-  ]);
+  // Hermes V1 supports named capture groups natively.
+  if (!isHermesProfile) {
+    extraPlugins.push([
+      require('@babel/plugin-transform-named-capturing-groups-regex'),
+    ]);
+  }
 
   if (!preserveDestructuring) {
     extraPlugins.push([
