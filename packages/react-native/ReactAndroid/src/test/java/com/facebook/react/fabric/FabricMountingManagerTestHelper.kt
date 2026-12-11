@@ -55,6 +55,12 @@ private constructor(fabricUIManager: FabricUIManager) : HybridClassBase() {
 
   external fun synchronouslyUpdateAnimatedProps(tags: IntArray, props: Array<NativeMap>)
 
+  external fun synchronouslyUpdateTypedAnimatedProps(
+      typedTag: Int,
+      mixedTag: Int,
+      fallbackTag: Int,
+  )
+
   external fun startSurfaceWithConstraints(
       surfaceId: Int,
       widthDp: Float,
