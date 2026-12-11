@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -1210,5 +1211,142 @@ TEST_F(
   EXPECT_EQ(leafOf(*committedRootShadowNode), leafOf(*rtlRootShadowNode));
 }
 #endif
+
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
+static const char BaselineOnCloneComponentName[] = "BaselineOnClone";
+
+/*
+ * A measurable leaf whose clones answer a baseline, as a subclass whose new
+ * props ask for one does, and whose measurement no new revision changes.
+ */
+class BaselineOnCloneShadowNode final
+    : public ConcreteViewShadowNode<BaselineOnCloneComponentName> {
+ public:
+  using Base = ConcreteViewShadowNode<BaselineOnCloneComponentName>;
+  using Base::Base;
+
+  BaselineOnCloneShadowNode(
+      const ShadowNode& sourceShadowNode,
+      const ShadowNodeFragment& fragment)
+      : Base(sourceShadowNode, fragment) {
+    enableBaseline();
+  }
+
+  static ShadowNodeTraits BaseTraits() {
+    auto traits = Base::BaseTraits();
+    traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
+    traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
+    return traits;
+  }
+
+  Size measureContent(
+      const LayoutContext& /*layoutContext*/,
+      const LayoutConstraints& /*layoutConstraints*/) const override {
+    return {.width = 10, .height = 40};
+  }
+
+  Float baseline(const LayoutContext& /*layoutContext*/, Size /*size*/)
+      const override {
+    return 10;
+  }
+
+ protected:
+  bool shouldNewRevisionDirtyMeasurement(
+      const ShadowNode& /*sourceShadowNode*/,
+      const ShadowNodeFragment& /*fragment*/) const override {
+    return false;
+  }
+};
+
+TEST(ViewTest, enableBaselineAlignsACloneOnItsBaseline) {
+  ComponentDescriptorProviderRegistry providerRegistry{};
+  auto registry = providerRegistry.createComponentDescriptorRegistry(
+      ComponentDescriptorParameters{
+          .eventDispatcher = EventDispatcher::Shared{},
+          .contextContainer = nullptr,
+          .flavor = nullptr});
+  providerRegistry.add(
+      concreteComponentDescriptorProvider<RootComponentDescriptor>());
+  providerRegistry.add(
+      concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+  providerRegistry.add(
+      concreteComponentDescriptorProvider<
+          ConcreteComponentDescriptor<BaselineOnCloneShadowNode>>());
+  auto builder = ComponentBuilder{registry};
+
+  auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
+  auto leafShadowNode = std::shared_ptr<BaselineOnCloneShadowNode>{};
+
+  // clang-format off
+  auto element =
+      Element<RootShadowNode>()
+        .reference(rootShadowNode)
+        .tag(1)
+        .children({
+          Element<ViewShadowNode>()
+            .tag(2)
+            .props([] {
+              auto sharedProps = std::make_shared<ViewProps>();
+              sharedProps->yogaStyle.setFlexDirection(yoga::FlexDirection::Row);
+              sharedProps->yogaStyle.setAlignItems(yoga::Align::Baseline);
+              return sharedProps;
+            })
+            .children({
+              Element<ViewShadowNode>()
+                .tag(3)
+                .props([] {
+                  auto sharedProps = std::make_shared<ViewProps>();
+                  sharedProps->yogaStyle.setDimension(
+                      yoga::Dimension::Width, yoga::StyleSizeLength::points(10));
+                  sharedProps->yogaStyle.setDimension(
+                      yoga::Dimension::Height, yoga::StyleSizeLength::points(20));
+                  return sharedProps;
+                }),
+              Element<BaselineOnCloneShadowNode>()
+                .tag(4)
+                .reference(leafShadowNode)
+            })
+        });
+  // clang-format on
+
+  builder.build(element);
+  EXPECT_TRUE(rootShadowNode->layoutIfNeeded());
+
+  auto topsOf = [](const RootShadowNode& root) {
+    const auto& row = *root.getChildren().at(0);
+    const auto& box =
+        static_cast<const LayoutableShadowNode&>(*row.getChildren().at(0));
+    const auto& leaf =
+        static_cast<const LayoutableShadowNode&>(*row.getChildren().at(1));
+    return std::pair{
+        box.getLayoutMetrics().frame.origin.y,
+        leaf.getLayoutMetrics().frame.origin.y};
+  };
+
+  // Without a baseline function, the leaf's baseline is its bottom edge, 40,
+  // and the box's is its bottom edge, 20.
+  EXPECT_EQ(topsOf(*rootShadowNode), (std::pair<Float, Float>{20, 0}));
+
+  auto clonedRootShadowNode =
+      std::static_pointer_cast<RootShadowNode>(rootShadowNode->cloneTree(
+          leafShadowNode->getFamily(), [](const ShadowNode& oldShadowNode) {
+            return oldShadowNode.clone(
+                ShadowNodeFragment{.props = std::make_shared<ViewProps>()});
+          }));
+  EXPECT_TRUE(clonedRootShadowNode->layoutIfNeeded());
+
+  // The clone's baseline is 10 from its top, on the box's bottom edge.
+  EXPECT_EQ(topsOf(*clonedRootShadowNode), (std::pair<Float, Float>{0, 10}));
+
+  // A clone of a connected node changes nothing that was laid out.
+  auto reclonedRootShadowNode =
+      std::static_pointer_cast<RootShadowNode>(clonedRootShadowNode->cloneTree(
+          leafShadowNode->getFamily(), [](const ShadowNode& oldShadowNode) {
+            return oldShadowNode.clone(
+                ShadowNodeFragment{.props = std::make_shared<ViewProps>()});
+          }));
+  EXPECT_FALSE(reclonedRootShadowNode->layoutIfNeeded());
+  EXPECT_EQ(topsOf(*reclonedRootShadowNode), (std::pair<Float, Float>{0, 10}));
+}
 
 } // namespace facebook::react
