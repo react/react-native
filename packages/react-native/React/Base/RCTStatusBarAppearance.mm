@@ -17,6 +17,8 @@ static UIStatusBarStyle sStyle = UIStatusBarStyleDefault;
 static BOOL sHidden = NO;
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 static UIStatusBarAnimation sUpdateAnimation = UIStatusBarAnimationNone;
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+static BOOL sVerticalBarDisabled = NO;
 
 @implementation RCTStatusBarAppearance
 
@@ -35,6 +37,11 @@ static UIStatusBarAnimation sUpdateAnimation = UIStatusBarAnimationNone;
   return sUpdateAnimation;
 }
 
++ (BOOL)verticalBarDisabled
+{
+  return sVerticalBarDisabled;
+}
+
 + (void)setStyle:(UIStatusBarStyle)style animated:(BOOL)animated
 {
   RCTAssertMainQueue();
@@ -48,6 +55,20 @@ static UIStatusBarAnimation sUpdateAnimation = UIStatusBarAnimationNone;
   sHidden = hidden;
   sUpdateAnimation = animation;
   [self updateStatusBarAnimated:animation != UIStatusBarAnimationNone];
+}
+
++ (void)setVerticalBarDisabled:(BOOL)disabled
+{
+  RCTAssertMainQueue();
+  sVerticalBarDisabled = disabled;
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100 /* __IPHONE_27_1 */
+  if (@available(iOS 27.1, *)) {
+    for (UIViewController *viewController = RCTKeyWindow().rootViewController; viewController != nil;
+         viewController = viewController.presentedViewController) {
+      [viewController setNeedsUpdateOfVerticalBarConfiguration];
+    }
+  }
+#endif
 }
 
 + (void)updateStatusBarAnimated:(BOOL)animated

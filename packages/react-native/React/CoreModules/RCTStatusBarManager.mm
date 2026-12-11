@@ -267,6 +267,13 @@ RCT_EXPORT_MODULE()
   });
 }
 
+- (void)setVerticalBarBehavior:(NSString *)behavior
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [RCTStatusBarAppearance setVerticalBarDisabled:[behavior isEqualToString:@"disabled"]];
+  });
+}
+
 - (facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants>)getConstants
 {
   return _constants;

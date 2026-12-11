@@ -38,6 +38,10 @@ export interface Spec extends TurboModule {
    *  - returns 'leading', 'trailing', or null when there is no vertical bar
    */
   readonly getVerticalBarEdge?: () => ?string;
+  /**
+   *  - behavior can be: 'automatic' | 'disabled'
+   */
+  readonly setVerticalBarBehavior?: (behavior: string) => void;
 }
 
 const NativeModule = TurboModuleRegistry.getEnforcing<Spec>('StatusBarManager');
@@ -89,6 +93,13 @@ const NativeStatusBarManager = {
    */
   getVerticalBarEdge(): ?string {
     return NativeModule.getVerticalBarEdge?.() ?? null;
+  },
+
+  /**
+   *  - behavior can be: 'automatic' | 'disabled'
+   */
+  setVerticalBarBehavior(behavior: string): void {
+    NativeModule.setVerticalBarBehavior?.(behavior);
   },
 };
 

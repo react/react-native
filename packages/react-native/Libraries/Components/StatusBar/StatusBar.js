@@ -47,6 +47,13 @@ export type StatusBarStyle = keyof {
 export type StatusBarVerticalBarEdgeIOS = 'leading' | 'trailing';
 
 /**
+ * Whether the system may place the status bar in a vertical bar beside the
+ * content, as on iPhone Duo. `'disabled'` keeps the status bar and system bars
+ * horizontal.
+ */
+export type StatusBarVerticalBarBehaviorIOS = 'automatic' | 'disabled';
+
+/**
  * Status bar animation
  */
 export type StatusBarAnimation = keyof {
@@ -74,6 +81,16 @@ export type StatusBarPropsIOS = Readonly<{
    * @platform ios
    */
   showHideTransition?: ?('fade' | 'slide' | 'none'),
+
+  /**
+   * Whether the system may move the status bar into a vertical bar beside the
+   * content, as on iPhone Duo. `'disabled'` keeps the status bar and system
+   * bars horizontal. Requires iOS 27.1 or later.
+   *
+   * @default `'automatic'`
+   * @platform ios
+   */
+  verticalBarBehaviorIOS?: ?StatusBarVerticalBarBehaviorIOS,
 }>;
 
 type StatusBarBaseProps = Readonly<{
@@ -116,6 +133,9 @@ type StackProps = {
     animated: boolean,
     transition: StatusBarAnimation,
   },
+  verticalBarBehavior: ?{
+    value: StatusBarVerticalBarBehaviorIOS,
+  },
 };
 
 type ResolvedStackProps = {
@@ -127,6 +147,9 @@ type ResolvedStackProps = {
     value: boolean,
     animated: boolean,
     transition: StatusBarAnimation,
+  },
+  verticalBarBehavior: {
+    value: StatusBarVerticalBarBehaviorIOS,
   },
 };
 
@@ -192,6 +215,10 @@ function createStackEntry(props: StatusBarProps): StackProps {
             transition: showHideTransition,
           }
         : null,
+    verticalBarBehavior:
+      props.verticalBarBehaviorIOS != null
+        ? {value: props.verticalBarBehaviorIOS}
+        : null,
   };
 }
 
@@ -248,6 +275,7 @@ class StatusBar extends React.Component<StatusBarProps> {
   static _defaultProps: ResolvedStackProps = {
     barStyle: {value: 'default', animated: false},
     hidden: {value: false, animated: false, transition: 'fade'},
+    verticalBarBehavior: {value: 'automatic'},
   };
 
   // Timer for updating the native module values at the end of the frame.
@@ -325,6 +353,21 @@ class StatusBar extends React.Component<StatusBarProps> {
       return null;
     }
     return toVerticalBarEdge(NativeStatusBarManagerIOS.getVerticalBarEdge());
+  }
+
+  /**
+   * Set whether the system may move the status bar into a vertical bar beside
+   * the content, as on iPhone Duo. Requires iOS 27.1 or later.
+   *
+   * @param behavior `'disabled'` keeps the status bar and system bars
+   *    horizontal.
+   * @platform ios
+   */
+  static setVerticalBarBehaviorIOS(behavior: StatusBarVerticalBarBehaviorIOS) {
+    StatusBar._defaultProps.verticalBarBehavior.value = behavior;
+    if (Platform.OS === 'ios') {
+      NativeStatusBarManagerIOS.setVerticalBarBehavior(behavior);
+    }
   }
 
   /**
@@ -449,6 +492,15 @@ class StatusBar extends React.Component<StatusBarProps> {
             mergedProps.hidden.animated
               ? mergedProps.hidden.transition
               : 'none',
+          );
+        }
+        if (
+          !oldProps ||
+          oldProps.verticalBarBehavior?.value !==
+            mergedProps.verticalBarBehavior.value
+        ) {
+          NativeStatusBarManagerIOS.setVerticalBarBehavior(
+            mergedProps.verticalBarBehavior.value,
           );
         }
       } else if (Platform.OS === 'android') {

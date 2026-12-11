@@ -11,7 +11,7 @@
 'use strict';
 
 const StatusBar = require('../StatusBar').default;
-const {create} = require('@react-native/jest-preset/jest/renderer');
+const {create, unmount} = require('@react-native/jest-preset/jest/renderer');
 const React = require('react');
 
 describe('StatusBar', () => {
@@ -65,6 +65,35 @@ describe('StatusBar', () => {
 
     appearanceSpy.mockRestore();
     setStyleSpy.mockRestore();
+  });
+  it('restores the vertical bar behavior of a still-mounted StatusBar', async () => {
+    jest.useFakeTimers();
+    const NativeStatusBarManagerIOS =
+      require('../NativeStatusBarManagerIOS').default;
+    const setVerticalBarBehaviorSpy = jest.spyOn(
+      NativeStatusBarManagerIOS,
+      'setVerticalBarBehavior',
+    );
+
+    const screenA = await create(
+      <StatusBar verticalBarBehaviorIOS="disabled" />,
+    );
+    const screenB = await create(
+      <StatusBar verticalBarBehaviorIOS="automatic" />,
+    );
+    jest.runAllTimers();
+    expect(setVerticalBarBehaviorSpy).toHaveBeenLastCalledWith('automatic');
+
+    await unmount(screenB);
+    jest.runAllTimers();
+    expect(setVerticalBarBehaviorSpy).toHaveBeenLastCalledWith('disabled');
+
+    await unmount(screenA);
+    jest.runAllTimers();
+    expect(setVerticalBarBehaviorSpy).toHaveBeenLastCalledWith('automatic');
+
+    setVerticalBarBehaviorSpy.mockRestore();
+    jest.useRealTimers();
   });
   it('renders the statusbar but should not be visible', async () => {
     const component = await create(<StatusBar hidden={true} />);

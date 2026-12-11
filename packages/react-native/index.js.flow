@@ -136,6 +136,7 @@ export type {
   StatusBarInstance,
   StatusBarProps,
   StatusBarStyle,
+  StatusBarVerticalBarBehaviorIOS,
   StatusBarVerticalBarEdgeIOS,
 } from './Libraries/Components/StatusBar/StatusBar';
 export {default as StatusBar} from './Libraries/Components/StatusBar/StatusBar';

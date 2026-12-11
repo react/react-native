@@ -1754,10 +1754,12 @@ interface RCTSpringAnimation : public NSObject <RCTAnimationDriver> {
 
 interface RCTStatusBarAppearance : public NSObject {
   public @property (assign, readonly) BOOL hidden;
+  public @property (assign, readonly) BOOL verticalBarDisabled;
   public @property (assign, readonly) UIStatusBarAnimation updateAnimation;
   public @property (assign, readonly) UIStatusBarStyle style;
   public virtual static void setHidden:withAnimation:(BOOL hidden, UIStatusBarAnimation animation);
   public virtual static void setStyle:animated:(UIStatusBarStyle style, BOOL animated);
+  public virtual static void setVerticalBarDisabled:(BOOL disabled);
 }
 
 interface RCTStatusBarManager : public RCTEventEmitter {
@@ -2444,6 +2446,7 @@ protocol NativeStatusBarManagerIOSSpec : public NSObjectRCTBridgeModule, public 
   public virtual void removeListeners:(double count);
   public virtual void setHidden:withAnimation:(BOOL hidden, NSString* withAnimation);
   public virtual void setStyle:animated:(NSString* _Nullable statusBarStyle, BOOL animated);
+  public virtual void setVerticalBarBehavior:(NSString* behavior);
 }
 
 protocol NativeTimingSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
