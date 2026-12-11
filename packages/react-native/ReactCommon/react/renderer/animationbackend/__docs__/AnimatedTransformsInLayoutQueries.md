@@ -28,10 +28,12 @@ are `Animated` without the shared backend, and libraries that call
 
 The Animation Backend writes every update to `AnimatedPropsRegistry` before it
 applies it to the views. `AnimationBackendCommitHook` reads the registry to
-apply the animated props to each React commit. The registry is cleared only
-after the `AnimationEndSync` commit, which carries the final values. So for a
-view that the Animation Backend animates, the registry always holds the props
-that the mounted view shows.
+apply the animated props to each React commit. `UIManager` clears the applied
+snapshot of the registry after each successful React commit, and the Animation
+Backend clears it after the `AnimationEndSync` commit. Both commits have already
+written the registry values into the committed tree, and the pending updates are
+kept. So for a view that the Animation Backend animates, either the registry or
+the committed tree holds the props that the mounted view shows.
 
 `AnimatedPropsRegistry` implements
 `LayoutableShadowNode::TransformOverrideProvider`. For a node, it looks up the
