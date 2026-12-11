@@ -339,6 +339,41 @@ Fantom.unstable_benchmark
     },
   )
   .test(
+    'dispatch event, nested 50 deep (no listeners on path), stable tree',
+    () => {
+      Fantom.dispatchNativeEvent(
+        ref,
+        'onPointerUp',
+        {x: 0, y: 0},
+        {
+          category: Fantom.NativeEventCategory.Discrete,
+        },
+      );
+    },
+    {
+      beforeAll: () => {
+        ref = React.createRef();
+        root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          let views: React.MixedElement = (
+            <View
+              ref={ref}
+              collapsable={false}
+              style={{width: 10, height: 10}}
+            />
+          );
+          for (let i = 0; i < 50; i++) {
+            views = <View collapsable={false}>{views}</View>;
+          }
+          root.render(views);
+        });
+      },
+      afterAll: () => {
+        root.destroy();
+      },
+    },
+  )
+  .test(
     'dispatch onLayout event, flat (1 handler)',
     () => {
       Fantom.dispatchNativeEvent(
