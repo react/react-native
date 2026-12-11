@@ -161,15 +161,112 @@ static CALayer *RCTGetInsetBoxShadowLayer(
   return shadowLayer;
 }
 
+// The shadow paths above are built from circular arcs. A view with `borderCurve: 'continuous'` has its corners drawn
+// by Core Animation (layer.cornerCurve), and no public API gives that curve as a path: UIBezierPath's rounded rect is
+// close for small radii but changes shape once the radius passes about a third of the side. A solid ring, the shadow
+// that is most often used as a border or a focus ring, is drawn as a layer border instead, which Core Animation gives
+// the view's own corner curve.
+static BOOL isUniform(RCTCornerRadii cornerRadii)
+{
+  const CGFloat r = cornerRadii.topLeftHorizontal;
+  return cornerRadii.topLeftVertical == r && cornerRadii.topRightHorizontal == r && cornerRadii.topRightVertical == r &&
+      cornerRadii.bottomLeftHorizontal == r && cornerRadii.bottomLeftVertical == r &&
+      cornerRadii.bottomRightHorizontal == r && cornerRadii.bottomRightVertical == r;
+}
+
+static BOOL isUniform(UIEdgeInsets edgeInsets)
+{
+  return edgeInsets.top == edgeInsets.left && edgeInsets.bottom == edgeInsets.left &&
+      edgeInsets.right == edgeInsets.left;
+}
+
+// A ring is a solid band: no blur, no offset, a positive spread.
+static BOOL isSolidRing(const facebook::react::BoxShadow &shadow)
+{
+  return shadow.blurRadius == 0 && shadow.offsetX == 0 && shadow.offsetY == 0 && shadow.spreadDistance > 0;
+}
+
+static CALayer *createRingLayer(CGRect frame, CGFloat cornerRadius, CGFloat width, const SharedColor &color)
+{
+  CALayer *ringLayer = [CALayer layer];
+  ringLayer.frame = frame;
+  ringLayer.cornerRadius = cornerRadius;
+  ringLayer.cornerCurve = kCACornerCurveContinuous;
+  ringLayer.borderWidth = width;
+  ringLayer.borderColor = colorRefFromSharedColor(color);
+  ringLayer.contentsScale = [UIScreen mainScreen].scale;
+  return ringLayer;
+}
+
+// Inset ring: a border on the padding box. Its inner edge has radius (padding radius - spread), clamped at 0, which
+// is the clear region's radius from cornerRadiiForBoxShadow for every radius (below the spread the CSS formula is
+// negative and clamps to 0 too).
+static CALayer *RCTGetContinuousInsetRingLayer(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets edgeInsets,
+    CGSize layerSize)
+{
+  CGRect paddingRect = insetRect(
+      CGRectMake(0, 0, layerSize.width, layerSize.height),
+      edgeInsets.left,
+      edgeInsets.top,
+      edgeInsets.right,
+      edgeInsets.bottom);
+  if (CGRectIsNull(paddingRect)) {
+    paddingRect = CGRectZero;
+  }
+  return createRingLayer(
+      paddingRect, fmax(cornerRadii.topLeftHorizontal - edgeInsets.left, 0), shadow.spreadDistance, shadow.color);
+}
+
+// Outset ring: a border around the border box, spread wide. Its inner edge (radius + spread - spread) is the view's
+// own corner, so the ring covers exactly the area outside the view, as the masked shadow does. That holds while the
+// radius is at least the spread: below it, cornerRadiiForBoxShadow gives the shadow a smaller radius than
+// radius + spread (0 for square corners, which have no curve to follow anyway).
+static BOOL isContinuousOutsetRingSupported(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii)
+{
+  return cornerRadii.topLeftHorizontal >= shadow.spreadDistance;
+}
+
+static CALayer *
+RCTGetContinuousOutsetRingLayer(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii, CGSize layerSize)
+{
+  const CGFloat spread = shadow.spreadDistance;
+  return createRingLayer(
+      CGRectInset(CGRectMake(0, 0, layerSize.width, layerSize.height), -spread, -spread),
+      cornerRadii.topLeftHorizontal + spread,
+      spread,
+      shadow.color);
+}
+
 CALayer *RCTGetBoxShadowLayer(
     const facebook::react::BoxShadow &shadow,
     RCTCornerRadii cornerRadii,
     UIEdgeInsets edgeInsets,
     CGSize layerSize)
 {
+  return RCTGetBoxShadowLayerWithCornerCurve(shadow, cornerRadii, edgeInsets, layerSize, kCACornerCurveCircular);
+}
+
+CALayer *RCTGetBoxShadowLayerWithCornerCurve(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets edgeInsets,
+    CGSize layerSize,
+    CALayerCornerCurve cornerCurve)
+{
+  const BOOL continuousRing =
+      [cornerCurve isEqualToString:kCACornerCurveContinuous] && isSolidRing(shadow) && isUniform(cornerRadii);
   if (shadow.inset) {
+    if (continuousRing && isUniform(edgeInsets)) {
+      return RCTGetContinuousInsetRingLayer(shadow, cornerRadii, edgeInsets, layerSize);
+    }
     return RCTGetInsetBoxShadowLayer(shadow, cornerRadii, edgeInsets, layerSize);
   } else {
+    if (continuousRing && isContinuousOutsetRingSupported(shadow, cornerRadii)) {
+      return RCTGetContinuousOutsetRingLayer(shadow, cornerRadii, layerSize);
+    }
     return RCTGetOutsetBoxShadowLayer(shadow, cornerRadii, layerSize);
   }
 }
