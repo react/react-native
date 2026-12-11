@@ -8,8 +8,8 @@ The layout queries of the renderer (`measure`, `measureInWindow`,
 ShadowTree. The [Animation Backend](./AnimationBackend.md) applies non-layout
 props, including `transform`, to the mounted views without a commit. While such
 an animation runs, the queries therefore describe a position that is no longer
-on the screen. With the `enableSynchronousTransformOverlay` feature flag, the
-queries use the animated `transform` instead.
+on the screen. With the `enableAnimatedTransformsInLayoutQueries` feature flag,
+the queries use the animated `transform` instead.
 
 ## 🚀 Usage
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e97a749d1aee8aedcff28f09fb1bf44f>>
+ * @generated SignedSource<<bda316480842c9273d6d8d0a0f7b7a18>>
  */
 
 /**
@@ -36,6 +36,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
+  private var enableAnimatedTransformsInLayoutQueriesCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -77,7 +78,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
-  private var enableSynchronousTransformOverlayCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
   private var enableViewRecyclingForImageCache: Boolean? = null
@@ -244,6 +244,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableAliasedTextRoleInheritance()
       accessedFeatureFlags.add("enableAliasedTextRoleInheritance")
       enableAliasedTextRoleInheritanceCache = cached
+    }
+    return cached
+  }
+
+  override fun enableAnimatedTransformsInLayoutQueries(): Boolean {
+    var cached = enableAnimatedTransformsInLayoutQueriesCache
+    if (cached == null) {
+      cached = currentProvider.enableAnimatedTransformsInLayoutQueries()
+      accessedFeatureFlags.add("enableAnimatedTransformsInLayoutQueries")
+      enableAnimatedTransformsInLayoutQueriesCache = cached
     }
     return cached
   }
@@ -654,16 +664,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableSwiftUIBasedFilters()
       accessedFeatureFlags.add("enableSwiftUIBasedFilters")
       enableSwiftUIBasedFiltersCache = cached
-    }
-    return cached
-  }
-
-  override fun enableSynchronousTransformOverlay(): Boolean {
-    var cached = enableSynchronousTransformOverlayCache
-    if (cached == null) {
-      cached = currentProvider.enableSynchronousTransformOverlay()
-      accessedFeatureFlags.add("enableSynchronousTransformOverlay")
-      enableSynchronousTransformOverlayCache = cached
     }
     return cached
   }

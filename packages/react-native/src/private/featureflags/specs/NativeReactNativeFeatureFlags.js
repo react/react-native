@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4971d453582051fe7ca9cfd7990743f5>>
+ * @generated SignedSource<<c5fc6318f3ab7a92957f08cb87c0c083>>
  * @flow strict
  * @noformat
  */
@@ -37,6 +37,7 @@ export interface Spec extends TurboModule {
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;
   readonly enableAliasedTextRoleInheritance?: () => boolean;
+  readonly enableAnimatedTransformsInLayoutQueries?: () => boolean;
   readonly enableAsyncDiskCacheCheckInMultiSourceImageAndroid?: () => boolean;
   readonly enableBridgelessArchitecture?: () => boolean;
   readonly enableCppPropsIteratorSetter?: () => boolean;
@@ -78,7 +79,6 @@ export interface Spec extends TurboModule {
   readonly enablePropsUpdateReconciliationAndroid?: () => boolean;
   readonly enableResizeObserverByDefault?: () => boolean;
   readonly enableSwiftUIBasedFilters?: () => boolean;
-  readonly enableSynchronousTransformOverlay?: () => boolean;
   readonly enableViewCulling?: () => boolean;
   readonly enableViewRecycling?: () => boolean;
   readonly enableViewRecyclingForImage?: () => boolean;

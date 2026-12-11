@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cb2a4be5f8d2693e111e6c53a6b70802>>
+ * @generated SignedSource<<d29ac43bb5ca6a56babe8bcbc5641b96>>
  */
 
 /**
@@ -46,6 +46,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean
 
   @DoNotStrip public fun enableAliasedTextRoleInheritance(): Boolean
+
+  @DoNotStrip public fun enableAnimatedTransformsInLayoutQueries(): Boolean
 
   @DoNotStrip public fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean
 
@@ -128,8 +130,6 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableResizeObserverByDefault(): Boolean
 
   @DoNotStrip public fun enableSwiftUIBasedFilters(): Boolean
-
-  @DoNotStrip public fun enableSynchronousTransformOverlay(): Boolean
 
   @DoNotStrip public fun enableViewCulling(): Boolean
 

@@ -94,7 +94,7 @@ class UIManager final : public ShadowTreeDelegate {
   /*
    * Returns the provider that layout queries use to take into account the
    * `transform` values that the Animation Backend applied to the mounted views
-   * without a commit, or `nullptr` (the `enableSynchronousTransformOverlay`
+   * without a commit, or `nullptr` (the `enableAnimatedTransformsInLayoutQueries`
    * feature flag is disabled or there is no Animation Backend).
    * `getRelativeLayoutMetrics` and `findNodeAtPoint` use it automatically.
    */

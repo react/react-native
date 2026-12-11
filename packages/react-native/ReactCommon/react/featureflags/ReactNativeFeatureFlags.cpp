@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4d75a71467a2d77a6614202ffd60c462>>
+ * @generated SignedSource<<b7d4e98dc649a4b7ec428dd16876c1d5>>
  */
 
 /**
@@ -72,6 +72,10 @@ bool ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid() {
 
 bool ReactNativeFeatureFlags::enableAliasedTextRoleInheritance() {
   return getAccessor().enableAliasedTextRoleInheritance();
+}
+
+bool ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() {
+  return getAccessor().enableAnimatedTransformsInLayoutQueries();
 }
 
 bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid() {
@@ -236,10 +240,6 @@ bool ReactNativeFeatureFlags::enableResizeObserverByDefault() {
 
 bool ReactNativeFeatureFlags::enableSwiftUIBasedFilters() {
   return getAccessor().enableSwiftUIBasedFilters();
-}
-
-bool ReactNativeFeatureFlags::enableSynchronousTransformOverlay() {
-  return getAccessor().enableSynchronousTransformOverlay();
 }
 
 bool ReactNativeFeatureFlags::enableViewCulling() {

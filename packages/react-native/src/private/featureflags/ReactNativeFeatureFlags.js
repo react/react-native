@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9e555d5327643f1db8fd25d37727efe3>>
+ * @generated SignedSource<<b5a1372c65488d1f68175bbfd4a05189>>
  * @flow strict
  * @noformat
  */
@@ -62,6 +62,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
+  enableAnimatedTransformsInLayoutQueries: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
@@ -103,7 +104,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
   enableSwiftUIBasedFilters: Getter<boolean>,
-  enableSynchronousTransformOverlay: Getter<boolean>,
   enableViewCulling: Getter<boolean>,
   enableViewRecycling: Getter<boolean>,
   enableViewRecyclingForImage: Getter<boolean>,
@@ -283,6 +283,10 @@ export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = create
  */
 export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFlagGetter('enableAliasedTextRoleInheritance', false);
 /**
+ * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+ */
+export const enableAnimatedTransformsInLayoutQueries: Getter<boolean> = createNativeFlagGetter('enableAnimatedTransformsInLayoutQueries', false);
+/**
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */
 export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean> = createNativeFlagGetter('enableAsyncDiskCacheCheckInMultiSourceImageAndroid', false);
@@ -446,10 +450,6 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
 export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', true);
-/**
- * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
- */
-export const enableSynchronousTransformOverlay: Getter<boolean> = createNativeFlagGetter('enableSynchronousTransformOverlay', false);
 /**
  * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
  */

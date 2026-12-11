@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4bfd965e3527ecacf31cd974b9dfb441>>
+ * @generated SignedSource<<fc3a3b82de6312c597b28572e914f2df>>
  */
 
 /**
@@ -61,6 +61,8 @@ class NativeReactNativeFeatureFlags
   bool enableAccumulatedUpdatesInRawPropsAndroid(jsi::Runtime& runtime);
 
   bool enableAliasedTextRoleInheritance(jsi::Runtime& runtime);
+
+  bool enableAnimatedTransformsInLayoutQueries(jsi::Runtime& runtime);
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid(jsi::Runtime& runtime);
 
@@ -143,8 +145,6 @@ class NativeReactNativeFeatureFlags
   bool enableResizeObserverByDefault(jsi::Runtime& runtime);
 
   bool enableSwiftUIBasedFilters(jsi::Runtime& runtime);
-
-  bool enableSynchronousTransformOverlay(jsi::Runtime& runtime);
 
   bool enableViewCulling(jsi::Runtime& runtime);
 

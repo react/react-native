@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<77a33285f08ac7fbd110f22d0e4cea37>>
+ * @generated SignedSource<<aed93915499c5c19613feaaf6df6730a>>
  */
 
 /**
@@ -108,6 +108,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableAliasedTextRoleInheritance() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAliasedTextRoleInheritance");
+    return method(javaProvider_);
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAnimatedTransformsInLayoutQueries");
     return method(javaProvider_);
   }
 
@@ -354,12 +360,6 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableSwiftUIBasedFilters() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableSwiftUIBasedFilters");
-    return method(javaProvider_);
-  }
-
-  bool enableSynchronousTransformOverlay() override {
-    static const auto method =
-        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableSynchronousTransformOverlay");
     return method(javaProvider_);
   }
 
@@ -721,6 +721,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance(
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
@@ -924,11 +929,6 @@ bool JReactNativeFeatureFlagsCxxInterop::enableResizeObserverByDefault(
 bool JReactNativeFeatureFlagsCxxInterop::enableSwiftUIBasedFilters(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableSwiftUIBasedFilters();
-}
-
-bool JReactNativeFeatureFlagsCxxInterop::enableSynchronousTransformOverlay(
-    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
-  return ReactNativeFeatureFlags::enableSynchronousTransformOverlay();
 }
 
 bool JReactNativeFeatureFlagsCxxInterop::enableViewCulling(
@@ -1244,6 +1244,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
         "enableAliasedTextRoleInheritance",
         JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance),
       makeNativeMethod(
+        "enableAnimatedTransformsInLayoutQueries",
+        JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries),
+      makeNativeMethod(
         "enableAsyncDiskCacheCheckInMultiSourceImageAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid),
       makeNativeMethod(
@@ -1366,9 +1369,6 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableSwiftUIBasedFilters",
         JReactNativeFeatureFlagsCxxInterop::enableSwiftUIBasedFilters),
-      makeNativeMethod(
-        "enableSynchronousTransformOverlay",
-        JReactNativeFeatureFlagsCxxInterop::enableSynchronousTransformOverlay),
       makeNativeMethod(
         "enableViewCulling",
         JReactNativeFeatureFlagsCxxInterop::enableViewCulling),

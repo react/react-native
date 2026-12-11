@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<11dd6ce669753a67839204141af1cf87>>
+ * @generated SignedSource<<777bb256a195eeee31d1318ac196dffd>>
  */
 
 /**
@@ -32,6 +32,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
+  private var enableAnimatedTransformsInLayoutQueriesCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -73,7 +74,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
-  private var enableSynchronousTransformOverlayCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
   private var enableViewRecyclingForImageCache: Boolean? = null
@@ -228,6 +228,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableAliasedTextRoleInheritance()
       enableAliasedTextRoleInheritanceCache = cached
+    }
+    return cached
+  }
+
+  override fun enableAnimatedTransformsInLayoutQueries(): Boolean {
+    var cached = enableAnimatedTransformsInLayoutQueriesCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableAnimatedTransformsInLayoutQueries()
+      enableAnimatedTransformsInLayoutQueriesCache = cached
     }
     return cached
   }
@@ -597,15 +606,6 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableSwiftUIBasedFilters()
       enableSwiftUIBasedFiltersCache = cached
-    }
-    return cached
-  }
-
-  override fun enableSynchronousTransformOverlay(): Boolean {
-    var cached = enableSynchronousTransformOverlayCache
-    if (cached == null) {
-      cached = ReactNativeFeatureFlagsCxxInterop.enableSynchronousTransformOverlay()
-      enableSynchronousTransformOverlayCache = cached
     }
     return cached
   }

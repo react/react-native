@@ -181,6 +181,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableAnimatedTransformsInLayoutQueries: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-23',
+        description:
+          'When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableAsyncDiskCacheCheckInMultiSourceImageAndroid: {
       defaultValue: false,
       metadata: {
@@ -617,17 +628,6 @@ const definitions: FeatureFlagDefinitions = {
         purpose: 'experimentation',
       },
       ossReleaseStage: 'stable',
-    },
-    enableSynchronousTransformOverlay: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2026-10-23',
-        description:
-          'When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
     },
     enableViewCulling: {
       defaultValue: false,

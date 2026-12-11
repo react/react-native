@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0246ff7aefa0c802ea8c2e4d9c684c5c>>
+ * @generated SignedSource<<0f49ddac3089edb99e48d425bc24474c>>
  */
 
 /**
@@ -153,6 +153,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    auto value = values_["enableAnimatedTransformsInLayoutQueries"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableAnimatedTransformsInLayoutQueries();
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
@@ -522,15 +531,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableSwiftUIBasedFilters();
-  }
-
-  bool enableSynchronousTransformOverlay() override {
-    auto value = values_["enableSynchronousTransformOverlay"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::enableSynchronousTransformOverlay();
   }
 
   bool enableViewCulling() override {

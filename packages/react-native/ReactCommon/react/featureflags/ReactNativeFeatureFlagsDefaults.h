@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<672bce7d38fdf064dd51cc86a66890c4>>
+ * @generated SignedSource<<20c14c3d3e61f0bebdaa4c6d27582f48>>
  */
 
 /**
@@ -74,6 +74,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAliasedTextRoleInheritance() override {
+    return false;
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
     return false;
   }
 
@@ -239,10 +243,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableSwiftUIBasedFilters() override {
     return true;
-  }
-
-  bool enableSynchronousTransformOverlay() override {
-    return false;
   }
 
   bool enableViewCulling() override {

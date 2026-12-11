@@ -1454,8 +1454,8 @@ TEST(LayoutableShadowNodeTest, inversedContentOriginOffset) {
 namespace {
 
 /*
- * Overrides the transform of a single node, like `SynchronousTransformOverlay`
- * does for views that were transformed without a commit.
+ * Overrides the transform of a single node, like `AnimatedPropsRegistry` does
+ * for views that the Animation Backend transformed without a commit.
  */
 class SingleNodeTransformOverrideProvider
     : public LayoutableShadowNode::TransformOverrideProvider {

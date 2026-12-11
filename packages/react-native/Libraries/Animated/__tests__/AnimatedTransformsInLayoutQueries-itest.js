@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @fantom_flags enableSynchronousTransformOverlay:* useSharedAnimatedBackend:* animatedDeferStartOfTimingAnimations:*
+ * @fantom_flags enableAnimatedTransformsInLayoutQueries:* useSharedAnimatedBackend:* animatedDeferStartOfTimingAnimations:*
  * @flow strict-local
  * @format
  */
@@ -45,7 +45,7 @@ function measureInWindow(instance: HostInstance): {x: number, y: number} {
 /**
  * Native-driven animations write non-layout props like `transform` directly
  * to the mounted views, without committing to the shadow tree. With the
- * `enableSynchronousTransformOverlay` flag, layout queries take the transforms
+ * `enableAnimatedTransformsInLayoutQueries` flag, layout queries take the transforms
  * that the Animation Backend applied into account, so they match what is on
  * the screen (which is what e.g. `Pressable` relies on to validate presses).
  */
@@ -102,7 +102,7 @@ test('layout queries reflect a natively-driven transform mid-animation', () => {
   // Layout queries read the animated transforms from the Animation Backend,
   // so they only see them when Animated uses the shared backend.
   const overlayEnabled =
-    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.enableAnimatedTransformsInLayoutQueries() &&
     ReactNativeFeatureFlags.useSharedAnimatedBackend();
   const expectedX = overlayEnabled ? 50 : 0;
 
@@ -188,7 +188,7 @@ test('layout queries compose natively-driven transforms of nested views', () => 
   // The leaf has no transform of its own: its position is the composition of
   // the synchronous transforms of both ancestors.
   const overlayEnabled =
-    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.enableAnimatedTransformsInLayoutQueries() &&
     ReactNativeFeatureFlags.useSharedAnimatedBackend();
   const expectedOuterX = overlayEnabled ? 40 : 0;
   const expectedInnerY = overlayEnabled ? 30 : 0;
@@ -262,7 +262,7 @@ test('a natively-driven transform composes with a committed scale of an ancestor
   // coordinate space before the committed scale of the outer view applies:
   // (20, 50) scaled by 0.5 around (100, 100) gives (60, 75).
   const overlayEnabled =
-    ReactNativeFeatureFlags.enableSynchronousTransformOverlay() &&
+    ReactNativeFeatureFlags.enableAnimatedTransformsInLayoutQueries() &&
     ReactNativeFeatureFlags.useSharedAnimatedBackend();
   rect = innerElement.getBoundingClientRect();
   expect(rect.x).toBeCloseTo(60, 0.001);

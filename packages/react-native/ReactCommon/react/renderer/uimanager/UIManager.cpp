@@ -754,7 +754,7 @@ UIManager::unstable_getAnimationBackend() {
 
 const LayoutableShadowNode::TransformOverrideProvider*
 UIManager::getTransformOverrideProvider() const {
-  if (!ReactNativeFeatureFlags::enableSynchronousTransformOverlay() ||
+  if (!ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() ||
       !animationBackend_) {
     return nullptr;
   }
