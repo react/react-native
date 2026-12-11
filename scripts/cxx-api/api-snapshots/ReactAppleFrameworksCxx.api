@@ -1476,6 +1476,7 @@ interface RCTNativeAnimatedTurboModule : public RCTEventEmitter <RCTBridgeModule
 }
 
 interface RCTNetworkTask : public NSObject <RCTURLRequestDelegate> {
+  public @property (assign, readonly) BOOL servedFromCache;
   public @property (assign, readonly) NSNumber* requestID;
   public @property (assign, readonly) NSString* devToolsRequestId;
   public @property (assign, readonly) NSURLRequest* request;
@@ -3048,6 +3049,7 @@ protocol RCTURLRequestDelegate : public NSObject {
   public virtual void URLRequest:didReceiveData:(id requestToken, NSData* data);
   public virtual void URLRequest:didReceiveResponse:(id requestToken, NSURLResponse* response);
   public virtual void URLRequest:didSendDataWithProgress:(id requestToken, int64_t bytesSent);
+  public virtual void URLRequestWasServedFromCache:(id requestToken);
 }
 
 protocol RCTURLRequestHandler : public RCTBridgeModule {
