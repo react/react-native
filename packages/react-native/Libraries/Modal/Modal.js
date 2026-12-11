@@ -82,6 +82,8 @@ type ModalBasePropsCore = {
   /**
    * The backdrop color of the modal's container. Defaults to `white` if
    * `transparent` is `false`. Ignored if `transparent` is `true`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color.
    */
   backdropColor?: ColorValue,
 
