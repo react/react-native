@@ -74,10 +74,14 @@ void ImageResponseObserverCoordinator::nativeImageResponseProgress(
     int64_t loaded,
     int64_t total) const {
   mutex_.lock();
+  // Progress is reported on a different thread than completion, so it can
+  // arrive after the request has finished. It has nothing left to report then.
+  if (status_ != ImageResponse::Status::Loading &&
+      status_ != ImageResponse::Status::Cancelled) {
+    mutex_.unlock();
+    return;
+  }
   auto observers = observers_;
-  react_native_assert(
-      status_ == ImageResponse::Status::Loading ||
-      status_ == ImageResponse::Status::Cancelled);
   mutex_.unlock();
 
   for (const auto& observer : observers) {
