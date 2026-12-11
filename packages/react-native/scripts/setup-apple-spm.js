@@ -1151,9 +1151,16 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
     // removeSpmInjection drops the marker, and the record with it.
     const gitignoreRecord =
       xcodeprojPath != null ? readMarker(xcodeprojPath)?.gitignore : null;
-    const removed =
-      xcodeprojPath != null &&
-      removeSpmInjection({appRoot, xcodeprojPath}).status === 'removed';
+    const removal =
+      xcodeprojPath != null
+        ? removeSpmInjection({appRoot, xcodeprojPath})
+        : {status: 'absent'};
+    if (removal.status === 'refused') {
+      logError(`Cannot remove SPM: ${removal.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    const removed = removal.status === 'removed';
     if (removed && xcodeprojPath != null) {
       log(`Removed SPM packages from ${path.basename(xcodeprojPath)}.`);
     } else {
