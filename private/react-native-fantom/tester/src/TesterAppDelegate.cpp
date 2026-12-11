@@ -34,6 +34,7 @@
 #include <react/utils/ContextContainer.h>
 #include <react/utils/RunLoopObserverManager.h>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -71,7 +72,52 @@ void reportReplError(const std::string& message, const std::string& stack) {
   error["stack"] = stack;
   std::cout << folly::toJson(error) << std::endl;
 }
+
 } // namespace
+
+class NativeErrorCapture {
+ public:
+  void observe(
+      jsi::Runtime& runtime,
+      const JsErrorHandler::ProcessedError& error) {
+    if (auto captured = captured_.lock()) {
+      jsi::Object summary(runtime);
+      summary.setProperty(runtime, "message", error.message);
+      summary.setProperty(runtime, "isFatal", error.isFatal);
+      summary.setProperty(
+          runtime, "stackFrameCount", static_cast<double>(error.stack.size()));
+      captured->push_back(std::move(summary));
+    }
+  }
+
+  jsi::Array capture(
+      jsi::Runtime& runtime,
+      const std::function<void()>& callback) {
+    if (!captured_.expired()) {
+      throw jsi::JSError(runtime, "Native error captures cannot be nested");
+    }
+
+    // The capture ends when this invocation returns or throws.
+    auto captured = std::make_shared<std::vector<jsi::Object>>();
+    captured_ = captured;
+    callback();
+
+    jsi::Array result(runtime, captured->size());
+    for (size_t i = 0; i < captured->size(); ++i) {
+      result.setValueAtIndex(runtime, i, std::move((*captured)[i]));
+    }
+    return result;
+  }
+
+ private:
+  std::weak_ptr<std::vector<jsi::Object>> captured_;
+};
+
+jsi::Array TesterAppDelegate::captureNativeErrors(
+    jsi::Runtime& runtime,
+    const std::function<void()>& callback) {
+  return nativeErrorCapture_->capture(runtime, callback);
+}
 
 TesterAppDelegate::TesterAppDelegate(
     const ReactInstanceConfig& reactInstanceConfig) {
@@ -141,12 +187,18 @@ TesterAppDelegate::TesterAppDelegate(
     return registry;
   };
 
+  nativeErrorCapture_ = std::make_shared<NativeErrorCapture>();
   reactHost_ = std::make_unique<ReactHost>(
       reactInstanceConfigWithTimers,
       mountingManager_,
       runLoopObserverManager_,
       std::move(contextContainer),
-      getDefaultOnJsErrorFunc(),
+      [nativeErrorCapture = nativeErrorCapture_,
+       defaultOnJsError = getDefaultOnJsErrorFunc()](
+          jsi::Runtime& runtime, const JsErrorHandler::ProcessedError& error) {
+        defaultOnJsError(runtime, error);
+        nativeErrorCapture->observe(runtime, error);
+      },
       reportConsoleLog,
       nullptr,
       turboModuleProviders,
