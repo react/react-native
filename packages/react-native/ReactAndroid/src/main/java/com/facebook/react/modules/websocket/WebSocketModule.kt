@@ -66,9 +66,9 @@ public class WebSocketModule(context: ReactApplicationContext) :
     inspectorRequestIds.clear()
   }
 
-  /** Whether WebSocket events should be reported to the modern debugger server. */
   private fun isInspectorNetworkReportingEnabled(): Boolean =
-      ReactNativeFeatureFlags.fuseboxWebSocketEventsEnabled()
+      ReactNativeFeatureFlags.fuseboxWebSocketEventsEnabled() &&
+          InspectorNetworkReporter.isDebuggingEnabled()
 
   /**
    * Run [block] with the connection's CDP request ID, when WebSocket event reporting to the modern
