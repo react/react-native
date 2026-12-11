@@ -5,13 +5,17 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTAssert.h>
+#import <React/RCTConstants.h>
 #import <React/RCTEnhancedScrollView.h>
 #import <React/RCTLog.h>
 #import <React/RCTScrollContentViewComponentView.h>
 #import <React/RCTScrollViewComponentView.h>
+#import <React/RCTSurfacePointerHandler.h>
 #import <React/RCTSurfaceTouchHandler.h>
 #import <React/RCTTouchableComponentViewProtocol.h>
 #import <React/RCTViewComponentView.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 #import <XCTest/XCTest.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
@@ -198,9 +202,11 @@ class TouchEventRecorder {
 
 } // namespace
 
-// A view that takes touches as a component view does and records the touch events sent to it.
+// A view that takes touches as a component view does and records the touch and pointer events sent to it.
 @interface RCTTouchRecordingView : UIView <RCTTouchableComponentViewProtocol>
 @property (nonatomic, readonly) NSArray<NSString *> *eventTypes;
+@property (nonatomic, readonly) NSArray<NSString *> *touchEventTypes;
+@property (nonatomic, readonly) NSArray<NSString *> *pointerEventTypes;
 @end
 
 @implementation RCTTouchRecordingView {
@@ -217,12 +223,26 @@ class TouchEventRecorder {
   return [_recorder.eventTypes copy];
 }
 
+- (NSArray<NSString *> *)touchEventTypes
+{
+  return [_recorder.eventTypes
+      filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF BEGINSWITH 'topTouch'"]];
+}
+
+- (NSArray<NSString *> *)pointerEventTypes
+{
+  return [_recorder.eventTypes
+      filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT (SELF BEGINSWITH 'topTouch')"]];
+}
+
 @end
 
-// A touch on a given view. `RCTSurfaceTouchHandler` reads only what is overridden here.
+// A touch on a given view. The touch and pointer handlers read only what is overridden here.
 @interface RCTTestTouch : UITouch
 @property (nonatomic, strong) UIView *testView;
 @property (nonatomic, assign) UITouchPhase testPhase;
+// In window coordinates. The pointer handler sends a pointer's events to the view at its location.
+@property (nonatomic, assign) CGPoint testLocation;
 @end
 
 @implementation RCTTestTouch
@@ -247,7 +267,27 @@ class TouchEventRecorder {
 
 - (CGPoint)locationInView:(UIView *)view
 {
-  return CGPointZero;
+  return [view convertPoint:_testLocation fromView:nil];
+}
+
+- (UITouchType)type
+{
+  return UITouchTypeDirect;
+}
+
+- (CGFloat)majorRadius
+{
+  return 0;
+}
+
+- (CGFloat)altitudeAngle
+{
+  return M_PI_2;
+}
+
+- (CGFloat)azimuthAngleInView:(UIView *)view
+{
+  return 0;
 }
 
 - (NSTimeInterval)timestamp
@@ -278,7 +318,41 @@ class TouchEventRecorder {
   return _testTouches;
 }
 
+- (UIKeyModifierFlags)modifierFlags
+{
+  return 0;
+}
+
 @end
+
+// Delivers touches to the touch and pointer handlers by their phase, as UIKit does to a view's gesture recognizers.
+static void RCTDeliverTestTouches(
+    NSArray<UIGestureRecognizer *> *handlers,
+    NSArray<RCTTestTouch *> *touches,
+    UITouchPhase phase,
+    UIEvent *event)
+{
+  for (RCTTestTouch *touch in touches) {
+    touch.testPhase = phase;
+  }
+  NSSet<UITouch *> *touchSet = [NSSet setWithArray:touches];
+  for (UIGestureRecognizer *handler in handlers) {
+    switch (phase) {
+      case UITouchPhaseBegan:
+        [handler touchesBegan:touchSet withEvent:event];
+        break;
+      case UITouchPhaseMoved:
+        [handler touchesMoved:touchSet withEvent:event];
+        break;
+      case UITouchPhaseEnded:
+        [handler touchesEnded:touchSet withEvent:event];
+        break;
+      default:
+        [handler touchesCancelled:touchSet withEvent:event];
+        break;
+    }
+  }
+}
 
 @interface RCTScrollViewComponentView (Tests)
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification;
@@ -489,6 +563,124 @@ class TouchEventRecorder {
   XCTAssertEqual(warningCount, 0u);
   // Take the window out of its scene, where UIKit would keep laying it out
   window.windowScene = nil;
+}
+
+- (void)testDragUnderScrollViewJSResponderCancelsOnlyThePointersInsideTheScrollView
+{
+  BOOL previousDispatchW3CPointerEvents = RCTGetDispatchW3CPointerEvents();
+  RCTSetDispatchW3CPointerEvents(YES);
+  // The pointer handler asserts when UIKit reports a touch it does not know. Where assertions raise, the
+  // exception fails the test; the count fails it where they only report.
+  __block NSUInteger assertionCount = 0;
+  RCTAssertFunction previousAssertFunction = RCTGetAssertFunction();
+  RCTSetAssertFunction(
+      ^(NSString *condition, NSString *fileName, NSNumber *lineNumber, NSString *function, NSString *message) {
+        assertionCount++;
+      });
+  // The pointer handler finds a pointer's target by hit-testing its view. A hidden window has no target, and a
+  // scroll view looks for one in its container view.
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  [self addTeardownBlock:^{
+    RCTSetDispatchW3CPointerEvents(previousDispatchW3CPointerEvents);
+    RCTSetAssertFunction(previousAssertFunction);
+    // Take the window out of its scene, where UIKit would keep laying it out
+    window.windowScene = nil;
+  }];
+  UIView *root = [[UIView alloc] initWithFrame:window.bounds];
+  [window addSubview:root];
+  RCTSurfaceTouchHandler *touchHandler = [RCTSurfaceTouchHandler new];
+  [touchHandler attachToView:root];
+  NSUInteger pointerHandlerIndex = [root.gestureRecognizers
+      indexOfObjectPassingTest:^(UIGestureRecognizer *recognizer, NSUInteger index, BOOL *stop) {
+        return [recognizer isKindOfClass:[RCTSurfacePointerHandler class]];
+      }];
+  XCTAssertNotEqual(pointerHandlerIndex, (NSUInteger)NSNotFound);
+  NSArray<UIGestureRecognizer *> *handlers = @[ touchHandler, root.gestureRecognizers[pointerHandlerIndex] ];
+
+  RCTScrollViewComponentView *responder = [[RCTScrollViewComponentView alloc] initWithFrame:root.bounds];
+  [root addSubview:responder];
+  RCTTouchRecordingView *outside = [[RCTTouchRecordingView alloc] initWithFrame:CGRectMake(0, 50, 100, 50)];
+  [responder.containerView addSubview:outside];
+  RCTScrollViewComponentView *scrollView = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  [responder.containerView addSubview:scrollView];
+  RCTTouchRecordingView *inside = [[RCTTouchRecordingView alloc] initWithFrame:scrollView.bounds];
+  [scrollView.containerView addSubview:inside];
+  [responder setIsJSResponder:YES];
+
+  // The first pointer down is the primary one
+  RCTTestTouch *insideTouch = [RCTTestTouch touchOnView:inside];
+  insideTouch.testLocation = CGPointMake(50, 25);
+  RCTTestTouch *outsideTouch = [RCTTestTouch touchOnView:outside];
+  outsideTouch.testLocation = CGPointMake(50, 75);
+  RCTTestTouchEvent *event = [RCTTestTouchEvent new];
+  event.testTouches = [NSSet setWithObjects:insideTouch, outsideTouch, nil];
+  RCTDeliverTestTouches(handlers, @[ insideTouch ], UITouchPhaseBegan, event);
+  RCTDeliverTestTouches(handlers, @[ outsideTouch ], UITouchPhaseBegan, event);
+
+  [(id<UIScrollViewDelegate>)scrollView scrollViewWillBeginDragging:scrollView.scrollView];
+  XCTAssertEqualObjects(inside.pointerEventTypes, (@[ @"topPointerDown", @"topPointerCancel" ]));
+  XCTAssertEqualObjects(outside.pointerEventTypes, (@[ @"topPointerDown" ]));
+
+  // A finger that lands inside the scroll view during its gesture is not reported to JavaScript
+  RCTTestTouch *lateTouch = [RCTTestTouch touchOnView:inside];
+  lateTouch.testLocation = insideTouch.testLocation;
+  RCTTestTouchEvent *lateEvent = [RCTTestTouchEvent new];
+  lateEvent.testTouches = [NSSet setWithObjects:insideTouch, outsideTouch, lateTouch, nil];
+  RCTDeliverTestTouches(handlers, @[ lateTouch ], UITouchPhaseBegan, lateEvent);
+  RCTDeliverTestTouches(handlers, @[ lateTouch ], UITouchPhaseCancelled, lateEvent);
+  XCTAssertEqualObjects(inside.pointerEventTypes, (@[ @"topPointerDown", @"topPointerCancel" ]));
+
+  // UIKit keeps reporting the cancelled touch; only the other pointer reaches JavaScript
+  RCTDeliverTestTouches(handlers, @[ insideTouch, outsideTouch ], UITouchPhaseMoved, event);
+  RCTDeliverTestTouches(handlers, @[ insideTouch, outsideTouch ], UITouchPhaseEnded, event);
+  XCTAssertEqualObjects(inside.pointerEventTypes, (@[ @"topPointerDown", @"topPointerCancel" ]));
+  XCTAssertEqualObjects(outside.pointerEventTypes, (@[ @"topPointerDown", @"topPointerMove", @"topPointerUp" ]));
+
+  // The next touch inside the scroll view is delivered as usual, as the primary pointer, which clicks
+  RCTTestTouch *nextTouch = [RCTTestTouch touchOnView:inside];
+  nextTouch.testLocation = insideTouch.testLocation;
+  event.testTouches = [NSSet setWithObject:nextTouch];
+  RCTDeliverTestTouches(handlers, @[ nextTouch ], UITouchPhaseBegan, event);
+  RCTDeliverTestTouches(handlers, @[ nextTouch ], UITouchPhaseEnded, event);
+  XCTAssertEqualObjects(
+      inside.pointerEventTypes,
+      (@[ @"topPointerDown", @"topPointerCancel", @"topPointerDown", @"topPointerUp", @"topClick" ]));
+
+  // UIKit resets a handler when its gesture is over and reports that gesture's touches no more, so a reset
+  // forgets the cancelled touches, and a touch inside the scroll view is delivered again
+  RCTTestTouch *heldTouch = [RCTTestTouch touchOnView:inside];
+  heldTouch.testLocation = insideTouch.testLocation;
+  event.testTouches = [NSSet setWithObject:heldTouch];
+  RCTDeliverTestTouches(handlers, @[ heldTouch ], UITouchPhaseBegan, event);
+  [(id<UIScrollViewDelegate>)scrollView scrollViewWillBeginDragging:scrollView.scrollView];
+  for (UIGestureRecognizer *handler in handlers) {
+    [handler reset];
+  }
+  RCTTestTouch *touchAfterReset = [RCTTestTouch touchOnView:inside];
+  touchAfterReset.testLocation = insideTouch.testLocation;
+  event.testTouches = [NSSet setWithObject:touchAfterReset];
+  RCTDeliverTestTouches(handlers, @[ touchAfterReset ], UITouchPhaseBegan, event);
+  XCTAssertEqualObjects(inside.touchEventTypes, (@[
+                          @"topTouchStart",
+                          @"topTouchCancel",
+                          @"topTouchStart",
+                          @"topTouchEnd",
+                          @"topTouchStart",
+                          @"topTouchCancel",
+                          @"topTouchStart"
+                        ]));
+  XCTAssertEqualObjects(inside.pointerEventTypes, (@[
+                          @"topPointerDown",
+                          @"topPointerCancel",
+                          @"topPointerDown",
+                          @"topPointerUp",
+                          @"topClick",
+                          @"topPointerDown",
+                          @"topPointerCancel",
+                          @"topPointerDown"
+                        ]));
+
+  XCTAssertEqual(assertionCount, 0u);
 }
 
 // XCTest assertion macros use variadic reporting and catch framework exceptions by value.
