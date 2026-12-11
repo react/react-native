@@ -38,6 +38,8 @@ class JInspectorNetworkReporter : public jni::HybridClass<JInspectorNetworkRepor
       jint redirectResponseStatus,
       jni::alias_ref<jni::JMap<jstring, jstring>> redirectResponseHeaders);
 
+  static void reportServedFromCache(jni::alias_ref<jclass> /*unused*/, jni::alias_ref<jstring> requestId);
+
   static void reportConnectionTiming(
       jni::alias_ref<jclass> /*unused*/,
       jni::alias_ref<jstring> requestId,
@@ -50,6 +52,15 @@ class JInspectorNetworkReporter : public jni::HybridClass<JInspectorNetworkRepor
       jint responseStatus,
       jni::alias_ref<jni::JMap<jstring, jstring>> responseHeaders,
       jlong encodedDataLength);
+
+  static void reportResponseStartWithDiskCache(
+      jni::alias_ref<jclass> /*unused*/,
+      jni::alias_ref<jstring> requestId,
+      jni::alias_ref<jstring> requestUrl,
+      jint responseStatus,
+      jni::alias_ref<jni::JMap<jstring, jstring>> responseHeaders,
+      jlong encodedDataLength,
+      jboolean fromDiskCache);
 
   static void
   reportDataReceivedImpl(jni::alias_ref<jclass> /*unused*/, jni::alias_ref<jstring> requestId, jint dataLength);

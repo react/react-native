@@ -67,6 +67,14 @@ public object InspectorNetworkReporter {
   )
 
   /**
+   * Report that a network request is served from a local cache, with no network load. Call between
+   * `reportRequestStart` and `reportResponseEnd`.
+   *
+   * Corresponds to `Network.requestServedFromCache` in CDP.
+   */
+  @JvmStatic public external fun reportServedFromCache(requestId: String)
+
+  /**
    * Report detailed timing info, such as DNS lookup, when a request has started.
    * - Corresponds to `Network.requestWillBeSentExtraInfo` in CDP.
    * - Corresponds to `PerformanceResourceTiming.domainLookupStart`,
@@ -88,6 +96,21 @@ public object InspectorNetworkReporter {
       responseStatus: Int,
       responseHeaders: Map<String, String>,
       expectedDataLength: Long,
+  )
+
+  /**
+   * Report when HTTP response headers have been received, for a response that may be served from an
+   * HTTP cache on disk with no network load (`fromDiskCache`).
+   * - Corresponds to `Network.responseReceived` with `response.fromDiskCache` in CDP.
+   */
+  @JvmStatic
+  public external fun reportResponseStart(
+      requestId: String,
+      requestUrl: String,
+      responseStatus: Int,
+      responseHeaders: Map<String, String>,
+      expectedDataLength: Long,
+      fromDiskCache: Boolean,
   )
 
   /**

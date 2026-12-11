@@ -200,15 +200,6 @@ void ShadowNodeFamily::setMostRecentState(const State::Shared& state) {
   mostRecentState_ = state;
 }
 
-std::shared_ptr<const State> ShadowNodeFamily::getMostRecentStateIfObsolete(
-    const State& state) const {
-  std::unique_lock lock(mutex_);
-  if (!state.isObsolete_) {
-    return {};
-  }
-  return mostRecentState_;
-}
-
 void ShadowNodeFamily::dispatchRawState(
     StateUpdate&& stateUpdate,
     EventQueue::UpdateMode updateMode) {

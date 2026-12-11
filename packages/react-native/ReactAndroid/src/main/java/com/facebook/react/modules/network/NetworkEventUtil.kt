@@ -22,6 +22,7 @@ import java.net.SocketTimeoutException
 import okhttp3.Headers
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.Response
 import okio.Buffer
 
 /**
@@ -203,6 +204,7 @@ internal object NetworkEventUtil {
       statusCode: Int,
       headers: Map<String, String>,
       contentLength: Long,
+      fromDiskCache: Boolean = false,
   ) {
     val headersBundle = Bundle()
     for ((headerName, headerValue) in headers) {
@@ -215,6 +217,7 @@ internal object NetworkEventUtil {
         statusCode,
         headers,
         contentLength,
+        fromDiskCache,
     )
     reactContext?.emitDeviceEvent(
         "didReceiveNetworkResponse",
@@ -226,6 +229,11 @@ internal object NetworkEventUtil {
         },
     )
   }
+
+  /** Whether OkHttp served [response] from its cache, with no network load. */
+  @JvmStatic
+  fun isServedFromCache(response: Response): Boolean =
+      response.cacheResponse() != null && response.networkResponse() == null
 
   @JvmStatic
   fun okHttpHeadersToMap(headers: Headers): Map<String, String> {

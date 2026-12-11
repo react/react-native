@@ -1210,6 +1210,7 @@ interface RCTInspectorNetworkReporter : public NSObject {
   public virtual static void reportRequestStart:request:encodedDataLength:redirectResponse:(NSString* requestId, NSURLRequest* request, int encodedDataLength, NSHTTPURLResponse* redirectResponse);
   public virtual static void reportResponseEnd:encodedDataLength:(NSString* requestId, int encodedDataLength);
   public virtual static void reportResponseStart:response:statusCode:headers:(NSString* requestId, NSURLResponse* response, int statusCode, NSDictionary<NSString*, NSString*>* headers);
+  public virtual static void reportServedFromCache:(NSString* requestId);
 }
 
 interface RCTInspectorUtils : public NSObject {
@@ -1432,6 +1433,7 @@ interface RCTNativeAnimatedTurboModule : public RCTEventEmitter <RCTBridgeModule
 }
 
 interface RCTNetworkTask : public NSObject <RCTURLRequestDelegate> {
+  public @property (assign, readonly) BOOL servedFromCache;
   public @property (assign, readonly) NSNumber* requestID;
   public @property (assign, readonly) NSString* devToolsRequestId;
   public @property (assign, readonly) NSURLRequest* request;
@@ -2951,6 +2953,7 @@ protocol RCTURLRequestDelegate : public NSObject {
   public virtual void URLRequest:didReceiveData:(id requestToken, NSData* data);
   public virtual void URLRequest:didReceiveResponse:(id requestToken, NSURLResponse* response);
   public virtual void URLRequest:didSendDataWithProgress:(id requestToken, int64_t bytesSent);
+  public virtual void URLRequestWasServedFromCache:(id requestToken);
 }
 
 protocol RCTURLRequestHandler : public RCTBridgeModule {
@@ -4574,8 +4577,10 @@ class facebook::react::State {
   protected const facebook::react::StateData::Shared& getDataPointer() const;
   protected facebook::react::ShadowNodeFamily::Weak family_;
   protected facebook::react::StateData::Shared data_;
-  protected mutable bool isObsolete_;
+  protected mutable std::atomic<bool> isObsolete_;
   protected size_t revision_;
+  public State(const facebook::react::State& other);
+  public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
   public size_t getRevision() const;

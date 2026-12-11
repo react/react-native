@@ -186,6 +186,71 @@ TEST_P(NetworkReporterTest, testRequestWillBeSentWithRedirect) {
                                 })");
 }
 
+TEST_P(NetworkReporterTest, testRequestServedFromCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "method": "Network.requestServedFromCache",
+                                          "params": {
+                                            "requestId": "test-request-1"
+                                          }
+                                        })"));
+
+  NetworkReporter::getInstance().reportServedFromCache("test-request-1");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
+TEST_P(NetworkReporterTest, testResponseReceivedFromDiskCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.responseReceived"),
+      AtJsonPtr("/params/requestId", "test-request-1"),
+      AtJsonPtr("/params/response/status", 200),
+      AtJsonPtr("/params/response/fromDiskCache", true))));
+
+  ResponseInfo responseInfo;
+  responseInfo.url = "https://example.com/cached";
+  responseInfo.statusCode = 200;
+  responseInfo.fromDiskCache = true;
+
+  NetworkReporter::getInstance().reportResponseStart(
+      "test-request-1", responseInfo, 0);
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
 TEST_P(NetworkReporterTest, testRequestWillBeSentExtraInfoParameters) {
   InSequence s;
   this->expectMessageFromPage(JsonEq(R"({
@@ -341,6 +406,7 @@ TEST_P(NetworkReporterTest, testCompleteNetworkFlow) {
       AtJsonPtr("/params/response/headers/Content-Length", "1024"),
       AtJsonPtr("/params/response/mimeType", "application/json"),
       AtJsonPtr("/params/response/encodedDataLength", 1024),
+      AtJsonPtr("/params/response/fromDiskCache", false),
       AtJsonPtr("/params/hasExtraInfo", false))));
 
   ResponseInfo responseInfo;
@@ -711,6 +777,7 @@ TEST_P(NetworkReporterTest, testNetworkEventsWhenDisabled) {
   responseInfo.url = "https://example.com/disabled";
   responseInfo.statusCode = 200;
 
+  NetworkReporter::getInstance().reportServedFromCache("disabled-request");
   NetworkReporter::getInstance().reportConnectionTiming("disabled-request", {});
   NetworkReporter::getInstance().reportResponseStart(
       "disabled-request", responseInfo, 1024);

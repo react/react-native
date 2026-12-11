@@ -120,6 +120,13 @@ static std::mutex responseBuffersMutex;
       redirectResponse);
 }
 
+/* static */ void JInspectorNetworkReporter::reportServedFromCache(
+    jni::alias_ref<jclass> /*unused*/,
+    jni::alias_ref<jstring> requestId) {
+  NetworkReporter::getInstance().reportServedFromCache(
+      requestId->toStdString());
+}
+
 /* static */ void JInspectorNetworkReporter::reportConnectionTiming(
     jni::alias_ref<jclass> /*unused*/,
     jni::alias_ref<jstring> requestId,
@@ -139,6 +146,26 @@ static std::mutex responseBuffersMutex;
   responseInfo.url = requestUrl->toStdString();
   responseInfo.statusCode = responseStatus;
   responseInfo.headers = convertJavaMapToHeaders(responseHeaders);
+
+  NetworkReporter::getInstance().reportResponseStart(
+      requestId->toStdString(),
+      responseInfo,
+      static_cast<std::int64_t>(encodedDataLength));
+}
+
+/* static */ void JInspectorNetworkReporter::reportResponseStartWithDiskCache(
+    jni::alias_ref<jclass> /*unused*/,
+    jni::alias_ref<jstring> requestId,
+    jni::alias_ref<jstring> requestUrl,
+    jint responseStatus,
+    jni::alias_ref<jni::JMap<jstring, jstring>> responseHeaders,
+    jlong encodedDataLength,
+    jboolean fromDiskCache) {
+  ResponseInfo responseInfo;
+  responseInfo.url = requestUrl->toStdString();
+  responseInfo.statusCode = responseStatus;
+  responseInfo.headers = convertJavaMapToHeaders(responseHeaders);
+  responseInfo.fromDiskCache = fromDiskCache != 0u;
 
   NetworkReporter::getInstance().reportResponseStart(
       requestId->toStdString(),
@@ -295,6 +322,12 @@ JInspectorNetworkReporter::reportWebSocketHandshakeResponseReceived(
       makeNativeMethod(
           "reportResponseStart",
           JInspectorNetworkReporter::reportResponseStart),
+      makeNativeMethod(
+          "reportResponseStart",
+          JInspectorNetworkReporter::reportResponseStartWithDiskCache),
+      makeNativeMethod(
+          "reportServedFromCache",
+          JInspectorNetworkReporter::reportServedFromCache),
       makeNativeMethod(
           "reportConnectionTiming",
           JInspectorNetworkReporter::reportConnectionTiming),
