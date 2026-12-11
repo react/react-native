@@ -102,6 +102,20 @@ void NetworkHandler::onRequestWillBeSent(
       cdp::jsonNotification("Network.requestWillBeSent", params.toDynamic()));
 }
 
+void NetworkHandler::onRequestServedFromCache(const std::string& requestId) {
+  if (!isEnabledNoSync()) {
+    return;
+  }
+
+  auto params = cdp::network::RequestServedFromCacheParams{
+      .requestId = requestId,
+  };
+
+  sendToAllAgents(
+      cdp::jsonNotification(
+          "Network.requestServedFromCache", params.toDynamic()));
+}
+
 void NetworkHandler::onRequestWillBeSentExtraInfo(
     const std::string& requestId,
     const Headers& headers) {
