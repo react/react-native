@@ -145,6 +145,20 @@ class TextDecorationStyleTest {
   }
 
   @Test
+  fun underlineUsesFontUnderlinePosition() {
+    val text = "Typography"
+    val layout = buildLayout(text)
+    val paint = layout.paint
+    val expectedY =
+        layout.getLineBaseline(0) + paint.underlinePosition + paint.underlineThickness / 2f
+    val canvas = mock<Canvas>()
+
+    ReactUnderlineSpan().onDraw(0, text.length, canvas, layout)
+
+    verify(canvas).drawLine(any(), eq(expectedY), any(), eq(expectedY), any())
+  }
+
+  @Test
   fun drawSpannedDecorationClampsSpanPastTailEllipsis() {
     val layout = buildTailEllipsizedLayout()
     val visibleEnd = layout.getLineStart(0) + layout.getEllipsisStart(0)
