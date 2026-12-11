@@ -11,7 +11,6 @@ import com.facebook.jni.HybridClassBase
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.common.annotations.StableReactNativeAPI
 import com.facebook.react.common.mapbuffer.MapBuffer.Companion.KEY_RANGE
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import java.lang.StringBuilder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -85,11 +84,7 @@ private constructor(
 
   private fun readDataType(bucketIndex: Int): MapBuffer.DataType {
     val value = readUnsignedShort(getKeyOffsetForBucketIndex(bucketIndex) + TYPE_OFFSET).toInt()
-    return if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
-      DATA_TYPES[value]
-    } else {
-      MapBuffer.DataType.values()[value]
-    }
+    return DATA_TYPES[value]
   }
 
   private fun getTypedValueOffsetForKey(key: Int, expected: MapBuffer.DataType): Int {
@@ -295,12 +290,7 @@ private constructor(
       get() = readUnsignedShort(bucketOffset).toInt()
 
     override val type: MapBuffer.DataType
-      get() =
-          if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
-            DATA_TYPES[readUnsignedShort(bucketOffset + TYPE_OFFSET).toInt()]
-          } else {
-            MapBuffer.DataType.values()[readUnsignedShort(bucketOffset + TYPE_OFFSET).toInt()]
-          }
+      get() = DATA_TYPES[readUnsignedShort(bucketOffset + TYPE_OFFSET).toInt()]
 
     override val doubleValue: Double
       get() {
