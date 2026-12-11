@@ -29,7 +29,8 @@ function subscribe(onStoreChange: () => void): () => void {
   }>(NativeStatusBarManagerIOS).addListener(
     'verticalBarEdgeDidChange',
     ({edge}) => {
-      cachedEdge = edge === 'leading' || edge === 'trailing' ? edge : null;
+      // $FlowExpectedError[incompatible-type]
+      cachedEdge = edge ?? null;
       onStoreChange();
     },
   );
