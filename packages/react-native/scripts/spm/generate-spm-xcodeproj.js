@@ -2235,15 +2235,17 @@ function addPreActionToScheme(
 
 /**
  * Ensure the app target's shared scheme runs the sync pre-action before each
- * build. Updates the scheme that builds the target if one exists,
- * otherwise creates a fresh shared scheme. Returns 'updated' | 'created' |
- * 'unchanged'.
+ * build. Prefers the app target's same-named shared scheme when it references
+ * the target, falling back to another shared scheme that references the target
+ * (for custom scheme names), or creating a fresh shared scheme. Returns
+ * 'updated' | 'created' | 'unchanged'.
  */
 function injectOrCreateScheme(
   xcodeprojDir /*: string */,
   opts /*: {appName: string, targetUuid: string, projName: string, syncScript: string} */,
 ) /*: {status: 'updated' | 'unchanged' | 'created', file: string} */ {
   const schemesDir = path.join(xcodeprojDir, 'xcshareddata', 'xcschemes');
+  const preferredFile = `${opts.appName}.xcscheme`;
   let schemeFiles /*: Array<string> */ = [];
   try {
     schemeFiles = fs
@@ -2252,7 +2254,10 @@ function injectOrCreateScheme(
   } catch {
     /* no shared schemes dir yet */
   }
-  for (const f of schemeFiles) {
+  const orderedSchemeFiles = schemeFiles.includes(preferredFile)
+    ? [preferredFile, ...schemeFiles.filter(f => f !== preferredFile)]
+    : schemeFiles;
+  for (const f of orderedSchemeFiles) {
     const p = path.join(schemesDir, f);
     const xml = fs.readFileSync(p, 'utf8');
     if (xml.includes(`BlueprintIdentifier = "${opts.targetUuid}"`)) {
@@ -2267,15 +2272,14 @@ function injectOrCreateScheme(
       };
     }
   }
-  const file = `${opts.appName}.xcscheme`;
   const xml = generateXcscheme(
     opts.appName,
     opts.targetUuid,
     opts.projName,
     opts.syncScript,
   );
-  writeIfChanged(path.join(schemesDir, file), xml);
-  return {status: 'created', file};
+  writeIfChanged(path.join(schemesDir, preferredFile), xml);
+  return {status: 'created', file: preferredFile};
 }
 
 /**
@@ -3387,6 +3391,7 @@ module.exports = {
   cleanupLeftoverPodsGroup,
   cleanupDanglingJavaScriptCoreRef,
   addPreActionToScheme,
+  injectOrCreateScheme,
   removePreActionFromScheme,
   findInjectedXcodeproj,
   readMarker,
