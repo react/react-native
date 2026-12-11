@@ -15,22 +15,19 @@
  * You can use this module directly, or just require InitializeCore.
  */
 const toError = require('../../src/private/utilities/toError').default;
+const ErrorUtils = require('../vendor/core/ErrorUtils').default;
 const ExceptionsManager = require('./ExceptionsManager').default;
 
 ExceptionsManager.installConsoleErrorReporter();
 
 // Set up error handler
-if (!global.__fbDisableExceptionsManager) {
-  const handleError = (e: unknown, isFatal: boolean) => {
-    try {
-      ExceptionsManager.handleException(e, isFatal);
-    } catch (ee: unknown) {
-      const error = toError(ee);
-      console.log('Failed to print error: ', error.message);
-      throw e;
-    }
-  };
-
-  const ErrorUtils = require('../vendor/core/ErrorUtils').default;
-  ErrorUtils.setGlobalHandler(handleError);
-}
+const handleError = (e: unknown, isFatal: boolean) => {
+  try {
+    ExceptionsManager.handleException(e, isFatal);
+  } catch (ee: unknown) {
+    const error = toError(ee);
+    console.log('Failed to print error: ', error.message);
+    throw e;
+  }
+};
+ErrorUtils.setGlobalHandler(handleError);
