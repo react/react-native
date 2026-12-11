@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<73f15b23b0c515244d91cecaf6425a4a>>
+ * @generated SignedSource<<8de806d3cabae41c8af8950ed9d60e76>>
  */
 
 /**
@@ -68,6 +68,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableKeyEventsCache: Boolean? = null
   private var enableLayoutAnimationsOnAndroidCache: Boolean? = null
   private var enableLayoutAnimationsOnIOSCache: Boolean? = null
+  private var enableLazyViewManagerConstantsAndroidCache: Boolean? = null
   private var enableModuleArgumentNSNullConversionIOSCache: Boolean? = null
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
@@ -563,6 +564,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableLayoutAnimationsOnIOS()
       accessedFeatureFlags.add("enableLayoutAnimationsOnIOS")
       enableLayoutAnimationsOnIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun enableLazyViewManagerConstantsAndroid(): Boolean {
+    var cached = enableLazyViewManagerConstantsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableLazyViewManagerConstantsAndroid()
+      accessedFeatureFlags.add("enableLazyViewManagerConstantsAndroid")
+      enableLazyViewManagerConstantsAndroidCache = cached
     }
     return cached
   }
