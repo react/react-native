@@ -92,6 +92,21 @@ public open class ReactViewGroup public constructor(context: Context?) :
   public override val overflowInset: Rect = Rect()
 
   /**
+   * With [removeClippedSubviews], how far outside the clipping rect, in pixels, a child may be and
+   * stay attached: children drawn outside their layout box, e.g. translated, stay visible.
+   */
+  internal var clippingMargin: Int = 0
+    set(value) {
+      if (field == value) {
+        return
+      }
+      field = value
+      if (_removeClippedSubviews) {
+        updateClippingRect()
+      }
+    }
+
+  /**
    * This listener will be set for child views when `removeClippedSubview` property is enabled. When
    * children layout is updated, it will call [updateSubviewClipStatus] to notify parent view about
    * that fact so that view can be attached/detached if necessary.
@@ -189,6 +204,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     clipChildren = false
 
     _removeClippedSubviews = false
+    clippingMargin = 0
     inSubviewClippingLoop = false
     allChildren = null
     allChildrenCount = 0
@@ -648,7 +664,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     assertOnUiThread()
 
     val child = checkNotNull(allChildren?.get(idx))
-    val intersects = clippingRect.intersects(child.left, child.top, child.right, child.bottom)
+    val intersects = intersectsClippingRect(clippingRect, child)
     var needUpdateClippingRecursive = false
 
     // We never want to clip children that are being animated, as this can easily break layout :
@@ -695,6 +711,16 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
   }
 
+  private fun intersectsClippingRect(clippingRect: Rect, child: View): Boolean {
+    val margin = clippingMargin
+    return clippingRect.intersects(
+        child.left - margin,
+        child.top - margin,
+        child.right + margin,
+        child.bottom + margin,
+    )
+  }
+
   private fun updateSubviewClipStatus(subview: View) {
     if (!_removeClippedSubviews || parent == null) {
       return
@@ -704,8 +730,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     val allChildren = checkNotNull(allChildren)
 
     // do fast check whether intersect state changed
-    val intersects =
-        clippingRect.intersects(subview.left, subview.top, subview.right, subview.bottom)
+    val intersects = intersectsClippingRect(clippingRect, subview)
 
     // If it was intersecting before, should be attached to the parent
     val oldIntersects = !isViewClipped(subview, null)

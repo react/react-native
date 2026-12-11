@@ -328,6 +328,18 @@ export type ViewPropsAndroid = Readonly<{
   renderToHardwareTextureAndroid?: ?boolean,
 
   /**
+   * With `removeClippedSubviews`, how far outside the visible area, in dp, a
+   * subview may be and still stay attached. Use it when subviews are drawn
+   * outside their layout box, e.g. translated into view by a scroll-linked
+   * animation, so they are not detached while visible.
+   *
+   * @default `0`
+   *
+   * @platform android
+   */
+  removeClippedSubviewsMargin?: ?number,
+
+  /**
    * Designates the next view to receive focus when the user navigates down.
    * The value is the `nativeID` of the target view.
    *
