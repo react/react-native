@@ -17,10 +17,9 @@ import {
   getExceptionData,
   unstable_setExceptionDecorator,
 } from '../../src/private/errorreporting/ExceptionData';
+import SyntheticError from '../../src/private/errorreporting/SyntheticError';
 
-export class SyntheticError extends Error {
-  name: string = '';
-}
+export {SyntheticError};
 
 /**
  * Handles the developer-visible aspect of errors and exceptions
