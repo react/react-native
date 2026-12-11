@@ -88,9 +88,9 @@ async function processDotSlashFileInPlace(
     splitShebangFromContents(originalContents);
   const json = parse(originalContentsJson);
   let intermediateContentsJson = originalContentsJson;
-  for (const [platform, platformSpec] of Object.entries(json.platforms) /*::
-   as ReadonlyArray<[string, DotSlashPlatformSpec]>
-  */) {
+  for (const [platform, platformSpec] of Object.entries(
+    json.platforms,
+  ) /*:: as ReadonlyArray<[string, DotSlashPlatformSpec]> */) {
     const providers = platformSpec.providers;
     const suggestedFilename =
       `${sanitizeFileNameComponent(json.name)}-${platform}` +
