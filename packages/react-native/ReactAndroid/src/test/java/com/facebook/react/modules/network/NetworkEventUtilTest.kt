@@ -22,7 +22,10 @@ import java.io.ByteArrayInputStream
 import java.net.SocketTimeoutException
 import okhttp3.MediaType
 import okhttp3.MultipartBody
+import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -323,6 +326,53 @@ class NetworkEventUtilTest {
     assertThat(args.getInt(1)).isEqualTo(statusCode)
     assertThat(args.getMap(2)).isEqualTo(expectedHeadersMap)
     assertThat(args.getString(3)).isEqualTo(url)
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  @Test
+  fun testOnResponseReceivedFromDiskCache() {
+    mockStatic(InspectorNetworkReporter::class.java).use { reporter ->
+      NetworkEventUtil.onResponseReceived(
+          reactContext,
+          1,
+          "devToolsRequestId",
+          "http://example.com",
+          200,
+          emptyMap(),
+          0L,
+          true,
+      )
+
+      reporter.verify {
+        InspectorNetworkReporter.reportResponseStart(
+            "devToolsRequestId",
+            "http://example.com",
+            200,
+            emptyMap(),
+            0L,
+            true,
+        )
+      }
+    }
+  }
+
+  private fun response(): Response.Builder =
+      Response.Builder()
+          .request(Request.Builder().url("http://example.com").build())
+          .protocol(Protocol.HTTP_1_1)
+          .code(200)
+          .message("")
+
+  @Test
+  fun testIsServedFromCache() {
+    val servedFromCache = response().cacheResponse(response().build()).build()
+    val revalidated =
+        response().cacheResponse(response().build()).networkResponse(response().build()).build()
+    val loaded = response().networkResponse(response().build()).build()
+
+    assertThat(NetworkEventUtil.isServedFromCache(servedFromCache)).isTrue()
+    assertThat(NetworkEventUtil.isServedFromCache(revalidated)).isFalse()
+    assertThat(NetworkEventUtil.isServedFromCache(loaded)).isFalse()
   }
 
   @Test
