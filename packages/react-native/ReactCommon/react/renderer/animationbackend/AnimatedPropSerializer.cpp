@@ -8,6 +8,7 @@
 #include <react/renderer/graphics/Transform.h>
 #include <react/renderer/graphics/TransformUtils.h>
 #include <stdexcept>
+#include "AnimatedPropsRegistry.h"
 #include "AnimatedPropsSerializer.h"
 
 namespace facebook::react {
@@ -167,7 +168,9 @@ void packFilter(folly::dynamic& dyn, const AnimatedPropBase& animatedProp) {
       shadowObj["offsetX"] = dropShadowParams.offsetX;
       shadowObj["offsetY"] = dropShadowParams.offsetY;
       shadowObj["standardDeviation"] = dropShadowParams.standardDeviation;
-      shadowObj["color"] = static_cast<int32_t>(*dropShadowParams.color);
+      if (dropShadowParams.color) {
+        shadowObj["color"] = static_cast<int32_t>(*dropShadowParams.color);
+      }
       filterObj[typeKey] = shadowObj;
     }
     filterArray.push_back(filterObj);
@@ -691,6 +694,431 @@ void packAnimatedProp(
   }
 }
 
+folly::dynamic packValueUnit(const ValueUnit& valueUnit) {
+  switch (valueUnit.unit) {
+    case UnitType::Point:
+      return valueUnit.value;
+    case UnitType::Percent:
+      return std::to_string(valueUnit.value) + "%";
+    case UnitType::Undefined:
+      return nullptr;
+  }
+  return nullptr;
+}
+
+void packColorValue(
+    folly::dynamic& dyn,
+    const char* propName,
+    const SharedColor& color) {
+  dyn.insert(
+      propName,
+      color ? folly::dynamic(static_cast<int32_t>(*color))
+            : folly::dynamic(nullptr));
+}
+
+folly::dynamic packYogaSizeLength(const yoga::Style::SizeLength& length) {
+  if (length.isPoints()) {
+    return length.value().unwrap();
+  }
+  if (length.isPercent()) {
+    return std::to_string(length.value().unwrap()) + "%";
+  }
+  if (length.isAuto()) {
+    return "auto";
+  }
+  if (length.isMaxContent()) {
+    return "max-content";
+  }
+  if (length.isFitContent()) {
+    return "fit-content";
+  }
+  if (length.isStretch()) {
+    return "stretch";
+  }
+  return nullptr;
+}
+
+folly::dynamic packYogaLength(const yoga::Style::Length& length) {
+  if (length.isPoints()) {
+    return length.value().unwrap();
+  }
+  if (length.isPercent()) {
+    return std::to_string(length.value().unwrap()) + "%";
+  }
+  if (length.isAuto()) {
+    return "auto";
+  }
+  return nullptr;
+}
+
+folly::dynamic packYogaFloatOptional(const yoga::FloatOptional& value) {
+  return value.isDefined() ? folly::dynamic(value.unwrap())
+                           : folly::dynamic(nullptr);
+}
+
+template <typename Getter>
+void packYogaStyleEdges(
+    folly::dynamic& dyn,
+    const Getter& getEdge,
+    const char* leftKey,
+    const char* topKey,
+    const char* rightKey,
+    const char* bottomKey,
+    const char* startKey,
+    const char* endKey,
+    const char* horizontalKey,
+    const char* verticalKey,
+    const char* allKey) {
+  auto insertEdge = [&](const char* key, yoga::Edge edge) {
+    auto value = getEdge(edge);
+    if (!value.isUndefined()) {
+      dyn.insert(key, packYogaLength(value));
+    }
+  };
+  insertEdge(leftKey, yoga::Edge::Left);
+  insertEdge(topKey, yoga::Edge::Top);
+  insertEdge(rightKey, yoga::Edge::Right);
+  insertEdge(bottomKey, yoga::Edge::Bottom);
+  insertEdge(startKey, yoga::Edge::Start);
+  insertEdge(endKey, yoga::Edge::End);
+  insertEdge(horizontalKey, yoga::Edge::Horizontal);
+  insertEdge(verticalKey, yoga::Edge::Vertical);
+  insertEdge(allKey, yoga::Edge::All);
+}
+
+void packBorderRadiiForClone(
+    folly::dynamic& dyn,
+    const CascadedBorderRadii& borderRadii) {
+  auto insertCorner = [&](const char* key,
+                          const std::optional<ValueUnit>& corner) {
+    if (corner.has_value()) {
+      dyn.insert(key, packValueUnit(*corner));
+    }
+  };
+  insertCorner("borderTopRightRadius", borderRadii.topRight);
+  insertCorner("borderTopLeftRadius", borderRadii.topLeft);
+  insertCorner("borderBottomRightRadius", borderRadii.bottomRight);
+  insertCorner("borderBottomLeftRadius", borderRadii.bottomLeft);
+  insertCorner("borderTopStartRadius", borderRadii.topStart);
+  insertCorner("borderTopEndRadius", borderRadii.topEnd);
+  insertCorner("borderBottomStartRadius", borderRadii.bottomStart);
+  insertCorner("borderBottomEndRadius", borderRadii.bottomEnd);
+  insertCorner("borderStartStartRadius", borderRadii.startStart);
+  insertCorner("borderStartEndRadius", borderRadii.startEnd);
+  insertCorner("borderEndStartRadius", borderRadii.endStart);
+  insertCorner("borderEndEndRadius", borderRadii.endEnd);
+  insertCorner("borderRadius", borderRadii.all);
+}
+
+void packTransformOriginForClone(
+    folly::dynamic& dyn,
+    const TransformOrigin& transformOrigin) {
+  if (transformOrigin.xy[0].unit == UnitType::Undefined &&
+      transformOrigin.xy[1].unit == UnitType::Undefined) {
+    dyn.insert("transformOrigin", nullptr);
+    return;
+  }
+  dyn.insert(
+      "transformOrigin",
+      folly::dynamic::array(
+          packValueUnit(transformOrigin.xy[0]),
+          packValueUnit(transformOrigin.xy[1]),
+          transformOrigin.z));
+}
+
+void packPropsForClone(
+    folly::dynamic& dyn,
+    const BaseViewProps& viewProps,
+    const std::unordered_set<PropName>& propNames) {
+  for (const auto& propName : propNames) {
+    switch (propName) {
+      case OPACITY:
+        dyn.insert("opacity", viewProps.opacity);
+        break;
+      case WIDTH:
+        dyn.insert(
+            "width",
+            packYogaSizeLength(
+                viewProps.yogaStyle.dimension(yoga::Dimension::Width)));
+        break;
+      case HEIGHT:
+        dyn.insert(
+            "height",
+            packYogaSizeLength(
+                viewProps.yogaStyle.dimension(yoga::Dimension::Height)));
+        break;
+      case BORDER_RADII:
+        packBorderRadiiForClone(dyn, viewProps.borderRadii);
+        break;
+      case BORDER_WIDTH:
+        packYogaStyleEdges(
+            dyn,
+            [&](yoga::Edge edge) { return viewProps.yogaStyle.border(edge); },
+            "borderLeftWidth",
+            "borderTopWidth",
+            "borderRightWidth",
+            "borderBottomWidth",
+            "borderStartWidth",
+            "borderEndWidth",
+            "borderHorizontalWidth",
+            "borderVerticalWidth",
+            "borderWidth");
+        break;
+      case BORDER_COLOR:
+        packBorderColor(
+            dyn,
+            AnimatedProp<CascadedBorderColors>(
+                BORDER_COLOR, viewProps.borderColors));
+        break;
+      case MARGIN:
+        packYogaStyleEdges(
+            dyn,
+            [&](yoga::Edge edge) { return viewProps.yogaStyle.margin(edge); },
+            "marginLeft",
+            "marginTop",
+            "marginRight",
+            "marginBottom",
+            "marginStart",
+            "marginEnd",
+            "marginHorizontal",
+            "marginVertical",
+            "margin");
+        break;
+      case PADDING:
+        packYogaStyleEdges(
+            dyn,
+            [&](yoga::Edge edge) { return viewProps.yogaStyle.padding(edge); },
+            "paddingLeft",
+            "paddingTop",
+            "paddingRight",
+            "paddingBottom",
+            "paddingStart",
+            "paddingEnd",
+            "paddingHorizontal",
+            "paddingVertical",
+            "padding");
+        break;
+      case POSITION:
+        packYogaStyleEdges(
+            dyn,
+            [&](yoga::Edge edge) { return viewProps.yogaStyle.position(edge); },
+            "left",
+            "top",
+            "right",
+            "bottom",
+            "start",
+            "end",
+            "insetInline",
+            "insetBlock",
+            "inset");
+        break;
+      case FLEX:
+        dyn.insert("flex", packYogaFloatOptional(viewProps.yogaStyle.flex()));
+        break;
+      case TRANSFORM:
+        if (viewProps.transform.operations.empty() &&
+            viewProps.transform != Transform::Identity()) {
+          dyn.insert(
+              "transform",
+              folly::dynamic::array(
+                  folly::dynamic::object("matrix", viewProps.transform)));
+        } else {
+          packTransform(
+              dyn, AnimatedProp<Transform>(TRANSFORM, viewProps.transform));
+        }
+        break;
+      case TRANSFORM_ORIGIN:
+        packTransformOriginForClone(dyn, viewProps.transformOrigin);
+        break;
+      case BACKGROUND_COLOR:
+        packColorValue(dyn, "backgroundColor", viewProps.backgroundColor);
+        break;
+      case SHADOW_COLOR:
+        packColorValue(dyn, "shadowColor", viewProps.shadowColor);
+        break;
+      case SHADOW_OFFSET:
+        packShadowOffset(
+            dyn, AnimatedProp<Size>(SHADOW_OFFSET, viewProps.shadowOffset));
+        break;
+      case SHADOW_OPACITY:
+        dyn.insert("shadowOpacity", viewProps.shadowOpacity);
+        break;
+      case SHADOW_RADIUS:
+        dyn.insert("shadowRadius", viewProps.shadowRadius);
+        break;
+      case FILTER:
+        packFilter(
+            dyn,
+            AnimatedProp<std::vector<FilterFunction>>(
+                FILTER, viewProps.filter));
+        break;
+      case OUTLINE_COLOR:
+        packColorValue(dyn, "outlineColor", viewProps.outlineColor);
+        break;
+      case OUTLINE_OFFSET:
+        dyn.insert("outlineOffset", viewProps.outlineOffset);
+        break;
+      case OUTLINE_STYLE:
+        packOutlineStyle(
+            dyn,
+            AnimatedProp<OutlineStyle>(OUTLINE_STYLE, viewProps.outlineStyle));
+        break;
+      case OUTLINE_WIDTH:
+        dyn.insert("outlineWidth", viewProps.outlineWidth);
+        break;
+      case ALIGN_CONTENT:
+        dyn.insert(
+            "alignContent", yoga::toString(viewProps.yogaStyle.alignContent()));
+        break;
+      case ALIGN_ITEMS:
+        dyn.insert(
+            "alignItems", yoga::toString(viewProps.yogaStyle.alignItems()));
+        break;
+      case ALIGN_SELF:
+        dyn.insert(
+            "alignSelf", yoga::toString(viewProps.yogaStyle.alignSelf()));
+        break;
+      case ASPECT_RATIO:
+        dyn.insert(
+            "aspectRatio",
+            packYogaFloatOptional(viewProps.yogaStyle.aspectRatio()));
+        break;
+      case BOX_SIZING:
+        dyn.insert(
+            "boxSizing", yoga::toString(viewProps.yogaStyle.boxSizing()));
+        break;
+      case DISPLAY:
+        dyn.insert("display", yoga::toString(viewProps.yogaStyle.display()));
+        break;
+      case FLEX_BASIS:
+        dyn.insert(
+            "flexBasis", packYogaSizeLength(viewProps.yogaStyle.flexBasis()));
+        break;
+      case FLEX_DIRECTION:
+        dyn.insert(
+            "flexDirection",
+            yoga::toString(viewProps.yogaStyle.flexDirection()));
+        break;
+      case ROW_GAP:
+        dyn.insert(
+            "rowGap",
+            packYogaLength(viewProps.yogaStyle.gap(yoga::Gutter::Row)));
+        break;
+      case COLUMN_GAP:
+        dyn.insert(
+            "columnGap",
+            packYogaLength(viewProps.yogaStyle.gap(yoga::Gutter::Column)));
+        break;
+      case FLEX_GROW:
+        dyn.insert(
+            "flexGrow", packYogaFloatOptional(viewProps.yogaStyle.flexGrow()));
+        break;
+      case FLEX_SHRINK:
+        dyn.insert(
+            "flexShrink",
+            packYogaFloatOptional(viewProps.yogaStyle.flexShrink()));
+        break;
+      case FLEX_WRAP:
+        dyn.insert(
+            "flexWrap",
+            viewProps.yogaStyle.flexWrap() == yoga::Wrap::NoWrap
+                ? "nowrap"
+                : yoga::toString(viewProps.yogaStyle.flexWrap()));
+        break;
+      case JUSTIFY_CONTENT:
+        dyn.insert(
+            "justifyContent",
+            yoga::toString(viewProps.yogaStyle.justifyContent()));
+        break;
+      case MAX_HEIGHT:
+        dyn.insert(
+            "maxHeight",
+            packYogaSizeLength(
+                viewProps.yogaStyle.maxDimension(yoga::Dimension::Height)));
+        break;
+      case MAX_WIDTH:
+        dyn.insert(
+            "maxWidth",
+            packYogaSizeLength(
+                viewProps.yogaStyle.maxDimension(yoga::Dimension::Width)));
+        break;
+      case MIN_HEIGHT:
+        dyn.insert(
+            "minHeight",
+            packYogaSizeLength(
+                viewProps.yogaStyle.minDimension(yoga::Dimension::Height)));
+        break;
+      case MIN_WIDTH:
+        dyn.insert(
+            "minWidth",
+            packYogaSizeLength(
+                viewProps.yogaStyle.minDimension(yoga::Dimension::Width)));
+        break;
+      case STYLE_OVERFLOW:
+        dyn.insert("overflow", yoga::toString(viewProps.yogaStyle.overflow()));
+        break;
+      case POSITION_TYPE:
+        dyn.insert(
+            "position", yoga::toString(viewProps.yogaStyle.positionType()));
+        break;
+      case Z_INDEX:
+        dyn.insert(
+            "zIndex",
+            viewProps.zIndex.has_value() ? folly::dynamic(*viewProps.zIndex)
+                                         : folly::dynamic(nullptr));
+        break;
+      case DIRECTION:
+        dyn.insert(
+            "direction", yoga::toString(viewProps.yogaStyle.direction()));
+        break;
+      case BORDER_CURVES:
+        packBorderCurves(
+            dyn,
+            AnimatedProp<CascadedBorderCurves>(
+                BORDER_CURVES, viewProps.borderCurves));
+        break;
+      case BORDER_STYLES:
+        packBorderStyles(
+            dyn,
+            AnimatedProp<CascadedBorderStyles>(
+                BORDER_STYLES, viewProps.borderStyles));
+        break;
+      case POINTER_EVENTS:
+        packPointerEvents(
+            dyn,
+            AnimatedProp<PointerEventsMode>(
+                POINTER_EVENTS, viewProps.pointerEvents));
+        break;
+      case ISOLATION:
+        packIsolation(
+            dyn, AnimatedProp<Isolation>(ISOLATION, viewProps.isolation));
+        break;
+      case CURSOR:
+        packCursor(dyn, AnimatedProp<Cursor>(CURSOR, viewProps.cursor));
+        break;
+      case BOX_SHADOW:
+        packBoxShadow(
+            dyn,
+            AnimatedProp<std::vector<BoxShadow>>(
+                BOX_SHADOW, viewProps.boxShadow));
+        break;
+      case MIX_BLEND_MODE:
+        packMixBlendMode(
+            dyn,
+            AnimatedProp<BlendMode>(MIX_BLEND_MODE, viewProps.mixBlendMode));
+        break;
+      case BACKFACE_VISIBILITY:
+        packBackfaceVisibility(
+            dyn,
+            AnimatedProp<BackfaceVisibility>(
+                BACKFACE_VISIBILITY, viewProps.backfaceVisibility));
+        break;
+      default:
+        throw std::runtime_error("Unknown animated prop");
+    }
+  }
+}
+
 } // namespace
 
 namespace animationbackend {
@@ -703,6 +1131,34 @@ folly::dynamic packAnimatedProps(const AnimatedProps& animatedProps) {
     packAnimatedProp(dyn, animatedProp);
   }
 
+  return dyn;
+}
+
+folly::dynamic packAnimatedPropsForClone(const AnimatedProps& animatedProps) {
+  auto dyn = animatedProps.rawProps ? animatedProps.rawProps->toDynamic()
+                                    : folly::dynamic::object();
+  if (!dyn.isObject()) {
+    dyn = folly::dynamic::object();
+  }
+  if (!animatedProps.props.empty()) {
+    BaseViewProps viewProps;
+    std::unordered_set<PropName> propNames;
+    for (const auto& animatedProp : animatedProps.props) {
+      propNames.insert(animatedProp->propName);
+      cloneProp(viewProps, *animatedProp);
+    }
+    packPropsForClone(dyn, viewProps, propNames);
+  }
+  return dyn;
+}
+
+folly::dynamic packPropsSnapshotForClone(const PropsSnapshot& snapshot) {
+  auto dyn = snapshot.rawProps && snapshot.rawProps->isObject()
+      ? *snapshot.rawProps
+      : folly::dynamic::object();
+  if (snapshot.props) {
+    packPropsForClone(dyn, *snapshot.props, snapshot.propNames);
+  }
   return dyn;
 }
 
