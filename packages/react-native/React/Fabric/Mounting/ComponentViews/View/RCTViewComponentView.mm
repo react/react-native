@@ -140,6 +140,10 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 - (instancetype)initWithFrame:(CGRect)frame
 {
   if (self = [super initWithFrame:frame]) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
+      [self registerForTraitChanges:UITraitCollection.systemTraitsAffectingColorAppearance
+                         withAction:@selector(_RCTViewComponentView_traitsDidChange:previousTraitCollection:)];
+    }
     _props = ViewShadowNode::defaultSharedProps();
     _reactSubviews = [NSMutableArray new];
 #if !TARGET_OS_TV
@@ -206,10 +210,21 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   _backgroundColor = backgroundColor;
 }
 
+#if __IPHONE_OS_VERSION_MIN_REQUIRED < __IPHONE_17_0
+// Before iOS 17 only; on iOS 17 and later -registerForTraitChanges:withAction: (set up in the initializer) replaces it.
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
 {
   [super traitCollectionDidChange:previousTraitCollection];
+  if (@available(iOS 17.0, tvOS 17.0, *)) {
+    return;
+  }
+  [self _RCTViewComponentView_traitsDidChange:self previousTraitCollection:previousTraitCollection];
+}
+#endif
 
+- (void)_RCTViewComponentView_traitsDidChange:(id<UITraitEnvironment>)traitEnvironment
+                      previousTraitCollection:(UITraitCollection *)previousTraitCollection
+{
   if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
     [self invalidateLayer];
   }

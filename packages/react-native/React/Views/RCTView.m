@@ -122,6 +122,10 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 - (instancetype)initWithFrame:(CGRect)frame
 {
   if ((self = [super initWithFrame:frame])) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
+      [self registerForTraitChanges:UITraitCollection.systemTraitsAffectingColorAppearance
+                         withAction:@selector(_RCTView_traitsDidChange:previousTraitCollection:)];
+    }
     _borderWidth = -1;
     _borderTopWidth = -1;
     _borderRightWidth = -1;
@@ -616,10 +620,21 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithCoder : unused)
   }
 }
 
+#if __IPHONE_OS_VERSION_MIN_REQUIRED < __IPHONE_17_0
+// Before iOS 17 only; on iOS 17 and later -registerForTraitChanges:withAction: (set up in the initializer) replaces it.
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
 {
   [super traitCollectionDidChange:previousTraitCollection];
+  if (@available(iOS 17.0, tvOS 17.0, *)) {
+    return;
+  }
+  [self _RCTView_traitsDidChange:self previousTraitCollection:previousTraitCollection];
+}
+#endif
 
+- (void)_RCTView_traitsDidChange:(id<UITraitEnvironment>)traitEnvironment
+         previousTraitCollection:(UITraitCollection *)previousTraitCollection
+{
   if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
     [self.layer setNeedsDisplay];
   }

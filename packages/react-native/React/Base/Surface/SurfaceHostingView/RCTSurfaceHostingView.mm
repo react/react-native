@@ -37,6 +37,10 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
                 sizeMeasureMode:(RCTSurfaceSizeMeasureMode)sizeMeasureMode
 {
   if (self = [super initWithFrame:CGRectZero]) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
+      [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
+                         withAction:@selector(_RCTSurfaceHostingView_traitsDidChange:previousTraitCollection:)];
+    }
     _surface = surface;
     _sizeMeasureMode = sizeMeasureMode;
     _autoHideDisabled = NO;
@@ -199,10 +203,21 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 
 #pragma mark - UITraitCollection updates
 
+#if __IPHONE_OS_VERSION_MIN_REQUIRED < __IPHONE_17_0
+// Before iOS 17 only; on iOS 17 and later -registerForTraitChanges:withAction: (set up in the initializer) replaces it.
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
 {
   [super traitCollectionDidChange:previousTraitCollection];
+  if (@available(iOS 17.0, tvOS 17.0, *)) {
+    return;
+  }
+  [self _RCTSurfaceHostingView_traitsDidChange:self previousTraitCollection:previousTraitCollection];
+}
+#endif
 
+- (void)_RCTSurfaceHostingView_traitsDidChange:(id<UITraitEnvironment>)traitEnvironment
+                       previousTraitCollection:(UITraitCollection *)previousTraitCollection
+{
   if (RCTSharedApplication().applicationState == UIApplicationStateBackground) {
     return;
   }
