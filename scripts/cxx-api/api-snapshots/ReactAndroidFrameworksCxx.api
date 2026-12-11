@@ -1551,6 +1551,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public std::vector<facebook::react::BackgroundRepeat> backgroundRepeat;
   public std::vector<facebook::react::BackgroundSize> backgroundSize;
   public std::vector<facebook::react::BoxShadow> boxShadow;
+  public std::vector<facebook::react::FilterFunction> backdropFilter;
   public std::vector<facebook::react::FilterFunction> filter;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
 }
