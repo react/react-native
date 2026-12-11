@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<18ec9ac41f96a7fcf12979b4b08fc506>>
+ * @generated SignedSource<<f0e9953f24a53c12afcbab13c990302e>>
  */
 
 /**
@@ -545,6 +545,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun skipUnchangedChildrenInDifferentiator(): Boolean = accessor.skipUnchangedChildrenInDifferentiator()
+
+  /**
+   * When a clone replaces some children of a Yoga node, it updates only those entries in the Yoga child list and leaves the unchanged children shared with the source node instead of cloning them.
+   */
+  @JvmStatic
+  public fun skipUnchangedYogaChildrenOnClone(): Boolean = accessor.skipUnchangedYogaChildrenOnClone()
 
   /**
    * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.

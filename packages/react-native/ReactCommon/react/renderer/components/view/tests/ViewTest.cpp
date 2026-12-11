@@ -7,13 +7,17 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 
 #include <gtest/gtest.h>
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/modal/ModalHostViewComponentDescriptor.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
+#include <react/renderer/components/text/RawTextShadowNode.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/core/PropsParserContext.h>
@@ -48,7 +52,37 @@ TEST(ViewTest, constexprBaseTraits) {
           rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
 }
 
-class YogaDirtyFlagTest : public ::testing::Test {
+namespace {
+
+class SkipUnchangedYogaChildrenOnCloneFlags final
+    : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit SkipUnchangedYogaChildrenOnCloneFlags(bool enabled)
+      : enabled_(enabled) {}
+
+  bool skipUnchangedYogaChildrenOnClone() override {
+    return enabled_;
+  }
+
+ private:
+  bool enabled_;
+};
+
+void overrideSkipUnchangedYogaChildrenOnClone(bool enabled) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(
+      std::make_unique<SkipUnchangedYogaChildrenOnCloneFlags>(enabled));
+}
+
+std::string skipUnchangedYogaChildrenOnCloneName(
+    const ::testing::TestParamInfo<bool>& info) {
+  return info.param ? "FlagOn" : "FlagOff";
+}
+
+} // namespace
+
+// Each test runs with `skipUnchangedYogaChildrenOnClone` off and on.
+class YogaDirtyFlagTest : public ::testing::TestWithParam<bool> {
  protected:
   ComponentBuilder builder_;
   std::shared_ptr<RootShadowNode> rootShadowNode_;
@@ -56,6 +90,7 @@ class YogaDirtyFlagTest : public ::testing::Test {
   std::shared_ptr<ScrollViewShadowNode> scrollViewShadowNode_;
 
   YogaDirtyFlagTest() : builder_(simpleComponentBuilder()) {
+    overrideSkipUnchangedYogaChildrenOnClone(GetParam());
     // clang-format off
     auto element =
         Element<RootShadowNode>()
@@ -109,9 +144,19 @@ class YogaDirtyFlagTest : public ::testing::Test {
      */
     EXPECT_FALSE(rootShadowNode_->layoutIfNeeded());
   }
+
+  ~YogaDirtyFlagTest() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
 };
 
-TEST_F(YogaDirtyFlagTest, cloningPropsWithoutChangingThem) {
+INSTANTIATE_TEST_SUITE_P(
+    SkipUnchangedYogaChildrenOnClone,
+    YogaDirtyFlagTest,
+    ::testing::Bool(),
+    skipUnchangedYogaChildrenOnCloneName);
+
+TEST_P(YogaDirtyFlagTest, cloningPropsWithoutChangingThem) {
   ContextContainer contextContainer{};
   PropsParserContext parserContext{-1, contextContainer};
 
@@ -130,7 +175,7 @@ TEST_F(YogaDirtyFlagTest, cloningPropsWithoutChangingThem) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, changingNonLayoutSubPropsMustNotDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, changingNonLayoutSubPropsMustNotDirtyYogaNode) {
   /*
    * Changing *non-layout* sub-props must *not* dirty a Yoga node.
    */
@@ -153,7 +198,7 @@ TEST_F(YogaDirtyFlagTest, changingNonLayoutSubPropsMustNotDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, changingLayoutSubPropsMustDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, changingLayoutSubPropsMustDirtyYogaNode) {
   /*
    * Changing *layout* sub-props *must* dirty a Yoga node.
    */
@@ -172,7 +217,7 @@ TEST_F(YogaDirtyFlagTest, changingLayoutSubPropsMustDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, removingAllChildrenMustDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, removingAllChildrenMustDirtyYogaNode) {
   /*
    * Removing all children *must* dirty a Yoga node.
    */
@@ -187,7 +232,7 @@ TEST_F(YogaDirtyFlagTest, removingAllChildrenMustDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, removingLastChildMustDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, removingLastChildMustDirtyYogaNode) {
   /*
    * Removing the last child *must* dirty the Yoga node.
    */
@@ -209,7 +254,7 @@ TEST_F(YogaDirtyFlagTest, removingLastChildMustDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, reversingListOfChildrenMustDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, reversingListOfChildrenMustDirtyYogaNode) {
   /*
    * Reversing a list of children *must* dirty a Yoga node.
    */
@@ -230,7 +275,7 @@ TEST_F(YogaDirtyFlagTest, reversingListOfChildrenMustDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, updatingStateForScrollViewMistNotDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, updatingStateForScrollViewMistNotDirtyYogaNode) {
   /*
    * Updating a state for *some* (not all!) components must *not* dirty Yoga
    * nodes.
@@ -255,7 +300,7 @@ TEST_F(YogaDirtyFlagTest, updatingStateForScrollViewMistNotDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, dirtyChildOfHiddenNodeMustNotDirtyIt) {
+TEST_P(YogaDirtyFlagTest, dirtyChildOfHiddenNodeMustNotDirtyIt) {
   /*
    * A `display: none` node is laid out with zero size whatever its children
    * are, and Yoga never cleans the descendants of a hidden node. A child that
@@ -310,7 +355,7 @@ TEST_F(YogaDirtyFlagTest, dirtyChildOfHiddenNodeMustNotDirtyIt) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, showingHiddenNodeMustDirtyItAndLayOutItsChildren) {
+TEST_P(YogaDirtyFlagTest, showingHiddenNodeMustDirtyItAndLayOutItsChildren) {
   /*
    * Showing a hidden node again *must* dirty it, and the children that
    * changed while it was hidden must be laid out.
@@ -349,7 +394,7 @@ TEST_F(YogaDirtyFlagTest, showingHiddenNodeMustDirtyItAndLayOutItsChildren) {
   EXPECT_EQ(child->getLayoutMetrics().frame.size.width, 42);
 }
 
-TEST_F(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
   /*
    * Component descriptors call `setSize` from `adopt`, which runs on every
    * clone. Setting the size a node already has must *not* dirty its Yoga node,
@@ -394,7 +439,7 @@ TEST_F(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
       static_cast<RootShadowNode&>(*resizedRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
+TEST_P(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
   /*
    * Setting the position type a node already has must *not* dirty its Yoga
    * node.
@@ -422,7 +467,7 @@ TEST_F(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
-TEST_F(YogaDirtyFlagTest, clonedPropsPreserveAspectRatio) {
+TEST_P(YogaDirtyFlagTest, clonedPropsPreserveAspectRatio) {
   ContextContainer contextContainer{};
   PropsParserContext parserContext{-1, contextContainer};
 
@@ -457,8 +502,9 @@ TEST_F(YogaDirtyFlagTest, clonedPropsPreserveAspectRatio) {
 // Exercises the two branches of YogaLayoutableShadowNode's clone constructor:
 // `!fragment.children` (children inherited from source) and
 // `fragment.children` set (children list replaced). The cloned subtree must
-// lay out identically to a freshly built equivalent tree.
-class YogaCloneTest : public ::testing::Test {
+// lay out identically to a freshly built equivalent tree. Each test runs with
+// `skipUnchangedYogaChildrenOnClone` off and on.
+class YogaCloneTest : public ::testing::TestWithParam<bool> {
  protected:
   ComponentBuilder builder_;
   std::shared_ptr<RootShadowNode> rootShadowNode_;
@@ -468,6 +514,7 @@ class YogaCloneTest : public ::testing::Test {
   std::shared_ptr<ViewShadowNode> childCShadowNode_;
 
   YogaCloneTest() : builder_(simpleComponentBuilder()) {
+    overrideSkipUnchangedYogaChildrenOnClone(GetParam());
     // clang-format off
     auto element =
         Element<RootShadowNode>()
@@ -553,18 +600,28 @@ class YogaCloneTest : public ::testing::Test {
   }
 
   // Bridges friend access to `YogaLayoutableShadowNode::yogaNode_` for the
-  // `TEST_F`-generated subclasses (which inherit from this fixture and would
+  // `TEST_P`-generated subclasses (which inherit from this fixture and would
   // otherwise have to be friended individually).
   static yoga::Node& yogaNodeOf(const ShadowNode& shadowNode) {
     return static_cast<const YogaLayoutableShadowNode&>(shadowNode).yogaNode_;
   }
+
+  ~YogaCloneTest() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
 };
+
+INSTANTIATE_TEST_SUITE_P(
+    SkipUnchangedYogaChildrenOnClone,
+    YogaCloneTest,
+    ::testing::Bool(),
+    skipUnchangedYogaChildrenOnCloneName);
 
 // Cloning a non-leaf node WITHOUT touching the children list must produce a
 // subtree whose layout is byte-identical to the original (covers the
 // `!fragment.children` fast path that copies `yogaLayoutableChildren_` from
 // the source via `static_cast`).
-TEST_F(YogaCloneTest, unchangedChildrenClonePreservesLayout) {
+TEST_P(YogaCloneTest, unchangedChildrenClonePreservesLayout) {
   auto newRootShadowNode = rootShadowNode_->cloneTree(
       parentShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
         // Empty fragment — neither props nor children set — exercises the
@@ -599,7 +656,7 @@ TEST_F(YogaCloneTest, unchangedChildrenClonePreservesLayout) {
 // Cloning a non-leaf node WITH a new children list must produce a subtree
 // whose layout reflects the new list (covers the `fragment.children` branch
 // where `updateYogaChildren()` rebuilds `yogaLayoutableChildren_`).
-TEST_F(YogaCloneTest, newChildrenCloneReflectsNewList) {
+TEST_P(YogaCloneTest, newChildrenCloneReflectsNewList) {
   // Drop the middle child.
   auto newChildren =
       std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
@@ -637,7 +694,7 @@ TEST_F(YogaCloneTest, newChildrenCloneReflectsNewList) {
 // That is the case for a child revision zeroed out under a `display: none`
 // clone of the parent, which React can hold through runtime shadow node
 // reference updates while it keeps cloning from the visible parent.
-TEST_F(YogaCloneTest, newChildrenWithDifferentLayoutDirtyTheClone) {
+TEST_P(YogaCloneTest, newChildrenWithDifferentLayoutDirtyTheClone) {
   auto hiddenRoot = rootShadowNode_->cloneTree(
       parentShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
         auto hiddenProps = std::make_shared<ViewProps>();
@@ -688,7 +745,7 @@ TEST_F(YogaCloneTest, newChildrenWithDifferentLayoutDirtyTheClone) {
 // Successive prop-only clones (the animation commit pattern) must each
 // produce a self-consistent layout. Validates that the fast path's vector
 // copy yields a vector the next clone can again copy from.
-TEST_F(YogaCloneTest, repeatedUnchangedChildrenClonesYieldStableLayout) {
+TEST_P(YogaCloneTest, repeatedUnchangedChildrenClonesYieldStableLayout) {
   std::shared_ptr<const RootShadowNode> current = rootShadowNode_;
   for (int i = 0; i < 5; i++) {
     auto next = current->cloneTree(
@@ -713,7 +770,7 @@ TEST_F(YogaCloneTest, repeatedUnchangedChildrenClonesYieldStableLayout) {
 // copy must be independent — mutating the clone via `appendChild` must not
 // disturb the source's vector. Indirect signal: source still lays out with
 // three children, clone with four.
-TEST_F(YogaCloneTest, appendChildOnCloneDoesNotAffectSource) {
+TEST_P(YogaCloneTest, appendChildOnCloneDoesNotAffectSource) {
   auto clonedParent = std::static_pointer_cast<ViewShadowNode>(
       parentShadowNode_->clone(ShadowNodeFragment{}));
 
@@ -736,7 +793,7 @@ TEST_F(YogaCloneTest, appendChildOnCloneDoesNotAffectSource) {
 // transfer lazily on the cloned subtree's first layout, so the source must
 // remain undisturbed — both its child count AND its ownership of each
 // child yoga node are preserved.
-TEST_F(YogaCloneTest, cloneInheritsSourceYogaChildrenWithoutDisturbance) {
+TEST_P(YogaCloneTest, cloneInheritsSourceYogaChildrenWithoutDisturbance) {
   const size_t sourceChildCount =
       yogaNodeOf(*parentShadowNode_).getChildCount();
   // Snapshot each child's owner before the clone.
@@ -769,14 +826,12 @@ TEST_F(YogaCloneTest, cloneInheritsSourceYogaChildrenWithoutDisturbance) {
   }
 }
 
-// `cloneTree` clones every node on the path from root to the target, AND
-// every sibling on that path — because Fabric forces ownership transfer via
-// `adoptYogaChild`, which clones any child whose yoga node is still owned by
-// the previous parent. Grandchildren below an unchanged sibling are NOT
-// touched (structural sharing kicks in there).
-//
-// This is the actual "number of clones" invariant for Fabric's cloneTree.
-TEST_F(YogaCloneTest, cloneTreeClonesPathPlusSiblings) {
+// `cloneTree` clones every node on the path from root to the target. Without
+// `skipUnchangedYogaChildrenOnClone`, it also clones every sibling on that
+// path, because the parent's `updateYogaChildren()` -> `adoptYogaChild()`
+// clones any child whose Yoga node the previous parent still owns. With it,
+// the siblings stay shared with the previous parent until layout clones them.
+TEST_P(YogaCloneTest, cloneTreeClonesPathAndSiblingsUnlessSkipped) {
   // Build a four-level tree so we have a grandchild we can pointer-compare
   // against under an unchanged sibling.
   std::shared_ptr<ViewShadowNode> grandchildOfA;
@@ -841,16 +896,326 @@ TEST_F(YogaCloneTest, cloneTreeClonesPathPlusSiblings) {
   EXPECT_NE(newParent, origParent) << "Parent cloned (on path)";
   EXPECT_NE(newChildB, origChildB) << "Target cloned";
 
-  // Siblings of the target ARE cloned in Fabric, because parent's
-  // updateYogaChildren() → adoptYogaChild() clones any child whose yoga
-  // node is still owned by the previous parent.
-  EXPECT_NE(newChildA, origChildA)
-      << "Sibling cloned to take new yoga ownership";
+  if (GetParam()) {
+    EXPECT_EQ(newChildA, origChildA)
+        << "Unchanged sibling should remain shared until layout mutates it";
+    EXPECT_EQ(yogaNodeOf(*origChildA).getOwner(), &yogaNodeOf(*origParent))
+        << "Source parent keeps ownership of shared sibling";
+  } else {
+    EXPECT_NE(newChildA, origChildA)
+        << "Sibling cloned to take new yoga ownership";
+  }
+  EXPECT_EQ(yogaNodeOf(*newChildB).getOwner(), &yogaNodeOf(*newParent))
+      << "Replaced target is owned by the cloned parent";
 
   // But the sibling's children are NOT cloned — structural sharing kicks in
   // one level below the disturbance.
   EXPECT_EQ(newGrandchildA, origGrandchildA)
       << "Grandchild under unchanged sibling must be shared";
+  EXPECT_FALSE(static_cast<RootShadowNode&>(*newRoot).layoutIfNeeded());
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceDirtiesParentOnLayoutChange) {
+  auto newRoot = rootShadowNode_->cloneTree(
+      childAShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto props = std::make_shared<ViewProps>(
+            static_cast<const ViewProps&>(*oldShadowNode.getProps()));
+        props->yogaStyle.setDimension(
+            yoga::Dimension::Width, yoga::StyleSizeLength::points(150));
+        return oldShadowNode.clone(ShadowNodeFragment{.props = props});
+      });
+
+  // With the flag, unchanged siblings are shared before layout runs
+  const auto& clonedParentBeforeLayout = newRoot->getChildren()[0];
+  EXPECT_EQ(
+      clonedParentBeforeLayout->getChildren()[1].get() ==
+          childBShadowNode_.get(),
+      GetParam());
+  EXPECT_EQ(
+      clonedParentBeforeLayout->getChildren()[2].get() ==
+          childCShadowNode_.get(),
+      GetParam());
+
+  EXPECT_TRUE(static_cast<RootShadowNode&>(*newRoot).layoutIfNeeded());
+
+  const auto& children = newRoot->getChildren()[0]->getChildren();
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[0])
+          ->getLayoutMetrics()
+          .frame.size.width,
+      150);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[1])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      150);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[2])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      250);
+
+  // Source tree layout metrics must remain untouched.
+  EXPECT_EQ(childBShadowNode_->getLayoutMetrics().frame.origin.x, 100);
+  EXPECT_EQ(childCShadowNode_->getLayoutMetrics().frame.origin.x, 200);
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceFallsBackOnNonLayoutableChild) {
+  auto rawText = builder_.build(Element<RawTextShadowNode>().tag(999));
+  auto mixedChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              childAShadowNode_, rawText, childCShadowNode_});
+
+  auto newRoot = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(), [&](const ShadowNode& oldShadowNode) {
+        return oldShadowNode.clone(
+            {.props = ShadowNodeFragment::propsPlaceholder(),
+             .children = mixedChildren});
+      });
+
+  EXPECT_TRUE(static_cast<RootShadowNode&>(*newRoot).layoutIfNeeded());
+  const auto& children = newRoot->getChildren()[0]->getChildren();
+  ASSERT_EQ(children.size(), 3u);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[0])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      0);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[2])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      100);
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceHandlesDisplayContentsReplacement) {
+  auto childProps = std::make_shared<ViewProps>();
+  childProps->yogaStyle.setDimension(
+      yoga::Dimension::Width, yoga::StyleSizeLength::points(50));
+  childProps->yogaStyle.setDimension(
+      yoga::Dimension::Height, yoga::StyleSizeLength::points(100));
+  auto grandchild =
+      builder_.build(Element<ViewShadowNode>().tag(201).props(childProps));
+
+  auto contentsProps = std::make_shared<ViewProps>();
+  contentsProps->yogaStyle.setDisplay(yoga::Display::Contents);
+  auto contentsChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{grandchild});
+  auto contentsNode = childAShadowNode_->clone(
+      {.props = contentsProps, .children = contentsChildren});
+
+  auto newChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              contentsNode, childBShadowNode_, childCShadowNode_});
+
+  auto newRoot = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(), [&](const ShadowNode& oldShadowNode) {
+        return oldShadowNode.clone(
+            {.props = ShadowNodeFragment::propsPlaceholder(),
+             .children = newChildren});
+      });
+
+  EXPECT_TRUE(static_cast<RootShadowNode&>(*newRoot).layoutIfNeeded());
+  const auto& children = newRoot->getChildren()[0]->getChildren();
+  // Grandchild (width 50) participates directly in the row via display:contents
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(
+          children[0]->getChildren()[0])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      0);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[1])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      50);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[2])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      150);
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceRespectsHiddenParent) {
+  auto hiddenRoot = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto props = std::make_shared<ViewProps>(
+            static_cast<const ViewProps&>(*oldShadowNode.getProps()));
+        props->yogaStyle.setDisplay(yoga::Display::None);
+        return oldShadowNode.clone({.props = props});
+      });
+  EXPECT_TRUE(static_cast<RootShadowNode&>(*hiddenRoot).layoutIfNeeded());
+
+  auto updatedHiddenRoot = hiddenRoot->cloneTree(
+      childAShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto props = std::make_shared<ViewProps>(
+            static_cast<const ViewProps&>(*oldShadowNode.getProps()));
+        props->yogaStyle.setDimension(
+            yoga::Dimension::Width, yoga::StyleSizeLength::points(200));
+        return oldShadowNode.clone({.props = props});
+      });
+  // Changing a child under a display:none parent must keep the hidden parent
+  // clean, matching updateYogaChildren().
+  EXPECT_FALSE(
+      static_cast<RootShadowNode&>(*updatedHiddenRoot).layoutIfNeeded());
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceFallsBackOnAlreadyOwnedChild) {
+  // Reordering existing children passes children that are still owned by
+  // parentShadowNode_, so the clone must fall back to updateYogaChildren().
+  auto swappedChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              childBShadowNode_, childAShadowNode_, childCShadowNode_});
+
+  auto newRoot = rootShadowNode_->cloneTree(
+      parentShadowNode_->getFamily(), [&](const ShadowNode& oldShadowNode) {
+        return oldShadowNode.clone(
+            {.props = ShadowNodeFragment::propsPlaceholder(),
+             .children = swappedChildren});
+      });
+
+  const auto& clonedParent = newRoot->getChildren()[0];
+  const auto& children = clonedParent->getChildren();
+  ASSERT_EQ(children.size(), 3u);
+  EXPECT_NE(children[0].get(), childBShadowNode_.get());
+  EXPECT_NE(children[1].get(), childAShadowNode_.get());
+  EXPECT_EQ(yogaNodeOf(*children[0]).getOwner(), &yogaNodeOf(*clonedParent));
+  EXPECT_EQ(yogaNodeOf(*children[1]).getOwner(), &yogaNodeOf(*clonedParent));
+  EXPECT_EQ(yogaNodeOf(*children[2]).getOwner(), &yogaNodeOf(*clonedParent));
+
+  static_cast<RootShadowNode&>(*newRoot).layoutIfNeeded();
+  EXPECT_EQ(children[0]->getTag(), childBShadowNode_->getTag());
+  EXPECT_EQ(children[1]->getTag(), childAShadowNode_->getTag());
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[0])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      0);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[1])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      100);
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceWorksOnUnownedSource) {
+  // An unowned clone of parentShadowNode_, whose children parentShadowNode_
+  // still owns, is the source of a clone that replaces one child.
+  auto unownedParent = std::static_pointer_cast<ViewShadowNode>(
+      parentShadowNode_->clone(ShadowNodeFragment{}));
+  ASSERT_EQ(yogaNodeOf(*unownedParent).getOwner(), nullptr);
+
+  auto replacementA = std::static_pointer_cast<const ViewShadowNode>(
+      childAShadowNode_->clone(ShadowNodeFragment{}));
+  auto replacedChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              replacementA, childBShadowNode_, childCShadowNode_});
+
+  auto clonedFromUnowned =
+      std::static_pointer_cast<ViewShadowNode>(unownedParent->clone(
+          {.props = ShadowNodeFragment::propsPlaceholder(),
+           .children = replacedChildren}));
+
+  EXPECT_EQ(clonedFromUnowned->getChildren()[0].get(), replacementA.get());
+  // Without the flag, `adoptYogaChild()` clones the children that
+  // `parentShadowNode_` owns
+  EXPECT_EQ(
+      clonedFromUnowned->getChildren()[1].get() == childBShadowNode_.get(),
+      GetParam());
+  EXPECT_EQ(
+      clonedFromUnowned->getChildren()[2].get() == childCShadowNode_.get(),
+      GetParam());
+  EXPECT_EQ(
+      yogaNodeOf(*replacementA).getOwner(), &yogaNodeOf(*clonedFromUnowned));
+  EXPECT_NE(
+      yogaNodeOf(*childBShadowNode_).getOwner(),
+      &yogaNodeOf(*clonedFromUnowned));
+  EXPECT_NE(
+      yogaNodeOf(*childBShadowNode_).getOwner(), &yogaNodeOf(*unownedParent));
+}
+
+TEST_P(YogaCloneTest, replaceInPlaceOnUnownedSourceThatOwnsItsChildren) {
+  // A parent built without a root owns its children and has no owner itself,
+  // like a subtree React shows again after hiding it.
+  auto childProps = std::make_shared<ViewProps>();
+  childProps->yogaStyle.setDimension(
+      yoga::Dimension::Width, yoga::StyleSizeLength::points(100));
+  childProps->yogaStyle.setDimension(
+      yoga::Dimension::Height, yoga::StyleSizeLength::points(100));
+  auto parentProps = std::make_shared<ViewProps>();
+  parentProps->yogaStyle.setFlexDirection(yoga::FlexDirection::Row);
+  std::shared_ptr<ViewShadowNode> sourceParent;
+  std::shared_ptr<ViewShadowNode> sourceChildA;
+  builder_.build(
+      Element<ViewShadowNode>()
+          .reference(sourceParent)
+          .tag(20)
+          .props(parentProps)
+          .children(
+              {Element<ViewShadowNode>()
+                   .reference(sourceChildA)
+                   .tag(21)
+                   .props(childProps),
+               Element<ViewShadowNode>().tag(22).props(childProps),
+               Element<ViewShadowNode>().tag(23).props(childProps)}));
+  ASSERT_EQ(yogaNodeOf(*sourceParent).getOwner(), nullptr);
+  const auto sourceChildren = sourceParent->getChildren();
+  for (const auto& child : sourceChildren) {
+    ASSERT_EQ(yogaNodeOf(*child).getOwner(), &yogaNodeOf(*sourceParent));
+  }
+
+  auto widerProps = std::make_shared<ViewProps>(*childProps);
+  widerProps->yogaStyle.setDimension(
+      yoga::Dimension::Width, yoga::StyleSizeLength::points(150));
+  auto replacementA = sourceChildA->clone({.props = widerProps});
+  auto clonedParent = sourceParent->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = std::make_shared<
+           const std::vector<std::shared_ptr<const ShadowNode>>>(
+           std::vector<std::shared_ptr<const ShadowNode>>{
+               replacementA, sourceChildren[1], sourceChildren[2]})});
+
+  // With the flag, the unchanged children are shared, and neither parent owns
+  // them any more, so laying out either parent clones them. Without it,
+  // `adoptYogaChild()` clones them.
+  EXPECT_EQ(clonedParent->getChildren()[1] == sourceChildren[1], GetParam());
+  EXPECT_EQ(clonedParent->getChildren()[2] == sourceChildren[2], GetParam());
+  EXPECT_EQ(yogaNodeOf(*replacementA).getOwner(), &yogaNodeOf(*clonedParent));
+  for (const auto& sharedChild : {sourceChildren[1], sourceChildren[2]}) {
+    EXPECT_NE(yogaNodeOf(*sharedChild).getOwner(), &yogaNodeOf(*sourceParent));
+    EXPECT_NE(yogaNodeOf(*sharedChild).getOwner(), &yogaNodeOf(*clonedParent));
+  }
+
+  auto newRoot = std::static_pointer_cast<RootShadowNode>(
+      static_cast<const ShadowNode&>(*rootShadowNode_)
+          .clone(
+              {.props = ShadowNodeFragment::propsPlaceholder(),
+               .children = std::make_shared<
+                   const std::vector<std::shared_ptr<const ShadowNode>>>(
+                   std::vector<std::shared_ptr<const ShadowNode>>{
+                       clonedParent})}));
+  EXPECT_TRUE(newRoot->layoutIfNeeded());
+  const auto& children = newRoot->getChildren()[0]->getChildren();
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[0])
+          ->getLayoutMetrics()
+          .frame.size.width,
+      150);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[1])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      150);
+  EXPECT_EQ(
+      std::static_pointer_cast<const ViewShadowNode>(children[2])
+          ->getLayoutMetrics()
+          .frame.origin.x,
+      250);
 }
 
 // NOLINTNEXTLINE(modernize-avoid-c-arrays)
@@ -878,9 +1243,12 @@ class FontScaledShadowNode final
     return traits;
   }
 
+  static inline int measureCount = 0;
+
   Size measureContent(
       const LayoutContext& layoutContext,
       const LayoutConstraints& /*layoutConstraints*/) const override {
+    measureCount++;
     return {
         .width = 10 * layoutContext.fontSizeMultiplier,
         .height = 10 * layoutContext.fontSizeMultiplier};
@@ -903,7 +1271,8 @@ using FontScaledInputShadowNode =
 
 // `ModalHostViewShadowNode` needs JNI to create its initial state on Android.
 #ifndef ANDROID
-class FontScaleLayoutTest : public ::testing::Test {
+// Each test runs with `skipUnchangedYogaChildrenOnClone` off and on.
+class FontScaleLayoutTest : public ::testing::TestWithParam<bool> {
  protected:
   ComponentDescriptorProviderRegistry providerRegistry_{};
   ComponentDescriptorRegistry::Shared registry_;
@@ -918,6 +1287,7 @@ class FontScaleLayoutTest : public ::testing::Test {
                 .contextContainer = nullptr,
                 .flavor = nullptr})),
         builder_(registry_) {
+    overrideSkipUnchangedYogaChildrenOnClone(GetParam());
     providerRegistry_.add(
         concreteComponentDescriptorProvider<RootComponentDescriptor>());
     providerRegistry_.add(
@@ -948,9 +1318,19 @@ class FontScaleLayoutTest : public ::testing::Test {
     EXPECT_TRUE(newRoot->layoutIfNeeded(affectedNodes));
     return newRoot;
   }
+
+  ~FontScaleLayoutTest() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
 };
 
-TEST_F(FontScaleLayoutTest, fontScaleChangeLaysOutMeasurableNodesInsideModal) {
+INSTANTIATE_TEST_SUITE_P(
+    SkipUnchangedYogaChildrenOnClone,
+    FontScaleLayoutTest,
+    ::testing::Bool(),
+    skipUnchangedYogaChildrenOnCloneName);
+
+TEST_P(FontScaleLayoutTest, fontScaleChangeLaysOutMeasurableNodesInsideModal) {
   auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
 
   // clang-format off
@@ -1003,7 +1383,7 @@ TEST_F(FontScaleLayoutTest, fontScaleChangeLaysOutMeasurableNodesInsideModal) {
 
 // `completeClone()` dirties an in-place clone of this leaf without its owner,
 // as it does for a text input, so it needs no modal to go stale.
-TEST_F(FontScaleLayoutTest, fontScaleChangeLaysOutInputLikeNodeWithoutModal) {
+TEST_P(FontScaleLayoutTest, fontScaleChangeLaysOutInputLikeNodeWithoutModal) {
   auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
 
   // clang-format off
@@ -1041,7 +1421,7 @@ TEST_F(FontScaleLayoutTest, fontScaleChangeLaysOutInputLikeNodeWithoutModal) {
   expectLaidOutWithFontScale(*smallerRootShadowNode, 1);
 }
 
-TEST_F(FontScaleLayoutTest, fontScaleChangeSkipsHiddenSubtreeUntilShown) {
+TEST_P(FontScaleLayoutTest, fontScaleChangeSkipsHiddenSubtreeUntilShown) {
   auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
   auto hiddenShadowNode = std::shared_ptr<ViewShadowNode>{};
 
@@ -1103,7 +1483,7 @@ TEST_F(FontScaleLayoutTest, fontScaleChangeSkipsHiddenSubtreeUntilShown) {
 // be configured again only when the swap passed down changes. Configuring it
 // again clones the input-like leaf in place, which dirties it, so Yoga would
 // lay it out again on every commit.
-TEST_F(
+TEST_P(
     FontScaleLayoutTest,
     rtlDirectionOverrideIsConfiguredOnlyWhenTheSwapChanges) {
   auto rootShadowNode = std::shared_ptr<RootShadowNode>{};
@@ -1208,6 +1588,75 @@ TEST_F(
       overrideSubtreeFrames(*committedRootShadowNode), framesBeforeCommit);
   EXPECT_EQ(tagsOf(affectedNodes), (std::vector<Tag>{2, 3, 4}));
   EXPECT_EQ(leafOf(*committedRootShadowNode), leafOf(*rtlRootShadowNode));
+}
+
+TEST_P(
+    FontScaleLayoutTest,
+    nonLayoutSiblingUpdateDirtiesMeasurableSiblingUnlessSkipped) {
+  std::shared_ptr<RootShadowNode> rootShadowNode;
+  std::shared_ptr<ViewShadowNode> containerShadowNode;
+  std::shared_ptr<FontScaledInputShadowNode> inputShadowNode;
+  std::shared_ptr<ViewShadowNode> siblingShadowNode;
+
+  // clang-format off
+  auto element =
+      Element<RootShadowNode>()
+        .reference(rootShadowNode)
+        .tag(1)
+        .children({
+          Element<ViewShadowNode>()
+            .reference(containerShadowNode)
+            .tag(2)
+            .children({
+              Element<FontScaledInputShadowNode>()
+                .reference(inputShadowNode)
+                .tag(3),
+              Element<ViewShadowNode>()
+                .reference(siblingShadowNode)
+                .tag(4),
+            })
+        });
+  // clang-format on
+
+  builder_.build(element);
+  ASSERT_TRUE(rootShadowNode->layoutIfNeeded());
+  ASSERT_FALSE(rootShadowNode->layoutIfNeeded());
+
+  // Without the flag, updating a non-layout prop on a sibling clones the
+  // measurable sibling in `adoptYogaChild()`, which dirties it, so layout
+  // measures the unchanged input again. With it, the input stays shared and
+  // clean, and the parent stays clean.
+  auto updatedRoot =
+      std::static_pointer_cast<RootShadowNode>(rootShadowNode->cloneTree(
+          siblingShadowNode->getFamily(), [](const ShadowNode& oldShadowNode) {
+            auto props = std::make_shared<ViewProps>(
+                static_cast<const ViewProps&>(*oldShadowNode.getProps()));
+            props->opacity = 0.5f;
+            return oldShadowNode.clone(ShadowNodeFragment{.props = props});
+          }));
+
+  EXPECT_EQ(
+      updatedRoot->getChildren()[0]->getChildren()[0].get() ==
+          inputShadowNode.get(),
+      GetParam());
+  EXPECT_EQ(updatedRoot->layoutIfNeeded(), !GetParam());
+
+  // The next layout of the container clones the input and measures it again
+  auto widerRoot =
+      std::static_pointer_cast<RootShadowNode>(updatedRoot->cloneTree(
+          siblingShadowNode->getFamily(), [](const ShadowNode& oldShadowNode) {
+            auto props = std::make_shared<ViewProps>(
+                static_cast<const ViewProps&>(*oldShadowNode.getProps()));
+            props->yogaStyle.setDimension(
+                yoga::Dimension::Width, yoga::StyleSizeLength::points(20));
+            return oldShadowNode.clone(ShadowNodeFragment{.props = props});
+          }));
+  FontScaledInputShadowNode::measureCount = 0;
+  EXPECT_TRUE(widerRoot->layoutIfNeeded());
+  EXPECT_NE(
+      widerRoot->getChildren()[0]->getChildren()[0].get(),
+      inputShadowNode.get());
+  EXPECT_GT(FontScaledInputShadowNode::measureCount, 0);
 }
 #endif
 

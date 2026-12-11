@@ -976,6 +976,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipUnchangedYogaChildrenOnClone: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-08',
+        description:
+          'When a clone replaces some children of a Yoga node, it updates only those entries in the Yoga child list and leaves the unchanged children shared with the source node instead of cloning them.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     skipUnhandledImageLoadEventsAndroid: {
       defaultValue: false,
       metadata: {

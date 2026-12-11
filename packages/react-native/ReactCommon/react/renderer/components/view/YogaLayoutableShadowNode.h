@@ -135,6 +135,15 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
    */
   void adoptYogaChild(size_t index);
 
+  /*
+   * Replaces the entries of the Yoga child list, copied from `sourceNode`, at
+   * the positions where this node's children differ from `sourceNode`'s, and
+   * adopts the new children. Returns false, having changed nothing, for a leaf
+   * node and when the children do not allow it: a different length, or a
+   * child that is not a Yoga node or that another node owns.
+   */
+  bool replaceChangedYogaChildren(const YogaLayoutableShadowNode &sourceNode);
+
   /**
    * Applies contextual values to the ShadowNode's Yoga tree after the
    * ShadowTree has been constructed, but before it has been is laid out or
