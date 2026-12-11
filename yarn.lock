@@ -4885,11 +4885,6 @@ flow-estree@0.336.0:
   resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.336.0.tgz#e9e90c68ac69b078b2d167588e47a11e5d240d86"
   integrity sha512-0VaGWHJourzh88otU5bVJ4Z/oIsD+R6yaeR0Q8t8dezsKQI/RLi5m3fNzkiLYLhJ+YwM3JRSKlOqGplOI5Yo3w==
 
-flow-estree@0.340.0:
-  version "0.340.0"
-  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.340.0.tgz#e86e368f5f33f4f5cc8871a18d3f79122569ebc2"
-  integrity sha512-LpYdzPWHsfDAc5nNmVrUPLo8UedFkJqogIxNyVO19tG7qBhvNwjs+Oo4TfWB+2Qa4arFevu3vdbxR5tfWps53g==
-
 flow-estree@0.346.0:
   version "0.346.0"
   resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.346.0.tgz#5c3c3f67cb5e6163fe8a48d91104cb9fd814d433"
@@ -4902,27 +4897,20 @@ flow-parser@0.336.0:
   dependencies:
     flow-estree "0.336.0"
 
-flow-parser@0.346.0:
+flow-parser@0.346.0, flow-parser@^0.346.0:
   version "0.346.0"
   resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.346.0.tgz#ea306b0351384afddaf5995b5b5c3207cd46922c"
   integrity sha512-rKC1hda4ovqMg0Fcw8eEd3W69eZVnZdOMeJooJekxgiC8Bf7S99nkESzaLXjLk8sjDnIRWTdVqZ0dGVnlC9+UA==
   dependencies:
     flow-estree "0.346.0"
 
-flow-parser@^0.340.0:
-  version "0.340.0"
-  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.340.0.tgz#7e1790634772a462612cc3d3347e2979ca4261af"
-  integrity sha512-zB1DgZcBVes/hHj/upWKLhukHAIkj+6g2o0yVnxCxS1Wyi/YLX513w8XpFLJ7/LUrbSE7CIHJAEZ94smHujt9Q==
-  dependencies:
-    flow-estree "0.340.0"
-
-flow-remove-types@^2.340.0:
-  version "2.340.0"
-  resolved "https://registry.yarnpkg.com/flow-remove-types/-/flow-remove-types-2.340.0.tgz#af66f963cd78baab59c085ca84f02408a3b6e50e"
-  integrity sha512-lrJaLAXvu1Ah1o9G4g+lBM1kiMYQ7CzhURFSxISfVvNNpmS6Zu+7ZPeQfdIFXivta1H+sElnRhRi+fhajKUL9A==
+flow-remove-types@^2.346.0:
+  version "2.346.0"
+  resolved "https://registry.yarnpkg.com/flow-remove-types/-/flow-remove-types-2.346.0.tgz#c1937468940c610f5eeb81d8977e670252ff009e"
+  integrity sha512-1qldcFJGXGPJtbfsjzBqaJnlx70jrQ+xzPQkneytEHkn4Fv4pBkouP+boNXgm5A09vml3wWLjHX/YXab8ulUJw==
   dependencies:
     flow-enums-runtime "^0.0.6"
-    flow-parser "^0.340.0"
+    flow-parser "^0.346.0"
     pirates "^3.0.2"
     source-map-support "^0.5.21"
     vlq "^0.2.1"
