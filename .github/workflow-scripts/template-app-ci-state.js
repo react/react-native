@@ -8,7 +8,7 @@
  * @format
  */
 
-const {collectFlows, loadState} = require('./maestro-ios');
+const {collectFlows, filterFlowsByTags, loadState} = require('./maestro-ios');
 const {reportTestResults} = require('./report-test-results');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -100,7 +100,7 @@ async function reportConfigurationResults({
   });
 }
 
-function prepareTestState(statePath, flowPath) {
+function prepareTestState(statePath, flowPath, excludeTags = []) {
   let state;
   try {
     state = loadState(statePath);
@@ -110,7 +110,7 @@ function prepareTestState(statePath, flowPath) {
     fs.rmSync(statePath, {force: true});
     return true;
   }
-  const flows = collectFlows(flowPath);
+  const flows = filterFlowsByTags(collectFlows(flowPath), excludeTags);
   return !(
     flows.length > 0 &&
     flows.every(flow => {
