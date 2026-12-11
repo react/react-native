@@ -1518,11 +1518,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _boxShadowLayers = [NSMutableArray new];
     }
     for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-      CALayer *shadowLayer = RCTGetBoxShadowLayer(
+      CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
           *it,
           RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
           RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-          self.layer.bounds.size);
+          self.layer.bounds.size,
+          CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft));
       // Below the border and the children, as CSS paints box shadows
       // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
       // background, unlike CSS, but are masked to outside the border box.
