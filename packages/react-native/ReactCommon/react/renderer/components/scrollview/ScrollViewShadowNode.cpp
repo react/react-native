@@ -8,6 +8,7 @@
 #include "ScrollViewShadowNode.h"
 
 #include <react/debug/react_native_assert.h>
+#include <react/renderer/components/scrollview/HostPlatformScrollViewTraits.h>
 #include <react/renderer/core/LayoutMetrics.h>
 
 namespace facebook::react {
@@ -32,8 +33,8 @@ void ScrollViewShadowNode::updateStateIfNeeded() {
 }
 
 void ScrollViewShadowNode::updateScrollContentOffsetIfNeeded() {
-#ifndef ANDROID
-  if (getLayoutMetrics().layoutDirection == LayoutDirection::RightToLeft) {
+  if (!HostPlatformScrollViewTraits::positionsRightToLeftContent &&
+      getLayoutMetrics().layoutDirection == LayoutDirection::RightToLeft) {
     // Yoga places `contentView` on the right side of `scrollView` when RTL
     // layout is enforced. To correct for this, in RTL setting, correct the
     // frame's origin. React Native Classic does this as well in
@@ -46,7 +47,6 @@ void ScrollViewShadowNode::updateScrollContentOffsetIfNeeded() {
       }
     }
   }
-#endif
 }
 
 ScrollViewState ScrollViewShadowNode::initialStateData(
