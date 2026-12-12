@@ -10,7 +10,9 @@
 
 const {
   collectFlows,
+  collectScreenshots,
   failedFlowsFromJUnit,
+  flowsMissingScreenshots,
   maestroArgs,
 } = require('../visual/capture');
 const {environmentKey} = require('../visual/manifest');
@@ -123,7 +125,7 @@ describe('visual capture', () => {
       const args = maestroArgs({
         flows: ['/f/a.yml', '/f/b.yml'],
         appId: 'com.example',
-        outputDir: '/out',
+        runDir: '/runs/attempt',
         reportPath: '/r.xml',
         udid,
         attempt,
@@ -135,12 +137,78 @@ describe('visual capture', () => {
         expect.arrayContaining([
           '--format=junit',
           '--output=/r.xml',
+          '--test-output-dir=/runs/attempt',
           'APP_ID=com.example',
-          'VISUAL_OUTPUT_DIR=/out',
+          'VISUAL_OUTPUT_DIR=visual',
         ]),
       );
       expect(args.includes('--no-reinstall-driver')).toBe(reuse);
       expect(args.includes('--udid=UDID')).toBe(udid != null);
+    });
+  });
+
+  describe('collectScreenshots', () => {
+    const write = (file, contents) => {
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, contents);
+    };
+
+    test("copies each flow's screenshots from Maestro's run folder", () => {
+      const runDir = path.join(directory, 'run');
+      const outputDir = path.join(directory, 'out');
+      const run = path.join(runDir, '2026-12-09_151233');
+      write(
+        path.join(run, 'border/takeScreenshot/visual/border/a/default.png'),
+        'a',
+      );
+      write(
+        path.join(run, 'switch/takeScreenshot/visual/switch/b/toggled.png'),
+        'b',
+      );
+      write(path.join(run, 'switch/takeScreenshot/other/ignored.png'), 'x');
+      write(path.join(run, 'switch/logs/maestro.log'), 'log');
+      write(path.join(outputDir, 'border/a/default.png'), 'earlier attempt');
+
+      collectScreenshots(runDir, outputDir);
+
+      expect(
+        fs.readFileSync(path.join(outputDir, 'border/a/default.png'), 'utf8'),
+      ).toBe('a');
+      expect(
+        fs.readFileSync(path.join(outputDir, 'switch/b/toggled.png'), 'utf8'),
+      ).toBe('b');
+      expect(fs.existsSync(path.join(outputDir, 'ignored.png'))).toBe(false);
+    });
+
+    test('does nothing when Maestro wrote no run folder', () => {
+      expect(() =>
+        collectScreenshots(path.join(directory, 'missing'), directory),
+      ).not.toThrow();
+    });
+  });
+
+  describe('flowsMissingScreenshots', () => {
+    test('finds flows with none of their screenshots in the output', () => {
+      const outputDir = path.join(directory, 'out');
+      const flow = (name, ids) => {
+        const file = path.join(directory, `${name}.yml`);
+        fs.writeFileSync(
+          file,
+          ids
+            .map(id => `- takeScreenshot: \${VISUAL_OUTPUT_DIR}/${id}\n`)
+            .join(''),
+        );
+        return file;
+      };
+      const captured = flow('captured', ['a/b/one', 'a/b/ios-only']);
+      const missing = flow('missing', ['c/d/one']);
+      const noScreenshots = flow('none', []);
+      fs.mkdirSync(path.join(outputDir, 'a/b'), {recursive: true});
+      fs.writeFileSync(path.join(outputDir, 'a/b/one.png'), '');
+
+      expect(
+        flowsMissingScreenshots([captured, missing, noScreenshots], outputDir),
+      ).toEqual([missing]);
     });
   });
 });

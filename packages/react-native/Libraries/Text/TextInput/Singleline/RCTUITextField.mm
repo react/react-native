@@ -16,6 +16,12 @@
 - (void)schedulePendingTextInputEditWithRange:(NSRange)range replacementText:(NSString *)replacementText;
 @end
 
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+@interface RCTBackedTextFieldDelegateAdapter (InputSuggestion) <UITextFieldDelegate>
+@property (nonatomic, assign) BOOL handlesInputSuggestions;
+@end
+#endif
+
 @implementation RCTUITextField {
   RCTBackedTextFieldDelegateAdapter *_textInputDelegateAdapter;
   NSDictionary<NSAttributedStringKey, id> *_defaultTextAttributes;
@@ -276,6 +282,19 @@
 
   [super setSelectedTextRange:selectedTextRange];
 }
+
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+- (void)rct_setHandlesInputSuggestions:(BOOL)handlesInputSuggestions
+{
+  if (_textInputDelegateAdapter.handlesInputSuggestions == handlesInputSuggestions) {
+    return;
+  }
+  _textInputDelegateAdapter.handlesInputSuggestions = handlesInputSuggestions;
+  // UIKit caches which optional methods its delegate implements.
+  [super setDelegate:nil];
+  [super setDelegate:_textInputDelegateAdapter];
+}
+#endif
 
 - (void)rct_invalidatePendingTextInputEdit
 {

@@ -71,7 +71,6 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
 
@@ -86,7 +85,6 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app',
             id: 'page1-updated',
             title: 'bar-title-updated',
-            vm: 'bar-vm-updated',
           },
         ]);
 
@@ -100,7 +98,6 @@ describe('inspector proxy HTTP API', () => {
           expect.objectContaining({
             id: 'device1-page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           }),
         ]);
 
@@ -108,7 +105,6 @@ describe('inspector proxy HTTP API', () => {
           expect.objectContaining({
             id: 'device1-page1-updated',
             title: 'bar-title-updated',
-            vm: 'bar-vm-updated',
           }),
         ]);
       } finally {
@@ -127,7 +123,6 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
 
@@ -147,7 +142,6 @@ describe('inspector proxy HTTP API', () => {
           expect.objectContaining({
             id: 'device1-page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           }),
         ]);
 
@@ -168,7 +162,6 @@ describe('inspector proxy HTTP API', () => {
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         },
       ]);
 
@@ -199,14 +192,11 @@ describe('inspector proxy HTTP API', () => {
             devtoolsFrontendUrl: expect.any(String),
             id: 'device1-page1',
             reactNative: {
-              capabilities: {
-                supportsMultipleDebuggers: false,
-              },
+              capabilities: {},
               logicalDeviceId: 'device1',
             },
             title: 'bar-title',
             type: 'node',
-            vm: 'bar-vm',
             webSocketDebuggerUrl: expect.any(String),
           },
           {
@@ -216,9 +206,7 @@ describe('inspector proxy HTTP API', () => {
             devtoolsFrontendUrl: expect.any(String),
             id: 'device2-page1',
             reactNative: {
-              capabilities: {
-                supportsMultipleDebuggers: false,
-              },
+              capabilities: {},
               logicalDeviceId: 'device2',
             },
             title: 'bar-title',
@@ -243,13 +231,11 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
           {
             app: 'bar-app-other',
             id: 'page1',
             title: 'bar-title-other',
-            vm: 'bar-vm-other',
           },
         ]);
 
@@ -263,7 +249,6 @@ describe('inspector proxy HTTP API', () => {
           expect.objectContaining({
             id: 'device1-page1',
             title: 'bar-title-other',
-            vm: 'bar-vm-other',
           }),
         ]);
       } finally {
@@ -282,7 +267,6 @@ describe('inspector proxy HTTP API', () => {
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         };
 
         let deviceHttp, deviceHttps;
@@ -331,7 +315,6 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app 📱',
             id: 'page1 🛂',
             title: 'bar-title 📰',
-            vm: 'bar-vm 🤖',
           },
         ]);
 
@@ -346,7 +329,6 @@ describe('inspector proxy HTTP API', () => {
             deviceName: 'foo',
             id: 'device1-page1 🛂',
             title: 'bar-title 📰',
-            vm: 'bar-vm 🤖',
           }),
         ]);
       } finally {
@@ -367,7 +349,6 @@ describe('inspector proxy HTTP API', () => {
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
 
@@ -395,7 +376,6 @@ describe('inspector proxy HTTP API', () => {
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
           capabilities: {
             // Ensure the device target can be found when launching the debugger
             nativePageReloads: true,

@@ -60,6 +60,12 @@ HostPlatformViewProps::HostPlatformViewProps(
           "renderToHardwareTextureAndroid",
           sourceProps.renderToHardwareTextureAndroid,
           {})),
+      removeClippedSubviewsMargin(convertRawProp(
+          context,
+          rawProps,
+          "removeClippedSubviewsMargin",
+          sourceProps.removeClippedSubviewsMargin,
+          {})),
       screenReaderFocusable(convertRawProp(
           context,
           rawProps,
@@ -116,6 +122,7 @@ void HostPlatformViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(focusable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(needsOffscreenAlphaCompositing);
     RAW_SET_PROP_SWITCH_CASE_BASIC(renderToHardwareTextureAndroid);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(removeClippedSubviewsMargin);
     RAW_SET_PROP_SWITCH_CASE_BASIC(screenReaderFocusable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(nextFocusDown);
     RAW_SET_PROP_SWITCH_CASE_BASIC(nextFocusForward);
@@ -185,6 +192,16 @@ static void updateBorderWidthProps(
       "borderBottomWidth",
       newBorderWidths.bottom,
       oldBorderWidths.bottom);
+  updateBorderWidthPropValue(
+      result,
+      "borderBlockWidth",
+      newBorderWidths.vertical,
+      oldBorderWidths.vertical);
+  updateBorderWidthPropValue(
+      result,
+      "borderInlineWidth",
+      newBorderWidths.horizontal,
+      oldBorderWidths.horizontal);
 }
 
 static void updateBorderRadiusPropValue(
@@ -340,6 +357,21 @@ static void updateBorderColorsProps(
       "borderBlockStartColor",
       newBorderColor.blockStart,
       oldBorderColor.blockStart);
+  updateBorderColorPropValue(
+      result,
+      "borderInlineColor",
+      newBorderColor.inline_,
+      oldBorderColor.inline_);
+  updateBorderColorPropValue(
+      result,
+      "borderInlineEndColor",
+      newBorderColor.inlineEnd,
+      oldBorderColor.inlineEnd);
+  updateBorderColorPropValue(
+      result,
+      "borderInlineStartColor",
+      newBorderColor.inlineStart,
+      oldBorderColor.inlineStart);
 }
 
 inline static void updateNativeDrawableProp(
@@ -514,6 +546,10 @@ folly::dynamic HostPlatformViewProps::getDiffProps(
   if (renderToHardwareTextureAndroid !=
       oldProps->renderToHardwareTextureAndroid) {
     result["renderToHardwareTextureAndroid"] = renderToHardwareTextureAndroid;
+  }
+
+  if (removeClippedSubviewsMargin != oldProps->removeClippedSubviewsMargin) {
+    result["removeClippedSubviewsMargin"] = removeClippedSubviewsMargin;
   }
 
   if (screenReaderFocusable != oldProps->screenReaderFocusable) {

@@ -17,6 +17,7 @@ import type {ImageSource} from './ImageSource';
 import SourceCode from '../NativeModules/specs/NativeSourceCode';
 
 const {AssetRegistry} = require('../../src/private/assets/AssetRegistry');
+const PixelRatio = require('../Utilities/PixelRatio').default;
 const AssetSourceResolver: AssetSourceResolverT =
   require('./AssetSourceResolver').default;
 const {pickScale} = require('./AssetUtils');
@@ -26,6 +27,14 @@ type CustomSourceTransformer = (
 ) => ?ResolvedAssetSource;
 
 let _customSourceTransformers: Array<CustomSourceTransformer> = [];
+
+// Sources resolved for asset IDs while no custom source transformer is
+// installed. A resolved source depends only on the asset, the platform, the
+// pixel ratio and the script URL, and only the pixel ratio can change, so the
+// map is cleared when it does.
+const _resolvedAssetSources: Map<number, ResolvedAssetSource> = new Map();
+let _resolvedAssetSourcesPixelRatio: ?number;
+
 let _serverURL: ?string;
 let _scriptURL: ?string;
 let _sourceCodeScriptURL: ?string;
@@ -92,6 +101,7 @@ function setCustomSourceTransformer(
   transformer: CustomSourceTransformer,
 ): void {
   _customSourceTransformers = [transformer];
+  _resolvedAssetSources.clear();
 }
 
 /**
@@ -102,6 +112,7 @@ function addCustomSourceTransformer(
   transformer: CustomSourceTransformer,
 ): void {
   _customSourceTransformers.push(transformer);
+  _resolvedAssetSources.clear();
 }
 
 /**
@@ -120,6 +131,22 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
     return null;
   }
 
+  // A custom source transformer can return a different source on each call, so
+  // resolved sources are only reused while there is none.
+  const canReuse = _customSourceTransformers.length === 0;
+  if (canReuse) {
+    const pixelRatio = PixelRatio.get();
+    if (pixelRatio !== _resolvedAssetSourcesPixelRatio) {
+      _resolvedAssetSources.clear();
+      _resolvedAssetSourcesPixelRatio = pixelRatio;
+    }
+    const reused = _resolvedAssetSources.get(source);
+    if (reused != null) {
+      // A copy, so that a caller that changes it doesn't change it for others.
+      return {...reused};
+    }
+  }
+
   const resolver = new AssetSourceResolver(
     getDevServerURL(),
     getScriptURL(),
@@ -136,7 +163,12 @@ function resolveAssetSource(source: ?ImageSource): ?ResolvedAssetSource {
     }
   }
 
-  return resolver.defaultAsset();
+  const resolved = resolver.defaultAsset();
+  if (canReuse) {
+    _resolvedAssetSources.set(source, resolved);
+    return {...resolved};
+  }
+  return resolved;
 }
 
 resolveAssetSource.pickScale = pickScale;

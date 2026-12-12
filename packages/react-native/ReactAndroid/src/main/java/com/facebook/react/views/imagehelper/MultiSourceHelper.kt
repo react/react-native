@@ -53,12 +53,16 @@ internal object MultiSourceHelper {
       return MultiSourceResult(null, null)
     }
 
-    val imagePipeline = ImagePipelineFactory.getInstance().imagePipeline
+    val imagePipeline = ImagePipelineFactory.getImagePipelineOrNull()
     val best = findBestSourceForSize(width, height, sources, multiplier)
     val bestCached =
-        findBestCachedSourceForSize(width, height, sources, multiplier) { source ->
-          imagePipeline.isInBitmapMemoryCache(source.uri) ||
-              (checkDiskCache && imagePipeline.isInDiskCacheSync(source.uri))
+        if (imagePipeline != null) {
+          findBestCachedSourceForSize(width, height, sources, multiplier) { source ->
+            imagePipeline.isInBitmapMemoryCache(source.uri) ||
+                (checkDiskCache && imagePipeline.isInDiskCacheSync(source.uri))
+          }
+        } else {
+          null
         }
     // The best source is already the primary request, so do not submit it again as a cache preview.
     val bestResultInCache = bestCached.takeUnless { it?.source == best?.source }

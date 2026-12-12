@@ -34,6 +34,13 @@ NativeFantom::NativeFantom(
     : NativeFantomCxxSpec<NativeFantom>(std::move(jsInvoker)),
       appDelegate_(appDelegate) {}
 
+jsi::Array NativeFantom::captureNativeErrors(
+    jsi::Runtime& runtime,
+    const jsi::Function& callback) {
+  return appDelegate_.captureNativeErrors(
+      runtime, [&] { callback.call(runtime); });
+}
+
 SurfaceId NativeFantom::startSurface(
     jsi::Runtime& runtime,
     double viewportWidth,
@@ -58,6 +65,19 @@ SurfaceId NativeFantom::startSurface(
 
 void NativeFantom::stopSurface(jsi::Runtime& /*runtime*/, SurfaceId surfaceId) {
   appDelegate_.stopSurface(surfaceId);
+}
+
+void NativeFantom::updateSurfaceConstraints(
+    jsi::Runtime& /*runtime*/,
+    SurfaceId surfaceId,
+    double viewportWidth,
+    double viewportHeight,
+    double devicePixelRatio) {
+  appDelegate_.updateSurfaceConstraints(
+      surfaceId,
+      static_cast<float>(viewportWidth),
+      static_cast<float>(viewportHeight),
+      static_cast<float>(devicePixelRatio));
 }
 
 void NativeFantom::produceFramesForDuration(

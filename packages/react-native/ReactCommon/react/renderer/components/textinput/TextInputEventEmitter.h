@@ -12,6 +12,9 @@
 #include <React/View.h>
 #include <react/renderer/attributedstring/AttributedString.h>
 
+#include <string>
+#include <vector>
+
 namespace facebook::react {
 
 class TextInputEventEmitter : public ViewEventEmitter {
@@ -38,6 +41,19 @@ class TextInputEventEmitter : public ViewEventEmitter {
     int eventCount;
   };
 
+  enum class InputSuggestionKind { Base, SmartReply, PhotoSearch };
+
+  struct InputSuggestionMetrics {
+    InputSuggestionKind kind{InputSuggestionKind::Base};
+    // Set for `SmartReply`.
+    std::string smartReply;
+    // Set for `PhotoSearch`.
+    std::vector<std::string> whoValues;
+    std::vector<std::string> whatValues;
+    std::vector<std::string> whereValues;
+    std::vector<std::string> whenValues;
+  };
+
   void onFocus(const Metrics &textInputMetrics) const;
   void onBlur(const Metrics &textInputMetrics) const;
   void onChange(const Metrics &textInputMetrics) const;
@@ -47,6 +63,7 @@ class TextInputEventEmitter : public ViewEventEmitter {
   void onSubmitEditing(const Metrics &textInputMetrics) const;
   void onKeyPress(const KeyPressMetrics &keyPressMetrics) const;
   void onScroll(const Metrics &textInputMetrics) const;
+  void onInsertInputSuggestion(const InputSuggestionMetrics &inputSuggestionMetrics) const;
 
  private:
   void dispatchTextInputEvent(

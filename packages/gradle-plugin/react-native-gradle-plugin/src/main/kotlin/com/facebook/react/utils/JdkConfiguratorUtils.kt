@@ -32,7 +32,6 @@ internal object JdkConfiguratorUtils {
       if (project.hasProperty(INTERNAL_DISABLE_JAVA_VERSION_ALIGNMENT)) {
         return@allprojects
       }
-
       val applicationAction =
           Action<AppliedPlugin> {
             project.extensions
@@ -51,10 +50,16 @@ internal object JdkConfiguratorUtils {
                   ext.compileOptions.targetCompatibility = JavaVersion.VERSION_17
                 }
           }
-      project.pluginManager.withPlugin("com.android.application", applicationAction)
-      project.pluginManager.withPlugin("com.android.library", libraryAction)
-      project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
-        project.kotlinExtension.jvmToolchain(17)
+      // AGP finalizes a project's DSL when the project is evaluated, and fails the build if
+      // `finalizeDsl` is called after that. A project is already evaluated here if Gradle
+      // configured it before this app, or if another app in the build has already run this.
+      // Such an Android project keeps the Java version and Kotlin toolchain it declares.
+      if (!project.state.executed) {
+        project.pluginManager.withPlugin("com.android.application", applicationAction)
+        project.pluginManager.withPlugin("com.android.library", libraryAction)
+        project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
+          project.kotlinExtension.jvmToolchain(17)
+        }
       }
       project.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
         project.kotlinExtension.jvmToolchain(17)

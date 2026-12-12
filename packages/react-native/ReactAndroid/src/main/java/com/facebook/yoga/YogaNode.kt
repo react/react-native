@@ -86,6 +86,8 @@ public abstract class YogaNode : YogaProps {
 
   abstract override var flexShrink: Float
 
+  public abstract var order: Int
+
   abstract override val flexBasis: YogaValue
 
   abstract override fun setFlexBasis(flexBasis: Float)

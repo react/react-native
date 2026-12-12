@@ -99,6 +99,25 @@ describe('visual retake', () => {
   });
 
   test.each([
+    ['matches the baseline', 'b', []],
+    ['still differs', 'y', []],
+    ['is missing', null, ['switch/basic/toggled']],
+  ])(
+    'marks a changed screenshot unstable only if its retake %s',
+    (_, sha, unstable) => {
+      expect(
+        judgeRetakes({
+          changed: ['switch/basic/toggled'],
+          added: [],
+          images,
+          baselineManifest,
+          retakeSha: () => sha,
+        }).unstable,
+      ).toEqual(unstable);
+    },
+  );
+
+  test.each([
     ['is identical', 'n', []],
     ['differs', 'y', ['view/basic/default']],
     ['is missing', null, ['view/basic/default']],

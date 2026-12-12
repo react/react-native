@@ -44,9 +44,19 @@ class TextLayoutManager {
     {
     }
 
+    PreparedTextLayout withDivergentReactTags() const
+    {
+      return {ref_, true};
+    }
+
     JPreparedLayout::javaobject get() const
     {
       return ref_ ? ref_->get() : nullptr;
+    }
+
+    bool hasDivergentReactTags() const noexcept
+    {
+      return hasDivergentReactTags_;
     }
 
     explicit operator bool() const noexcept
@@ -55,7 +65,15 @@ class TextLayoutManager {
     }
 
    private:
+    PreparedTextLayout(
+        std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref,
+        bool hasDivergentReactTags)
+        : ref_(std::move(ref)), hasDivergentReactTags_(hasDivergentReactTags)
+    {
+    }
+
     std::shared_ptr<const SafeReleaseJniRef<jni::global_ref<JPreparedLayout>>> ref_;
+    bool hasDivergentReactTags_{false};
   };
 
   TextLayoutManager(const std::shared_ptr<const ContextContainer> &contextContainer);

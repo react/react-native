@@ -7,6 +7,7 @@
 
 #include "DOM.h"
 #include <react/renderer/components/text/RawTextShadowNode.h>
+#include <react/renderer/components/text/TextLayoutLinesProvider.h>
 #include <react/renderer/core/LayoutMetrics.h>
 #include <react/renderer/graphics/Point.h>
 #include <react/renderer/graphics/Rect.h>
@@ -268,6 +269,17 @@ std::string getTextContent(
   }
 
   return result;
+}
+
+std::shared_ptr<const LinesMeasurements> getTextLayoutLines(
+    const RootShadowNode::Shared& currentRevision,
+    const ShadowNode& shadowNode) {
+  auto provider = std::dynamic_pointer_cast<const TextLayoutLinesProvider>(
+      getShadowNodeInRevision(currentRevision, shadowNode));
+  if (provider == nullptr) {
+    return nullptr;
+  }
+  return provider->getLinesMeasurements();
 }
 
 DOMRect getBoundingClientRect(

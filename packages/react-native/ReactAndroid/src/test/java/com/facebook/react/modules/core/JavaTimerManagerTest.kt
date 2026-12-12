@@ -7,9 +7,11 @@
 
 package com.facebook.react.modules.core
 
+import android.app.Activity
 import android.os.Looper
 import android.view.Choreographer
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.common.LifecycleState
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -23,12 +25,15 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -50,7 +55,10 @@ class JavaTimerManagerTest {
     ReactNativeFeatureFlags.dangerouslyReset()
   }
 
-  private fun newTimerManager(keepTimersRunningWhileHostPaused: Boolean): JavaTimerManager {
+  private fun newTimerManager(
+      keepTimersRunningWhileHostPaused: Boolean,
+      reactApplicationContext: ReactApplicationContext = mock(),
+  ): JavaTimerManager {
     ReactNativeFeatureFlags.dangerouslyReset()
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
@@ -60,7 +68,7 @@ class JavaTimerManagerTest {
     )
     val timerManager =
         JavaTimerManager(
-            mock<ReactApplicationContext>(),
+            reactApplicationContext,
             timerExecutor,
             reactChoreographer,
             mock<DevSupportManager>(),
@@ -131,6 +139,97 @@ class JavaTimerManagerTest {
       verify(reactChoreographer, never())
           .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
     }
+  }
+
+  @Test
+  fun `with the flag, timers stop while no activity of the app is resumed`() {
+    val timerManager =
+        newTimerManager(
+            keepTimersRunningWhileHostPaused = true,
+            reactApplicationContext =
+                mock { on { applicationContext } doReturn RuntimeEnvironment.getApplication() },
+        )
+    val activity = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    timerManager.onHostPause()
+    val frameCallback = postedTimerCallback()
+
+    activity.pause()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor, never()).callTimers(any())
+
+    activity.resume()
+    verify(reactChoreographer, times(2))
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+  }
+
+  @Test
+  fun `with the flag, a pause of an activity resumed before the manager does not stop timers while another one is resumed`() {
+    val activityA = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    val timerManager =
+        newTimerManager(
+            keepTimersRunningWhileHostPaused = true,
+            reactApplicationContext =
+                mock { on { applicationContext } doReturn RuntimeEnvironment.getApplication() },
+        )
+    val frameCallback = postedTimerCallback()
+
+    // Both resumed, e.g. side by side in multi-window.
+    Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    activityA.pause()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+  }
+
+  @Test
+  fun `with the flag, the React host's resumed activity counts while another one resumed before the manager pauses`() {
+    val reactActivity = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    val otherActivity = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    val timerManager =
+        newTimerManager(
+            keepTimersRunningWhileHostPaused = true,
+            reactApplicationContext =
+                mock {
+                  on { applicationContext } doReturn RuntimeEnvironment.getApplication()
+                  on { lifecycleState } doReturn LifecycleState.RESUMED
+                  on { currentActivity } doReturn reactActivity.get()
+                },
+        )
+    val frameCallback = postedTimerCallback()
+
+    // Both resumed, e.g. side by side in multi-window.
+    otherActivity.pause()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+  }
+
+  @Test
+  fun `with the flag, a paused React host's activity does not count`() {
+    // The React activity is stopped under another activity when the manager is created.
+    val reactActivity = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    val nativeActivity = Robolectric.buildActivity(Activity::class.java).create().start()
+    reactActivity.pause().stop()
+    nativeActivity.resume()
+    val timerManager =
+        newTimerManager(
+            keepTimersRunningWhileHostPaused = true,
+            reactApplicationContext =
+                mock {
+                  on { applicationContext } doReturn RuntimeEnvironment.getApplication()
+                  on { lifecycleState } doReturn LifecycleState.BEFORE_RESUME
+                  on { currentActivity } doReturn reactActivity.get()
+                },
+        )
+    val frameCallback = postedTimerCallback()
+
+    nativeActivity.pause()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor, never()).callTimers(any())
   }
 
   @Test

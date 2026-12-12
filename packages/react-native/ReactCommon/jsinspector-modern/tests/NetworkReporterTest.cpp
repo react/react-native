@@ -186,6 +186,71 @@ TEST_P(NetworkReporterTest, testRequestWillBeSentWithRedirect) {
                                 })");
 }
 
+TEST_P(NetworkReporterTest, testRequestServedFromCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "method": "Network.requestServedFromCache",
+                                          "params": {
+                                            "requestId": "test-request-1"
+                                          }
+                                        })"));
+
+  NetworkReporter::getInstance().reportServedFromCache("test-request-1");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
+TEST_P(NetworkReporterTest, testResponseReceivedFromDiskCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.responseReceived"),
+      AtJsonPtr("/params/requestId", "test-request-1"),
+      AtJsonPtr("/params/response/status", 200),
+      AtJsonPtr("/params/response/fromDiskCache", true))));
+
+  ResponseInfo responseInfo;
+  responseInfo.url = "https://example.com/cached";
+  responseInfo.statusCode = 200;
+  responseInfo.fromDiskCache = true;
+
+  NetworkReporter::getInstance().reportResponseStart(
+      "test-request-1", responseInfo, 0);
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
 TEST_P(NetworkReporterTest, testRequestWillBeSentExtraInfoParameters) {
   InSequence s;
   this->expectMessageFromPage(JsonEq(R"({
@@ -341,6 +406,7 @@ TEST_P(NetworkReporterTest, testCompleteNetworkFlow) {
       AtJsonPtr("/params/response/headers/Content-Length", "1024"),
       AtJsonPtr("/params/response/mimeType", "application/json"),
       AtJsonPtr("/params/response/encodedDataLength", 1024),
+      AtJsonPtr("/params/response/fromDiskCache", false),
       AtJsonPtr("/params/hasExtraInfo", false))));
 
   ResponseInfo responseInfo;
@@ -711,6 +777,7 @@ TEST_P(NetworkReporterTest, testNetworkEventsWhenDisabled) {
   responseInfo.url = "https://example.com/disabled";
   responseInfo.statusCode = 200;
 
+  NetworkReporter::getInstance().reportServedFromCache("disabled-request");
   NetworkReporter::getInstance().reportConnectionTiming("disabled-request", {});
   NetworkReporter::getInstance().reportResponseStart(
       "disabled-request", responseInfo, 1024);
@@ -862,6 +929,51 @@ TEST_P(NetworkReporterTest, testTwoSessionsReceiveNetworkEvents) {
   EXPECT_CALL(
       secondary.fromPage(), onMessage(JsonEq(R"({"id": 4, "result": {}})")));
   secondary.toPage().sendMessage(R"({"id": 4, "method": "Network.disable"})");
+}
+
+TEST_P(NetworkReporterTest, testReportsDecodedBodyLengthForImages) {
+  this->startTracing();
+
+  auto reportImageResponse = [](const std::string& requestId,
+                                int contentLength) {
+    NetworkReporter::getInstance().reportRequestStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/image.png",
+            .httpMethod = "GET",
+        },
+        0,
+        std::nullopt);
+    NetworkReporter::getInstance().reportConnectionTiming(
+        requestId, std::nullopt);
+    NetworkReporter::getInstance().reportResponseStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/image.png",
+            .statusCode = 200,
+            .headers = Headers{{"Content-Type", "image/png"}},
+        },
+        contentLength);
+    NetworkReporter::getInstance().reportResponseEnd(requestId, 4096);
+  };
+
+  reportImageResponse("known-length", 2048);
+  reportImageResponse("unknown-length", -1);
+
+  auto allTraceEvents = endTracingAndCollectEvents();
+
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceFinish"),
+          AtJsonPtr("/args/data/requestId", "known-length"),
+          AtJsonPtr("/args/data/decodedBodyLength", 2048))));
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceFinish"),
+          AtJsonPtr("/args/data/requestId", "unknown-length"),
+          AtJsonPtr("/args/data/decodedBodyLength", 0))));
 }
 
 struct NetworkReporterTracingTestParams {

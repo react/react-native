@@ -11,19 +11,17 @@ import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.mounting.MountingManager
-import com.facebook.react.fabric.mounting.mountitems.FabricNameComponentMapping.getFabricComponentName
 import com.facebook.react.uimanager.StateWrapper
 
 /** [MountItem] that is used to pre-allocate views for JS components. */
 internal class PreAllocateViewMountItem(
     private val surfaceId: Int,
     private val reactTag: Int,
-    component: String,
+    private val fabricComponentName: String,
     private val props: ReadableMap,
     private val stateWrapper: StateWrapper?,
     private val isLayoutable: Boolean,
 ) : MountItem {
-  private val fabricComponentName = getFabricComponentName(component)
 
   override fun getSurfaceId(): Int = surfaceId
 

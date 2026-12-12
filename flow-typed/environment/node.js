@@ -426,7 +426,7 @@ type child_process$spawnSyncRet<T extends string | Buffer> = Readonly<{
   // TODO: subprocess.status may be null in case of error or signal
   status: number,
   signal: string | null,
-  error: Error | void,
+  error: Error | undefined,
 }>;
 
 type child_process$spawnSyncOpts = Readonly<{
@@ -539,9 +539,9 @@ declare module 'child_process' {
         ? StreamForChannel<FD>
         : E extends string
           ? null
-          : E[FD] extends child_process$StdioPipe
+          : NonNullable<E>[FD] extends child_process$StdioPipe
             ? StreamForChannel<FD>
-            : E[FD] extends string | number
+            : NonNullable<E>[FD] extends string | number
               ? null
               : null | StreamForChannel<FD>
       : PipeByDefault extends true
@@ -1623,7 +1623,10 @@ declare module 'fs' {
     cache?: any,
     callback?: (err: ?ErrnoError, resolvedPath: string) => void,
   ): void;
-  declare function realpathSync(path: string, cache?: any): string;
+  declare var realpathSync: {
+    (path: string, cache?: any): string,
+    native(path: string): string,
+  };
   declare function unlink(
     path: string,
     callback?: (err: ?ErrnoError) => void,
@@ -1674,7 +1677,7 @@ declare module 'fs' {
      * When `true`, exceptions will be ignored if `path` does not exist.
      * @default false
      */
-    force?: boolean | void,
+    force?: boolean | undefined,
     /**
      * If an `EBUSY`, `EMFILE`, `ENFILE`, `ENOTEMPTY`, or
      * `EPERM` error is encountered, Node.js will retry the operation with a linear
@@ -1683,19 +1686,19 @@ declare module 'fs' {
      * `true`.
      * @default 0
      */
-    maxRetries?: number | void,
+    maxRetries?: number | undefined,
     /**
      * If `true`, perform a recursive directory removal. In
      * recursive mode, operations are retried on failure.
      * @default false
      */
-    recursive?: boolean | void,
+    recursive?: boolean | undefined,
     /**
      * The amount of time in milliseconds to wait between retries.
      * This option is ignored if the `recursive` option is not `true`.
      * @default 100
      */
-    retryDelay?: number | void,
+    retryDelay?: number | undefined,
   };
 
   /**
@@ -2282,7 +2285,7 @@ declare module 'fs' {
     read(): Promise<?Dirent>;
     read(cb: (err?: Error, dirent: ?Dirent) => void): void;
     readSync(): ?Dirent;
-    @@asyncIterator(): AsyncIterator<Dirent>;
+    [Symbol.asyncIterator](): AsyncIterator<Dirent>;
   }
   type AppendOrWriteToFileHandle = (
     data:
@@ -3561,7 +3564,7 @@ declare class readline$Interface extends events$EventEmitter {
       ...
     },
   ): void;
-  @@asyncIterator(): AsyncIterator<string>;
+  [Symbol.asyncIterator](): AsyncIterator<string>;
 }
 
 declare module 'readline' {
@@ -3654,7 +3657,7 @@ declare class stream$Readable extends stream$Stream {
   _read(size: number): void;
   _destroy(error: ?Error, callback: (error?: Error) => void): void;
   push(chunk: ?(Buffer | Uint8Array | string), encoding?: string): boolean;
-  @@asyncIterator(): AsyncIterator<string | Buffer>;
+  [Symbol.asyncIterator](): AsyncIterator<string | Buffer>;
 }
 
 type writableStreamOptions = {
@@ -4218,7 +4221,7 @@ declare module 'timers' {
     ref(): this;
     refresh(): this;
     unref(): this;
-    [key: $SymbolToPrimitive]: () => number;
+    [Symbol.toPrimitive](): number;
     // [key: $SymbolDispose]: () => void;
   }
 
@@ -4336,7 +4339,7 @@ declare module 'url' {
     options?: Readonly<{windows?: boolean}>,
   ): string;
   declare class URLSearchParams {
-    @@iterator(): Iterator<[string, string]>;
+    [Symbol.iterator](): Iterator<[string, string]>;
 
     size: number;
 
@@ -5612,6 +5615,26 @@ type process$CPUUsage = {
   ...
 };
 
+type process$ResourceUsage = {
+  fsRead: number,
+  fsWrite: number,
+  involuntaryContextSwitches: number,
+  ipcReceived: number,
+  ipcSent: number,
+  majorPageFault: number,
+  maxRSS: number,
+  minorPageFault: number,
+  sharedMemorySize: number,
+  signalsCount: number,
+  swappedOut: number,
+  systemCPUTime: number,
+  unsharedDataSize: number,
+  unsharedStackSize: number,
+  userCPUTime: number,
+  voluntaryContextSwitches: number,
+  ...
+};
+
 declare class Process extends events$EventEmitter {
   abort(): void;
   allowedNodeEnvironmentFlags: Set<string>;
@@ -5624,7 +5647,7 @@ declare class Process extends events$EventEmitter {
   cwd(): string;
   disconnect?: () => void;
   domain?: domain$Domain;
-  env: {[key: string]: string | void, ...};
+  env: {[key: string]: string | undefined, ...};
   emitWarning(warning: string | Error): void;
   emitWarning(
     warning: string,
@@ -5680,6 +5703,7 @@ declare class Process extends events$EventEmitter {
     libUrl: string,
     ...
   };
+  resourceUsage(): process$ResourceUsage;
   send?: (
     message: any,
     sendHandleOrCallback?: net$Socket | net$Server | any,

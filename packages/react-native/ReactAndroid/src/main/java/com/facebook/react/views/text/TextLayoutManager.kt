@@ -31,6 +31,9 @@ import com.facebook.common.logging.FLog
 import com.facebook.infer.annotation.Assertions
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.ReactNoCrashSoftException
+import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.common.ReactConstants
@@ -43,6 +46,7 @@ import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.ReactAccessibilityDelegate
+import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.util.AndroidVersion.VERSION_CODE_VANILLA_ICE_CREAM
 import com.facebook.react.views.text.internal.span.CustomLetterSpacingSpan
 import com.facebook.react.views.text.internal.span.CustomLineHeightSpan
@@ -121,21 +125,29 @@ internal object TextLayoutManager {
 
   // Sizes arrive in pixels converted from Yoga's floating point DIPs, so a whole number of pixels
   // can arrive a fraction of a pixel short of it (e.g. 371.99997 instead of 372).
-  private const val PIXEL_SIZE_TOLERANCE = 0.001f
+  internal const val PIXEL_SIZE_TOLERANCE: Float = 0.001f
 
-  private val tagToSpannableCache = ConcurrentHashMap<Int, Spannable>()
+  // TextInput spannables keyed by react tag, one map per React instance. Tags restart from the same
+  // value in every instance, so entries must not be shared across instances. FabricUIManager
+  // creates and destroys the map for its ReactApplicationContext.
+  private val tagToSpannableCaches =
+      ConcurrentHashMap<ReactContext, ConcurrentHashMap<Int, Spannable>>()
 
   // These wrappers mirror Android 15 APIs but use reflection because some internal targets still
-  // compile against Android 14. They return null when the API is unavailable or cannot be invoked.
-  private val setUseBoundsForWidthMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  // compile against Android 14. Resolved once in <clinit> (JVM-guaranteed thread-safe, avoiding
+  // SynchronizedLazyImpl on the hot layout path).
+  private val setUseBoundsForWidthMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          StaticLayout.Builder::class
+              .java
+              .getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun setUseBoundsForWidth(
       builder: StaticLayout.Builder,
@@ -147,18 +159,21 @@ internal object TextLayoutManager {
         null
       }
 
-  private val setShiftDrawingOffsetForStartOverhangMethod: java.lang.reflect.Method? by lazy {
-    try {
-      StaticLayout.Builder::class
-          .java
-          .getMethod(
-              "setShiftDrawingOffsetForStartOverhang",
-              Boolean::class.javaPrimitiveType,
-          )
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  private val setShiftDrawingOffsetForStartOverhangMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          StaticLayout.Builder::class
+              .java
+              .getMethod(
+                  "setShiftDrawingOffsetForStartOverhang",
+                  Boolean::class.javaPrimitiveType,
+              )
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun setShiftDrawingOffsetForStartOverhang(
       builder: StaticLayout.Builder,
@@ -173,13 +188,16 @@ internal object TextLayoutManager {
         null
       }
 
-  private val computeDrawingBoundingBoxMethod: java.lang.reflect.Method? by lazy {
-    try {
-      Layout::class.java.getMethod("computeDrawingBoundingBox")
-    } catch (_: ReflectiveOperationException) {
-      null
-    }
-  }
+  private val computeDrawingBoundingBoxMethod: java.lang.reflect.Method? =
+      if (Build.VERSION.SDK_INT >= VERSION_CODE_VANILLA_ICE_CREAM) {
+        try {
+          Layout::class.java.getMethod("computeDrawingBoundingBox")
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      } else {
+        null
+      }
 
   private fun computeDrawingBoundingBox(layout: Layout): RectF? =
       try {
@@ -188,56 +206,60 @@ internal object TextLayoutManager {
         null
       }
 
-  fun setCachedSpannableForTag(reactTag: Int, sp: Spannable) {
-    tagToSpannableCache[reactTag] = sp
+  // Views hold a ThemedReactContext while FabricUIManager holds the ReactApplicationContext it
+  // wraps. Every cache access goes through this so both resolve to the same key.
+  private fun spannableCacheKey(reactContext: ReactContext): ReactContext =
+      if (reactContext is ThemedReactContext) reactContext.reactApplicationContext else reactContext
+
+  @JvmStatic
+  fun createSpannableCache(reactContext: ReactContext) {
+    tagToSpannableCaches[spannableCacheKey(reactContext)] = ConcurrentHashMap()
   }
 
-  fun deleteCachedSpannableForTag(reactTag: Int) {
-    tagToSpannableCache.remove(reactTag)
+  @JvmStatic
+  fun destroySpannableCache(reactContext: ReactContext) {
+    tagToSpannableCaches.remove(spannableCacheKey(reactContext))
+  }
+
+  internal fun getSpannableCache(reactContext: ReactContext): ConcurrentHashMap<Int, Spannable>? =
+      tagToSpannableCaches[spannableCacheKey(reactContext)]
+
+  fun setCachedSpannableForTag(reactContext: ReactContext, reactTag: Int, sp: Spannable) {
+    getSpannableCache(reactContext)?.put(reactTag, sp)
+  }
+
+  fun deleteCachedSpannableForTag(reactContext: ReactContext, reactTag: Int) {
+    getSpannableCache(reactContext)?.remove(reactTag)
+  }
+
+  private fun firstFragmentTextAttributes(attributedString: MapBuffer): MapBuffer? {
+    if (!attributedString.contains(AS_KEY_FRAGMENTS)) {
+      return null
+    }
+    val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
+    if (fragments.count == 0) {
+      return null
+    }
+    return fragments.getMapBuffer(0).getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
   }
 
   fun isRTL(attributedString: MapBuffer): Boolean {
-    // TODO: Don't read AS_KEY_FRAGMENTS, which may be expensive, and is not present when using
-    // cached Spannable
-    if (!attributedString.contains(AS_KEY_FRAGMENTS)) {
-      return false
-    }
-
-    val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
-    if (fragments.count == 0) {
-      return false
-    }
-
-    val fragment = fragments.getMapBuffer(0)
-    val textAttributes = fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
-
+    val textAttributes = firstFragmentTextAttributes(attributedString) ?: return false
     if (!textAttributes.contains(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION)) {
       return false
     }
-
     return TextAttributeProps.getLayoutDirection(
         textAttributes.getString(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION),
     ) == LayoutDirection.RTL
   }
 
   private fun getTextAlignmentAttr(attributedString: MapBuffer): String? {
-    // TODO: Don't read AS_KEY_FRAGMENTS, which may be expensive, and is not present when using
-    // cached Spannable
-    if (!attributedString.contains(AS_KEY_FRAGMENTS)) {
-      return null
+    val textAttributes = firstFragmentTextAttributes(attributedString) ?: return null
+    return if (textAttributes.contains(TextAttributeProps.TA_KEY_ALIGNMENT)) {
+      textAttributes.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
+    } else {
+      null
     }
-
-    val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
-    if (fragments.count != 0) {
-      val fragment = fragments.getMapBuffer(0)
-      val textAttributes = fragment.getMapBuffer(FR_KEY_TEXT_ATTRIBUTES)
-
-      if (textAttributes.contains(TextAttributeProps.TA_KEY_ALIGNMENT)) {
-        return textAttributes.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
-      }
-    }
-
-    return null
   }
 
   private fun getTextJustificationMode(alignmentAttr: String?): Int {
@@ -256,12 +278,12 @@ internal object TextLayoutManager {
       attributedString: MapBuffer,
       spanned: Spannable,
       alignmentAttr: String?,
+      isParagraphRTL: Boolean = isRTL(attributedString),
   ): Layout.Alignment {
     // Android will align text based on the script, so normal and opposite alignment needs to be
     // swapped when the directions of paragraph and script don't match.
     // I.e. paragraph is LTR but script is RTL, text needs to be aligned to the left, which means
     // ALIGN_OPPOSITE needs to be used to align RTL script to the left
-    val isParagraphRTL = isRTL(attributedString)
     val isScriptRTL = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(spanned, 0, spanned.length)
     val swapNormalAndOpposite = isParagraphRTL != isScriptRTL
 
@@ -297,6 +319,21 @@ internal object TextLayoutManager {
       Layout.Alignment.ALIGN_NORMAL -> if (swapLeftAndRight) Gravity.RIGHT else Gravity.LEFT
       Layout.Alignment.ALIGN_OPPOSITE -> if (swapLeftAndRight) Gravity.LEFT else Gravity.RIGHT
       Layout.Alignment.ALIGN_CENTER -> Gravity.CENTER_HORIZONTAL
+    }
+  }
+
+  private fun isInlineInteractiveRole(
+      role: ReactAccessibilityDelegate.Role?,
+      accessibilityRole: ReactAccessibilityDelegate.AccessibilityRole?,
+  ): Boolean {
+    val effectiveRole =
+        if (role != null) ReactAccessibilityDelegate.AccessibilityRole.fromRole(role)
+        else accessibilityRole
+    return when (effectiveRole) {
+      ReactAccessibilityDelegate.AccessibilityRole.LINK -> true
+      ReactAccessibilityDelegate.AccessibilityRole.BUTTON ->
+          ReactNativeFeatureFlags.enableInteractiveInlineButtons()
+      else -> false
     }
   }
 
@@ -353,13 +390,7 @@ internal object TextLayoutManager {
             ),
         )
       } else if (end >= start) {
-        val roleIsLink =
-            if (textAttributes.role != null)
-                (textAttributes.role == ReactAccessibilityDelegate.Role.LINK)
-            else
-                (textAttributes.accessibilityRole ==
-                    ReactAccessibilityDelegate.AccessibilityRole.LINK)
-        if (roleIsLink) {
+        if (isInlineInteractiveRole(textAttributes.role, textAttributes.accessibilityRole)) {
           if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
             ops.add(SetSpanOperation(start, end, ReactLinkSpan(i)))
           } else {
@@ -591,14 +622,7 @@ internal object TextLayoutManager {
             spanFlags,
         )
       } else {
-        val roleIsLink =
-            if (fragment.props.role != null)
-                (fragment.props.role == ReactAccessibilityDelegate.Role.LINK)
-            else
-                (fragment.props.accessibilityRole ==
-                    ReactAccessibilityDelegate.AccessibilityRole.LINK)
-
-        if (roleIsLink) {
+        if (isInlineInteractiveRole(fragment.props.role, fragment.props.accessibilityRole)) {
           if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
             spannable.setSpan(ReactLinkSpan(i), start, end, spanFlags)
           } else {
@@ -806,25 +830,15 @@ internal object TextLayoutManager {
       attributedString: MapBuffer,
       reactTextViewManagerCallback: ReactTextViewManagerCallback?,
       textEffectRegistry: TextEffectRegistry?,
-  ): Spannable {
-    val text: Spannable?
-    if (attributedString.contains(AS_KEY_CACHE_ID)) {
-      val cacheId = attributedString.getInt(AS_KEY_CACHE_ID)
-      text = checkNotNull(tagToSpannableCache[cacheId])
-    } else {
-      text =
-          createSpannableFromAttributedString(
-              assets,
-              fontWeightAdjustment,
-              attributedString.getMapBuffer(AS_KEY_FRAGMENTS),
-              reactTextViewManagerCallback,
-              null,
-              textEffectRegistry,
-          )
-    }
-
-    return text
-  }
+  ): Spannable =
+      createSpannableFromAttributedString(
+          assets,
+          fontWeightAdjustment,
+          attributedString.getMapBuffer(AS_KEY_FRAGMENTS),
+          reactTextViewManagerCallback,
+          null,
+          textEffectRegistry,
+      )
 
   @OptIn(UnstableReactNativeAPI::class)
   private fun createSpannableFromAttributedString(
@@ -835,7 +849,7 @@ internal object TextLayoutManager {
       outputReactTags: IntArray?,
       textEffectRegistry: TextEffectRegistry? = null,
   ): Spannable {
-    if (ReactNativeFeatureFlags.enableAndroidTextMeasurementOptimizations()) {
+    if (ReactNativeFeatureFlags.enablePreparedTextLayout()) {
       val spannable =
           buildSpannableFromFragmentsOptimized(
               assets,
@@ -1231,20 +1245,36 @@ internal object TextLayoutManager {
       heightYogaMeasureMode: YogaMeasureMode,
       reactTextViewManagerCallback: ReactTextViewManagerCallback?,
       textEffectRegistry: TextEffectRegistry? = null,
-  ): Layout {
-    val text =
-        getOrCreateSpannableForText(
-            assets,
-            fontWeightAdjustment,
-            attributedString,
-            reactTextViewManagerCallback,
-            textEffectRegistry,
-        )
-
+      spannableCacheOwner: ReactContext? = null,
+  ): Layout? {
+    val text: Spannable
     val paint: TextPaint
     if (attributedString.contains(AS_KEY_CACHE_ID)) {
+      val cacheId = attributedString.getInt(AS_KEY_CACHE_ID)
+      // The instance's map is gone once FabricUIManager.invalidate() ran; a layout of that
+      // instance still in flight measures nothing.
+      val cache = spannableCacheOwner?.let { getSpannableCache(it) } ?: return null
+      text =
+          cache[cacheId]
+              ?: run {
+                // Only ReactEditText.finalize() evicts within a live instance, so this means a
+                // collected view's shadow node is still being measured.
+                ReactSoftExceptionLogger.logSoftException(
+                    TAG,
+                    ReactNoCrashSoftException("No cached spannable for TextInput $cacheId"),
+                )
+                return null
+              }
       paint = text.getSpans(0, 0, ReactTextPaintHolderSpan::class.java)[0].textPaint
     } else {
+      text =
+          getOrCreateSpannableForText(
+              assets,
+              fontWeightAdjustment,
+              attributedString,
+              reactTextViewManagerCallback,
+              textEffectRegistry,
+          )
       val baseTextAttributes =
           TextAttributeProps.fromMapBuffer(attributedString.getMapBuffer(AS_KEY_BASE_ATTRIBUTES))
       paint = scratchPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment)
@@ -1263,7 +1293,8 @@ internal object TextLayoutManager {
         .layout
   }
 
-  private fun createLayout(
+  @VisibleForTesting
+  internal fun createLayout(
       text: Spannable,
       paint: TextPaint,
       attributedString: MapBuffer,
@@ -1273,7 +1304,7 @@ internal object TextLayoutManager {
       height: Float,
       heightYogaMeasureMode: YogaMeasureMode,
   ): CreateLayoutResult {
-    val boring = isBoring(text, paint)
+    var boring = isBoring(text, paint)
 
     val textBreakStrategy =
         TextAttributeProps.getTextBreakStrategy(
@@ -1315,8 +1346,23 @@ internal object TextLayoutManager {
         else null
 
     // T226571629: textAlign should be moved to ParagraphAttributes
-    val alignmentAttr = getTextAlignmentAttr(attributedString)
-    val alignment = getTextAlignment(attributedString, text, alignmentAttr)
+    val firstFragmentAttrs = firstFragmentTextAttributes(attributedString)
+    val alignmentAttr =
+        if (
+            firstFragmentAttrs != null &&
+                firstFragmentAttrs.contains(TextAttributeProps.TA_KEY_ALIGNMENT)
+        ) {
+          firstFragmentAttrs.getString(TextAttributeProps.TA_KEY_ALIGNMENT)
+        } else {
+          null
+        }
+    val isParagraphRTL =
+        firstFragmentAttrs != null &&
+            firstFragmentAttrs.contains(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION) &&
+            TextAttributeProps.getLayoutDirection(
+                firstFragmentAttrs.getString(TextAttributeProps.TA_KEY_LAYOUT_DIRECTION),
+            ) == LayoutDirection.RTL
+    val alignment = getTextAlignment(attributedString, text, alignmentAttr, isParagraphRTL)
     val justificationMode = getTextJustificationMode(alignmentAttr)
 
     if (adjustFontSizeToFit) {
@@ -1347,6 +1393,11 @@ internal object TextLayoutManager {
           justificationMode,
           paint,
       )
+      // The spans and paint now hold the fitted font size. Re-measure so the final layout does not
+      // keep the line metrics of the original, larger font.
+      if (boring != null) {
+        boring = isBoring(text, paint)
+      }
     }
 
     var layout =
@@ -1497,6 +1548,27 @@ internal object TextLayoutManager {
     )
   }
 
+  /**
+   * How much taller rounding line heights up to whole pixels made a layout than the line heights
+   * its text asks for. StaticLayout applies every line height span in a paragraph to each of its
+   * lines, and the last one sets the line's height.
+   */
+  private fun lineHeightRounding(layout: Layout): Float {
+    val text = layout.text as? Spanned ?: return 0f
+    var rounding = 0f
+    for (line in 0 until layout.lineCount) {
+      val lineStart = layout.getLineStart(line)
+      val paragraphStart = TextUtils.lastIndexOf(text, '\n', lineStart - 1) + 1
+      val paragraphEnd =
+          TextUtils.indexOf(text, '\n', lineStart).let { if (it < 0) text.length else it }
+      val span =
+          text.getSpans(paragraphStart, paragraphEnd, CustomLineHeightSpan::class.java).lastOrNull()
+              ?: continue
+      rounding += span.lineHeight - span.height
+    }
+    return rounding
+  }
+
   @JvmStatic
   fun adjustSpannableFontToFit(
       text: Spannable,
@@ -1593,7 +1665,8 @@ internal object TextLayoutManager {
       val singleLineTextExceedsWidth = text.length == 1 && layout.getLineWidth(0) > width
       val exceedsHeight =
           heightYogaMeasureMode != YogaMeasureMode.UNDEFINED &&
-              layout.height > height + PIXEL_SIZE_TOLERANCE
+              layout.height > height + PIXEL_SIZE_TOLERANCE &&
+              layout.height - lineHeightRounding(layout) > height + PIXEL_SIZE_TOLERANCE
       val exceedsMaximumNumberOfLines =
           maximumNumberOfLines != ReactConstants.UNSET &&
               maximumNumberOfLines != 0 &&
@@ -1658,6 +1731,7 @@ internal object TextLayoutManager {
       reactTextViewManagerCallback: ReactTextViewManagerCallback?,
       attachmentsPositions: FloatArray?,
       textEffectRegistry: TextEffectRegistry? = null,
+      spannableCacheOwner: ReactContext? = null,
   ): Long {
     // TODO(5578671): Handle text direction (see View#getTextDirectionHeuristic)
     val layout =
@@ -1672,7 +1746,8 @@ internal object TextLayoutManager {
             heightYogaMeasureMode,
             reactTextViewManagerCallback,
             textEffectRegistry,
-        )
+            spannableCacheOwner,
+        ) ?: return YogaMeasureOutput.make(0f, 0f)
 
     val maximumNumberOfLines =
         if (paragraphAttributes.contains(PA_KEY_MAX_NUMBER_OF_LINES))
@@ -1736,6 +1811,10 @@ internal object TextLayoutManager {
         calculateWidth(layout, text, width, widthYogaMeasureMode, calculatedLineCount)
     val calculatedHeight =
         calculateHeight(layout, height, heightYogaMeasureMode, calculatedLineCount)
+
+    if (text.getSpans(0, text.length, TextInlineViewPlaceholderSpan::class.java).isEmpty()) {
+      return floatArrayOf(calculatedWidth.pxToDp(), calculatedHeight.pxToDp())
+    }
 
     val retList = ArrayList<Float>()
     retList.add(calculatedWidth.pxToDp())
@@ -1977,7 +2056,7 @@ internal object TextLayoutManager {
             YogaMeasureMode.EXACTLY,
             reactTextViewManagerCallback,
             textEffectRegistry,
-        )
+        )!!
     return FontMetricsUtil.getFontMetrics(
         layout.text,
         layout,
@@ -2004,7 +2083,7 @@ internal object TextLayoutManager {
     return metrics
   }
 
-  private class CreateLayoutResult(
+  internal class CreateLayoutResult(
       val layout: Layout,
       val textBreakStrategy: Int,
       val justificationMode: Int,
