@@ -1120,16 +1120,17 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 - (void)scrollTo:(double)x y:(double)y animated:(BOOL)animated
 {
   CGPoint offset = CGPointMake(x, y);
+  UIEdgeInsets contentInset = _scrollView.adjustedContentInset;
   CGRect maxRect = CGRectMake(
-      fmin(-_scrollView.contentInset.left, 0),
-      fmin(-_scrollView.contentInset.top, 0),
+      fmin(-contentInset.left, 0),
+      fmin(-contentInset.top, 0),
       fmax(
-          _scrollView.contentSize.width - _scrollView.bounds.size.width + _scrollView.contentInset.right +
-              fmax(_scrollView.contentInset.left, 0),
+          _scrollView.contentSize.width - _scrollView.bounds.size.width + contentInset.right +
+              fmax(contentInset.left, 0),
           0.01),
       fmax(
-          _scrollView.contentSize.height - _scrollView.bounds.size.height + _scrollView.contentInset.bottom +
-              fmax(_scrollView.contentInset.top, 0),
+          _scrollView.contentSize.height - _scrollView.bounds.size.height + contentInset.bottom +
+              fmax(contentInset.top, 0),
           0.01)); // Make width and height greater than 0
 
   const auto &props = static_cast<const ScrollViewProps &>(*_props);
