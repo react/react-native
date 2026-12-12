@@ -49,20 +49,43 @@ class RNVirtualListSlotShadowNode final : public ConcreteViewShadowNode<
     ensureUnsealed();
     const auto &currentStyle = yogaNode_.style();
     const auto zero = yoga::StyleLength::points(0);
-    const Float rawOffsetY = getStateData().offsetY;
-    const auto top = yoga::StyleLength::points(std::isfinite(rawOffsetY) ? rawOffsetY : 0.0f);
-    if (currentStyle.positionType() == yoga::PositionType::Absolute &&
-        currentStyle.position(yoga::Edge::Left) == zero && currentStyle.position(yoga::Edge::Right) == zero &&
-        currentStyle.position(yoga::Edge::Top) == top) {
-      return;
+    const auto undef = yoga::StyleLength::undefined();
+    const bool horizontal = getConcreteProps().horizontal;
+    const auto &state = getStateData();
+
+    if (horizontal) {
+      const Float rawX = state.offsetX;
+      const auto left = yoga::StyleLength::points(std::isfinite(rawX) ? rawX : 0.0f);
+      if (currentStyle.positionType() == yoga::PositionType::Absolute &&
+          currentStyle.position(yoga::Edge::Top) == zero && currentStyle.position(yoga::Edge::Bottom) == zero &&
+          currentStyle.position(yoga::Edge::Left) == left && currentStyle.position(yoga::Edge::Right) == undef) {
+        return;
+      }
+      auto style = currentStyle;
+      style.setPositionType(yoga::PositionType::Absolute);
+      style.setPosition(yoga::Edge::Top, zero);
+      style.setPosition(yoga::Edge::Bottom, zero);
+      style.setPosition(yoga::Edge::Left, left);
+      style.setPosition(yoga::Edge::Right, undef);
+      yogaNode_.setStyle(style);
+      yogaNode_.setDirty(true);
+    } else {
+      const Float rawY = state.offsetY;
+      const auto top = yoga::StyleLength::points(std::isfinite(rawY) ? rawY : 0.0f);
+      if (currentStyle.positionType() == yoga::PositionType::Absolute &&
+          currentStyle.position(yoga::Edge::Left) == zero && currentStyle.position(yoga::Edge::Right) == zero &&
+          currentStyle.position(yoga::Edge::Top) == top && currentStyle.position(yoga::Edge::Bottom) == undef) {
+        return;
+      }
+      auto style = currentStyle;
+      style.setPositionType(yoga::PositionType::Absolute);
+      style.setPosition(yoga::Edge::Left, zero);
+      style.setPosition(yoga::Edge::Right, zero);
+      style.setPosition(yoga::Edge::Top, top);
+      style.setPosition(yoga::Edge::Bottom, undef);
+      yogaNode_.setStyle(style);
+      yogaNode_.setDirty(true);
     }
-    auto style = currentStyle;
-    style.setPositionType(yoga::PositionType::Absolute);
-    style.setPosition(yoga::Edge::Left, zero);
-    style.setPosition(yoga::Edge::Right, zero);
-    style.setPosition(yoga::Edge::Top, top);
-    yogaNode_.setStyle(style);
-    yogaNode_.setDirty(true);
   }
 };
 

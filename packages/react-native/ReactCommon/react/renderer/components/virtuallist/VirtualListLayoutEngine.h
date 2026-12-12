@@ -29,6 +29,8 @@ class VirtualListLayoutEngine final {
  public:
   static constexpr double kUnmeasuredHeight = -1.0;
   static constexpr double kOffscreenY = -100000.0;
+  static constexpr int32_t kDefaultItemType = 0;
+  static constexpr int32_t kKeepBehindItems = 4;
 
   struct SlotPlacement {
     int32_t slotIndex{-1};
@@ -36,6 +38,7 @@ class VirtualListLayoutEngine final {
     double y{0.0};
     double height{0.0};
     bool visible{false};
+    bool sticky{false};
   };
 
   struct BindRequest {
@@ -51,9 +54,13 @@ class VirtualListLayoutEngine final {
     double anchorOffset{0.0};
     double estimatedScrollOffset{0.0};
     double estimatedContentHeight{0.0};
+    double maxScrollOffset{0.0};
     int32_t firstVisibleIndex{-1};
     int32_t lastVisibleIndex{-1};
+    int32_t activeStickyIndex{-1};
     bool hasUrgentBinds{false};
+    bool canScrollBackward{false};
+    bool canScrollForward{false};
 
     void clear()
     {
@@ -63,9 +70,13 @@ class VirtualListLayoutEngine final {
       anchorOffset = 0.0;
       estimatedScrollOffset = 0.0;
       estimatedContentHeight = 0.0;
+      maxScrollOffset = 0.0;
       firstVisibleIndex = -1;
       lastVisibleIndex = -1;
+      activeStickyIndex = -1;
       hasUrgentBinds = false;
+      canScrollBackward = false;
+      canScrollForward = false;
     }
   };
 
@@ -226,6 +237,50 @@ class VirtualListLayoutEngine final {
     slotToItem_.resize(static_cast<size_t>(count), -1);
     slotTargetItem_.resize(static_cast<size_t>(count), -1);
     slotPendingBind_.resize(static_cast<size_t>(count), false);
+    slotLastType_.resize(static_cast<size_t>(count), -1);
+  }
+
+  /**
+   * Sets compact per-item type IDs (e.g. from `getItemType`) so recycled slots
+   * prefer matching item shapes and avoid unnecessary subtree diffs.
+   */
+  void setItemTypes(std::vector<int32_t> types)
+  {
+    itemTypes_ = std::move(types);
+  }
+
+  /**
+   * Sets sorted indices of items that should stick to the leading viewport edge
+   * while scrolling past them.
+   */
+  void setStickyHeaderIndices(std::vector<int32_t> indices)
+  {
+    std::sort(indices.begin(), indices.end());
+    indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+    stickyHeaderIndices_ = std::move(indices);
+  }
+
+  /**
+   * Updates signed scroll velocity (in engine linear units per second; > 0
+   * scrolling toward larger indices, < 0 scrolling toward 0) to drive
+   * directional velocity-scaled prefetch and back-buffer retention.
+   */
+  void setScrollVelocity(double velocityPerSec)
+  {
+    scrollVelocity_ = std::isfinite(velocityPerSec) ? velocityPerSec : 0.0;
+  }
+
+  double getScrollVelocity() const
+  {
+    return scrollVelocity_;
+  }
+
+  int32_t getItemType(int32_t index) const
+  {
+    if (index >= 0 && static_cast<size_t>(index) < itemTypes_.size()) {
+      return itemTypes_[static_cast<size_t>(index)];
+    }
+    return kDefaultItemType;
   }
 
   void setViewportHeight(double height)
@@ -308,6 +363,9 @@ class VirtualListLayoutEngine final {
       return;
     }
     slotToItem_[slotIndex] = boundItemIndex;
+    if (boundItemIndex >= 0 && boundItemIndex < itemCount_) {
+      slotLastType_[slotIndex] = getItemType(boundItemIndex);
+    }
     if (slotTargetItem_[slotIndex] == boundItemIndex) {
       slotPendingBind_[slotIndex] = false;
     } else if (slotTargetItem_[slotIndex] == -1 && boundItemIndex >= 0 && boundItemIndex < itemCount_) {
@@ -378,7 +436,7 @@ class VirtualListLayoutEngine final {
     return afterOffset - beforeOffset;
   }
 
-  void scrollToIndex(int32_t index)
+  void scrollToIndex(int32_t index, double viewPosition = 0.0, double viewOffset = 0.0)
   {
     if (itemCount_ == 0) {
       anchorIndex_ = 0;
@@ -386,8 +444,14 @@ class VirtualListLayoutEngine final {
       return;
     }
     const int32_t clamped = std::clamp<int32_t>(index, 0, itemCount_ - 1);
+    const double clampedViewPos = std::clamp(viewPosition, 0.0, 1.0);
     anchorIndex_ = clamped;
-    anchorOffset_ = (clamped == 0) ? -contentInsetTop_ : 0.0;
+    if (clamped == 0 && clampedViewPos == 0.0 && viewOffset == 0.0) {
+      anchorOffset_ = -contentInsetTop_;
+    } else {
+      const double desiredTopInViewport = clampedViewPos * (viewportHeight_ - getItemHeight(clamped)) + viewOffset;
+      anchorOffset_ = -desiredTopInViewport;
+    }
     clampAnchor();
   }
 
@@ -414,23 +478,32 @@ class VirtualListLayoutEngine final {
     out.anchorOffset = anchorOffset_;
     out.estimatedContentHeight = computeEstimatedContentHeight();
     out.estimatedScrollOffset = computeEstimatedScrollOffset();
+    out.maxScrollOffset = std::max(0.0, out.estimatedContentHeight - viewportHeight_);
+    out.canScrollBackward = out.estimatedScrollOffset > 0.5;
+    out.canScrollForward = (out.maxScrollOffset - out.estimatedScrollOffset) > 0.5;
 
     if (itemCount_ == 0 || slotCount_ == 0 || viewportHeight_ <= 0.0) {
       return;
     }
 
-    // 1. Collect desired items covering [ -prefetchDistance_, viewportHeight_ + prefetchDistance_ ].
+    // 1. Collect desired items covering directional velocity-scaled prefetch
+    //    windows ahead of and behind the viewport.
+    const double velocityBoost = std::min(viewportHeight_ * 3.0, std::abs(scrollVelocity_) * 0.25);
+    const double forwardPrefetch = prefetchDistance_ + (scrollVelocity_ >= 0.0 ? velocityBoost : 0.0);
+    const double backwardPrefetch = prefetchDistance_ + (scrollVelocity_ < 0.0 ? velocityBoost : 0.0);
+
     struct DesiredItem {
       int32_t itemIndex;
       double top;
       double height;
       bool visible;
+      bool sticky;
     };
 
     std::vector<DesiredItem> forwardItems;
     double y = -anchorOffset_;
     int32_t idx = anchorIndex_;
-    const double bottomLimit = viewportHeight_ + prefetchDistance_;
+    const double bottomLimit = viewportHeight_ + forwardPrefetch;
     while (idx < itemCount_ && y < bottomLimit) {
       const double h = getItemHeight(idx);
       const bool vis = (y + h > 0.0) && (y < viewportHeight_);
@@ -440,7 +513,7 @@ class VirtualListLayoutEngine final {
         }
         out.lastVisibleIndex = idx;
       }
-      forwardItems.push_back({idx, y, h, vis});
+      forwardItems.push_back({idx, y, h, vis, false});
       y += h;
       idx++;
     }
@@ -448,7 +521,7 @@ class VirtualListLayoutEngine final {
     std::vector<DesiredItem> backwardItems;
     double backY = -anchorOffset_;
     int32_t backIdx = anchorIndex_ - 1;
-    const double topLimit = -prefetchDistance_;
+    const double topLimit = -backwardPrefetch;
     while (backIdx >= 0 && backY > topLimit) {
       const double h = getItemHeight(backIdx);
       backY -= h;
@@ -461,40 +534,79 @@ class VirtualListLayoutEngine final {
           out.lastVisibleIndex = backIdx;
         }
       }
-      backwardItems.push_back({backIdx, backY, h, vis});
+      backwardItems.push_back({backIdx, backY, h, vis, false});
       backIdx--;
     }
 
-    // Combine in order: visible items first (so visible items ALWAYS win slot
-    // allocation before prefetch items!), then forward prefetch, then backward
-    // prefetch.
+    // Resolve active sticky header (if any) pinned to leading edge y = 0,
+    // smoothly pushed out by the next sticky header entering from below.
+    int32_t activeStickyIdx = -1;
+    double activeStickyY = 0.0;
+    double activeStickyH = 0.0;
+    if (!stickyHeaderIndices_.empty()) {
+      auto upper = std::upper_bound(stickyHeaderIndices_.begin(), stickyHeaderIndices_.end(), anchorIndex_);
+      if (upper != stickyHeaderIndices_.begin()) {
+        const int32_t cand = *std::prev(upper);
+        const bool scrolledPast = (cand < anchorIndex_) || (cand == anchorIndex_ && anchorOffset_ > 0.0);
+        if (cand >= 0 && cand < itemCount_ && scrolledPast) {
+          activeStickyIdx = cand;
+          activeStickyH = getItemHeight(cand);
+          activeStickyY = 0.0;
+          if (upper != stickyHeaderIndices_.end()) {
+            const int32_t nextSticky = *upper;
+            for (const auto &item : forwardItems) {
+              if (item.itemIndex == nextSticky) {
+                if (item.top < activeStickyH) {
+                  activeStickyY = item.top - activeStickyH;
+                }
+                break;
+              }
+            }
+          }
+          out.activeStickyIndex = activeStickyIdx;
+        }
+      }
+    }
+
+    // Combine in strict priority order: active sticky header -> visible items
+    // -> forward prefetch -> backward prefetch.
     std::vector<DesiredItem> ordered;
-    ordered.reserve(forwardItems.size() + backwardItems.size());
+    ordered.reserve(forwardItems.size() + backwardItems.size() + 1);
+    if (activeStickyIdx >= 0) {
+      ordered.push_back({activeStickyIdx, activeStickyY, activeStickyH, true, true});
+    }
     for (const auto &item : forwardItems) {
-      if (item.visible) {
+      if (item.visible && item.itemIndex != activeStickyIdx) {
         ordered.push_back(item);
       }
     }
     for (const auto &item : backwardItems) {
-      if (item.visible) {
+      if (item.visible && item.itemIndex != activeStickyIdx) {
         ordered.push_back(item);
       }
     }
     for (const auto &item : forwardItems) {
-      if (!item.visible) {
+      if (!item.visible && item.itemIndex != activeStickyIdx) {
         ordered.push_back(item);
       }
     }
     for (const auto &item : backwardItems) {
-      if (!item.visible) {
+      if (!item.visible && item.itemIndex != activeStickyIdx) {
         ordered.push_back(item);
       }
     }
 
+    const int32_t visStart = out.firstVisibleIndex >= 0 ? out.firstVisibleIndex : anchorIndex_;
+    const int32_t visEnd = out.lastVisibleIndex >= 0 ? out.lastVisibleIndex : anchorIndex_;
     const int32_t fillStart = backwardItems.empty() ? anchorIndex_ : backwardItems.back().itemIndex;
     const int32_t fillEnd = forwardItems.empty() ? anchorIndex_ : forwardItems.back().itemIndex;
-    const int32_t visCenter =
-        out.firstVisibleIndex >= 0 ? (out.firstVisibleIndex + out.lastVisibleIndex) / 2 : anchorIndex_;
+    // Protect a small KEEP_BEHIND back-buffer so reversing scroll direction
+    // hits warm slots immediately.
+    const int32_t keepStart =
+        std::min(fillStart, std::max<int32_t>(0, visStart - (scrollVelocity_ >= 0.0 ? kKeepBehindItems : 0)));
+    const int32_t keepEnd =
+        std::max(fillEnd, std::min<int32_t>(itemCount_ - 1, visEnd + (scrollVelocity_ < 0.0 ? kKeepBehindItems : 0)));
+    const int32_t visCenter = (visStart + visEnd) / 2;
 
     std::vector<bool> slotActive(static_cast<size_t>(slotCount_), false);
     out.placements.reserve(static_cast<size_t>(slotCount_));
@@ -512,7 +624,8 @@ class VirtualListLayoutEngine final {
           out.hasUrgentBinds = true;
         }
       } else {
-        slot = acquireSlot(fillStart, fillEnd, visCenter, slotActive);
+        const int32_t wantedType = getItemType(desired.itemIndex);
+        slot = acquireSlot(wantedType, keepStart, keepEnd, visStart, visEnd, activeStickyIdx, visCenter, slotActive);
         if (slot < 0) {
           continue;
         }
@@ -527,14 +640,19 @@ class VirtualListLayoutEngine final {
       const bool boundReady = (slotToItem_[slot] == desired.itemIndex);
       const bool shouldShow = boundReady && desired.visible;
       out.placements.push_back(
-          {slot, desired.itemIndex, boundReady ? desired.top : kOffscreenY, desired.height, shouldShow});
+          {slot,
+           desired.itemIndex,
+           boundReady ? desired.top : kOffscreenY,
+           desired.height,
+           shouldShow,
+           desired.sticky});
     }
 
     // Mark all inactive slots as hidden and parked far offscreen so Fabric
     // UpdateLayout visibility resets can never flash them inside the viewport.
     for (int32_t s = 0; s < slotCount_; ++s) {
       if (!slotActive[static_cast<size_t>(s)]) {
-        out.placements.push_back({s, slotToItem_[s], kOffscreenY, 0.0, false});
+        out.placements.push_back({s, slotToItem_[s], kOffscreenY, 0.0, false, false});
       }
     }
   }
@@ -685,36 +803,68 @@ class VirtualListLayoutEngine final {
     unassignSlot(slot);
     slotTargetItem_[slot] = itemIndex;
     slotPendingBind_[slot] = (slotToItem_[slot] != itemIndex);
+    slotLastType_[slot] = getItemType(itemIndex);
     itemToSlot_[itemIndex] = slot;
   }
 
-  int32_t acquireSlot(int32_t fillStart, int32_t fillEnd, int32_t visCenter, const std::vector<bool> &slotActive)
+  int32_t acquireSlot(
+      int32_t wantedType,
+      int32_t keepStart,
+      int32_t keepEnd,
+      int32_t visStart,
+      int32_t visEnd,
+      int32_t activeStickyIdx,
+      int32_t visCenter,
+      const std::vector<bool> &slotActive)
   {
-    // 1. Prefer any completely free slot.
+    // 1. Prefer a completely free slot matching `wantedType`, else any free slot.
+    int32_t firstFree = -1;
     for (int32_t s = 0; s < slotCount_; ++s) {
       if (!slotActive[static_cast<size_t>(s)] && slotTargetItem_[s] == -1) {
-        return s;
+        if (slotLastType_[s] == wantedType) {
+          return s;
+        }
+        if (firstFree < 0) {
+          firstFree = s;
+        }
       }
     }
-    // 2. Recycle the furthest offscreen inactive slot.
-    int32_t bestSlot = -1;
-    int64_t bestScore = -1;
-    for (int32_t s = 0; s < slotCount_; ++s) {
-      if (slotActive[static_cast<size_t>(s)]) {
-        continue;
-      }
-      const int32_t target = slotTargetItem_[s];
-      if (target >= fillStart && target <= fillEnd) {
-        continue;
-      }
-      const int64_t dist = std::abs(static_cast<int64_t>(target) - visCenter);
-      const int64_t score = (slotPendingBind_[s] ? 0 : 100000) + dist;
-      if (score > bestScore) {
-        bestScore = score;
-        bestSlot = s;
-      }
+    if (firstFree >= 0) {
+      return firstFree;
     }
-    return bestSlot;
+
+    // 2. Recycle the best inactive slot outside the protected keep/back-buffer
+    //    window, strongly preferring matching item types and committed slots.
+    auto pickBest = [&](int32_t guardStart, int32_t guardEnd) -> int32_t {
+      int32_t bestSlot = -1;
+      int64_t bestScore = -1;
+      for (int32_t s = 0; s < slotCount_; ++s) {
+        if (slotActive[static_cast<size_t>(s)]) {
+          continue;
+        }
+        const int32_t target = slotTargetItem_[s];
+        if (target == activeStickyIdx || (target >= guardStart && target <= guardEnd)) {
+          continue;
+        }
+        const int64_t dist = std::abs(static_cast<int64_t>(target) - visCenter);
+        const int64_t typeBonus = (slotLastType_[s] == wantedType) ? 1000000 : 0;
+        const int64_t readyBonus = slotPendingBind_[s] ? 0 : 100000;
+        const int64_t score = typeBonus + readyBonus + dist;
+        if (score > bestScore) {
+          bestScore = score;
+          bestSlot = s;
+        }
+      }
+      return bestSlot;
+    };
+
+    const int32_t outsideKeep = pickBest(keepStart, keepEnd);
+    if (outsideKeep >= 0) {
+      return outsideKeep;
+    }
+    // 3. Fallback when pool is tight: recycle any offscreen slot outside the
+    //    visible viewport so visible items always win.
+    return pickBest(visStart, visEnd);
   }
 
   void normalizeAnchor()
@@ -801,6 +951,9 @@ class VirtualListLayoutEngine final {
 
   std::vector<std::string> itemKeys_;
   std::unordered_map<std::string, double> keyedHeights_;
+  std::vector<int32_t> itemTypes_;
+  std::vector<int32_t> stickyHeaderIndices_;
+  double scrollVelocity_{0.0};
 
   int32_t anchorIndex_{0};
   double anchorOffset_{0.0};
@@ -808,6 +961,7 @@ class VirtualListLayoutEngine final {
   std::vector<int32_t> slotToItem_;
   std::vector<int32_t> slotTargetItem_;
   std::vector<bool> slotPendingBind_;
+  std::vector<int32_t> slotLastType_;
   std::unordered_map<int32_t, int32_t> itemToSlot_;
 };
 

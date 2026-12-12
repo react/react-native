@@ -13,20 +13,21 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)virtualListSlotDidUpdateBinding:(UIView *)slotView
                               slotIndex:(NSInteger)slotIndex
                          boundItemIndex:(NSInteger)boundItemIndex;
-- (void)virtualListSlotDidMeasureHeight:(UIView *)slotView
-                              slotIndex:(NSInteger)slotIndex
-                         boundItemIndex:(NSInteger)boundItemIndex
-                                 height:(CGFloat)height;
+- (void)virtualListSlotDidMeasureSize:(UIView *)slotView
+                            slotIndex:(NSInteger)slotIndex
+                       boundItemIndex:(NSInteger)boundItemIndex
+                                 size:(CGFloat)size;
 @end
 
 @interface RCTVirtualListSlotComponentView : RCTViewComponentView
 
 @property (nonatomic, readonly) NSInteger slotIndex;
 @property (nonatomic, readonly) NSInteger boundItemIndex;
-@property (nonatomic, readonly) CGFloat measuredItemHeight;
+@property (nonatomic, readonly) BOOL horizontal;
+@property (nonatomic, readonly) CGFloat measuredItemSize;
 @property (nonatomic, weak, nullable) id<RCTVirtualListSlotDelegate> slotDelegate;
 
-- (void)updateShadowStateOffsetY:(CGFloat)offsetY;
+- (void)updateShadowStateOffsetX:(CGFloat)offsetX offsetY:(CGFloat)offsetY;
 
 @end
 

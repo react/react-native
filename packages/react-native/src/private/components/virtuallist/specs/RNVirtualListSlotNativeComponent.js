@@ -21,6 +21,7 @@ export type RNVirtualListSlotNativeProps = Readonly<{
   ...ViewProps,
   slotIndex?: WithDefault<Int32, -1>,
   boundItemIndex?: WithDefault<Int32, -1>,
+  horizontal?: WithDefault<boolean, false>,
 }>;
 
 export default codegenNativeComponent<RNVirtualListSlotNativeProps>(

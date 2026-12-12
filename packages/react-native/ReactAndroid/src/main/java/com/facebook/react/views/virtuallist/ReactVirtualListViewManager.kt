@@ -53,6 +53,24 @@ internal class ReactVirtualListViewManager :
     view.setItemKeys(keys)
   }
 
+  override fun setItemTypes(view: ReactVirtualListView, value: ReadableArray?) {
+    if (value == null || value.size() == 0) {
+      view.setItemTypes(null)
+      return
+    }
+    val types = IntArray(value.size()) { i -> value.getInt(i) }
+    view.setItemTypes(types)
+  }
+
+  override fun setStickyHeaderIndices(view: ReactVirtualListView, value: ReadableArray?) {
+    if (value == null || value.size() == 0) {
+      view.setStickyHeaderIndices(null)
+      return
+    }
+    val indices = IntArray(value.size()) { i -> value.getInt(i) }
+    view.setStickyHeaderIndices(indices)
+  }
+
   override fun setSlotCount(view: ReactVirtualListView, value: Int) {
     view.setSlotCount(value)
   }
@@ -73,12 +91,38 @@ internal class ReactVirtualListViewManager :
     view.setContentInsetBottomDp(value)
   }
 
+  override fun setHorizontal(view: ReactVirtualListView, value: Boolean) {
+    view.setHorizontal(value)
+  }
+
+  override fun setScrollEnabled(view: ReactVirtualListView, value: Boolean) {
+    view.setScrollEnabled(value)
+  }
+
   override fun setShowsVerticalScrollIndicator(view: ReactVirtualListView, value: Boolean) {
     view.setShowsVerticalScrollIndicator(value)
   }
 
-  override fun scrollToIndex(view: ReactVirtualListView, index: Int, animated: Boolean) {
-    view.scrollToIndex(index, animated)
+  override fun setShowsHorizontalScrollIndicator(view: ReactVirtualListView, value: Boolean) {
+    view.setShowsHorizontalScrollIndicator(value)
+  }
+
+  override fun setEndReachedThreshold(view: ReactVirtualListView, value: Float) {
+    view.setEndReachedThreshold(value)
+  }
+
+  override fun setStartReachedThreshold(view: ReactVirtualListView, value: Float) {
+    view.setStartReachedThreshold(value)
+  }
+
+  override fun scrollToIndex(
+      view: ReactVirtualListView,
+      index: Int,
+      viewPosition: Double,
+      viewOffset: Double,
+      animated: Boolean,
+  ) {
+    view.scrollToIndex(index, viewPosition, viewOffset, animated)
   }
 
   override fun scrollToOffset(view: ReactVirtualListView, offset: Double, animated: Boolean) {
@@ -89,7 +133,13 @@ internal class ReactVirtualListViewManager :
       (super.getExportedCustomDirectEventTypeConstants() ?: mutableMapOf()).apply {
         put("topBindSlots", mapOf("registrationName" to "onBindSlots"))
         put("topScroll", mapOf("registrationName" to "onScroll"))
+        put("topScrollBeginDrag", mapOf("registrationName" to "onScrollBeginDrag"))
+        put("topScrollEndDrag", mapOf("registrationName" to "onScrollEndDrag"))
+        put("topMomentumScrollBegin", mapOf("registrationName" to "onMomentumScrollBegin"))
+        put("topMomentumScrollEnd", mapOf("registrationName" to "onMomentumScrollEnd"))
         put("topEndReached", mapOf("registrationName" to "onEndReached"))
+        put("topStartReached", mapOf("registrationName" to "onStartReached"))
+        put("topVisibleRangeChange", mapOf("registrationName" to "onVisibleRangeChange"))
       }
 
   companion object {

@@ -39,6 +39,42 @@ void JVirtualListLayoutEngine::setItemKeys(
   engine_.setItemKeys(std::move(vec));
 }
 
+void JVirtualListLayoutEngine::setItemTypes(
+    facebook::jni::alias_ref<facebook::jni::JArrayInt> types) {
+  if (!types) {
+    engine_.setItemTypes({});
+    return;
+  }
+  const size_t size = types->size();
+  std::vector<int32_t> vec(size);
+  if (size > 0) {
+    auto region = types->pin();
+    const jint* src = region.get();
+    for (size_t i = 0; i < size; ++i) {
+      vec[i] = src[i];
+    }
+  }
+  engine_.setItemTypes(std::move(vec));
+}
+
+void JVirtualListLayoutEngine::setStickyHeaderIndices(
+    facebook::jni::alias_ref<facebook::jni::JArrayInt> indices) {
+  if (!indices) {
+    engine_.setStickyHeaderIndices({});
+    return;
+  }
+  const size_t size = indices->size();
+  std::vector<int32_t> vec(size);
+  if (size > 0) {
+    auto region = indices->pin();
+    const jint* src = region.get();
+    for (size_t i = 0; i < size; ++i) {
+      vec[i] = src[i];
+    }
+  }
+  engine_.setStickyHeaderIndices(std::move(vec));
+}
+
 void JVirtualListLayoutEngine::setSlotCount(jint count) {
   engine_.setSlotCount(count);
 }
@@ -59,6 +95,10 @@ void JVirtualListLayoutEngine::setContentInsets(jdouble top, jdouble bottom) {
   engine_.setContentInsets(top, bottom);
 }
 
+void JVirtualListLayoutEngine::setScrollVelocity(jdouble velocityPerSec) {
+  engine_.setScrollVelocity(velocityPerSec);
+}
+
 void JVirtualListLayoutEngine::onSlotBound(
     jint slotIndex,
     jint boundItemIndex) {
@@ -75,8 +115,11 @@ jdouble JVirtualListLayoutEngine::scrollBy(jdouble deltaY) {
   return engine_.scrollBy(deltaY);
 }
 
-void JVirtualListLayoutEngine::scrollToIndex(jint index) {
-  engine_.scrollToIndex(index);
+void JVirtualListLayoutEngine::scrollToIndex(
+    jint index,
+    jdouble viewPosition,
+    jdouble viewOffset) {
+  engine_.scrollToIndex(index, viewPosition, viewOffset);
 }
 
 void JVirtualListLayoutEngine::scrollToOffset(jdouble offset) {
@@ -89,18 +132,19 @@ jlong JVirtualListLayoutEngine::computeLayout(
     facebook::jni::alias_ref<facebook::jni::JArrayDouble> outMeta) {
   engine_.computeLayout(plan_);
 
-  const size_t placementCap = outPlacements->size() / 4;
+  const size_t placementCap = outPlacements->size() / 5;
   const size_t placementCount = std::min(plan_.placements.size(), placementCap);
   if (placementCount > 0) {
     auto region = outPlacements->pin();
     jint* dst = region.get();
     for (size_t i = 0; i < placementCount; ++i) {
       const auto& p = plan_.placements[i];
-      const size_t off = i * 4;
+      const size_t off = i * 5;
       dst[off] = p.slotIndex;
       dst[off + 1] = p.itemIndex;
       dst[off + 2] = static_cast<jint>(std::llround(p.y));
       dst[off + 3] = p.visible ? 1 : 0;
+      dst[off + 4] = p.sticky ? 1 : 0;
     }
   }
 
@@ -118,7 +162,7 @@ jlong JVirtualListLayoutEngine::computeLayout(
     }
   }
 
-  if (outMeta->size() >= 5) {
+  if (outMeta->size() >= 8) {
     auto region = outMeta->pin();
     jdouble* meta = region.get();
     meta[0] = plan_.estimatedScrollOffset;
@@ -126,6 +170,9 @@ jlong JVirtualListLayoutEngine::computeLayout(
     meta[2] = static_cast<jdouble>(plan_.firstVisibleIndex);
     meta[3] = static_cast<jdouble>(plan_.lastVisibleIndex);
     meta[4] = plan_.hasUrgentBinds ? 1.0 : 0.0;
+    meta[5] = plan_.maxScrollOffset;
+    meta[6] = plan_.canScrollBackward ? 1.0 : 0.0;
+    meta[7] = plan_.canScrollForward ? 1.0 : 0.0;
   }
 
   return (static_cast<jlong>(placementCount) << 32) |
@@ -137,6 +184,10 @@ void JVirtualListLayoutEngine::registerNatives() {
       makeNativeMethod("initHybrid", JVirtualListLayoutEngine::initHybrid),
       makeNativeMethod("setItemCount", JVirtualListLayoutEngine::setItemCount),
       makeNativeMethod("setItemKeys", JVirtualListLayoutEngine::setItemKeys),
+      makeNativeMethod("setItemTypes", JVirtualListLayoutEngine::setItemTypes),
+      makeNativeMethod(
+          "setStickyHeaderIndices",
+          JVirtualListLayoutEngine::setStickyHeaderIndices),
       makeNativeMethod("setSlotCount", JVirtualListLayoutEngine::setSlotCount),
       makeNativeMethod(
           "setViewportHeight", JVirtualListLayoutEngine::setViewportHeight),
@@ -147,6 +198,8 @@ void JVirtualListLayoutEngine::registerNatives() {
           "setPrefetchDistance", JVirtualListLayoutEngine::setPrefetchDistance),
       makeNativeMethod(
           "setContentInsets", JVirtualListLayoutEngine::setContentInsets),
+      makeNativeMethod(
+          "setScrollVelocity", JVirtualListLayoutEngine::setScrollVelocity),
       makeNativeMethod("onSlotBound", JVirtualListLayoutEngine::onSlotBound),
       makeNativeMethod(
           "recordMeasuredHeight",

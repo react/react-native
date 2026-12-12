@@ -20,26 +20,28 @@ namespace facebook::react {
 /**
  * Fabric ShadowNode state for each recycled <RNVirtualListSlot>.
  *
- * Stores the slot's content-space Y coordinate (in logical dp/pt), read by
+ * Stores the slot's content-space origin (in logical dp/pt), read by
  * `RNVirtualListSlotShadowNode::configureSlotLayout()` so the ShadowTree has
- * real slot positions without requiring JS layout hacks.
+ * real slot positions for vertical and horizontal lists without JS layout hacks.
  */
 class RNVirtualListSlotState final {
  public:
   RNVirtualListSlotState() = default;
-  explicit RNVirtualListSlotState(Float offsetY) : offsetY(offsetY) {}
+  RNVirtualListSlotState(Float offsetX, Float offsetY) : offsetX(offsetX), offsetY(offsetY) {}
 
+  Float offsetX{0.0f};
   Float offsetY{0.0f};
 
 #ifdef RN_SERIALIZABLE_STATE
   RNVirtualListSlotState(const RNVirtualListSlotState & /*previousState*/, folly::dynamic data)
-      : offsetY(data.count("offsetY") > 0 ? static_cast<Float>(data["offsetY"].getDouble()) : 0.0f)
+      : offsetX(data.count("offsetX") > 0 ? static_cast<Float>(data["offsetX"].getDouble()) : 0.0f),
+        offsetY(data.count("offsetY") > 0 ? static_cast<Float>(data["offsetY"].getDouble()) : 0.0f)
   {
   }
 
   folly::dynamic getDynamic() const
   {
-    return folly::dynamic::object("offsetY", offsetY);
+    return folly::dynamic::object("offsetX", offsetX)("offsetY", offsetY);
   }
 #endif
 };

@@ -341,6 +341,131 @@ static void testAsyncPrefetchPromotedToSyncWhenScrolledIntoView() {
   assert(urgentCount == 3);
 }
 
+static void testTypedSlotRecyclingPrefersMatchingItemType() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(200.0);
+  engine.setPrefetchDistance(0.0);
+  engine.setItemCount(20);
+  engine.setSlotCount(4);
+
+  // Alternate item types: even = type 0, odd = type 1.
+  std::vector<int32_t> types(20);
+  for (int i = 0; i < 20; ++i) {
+    types[i] = i % 2;
+  }
+  engine.setItemTypes(types);
+
+  // Prebind slots 0..3 to items 0..3 (slot 0: type 0, slot 1: type 1, slot 2:
+  // type 0, slot 3: type 1).
+  for (int s = 0; s < 4; ++s) {
+    engine.onSlotBound(s, s);
+  }
+
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+
+  // Jump far down so items 10 (type 0) and 11 (type 1) are visible.
+  engine.scrollToIndex(10);
+  engine.computeLayout(plan);
+  assert(plan.bindRequests.size() == 2);
+  for (const auto& req : plan.bindRequests) {
+    // Even item must land in an even slot (type 0), odd item in an odd slot
+    // (type 1).
+    assert((req.slotIndex % 2) == (req.itemIndex % 2));
+  }
+}
+
+static void testVelocityScaledPrefetchAndScrollToIndexViewPosition() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(300.0);
+  engine.setPrefetchDistance(100.0);
+  engine.setItemCount(100);
+  engine.setSlotCount(24);
+
+  // Scroll to index 20 centered (viewPosition = 0.5 -> item top at
+  // (300-100)*0.5 = 100).
+  engine.scrollToIndex(20, 0.5, 0.0);
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  for (const auto& req : plan.bindRequests) {
+    engine.onSlotBound(req.slotIndex, req.itemIndex);
+  }
+  engine.computeLayout(plan);
+  bool found20 = false;
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 20 && p.visible) {
+      found20 = true;
+      assertNear(p.y, 100.0);
+    }
+  }
+  assert(found20);
+
+  // With strong forward velocity (2400/s -> +600 boost -> 700 forward
+  // prefetch), engine should prefetch further ahead than static 100 prefetch.
+  engine.setScrollVelocity(2400.0);
+  engine.computeLayout(plan);
+  int32_t maxRequested = -1;
+  for (const auto& req : plan.bindRequests) {
+    maxRequested = std::max(maxRequested, req.itemIndex);
+  }
+  assert(maxRequested >= 27);
+}
+
+static void testStickyHeaderPinsAndPushesOutSmoothly() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(400.0);
+  engine.setPrefetchDistance(100.0);
+  engine.setItemCount(30);
+  engine.setSlotCount(12);
+  engine.setStickyHeaderIndices({0, 5});
+
+  for (int i = 0; i < 12; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  // Scroll down 250px -> item 0 is scrolled past; sticky header 0 pins at y =
+  // 0.
+  engine.scrollBy(250.0);
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  assert(plan.activeStickyIndex == 0);
+  bool foundSticky0 = false;
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 0) {
+      foundSticky0 = true;
+      assert(p.sticky && p.visible);
+      assertNear(p.y, 0.0);
+    }
+  }
+  assert(foundSticky0);
+
+  // Scroll to 440px -> next sticky header (5) is at top = 60 (< 100), so header
+  // 0 is pushed up to y = 60 - 100 = -40!
+  engine.scrollToOffset(440.0);
+  engine.computeLayout(plan);
+  assert(plan.activeStickyIndex == 0);
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 0) {
+      assert(p.sticky && p.visible);
+      assertNear(p.y, -40.0);
+    }
+  }
+
+  // Scroll to 550px -> header 5 is now the active sticky header at y = 0.
+  engine.scrollToOffset(550.0);
+  engine.computeLayout(plan);
+  assert(plan.activeStickyIndex == 5);
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 5) {
+      assert(p.sticky && p.visible);
+      assertNear(p.y, 0.0);
+    }
+  }
+}
+
 int main() {
   testInitialLayoutAndPreboundSlots();
   testScrollAndSlotRecyclingWithUrgentAndPrefetchBinds();
@@ -352,6 +477,9 @@ int main() {
   testItemKeysPreserveHeightsAndMaintainAnchorOnPrependAndDelete();
   testLargeListLogarithmicPerformance();
   testAsyncPrefetchPromotedToSyncWhenScrolledIntoView();
+  testTypedSlotRecyclingPrefersMatchingItemType();
+  testVelocityScaledPrefetchAndScrollToIndexViewPosition();
+  testStickyHeaderPinsAndPushesOutSmoothly();
   std::cout << "All VirtualListLayoutEngine tests passed!" << std::endl;
   return 0;
 }

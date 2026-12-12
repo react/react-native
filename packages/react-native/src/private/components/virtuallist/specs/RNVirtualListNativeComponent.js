@@ -47,19 +47,41 @@ export type NativeEndReachedEvent = Readonly<{
   distanceFromEnd: Double,
 }>;
 
+export type NativeStartReachedEvent = Readonly<{
+  distanceFromStart: Double,
+}>;
+
+export type NativeVisibleRangeEvent = Readonly<{
+  firstVisibleIndex: Int32,
+  lastVisibleIndex: Int32,
+}>;
+
 export type RNVirtualListNativeProps = Readonly<{
   ...ViewProps,
   itemCount?: WithDefault<Int32, 0>,
   itemKeys?: ReadonlyArray<string>,
+  itemTypes?: ReadonlyArray<Int32>,
+  stickyHeaderIndices?: ReadonlyArray<Int32>,
   slotCount?: WithDefault<Int32, 20>,
   estimatedItemHeight?: WithDefault<Float, 100>,
   prefetchDistance?: WithDefault<Float, 400>,
   contentInsetTop?: WithDefault<Float, 0>,
   contentInsetBottom?: WithDefault<Float, 0>,
+  horizontal?: WithDefault<boolean, false>,
+  scrollEnabled?: WithDefault<boolean, true>,
   showsVerticalScrollIndicator?: WithDefault<boolean, true>,
+  showsHorizontalScrollIndicator?: WithDefault<boolean, true>,
+  endReachedThreshold?: WithDefault<Float, 0.5>,
+  startReachedThreshold?: WithDefault<Float, 0.5>,
   onBindSlots?: ?DirectEventHandler<NativeBindSlotsEvent>,
   onScroll?: ?DirectEventHandler<NativeVirtualListScrollEvent>,
+  onScrollBeginDrag?: ?DirectEventHandler<NativeVirtualListScrollEvent>,
+  onScrollEndDrag?: ?DirectEventHandler<NativeVirtualListScrollEvent>,
+  onMomentumScrollBegin?: ?DirectEventHandler<NativeVirtualListScrollEvent>,
+  onMomentumScrollEnd?: ?DirectEventHandler<NativeVirtualListScrollEvent>,
   onEndReached?: ?DirectEventHandler<NativeEndReachedEvent>,
+  onStartReached?: ?DirectEventHandler<NativeStartReachedEvent>,
+  onVisibleRangeChange?: ?DirectEventHandler<NativeVisibleRangeEvent>,
 }>;
 
 type NativeType = HostComponent<RNVirtualListNativeProps>;
@@ -68,6 +90,8 @@ interface NativeCommands {
   readonly scrollToIndex: (
     viewRef: React.ElementRef<NativeType>,
     index: Int32,
+    viewPosition: Double,
+    viewOffset: Double,
     animated: boolean,
   ) => void;
   readonly scrollToOffset: (

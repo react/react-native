@@ -17,43 +17,70 @@ import kotlin.math.abs
 internal class ReactVirtualListSlotView(context: Context) : ReactViewGroup(context) {
   var slotIndex: Int = -1
   var boundItemIndex: Int = -1
+  var horizontal: Boolean = false
   var stateWrapper: StateWrapper? = null
-  var measuredItemHeight: Int = UNMEASURED_HEIGHT
+  var measuredItemSize: Int = UNMEASURED_SIZE
     private set
 
-  private var desiredViewportY: Float = Float.NaN
+  private var desiredViewportPos: Float = Float.NaN
+  private var lastStateOffsetXDp: Float = Float.NaN
   private var lastStateOffsetYDp: Float = Float.NaN
+  private var isStickySlot: Boolean = false
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     super.onLayout(changed, left, top, right, bottom)
-    if (!desiredViewportY.isNaN()) {
-      translationY = desiredViewportY - top
+    if (!desiredViewportPos.isNaN()) {
+      if (horizontal) {
+        translationX = desiredViewportPos - left
+        translationY = 0f
+      } else {
+        translationX = 0f
+        translationY = desiredViewportPos - top
+      }
     }
-    val newHeight = bottom - top
-    if (newHeight != measuredItemHeight) {
-      measuredItemHeight = newHeight
-      (parent as? ReactVirtualListView)?.onSlotHeightMeasured(this, newHeight)
+    val newSize = if (horizontal) right - left else bottom - top
+    if (newSize != measuredItemSize) {
+      measuredItemSize = newSize
+      (parent as? ReactVirtualListView)?.onSlotSizeMeasured(this, newSize)
     }
   }
 
-  internal fun setDesiredViewportY(yPx: Float) {
-    desiredViewportY = yPx
-    translationY = yPx - top
+  internal fun setDesiredViewportPos(posPx: Float, isHorizontal: Boolean) {
+    horizontal = isHorizontal
+    desiredViewportPos = posPx
+    if (isHorizontal) {
+      translationX = posPx - left
+      translationY = 0f
+    } else {
+      translationX = 0f
+      translationY = posPx - top
+    }
   }
 
-  internal fun updateShadowStateOffsetYDp(offsetYDp: Float) {
+  internal fun setSticky(sticky: Boolean) {
+    if (isStickySlot != sticky) {
+      isStickySlot = sticky
+      translationZ = if (sticky) STICKY_TRANSLATION_Z else 0f
+    }
+  }
+
+  internal fun updateShadowStateOffsetDp(offsetXDp: Float, offsetYDp: Float) {
     val wrapper = stateWrapper ?: return
-    if (!lastStateOffsetYDp.isNaN() && abs(offsetYDp - lastStateOffsetYDp) < 0.5f) {
+    val xSame = !lastStateOffsetXDp.isNaN() && abs(offsetXDp - lastStateOffsetXDp) < 0.5f
+    val ySame = !lastStateOffsetYDp.isNaN() && abs(offsetYDp - lastStateOffsetYDp) < 0.5f
+    if (xSame && ySame) {
       return
     }
+    lastStateOffsetXDp = offsetXDp
     lastStateOffsetYDp = offsetYDp
     val stateData = WritableNativeMap()
+    stateData.putDouble("offsetX", offsetXDp.toDouble())
     stateData.putDouble("offsetY", offsetYDp.toDouble())
     wrapper.updateState(stateData)
   }
 
-  internal fun resetMeasuredHeight() {
-    measuredItemHeight = UNMEASURED_HEIGHT
+  internal fun resetMeasuredSize() {
+    measuredItemSize = UNMEASURED_SIZE
   }
 
   internal fun notifyBindingUpdated() {
@@ -61,6 +88,7 @@ internal class ReactVirtualListSlotView(context: Context) : ReactViewGroup(conte
   }
 
   companion object {
-    const val UNMEASURED_HEIGHT: Int = -1
+    const val UNMEASURED_SIZE: Int = -1
+    private const val STICKY_TRANSLATION_Z: Float = 8f
   }
 }

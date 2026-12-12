@@ -42,6 +42,7 @@ using namespace facebook::react;
 @implementation RCTPullToRefreshViewComponentView {
   UIRefreshControl *_refreshControl;
   RCTScrollViewComponentView *__weak _scrollViewComponentView;
+  UIScrollView *__weak _attachedScrollView;
   // This variable keeps track of whether the view is recycled or not. Once the view is recycled, the component
   // creates a new instance of UIRefreshControl, resetting the native props to the default values.
   // However, when recycling, we are keeping around the old _props. The flag is used to force the application
@@ -195,17 +196,22 @@ using namespace facebook::react;
 
 - (void)_attach
 {
-  if (_scrollViewComponentView) {
+  if (_scrollViewComponentView || _attachedScrollView) {
     [self _detach];
   }
 
   _scrollViewComponentView = [RCTScrollViewComponentView findScrollViewComponentViewForView:self];
-  if (!_scrollViewComponentView) {
+  UIScrollView *targetScrollView = _scrollViewComponentView.scrollView;
+  if (!targetScrollView && [self.superview isKindOfClass:[UIScrollView class]]) {
+    targetScrollView = (UIScrollView *)self.superview;
+  }
+  if (!targetScrollView) {
     return;
   }
+  _attachedScrollView = targetScrollView;
 
   if (@available(macCatalyst 13.1, *)) {
-    _scrollViewComponentView.scrollView.refreshControl = _refreshControl;
+    targetScrollView.refreshControl = _refreshControl;
 
     // This ensures that layoutSubviews is called. Without this, recycled instances won't refresh on mount
     [self setNeedsLayout];
@@ -214,7 +220,8 @@ using namespace facebook::react;
 
 - (void)_detach
 {
-  if (!_scrollViewComponentView) {
+  UIScrollView *targetScrollView = _scrollViewComponentView.scrollView ?: _attachedScrollView;
+  if (!targetScrollView) {
     return;
   }
 
@@ -222,21 +229,24 @@ using namespace facebook::react;
   [_refreshControl endRefreshing];
 
   if (@available(macCatalyst 13.1, *)) {
-    _scrollViewComponentView.scrollView.refreshControl = nil;
+    if (targetScrollView.refreshControl == _refreshControl) {
+      targetScrollView.refreshControl = nil;
+    }
   }
   _scrollViewComponentView = nil;
+  _attachedScrollView = nil;
 }
 
 - (void)beginRefreshingProgrammatically
 {
-  if (!_scrollViewComponentView) {
+  UIScrollView *scrollView = _scrollViewComponentView.scrollView ?: _attachedScrollView;
+  if (!scrollView) {
     return;
   }
 
   // When refreshing programmatically (i.e. without pulling down), we must explicitly adjust the ScrollView content
   // offset, or else the _refreshControl won't be visible
   if (!_refreshControl.isRefreshing) {
-    UIScrollView *scrollView = _scrollViewComponentView.scrollView;
     CGPoint offset = {scrollView.contentOffset.x, scrollView.contentOffset.y - _refreshControl.frame.size.height};
     [scrollView setContentOffset:offset];
     [_refreshControl beginRefreshing];

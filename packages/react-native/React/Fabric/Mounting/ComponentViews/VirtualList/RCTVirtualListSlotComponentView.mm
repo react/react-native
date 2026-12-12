@@ -15,13 +15,15 @@
 
 using namespace facebook::react;
 
-static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
+static constexpr CGFloat kUnmeasuredSlotSize = -1.0;
 
 @implementation RCTVirtualListSlotComponentView {
   NSInteger _slotIndex;
   NSInteger _boundItemIndex;
-  CGFloat _measuredItemHeight;
+  BOOL _horizontal;
+  CGFloat _measuredItemSize;
   RNVirtualListSlotShadowNode::ConcreteState::Shared _state;
+  CGFloat _lastStateOffsetX;
   CGFloat _lastStateOffsetY;
 }
 
@@ -32,7 +34,9 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
     _props = defaultProps;
     _slotIndex = -1;
     _boundItemIndex = -1;
-    _measuredItemHeight = kUnmeasuredSlotHeight;
+    _horizontal = NO;
+    _measuredItemSize = kUnmeasuredSlotSize;
+    _lastStateOffsetX = NAN;
     _lastStateOffsetY = NAN;
   }
   return self;
@@ -48,20 +52,27 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
   return _boundItemIndex;
 }
 
-- (CGFloat)measuredItemHeight
+- (BOOL)horizontal
 {
-  return _measuredItemHeight;
+  return _horizontal;
+}
+
+- (CGFloat)measuredItemSize
+{
+  return _measuredItemSize;
 }
 
 - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &)oldProps
 {
   const auto &newProps = static_cast<const RNVirtualListSlotProps &>(*props);
   const BOOL bindingChanged = (_boundItemIndex != newProps.boundItemIndex);
+  const BOOL axisChanged = (_horizontal != (newProps.horizontal ? YES : NO));
   const BOOL changed = (_slotIndex != newProps.slotIndex) || bindingChanged;
   _slotIndex = newProps.slotIndex;
   _boundItemIndex = newProps.boundItemIndex;
-  if (bindingChanged) {
-    _measuredItemHeight = kUnmeasuredSlotHeight;
+  _horizontal = newProps.horizontal ? YES : NO;
+  if (bindingChanged || axisChanged) {
+    _measuredItemSize = kUnmeasuredSlotSize;
   }
 
   [super updateProps:props oldProps:oldProps];
@@ -74,23 +85,30 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
 - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
            oldLayoutMetrics:(const LayoutMetrics &)oldLayoutMetrics
 {
-  // Preserve parent-controlled y origin while applying Yoga's measured width/height.
-  const CGFloat currentY = self.frame.origin.y;
+  // Preserve parent-controlled main-axis origin while applying Yoga's measured size.
+  const CGPoint currentOrigin = self.frame.origin;
   [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
   CGRect frame = self.frame;
-  if (frame.origin.y != currentY) {
-    frame.origin.y = currentY;
-    self.frame = frame;
+  if (_horizontal) {
+    if (frame.origin.x != currentOrigin.x) {
+      frame.origin.x = currentOrigin.x;
+      self.frame = frame;
+    }
+  } else {
+    if (frame.origin.y != currentOrigin.y) {
+      frame.origin.y = currentOrigin.y;
+      self.frame = frame;
+    }
   }
 
-  const CGFloat newHeight = layoutMetrics.frame.size.height;
-  if (fabs(newHeight - _measuredItemHeight) >= 0.5) {
-    _measuredItemHeight = newHeight;
+  const CGFloat newSize = _horizontal ? layoutMetrics.frame.size.width : layoutMetrics.frame.size.height;
+  if (fabs(newSize - _measuredItemSize) >= 0.5) {
+    _measuredItemSize = newSize;
     if (_boundItemIndex >= 0) {
-      [_slotDelegate virtualListSlotDidMeasureHeight:self
-                                           slotIndex:_slotIndex
-                                      boundItemIndex:_boundItemIndex
-                                              height:newHeight];
+      [_slotDelegate virtualListSlotDidMeasureSize:self
+                                         slotIndex:_slotIndex
+                                    boundItemIndex:_boundItemIndex
+                                              size:newSize];
     }
   }
 }
@@ -100,18 +118,23 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
   _state = std::static_pointer_cast<const RNVirtualListSlotShadowNode::ConcreteState>(state);
 }
 
-- (void)updateShadowStateOffsetY:(CGFloat)offsetY
+- (void)updateShadowStateOffsetX:(CGFloat)offsetX offsetY:(CGFloat)offsetY
 {
   if (!_state) {
     return;
   }
-  if (!isnan(_lastStateOffsetY) && fabs(offsetY - _lastStateOffsetY) < 0.5) {
+  const BOOL xSame = !isnan(_lastStateOffsetX) && fabs(offsetX - _lastStateOffsetX) < 0.5;
+  const BOOL ySame = !isnan(_lastStateOffsetY) && fabs(offsetY - _lastStateOffsetY) < 0.5;
+  if (xSame && ySame) {
     return;
   }
+  _lastStateOffsetX = offsetX;
   _lastStateOffsetY = offsetY;
+  const Float targetX = static_cast<Float>(offsetX);
   const Float targetY = static_cast<Float>(offsetY);
-  _state->updateState([targetY](const RNVirtualListSlotShadowNode::ConcreteState::Data &oldData) {
+  _state->updateState([targetX, targetY](const RNVirtualListSlotShadowNode::ConcreteState::Data &oldData) {
     auto next = oldData;
+    next.offsetX = targetX;
     next.offsetY = targetY;
     return std::make_shared<const RNVirtualListSlotShadowNode::ConcreteState::Data>(next);
   });
@@ -122,9 +145,12 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
   [super prepareForRecycle];
   _slotIndex = -1;
   _boundItemIndex = -1;
-  _measuredItemHeight = kUnmeasuredSlotHeight;
+  _horizontal = NO;
+  _measuredItemSize = kUnmeasuredSlotSize;
   _state.reset();
+  _lastStateOffsetX = NAN;
   _lastStateOffsetY = NAN;
+  self.layer.zPosition = 0.0;
   _slotDelegate = nil;
 }
 

@@ -19,6 +19,10 @@
 #import "RCTFabricComponentsPlugins.h"
 
 using namespace facebook::react;
+namespace jsi = facebook::jsi;
+
+static constexpr CGFloat kBlurFlingVelocityPtPerSec = 2500.0;
+static constexpr size_t kMaxBlurSyncBinds = 2;
 
 @interface RCTVirtualListComponentView () <
     UIScrollViewDelegate,
@@ -32,12 +36,20 @@ using namespace facebook::react;
   VirtualListLayoutEngine::LayoutPlan _plan;
   NSMutableDictionary<NSNumber *, RCTVirtualListSlotComponentView *> *_slotViews;
   RNVirtualListShadowNode::ConcreteState::Shared _state;
-  CGFloat _lastContentOffsetY;
-  CGFloat _lastStateContentOffsetY;
+  BOOL _horizontal;
+  CGFloat _lastContentOffset;
+  CFTimeInterval _lastScrollTimestamp;
+  CGFloat _currentVelocityPtPerSec;
+  CGFloat _lastStateContentOffset;
   CFTimeInterval _lastStateUpdateTime;
   BOOL _suppressScrollEvent;
   BOOL _inLayoutPass;
+  CGFloat _endReachedThreshold;
+  CGFloat _startReachedThreshold;
   NSInteger _lastEndReachedItemCount;
+  BOOL _startReachedArmed;
+  NSInteger _lastFirstVisibleIndex;
+  NSInteger _lastLastVisibleIndex;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -47,17 +59,26 @@ using namespace facebook::react;
     _props = defaultProps;
 
     _slotViews = [NSMutableDictionary new];
-    _lastContentOffsetY = 0.0;
-    _lastStateContentOffsetY = NAN;
+    _horizontal = NO;
+    _lastContentOffset = 0.0;
+    _lastScrollTimestamp = 0.0;
+    _currentVelocityPtPerSec = 0.0;
+    _lastStateContentOffset = NAN;
     _lastStateUpdateTime = 0.0;
+    _endReachedThreshold = 0.5;
+    _startReachedThreshold = 0.5;
     _lastEndReachedItemCount = -1;
+    _startReachedArmed = NO;
+    _lastFirstVisibleIndex = -1;
+    _lastLastVisibleIndex = -1;
 
     _scrollView = [[UIScrollView alloc] initWithFrame:self.bounds];
     _scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _scrollView.delegate = self;
     _scrollView.showsVerticalScrollIndicator = YES;
-    _scrollView.showsHorizontalScrollIndicator = NO;
+    _scrollView.showsHorizontalScrollIndicator = YES;
     _scrollView.alwaysBounceVertical = YES;
+    _scrollView.alwaysBounceHorizontal = NO;
     [self addSubview:_scrollView];
 
     _engine.setSlotCount(defaultProps->slotCount);
@@ -67,15 +88,25 @@ using namespace facebook::react;
   return self;
 }
 
+- (CGFloat)viewportSize
+{
+  return _horizontal ? self.bounds.size.width : self.bounds.size.height;
+}
+
+- (CGFloat)currentScrollOffset
+{
+  return _horizontal ? _scrollView.contentOffset.x : _scrollView.contentOffset.y;
+}
+
 - (void)layoutSubviews
 {
   [super layoutSubviews];
   if (!CGRectEqualToRect(_scrollView.frame, self.bounds)) {
     _scrollView.frame = self.bounds;
   }
-  const CGFloat viewportHeight = self.bounds.size.height;
-  if (viewportHeight > 0.0 && fabs(viewportHeight - _engine.getViewportHeight()) >= 0.5) {
-    _engine.setViewportHeight(viewportHeight);
+  const CGFloat vp = [self viewportSize];
+  if (vp > 0.0 && fabs(vp - _engine.getViewportHeight()) >= 0.5) {
+    _engine.setViewportHeight(vp);
     [self layoutSlotsAllowSyncBind:NO];
   }
 }
@@ -135,6 +166,13 @@ using namespace facebook::react;
     }
     needsLayout = YES;
   }
+  if (oldViewProps.itemTypes != newViewProps.itemTypes) {
+    _engine.setItemTypes(newViewProps.itemTypes);
+  }
+  if (oldViewProps.stickyHeaderIndices != newViewProps.stickyHeaderIndices) {
+    _engine.setStickyHeaderIndices(newViewProps.stickyHeaderIndices);
+    needsLayout = YES;
+  }
   if (oldViewProps.slotCount != newViewProps.slotCount) {
     _engine.setSlotCount(newViewProps.slotCount);
     needsLayout = YES;
@@ -152,8 +190,30 @@ using namespace facebook::react;
     _engine.setContentInsets(newViewProps.contentInsetTop, newViewProps.contentInsetBottom);
     needsLayout = YES;
   }
+  if (oldViewProps.horizontal != newViewProps.horizontal) {
+    _horizontal = newViewProps.horizontal ? YES : NO;
+    _scrollView.alwaysBounceVertical = !_horizontal;
+    _scrollView.alwaysBounceHorizontal = _horizontal;
+    const CGFloat vp = [self viewportSize];
+    if (vp > 0.0) {
+      _engine.setViewportHeight(vp);
+    }
+    needsLayout = YES;
+  }
+  if (oldViewProps.scrollEnabled != newViewProps.scrollEnabled) {
+    _scrollView.scrollEnabled = newViewProps.scrollEnabled;
+  }
   if (oldViewProps.showsVerticalScrollIndicator != newViewProps.showsVerticalScrollIndicator) {
     _scrollView.showsVerticalScrollIndicator = newViewProps.showsVerticalScrollIndicator;
+  }
+  if (oldViewProps.showsHorizontalScrollIndicator != newViewProps.showsHorizontalScrollIndicator) {
+    _scrollView.showsHorizontalScrollIndicator = newViewProps.showsHorizontalScrollIndicator;
+  }
+  if (oldViewProps.endReachedThreshold != newViewProps.endReachedThreshold) {
+    _endReachedThreshold = MAX(0.0, newViewProps.endReachedThreshold);
+  }
+  if (oldViewProps.startReachedThreshold != newViewProps.startReachedThreshold) {
+    _startReachedThreshold = MAX(0.0, newViewProps.startReachedThreshold);
   }
 
   [super updateProps:props oldProps:oldProps];
@@ -179,32 +239,58 @@ using namespace facebook::react;
   }
 }
 
-- (void)virtualListSlotDidMeasureHeight:(UIView *)slotView
-                              slotIndex:(NSInteger)slotIndex
-                         boundItemIndex:(NSInteger)boundItemIndex
-                                 height:(CGFloat)height
+- (void)virtualListSlotDidMeasureSize:(UIView *)slotView
+                            slotIndex:(NSInteger)slotIndex
+                       boundItemIndex:(NSInteger)boundItemIndex
+                                 size:(CGFloat)size
 {
-  if (boundItemIndex < 0 || height < 0.0) {
+  if (boundItemIndex < 0 || size < 0.0) {
     return;
   }
-  if (_engine.recordMeasuredHeight(static_cast<int32_t>(boundItemIndex), height) && !_inLayoutPass) {
+  if (_engine.recordMeasuredHeight(static_cast<int32_t>(boundItemIndex), size) && !_inLayoutPass) {
     [self layoutSlotsAllowSyncBind:NO];
   }
 }
 
 #pragma mark - UIScrollViewDelegate
 
+- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView
+{
+  [self emitScrollLifecycleEvent:@"scrollBeginDrag"];
+}
+
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView
+                     withVelocity:(CGPoint)velocity
+              targetContentOffset:(inout CGPoint *)targetContentOffset
+{
+  // Kick off directional velocity-scaled prefetch immediately on fling release.
+  const CGFloat velPtPerSec = (_horizontal ? velocity.x : velocity.y) * 1000.0;
+  _currentVelocityPtPerSec = velPtPerSec;
+  _engine.setScrollVelocity(velPtPerSec);
+  if (fabs(velPtPerSec) > 50.0) {
+    [self layoutSlotsAllowSyncBind:NO];
+  }
+}
+
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView
 {
   if (_suppressScrollEvent) {
     return;
   }
-  const CGFloat currentY = scrollView.contentOffset.y;
-  const CGFloat deltaY = currentY - _lastContentOffsetY;
-  _lastContentOffsetY = currentY;
+  const CGFloat currentPos = [self currentScrollOffset];
+  const CGFloat delta = currentPos - _lastContentOffset;
+  _lastContentOffset = currentPos;
 
-  if (fabs(deltaY) > 0.0) {
-    _engine.scrollBy(deltaY);
+  const CFTimeInterval now = CACurrentMediaTime();
+  if (_lastScrollTimestamp > 0.0) {
+    const CFTimeInterval dt = MAX(0.004, now - _lastScrollTimestamp);
+    _currentVelocityPtPerSec = delta / dt;
+    _engine.setScrollVelocity(_currentVelocityPtPerSec);
+  }
+  _lastScrollTimestamp = now;
+
+  if (fabs(delta) > 0.0) {
+    _engine.scrollBy(delta);
     [self layoutSlotsAllowSyncBind:YES];
     [self updateShadowScrollOffsetForce:NO];
     [self emitScrollEvent];
@@ -213,14 +299,27 @@ using namespace facebook::react;
 
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate
 {
+  [self emitScrollLifecycleEvent:@"scrollEndDrag"];
   if (!decelerate) {
+    _currentVelocityPtPerSec = 0.0;
+    _lastScrollTimestamp = 0.0;
+    _engine.setScrollVelocity(0.0);
     [self updateShadowScrollOffsetForce:YES];
   }
 }
 
+- (void)scrollViewWillBeginDecelerating:(UIScrollView *)scrollView
+{
+  [self emitScrollLifecycleEvent:@"momentumScrollBegin"];
+}
+
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView
 {
+  _currentVelocityPtPerSec = 0.0;
+  _lastScrollTimestamp = 0.0;
+  _engine.setScrollVelocity(0.0);
   [self updateShadowScrollOffsetForce:YES];
+  [self emitScrollLifecycleEvent:@"momentumScrollEnd"];
 }
 
 #pragma mark - Commands
@@ -230,9 +329,14 @@ using namespace facebook::react;
   RCTRNVirtualListHandleCommand(self, commandName, args);
 }
 
-- (void)scrollToIndex:(NSInteger)index animated:(BOOL)animated
+- (void)scrollToIndex:(NSInteger)index
+         viewPosition:(double)viewPosition
+           viewOffset:(double)viewOffset
+             animated:(BOOL)animated
 {
-  _engine.scrollToIndex(static_cast<int32_t>(index));
+  _currentVelocityPtPerSec = 0.0;
+  _engine.setScrollVelocity(0.0);
+  _engine.scrollToIndex(static_cast<int32_t>(index), viewPosition, viewOffset);
   [self layoutSlotsAllowSyncBind:!animated];
   [self syncScrollViewContentOffsetAnimated:animated];
   [self updateShadowScrollOffsetForce:YES];
@@ -241,6 +345,8 @@ using namespace facebook::react;
 
 - (void)scrollToOffset:(double)offset animated:(BOOL)animated
 {
+  _currentVelocityPtPerSec = 0.0;
+  _engine.setScrollVelocity(0.0);
   _engine.scrollToOffset(offset);
   [self layoutSlotsAllowSyncBind:!animated];
   [self syncScrollViewContentOffsetAnimated:animated];
@@ -255,17 +361,20 @@ using namespace facebook::react;
   if (!_state) {
     return;
   }
-  const CGFloat offsetY = _scrollView.contentOffset.y;
-  if (!isnan(_lastStateContentOffsetY) && fabs(offsetY - _lastStateContentOffsetY) < 0.5) {
+  const CGFloat offset = [self currentScrollOffset];
+  if (!isnan(_lastStateContentOffset) && fabs(offset - _lastStateContentOffset) < 0.5) {
     return;
   }
   const CFTimeInterval now = CACurrentMediaTime();
   if (!force && now - _lastStateUpdateTime < 0.1) {
     return;
   }
-  _lastStateContentOffsetY = offsetY;
+  _lastStateContentOffset = offset;
   _lastStateUpdateTime = now;
-  const Point nextOffset{0.0f, static_cast<Float>(offsetY)};
+  const facebook::react::Point nextOffset{
+      _horizontal ? static_cast<Float>(offset) : 0.0f,
+      _horizontal ? 0.0f : static_cast<Float>(offset),
+  };
   _state->updateState([nextOffset](const RNVirtualListShadowNode::ConcreteState::Data &oldData) {
     auto next = oldData;
     next.contentOffset = nextOffset;
@@ -275,70 +384,110 @@ using namespace facebook::react;
 
 - (void)syncScrollViewContentOffsetAnimated:(BOOL)animated
 {
-  const CGFloat targetY = MAX(0.0, _plan.estimatedScrollOffset);
+  const CGFloat target = MAX(0.0, _plan.estimatedScrollOffset);
   _suppressScrollEvent = YES;
-  _lastContentOffsetY = targetY;
-  [_scrollView setContentOffset:CGPointMake(0.0, targetY) animated:animated];
+  _lastContentOffset = target;
+  const CGPoint targetPoint = _horizontal ? CGPointMake(target, 0.0) : CGPointMake(0.0, target);
+  [_scrollView setContentOffset:targetPoint animated:animated];
   _suppressScrollEvent = NO;
 }
 
 - (void)layoutSlotsAllowSyncBind:(BOOL)allowSyncBind
 {
-  if (_inLayoutPass || self.bounds.size.height <= 0.0 || _engine.getItemCount() == 0) {
+  const CGFloat vp = [self viewportSize];
+  if (_inLayoutPass || vp <= 0.0 || _engine.getItemCount() == 0) {
     return;
   }
   _inLayoutPass = YES;
 
   _engine.computeLayout(_plan);
 
-  const CGFloat contentHeight = MAX(self.bounds.size.height, _plan.estimatedContentHeight);
-  if (fabs(_scrollView.contentSize.height - contentHeight) >= 1.0 ||
-      fabs(_scrollView.contentSize.width - self.bounds.size.width) >= 1.0) {
+  const CGFloat contentSizeMain = MAX(vp, _plan.estimatedContentHeight);
+  const CGSize desiredContentSize = _horizontal ? CGSizeMake(contentSizeMain, self.bounds.size.height)
+                                                : CGSizeMake(self.bounds.size.width, contentSizeMain);
+  if (fabs(_scrollView.contentSize.height - desiredContentSize.height) >= 1.0 ||
+      fabs(_scrollView.contentSize.width - desiredContentSize.width) >= 1.0) {
     _suppressScrollEvent = YES;
-    _scrollView.contentSize = CGSizeMake(self.bounds.size.width, contentHeight);
+    _scrollView.contentSize = desiredContentSize;
     _suppressScrollEvent = NO;
   }
 
-  const CGFloat viewportOriginY = _scrollView.contentOffset.y;
+  const CGFloat viewportOrigin = [self currentScrollOffset];
   for (const auto &placement : _plan.placements) {
     RCTVirtualListSlotComponentView *slot = _slotViews[@(placement.slotIndex)];
     if (!slot) {
       continue;
     }
-    const CGFloat targetY = viewportOriginY + placement.y;
+    const CGFloat targetPos = viewportOrigin + placement.y;
     CGRect frame = slot.frame;
-    frame.origin.y = targetY;
+    if (_horizontal) {
+      frame.origin.x = targetPos;
+      frame.origin.y = 0.0;
+    } else {
+      frame.origin.x = 0.0;
+      frame.origin.y = targetPos;
+    }
     slot.frame = frame;
     slot.hidden = !placement.visible;
-    const CGFloat stateOffsetY = (placement.y <= -50000.0) ? -10000.0 : targetY;
-    [slot updateShadowStateOffsetY:stateOffsetY];
+    slot.layer.zPosition = placement.sticky ? 10.0 : 0.0;
+    const CGFloat stateOffset = (placement.y <= -50000.0) ? -10000.0 : targetPos;
+    if (_horizontal) {
+      [slot updateShadowStateOffsetX:stateOffset offsetY:0.0];
+    } else {
+      [slot updateShadowStateOffsetX:0.0 offsetY:stateOffset];
+    }
   }
 
   if (!_plan.bindRequests.empty()) {
     const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
     if (canSync) {
-      [self emitBindSlotsEventSynchronous:YES onlyUrgent:YES excludeUrgent:NO];
-      [self emitBindSlotsEventSynchronous:NO onlyUrgent:NO excludeUrgent:YES];
+      const size_t maxSync =
+          (fabs(_currentVelocityPtPerSec) > kBlurFlingVelocityPtPerSec) ? kMaxBlurSyncBinds : _plan.bindRequests.size();
+      [self emitBindSlotsEventSynchronous:YES maxUrgent:maxSync skipFirstUrgent:0];
+      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:maxSync];
     } else {
-      [self emitBindSlotsEventSynchronous:NO onlyUrgent:NO excludeUrgent:NO];
+      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:0];
+    }
+  }
+
+  if (_plan.firstVisibleIndex != _lastFirstVisibleIndex || _plan.lastVisibleIndex != _lastLastVisibleIndex) {
+    _lastFirstVisibleIndex = _plan.firstVisibleIndex;
+    _lastLastVisibleIndex = _plan.lastVisibleIndex;
+    if (_eventEmitter) {
+      static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter)
+          .onVisibleRangeChange({
+              .firstVisibleIndex = _plan.firstVisibleIndex,
+              .lastVisibleIndex = _plan.lastVisibleIndex,
+          });
     }
   }
 
   const int32_t itemCount = _engine.getItemCount();
-  if (_plan.lastVisibleIndex >= 0 && itemCount > 0 && _plan.lastVisibleIndex >= itemCount - 3 &&
-      _lastEndReachedItemCount != itemCount) {
+  const double distanceFromEnd = MAX(0.0, _plan.estimatedContentHeight - (_plan.estimatedScrollOffset + vp));
+  if (itemCount > 0 && distanceFromEnd <= vp * _endReachedThreshold && _lastEndReachedItemCount != itemCount) {
     _lastEndReachedItemCount = itemCount;
-    const double distanceFromEnd =
-        MAX(0.0, _plan.estimatedContentHeight - (_plan.estimatedScrollOffset + self.bounds.size.height));
     if (_eventEmitter) {
       static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter).onEndReached({.distanceFromEnd = distanceFromEnd});
+    }
+  }
+
+  const double distanceFromStart = MAX(0.0, _plan.estimatedScrollOffset);
+  if (distanceFromStart > vp * _startReachedThreshold) {
+    _startReachedArmed = YES;
+  } else if (_startReachedArmed && itemCount > 0) {
+    _startReachedArmed = NO;
+    if (_eventEmitter) {
+      static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter)
+          .onStartReached({.distanceFromStart = distanceFromStart});
     }
   }
 
   _inLayoutPass = NO;
 }
 
-- (void)emitBindSlotsEventSynchronous:(BOOL)synchronous onlyUrgent:(BOOL)onlyUrgent excludeUrgent:(BOOL)excludeUrgent
+- (void)emitBindSlotsEventSynchronous:(BOOL)synchronous
+                            maxUrgent:(size_t)maxUrgent
+                      skipFirstUrgent:(size_t)skipFirstUrgent
 {
   if (!_eventEmitter) {
     return;
@@ -348,11 +497,16 @@ using namespace facebook::react;
   event.synchronous = synchronous;
   event.slotIndices.reserve(_plan.bindRequests.size());
   event.itemIndices.reserve(_plan.bindRequests.size());
+
+  size_t urgentSeen = 0;
   for (const auto &req : _plan.bindRequests) {
-    if (onlyUrgent && !req.urgent) {
-      continue;
-    }
-    if (excludeUrgent && req.urgent) {
+    if (synchronous) {
+      if (!req.urgent || urgentSeen >= maxUrgent) {
+        continue;
+      }
+      urgentSeen++;
+    } else if (skipFirstUrgent > 0 && req.urgent && urgentSeen < skipFirstUrgent) {
+      urgentSeen++;
       continue;
     }
     event.slotIndices.push_back(req.slotIndex);
@@ -361,6 +515,7 @@ using namespace facebook::react;
   if (event.slotIndices.empty()) {
     return;
   }
+
   if (synchronous) {
     emitter.experimental_flushSync([&emitter, event = std::move(event)]() {
       emitter.dispatchEvent(
@@ -385,17 +540,59 @@ using namespace facebook::react;
   }
 }
 
+- (RNVirtualListEventEmitter::OnScroll)buildScrollPayload
+{
+  const double scrollX = _horizontal ? _plan.estimatedScrollOffset : 0.0;
+  const double scrollY = _horizontal ? 0.0 : _plan.estimatedScrollOffset;
+  const double contentW = _horizontal ? _plan.estimatedContentHeight : self.bounds.size.width;
+  const double contentH = _horizontal ? self.bounds.size.height : _plan.estimatedContentHeight;
+  return {
+      .contentOffset = {.x = scrollX, .y = scrollY},
+      .contentSize = {.width = contentW, .height = contentH},
+      .layoutMeasurement = {.width = self.bounds.size.width, .height = self.bounds.size.height},
+  };
+}
+
 - (void)emitScrollEvent
 {
   if (!_eventEmitter) {
     return;
   }
-  static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter)
-      .onScroll({
-          .contentOffset = {.x = 0.0, .y = _plan.estimatedScrollOffset},
-          .contentSize = {.width = self.bounds.size.width, .height = _plan.estimatedContentHeight},
-          .layoutMeasurement = {.width = self.bounds.size.width, .height = self.bounds.size.height},
-      });
+  static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter).onScroll([self buildScrollPayload]);
+}
+
+- (void)emitScrollLifecycleEvent:(NSString *)eventName
+{
+  if (!_eventEmitter) {
+    return;
+  }
+  const auto &emitter = static_cast<const RNVirtualListEventEmitter &>(*_eventEmitter);
+  const auto payload = [self buildScrollPayload];
+  if ([eventName isEqualToString:@"scrollBeginDrag"]) {
+    emitter.onScrollBeginDrag({
+        .contentOffset = {payload.contentOffset.x, payload.contentOffset.y},
+        .contentSize = {payload.contentSize.width, payload.contentSize.height},
+        .layoutMeasurement = {payload.layoutMeasurement.width, payload.layoutMeasurement.height},
+    });
+  } else if ([eventName isEqualToString:@"scrollEndDrag"]) {
+    emitter.onScrollEndDrag({
+        .contentOffset = {payload.contentOffset.x, payload.contentOffset.y},
+        .contentSize = {payload.contentSize.width, payload.contentSize.height},
+        .layoutMeasurement = {payload.layoutMeasurement.width, payload.layoutMeasurement.height},
+    });
+  } else if ([eventName isEqualToString:@"momentumScrollBegin"]) {
+    emitter.onMomentumScrollBegin({
+        .contentOffset = {payload.contentOffset.x, payload.contentOffset.y},
+        .contentSize = {payload.contentSize.width, payload.contentSize.height},
+        .layoutMeasurement = {payload.layoutMeasurement.width, payload.layoutMeasurement.height},
+    });
+  } else if ([eventName isEqualToString:@"momentumScrollEnd"]) {
+    emitter.onMomentumScrollEnd({
+        .contentOffset = {payload.contentOffset.x, payload.contentOffset.y},
+        .contentSize = {payload.contentSize.width, payload.contentSize.height},
+        .layoutMeasurement = {payload.layoutMeasurement.width, payload.layoutMeasurement.height},
+    });
+  }
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider

@@ -25,15 +25,18 @@ class JVirtualListLayoutEngine : public facebook::jni::HybridClass<JVirtualListL
 
   void setItemCount(jint count);
   void setItemKeys(facebook::jni::alias_ref<facebook::jni::JArrayClass<facebook::jni::JString>> keys);
+  void setItemTypes(facebook::jni::alias_ref<facebook::jni::JArrayInt> types);
+  void setStickyHeaderIndices(facebook::jni::alias_ref<facebook::jni::JArrayInt> indices);
   void setSlotCount(jint count);
   void setViewportHeight(jdouble height);
   void setEstimatedItemHeight(jdouble height);
   void setPrefetchDistance(jdouble distance);
   void setContentInsets(jdouble top, jdouble bottom);
+  void setScrollVelocity(jdouble velocityPerSec);
   void onSlotBound(jint slotIndex, jint boundItemIndex);
   jboolean recordMeasuredHeight(jint itemIndex, jdouble height);
   jdouble scrollBy(jdouble deltaY);
-  void scrollToIndex(jint index);
+  void scrollToIndex(jint index, jdouble viewPosition, jdouble viewOffset);
   void scrollToOffset(jdouble offset);
   jlong computeLayout(
       facebook::jni::alias_ref<facebook::jni::JArrayInt> outPlacements,

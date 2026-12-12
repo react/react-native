@@ -45,23 +45,26 @@ internal class VirtualListBindSlotsEvent(
 internal class VirtualListScrollEvent(
     surfaceId: Int,
     viewTag: Int,
+    private val scrollEventName: String,
+    private val scrollX: Double,
     private val scrollY: Double,
     private val contentWidth: Double,
     private val contentHeight: Double,
     private val viewportWidth: Double,
     private val viewportHeight: Double,
+    private val coalescable: Boolean = true,
 ) : Event<VirtualListScrollEvent>(surfaceId, viewTag) {
 
-  override fun getEventName(): String = "topScroll"
+  override fun getEventName(): String = scrollEventName
 
-  override fun canCoalesce(): Boolean = true
+  override fun canCoalesce(): Boolean = coalescable
 
   override fun getEventData(): WritableMap =
       Arguments.createMap().apply {
         putMap(
             "contentOffset",
             Arguments.createMap().apply {
-              putDouble("x", 0.0)
+              putDouble("x", scrollX.toFloat().pxToDp().toDouble())
               putDouble("y", scrollY.toFloat().pxToDp().toDouble())
             },
         )
@@ -95,5 +98,39 @@ internal class VirtualListEndReachedEvent(
   override fun getEventData(): WritableMap =
       Arguments.createMap().apply {
         putDouble("distanceFromEnd", distanceFromEnd.toFloat().pxToDp().toDouble())
+      }
+}
+
+internal class VirtualListStartReachedEvent(
+    surfaceId: Int,
+    viewTag: Int,
+    private val distanceFromStart: Double,
+) : Event<VirtualListStartReachedEvent>(surfaceId, viewTag) {
+
+  override fun getEventName(): String = "topStartReached"
+
+  override fun canCoalesce(): Boolean = true
+
+  override fun getEventData(): WritableMap =
+      Arguments.createMap().apply {
+        putDouble("distanceFromStart", distanceFromStart.toFloat().pxToDp().toDouble())
+      }
+}
+
+internal class VirtualListVisibleRangeEvent(
+    surfaceId: Int,
+    viewTag: Int,
+    private val firstVisibleIndex: Int,
+    private val lastVisibleIndex: Int,
+) : Event<VirtualListVisibleRangeEvent>(surfaceId, viewTag) {
+
+  override fun getEventName(): String = "topVisibleRangeChange"
+
+  override fun canCoalesce(): Boolean = true
+
+  override fun getEventData(): WritableMap =
+      Arguments.createMap().apply {
+        putInt("firstVisibleIndex", firstVisibleIndex)
+        putInt("lastVisibleIndex", lastVisibleIndex)
       }
 }

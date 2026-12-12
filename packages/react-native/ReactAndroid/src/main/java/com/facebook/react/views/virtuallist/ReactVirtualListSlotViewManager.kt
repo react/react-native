@@ -47,7 +47,14 @@ internal class ReactVirtualListSlotViewManager :
   override fun setBoundItemIndex(view: ReactVirtualListSlotView, value: Int) {
     if (view.boundItemIndex != value) {
       view.boundItemIndex = value
-      view.resetMeasuredHeight()
+      view.resetMeasuredSize()
+    }
+  }
+
+  override fun setHorizontal(view: ReactVirtualListSlotView, value: Boolean) {
+    if (view.horizontal != value) {
+      view.horizontal = value
+      view.resetMeasuredSize()
     }
   }
 

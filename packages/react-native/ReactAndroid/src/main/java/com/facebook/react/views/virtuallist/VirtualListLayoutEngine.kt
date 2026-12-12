@@ -23,6 +23,10 @@ internal class VirtualListLayoutEngine {
 
   external fun setItemKeys(keys: Array<String>?)
 
+  external fun setItemTypes(types: IntArray?)
+
+  external fun setStickyHeaderIndices(indices: IntArray?)
+
   external fun setSlotCount(count: Int)
 
   external fun setViewportHeight(height: Double)
@@ -33,13 +37,15 @@ internal class VirtualListLayoutEngine {
 
   external fun setContentInsets(top: Double, bottom: Double)
 
+  external fun setScrollVelocity(velocityPerSec: Double)
+
   external fun onSlotBound(slotIndex: Int, boundItemIndex: Int)
 
   external fun recordMeasuredHeight(itemIndex: Int, height: Double): Boolean
 
   external fun scrollBy(deltaY: Double): Double
 
-  external fun scrollToIndex(index: Int)
+  external fun scrollToIndex(index: Int, viewPosition: Double, viewOffset: Double)
 
   external fun scrollToOffset(offset: Double)
 

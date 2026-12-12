@@ -5146,16 +5146,23 @@ public class com/facebook/react/viewmanagers/RNVirtualListManagerDelegate : com/
 }
 
 public abstract interface class com/facebook/react/viewmanagers/RNVirtualListManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
-	public abstract fun scrollToIndex (Landroid/view/View;IZ)V
+	public abstract fun scrollToIndex (Landroid/view/View;IDDZ)V
 	public abstract fun scrollToOffset (Landroid/view/View;DZ)V
 	public abstract fun setContentInsetBottom (Landroid/view/View;F)V
 	public abstract fun setContentInsetTop (Landroid/view/View;F)V
+	public abstract fun setEndReachedThreshold (Landroid/view/View;F)V
 	public abstract fun setEstimatedItemHeight (Landroid/view/View;F)V
+	public abstract fun setHorizontal (Landroid/view/View;Z)V
 	public abstract fun setItemCount (Landroid/view/View;I)V
 	public abstract fun setItemKeys (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;)V
+	public abstract fun setItemTypes (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;)V
 	public abstract fun setPrefetchDistance (Landroid/view/View;F)V
+	public abstract fun setScrollEnabled (Landroid/view/View;Z)V
+	public abstract fun setShowsHorizontalScrollIndicator (Landroid/view/View;Z)V
 	public abstract fun setShowsVerticalScrollIndicator (Landroid/view/View;Z)V
 	public abstract fun setSlotCount (Landroid/view/View;I)V
+	public abstract fun setStartReachedThreshold (Landroid/view/View;F)V
+	public abstract fun setStickyHeaderIndices (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;)V
 }
 
 public class com/facebook/react/viewmanagers/RNVirtualListSlotManagerDelegate : com/facebook/react/uimanager/BaseViewManagerDelegate {
@@ -5165,6 +5172,7 @@ public class com/facebook/react/viewmanagers/RNVirtualListSlotManagerDelegate : 
 
 public abstract interface class com/facebook/react/viewmanagers/RNVirtualListSlotManagerInterface : com/facebook/react/uimanager/ViewManagerWithGeneratedInterface {
 	public abstract fun setBoundItemIndex (Landroid/view/View;I)V
+	public abstract fun setHorizontal (Landroid/view/View;Z)V
 	public abstract fun setSlotIndex (Landroid/view/View;I)V
 }
 
