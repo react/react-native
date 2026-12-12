@@ -2981,6 +2981,12 @@ struct facebook::jsi::IRuntime::PointerValue {
   public virtual void invalidate() noexcept = 0;
 }
 
+class facebook::jsi::IValueOwnership : public facebook::jsi::ICast {
+  protected ~IValueOwnership() = default;
+  public static constexpr facebook::jsi::UUID uuid;
+  public virtual bool isOwnValue(const facebook::jsi::Value& value) = 0;
+}
+
 class facebook::jsi::Instrumentation {
   public using HeapStatsUpdate = std::tuple<uint64_t, uint64_t, uint64_t>;
   public virtual std::string flushAndDisableBridgeTrafficTrace() = 0;
