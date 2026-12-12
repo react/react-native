@@ -51,7 +51,13 @@ void mergeAnimatedRawProps(folly::dynamic &target, const folly::dynamic &source)
 std::shared_ptr<const std::vector<std::shared_ptr<const ShadowNode>>>
 childrenWithText(const ShadowNode &shadowNode, const ShadowNodeFragment &fragment, const std::string &text);
 
-class AnimatedPropsRegistry {
+/*
+ * Holds the latest animated props of each view until they are committed (see
+ * `AnimationBackendCommitHook`). As a `TransformOverrideProvider`, it gives
+ * layout queries the animated `transform` of a view, which is applied to the
+ * mounted view without a commit.
+ */
+class AnimatedPropsRegistry final : public LayoutableShadowNode::TransformOverrideProvider {
  public:
   void update(const std::vector<AnimationMutations> &batches);
   void initializeSurface(SurfaceId surfaceId);
@@ -59,9 +65,17 @@ class AnimatedPropsRegistry {
   void clearOnSurfaceStop(SurfaceId surfaceId);
   std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>> getMap(SurfaceId surfaceId);
 
+  /*
+   * Returns the transform of `shadowNode` with its animated `transform` and
+   * `transformOrigin` (pending or applied) in place of the committed ones, or
+   * `std::nullopt` when neither is animated. Unlike `getMap`, it leaves the
+   * pending updates in place.
+   */
+  std::optional<Transform> getTransformOverride(const LayoutableShadowNode &shadowNode) const override;
+
  private:
   std::unordered_map<SurfaceId, SurfaceContext> surfaceContexts_;
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
 };
 
 inline void updateProp(const PropName propName, BaseViewProps &viewProps, const PropsSnapshot &snapshot)

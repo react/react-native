@@ -646,6 +646,7 @@ class facebook::react::AnimationBackend : public facebook::react::UIManagerAnima
   public AnimationBackend(std::shared_ptr<facebook::react::AnimationChoreographer> animationChoreographer, std::shared_ptr<facebook::react::UIManager> uiManager);
   public using PauseCallback = std::function<void()>;
   public using ResumeCallback = std::function<void()>;
+  public virtual const facebook::react::LayoutableShadowNode::TransformOverrideProvider* getTransformOverrideProvider() const override;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) override;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) override;
@@ -1518,7 +1519,8 @@ class facebook::react::LayoutableShadowNode : public facebook::react::ShadowNode
   public static facebook::react::LayoutMetrics computeLayoutMetricsFromRoot(const facebook::react::ShadowNodeFamily& descendantNodeFamily, const facebook::react::LayoutableShadowNode& rootNode, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNode::AncestorList& ancestors, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
   public static facebook::react::LayoutMetrics computeRelativeLayoutMetrics(const facebook::react::ShadowNodeFamily& descendantNodeFamily, const facebook::react::LayoutableShadowNode& ancestorNode, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy);
-  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point);
+  public static facebook::react::Transform resolveTransform(const facebook::react::LayoutableShadowNode& shadowNode, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider);
+  public static std::shared_ptr<const facebook::react::ShadowNode> findNodeAtPoint(const std::shared_ptr<const facebook::react::ShadowNode>& node, facebook::react::Point point, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
   public using UnsharedList = std::vector<facebook::react::LayoutableShadowNode*>;
   public virtual Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const;
   public virtual bool canBeTouchTarget() const;
@@ -1535,11 +1537,17 @@ class facebook::react::LayoutableShadowNode : public facebook::react::ShadowNode
   public void setLayoutMetrics(facebook::react::LayoutMetrics layoutMetrics);
 }
 
+class facebook::react::LayoutableShadowNode::TransformOverrideProvider {
+  public virtual std::optional<facebook::react::Transform> getTransformOverride(const facebook::react::LayoutableShadowNode& shadowNode) const = 0;
+  public virtual ~TransformOverrideProvider() = default;
+}
+
 struct facebook::react::LayoutableShadowNode::LayoutInspectingPolicy {
   public bool clipSpecifiedAncestor;
   public bool enableOverflowClipping;
   public bool includeTransform;
   public bool includeViewportOffset;
+  public const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider;
   public std::optional<facebook::react::EdgeMargins> clipMargin;
 }
 
@@ -2690,6 +2698,7 @@ class facebook::react::TurboModuleWithJSIBindings {
 
 class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public UIManager(const facebook::react::RuntimeExecutor& runtimeExecutor, std::shared_ptr<const facebook::react::ContextContainer> contextContainer);
+  public const facebook::react::LayoutableShadowNode::TransformOverrideProvider* getTransformOverrideProvider() const;
   public const facebook::react::ShadowTreeRegistry& getShadowTreeRegistry() const;
   public facebook::react::LayoutMetrics getRelativeLayoutMetrics(const facebook::react::ShadowNode& shadowNode, const facebook::react::ShadowNode* ancestorShadowNode, facebook::react::LayoutableShadowNode::LayoutInspectingPolicy policy) const;
   public facebook::react::ShadowTree::Unique stopSurface(facebook::react::SurfaceId surfaceId) const;
@@ -2739,6 +2748,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
 
 class facebook::react::UIManagerAnimationBackend {
   public using Callback = std::function<facebook::react::AnimationMutations(facebook::react::AnimationTimestamp)>;
+  public virtual const facebook::react::LayoutableShadowNode::TransformOverrideProvider* getTransformOverrideProvider() const;
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) = 0;
@@ -6142,11 +6152,11 @@ bool facebook::react::dom::isConnected(const facebook::react::RootShadowNode::Sh
 facebook::react::dom::DOMBorderWidthRounded facebook::react::dom::getBorderWidth(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::DOMOffset facebook::react::dom::getOffset(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::DOMPoint facebook::react::dom::getScrollPosition(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
-facebook::react::dom::DOMRect facebook::react::dom::getBoundingClientRect(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, bool includeTransform);
-facebook::react::dom::DOMRect facebook::react::dom::measureInWindow(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
+facebook::react::dom::DOMRect facebook::react::dom::getBoundingClientRect(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, bool includeTransform, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
+facebook::react::dom::DOMRect facebook::react::dom::measureInWindow(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
 facebook::react::dom::DOMSizeRounded facebook::react::dom::getInnerSize(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 facebook::react::dom::DOMSizeRounded facebook::react::dom::getScrollSize(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
-facebook::react::dom::RNMeasureRect facebook::react::dom::measure(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
+facebook::react::dom::RNMeasureRect facebook::react::dom::measure(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::LayoutableShadowNode::TransformOverrideProvider* transformOverrideProvider = nullptr);
 std::optional<facebook::react::dom::DOMRect> facebook::react::dom::measureLayout(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode, const facebook::react::ShadowNode& relativeToShadowNode);
 std::shared_ptr<const facebook::react::LinesMeasurements> facebook::react::dom::getTextLayoutLines(const facebook::react::RootShadowNode::Shared& currentRevision, const facebook::react::ShadowNode& shadowNode);
 std::shared_ptr<const facebook::react::ShadowNode> facebook::react::dom::getElementById(const std::shared_ptr<const facebook::react::ShadowNode>& currentRevision, const std::string& id);

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<39435989a7b708ece7f2bd31c9c9d113>>
+ * @generated SignedSource<<d29ac43bb5ca6a56babe8bcbc5641b96>>
  */
 
 /**
@@ -46,6 +46,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean
 
   @DoNotStrip public fun enableAliasedTextRoleInheritance(): Boolean
+
+  @DoNotStrip public fun enableAnimatedTransformsInLayoutQueries(): Boolean
 
   @DoNotStrip public fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean
 

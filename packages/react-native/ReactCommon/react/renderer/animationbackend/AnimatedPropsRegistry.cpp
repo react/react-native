@@ -12,6 +12,9 @@
 #include <cstring>
 #include "AnimatedProps.h"
 
+#include <react/renderer/components/view/conversions.h>
+#include <react/renderer/core/RawValue.h>
+
 namespace facebook::react {
 
 void mergeAnimatedRawProps(
@@ -172,6 +175,100 @@ AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
   }
 
   return {families, map};
+}
+
+namespace {
+
+struct AnimatedTransform {
+  std::optional<Transform> transform;
+  std::optional<TransformOrigin> transformOrigin;
+  std::optional<folly::dynamic> rawTransform;
+  std::optional<folly::dynamic> rawTransformOrigin;
+
+  // Called with the newest snapshot first, so the first value found wins.
+  void collect(const PropsSnapshot& snapshot) {
+    if (snapshot.props) {
+      if (!transform && snapshot.propNames.contains(TRANSFORM)) {
+        transform = snapshot.props->transform;
+      }
+      if (!transformOrigin && snapshot.propNames.contains(TRANSFORM_ORIGIN)) {
+        transformOrigin = snapshot.props->transformOrigin;
+      }
+    }
+    if (snapshot.rawProps && snapshot.rawProps->isObject()) {
+      if (const auto* value = snapshot.rawProps->get_ptr("transform");
+          !rawTransform && value != nullptr) {
+        rawTransform = *value;
+      }
+      if (const auto* value = snapshot.rawProps->get_ptr("transformOrigin");
+          !rawTransformOrigin && value != nullptr) {
+        rawTransformOrigin = *value;
+      }
+    }
+  }
+};
+
+// A null raw value resets the prop to its default, like on commit.
+template <typename T>
+T parseRawValue(const PropsParserContext& context, const folly::dynamic& raw) {
+  auto result = T{};
+  if (!raw.isNull()) {
+    fromRawValue(context, RawValue(raw), result);
+  }
+  return result;
+}
+
+} // namespace
+
+std::optional<Transform> AnimatedPropsRegistry::getTransformOverride(
+    const LayoutableShadowNode& shadowNode) const {
+  auto animated = AnimatedTransform{};
+  {
+    auto lock = std::lock_guard(mutex_);
+    auto contextIt = surfaceContexts_.find(shadowNode.getSurfaceId());
+    if (contextIt == surfaceContexts_.end()) {
+      return std::nullopt;
+    }
+    const auto& surfaceContext = contextIt->second;
+    const auto tag = shadowNode.getTag();
+    if (auto it = surfaceContext.pendingMap.find(tag);
+        it != surfaceContext.pendingMap.end()) {
+      animated.collect(*it->second);
+    }
+    if (surfaceContext.map) {
+      if (auto it = surfaceContext.map->find(tag);
+          it != surfaceContext.map->end()) {
+        animated.collect(*it->second);
+      }
+    }
+  }
+
+  if (!animated.transform && !animated.rawTransform &&
+      !animated.transformOrigin && !animated.rawTransformOrigin) {
+    return std::nullopt;
+  }
+
+  // The commit hook applies the raw props first and the typed props over
+  // them, so a typed value wins.
+  const auto* viewProps =
+      dynamic_cast<const BaseViewProps*>(shadowNode.getProps().get());
+  PropsParserContext propsParserContext{
+      shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
+
+  auto transform = animated.transform ? std::move(*animated.transform)
+      : animated.rawTransform
+      ? parseRawValue<Transform>(propsParserContext, *animated.rawTransform)
+      : viewProps != nullptr ? viewProps->transform
+                             : Transform{};
+  auto transformOrigin = animated.transformOrigin ? *animated.transformOrigin
+      : animated.rawTransformOrigin
+      ? parseRawValue<TransformOrigin>(
+            propsParserContext, *animated.rawTransformOrigin)
+      : viewProps != nullptr ? viewProps->transformOrigin
+                             : TransformOrigin{};
+
+  return BaseViewProps::resolveTransform(
+      shadowNode.getLayoutMetrics().frame.size, transform, transformOrigin);
 }
 
 void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {

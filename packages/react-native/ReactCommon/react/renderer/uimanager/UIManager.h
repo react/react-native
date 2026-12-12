@@ -92,6 +92,15 @@ class UIManager final : public ShadowTreeDelegate {
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 
   /*
+   * Returns the provider that layout queries use to take into account the
+   * `transform` values that the Animation Backend applied to the mounted views
+   * without a commit, or `nullptr` (the `enableAnimatedTransformsInLayoutQueries`
+   * feature flag is disabled or there is no Animation Backend).
+   * `getRelativeLayoutMetrics` and `findNodeAtPoint` use it automatically.
+   */
+  const LayoutableShadowNode::TransformOverrideProvider *getTransformOverrideProvider() const;
+
+  /*
    * Provides access to a UIManagerBinding.
    * The `callback` methods will not be called if the internal pointer to
    * `UIManagerBinding` is `nullptr`.
