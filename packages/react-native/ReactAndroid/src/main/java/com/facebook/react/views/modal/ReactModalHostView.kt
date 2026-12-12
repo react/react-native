@@ -155,7 +155,22 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   protected override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
-    onDropInstance()
+    (context as ThemedReactContext).removeLifecycleEventListener(this)
+
+    // Fabric may only be moving this view to another parent, so wait to see if it is attached
+    // again. It is not a move when the root view is detached too.
+    val rootView = generateSequence(parent) { it.parent }.firstOrNull { it is RootView } as View?
+    val rootListener =
+        object : OnAttachStateChangeListener {
+          override fun onViewAttachedToWindow(view: View) = Unit
+
+          override fun onViewDetachedFromWindow(view: View) = dismiss()
+        }
+    rootView?.addOnAttachStateChangeListener(rootListener)
+    UiThreadUtil.runOnUiThread {
+      rootView?.removeOnAttachStateChangeListener(rootListener)
+      if (!isAttachedToWindow) dismiss()
+    }
   }
 
   public override fun addView(child: View?, index: Int) {
