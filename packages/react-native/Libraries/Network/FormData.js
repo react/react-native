@@ -38,6 +38,16 @@ function encodeFilename(filename: string): string {
 }
 
 /**
+ * Escape a FormData field name so it cannot terminate the quoted `name`
+ * parameter or the header line, as browsers do.
+ *
+ * https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#multipart-form-data
+ */
+function escapeFieldName(name: string): string {
+  return name.replace(/\n/g, '%0A').replace(/\r/g, '%0D').replace(/"/g, '%22');
+}
+
+/**
  * Polyfill for XMLHttpRequest2 FormData API, allowing multipart POST requests
  * with mixed data (string, native files) to be submitted via XMLHttpRequest.
  *
@@ -81,7 +91,8 @@ class FormData {
 
   getParts(): Array<FormDataPart> {
     return this._parts.map(([name, value]) => {
-      const contentDisposition = 'form-data; name="' + name + '"';
+      const contentDisposition =
+        'form-data; name="' + escapeFieldName(String(name)) + '"';
 
       const headers: Headers = {'content-disposition': contentDisposition};
 
