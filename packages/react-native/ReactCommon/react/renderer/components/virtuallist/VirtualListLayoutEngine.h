@@ -504,6 +504,13 @@ class VirtualListLayoutEngine final {
       auto it = itemToSlot_.find(desired.itemIndex);
       if (it != itemToSlot_.end()) {
         slot = it->second;
+        // If an item was previously assigned asynchronously for prefetch and
+        // has now scrolled into the visible viewport before JS committed it,
+        // promote it to an urgent synchronous bind so it does not blank.
+        if (desired.visible && slotToItem_[slot] != desired.itemIndex) {
+          out.bindRequests.push_back({slot, desired.itemIndex, true});
+          out.hasUrgentBinds = true;
+        }
       } else {
         slot = acquireSlot(fillStart, fillEnd, visCenter, slotActive);
         if (slot < 0) {

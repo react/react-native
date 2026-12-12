@@ -315,8 +315,13 @@ using namespace facebook::react;
   }
 
   if (!_plan.bindRequests.empty()) {
-    const BOOL sync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
-    [self emitBindSlotsEventSynchronous:sync];
+    const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
+    if (canSync) {
+      [self emitBindSlotsEventSynchronous:YES onlyUrgent:YES excludeUrgent:NO];
+      [self emitBindSlotsEventSynchronous:NO onlyUrgent:NO excludeUrgent:YES];
+    } else {
+      [self emitBindSlotsEventSynchronous:NO onlyUrgent:NO excludeUrgent:NO];
+    }
   }
 
   const int32_t itemCount = _engine.getItemCount();
@@ -333,7 +338,7 @@ using namespace facebook::react;
   _inLayoutPass = NO;
 }
 
-- (void)emitBindSlotsEventSynchronous:(BOOL)synchronous
+- (void)emitBindSlotsEventSynchronous:(BOOL)synchronous onlyUrgent:(BOOL)onlyUrgent excludeUrgent:(BOOL)excludeUrgent
 {
   if (!_eventEmitter) {
     return;
@@ -344,8 +349,17 @@ using namespace facebook::react;
   event.slotIndices.reserve(_plan.bindRequests.size());
   event.itemIndices.reserve(_plan.bindRequests.size());
   for (const auto &req : _plan.bindRequests) {
+    if (onlyUrgent && !req.urgent) {
+      continue;
+    }
+    if (excludeUrgent && req.urgent) {
+      continue;
+    }
     event.slotIndices.push_back(req.slotIndex);
     event.itemIndices.push_back(req.itemIndex);
+  }
+  if (event.slotIndices.empty()) {
+    return;
   }
   if (synchronous) {
     emitter.experimental_flushSync([&emitter, event = std::move(event)]() {

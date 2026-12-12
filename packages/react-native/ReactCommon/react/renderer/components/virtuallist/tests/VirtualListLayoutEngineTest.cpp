@@ -304,6 +304,43 @@ static void testLargeListLogarithmicPerformance() {
   assert(plan.firstVisibleIndex >= 50000);
 }
 
+static void testAsyncPrefetchPromotedToSyncWhenScrolledIntoView() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(300.0);
+  engine.setPrefetchDistance(200.0);
+  engine.setItemCount(50);
+  engine.setSlotCount(12);
+
+  // Only items 0..2 are bound initially; 3..4 are in prefetch range.
+  for (int i = 0; i < 3; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  assert(!plan.hasUrgentBinds);
+  // Items 3 and 4 should be requested as non-urgent prefetch.
+  assert(plan.bindRequests.size() == 2);
+  for (const auto& req : plan.bindRequests) {
+    assert(!req.urgent);
+  }
+
+  // Before JS commits those async prefetch binds, fling so items 3..5 become
+  // visible.
+  engine.scrollBy(300.0);
+  engine.computeLayout(plan);
+  // Items 3 and 4 MUST be promoted to urgent binds (along with item 5).
+  assert(plan.hasUrgentBinds);
+  int urgentCount = 0;
+  for (const auto& req : plan.bindRequests) {
+    if (req.urgent && req.itemIndex >= 3 && req.itemIndex <= 5) {
+      urgentCount++;
+    }
+  }
+  assert(urgentCount == 3);
+}
+
 int main() {
   testInitialLayoutAndPreboundSlots();
   testScrollAndSlotRecyclingWithUrgentAndPrefetchBinds();
@@ -314,6 +351,7 @@ int main() {
   testFenwickOffsetAndScrollToOffsetAccuracy();
   testItemKeysPreserveHeightsAndMaintainAnchorOnPrependAndDelete();
   testLargeListLogarithmicPerformance();
+  testAsyncPrefetchPromotedToSyncWhenScrolledIntoView();
   std::cout << "All VirtualListLayoutEngine tests passed!" << std::endl;
   return 0;
 }

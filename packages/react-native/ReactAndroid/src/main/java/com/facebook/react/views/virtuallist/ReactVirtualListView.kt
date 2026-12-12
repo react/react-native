@@ -450,16 +450,41 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
         applyPlacements(placementCount, syncShadowState = !willSyncBind)
 
         if (bindCount > 0) {
-          val sync = hasUrgentBinds && allowSyncBind
+          if (hasUrgentBinds && allowSyncBind) {
+            // Dispatch only visible (urgent) binds synchronously on the UI thread so offscreen
+            // prefetch rows never add to the synchronous frame budget.
+            var urgentCount = 0
+            for (i in 0 until bindCount) {
+              val off = i * 3
+              if (bindBuf[off + 2] != 0) {
+                bindSlotIndices[urgentCount] = bindBuf[off]
+                bindItemIndices[urgentCount] = bindBuf[off + 1]
+                urgentCount++
+              }
+            }
+            if (urgentCount > 0) {
+              dispatchBindSlotsEvent(urgentCount, synchronous = true)
+              if (willSyncBind) {
+                flushPendingMountItems()
+                continue
+              }
+            }
+          }
+
+          // Dispatch remaining (or all, when sync is disallowed) binds asynchronously via
+          // startTransition.
+          var asyncCount = 0
           for (i in 0 until bindCount) {
             val off = i * 3
-            bindSlotIndices[i] = bindBuf[off]
-            bindItemIndices[i] = bindBuf[off + 1]
+            val isUrgent = bindBuf[off + 2] != 0
+            if (!isUrgent || !allowSyncBind) {
+              bindSlotIndices[asyncCount] = bindBuf[off]
+              bindItemIndices[asyncCount] = bindBuf[off + 1]
+              asyncCount++
+            }
           }
-          dispatchBindSlotsEvent(bindCount, sync)
-          if (willSyncBind) {
-            flushPendingMountItems()
-            continue
+          if (asyncCount > 0) {
+            dispatchBindSlotsEvent(asyncCount, synchronous = false)
           }
         }
         break
