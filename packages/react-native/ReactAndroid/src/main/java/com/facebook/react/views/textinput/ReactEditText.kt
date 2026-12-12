@@ -62,6 +62,7 @@ import androidx.core.view.OnReceiveContentListener
 import androidx.core.view.ViewCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReactSoftExceptionLogger.logSoftException
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.common.build.ReactBuildConfig
@@ -109,6 +110,7 @@ import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -220,6 +222,9 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         }
     remaining?.let(::onReceivePasteContent)
   }
+
+  /** Pastes whose files are still read. Only used on the UI thread. */
+  private var pendingPasteReads = 0
 
   private var disableFullscreen: Boolean
   private var selectionWatcher: SelectionWatcher? = null
@@ -1428,7 +1433,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     }
 
     val clip = payload.clip
-    val files = mutableListOf<ReactTextInputPasteEvent.PastedFile>()
+    // Accepted files, as URI and MIME type. They are read off the UI thread.
+    val pendingFiles = mutableListOf<Pair<Uri, String>>()
     // Items that have only a file. They are never inserted, also when they are not accepted, so
     // their URI does not become text.
     val fileItems = mutableSetOf<ClipData.Item>()
@@ -1463,7 +1469,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         if (module == null) {
           isBlobModuleMissing = true
         } else {
-          readPastedFile(uri, mimeType, module)?.let(files::add)
+          pendingFiles.add(uri to mimeType)
         }
       }
     }
@@ -1494,9 +1500,32 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       }
     }
 
-    eventDispatcher?.dispatchEvent(
-        ReactTextInputPasteEvent(UIManagerHelper.getSurfaceId(this), id, text, files)
-    )
+    // The view can be recycled for another input before the read finishes, so the event uses the
+    // values of the input that received the paste.
+    val dispatcher = eventDispatcher ?: return remaining
+    val surfaceId = UIManagerHelper.getSurfaceId(this)
+    val viewId = id
+    if (pendingFiles.isEmpty() && pendingPasteReads == 0) {
+      dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, viewId, text, emptyList()))
+      return remaining
+    }
+
+    // Opening and reading a file calls the content provider in another process, which can block,
+    // so files are read off the UI thread, and the event is sent after the read. The read starts at
+    // once: the read permission of a clipboard URI ends when the clipboard changes. A paste with no
+    // files also goes through the same thread while an earlier read is pending, so the events keep
+    // the paste order.
+    pendingPasteReads++
+    val module = if (pendingFiles.isEmpty()) null else blobModule
+    pasteReadExecutor.execute {
+      val files =
+          if (module == null) emptyList()
+          else pendingFiles.mapNotNull { (uri, mimeType) -> readPastedFile(uri, mimeType, module) }
+      UiThreadUtil.runOnUiThread {
+        pendingPasteReads--
+        dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, viewId, text, files))
+      }
+    }
     return remaining
   }
 
@@ -1512,8 +1541,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
                 if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
                 else descriptor.parcelFileDescriptor.statSize
             // A byte array cannot hold more than Int.MAX_VALUE bytes. A file that is
-            // larger than the free heap is skipped before the read, because the failed
-            // allocation blocks the UI thread before it throws OutOfMemoryError.
+            // larger than the free heap is skipped before the read, because the
+            // allocation would fail with OutOfMemoryError after a long wait.
             if (length > Int.MAX_VALUE || length > freeHeapBytes()) {
               FLog.w(TAG, "Pasted content is too large to read")
               return null
@@ -1727,6 +1756,11 @@ private fun warmUpMimeTypeMap() {
         )
         .start()
   }
+}
+
+/** Reads pasted files in paste order. */
+private val pasteReadExecutor by lazy {
+  Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "ReactTextInputPaste") }
 }
 
 /** The bytes that the heap can still grow by. */

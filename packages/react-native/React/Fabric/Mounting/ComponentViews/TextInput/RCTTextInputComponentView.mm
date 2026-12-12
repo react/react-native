@@ -172,6 +172,11 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
 
   BOOL _hasInputAccessoryView;
   CGSize _previousContentSize;
+
+  /*
+   * Pastes whose files are still loading.
+   */
+  NSUInteger _pendingPasteLoads;
 }
 
 #pragma mark - UIView overrides
@@ -560,6 +565,62 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   return [blobModule respondsToSelector:@selector(store:)] ? blobModule : nil;
 }
 
+static std::vector<TextInputEventEmitter::PasteFile> RCTStorePastedFiles(
+    id<RCTTextInputPasteBlobStore> blobStore,
+    NSArray<NSDictionary<NSString *, id> *> *files)
+{
+  std::vector<TextInputEventEmitter::PasteFile> pastedFiles;
+  double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
+  for (NSDictionary<NSString *, id> *file in files) {
+    NSData *data = file[@"data"];
+    NSString *blobId = [blobStore store:data];
+    if (blobId == nil) {
+      continue;
+    }
+    pastedFiles.push_back({
+        .blobId = std::string(blobId.UTF8String),
+        .size = static_cast<int64_t>(data.length),
+        .type = std::string([file[@"type"] UTF8String]),
+        .name = std::string([file[@"name"] UTF8String]),
+        .lastModified = lastModified,
+    });
+  }
+  return pastedFiles;
+}
+
+static void RCTEmitPaste(
+    const std::shared_ptr<const EventEmitter> &eventEmitter,
+    NSString *_Nullable text,
+    std::vector<TextInputEventEmitter::PasteFile> files)
+{
+  if (!eventEmitter) {
+    return;
+  }
+  TextInputEventEmitter::PasteMetrics metrics;
+  if (text != nil) {
+    metrics.types.emplace_back("text/plain");
+    metrics.text = std::string(text.UTF8String ?: "");
+  }
+  if (!files.empty()) {
+    metrics.types.emplace_back("Files");
+    metrics.files = std::move(files);
+  }
+  static_cast<const TextInputEventEmitter &>(*eventEmitter).onPaste(metrics);
+}
+
+/*
+ * Loads pasted files in paste order.
+ */
+static dispatch_queue_t RCTTextInputPasteQueue(void)
+{
+  static dispatch_queue_t queue;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    queue = dispatch_queue_create("com.facebook.react.TextInputPaste", DISPATCH_QUEUE_SERIAL);
+  });
+  return queue;
+}
+
 - (BOOL)textInputShouldPaste
 {
 #if TARGET_OS_TV
@@ -578,7 +639,8 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
     text = pasteboard.URL.absoluteString;
   }
 
-  NSMutableArray<NSDictionary<NSString *, id> *> *files = [NSMutableArray new];
+  // Accepted files, as item index and type. They are loaded off the main thread.
+  NSMutableArray<NSDictionary<NSString *, id> *> *pendingFiles = [NSMutableArray new];
   NSArray<NSArray<NSString *> *> *typesPerItem = [pasteboard pasteboardTypesForItemSet:nil];
   if (acceptPasteTypes.count > 0) {
     [typesPerItem enumerateObjectsUsingBlock:^(NSArray<NSString *> *itemTypes, NSUInteger index, BOOL *stop) {
@@ -591,14 +653,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
         if (mimeType == nil) {
           continue;
         }
-        id data = [pasteboard dataForPasteboardType:pasteboardType inItemSet:[NSIndexSet indexSetWithIndex:index]]
-                      .firstObject;
-        if (![data isKindOfClass:[NSData class]]) {
-          RCTLogWarn(@"TextInput: could not read pasted content of type %@", pasteboardType);
-          continue;
-        }
-        [files addObject:@{
-          @"data" : data,
+        [pendingFiles addObject:@{
+          @"index" : @(index),
+          @"pasteboardType" : pasteboardType,
           @"type" : mimeType,
           @"name" : RCTPastedFileName(pasteboardType, mimeType),
         }];
@@ -607,22 +664,32 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
     }];
   }
 
-  // Decide after the store: when no file is delivered (for example, without the Blob module), the default paste
-  // runs, so the paste is not lost.
-  std::vector<TextInputEventEmitter::PasteFile> pastedFiles = [self _storePastedFiles:files];
-  BOOL hasPastedFiles = !pastedFiles.empty();
+  // Without the Blob module, no file can be delivered. The default paste then runs, so the paste is not lost.
+  id<RCTTextInputPasteBlobStore> blobStore = pendingFiles.count > 0 ? [self _pasteBlobStore] : nil;
+  if (pendingFiles.count > 0 && blobStore == nil) {
+    RCTLogWarn(@"TextInput: the Blob module is not available, so pasted files are not delivered to onPaste.");
+    [pendingFiles removeAllObjects];
+  }
+  BOOL hasFiles = pendingFiles.count > 0;
 
   // Each item gives at most one file. When all items are files, do not paste their text form, such as SVG source.
   // When only some items are files, UIKit pastes the whole pasteboard, so the text form of the file items is
   // inserted too, because iOS cannot paste only some items. No app that makes such a clip is known.
-  if (hasPastedFiles && files.count == typesPerItem.count) {
+  if (hasFiles && pendingFiles.count == typesPerItem.count) {
     text = nil;
   }
 
-  [self _emitPasteWithText:text files:std::move(pastedFiles)];
+  if (hasFiles || _pendingPasteLoads > 0) {
+    [self _emitPasteWithText:text
+                loadingFiles:pendingFiles
+               itemProviders:hasFiles ? pasteboard.itemProviders : @[]
+                   blobStore:blobStore];
+  } else {
+    RCTEmitPaste(_eventEmitter, text, {});
+  }
 
   // With only files, skip the default paste.
-  return text != nil || !hasPastedFiles;
+  return text != nil || !hasFiles;
 #endif
 }
 
@@ -660,52 +727,69 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   return NO;
 }
 
-- (std::vector<TextInputEventEmitter::PasteFile>)_storePastedFiles:(NSArray<NSDictionary<NSString *, id> *> *)files
+/*
+ * Loads the files off the main thread, then sends the event. The loads start during the paste, so they still
+ * finish when the clipboard changes later. A paste without files also waits here while an earlier load is
+ * pending, so the events keep the paste order.
+ */
+- (void)_emitPasteWithText:(nullable NSString *)text
+              loadingFiles:(NSArray<NSDictionary<NSString *, id> *> *)pendingFiles
+             itemProviders:(NSArray<NSItemProvider *> *)itemProviders
+                 blobStore:(nullable id<RCTTextInputPasteBlobStore>)blobStore
 {
-  std::vector<TextInputEventEmitter::PasteFile> pastedFiles;
-  if (files.count == 0) {
-    return pastedFiles;
+  // The view can be recycled for another input before the load finishes, so the event goes to the emitter of
+  // the input that received the paste.
+  std::shared_ptr<const EventEmitter> eventEmitter = _eventEmitter;
+  _pendingPasteLoads++;
+  dispatch_group_t group = dispatch_group_create();
+  NSMutableArray *loadedFiles = [NSMutableArray arrayWithCapacity:pendingFiles.count];
+  for (NSUInteger i = 0; i < pendingFiles.count; i++) {
+    [loadedFiles addObject:[NSNull null]];
   }
-  id<RCTTextInputPasteBlobStore> blobStore = [self _pasteBlobStore];
-  if (blobStore == nil) {
-    RCTLogWarn(@"TextInput: the Blob module is not available, so pasted files are not delivered to onPaste.");
-    return pastedFiles;
-  }
-  double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
-  for (NSDictionary<NSString *, id> *file in files) {
-    NSData *data = file[@"data"];
-    NSString *blobId = [blobStore store:data];
-    if (blobId == nil) {
-      continue;
+  [pendingFiles enumerateObjectsUsingBlock:^(NSDictionary<NSString *, id> *file, NSUInteger fileIndex, BOOL *stop) {
+    NSUInteger itemIndex = [file[@"index"] unsignedIntegerValue];
+    if (itemIndex >= itemProviders.count) {
+      return;
     }
-    pastedFiles.push_back({
-        .blobId = std::string(blobId.UTF8String),
-        .size = static_cast<int64_t>(data.length),
-        .type = std::string([file[@"type"] UTF8String]),
-        .name = std::string([file[@"name"] UTF8String]),
-        .lastModified = lastModified,
+    NSString *pasteboardType = file[@"pasteboardType"];
+    dispatch_group_enter(group);
+    [itemProviders[itemIndex]
+        loadDataRepresentationForTypeIdentifier:pasteboardType
+                              completionHandler:^(NSData *data, NSError *error) {
+                                if (data != nil) {
+                                  @synchronized(loadedFiles) {
+                                    loadedFiles[fileIndex] = @{
+                                      @"data" : data,
+                                      @"type" : file[@"type"],
+                                      @"name" : file[@"name"],
+                                    };
+                                  }
+                                } else {
+                                  RCTLogWarn(@"TextInput: could not read pasted content of type %@", pasteboardType);
+                                }
+                                dispatch_group_leave(group);
+                              }];
+  }];
+
+  __weak __typeof(self) weakSelf = self;
+  dispatch_async(RCTTextInputPasteQueue(), ^{
+    dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+    dispatch_async(dispatch_get_main_queue(), ^{
+      __typeof(self) strongSelf = weakSelf;
+      if (strongSelf != nil) {
+        strongSelf->_pendingPasteLoads--;
+      }
+      NSMutableArray<NSDictionary<NSString *, id> *> *files = [NSMutableArray new];
+      @synchronized(loadedFiles) {
+        for (id file in loadedFiles) {
+          if (file != [NSNull null]) {
+            [files addObject:file];
+          }
+        }
+      }
+      RCTEmitPaste(eventEmitter, text, RCTStorePastedFiles(blobStore, files));
     });
-  }
-  return pastedFiles;
-}
-
-- (void)_emitPasteWithText:(nullable NSString *)text files:(std::vector<TextInputEventEmitter::PasteFile>)files
-{
-  if (!_eventEmitter) {
-    return;
-  }
-
-  TextInputEventEmitter::PasteMetrics metrics;
-  if (text != nil) {
-    metrics.types.emplace_back("text/plain");
-    metrics.text = std::string(text.UTF8String ?: "");
-  }
-  if (!files.empty()) {
-    metrics.types.emplace_back("Files");
-    metrics.files = std::move(files);
-  }
-
-  static_cast<const TextInputEventEmitter &>(*_eventEmitter).onPaste(metrics);
+  });
 }
 
 #pragma mark - RCTBackedTextInputDelegate
