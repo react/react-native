@@ -21,9 +21,8 @@
 using namespace facebook::react;
 namespace jsi = facebook::jsi;
 
-static constexpr CGFloat kFastFlingVelocityPtPerSec = 1200.0;
-static constexpr size_t kMaxSyncBindsPerFrame = 1;
-static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
+static constexpr CGFloat kBlurFlingVelocityPtPerSec = 2500.0;
+static constexpr size_t kMaxBlurSyncBinds = 2;
 
 @interface RCTVirtualListComponentView () <
     UIScrollViewDelegate,
@@ -43,7 +42,6 @@ static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
   CGFloat _currentVelocityPtPerSec;
   CGFloat _lastStateContentOffset;
   CFTimeInterval _lastStateUpdateTime;
-  CFTimeInterval _lastSyncBindTime;
   BOOL _suppressScrollEvent;
   BOOL _inLayoutPass;
   CGFloat _endReachedThreshold;
@@ -67,7 +65,6 @@ static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
     _currentVelocityPtPerSec = 0.0;
     _lastStateContentOffset = NAN;
     _lastStateUpdateTime = 0.0;
-    _lastSyncBindTime = 0.0;
     _endReachedThreshold = 0.5;
     _startReachedThreshold = 0.5;
     _lastEndReachedItemCount = -1;
@@ -446,6 +443,17 @@ static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
   }
   _inLayoutPass = YES;
 
+  // Adopt existing laid-out sizes for recycled slots whose new item matched
+  // the previous item's exact dimensions (so Fabric omitted updateLayoutMetrics).
+  for (RCTVirtualListSlotComponentView *slot in _slotViews.allValues) {
+    if (slot.boundItemIndex >= 0 && slot.measuredItemSize < 0.0) {
+      const CGFloat adopted = [slot adoptCurrentLayoutSizeIfUnmeasured];
+      if (adopted >= 0.0) {
+        _engine.recordMeasuredHeight(static_cast<int32_t>(slot.boundItemIndex), adopted);
+      }
+    }
+  }
+
   _engine.computeLayout(_plan);
 
   const CGFloat contentSizeMain = MAX(vp, _plan.estimatedContentHeight);
@@ -496,14 +504,12 @@ static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
   }
 
   if (!_plan.bindRequests.empty()) {
-    const CFTimeInterval now = CACurrentMediaTime();
-    const BOOL fastFling = fabs(_currentVelocityPtPerSec) > kFastFlingVelocityPtPerSec;
-    const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil &&
-        (!fastFling || (now - _lastSyncBindTime) >= kFastFlingSyncCooldownSec);
+    const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
     if (canSync) {
-      _lastSyncBindTime = now;
-      [self emitBindSlotsEventSynchronous:YES maxUrgent:kMaxSyncBindsPerFrame skipFirstUrgent:0];
-      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:kMaxSyncBindsPerFrame];
+      const size_t maxSync =
+          (fabs(_currentVelocityPtPerSec) > kBlurFlingVelocityPtPerSec) ? kMaxBlurSyncBinds : _plan.bindRequests.size();
+      [self emitBindSlotsEventSynchronous:YES maxUrgent:maxSync skipFirstUrgent:0];
+      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:maxSync];
     } else {
       [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:0];
     }

@@ -52,7 +52,7 @@ internal class ReactVirtualListView(context: Context) :
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private val minFlingVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity
   private val maxFlingVelocity = ViewConfiguration.get(context).scaledMaximumFlingVelocity
-  private val fastFlingVelocityPxPerSec = FAST_FLING_VELOCITY_DP_PER_SEC.dpToPx().toDouble()
+  private val blurFlingVelocityPxPerSec = BLUR_FLING_VELOCITY_DP_PER_SEC.dpToPx().toDouble()
 
   private val slotViews = HashMap<Int, ReactVirtualListSlotView>()
 
@@ -83,7 +83,6 @@ internal class ReactVirtualListView(context: Context) :
   private var lastLastVisibleIndex: Int = -1
   private var lastStateScrollOffsetDp: Double = Double.NaN
   private var lastStateUpdateMs: Long = 0L
-  private var lastSyncBindMs: Long = 0L
   private var pendingIdleRelayout: Boolean = false
   private var lastEndReachedItemCount: Int = -1
   private var startReachedArmed: Boolean = false
@@ -774,11 +773,12 @@ internal class ReactVirtualListView(context: Context) :
     wrapper.updateState(stateData)
   }
 
-  private fun flushPendingMountItems() {
-    val reactContext = context as? ReactContext ?: return
+  private fun flushPendingMountItems(): Boolean {
+    val reactContext = context as? ReactContext ?: return false
     val uiManager =
         UIManagerHelper.getUIManager(reactContext, UIManagerType.FABRIC) as? FabricUIManager
-    uiManager?.flushPendingMountItemsSynchronously()
+            ?: return false
+    return uiManager.flushPendingMountItemsSynchronously()
   }
 
   private fun layoutSlots(allowSyncBind: Boolean) {
@@ -791,9 +791,21 @@ internal class ReactVirtualListView(context: Context) :
       val isActivelyScrolling = isDragging || isFlinging
       var firstVisibleIndex = -1
       var lastVisibleIndex = -1
+      var flushedQueuedMounts = false
       var pass = 0
       while (pass < MAX_SYNC_BIND_PASSES) {
         pass++
+        // Reconcile any recycled slots whose new item had the exact same size
+        // as the previous item (so Fabric omitted UPDATE_LAYOUT / onLayout).
+        for (slotView in slotViews.values) {
+          val boundIdx = slotView.boundItemIndex
+          if (boundIdx >= 0 && slotView.measuredItemSize == ReactVirtualListSlotView.UNMEASURED_SIZE) {
+            val adopted = slotView.adoptCurrentLayoutSizeIfUnmeasured()
+            if (adopted >= 0) {
+              engine.recordMeasuredHeight(boundIdx, adopted.toDouble())
+            }
+          }
+        }
         val packed = engine.computeLayout(placementBuf, bindBuf, metaBuf)
         val placementCount = (packed ushr 32).toInt()
         val bindCount = (packed and 0xFFFFFFFFL).toInt()
@@ -807,13 +819,17 @@ internal class ReactVirtualListView(context: Context) :
         canScrollBackwardCached = metaBuf[6] > 0.5
         canScrollForwardCached = metaBuf[7] > 0.5
 
-        val nowMs = SystemClock.uptimeMillis()
-        val fastFling = abs(currentVelocityPxPerSec) > fastFlingVelocityPxPerSec
-        val syncAllowedNow =
-            allowSyncBind &&
-                hasUrgentBinds &&
-                pass < MAX_SYNC_BIND_PASSES &&
-                (!fastFling || nowMs - lastSyncBindMs >= FAST_FLING_SYNC_COOLDOWN_MS)
+        // Before hitting JS synchronously for a visible unbound slot, flush any
+        // already-committed async prefetch MountItems sitting in MountItemDispatcher
+        // — often the item is already rendered and just waiting for the next vsync!
+        if (bindCount > 0 && hasUrgentBinds && allowSyncBind && !flushedQueuedMounts) {
+          flushedQueuedMounts = true
+          if (flushPendingMountItems()) {
+            continue
+          }
+        }
+
+        val syncAllowedNow = allowSyncBind && hasUrgentBinds && pass < MAX_SYNC_BIND_PASSES
         val willSyncBind = bindCount > 0 && syncAllowedNow
         // Defer ShadowTree state commits until scroll settles so active 60/90/120Hz
         // drags and flings never trigger mid-scroll Yoga relayouts or ShadowTree locks.
@@ -821,10 +837,14 @@ internal class ReactVirtualListView(context: Context) :
 
         if (bindCount > 0) {
           if (syncAllowedNow) {
-            // Strictly budget synchronous UI-thread binds to 1 per frame so a
-            // single Choreographer tick never stalls for multiple React renders;
-            // remaining urgent + prefetch items stream asynchronously via startTransition.
-            val maxSyncThisPass = MAX_SYNC_BINDS_PER_FRAME
+            // Bind urgent visible slots synchronously so fast flings don't blank;
+            // only cap at blur-fling speeds (> 2500 dp/s) where overflow spills to async.
+            val maxSyncThisPass =
+                if (abs(currentVelocityPxPerSec) > blurFlingVelocityPxPerSec) {
+                  MAX_BLUR_SYNC_BINDS
+                } else {
+                  bindCount
+                }
             var urgentCount = 0
             var asyncCount = 0
             for (i in 0 until bindCount) {
@@ -839,7 +859,6 @@ internal class ReactVirtualListView(context: Context) :
               }
             }
             if (urgentCount > 0) {
-              lastSyncBindMs = nowMs
               dispatchBindSlotsEvent(urgentCount, synchronous = true)
               flushPendingMountItems()
             }
@@ -1108,10 +1127,9 @@ internal class ReactVirtualListView(context: Context) :
   private companion object {
     const val PLACEMENT_STRIDE: Int = 5
     const val META_LEN: Int = 8
-    const val MAX_SYNC_BIND_PASSES: Int = 2
-    const val MAX_SYNC_BINDS_PER_FRAME: Int = 1
-    const val FAST_FLING_VELOCITY_DP_PER_SEC: Float = 1200f
-    const val FAST_FLING_SYNC_COOLDOWN_MS: Long = 22L
+    const val MAX_SYNC_BIND_PASSES: Int = 4
+    const val MAX_BLUR_SYNC_BINDS: Int = 2
+    const val BLUR_FLING_VELOCITY_DP_PER_SEC: Float = 2500f
     const val OFF_SCREEN_THRESHOLD_PX: Int = -50000
     const val OFF_SCREEN_STATE_DP: Float = -10000f
     const val STATE_UPDATE_THROTTLE_MS: Long = 100L

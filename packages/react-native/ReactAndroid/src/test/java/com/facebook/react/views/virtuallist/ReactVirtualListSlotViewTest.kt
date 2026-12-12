@@ -172,6 +172,22 @@ class ReactVirtualListSlotViewTest {
   }
 
   @Test
+  fun rebindingToSameHeightItemWithoutOnLayout_adoptsExistingSize() {
+    val slot = ReactVirtualListSlotView(themedContext)
+    slotManager.setSlotIndex(slot, 1)
+    slotManager.setBoundItemIndex(slot, 3)
+    slot.layout(0, 0, 360, 52)
+    assertThat(slot.measuredItemSize).isEqualTo(52)
+
+    // Recycle slot to item 19 with identical height: Fabric omits UPDATE_LAYOUT,
+    // so onLayout never fires. adoptCurrentLayoutSizeIfUnmeasured() must recover 52.
+    slotManager.setBoundItemIndex(slot, 19)
+    assertThat(slot.measuredItemSize).isEqualTo(ReactVirtualListSlotView.UNMEASURED_SIZE)
+    assertThat(slot.adoptCurrentLayoutSizeIfUnmeasured()).isEqualTo(52)
+    assertThat(slot.measuredItemSize).isEqualTo(52)
+  }
+
+  @Test
   fun scrollLifecycleEvents_preserveNamesAndCoalescingFlags() {
     val scrollEvent =
         VirtualListScrollEvent(

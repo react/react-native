@@ -62,6 +62,19 @@ static constexpr CGFloat kUnmeasuredSlotSize = -1.0;
   return _measuredItemSize;
 }
 
+- (CGFloat)adoptCurrentLayoutSizeIfUnmeasured
+{
+  if (_measuredItemSize >= 0.0) {
+    return kUnmeasuredSlotSize;
+  }
+  const CGFloat existing = _horizontal ? self.bounds.size.width : self.bounds.size.height;
+  if (existing > 0.0) {
+    _measuredItemSize = existing;
+    return existing;
+  }
+  return kUnmeasuredSlotSize;
+}
+
 - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &)oldProps
 {
   const auto &newProps = static_cast<const RNVirtualListSlotProps &>(*props);

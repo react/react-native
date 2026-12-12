@@ -31,8 +31,8 @@ class VirtualListLayoutEngine final {
   static constexpr double kOffscreenY = -100000.0;
   static constexpr int32_t kDefaultItemType = 0;
   static constexpr int32_t kKeepBehindItems = 6;
-  static constexpr int32_t kMaxNewPrefetchPerFrameScrolling = 4;
-  static constexpr int32_t kMaxNewPrefetchPerFrameIdle = 6;
+  static constexpr int32_t kMaxNewPrefetchPerFrameScrolling = 8;
+  static constexpr int32_t kMaxNewPrefetchPerFrameIdle = 12;
 
   struct SlotPlacement {
     int32_t slotIndex{-1};

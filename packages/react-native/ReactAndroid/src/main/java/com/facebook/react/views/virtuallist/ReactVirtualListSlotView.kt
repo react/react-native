@@ -96,6 +96,25 @@ internal class ReactVirtualListSlotView(context: Context) : ReactViewGroup(conte
     measuredItemSize = UNMEASURED_SIZE
   }
 
+  /**
+   * When a recycled slot is rebound to a new item whose measured size matches
+   * the previous item's size, Fabric skips `UPDATE_LAYOUT` (and Android skips
+   * `onLayout`), leaving [measuredItemSize] at [UNMEASURED_SIZE]. Adopt the
+   * view's existing laid-out size once the mount transaction completes so the
+   * engine never falls back to `estimatedItemHeight` and leaves a blank gap.
+   */
+  internal fun adoptCurrentLayoutSizeIfUnmeasured(): Int {
+    if (measuredItemSize != UNMEASURED_SIZE) {
+      return UNMEASURED_SIZE
+    }
+    val existing = if (horizontal) width else height
+    if (existing > 0) {
+      measuredItemSize = existing
+      return existing
+    }
+    return UNMEASURED_SIZE
+  }
+
   internal fun notifyBindingUpdated() {
     (parent as? ReactVirtualListView)?.onSlotBound(this)
   }

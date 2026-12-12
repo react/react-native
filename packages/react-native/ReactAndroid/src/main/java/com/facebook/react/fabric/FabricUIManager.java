@@ -1345,6 +1345,7 @@ public class FabricUIManager
             !canCoalesceEvent
                 || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
         if (shouldDispatch) {
+          mDispatchUIFrameCallback.schedule();
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
@@ -1358,14 +1359,18 @@ public class FabricUIManager
   /**
    * Synchronously flushes any mount items enqueued by a synchronous UI-thread JS commit so newly
    * bound native views and measurements are visible within the same frame.
+   *
+   * @return true if pending mount items were present and flushed.
    */
   @UiThread
   @ThreadConfined(UI)
-  public void flushPendingMountItemsSynchronously() {
+  public boolean flushPendingMountItemsSynchronously() {
     UiThreadUtil.assertOnUiThread();
     if (!mDestroyed && mMountItemDispatcher.hasPendingItems()) {
       mMountItemDispatcher.tryDispatchMountItems();
+      return true;
     }
+    return false;
   }
 
   @Override

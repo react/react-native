@@ -21,6 +21,7 @@ import type {
 import Animated from '../../../../Libraries/Animated/Animated';
 import RefreshControl from '../../../../Libraries/Components/RefreshControl/RefreshControl';
 import View from '../../../../Libraries/Components/View/View';
+import {flushSync} from '../../../../Libraries/ReactNative/RendererImplementation';
 import StyleSheet from '../../../../Libraries/StyleSheet/StyleSheet';
 import Dimensions from '../../../../Libraries/Utilities/Dimensions';
 import Platform from '../../../../Libraries/Utilities/Platform';
@@ -30,7 +31,6 @@ import RNVirtualListNativeComponent, {
 import RNVirtualListSlotNativeComponent from './specs/RNVirtualListSlotNativeComponent';
 import * as React from 'react';
 import {
-  startTransition,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -167,8 +167,8 @@ export type VirtualListProps<ItemT> = Readonly<{
 
 const DEFAULT_ESTIMATED_ITEM_SIZE = 100;
 const DEFAULT_PREFETCH_DISTANCE = 400;
-const MIN_ADAPTIVE_SLOTS = 20;
-const MAX_ADAPTIVE_SLOTS = 44;
+const MIN_ADAPTIVE_SLOTS = 36;
+const MAX_ADAPTIVE_SLOTS = 48;
 const EMPTY_KEYS: ReadonlyArray<string> = [];
 const EMPTY_INT_ARRAY: ReadonlyArray<number> = [];
 const HEADER_KEY = '__rn_vl_header__';
@@ -247,7 +247,7 @@ function computeAdaptiveSlotCount(
   const win = Dimensions.get('window');
   const viewport = horizontal ? win.width : win.height;
   const safeSize = Math.max(24, estimatedItemSize);
-  const computed = Math.ceil((viewport / safeSize) * 3.5);
+  const computed = Math.ceil((viewport / safeSize) * 5.0);
   return Math.max(MIN_ADAPTIVE_SLOTS, Math.min(MAX_ADAPTIVE_SLOTS, computed));
 }
 
@@ -821,10 +821,10 @@ export default function VirtualList<ItemT>({
         });
       };
 
-      if (synchronous) {
-        applyUpdate();
+      if (synchronous && typeof flushSync === 'function') {
+        flushSync(applyUpdate);
       } else {
-        startTransition(applyUpdate);
+        applyUpdate();
       }
     },
     [slotCount],

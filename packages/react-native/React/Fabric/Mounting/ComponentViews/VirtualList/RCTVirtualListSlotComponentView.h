@@ -27,6 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) CGFloat measuredItemSize;
 @property (nonatomic, weak, nullable) id<RCTVirtualListSlotDelegate> slotDelegate;
 
+- (CGFloat)adoptCurrentLayoutSizeIfUnmeasured;
 - (void)updateShadowStateOffsetX:(CGFloat)offsetX offsetY:(CGFloat)offsetY;
 
 @end
