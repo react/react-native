@@ -14,6 +14,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
+import android.graphics.Rect
 import android.os.Build
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -42,12 +43,15 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.config.ReactFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.uimanager.JSKeyDispatcher
 import com.facebook.react.uimanager.JSPointerDispatcher
 import com.facebook.react.uimanager.JSTouchDispatcher
 import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.RootView
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.UIManagerModule
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.views.common.ContextUtils
@@ -320,6 +324,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
               // to whether or not to allow the back/escape key to close the dialog. If it chooses
               // to, it can just set visible to false on the Modal and the Modal will go away
               if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                // Consuming the event here keeps it from reaching the dialog's views, so send the
+                // keyup to JS ourselves to match the keydown it already received.
+                dialogRootViewGroup.dispatchJSKeyEvent(event)
                 handleCloseAction()
                 return true
               } else {
@@ -329,7 +336,12 @@ public class ReactModalHostView(context: ThemedReactContext) :
                 val innerCurrentActivity =
                     (this@ReactModalHostView.context as ReactContext).currentActivity
                 if (innerCurrentActivity != null) {
-                  return innerCurrentActivity.onKeyUp(keyCode, event)
+                  val handled = innerCurrentActivity.onKeyUp(keyCode, event)
+                  if (handled) {
+                    // The event won't reach the dialog's views, so send the keyup to JS here.
+                    dialogRootViewGroup.dispatchJSKeyEvent(event)
+                  }
+                  return handled
                 }
               }
             }
@@ -538,6 +550,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
     private var viewHeight = 0
     private val jSTouchDispatcher: JSTouchDispatcher = JSTouchDispatcher(this)
     private var jSPointerDispatcher: JSPointerDispatcher? = null
+    private var jSKeyDispatcher: JSKeyDispatcher? = null
 
     private val reactContext: ThemedReactContext
       get() = context as ThemedReactContext
@@ -545,6 +558,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
     init {
       if (ReactFeatureFlags.dispatchPointerEvents) {
         jSPointerDispatcher = JSPointerDispatcher(this)
+      }
+      if (ReactNativeFeatureFlags.enableKeyEvents()) {
+        jSKeyDispatcher = JSKeyDispatcher()
       }
     }
 
@@ -647,6 +663,53 @@ public class ReactModalHostView(context: ThemedReactContext) :
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
       // No-op - override in order to still receive events to onInterceptTouchEvent
       // even when some other view disallow that
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+      // Dispatch during the capture phase before children handle the event as the focus could shift
+      dispatchJSKeyEvent(event)
+      return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * Sends [event] to JS as a keydown or keyup event targeting the focused view in this Modal.
+     *
+     * The Modal is shown in its own window, so the key dispatch of the React root it belongs to
+     * never sees key events for views inside it. This mirrors what
+     * [com.facebook.react.runtime.ReactSurfaceView] and [com.facebook.react.ReactRootView] do for
+     * their own window.
+     */
+    internal fun dispatchJSKeyEvent(event: KeyEvent) {
+      val keyDispatcher = jSKeyDispatcher ?: return
+      eventDispatcher?.let { eventDispatcher ->
+        keyDispatcher.handleKeyEvent(event, eventDispatcher, UIManagerHelper.getSurfaceId(this))
+      }
+    }
+
+    override fun requestChildFocus(child: View?, focused: View?) {
+      super.requestChildFocus(child, focused)
+
+      if (ReactNativeFeatureFlags.enableKeyEvents()) {
+        val focusedViewTag = focused?.id
+        if (focusedViewTag != null) {
+          jSKeyDispatcher?.setFocusedView(focusedViewTag)
+        }
+      }
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+      super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+
+      if (ReactNativeFeatureFlags.enableKeyEvents()) {
+        if (gainFocus) {
+          val focusedViewTag = focusedChild?.id
+          if (focusedViewTag != null) {
+            jSKeyDispatcher?.setFocusedView(focusedViewTag)
+          }
+        } else {
+          jSKeyDispatcher?.clearFocus()
+        }
+      }
     }
   }
 }

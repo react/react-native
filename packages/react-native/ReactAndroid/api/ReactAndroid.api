@@ -5447,6 +5447,7 @@ public final class com/facebook/react/views/modal/ReactModalHostView : android/v
 }
 
 public final class com/facebook/react/views/modal/ReactModalHostView$DialogRootViewGroup : com/facebook/react/views/view/ReactViewGroup, com/facebook/react/uimanager/RootView {
+	public fun dispatchKeyEvent (Landroid/view/KeyEvent;)Z
 	public fun handleException (Ljava/lang/Throwable;)V
 	public fun onChildEndedNativeGesture (Landroid/view/View;Landroid/view/MotionEvent;)V
 	public fun onChildStartedNativeGesture (Landroid/view/MotionEvent;)V
@@ -5456,6 +5457,7 @@ public final class com/facebook/react/views/modal/ReactModalHostView$DialogRootV
 	public fun onInterceptHoverEvent (Landroid/view/MotionEvent;)Z
 	public fun onInterceptTouchEvent (Landroid/view/MotionEvent;)Z
 	public fun onTouchEvent (Landroid/view/MotionEvent;)Z
+	public fun requestChildFocus (Landroid/view/View;Landroid/view/View;)V
 	public fun requestDisallowInterceptTouchEvent (Z)V
 	public final fun updateState (II)V
 }
