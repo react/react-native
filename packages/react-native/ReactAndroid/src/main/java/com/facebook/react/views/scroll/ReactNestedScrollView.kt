@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1d384b60412db920a363fd903634e6d4>>
+ * @generated SignedSource<<1973baa1e266bf6740bd5cb314ce5c56>>
  */
 
 /**
@@ -64,6 +64,7 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_DISA
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
+import com.facebook.react.views.scroll.ReactScrollViewHelper.shouldRevealOnFocus
 import com.facebook.react.views.view.ImportantForInteractionHelper
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
@@ -484,7 +485,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
    * NestedScrollView, for example: KEYCODE_TAB.
    */
   override fun requestChildFocus(child: View, focused: View?) {
-    if (focused != null && scrollsChildToFocus) {
+    if (focused != null && scrollsChildToFocus && shouldRevealOnFocus(focused)) {
       scrollToChild(focused)
     }
     requestChildFocusWithoutScroll(child, focused)

@@ -56,6 +56,7 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_DISA
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
+import com.facebook.react.views.scroll.ReactScrollViewHelper.shouldRevealOnFocus
 import com.facebook.react.views.view.ImportantForInteractionHelper
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
@@ -476,7 +477,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
    * ScrollView, for example: KEYCODE_TAB.
    */
   override fun requestChildFocus(child: View, focused: View?) {
-    if (focused != null && scrollsChildToFocus) {
+    if (focused != null && scrollsChildToFocus && shouldRevealOnFocus(focused)) {
       scrollToChild(focused)
     }
     requestChildFocusWithoutScroll(child, focused)

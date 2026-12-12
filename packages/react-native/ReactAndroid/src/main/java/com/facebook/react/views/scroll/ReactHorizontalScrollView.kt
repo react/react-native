@@ -62,6 +62,7 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_DISA
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
+import com.facebook.react.views.scroll.ReactScrollViewHelper.shouldRevealOnFocus
 import com.facebook.react.views.view.ImportantForInteractionHelper
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
@@ -564,7 +565,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
    * for KeyEvents which are not handled in HorizontalScrollView, for example: KEYCODE_TAB.
    */
   override fun requestChildFocus(child: View, focused: View?) {
-    if (focused != null && !pagingEnabled && scrollsChildToFocus) {
+    if (focused != null && !pagingEnabled && scrollsChildToFocus && shouldRevealOnFocus(focused)) {
       scrollToChild(focused)
     }
     requestChildFocusWithoutScroll(child, focused)

@@ -579,6 +579,9 @@ public object ReactScrollViewHelper {
     return Point(scroller.finalX, scroller.finalY)
   }
 
+  internal fun shouldRevealOnFocus(focused: View): Boolean =
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1 || focused.revealOnFocusHint
+
   @JvmStatic
   public fun findNextFocusableView(
       host: ViewGroup,
