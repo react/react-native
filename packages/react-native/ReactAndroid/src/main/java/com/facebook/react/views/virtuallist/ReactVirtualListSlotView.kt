@@ -46,14 +46,27 @@ internal class ReactVirtualListSlotView(context: Context) : ReactViewGroup(conte
   }
 
   internal fun setDesiredViewportPos(posPx: Float, isHorizontal: Boolean) {
+    if (horizontal == isHorizontal && desiredViewportPos == posPx) {
+      return
+    }
     horizontal = isHorizontal
     desiredViewportPos = posPx
     if (isHorizontal) {
-      translationX = posPx - left
-      translationY = 0f
+      val tx = posPx - left
+      if (translationX != tx) {
+        translationX = tx
+      }
+      if (translationY != 0f) {
+        translationY = 0f
+      }
     } else {
-      translationX = 0f
-      translationY = posPx - top
+      if (translationX != 0f) {
+        translationX = 0f
+      }
+      val ty = posPx - top
+      if (translationY != ty) {
+        translationY = ty
+      }
     }
   }
 

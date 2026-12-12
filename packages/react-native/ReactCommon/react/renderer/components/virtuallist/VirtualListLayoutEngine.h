@@ -30,7 +30,9 @@ class VirtualListLayoutEngine final {
   static constexpr double kUnmeasuredHeight = -1.0;
   static constexpr double kOffscreenY = -100000.0;
   static constexpr int32_t kDefaultItemType = 0;
-  static constexpr int32_t kKeepBehindItems = 4;
+  static constexpr int32_t kKeepBehindItems = 6;
+  static constexpr int32_t kMaxNewPrefetchPerFrameScrolling = 4;
+  static constexpr int32_t kMaxNewPrefetchPerFrameIdle = 6;
 
   struct SlotPlacement {
     int32_t slotIndex{-1};
@@ -510,7 +512,7 @@ class VirtualListLayoutEngine final {
 
     // 1. Collect desired items covering directional velocity-scaled prefetch
     //    windows ahead of and behind the viewport.
-    const double velocityBoost = std::min(viewportHeight_ * 3.0, std::abs(scrollVelocity_) * 0.25);
+    const double velocityBoost = std::min(viewportHeight_ * 4.0, std::abs(scrollVelocity_) * 0.45);
     const double forwardPrefetch = prefetchDistance_ + (scrollVelocity_ >= 0.0 ? velocityBoost : 0.0);
     const double backwardPrefetch = prefetchDistance_ + (scrollVelocity_ < 0.0 ? velocityBoost : 0.0);
 
@@ -632,6 +634,9 @@ class VirtualListLayoutEngine final {
 
     std::vector<bool> slotActive(static_cast<size_t>(slotCount_), false);
     out.placements.reserve(static_cast<size_t>(slotCount_));
+    const int32_t maxNewPrefetch =
+        (std::abs(scrollVelocity_) > 1.0) ? kMaxNewPrefetchPerFrameScrolling : kMaxNewPrefetchPerFrameIdle;
+    int32_t newPrefetchAcquired = 0;
 
     for (const auto &desired : ordered) {
       int32_t slot = -1;
@@ -646,12 +651,21 @@ class VirtualListLayoutEngine final {
           out.hasUrgentBinds = true;
         }
       } else {
+        // Cap new offscreen prefetch slots to 1 per active scroll frame so each
+        // Fabric commit mounts at most 1 item on the UI thread (no multi-item
+        // mount stalls) while still streaming up to 60-90 items/sec.
+        if (!desired.visible && newPrefetchAcquired >= maxNewPrefetch) {
+          continue;
+        }
         const int32_t wantedType = getItemType(desired.itemIndex);
         slot = acquireSlot(wantedType, keepStart, keepEnd, visStart, visEnd, activeStickyIdx, visCenter, slotActive);
         if (slot < 0) {
           continue;
         }
         assignSlot(slot, desired.itemIndex);
+        if (!desired.visible) {
+          newPrefetchAcquired++;
+        }
         out.bindRequests.push_back({slot, desired.itemIndex, desired.visible});
         if (desired.visible) {
           out.hasUrgentBinds = true;

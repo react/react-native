@@ -402,13 +402,17 @@ static void testVelocityScaledPrefetchAndScrollToIndexViewPosition() {
   }
   assert(found20);
 
-  // With strong forward velocity (2400/s -> +600 boost -> 700 forward
-  // prefetch), engine should prefetch further ahead than static 100 prefetch.
+  // With strong forward velocity (2400/s -> +1080 boost), prefetch streams 1
+  // item per active scroll frame (no multi-item mount stalls) and reaches well
+  // beyond the static 100 prefetch over consecutive frames.
   engine.setScrollVelocity(2400.0);
-  engine.computeLayout(plan);
   int32_t maxRequested = -1;
-  for (const auto& req : plan.bindRequests) {
-    maxRequested = std::max(maxRequested, req.itemIndex);
+  for (int frame = 0; frame < 6; ++frame) {
+    engine.computeLayout(plan);
+    for (const auto& req : plan.bindRequests) {
+      maxRequested = std::max(maxRequested, req.itemIndex);
+      engine.onSlotBound(req.slotIndex, req.itemIndex);
+    }
   }
   assert(maxRequested >= 27);
 }

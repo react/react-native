@@ -21,8 +21,9 @@
 using namespace facebook::react;
 namespace jsi = facebook::jsi;
 
-static constexpr CGFloat kBlurFlingVelocityPtPerSec = 2500.0;
-static constexpr size_t kMaxBlurSyncBinds = 2;
+static constexpr CGFloat kFastFlingVelocityPtPerSec = 1200.0;
+static constexpr size_t kMaxSyncBindsPerFrame = 1;
+static constexpr CFTimeInterval kFastFlingSyncCooldownSec = 0.022;
 
 @interface RCTVirtualListComponentView () <
     UIScrollViewDelegate,
@@ -42,6 +43,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
   CGFloat _currentVelocityPtPerSec;
   CGFloat _lastStateContentOffset;
   CFTimeInterval _lastStateUpdateTime;
+  CFTimeInterval _lastSyncBindTime;
   BOOL _suppressScrollEvent;
   BOOL _inLayoutPass;
   CGFloat _endReachedThreshold;
@@ -65,6 +67,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
     _currentVelocityPtPerSec = 0.0;
     _lastStateContentOffset = NAN;
     _lastStateUpdateTime = 0.0;
+    _lastSyncBindTime = 0.0;
     _endReachedThreshold = 0.5;
     _startReachedThreshold = 0.5;
     _lastEndReachedItemCount = -1;
@@ -334,7 +337,6 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
   if (fabs(delta) > 0.0) {
     _engine.scrollBy(delta);
     [self layoutSlotsAllowSyncBind:YES];
-    [self updateShadowScrollOffsetForce:NO];
     [self emitScrollEvent];
   }
 }
@@ -346,6 +348,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
     _currentVelocityPtPerSec = 0.0;
     _lastScrollTimestamp = 0.0;
     _engine.setScrollVelocity(0.0);
+    [self layoutSlotsAllowSyncBind:NO];
     [self updateShadowScrollOffsetForce:YES];
   }
 }
@@ -360,6 +363,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
   _currentVelocityPtPerSec = 0.0;
   _lastScrollTimestamp = 0.0;
   _engine.setScrollVelocity(0.0);
+  [self layoutSlotsAllowSyncBind:NO];
   [self updateShadowScrollOffsetForce:YES];
   [self emitScrollLifecycleEvent:@"momentumScrollEnd"];
 }
@@ -454,6 +458,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
     _suppressScrollEvent = NO;
   }
 
+  const BOOL isActivelyScrolling = _scrollView.isDragging || _scrollView.isDecelerating;
   const CGFloat viewportOrigin = [self currentScrollOffset];
   for (const auto &placement : _plan.placements) {
     RCTVirtualListSlotComponentView *slot = _slotViews[@(placement.slotIndex)];
@@ -461,31 +466,44 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
       continue;
     }
     const CGFloat targetPos = viewportOrigin + placement.y;
-    const CGSize size = slot.bounds.size;
-    // Position via `center` rather than `frame` so inverted slots (which carry
-    // a scaleY(-1)/scaleX(-1) layer transform) remain valid in UIKit.
-    if (_horizontal) {
-      slot.center = CGPointMake(targetPos + size.width * 0.5, size.height * 0.5);
+    if (placement.visible) {
+      const CGSize size = slot.bounds.size;
+      // Position via `center` rather than `frame` so inverted slots (which carry
+      // a scaleY(-1)/scaleX(-1) layer transform) remain valid in UIKit.
+      const CGPoint nextCenter = _horizontal ? CGPointMake(targetPos + size.width * 0.5, size.height * 0.5)
+                                             : CGPointMake(size.width * 0.5, targetPos + size.height * 0.5);
+      if (!CGPointEqualToPoint(slot.center, nextCenter)) {
+        slot.center = nextCenter;
+      }
+      if (slot.hidden) {
+        slot.hidden = NO;
+      }
+      slot.layer.zPosition = placement.sticky ? 10.0 : 0.0;
     } else {
-      slot.center = CGPointMake(size.width * 0.5, targetPos + size.height * 0.5);
+      if (!slot.hidden) {
+        slot.hidden = YES;
+      }
+      slot.layer.zPosition = 0.0;
     }
-    slot.hidden = !placement.visible;
-    slot.layer.zPosition = placement.sticky ? 10.0 : 0.0;
-    const CGFloat stateOffset = (placement.y <= -50000.0) ? -10000.0 : targetPos;
-    if (_horizontal) {
-      [slot updateShadowStateOffsetX:stateOffset offsetY:0.0];
-    } else {
-      [slot updateShadowStateOffsetX:0.0 offsetY:stateOffset];
+    if (!isActivelyScrolling) {
+      const CGFloat stateOffset = (!placement.visible || placement.y <= -50000.0) ? -10000.0 : targetPos;
+      if (_horizontal) {
+        [slot updateShadowStateOffsetX:stateOffset offsetY:0.0];
+      } else {
+        [slot updateShadowStateOffsetX:0.0 offsetY:stateOffset];
+      }
     }
   }
 
   if (!_plan.bindRequests.empty()) {
-    const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
+    const CFTimeInterval now = CACurrentMediaTime();
+    const BOOL fastFling = fabs(_currentVelocityPtPerSec) > kFastFlingVelocityPtPerSec;
+    const BOOL canSync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil &&
+        (!fastFling || (now - _lastSyncBindTime) >= kFastFlingSyncCooldownSec);
     if (canSync) {
-      const size_t maxSync =
-          (fabs(_currentVelocityPtPerSec) > kBlurFlingVelocityPtPerSec) ? kMaxBlurSyncBinds : _plan.bindRequests.size();
-      [self emitBindSlotsEventSynchronous:YES maxUrgent:maxSync skipFirstUrgent:0];
-      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:maxSync];
+      _lastSyncBindTime = now;
+      [self emitBindSlotsEventSynchronous:YES maxUrgent:kMaxSyncBindsPerFrame skipFirstUrgent:0];
+      [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:kMaxSyncBindsPerFrame];
     } else {
       [self emitBindSlotsEventSynchronous:NO maxUrgent:0 skipFirstUrgent:0];
     }
