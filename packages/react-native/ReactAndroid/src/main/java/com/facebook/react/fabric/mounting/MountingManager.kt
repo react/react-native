@@ -268,6 +268,12 @@ internal class MountingManager(
     getSurfaceManagerForView(reactTag)?.storeSynchronousMountPropsOverride(reactTag, props)
   }
 
+  @UiThread
+  internal fun clearSynchronousMountPropsOverride(reactTag: Int, propNames: Array<String>) {
+    assertOnUiThread()
+    getSurfaceManagerForView(reactTag)?.clearSynchronousMountPropsOverride(reactTag, propNames)
+  }
+
   /** Returns false when no surface owns [reactTag] yet, so the caller can queue the update. */
   @UiThread
   fun updateAnimatedPropsSynchronously(reactTag: Int, props: ReadableMap): Boolean {

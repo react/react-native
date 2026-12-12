@@ -173,6 +173,22 @@ void AnimatedModule::connectAnimatedNodeToShadowNodeFamily(
           .shadowNodeFamily = shadowNode->getFamilyShared()});
 }
 
+void AnimatedModule::releaseAnimatedProps(
+    jsi::Runtime& rt,
+    jsi::Object shadowNodeObj,
+    jsi::Object props) {
+  // Not queued: it has to reach the backend before the React commit.
+  auto nodesManager = nodesManager_.lock();
+  if (!nodesManager) {
+    return;
+  }
+  const auto& shadowNode = Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
+      rt, jsi::Value(rt, shadowNodeObj));
+  nodesManager->releaseAnimatedProps(
+      shadowNode->getFamilyShared(),
+      jsi::dynamicFromValue(rt, jsi::Value(rt, props)));
+}
+
 void AnimatedModule::disconnectAnimatedNodeFromView(
     jsi::Runtime& /*rt*/,
     Tag nodeTag,

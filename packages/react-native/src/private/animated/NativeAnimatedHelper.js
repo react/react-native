@@ -37,6 +37,12 @@ interface NativeAnimatedModuleSpec extends NativeAnimatedTurboModuleSpec {
     // $FlowExpectedError[unclear-type].
     shadowNode: any,
   ) => void;
+  // releaseAnimatedProps is available only in NativeAnimatedNonTurboModule
+  readonly releaseAnimatedProps?: (
+    // $FlowExpectedError[unclear-type].
+    shadowNode: any,
+    props: {[key: string]: unknown},
+  ) => void;
 }
 
 // TODO T69437152 @petetheheat - Delete this fork when Fabric ships to 100%.
@@ -187,6 +193,13 @@ const API = {
       nodeTag,
       shadowNode,
     );
+  },
+  releaseAnimatedProps(
+    shadowNode: Node,
+    props: {[key: string]: unknown},
+  ): void {
+    // Not batched: it has to land before the React commit.
+    NativeAnimatedModule?.releaseAnimatedProps?.(shadowNode, props);
   },
   connectAnimatedNodeToView(nodeTag: number, viewTag: number): void {
     NativeOperations.connectAnimatedNodeToView(nodeTag, viewTag);

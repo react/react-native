@@ -289,10 +289,25 @@ function addAnimatedValuesListenersToProps(
  */
 function useAnimatedPropsLifecycle(node: AnimatedProps): void {
   const isMounted = useRef<boolean>(false);
+  const prevNodeRef = useRef<?AnimatedProps>(null);
 
   useInsertionEffect(() => {
     isMounted.current = true;
     node.__attach();
+
+    // Release props the previous node drove natively and this one doesn't,
+    // before the commit that sets them.
+    const prevNode = prevNodeRef.current;
+    prevNodeRef.current = node;
+    if (prevNode != null && prevNode !== node) {
+      const propNames = new Set(node.__getNativePropNames());
+      const releasedPropNames = prevNode
+        .__getNativePropNames()
+        .filter(propName => !propNames.has(propName));
+      if (releasedPropNames.length > 0) {
+        prevNode.__releaseNativeProps(releasedPropNames, node);
+      }
+    }
 
     return () => {
       isMounted.current = false;

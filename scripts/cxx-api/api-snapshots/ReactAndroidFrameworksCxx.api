@@ -1264,6 +1264,7 @@ class facebook::react::AnimatedModule : public facebook::react::NativeAnimatedMo
   public void flattenAnimatedNodeOffset(facebook::jsi::Runtime& rt, facebook::react::Tag nodeTag);
   public void getValue(facebook::jsi::Runtime& rt, facebook::react::Tag tag, facebook::react::AsyncCallback<double> saveValueCallback);
   public void queueAndExecuteBatchedOperations(facebook::jsi::Runtime& rt, facebook::jsi::Array operationsAndArgs);
+  public void releaseAnimatedProps(facebook::jsi::Runtime& rt, facebook::jsi::Object shadowNode, facebook::jsi::Object props);
   public void removeAnimatedEventFromView(facebook::jsi::Runtime& rt, facebook::react::Tag viewTag, std::string eventName, facebook::react::Tag animatedNodeTag);
   public void removeListeners(facebook::jsi::Runtime& rt, int count);
   public void restoreDefaultValues(facebook::jsi::Runtime& rt, facebook::react::Tag nodeTag);
@@ -1311,9 +1312,11 @@ class facebook::react::AnimationBackend : public facebook::react::UIManagerAnima
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) override;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) override;
+  public virtual void onAnimatedNodeDisconnected(const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family) override;
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) override;
   public virtual void pushAnimationMutations(const facebook::react::UIManagerAnimationBackend::Callback& callback) override;
   public virtual void registerJSInvoker(std::shared_ptr<facebook::react::CallInvoker> jsInvoker) override;
+  public virtual void releaseAnimatedProps(const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family, const folly::dynamic& props) override;
   public virtual void stop(facebook::react::CallbackId callbackId) override;
   public virtual void trigger() override;
   public void requestAsyncFlushForSurfaces(const std::set<facebook::react::SurfaceId>& surfaces);
@@ -1954,6 +1957,7 @@ class facebook::react::FabricMountingManager {
   public bool isViewAllocated(facebook::react::SurfaceId surfaceId, facebook::react::Tag tag);
   public void captureViewSnapshot(facebook::react::Tag tag, facebook::react::SurfaceId surfaceId);
   public void clearPendingSnapshots();
+  public void clearSynchronousMountPropsOverride(facebook::react::SurfaceId surfaceId, facebook::react::Tag viewTag, const std::vector<std::string>& propNames);
   public void destroyUnmountedShadowNode(const facebook::react::ShadowNodeFamily& family);
   public void dispatchCommand(const facebook::react::ShadowView& shadowView, const std::string& commandName, const folly::dynamic& args);
   public void drainPreallocateViewsQueue();
@@ -2881,6 +2885,7 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public void insertMutations(std::unordered_map<facebook::react::Tag, std::pair<facebook::react::ShadowNodeFamily::Weak, folly::dynamic>>& updates, facebook::react::AnimationMutations& mutations, facebook::react::AnimatedPropsBuilder& propsBuilder, bool hasLayoutUpdates = false);
   public void onManagedPropsRemoved(facebook::react::Tag tag) noexcept;
   public void onRender();
+  public void releaseAnimatedProps(const std::shared_ptr<const facebook::react::ShadowNodeFamily>& family, const folly::dynamic& props) noexcept;
   public void removeAnimatedEventFromView(facebook::react::Tag viewTag, const std::string& eventName, facebook::react::Tag animatedValueTag) noexcept;
   public void resolvePlatformColor(facebook::react::SurfaceId surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result) const;
   public void restoreDefaultValues(facebook::react::Tag tag) noexcept;
@@ -3555,6 +3560,7 @@ class facebook::react::Scheduler : public facebook::react::UIManagerDelegate {
   public virtual void uiManagerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) override;
   public virtual void uiManagerShouldAddEventListener(std::shared_ptr<const facebook::react::EventListener> listener) final;
   public virtual void uiManagerShouldAddOnSurfaceStartCallback(facebook::react::UIManagerDelegate::OnSurfaceStartCallback&& callback) override;
+  public virtual void uiManagerShouldClearSynchronousMountPropsOverride(facebook::react::SurfaceId surfaceId, facebook::react::Tag tag, const std::vector<std::string>& propNames) override;
   public virtual void uiManagerShouldRemoveEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener) final;
   public virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates) override;
   public virtual void uiManagerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props) override;
@@ -3578,6 +3584,7 @@ class facebook::react::SchedulerDelegate {
   public virtual void schedulerDidSetIsJSResponder(const facebook::react::ShadowView& shadowView, bool isJSResponder, bool blockNativeResponder) = 0;
   public virtual void schedulerDidSetViewSnapshot(facebook::react::Tag sourceTag, facebook::react::Tag targetTag, facebook::react::SurfaceId surfaceId) = 0;
   public virtual void schedulerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) = 0;
+  public virtual void schedulerShouldClearSynchronousMountPropsOverride(facebook::react::SurfaceId, facebook::react::Tag, const std::vector<std::string>&);
   public virtual void schedulerShouldMergeReactRevision(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void schedulerShouldRenderTransactions(const std::shared_ptr<const facebook::react::MountingCoordinator>& mountingCoordinator) = 0;
   public virtual void schedulerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates);
@@ -4263,6 +4270,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public void addOnSurfaceStartCallback(facebook::react::UIManagerDelegate::OnSurfaceStartCallback&& callback);
   public void animationTick() const;
   public void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& parentShadowNode, const std::shared_ptr<const facebook::react::ShadowNode>& childShadowNode) const;
+  public void clearSynchronousMountPropsOverride(facebook::react::SurfaceId surfaceId, facebook::react::Tag tag, const std::vector<std::string>& propNames);
   public void completeSurface(facebook::react::SurfaceId surfaceId, const std::shared_ptr<std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>& rootChildren, facebook::react::ShadowTree::CommitOptions commitOptions);
   public void dispatchCommand(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& commandName, const folly::dynamic& args) const;
   public void registerCommitHook(facebook::react::UIManagerCommitHook& commitHook);
@@ -4295,9 +4303,11 @@ class facebook::react::UIManagerAnimationBackend {
   public virtual facebook::react::CallbackId start(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
   public virtual void clearRegistry(facebook::react::SurfaceId surfaceId) = 0;
   public virtual void clearRegistryOnSurfaceStop(facebook::react::SurfaceId surfaceId) = 0;
+  public virtual void onAnimatedNodeDisconnected(const std::shared_ptr<const facebook::react::ShadowNodeFamily>&);
   public virtual void onAnimationFrame(facebook::react::AnimationTimestamp timestamp) = 0;
   public virtual void pushAnimationMutations(const facebook::react::UIManagerAnimationBackend::Callback& callback) = 0;
   public virtual void registerJSInvoker(std::shared_ptr<facebook::react::CallInvoker> jsInvoker) = 0;
+  public virtual void releaseAnimatedProps(const std::shared_ptr<const facebook::react::ShadowNodeFamily>&, const folly::dynamic&);
   public virtual void stop(facebook::react::CallbackId callbackId) = 0;
   public virtual void trigger() = 0;
   public virtual ~UIManagerAnimationBackend() = default;
@@ -4347,6 +4357,7 @@ class facebook::react::UIManagerDelegate {
   public virtual void uiManagerDidUpdateShadowTree(const std::unordered_map<facebook::react::Tag, folly::dynamic>& tagToProps) = 0;
   public virtual void uiManagerShouldAddEventListener(std::shared_ptr<const facebook::react::EventListener> listener) = 0;
   public virtual void uiManagerShouldAddOnSurfaceStartCallback(facebook::react::UIManagerDelegate::OnSurfaceStartCallback&& callback) = 0;
+  public virtual void uiManagerShouldClearSynchronousMountPropsOverride(facebook::react::SurfaceId, facebook::react::Tag, const std::vector<std::string>&);
   public virtual void uiManagerShouldRemoveEventListener(const std::shared_ptr<const facebook::react::EventListener>& listener) = 0;
   public virtual void uiManagerShouldSynchronouslyUpdateAnimatedProps(const std::unordered_map<facebook::react::Tag, facebook::react::AnimatedProps>& updates) = 0;
   public virtual void uiManagerShouldSynchronouslyUpdateViewOnUIThread(facebook::react::Tag tag, const folly::dynamic& props) = 0;

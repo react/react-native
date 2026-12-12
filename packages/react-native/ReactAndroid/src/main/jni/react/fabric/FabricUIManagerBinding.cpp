@@ -850,6 +850,16 @@ void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateViewOnUIThread(
   }
 }
 
+void FabricUIManagerBinding::schedulerShouldClearSynchronousMountPropsOverride(
+    SurfaceId surfaceId,
+    Tag tag,
+    const std::vector<std::string>& propNames) {
+  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
+    mountingManager_->clearSynchronousMountPropsOverride(
+        surfaceId, tag, propNames);
+  }
+}
+
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
   if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {

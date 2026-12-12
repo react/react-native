@@ -1244,6 +1244,7 @@ class facebook::react::FabricMountingManager {
   public bool isViewAllocated(facebook::react::SurfaceId surfaceId, facebook::react::Tag tag);
   public void captureViewSnapshot(facebook::react::Tag tag, facebook::react::SurfaceId surfaceId);
   public void clearPendingSnapshots();
+  public void clearSynchronousMountPropsOverride(facebook::react::SurfaceId surfaceId, facebook::react::Tag viewTag, const std::vector<std::string>& propNames);
   public void destroyUnmountedShadowNode(const facebook::react::ShadowNodeFamily& family);
   public void dispatchCommand(const facebook::react::ShadowView& shadowView, const std::string& commandName, const folly::dynamic& args);
   public void drainPreallocateViewsQueue();

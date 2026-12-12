@@ -65,6 +65,7 @@ import com.facebook.react.fabric.mounting.PendingSynchronousProps;
 import com.facebook.react.fabric.mounting.SurfaceMountingManager;
 import com.facebook.react.fabric.mounting.mountitems.BatchMountItem;
 import com.facebook.react.fabric.mounting.mountitems.BatchedAnimatedPropsMountItem;
+import com.facebook.react.fabric.mounting.mountitems.ClearSynchronousMountPropsOverrideMountItem;
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem;
 import com.facebook.react.fabric.mounting.mountitems.FabricNameComponentMapping;
 import com.facebook.react.fabric.mounting.mountitems.MountItem;
@@ -1000,6 +1001,19 @@ public class FabricUIManager
   private void destroyUnmountedView(int surfaceId, int reactTag) {
     mMountItemDispatcher.addMountItem(
         MountItemFactory.createDestroyViewMountItem(surfaceId, reactTag));
+  }
+
+  /**
+   * Queued as a pre-mount item so it runs before the commit that sets these props, in both the push
+   * and pull models.
+   */
+  @SuppressLint("NotInvokedPrivateMethod") // Called from C++ via JNI
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
+  private void clearSynchronousMountPropsOverride(int surfaceId, int reactTag, String[] propNames) {
+    mMountItemDispatcher.addPreAllocateMountItem(
+        new ClearSynchronousMountPropsOverrideMountItem(surfaceId, reactTag, propNames));
   }
 
   @SuppressLint("NotInvokedPrivateMethod")

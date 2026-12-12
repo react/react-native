@@ -69,6 +69,10 @@ export interface Spec extends TurboModule {
     nodeTag: number,
     shadowNode: UnsafeObject,
   ) => void;
+  readonly releaseAnimatedProps?: (
+    shadowNode: UnsafeObject,
+    props: UnsafeObject,
+  ) => void;
   readonly disconnectAnimatedNodeFromView: (
     nodeTag: number,
     viewTag: number,
