@@ -8,8 +8,10 @@
  */
 
 import * as React from 'react';
+import {useState} from 'react';
 import {
-  SafeAreaView,
+  I18nManager,
+  type SafeAreaInsets,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -20,16 +22,33 @@ import {
 
 function App(): React.ReactNode {
   const isDarkMode = useColorScheme() === 'dark';
+  const [insets, setInsets] = useState<SafeAreaInsets | null>(null);
+  // Insets are physical edges, but Yoga treats paddingLeft/paddingRight as
+  // start/end when swapLeftAndRightInRTL is on.
+  const swap = I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL;
 
   return (
-    <SafeAreaView>
+    <View
+      style={
+        insets && {
+          paddingTop: insets.top,
+          paddingRight: swap ? insets.left : insets.right,
+          paddingBottom: insets.bottom,
+          paddingLeft: swap ? insets.right : insets.left,
+        }
+      }
+      experimental_onSafeAreaInsetsChange={event =>
+        setInsets(event.nativeEvent.insets)
+      }>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <ScrollView contentInsetAdjustmentBehavior="automatic">
         <View>
-          <Text style={styles.title}>Hello, World!</Text>
+          <Text style={[styles.title, {color: isDarkMode ? 'white' : 'black'}]}>
+            Hello, World!
+          </Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

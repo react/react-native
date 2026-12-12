@@ -26,7 +26,7 @@ public object TransformHelper {
       }
 
   internal fun convertToRadians(transformMap: ReadableMap, key: String): Double {
-    var value: Double
+    val value: Double
     var inRadians = true
     if (transformMap.getType(key) == ReadableType.String) {
       var stringValue = transformMap.getString(key)!!
@@ -83,11 +83,12 @@ public object TransformHelper {
 
     val helperMatrix = helperMatrix.get()!!
     MatrixMathHelper.resetIdentityMatrix(result)
-    val offsets = getTranslateForTransformOrigin(
-        viewWidth,
-        viewHeight,
-        transformOrigin,
-    )
+    val offsets =
+        getTranslateForTransformOrigin(
+            viewWidth,
+            viewHeight,
+            transformOrigin,
+        )
 
     if (offsets != null) {
       MatrixMathHelper.resetIdentityMatrix(helperMatrix)
@@ -235,6 +236,14 @@ public object TransformHelper {
 
     return doubleArrayOf(newTranslateX, newTranslateY, newTranslateZ)
   }
+
+  /** Native implementation of [SkewMatrixHelper.isAffine2DTransformWithSkew]. */
+  @JvmStatic
+  internal fun isAffine2DTransformWithSkew(transforms: NativeArray): Boolean =
+      nativeIsAffine2DTransformWithSkew(transforms)
+
+  @JvmStatic
+  private external fun nativeIsAffine2DTransformWithSkew(transforms: NativeArray): Boolean
 
   @JvmStatic
   private external fun nativeProcessTransform(

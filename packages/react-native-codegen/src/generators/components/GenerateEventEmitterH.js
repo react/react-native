@@ -53,7 +53,7 @@ const FileTemplate = ({
  */
 #pragma once
 
-#include <react/renderer/components/view/ViewEventEmitter.h>
+#include <React/View.h>
 ${[...extraIncludes].join('\n')}
 
 namespace facebook::react {
@@ -366,7 +366,6 @@ module.exports = {
             const argIncludes = getImports(
               event.typeAnnotation.argument.properties,
             );
-            // $FlowFixMe[method-unbinding]
             argIncludes.forEach(extraIncludes.add, extraIncludes);
           }
         });

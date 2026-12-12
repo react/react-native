@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include "NetworkTypes.h"
 
 #include <react/timing/primitives.h>
@@ -70,6 +72,15 @@ class NetworkReporter {
       const std::optional<ResponseInfo> &redirectResponse);
 
   /**
+   * Report that a network request is served from a local cache, with no
+   * network load. Call between `reportRequestStart` and `reportResponseEnd`.
+   *
+   * Corresponds to `Network.requestServedFromCache` in CDP. In a production
+   * (non dev or profiling) build, this method is a no-op.
+   */
+  void reportServedFromCache(const std::string &requestId) const;
+
+  /**
    * Report timestamp for sending the network request, and (in a debug build)
    * provide final headers to be reported via CDP.
    *
@@ -88,7 +99,8 @@ class NetworkReporter {
    * when the first byte of the response is available.
    *
    * - Corresponds to `Network.responseReceived` and the
-   *   "ResourceReceiveResponse" trace event in CDP.
+   *   "ResourceReceiveResponse" trace event in CDP. `fromDiskCache` on
+   *   `responseInfo` marks a response served from an HTTP cache on disk.
    * - Corresponds to `PerformanceResourceTiming.responseStart`.
    *
    * https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-responsestart
@@ -120,7 +132,7 @@ class NetworkReporter {
    *
    * Corresponds to `Network.loadingFailed` in CDP.
    */
-  void reportRequestFailed(const std::string &requestId, bool cancelled) const;
+  void reportRequestFailed(const std::string &requestId, bool cancelled);
 
   /**
    * Report that a WebSocket connection is about to be created.

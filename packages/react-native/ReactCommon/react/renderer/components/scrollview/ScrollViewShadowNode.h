@@ -7,12 +7,13 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/RendererCore.h>
+#include <React/View.h>
 #include <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
-#include <react/renderer/components/view/ConcreteViewShadowNode.h>
-#include <react/renderer/core/LayoutContext.h>
-#include <react/renderer/core/ShadowNodeFamily.h>
 
 namespace facebook::react {
 
@@ -25,6 +26,13 @@ class ScrollViewShadowNode final
     : public ConcreteViewShadowNode<ScrollViewComponentName, ScrollViewProps, ScrollViewEventEmitter, ScrollViewState> {
  public:
   using ConcreteViewShadowNode::ConcreteViewShadowNode;
+
+  static constexpr ShadowNodeTraits BaseTraits()
+  {
+    auto traits = ConcreteViewShadowNode::BaseTraits();
+    traits.set(ShadowNodeTraits::Trait::FormsScrollContainer);
+    return traits;
+  }
 
   static ScrollViewState initialStateData(
       const Props::Shared &props,

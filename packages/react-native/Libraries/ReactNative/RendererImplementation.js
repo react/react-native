@@ -45,7 +45,13 @@ export function renderElement({
 export const dispatchCommand = ReactFabric.dispatchCommand;
 export const findHostInstance_DEPRECATED =
   ReactFabric.findHostInstance_DEPRECATED;
-export const findNodeHandle = ReactFabric.findNodeHandle;
+export const findNodeHandle: {
+  findNodeHandle<TElementType extends React.ElementType>(
+    componentOrHandle: ?(React.ElementRef<TElementType> | number),
+  ): ?number,
+}['findNodeHandle'] = ReactFabric.findNodeHandle;
+export const flushSync: (<R>(fn: () => R) => R) & ((fn: void) => void) =
+  ReactFabric.flushSync;
 export const sendAccessibilityEvent = ReactFabric.sendAccessibilityEvent;
 export const isChildPublicInstance = ReactFabric.isChildPublicInstance;
 export const getNodeFromInternalInstanceHandle =

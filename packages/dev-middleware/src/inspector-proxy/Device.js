@@ -47,6 +47,8 @@ const WS_CLOSURE_CODE = {
 // https://github.com/facebook/react-native-devtools-frontend/blob/3d17e0fd462dc698db34586697cce2371b25e0d3/front_end/ui/legacy/components/utils/TargetDetachedDialog.ts#L50-L64
 export const WS_CLOSE_REASON = {
   PAGE_NOT_FOUND: '[PAGE_NOT_FOUND] Debugger page not found',
+  PAGE_REMOVED:
+    '[PAGE_REMOVED] The React Native instance being debugged no longer exists. Relaunch DevTools to debug a new instance.',
   CONNECTION_LOST: '[CONNECTION_LOST] Connection lost to corresponding device',
   RECREATING_DEVICE: '[RECREATING_DEVICE] Recreating device connection',
   NEW_DEBUGGER_OPENED:
@@ -68,8 +70,6 @@ type DebuggerConnection = {
   // Session ID assigned by the proxy for multi-debugger support
   sessionId: string,
 };
-
-const REACT_NATIVE_RELOADABLE_PAGE_ID = '-1';
 
 export type DeviceOptions = Readonly<{
   id: string,
@@ -106,14 +106,6 @@ export default class Device {
 
   // Stores information about currently connected debuggers, keyed by sessionId.
   #debuggerConnections: Map<string, DebuggerConnection> = new Map();
-
-  // Last known Page ID of the React Native page.
-  // This is used by debugger connections that don't have PageID specified
-  // (and will interact with the latest React Native page).
-  #lastConnectedLegacyReactNativePage: ?Page = null;
-
-  // Whether we are in the middle of a reload in the REACT_NATIVE_RELOADABLE_PAGE.
-  #isLegacyPageReloading: boolean = false;
 
   // The previous "GetPages" message, for deduplication in debug logs.
   #lastGetPagesMessage: string = '';
@@ -242,10 +234,7 @@ export default class Device {
         // Delete from map first so #sendDisconnectEventToDevice can correctly
         // check if there are other debuggers connected to this page
         this.#debuggerConnections.delete(sessionId);
-        this.#sendDisconnectEventToDevice(
-          this.#mapToDevicePageId(debuggerConnection.pageId),
-          sessionId,
-        );
+        this.#sendDisconnectEventToDevice(debuggerConnection.pageId, sessionId);
         debuggerConnection.socket.close(code, reason);
       }
     } else {
@@ -253,10 +242,7 @@ export default class Device {
       const connections = Array.from(this.#debuggerConnections.entries());
       this.#debuggerConnections.clear();
       for (const [sid, debuggerConnection] of connections) {
-        this.#sendDisconnectEventToDevice(
-          this.#mapToDevicePageId(debuggerConnection.pageId),
-          sid,
-        );
+        this.#sendDisconnectEventToDevice(debuggerConnection.pageId, sid);
         debuggerConnection.socket.close(code, reason);
       }
     }
@@ -301,6 +287,9 @@ export default class Device {
       );
     }
 
+    // Stop polling the previous connection before its state is replaced.
+    clearInterval(this.#pagesPollingIntervalId);
+
     this.#dangerouslyConstruct(deviceOptions);
 
     // Restore all debugger connections, not just the first one
@@ -322,11 +311,7 @@ export default class Device {
   }
 
   getPagesList(): ReadonlyArray<Page> {
-    if (this.#lastConnectedLegacyReactNativePage) {
-      return [...this.#pages.values(), this.#createSyntheticPage()];
-    } else {
-      return [...this.#pages.values()];
-    }
+    return [...this.#pages.values()];
   }
 
   // Handles new debugger connection to this device:
@@ -344,10 +329,7 @@ export default class Device {
       userAgent: string | null,
     }>,
   ) {
-    const page: ?Page =
-      pageId === REACT_NATIVE_RELOADABLE_PAGE_ID
-        ? this.#createSyntheticPage()
-        : this.#pages.get(pageId);
+    const page: ?Page = this.#pages.get(pageId);
 
     if (!page) {
       debug(
@@ -364,10 +346,7 @@ export default class Device {
     // Clear any commands we were waiting on.
     this.#deviceEventReporter?.logDisconnection('debugger');
 
-    // Check if this specific page supports multiple debuggers.
-    // If not (legacy mode), disconnect existing debuggers for THIS PAGE only
-    // before connecting the new one.
-    if (!this.#pageHasCapability(page, 'supportsMultipleDebuggers')) {
+    if (!this.#experiments.enableStandaloneFuseboxShell) {
       for (const [sid, conn] of this.#debuggerConnections) {
         if (conn.pageId === pageId) {
           this.#terminateDebuggerConnection(
@@ -427,7 +406,7 @@ export default class Device {
               const payload = JSON.stringify({
                 event: 'wrappedEvent',
                 payload: {
-                  pageId: this.#mapToDevicePageId(pageId),
+                  pageId,
                   wrappedEvent: JSON.stringify(message),
                   sessionId,
                 },
@@ -448,7 +427,7 @@ export default class Device {
       }
     }
 
-    this.#sendConnectEventToDevice(this.#mapToDevicePageId(pageId), sessionId);
+    this.#sendConnectEventToDevice(pageId, sessionId);
 
     // $FlowFixMe[incompatible-type]
     socket.on('message', (message: string) => {
@@ -479,7 +458,7 @@ export default class Device {
         this.#sendMessageToDevice({
           event: 'wrappedEvent',
           payload: {
-            pageId: this.#mapToDevicePageId(pageId),
+            pageId,
             wrappedEvent: JSON.stringify(processedReq),
             sessionId,
           },
@@ -495,11 +474,12 @@ export default class Device {
     });
 
     const cdpDebugLogging = this.#cdpDebugLogging;
-    // $FlowFixMe[method-unbinding]
     const sendFunc = socket.send;
     // $FlowFixMe[cannot-write]
     socket.send = function (message: string) {
       cdpDebugLogging.log('ProxyToDebugger', message);
+      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+       * unsoundness in flow */
       return sendFunc.call(socket, message);
     };
   }
@@ -525,19 +505,6 @@ export default class Device {
     return page.capabilities[flag] === true;
   }
 
-  /**
-   * Returns the synthetic "React Native Experimental (Improved Chrome Reloads)" page.
-   */
-  #createSyntheticPage(): Page {
-    return {
-      id: REACT_NATIVE_RELOADABLE_PAGE_ID,
-      title: 'React Native Experimental (Improved Chrome Reloads)',
-      vm: "don't use",
-      app: this.#app,
-      capabilities: {},
-    };
-  }
-
   // Handles messages received from device:
   // 1. For getPages responses updates local #pages list.
   // 2. All other messages are forwarded to debugger as wrappedEvent.
@@ -548,22 +515,11 @@ export default class Device {
   #handleMessageFromDevice(message: MessageFromDevice) {
     if (message.event === 'getPages') {
       // Preserve ordering - getPages guarantees addition order.
-      const shouldDisableMultipleDebuggers =
-        !this.#experiments.enableStandaloneFuseboxShell;
       this.#pages = new Map(
-        message.payload.map(({capabilities: rawCapabilities, ...page}) => {
-          const capabilities: TargetCapabilityFlags =
-            shouldDisableMultipleDebuggers
-              ? {...(rawCapabilities ?? {}), supportsMultipleDebuggers: false}
-              : (rawCapabilities ?? {});
-          return [
-            page.id,
-            {
-              ...page,
-              capabilities,
-            },
-          ];
-        }),
+        message.payload.map(({capabilities, ...page}) => [
+          page.id,
+          {...page, capabilities: capabilities ?? {}},
+        ]),
       );
 
       if (message.payload.length !== this.#pages.size) {
@@ -582,85 +538,22 @@ export default class Device {
           )}`,
         );
       }
-
-      // Check if device has a new legacy React Native page.
-      // There is usually no more than 2-3 pages per device so this operation
-      // is not expensive.
-      // TODO(hypuk): It is better for VM to send update event when new page is
-      // created instead of manually checking this on every getPages result.
-      for (const page of this.#pages.values()) {
-        if (this.#pageHasCapability(page, 'nativePageReloads')) {
-          continue;
-        }
-
-        if (page.title.includes('React')) {
-          if (page.id !== this.#lastConnectedLegacyReactNativePage?.id) {
-            this.#newLegacyReactNativePage(page);
-            break;
-          }
-        }
-      }
     } else if (message.event === 'disconnect') {
-      // Device sends disconnect events only when page is reloaded or
-      // if debugger socket was disconnected.
-      const pageId = message.payload.pageId;
+      // Device sends disconnect events when it ends or rejects a debugger
+      // session (e.g. the page was removed).
       const sessionId = message.payload.sessionId;
-
-      // TODO(moti): Handle null case explicitly, e.g. swallow disconnect events
-      // for unknown pages.
-      const page: ?Page = this.#pages.get(pageId);
-
-      if (page != null && this.#pageHasCapability(page, 'nativePageReloads')) {
-        return;
-      }
-
-      // Find the debugger connection(s) for this page
-      if (sessionId != null) {
-        // Disconnect specific session
-        const debuggerConnection = this.#debuggerConnections.get(sessionId);
-        if (
-          debuggerConnection &&
-          debuggerConnection.socket.readyState === WS.OPEN
-        ) {
-          if (debuggerConnection.pageId !== REACT_NATIVE_RELOADABLE_PAGE_ID) {
-            debug(
-              `Legacy page ${pageId} is reloading (sessionId: ${sessionId}).`,
-            );
-            debuggerConnection.socket.send(JSON.stringify({method: 'reload'}));
-          }
-        }
-      } else {
-        // Legacy mode: send to all connected debuggers for this page
-        for (const debuggerConnection of this.#debuggerConnections.values()) {
-          if (
-            debuggerConnection.pageId !== REACT_NATIVE_RELOADABLE_PAGE_ID &&
-            debuggerConnection.socket.readyState === WS.OPEN
-          ) {
-            debug(`Legacy page ${pageId} is reloading.`);
-            debuggerConnection.socket.send(JSON.stringify({method: 'reload'}));
-          }
-        }
+      const debuggerConnection = this.#debuggerConnections.get(sessionId);
+      if (debuggerConnection != null) {
+        this.#debuggerConnections.delete(sessionId);
+        debuggerConnection.socket.close(
+          WS_CLOSURE_CODE.NORMAL,
+          WS_CLOSE_REASON.PAGE_REMOVED,
+        );
       }
     } else if (message.event === 'wrappedEvent') {
-      const sessionId = message.payload.sessionId;
-
-      // Route message to the correct debugger connection by sessionId
-      let debuggerConnection: ?DebuggerConnection = null;
-      if (sessionId != null) {
-        debuggerConnection = this.#debuggerConnections.get(sessionId);
-      } else {
-        // Legacy mode: route to the first (and only) debugger connection
-        // ASSERT: In legacy mode, there should be at most one debugger connected.
-        if (this.#debuggerConnections.size > 1) {
-          debug(
-            'WARNING: Device sent message without sessionId but multiple debuggers are connected. ' +
-              'This indicates a device/proxy version mismatch.',
-          );
-        }
-        debuggerConnection =
-          this.#debuggerConnections.values().next().value ?? null;
-      }
-
+      const debuggerConnection = this.#debuggerConnections.get(
+        message.payload.sessionId,
+      );
       if (debuggerConnection == null) {
         return;
       }
@@ -706,66 +599,6 @@ export default class Device {
       }
       this.#deviceSocket.send(messageToSend);
     } catch (error) {}
-  }
-
-  // We received new React Native Page ID.
-  #newLegacyReactNativePage(page: Page) {
-    debug(`React Native page updated to ${page.id}`);
-
-    // Find the debugger connection that's connected to the reloadable page
-    let reloadablePageDebugger: ?DebuggerConnection = null;
-    for (const debuggerConnection of this.#debuggerConnections.values()) {
-      if (debuggerConnection.pageId === REACT_NATIVE_RELOADABLE_PAGE_ID) {
-        reloadablePageDebugger = debuggerConnection;
-        break;
-      }
-    }
-
-    if (reloadablePageDebugger == null) {
-      // We can just remember new page ID without any further actions if no
-      // debugger is currently attached or attached debugger is not
-      // "Reloadable React Native" connection.
-      this.#lastConnectedLegacyReactNativePage = page;
-      return;
-    }
-    const oldPageId = this.#lastConnectedLegacyReactNativePage?.id;
-    this.#lastConnectedLegacyReactNativePage = page;
-    this.#isLegacyPageReloading = true;
-
-    // We already had a debugger connected to React Native page and a
-    // new one appeared - in this case we need to emulate execution context
-    // detroy and resend Debugger.enable and Runtime.enable commands to new
-    // page.
-
-    if (oldPageId != null) {
-      this.#sendDisconnectEventToDevice(
-        oldPageId,
-        reloadablePageDebugger.sessionId,
-      );
-    }
-
-    this.#sendConnectEventToDevice(page.id, reloadablePageDebugger.sessionId);
-
-    const toSend = [
-      {method: 'Runtime.enable', id: 1e9},
-      {method: 'Debugger.enable', id: 1e9},
-    ];
-
-    for (const message of toSend) {
-      const pageId = reloadablePageDebugger.pageId;
-      this.#deviceEventReporter?.logRequest(message, 'proxy', {
-        pageId,
-        frontendUserAgent: reloadablePageDebugger.userAgent ?? null,
-      });
-      this.#sendMessageToDevice({
-        event: 'wrappedEvent',
-        payload: {
-          pageId: this.#mapToDevicePageId(page.id),
-          wrappedEvent: JSON.stringify(message),
-          sessionId: reloadablePageDebugger.sessionId,
-        },
-      });
-    }
   }
 
   /**
@@ -882,43 +715,6 @@ export default class Device {
       }
     }
 
-    if (
-      /* $FlowFixMe[invalid-compare] Error discovered during Constant Condition
-       * roll out. See https://fburl.com/workplace/4oq3zi07. */
-      payload.method === 'Runtime.executionContextCreated' &&
-      this.#isLegacyPageReloading
-    ) {
-      // The new context is ready. First notify Chrome that we've reloaded so
-      // it'll resend its breakpoints. If we do this earlier, we may not be
-      // ready to receive them.
-      debuggerInfo.socket.send(
-        JSON.stringify({method: 'Runtime.executionContextsCleared'}),
-      );
-
-      // The VM starts in a paused mode. Ask it to resume.
-      // Note that if setting breakpoints in early initialization functions,
-      // there's a currently race condition between these functions executing
-      // and Chrome re-applying the breakpoints due to the message above.
-      //
-      // This is not an issue in VSCode/Nuclide where the IDE knows to resume
-      // at its convenience.
-      const resumeMessage = {method: 'Debugger.resume', id: 0};
-      this.#deviceEventReporter?.logRequest(resumeMessage, 'proxy', {
-        pageId: debuggerInfo.pageId,
-        frontendUserAgent: debuggerInfo.userAgent ?? null,
-      });
-      this.#sendMessageToDevice({
-        event: 'wrappedEvent',
-        payload: {
-          pageId: this.#mapToDevicePageId(debuggerInfo.pageId),
-          wrappedEvent: JSON.stringify(resumeMessage),
-          sessionId: debuggerInfo.sessionId,
-        },
-      });
-
-      this.#isLegacyPageReloading = false;
-    }
-
     if (payload.method === 'Runtime.consoleAPICalled') {
       const callFrames = payload.params?.stackTrace?.callFrames ?? [];
       for (const callFrame of callFrames) {
@@ -951,6 +747,12 @@ export default class Device {
       case 'Debugger.setBreakpointByUrl':
         return this.#processDebuggerSetBreakpointByUrl(req, debuggerInfo);
       case 'Debugger.getScriptSource':
+        if (!this.#hasFetchableScriptSource(req.params.scriptId)) {
+          // Forward to the target, which is the only one that can still have
+          // the source - for instance for code the user typed into the
+          // DevTools console, which the target compiled without a URL.
+          return req;
+        }
         // Sends response to debugger via side-effect
         void this.#processDebuggerGetScriptSource(req, socket, debuggerInfo);
         return null;
@@ -1036,6 +838,15 @@ export default class Device {
     return processedReq;
   }
 
+  /**
+   * Whether the proxy recorded an HTTP(S) source URL for a script, and can
+   * therefore serve its source itself by fetching that URL.
+   */
+  #hasFetchableScriptSource(scriptId: string): boolean {
+    const pathToSource = this.#scriptIdToSourcePathMapping.get(scriptId);
+    return pathToSource != null && this.#tryParseHTTPURL(pathToSource) != null;
+  }
+
   async #processDebuggerGetScriptSource(
     req: CDPRequest<'Debugger.getScriptSource'>,
     socket: WS,
@@ -1075,16 +886,14 @@ export default class Device {
     const pathToSource = this.#scriptIdToSourcePathMapping.get(
       req.params.scriptId,
     );
+    const httpURL =
+      pathToSource != null ? this.#tryParseHTTPURL(pathToSource) : null;
+    invariant(
+      httpURL != null,
+      'processDebuggerGetScriptSource called for non-fetchable script',
+    );
 
     try {
-      const httpURL =
-        pathToSource == null ? null : this.#tryParseHTTPURL(pathToSource);
-      if (!httpURL) {
-        throw new Error(
-          `Can't parse requested URL ${pathToSource === undefined ? 'undefined' : JSON.stringify(pathToSource)}`,
-        );
-      }
-
       const text = await this.#fetchText(httpURL);
 
       sendSuccessResponse(text);
@@ -1092,17 +901,6 @@ export default class Device {
       sendErrorResponse(
         `Failed to fetch source url ${pathToSource === undefined ? 'undefined' : JSON.stringify(pathToSource)} for scriptId ${req.params.scriptId}: ${err.message}`,
       );
-    }
-  }
-
-  #mapToDevicePageId(pageId: string): string {
-    if (
-      pageId === REACT_NATIVE_RELOADABLE_PAGE_ID &&
-      this.#lastConnectedLegacyReactNativePage != null
-    ) {
-      return this.#lastConnectedLegacyReactNativePage.id;
-    } else {
-      return pageId;
     }
   }
 
@@ -1123,7 +921,6 @@ export default class Device {
   // Fetch text, raising an exception if the text could not be fetched,
   // or is too large.
   async #fetchText(url: URL): Promise<string> {
-    // $FlowFixMe[incompatible-call] Suppress arvr node-fetch flow error
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error('HTTP ' + response.status + ' ' + response.statusText);

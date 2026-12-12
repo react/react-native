@@ -62,6 +62,7 @@ import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatur
 import com.facebook.react.modules.appearance.AppearanceModule
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.modules.deviceinfo.DeviceInfoModule
 import com.facebook.react.modules.systeminfo.AndroidInfoHelpers
 import com.facebook.react.runtime.internal.bolts.Task
 import com.facebook.react.runtime.internal.bolts.TaskCompletionSource
@@ -733,17 +734,18 @@ public class ReactHostImpl(
   override fun onConfigurationChanged(context: Context) {
     val currentReactContext = this.currentReactContext
     if (currentReactContext != null) {
-      if (ReactNativeFeatureFlags.enableFontScaleChangesUpdatingLayout()) {
-        val previousFontScale = PixelUtil.toPixelFromSP(1.0)
-        DisplayMetricsHolder.initDisplayMetrics(currentReactContext)
-        val newFontScale = PixelUtil.toPixelFromSP(1.0)
+      // The context is published before ReactInstance initializes the display metrics.
+      DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(currentReactContext)
+      val previousFontScale = PixelUtil.toPixelFromSP(1.0)
+      DisplayMetricsHolder.initDisplayMetrics(currentReactContext)
+      val newFontScale = PixelUtil.toPixelFromSP(1.0)
 
-        if (previousFontScale != newFontScale) {
-          synchronized(attachedSurfaces) {
-            attachedSurfaces.forEach { surface -> surface.view?.requestLayout() }
-          }
+      if (previousFontScale != newFontScale) {
+        synchronized(attachedSurfaces) {
+          attachedSurfaces.forEach { surface -> surface.view?.requestLayout() }
         }
       }
+      currentReactContext.getNativeModule(DeviceInfoModule::class.java)?.updateFontScale()
 
       val appearanceModule = currentReactContext.getNativeModule(AppearanceModule::class.java)
       appearanceModule?.onConfigurationChanged(context)
@@ -1028,22 +1030,24 @@ public class ReactHostImpl(
           jsBundleLoader.onSuccess(
               { task ->
                 val bundleLoader = checkNotNull(task.getResult())
-                val reactContext = bridgelessReactContextRef.getOrCreate {
-                  stateTracker.enterState(method, "Creating BridgelessReactContext")
-                  BridgelessReactContext(context, this)
-                }
+                val reactContext =
+                    bridgelessReactContextRef.getOrCreate {
+                      stateTracker.enterState(method, "Creating BridgelessReactContext")
+                      BridgelessReactContext(context, this)
+                    }
                 reactContext.jsExceptionHandler = devSupportManager
 
                 stateTracker.enterState(method, "Creating ReactInstance")
-                val instance = ReactInstance(
-                    reactContext,
-                    reactHostDelegate,
-                    componentFactory,
-                    devSupportManager,
-                    { e: Exception -> this.handleHostException(e) },
-                    useDevSupport,
-                    getOrCreateReactHostInspectorTarget(),
-                )
+                val instance =
+                    ReactInstance(
+                        reactContext,
+                        reactHostDelegate,
+                        componentFactory,
+                        devSupportManager,
+                        { e: Exception -> this.handleHostException(e) },
+                        useDevSupport,
+                        getOrCreateReactHostInspectorTarget(),
+                    )
                 reactInstance = instance
 
                 val memoryPressureListener = createMemoryPressureListener(instance)
@@ -1107,7 +1111,7 @@ public class ReactHostImpl(
          * Native is reloading, it seems reasonable to assume that: (1) We must have navigated to a
          * React Native screen in the past, or (2) We must be on a React Native screen.
          */
-        if (isReloading && !isManagerResumed) {
+        if (isReloading && !isManagerResumed && currentActivity != null) {
           reactLifecycleStateManager.moveToOnHostResume(reactContext, currentActivity)
         } else {
           /**
@@ -1147,8 +1151,7 @@ public class ReactHostImpl(
             { task ->
               val isMetroRunning = checkNotNull(task.getResult())
               if (isMetroRunning) {
-                // Since metro is running, fetcxception(method, "ReactContext is null. Reload
-                // reason: $h the JS bundle from the server
+                // Since metro is running, fetch the JS bundle from the server
                 loadJSBundleFromMetro()
               } else {
                 Task.forResult(reactHostDelegate.jsBundleLoader)
@@ -1157,7 +1160,16 @@ public class ReactHostImpl(
             bgExecutor,
         )
       } else {
-        if (ReactBuildConfig.DEBUG) {
+        if (useDevSupport) {
+          // Dev support is on, so the developer expects to be editing JS against a packager, but
+          // the bundle can only come from the app. Nothing downstream reports this, because no
+          // packager request is ever made.
+          FLog.w(
+              TAG,
+              "Dev support is enabled but packager server access is not. The JS bundle will be " +
+                  "loaded from the app and the development server will not be used.",
+          )
+        } else if (ReactBuildConfig.DEBUG) {
           FLog.d(TAG, "Packager server access is disabled in this environment")
         }
 
@@ -1605,12 +1617,13 @@ public class ReactHostImpl(
             TracingState.ENABLED_IN_BACKGROUND_MODE,
             TracingState.ENABLED_IN_CDP_MODE -> {
               if (InspectorFlags.getFrameRecordingEnabled()) {
-                val observer = FrameTimingsObserver(
-                    _screenshotsEnabled,
-                    { frameTimingsSequence ->
-                      inspectorTarget.recordFrameTimings(frameTimingsSequence)
-                    },
-                )
+                val observer =
+                    FrameTimingsObserver(
+                        _screenshotsEnabled,
+                        { frameTimingsSequence ->
+                          inspectorTarget.recordFrameTimings(frameTimingsSequence)
+                        },
+                    )
                 observer.setCurrentWindow(currentActivity?.window)
                 observer.start()
                 frameTimingsObserver = observer

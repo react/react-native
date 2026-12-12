@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -98,29 +98,29 @@ class WebSocket extends EventTarget {
   constructor(
     url: string,
     protocols: ?string | ?Array<string>,
-    options: ?{headers?: {origin?: string, ...}, ...},
+    options: ?{headers?: {origin?: string, ...}, origin?: string, ...},
   ) {
     super();
     this.url = url;
-    if (typeof protocols === 'string') {
-      protocols = [protocols];
-    }
+    const protocolList: ?Array<string> =
+      typeof protocols === 'string'
+        ? [protocols]
+        : Array.isArray(protocols)
+          ? protocols
+          : null;
 
-    const {headers = {}, ...unrecognized} = options || {};
+    const {headers = {}, ...unrecognized} = (options ?? {}) as {
+      headers?: {origin?: string, ...},
+      origin?: string,
+      ...
+    };
 
     // Preserve deprecated backwards compatibility for the 'origin' option
-    // $FlowFixMe[prop-missing]
     if (unrecognized && typeof unrecognized.origin === 'string') {
       console.warn(
         'Specifying `origin` as a WebSocket connection option is deprecated. Include it under `headers` instead.',
       );
-      /* $FlowFixMe[prop-missing] (>=0.54.0 site=react_native_fb,react_native_
-       * oss) This comment suppresses an error found when Flow v0.54 was
-       * deployed. To see the error delete this comment and run Flow. */
       headers.origin = unrecognized.origin;
-      /* $FlowFixMe[prop-missing] (>=0.54.0 site=react_native_fb,react_native_
-       * oss) This comment suppresses an error found when Flow v0.54 was
-       * deployed. To see the error delete this comment and run Flow. */
       delete unrecognized.origin;
     }
 
@@ -134,10 +134,6 @@ class WebSocket extends EventTarget {
       );
     }
 
-    if (!Array.isArray(protocols)) {
-      protocols = null;
-    }
-
     this._eventEmitter = new NativeEventEmitter(
       // T88715063: NativeEventEmitter only used this parameter on iOS. Now it uses it on all platforms, so this code was modified automatically to preserve its behavior
       // If you want to use the native module on other platforms, please remove this condition and test its behavior
@@ -145,20 +141,24 @@ class WebSocket extends EventTarget {
     );
     this._socketId = nextWebSocketId++;
     this._registerEvents();
+    // Skip this constructor's own frame so that the request initiator stack
+    // starts at the caller of `new WebSocket()`.
     const devToolsRequestId =
-      global.__NETWORK_REPORTER__?.createDevToolsRequestId();
+      global.__NETWORK_REPORTER__?.createDevToolsRequestId(1);
     NativeWebSocketModule.connect(
       url,
-      protocols,
+      protocolList,
       {headers, unstable_devToolsRequestId: devToolsRequestId},
       this._socketId,
     );
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get binaryType(): ?BinaryType {
     return this._binaryType;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set binaryType(binaryType: BinaryType): void {
     if (binaryType !== 'blob' && binaryType !== 'arraybuffer') {
       throw new Error("binaryType must be either 'blob' or 'arraybuffer'");
@@ -240,12 +240,13 @@ class WebSocket extends EventTarget {
   _registerEvents(): void {
     this._subscriptions = [
       this._eventEmitter.addListener('websocketMessage', ev => {
-        if (ev.id !== this._socketId) {
+        if (ev.id !== this._socketId || this.readyState !== this.OPEN) {
           return;
         }
         let data: Blob | BlobData | ArrayBuffer | string = ev.data;
         switch (ev.type) {
           case 'binary':
+            // $FlowFixMe[incompatible-type]
             data = base64.toByteArray(ev.data).buffer;
             break;
           case 'blob':
@@ -255,7 +256,7 @@ class WebSocket extends EventTarget {
         this.dispatchEvent(new MessageEvent('message', {data}));
       }),
       this._eventEmitter.addListener('websocketOpen', ev => {
-        if (ev.id !== this._socketId) {
+        if (ev.id !== this._socketId || this.readyState !== this.CONNECTING) {
           return;
         }
         this.readyState = this.OPEN;
@@ -296,34 +297,42 @@ class WebSocket extends EventTarget {
     ];
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get onclose(): EventCallback | null {
     return getEventHandlerAttribute(this, 'close');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set onclose(listener: ?EventCallback) {
     setEventHandlerAttribute(this, 'close', listener);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get onerror(): EventCallback | null {
     return getEventHandlerAttribute(this, 'error');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set onerror(listener: ?EventCallback) {
     setEventHandlerAttribute(this, 'error', listener);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get onmessage(): EventCallback | null {
     return getEventHandlerAttribute(this, 'message');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set onmessage(listener: ?EventCallback) {
     setEventHandlerAttribute(this, 'message', listener);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get onopen(): EventCallback | null {
     return getEventHandlerAttribute(this, 'open');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   set onopen(listener: ?EventCallback) {
     setEventHandlerAttribute(this, 'open', listener);
   }

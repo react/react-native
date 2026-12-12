@@ -31,6 +31,7 @@ internal class AppStateModule(reactContext: ReactApplicationContext) :
         else APP_STATE_BACKGROUND
   }
 
+  @Suppress("REDUNDANT_VISIBILITY_MODIFIER")
   public override fun getTypedExportedConstants(): Map<String, Any> =
       mapOf(INITIAL_STATE to appState)
 
@@ -61,7 +62,6 @@ internal class AppStateModule(reactContext: ReactApplicationContext) :
       Arguments.createMap().apply { putString("app_state", appState) }
 
   private fun sendEvent(eventName: String, data: Any?) {
-    val reactApplicationContext = reactApplicationContext ?: return
     // We don't gain anything interesting from logging here, and it's an extremely common
     // race condition for an AppState event to be triggered as the Catalyst instance is being
     // set up or torn down. So, just fail silently here.

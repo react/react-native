@@ -18,10 +18,11 @@
   dispatch_queue_t _callbackQueue;
   std::mutex _mutex;
   std::atomic<RCTNetworkTaskStatus> _atomicStatus;
+  std::atomic<bool> _servedFromCache;
   RCTNetworkTask *_selfReference;
 }
 
-static auto currentRequestId = std::atomic<NSUInteger>(0);
+static constinit auto currentRequestId = std::atomic<NSUInteger>(0);
 
 - (instancetype)initWithRequest:(NSURLRequest *)request
                         handler:(id<RCTURLRequestHandler>)handler
@@ -61,6 +62,11 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
 - (RCTNetworkTaskStatus)status
 {
   return _atomicStatus;
+}
+
+- (BOOL)servedFromCache
+{
+  return _servedFromCache;
 }
 
 - (void)invalidate
@@ -213,6 +219,13 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     [self dispatchCallback:^{
       downloadProgressBlock(length, total);
     }];
+  }
+}
+
+- (void)URLRequestWasServedFromCache:(id)requestToken
+{
+  if ([self validateRequestToken:requestToken]) {
+    _servedFromCache = true;
   }
 }
 

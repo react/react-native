@@ -23,7 +23,7 @@
 #include <react/bridging/Bridging.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
-#include <react/jni/JByteBufferMutableBuffer.h>
+#include <react/jni/JArrayBuffer.h>
 #include <react/jni/JDynamicNative.h>
 #include <react/jni/NativeMap.h>
 #include <react/jni/ReadableNativeMap.h>
@@ -63,6 +63,12 @@ JavaTurboModule::~JavaTurboModule() {
 
 namespace {
 
+// A method whose result is delivered synchronously, so JS-heap bytes passed as
+// arguments stay valid for the duration of the call.
+bool isSyncMethod(TurboModuleMethodValueKind valueKind) {
+  return valueKind != VoidKind && valueKind != PromiseKind;
+}
+
 struct JNIArgs {
   JNIArgs(size_t count) : args(count) {}
   JNIArgs(const JNIArgs&) = delete;
@@ -73,8 +79,19 @@ struct JNIArgs {
 
   std::vector<jvalue> args;
   std::vector<jobject> globalRefs;
+  // ArrayBuffers aliasing JS-heap bytes lent for this call only. Local refs are
+  // enough because bytes are only lent on the synchronous path, where this
+  // JNIArgs is destroyed in the same native frame that created the refs.
+  std::vector<jni::local_ref<JArrayBuffer::javaobject>> borrowedBuffers;
 
   ~JNIArgs() {
+    // Revoke the borrows before the call frame that lent the bytes unwinds, so
+    // a module that retained one cannot read freed or relocated memory. Runs on
+    // the throw path too.
+    for (auto& borrowedBuffer : borrowedBuffers) {
+      borrowedBuffer->cthis()->invalidate();
+    }
+
     JNIEnv* env = jni::Environment::current();
     for (auto globalRef : globalRefs) {
       env->DeleteGlobalRef(globalRef);
@@ -294,7 +311,7 @@ int32_t getUniqueId() {
 JNIArgs convertJSIArgsToJNIArgs(
     JNIEnv* env,
     jsi::Runtime& rt,
-    const std::string& methodName,
+    const char* methodName,
     const std::vector<std::string>& methodArgTypes,
     const jsi::Value* args,
     size_t count,
@@ -315,8 +332,10 @@ JNIArgs convertJSIArgsToJNIArgs(
   auto& jargs = jniArgs.args;
   auto& globalRefs = jniArgs.globalRefs;
 
+  auto isSyncInvocation = isSyncMethod(valueKind);
+
   auto makeGlobalIfNecessary = [&](jobject obj) {
-    if (valueKind == VoidKind || valueKind == PromiseKind) {
+    if (!isSyncInvocation) {
       jobject globalObj = env->NewGlobalRef(obj);
       globalRefs.push_back(globalObj);
       env->DeleteLocalRef(obj);
@@ -406,8 +425,10 @@ JNIArgs convertJSIArgsToJNIArgs(
         throw JavaTurboModuleArgumentConversionException(
             "string", argIndex, methodName, arg, &rt);
       }
-      jarg->l = makeGlobalIfNecessary(
-          env->NewStringUTF(arg->getString(rt).utf8(rt).c_str()));
+      auto utf16 = rt.utf16(arg->getString(rt));
+      jarg->l = makeGlobalIfNecessary(env->NewString(
+          reinterpret_cast<const jchar*>(utf16.data()),
+          static_cast<jsize>(utf16.size())));
     } else if (type == "Lcom/facebook/react/bridge/Callback;") {
       if (!(arg->isObject() && arg->getObject(rt).isFunction(rt))) {
         throw JavaTurboModuleArgumentConversionException(
@@ -438,18 +459,15 @@ JNIArgs convertJSIArgsToJNIArgs(
       auto dynamicFromValue = jsi::dynamicFromValue(rt, *arg);
       auto jParams = JDynamicNative::newObjectCxxArgs(dynamicFromValue);
       jarg->l = makeGlobalIfNecessary(jParams.release());
-    } else if (type == "Ljava/nio/ByteBuffer;") {
+    } else if (type == "Lcom/facebook/react/bridge/ArrayBuffer;") {
       if (!(arg->isObject() && arg->getObject(rt).isArrayBuffer(rt))) {
         throw JavaTurboModuleArgumentConversionException(
             "ArrayBuffer", argIndex, methodName, arg, &rt);
       }
 
       auto arrayBuffer = arg->getObject(rt).getArrayBuffer(rt);
-      if (arrayBuffer.detached(rt)) {
-        throw jsi::JSError(
-            rt,
-            "JavaTurboModule::convertJSIArgsToJNIArgs: ArrayBuffer is detached.");
-      }
+      AsyncArrayBuffer::throwIfDetached(
+          rt, arrayBuffer, "JavaTurboModule::convertJSIArgsToJNIArgs");
 
       auto size = arrayBuffer.size(rt);
       if (size > static_cast<size_t>(std::numeric_limits<jint>::max())) {
@@ -457,18 +475,42 @@ JNIArgs convertJSIArgsToJNIArgs(
             rt,
             "JavaTurboModule::convertJSIArgsToJNIArgs: ArrayBuffer exceeds maximum size.");
       }
-      auto data = arrayBuffer.data(rt);
-      // ArrayBuffer arguments are always copied into a Java-owned direct
-      // ByteBuffer, so Java fully owns the bytes. Borrowing the JS bytes is
-      // never safe — even on a synchronous call the module may retain the
-      // buffer or hand it to an async method, and JS may garbage-collect the
-      // source ArrayBuffer, leaving Java with a dangling view.
-      auto buffer = jni::JByteBuffer::allocateDirect(static_cast<jint>(size));
-      if (size > 0) {
-        // @lint-ignore CLANGSECURITY facebook-security-vulnerable-memcpy
-        std::memcpy(buffer->getDirectBytes(), data, size);
+
+      // Runtimes without a native buffer for this ArrayBuffer return nullptr,
+      // but the Static Hermes tracing runtime throws instead, and argument
+      // conversion runs outside any std::exception handler. Treat a failed
+      // probe as "no native buffer" so a traced session copies the bytes rather
+      // than aborting the process.
+      std::shared_ptr<jsi::MutableBuffer> mutableBuffer;
+      try {
+        mutableBuffer = arrayBuffer.tryGetMutableBuffer(rt);
+      } catch (const std::exception&) {
+        mutableBuffer = nullptr;
       }
-      jarg->l = makeGlobalIfNecessary(buffer.release());
+
+      bool borrowsJSBytes = false;
+      auto jArrayBuffer = [&]() {
+        // Backed by a native buffer: alias it and retain its owner, so the
+        // bytes stay valid for as long as the module holds the ArrayBuffer.
+        if (mutableBuffer) {
+          return JArrayBuffer::createOwning(std::move(mutableBuffer));
+        }
+
+        // JS heap bytes on a synchronous call: lend them for the duration of
+        // the call.
+        if (isSyncInvocation) {
+          borrowsJSBytes = true;
+          return JArrayBuffer::createUnowned(arrayBuffer.data(rt), size);
+        }
+
+        // JS heap bytes that outlive the call: copy.
+        return JArrayBuffer::createOwned(arrayBuffer.data(rt), size);
+      }();
+
+      if (borrowsJSBytes) {
+        jniArgs.borrowedBuffers.push_back(jni::make_local(jArrayBuffer));
+      }
+      jarg->l = makeGlobalIfNecessary(jArrayBuffer.release());
     } else {
       throw JavaTurboModuleInvalidArgumentTypeException(
           type, argIndex, methodName);
@@ -478,21 +520,23 @@ JNIArgs convertJSIArgsToJNIArgs(
   return jniArgs;
 }
 
-jsi::Value convertFromJMapToValue(JNIEnv* env, jsi::Runtime& rt, jobject arg) {
+struct JArguments : public jni::JavaClass<JArguments> {
+  constexpr static auto kJavaDescriptor =
+      "Lcom/facebook/react/bridge/Arguments;";
+
   // We currently use Java Argument.makeNativeMap() method to do this conversion
   // This could also be done purely in C++, but iterative over map methods
   // but those may end up calling reflection methods anyway
   // TODO (axe) Investigate the best way to convert Java Map to Value
-  jclass jArguments = env->FindClass("com/facebook/react/bridge/Arguments");
-  static jmethodID jMakeNativeMap = env->GetStaticMethodID(
-      jArguments,
-      "makeNativeMap",
-      "(Ljava/util/Map;)Lcom/facebook/react/bridge/WritableNativeMap;");
-  auto constants = env->CallStaticObjectMethod(jArguments, jMakeNativeMap, arg);
-  auto jResult = jni::adopt_local(constants);
-  auto result = jni::static_ref_cast<NativeMap::jhybridobject>(jResult);
-  return jsi::valueFromDynamic(rt, result->cthis()->consume());
-}
+  static jni::local_ref<WritableNativeMap::jhybridobject> makeNativeMap(
+      jni::alias_ref<jni::JMap<jstring, jobject>> map) {
+    static const auto method =
+        javaClassStatic()
+            ->getStaticMethod<WritableNativeMap::jhybridobject(
+                jni::alias_ref<jni::JMap<jstring, jobject>>)>("makeNativeMap");
+    return method(javaClassStatic(), map);
+  }
+};
 
 /**
  * Creates JSError with current JS runtime stack and Throwable stack trace.
@@ -546,18 +590,60 @@ void rejectWithException(
 
 } // namespace
 
+const JavaTurboModule::MethodInfo* JavaTurboModule::getMethodInfo(
+    JNIEnv* env,
+    const char* methodName,
+    const char* methodSignature) {
+  std::lock_guard<std::mutex> lock(methodInfosMutex_);
+  auto entry = methodInfos_.find(std::string_view(methodName));
+  if (entry == methodInfos_.end()) {
+    jclass cls = env->GetObjectClass(instance_.get());
+    jmethodID methodID = env->GetMethodID(cls, methodName, methodSignature);
+    env->DeleteLocalRef(cls);
+    if (methodID == nullptr) {
+      return nullptr;
+    }
+    std::string signature(methodSignature);
+    entry = methodInfos_
+                .emplace(
+                    methodName,
+                    MethodInfo{
+                        .methodID = methodID,
+                        .argTypes = getMethodArgTypesFromSignature(signature),
+                        .returnType =
+                            signature.substr(signature.find_last_of(')') + 1)})
+                .first;
+  }
+  return &entry->second;
+}
+
 jsi::Value JavaTurboModule::invokeJavaMethod(
     jsi::Runtime& runtime,
     TurboModuleMethodValueKind valueKind,
-    const std::string& methodNameStr,
+    const std::string& methodName,
     const std::string& methodSignature,
     const jsi::Value* args,
     size_t argCount,
-    jmethodID& methodID) {
-  const char* methodName = methodNameStr.c_str();
+    jmethodID& /*cachedMethodID*/) {
+  return invokeJavaMethod(
+      runtime,
+      valueKind,
+      methodName.c_str(),
+      methodSignature.c_str(),
+      args,
+      argCount);
+}
+
+jsi::Value JavaTurboModule::invokeJavaMethod(
+    jsi::Runtime& runtime,
+    TurboModuleMethodValueKind valueKind,
+    const char* methodName,
+    const char* methodSignature,
+    const jsi::Value* args,
+    size_t argCount) {
   const char* moduleName = name_.c_str();
 
-  bool isMethodSync = valueKind != VoidKind && valueKind != PromiseKind;
+  bool isMethodSync = isSyncMethod(valueKind);
 
   if (isMethodSync) {
     TMPL::syncMethodCallStart(moduleName, methodName);
@@ -618,43 +704,49 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
     }
   };
 
-  if (methodID == nullptr) {
-    jclass cls = env->GetObjectClass(instance);
-    methodID = env->GetMethodID(cls, methodName, methodSignature.c_str());
-
+  const MethodInfo* methodInfo =
+      getMethodInfo(env, methodName, methodSignature);
+  if (methodInfo == nullptr) {
     // If the method signature doesn't match, show a redbox here instead of
     // crashing later.
     checkJNIErrorForMethodCall();
+    throw jsi::JSError(
+        runtime,
+        "Unable to find method " + std::string(methodName) + "(" +
+            methodSignature + ") on " + name_);
   }
+  jmethodID methodID = methodInfo->methodID;
 
   // TODO(T43933641): Refactor to remove this special-casing
-  if (methodNameStr == "getConstants") {
+  if (std::strcmp(methodName, "getConstants") == 0) {
     TMPL::syncMethodCallArgConversionEnd(moduleName, methodName);
     TMPL::syncMethodCallExecutionStart(moduleName, methodName);
 
-    auto constantsMap = (jobject)env->CallObjectMethod(instance, methodID);
+    auto constantsMap = jni::adopt_local(
+        static_cast<jni::JMap<jstring, jobject>::javaobject>(
+            env->CallObjectMethod(instance, methodID)));
     checkJNIErrorForMethodCall();
 
     TMPL::syncMethodCallExecutionEnd(moduleName, methodName);
     TMPL::syncMethodCallReturnConversionStart(moduleName, methodName);
 
-    jsi::Value returnValue = constantsMap == nullptr
-        ? jsi::Value::undefined()
-        : convertFromJMapToValue(env, runtime, constantsMap);
+    jsi::Value returnValue = jsi::Value::undefined();
+    if (constantsMap) {
+      auto nativeMap = JArguments::makeNativeMap(constantsMap);
+      returnValue =
+          jsi::valueFromDynamic(runtime, nativeMap->cthis()->consume());
+    }
 
     TMPL::syncMethodCallReturnConversionEnd(moduleName, methodName);
     TMPL::syncMethodCallEnd(moduleName, methodName);
     return returnValue;
   }
 
-  std::vector<std::string> methodArgTypes =
-      getMethodArgTypesFromSignature(methodSignature);
-
   JNIArgs jniArgs = convertJSIArgsToJNIArgs(
       env,
       runtime,
-      methodNameStr,
-      methodArgTypes,
+      methodName,
+      methodInfo->argTypes,
       args,
       argCount,
       jsInvoker_,
@@ -670,8 +762,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
 
   switch (valueKind) {
     case BooleanKind: {
-      std::string returnType =
-          methodSignature.substr(methodSignature.find_last_of(')') + 1);
+      const std::string& returnType = methodInfo->returnType;
       if (returnType == "Ljava/lang/Boolean;") {
         auto returnObject =
             env->CallObjectMethodA(instance, methodID, jargs.data());
@@ -707,8 +798,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
       }
     }
     case NumberKind: {
-      std::string returnType =
-          methodSignature.substr(methodSignature.find_last_of(')') + 1);
+      const std::string& returnType = methodInfo->returnType;
       if (returnType == "Ljava/lang/Double;" ||
           returnType == "Ljava/lang/Float;" ||
           returnType == "Ljava/lang/Integer;") {
@@ -774,6 +864,9 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
         TMPL::syncMethodCallEnd(moduleName, methodName);
         return returnValue;
       }
+      throw std::runtime_error(
+          "Unexpected return type " + returnType +
+          " for number method: " + std::string(methodName));
     }
     case StringKind: {
       auto returnString =
@@ -785,11 +878,14 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
 
       jsi::Value returnValue = jsi::Value::null();
       if (returnString != nullptr) {
-        const char* js = env->GetStringUTFChars(returnString, nullptr);
-        std::string result = js;
-        env->ReleaseStringUTFChars(returnString, js);
-        returnValue =
-            jsi::Value(runtime, jsi::String::createFromUtf8(runtime, result));
+        jsize length = env->GetStringLength(returnString);
+        const jchar* chars = env->GetStringChars(returnString, nullptr);
+        auto jsiString = jsi::String::createFromUtf16(
+            runtime,
+            reinterpret_cast<const char16_t*>(chars),
+            static_cast<size_t>(length));
+        env->ReleaseStringChars(returnString, chars);
+        returnValue = jsi::Value(runtime, jsiString);
       }
 
       TMPL::syncMethodCallReturnConversionEnd(moduleName, methodName);
@@ -806,8 +902,8 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
 
       jsi::Value returnValue = jsi::Value::null();
       if (returnObject != nullptr) {
-        auto jResult = jni::adopt_local(returnObject);
-        auto result = jni::static_ref_cast<NativeMap::jhybridobject>(jResult);
+        auto result = jni::dynamic_ref_cast<NativeMap::jhybridobject>(
+            jni::adopt_local(returnObject));
         returnValue =
             jsi::valueFromDynamic(runtime, result->cthis()->consume());
       }
@@ -826,8 +922,8 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
 
       jsi::Value returnValue = jsi::Value::null();
       if (returnObject != nullptr) {
-        auto jResult = jni::adopt_local(returnObject);
-        auto result = jni::static_ref_cast<NativeArray::jhybridobject>(jResult);
+        auto result = jni::dynamic_ref_cast<NativeArray::jhybridobject>(
+            jni::adopt_local(returnObject));
         returnValue =
             jsi::valueFromDynamic(runtime, result->cthis()->consume());
       }
@@ -846,7 +942,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
            methodID,
            instance_ = jni::make_weak(instance_),
            moduleNameStr = name_,
-           methodNameStr,
+           methodNameStr = std::string(methodName),
            id = getUniqueId()]() mutable {
             TraceSection s(
                 "JavaTurboModuleAsyncMethodInvocation",
@@ -944,8 +1040,6 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
                 .utf8(runtime);
       }
 
-      const char* moduleName = name_.c_str();
-      const char* methodName = methodNameStr.c_str();
       TMPL::asyncMethodCallArgConversionEnd(moduleName, methodName);
       TMPL::asyncMethodCallDispatch(moduleName, methodName);
       nativeMethodCallInvoker_->invokeAsync(
@@ -956,7 +1050,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
            methodID,
            instance_ = jni::make_weak(instance_),
            moduleNameStr = name_,
-           methodNameStr,
+           methodNameStr = std::string(methodName),
            id = getUniqueId()]() mutable {
             TraceSection s(
                 "JavaTurboModuleAsyncMethodInvocation",
@@ -1008,22 +1102,21 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
 
       jsi::Value returnValue = jsi::Value::null();
       if (returnObject != nullptr) {
-        auto jByteBuffer = jni::adopt_local(
-            static_cast<jni::JByteBuffer::javaobject>(returnObject));
-
-        if (!jByteBuffer->isDirect()) {
+        auto returnRef = jni::adopt_local(returnObject);
+        if (!returnRef->isInstanceOf(JArrayBuffer::javaClassStatic())) {
           throw jsi::JSError(
               runtime,
-              "Only direct ByteBuffers (ByteBuffer.allocateDirect) can be returned from a TurboModule.");
+              "JavaTurboModule::invokeJavaMethod: expected " +
+                  std::string(methodName) +
+                  " to return a com.facebook.react.bridge.ArrayBuffer.");
         }
-        // Zero-copy: JByteBufferMutableBuffer takes a global reference that
-        // pins the ByteBuffer's memory for the lifetime of the JS ArrayBuffer,
-        // and its destructor attaches the current thread before releasing that
-        // ref, so JS GC finalization on any thread is safe.
-        auto nativeBuffer =
-            std::make_shared<JByteBufferMutableBuffer>(jByteBuffer);
+
+        auto jArrayBuffer =
+            jni::static_ref_cast<JArrayBuffer::javaobject>(returnRef);
         returnValue = {
-            runtime, jsi::ArrayBuffer{runtime, std::move(nativeBuffer)}};
+            runtime,
+            jsi::ArrayBuffer{
+                runtime, JArrayBuffer::toJSBuffer(runtime, jArrayBuffer)}};
       }
 
       TMPL::syncMethodCallReturnConversionEnd(moduleName, methodName);
@@ -1032,7 +1125,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
     }
     default:
       throw std::runtime_error(
-          "Unable to find method module: " + methodNameStr + "(" +
+          "Unable to find method module: " + std::string(methodName) + "(" +
           methodSignature + ")");
   }
 }
@@ -1049,12 +1142,20 @@ void JavaTurboModule::configureEventEmitterCallback() {
     FACEBOOK_JNI_THROW_PENDING_EXCEPTION();
   }
 
-  auto callback = JCxxCallbackImpl::newObjectCxxArgs([&](folly::dynamic args) {
-    auto eventName = args.at(0).asString();
-    auto& eventEmitter = static_cast<AsyncEventEmitter<folly::dynamic>&>(
-        *eventEmitterMap_[eventName].get());
-    eventEmitter.emit(args.size() > 1 ? std::move(args).at(1) : nullptr);
-  });
+  // The Java module owns the callback and can outlive this object, so the
+  // lambda captures its own copy of the map rather than referencing
+  // eventEmitterMap_. Callers register every emitter before reaching here;
+  // emitters added afterwards are not visible to this callback.
+  auto callback = JCxxCallbackImpl::newObjectCxxArgs(
+      [eventEmitterMap = eventEmitterMap_](folly::dynamic args) {
+        auto eventName = args.at(0).asString();
+        auto it = eventEmitterMap.find(eventName);
+        if (it == eventEmitterMap.end() || !it->second) {
+          return;
+        }
+        static_cast<AsyncEventEmitter<folly::dynamic>&>(*it->second)
+            .emit(args.size() > 1 ? std::move(args).at(1) : nullptr);
+      });
 
   jvalue args[1];
   args[0].l = callback.release();

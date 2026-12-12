@@ -12,11 +12,11 @@ import type {
   GetPagesResponse,
   JsonPagesListResponse,
 } from '../inspector-proxy/types';
-import type {DeviceMock} from './InspectorDeviceUtils';
 
+import {WS_CLOSE_REASON} from '../inspector-proxy/Device';
 import {fetchJson} from './FetchUtils';
 import {createDebuggerMock} from './InspectorDebuggerUtils';
-import {createDeviceMock} from './InspectorDeviceUtils';
+import {DeviceMock, createDeviceMock} from './InspectorDeviceUtils';
 import {sendFromDebuggerToTarget} from './InspectorProtocolUtils';
 import {withAbortSignalForEachTest} from './ResourceUtils';
 import {withServerForEachTest} from './ServerUtils';
@@ -31,8 +31,11 @@ const PAGE_DEFAULTS = {
   app: 'bar-app',
   id: 'page1',
   title: 'bar-title',
-  vm: 'bar-vm',
+  description: 'bar-description',
 };
+
+// Must match PAGES_POLLING_INTERVAL in `Device.js`.
+const PAGES_POLLING_INTERVAL_MS = 1000;
 
 describe('inspector-proxy device socket handoff', () => {
   const serverRef = withServerForEachTest({
@@ -51,7 +54,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm',
+            description: 'bar-description',
           },
         ],
       ));
@@ -61,7 +64,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm-updated',
+            description: 'bar-description-updated',
           },
         ],
       ));
@@ -89,7 +92,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm',
+            description: 'bar-description',
           },
         ],
       ));
@@ -104,7 +107,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm-updated',
+            description: 'bar-description-updated',
           },
         ],
       ));
@@ -148,7 +151,6 @@ describe('inspector-proxy device socket handoff', () => {
   test('device ID collision with multiple debuggers connected restores all connections', async () => {
     let device1, device2, debugger1, debugger2, webSocketDebuggerUrl;
     try {
-      // Connect device with a page that supports multiple debuggers
       ({
         device: device1,
         pageList: [{webSocketDebuggerUrl}],
@@ -157,10 +159,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm',
-            capabilities: {
-              supportsMultipleDebuggers: true,
-            },
+            description: 'bar-description',
           },
         ],
       ));
@@ -188,10 +187,7 @@ describe('inspector-proxy device socket handoff', () => {
         [
           {
             ...PAGE_DEFAULTS,
-            vm: 'bar-vm-updated',
-            capabilities: {
-              supportsMultipleDebuggers: true,
-            },
+            description: 'bar-description-updated',
           },
         ],
       ));
@@ -254,6 +250,108 @@ describe('inspector-proxy device socket handoff', () => {
     }
   });
 
+  test('device ID collision clears the previous pages polling interval', async () => {
+    const setIntervalSpy = jest.spyOn(globalThis, 'setInterval');
+    const clearIntervalSpy = jest.spyOn(globalThis, 'clearInterval');
+    let device1, device2;
+    try {
+      ({device: device1} = await connectDevice(
+        '/inspector/device?device=device&name=foo&app=bar',
+        [
+          {
+            ...PAGE_DEFAULTS,
+            description: 'bar-description',
+          },
+        ],
+      ));
+
+      const pollingIntervals = setIntervalSpy.mock.calls.flatMap(
+        (call, index) =>
+          call[1] === PAGES_POLLING_INTERVAL_MS
+            ? [setIntervalSpy.mock.results[index].value]
+            : [],
+      );
+      expect(pollingIntervals).toHaveLength(1);
+
+      ({device: device2} = await connectDevice(
+        '/inspector/device?device=device&name=foo&app=bar',
+        [
+          {
+            ...PAGE_DEFAULTS,
+            description: 'bar-description-updated',
+          },
+        ],
+      ));
+
+      for (const intervalId of pollingIntervals) {
+        expect(clearIntervalSpy).toBeCalledWith(intervalId);
+      }
+    } finally {
+      device1?.close();
+      device2?.close();
+      setIntervalSpy.mockRestore();
+      clearIntervalSpy.mockRestore();
+    }
+  });
+
+  test("debugger handed off to a device that rejects the page with 'nativePageReloads' is disconnected", async () => {
+    let device1, device2, debugger_, webSocketDebuggerUrl;
+    try {
+      ({
+        device: device1,
+        pageList: [{webSocketDebuggerUrl}],
+      } = await connectDevice(
+        '/inspector/device?device=device&name=foo&app=bar',
+        [
+          {
+            ...PAGE_DEFAULTS,
+            capabilities: {
+              nativePageReloads: true,
+            },
+          },
+        ],
+      ));
+
+      const connectedDebugger = await createDebuggerMock(
+        webSocketDebuggerUrl,
+        autoCleanup.signal,
+      );
+      debugger_ = connectedDebugger;
+      await until(() => expect(device1.connect).toBeCalled());
+      const debuggerClosed = new Promise<{code: number, reason: string}>(
+        resolve =>
+          connectedDebugger.socket.once(
+            'close',
+            (code: number, reason: Buffer) =>
+              resolve({code, reason: reason.toString()}),
+          ),
+      );
+
+      // The reconnecting device no longer has page1, so it rejects the
+      // handed-off session.
+      const rejectingDevice = new DeviceMock(
+        serverRef.serverBaseWsUrl +
+          '/inspector/device?device=device&name=foo&app=bar',
+        autoCleanup.signal,
+      );
+      device2 = rejectingDevice;
+      rejectingDevice.connect.mockImplementation(({payload}) =>
+        rejectingDevice.send({event: 'disconnect', payload}),
+      );
+      await rejectingDevice.ready();
+
+      await until(() => expect(rejectingDevice.connect).toBeCalled());
+      expect(await debuggerClosed).toEqual({
+        code: 1000,
+        reason: WS_CLOSE_REASON.PAGE_REMOVED,
+      });
+    } finally {
+      device1?.close();
+      device2?.close();
+      debugger_?.close();
+    }
+  });
+
   test.each([
     ['app', 'name'],
     ['name', 'app'],
@@ -267,7 +365,7 @@ describe('inspector-proxy device socket handoff', () => {
           [
             {
               ...PAGE_DEFAULTS,
-              vm: 'bar-vm',
+              description: 'bar-description',
             },
           ],
         ));
@@ -280,7 +378,7 @@ describe('inspector-proxy device socket handoff', () => {
           [
             {
               ...PAGE_DEFAULTS,
-              vm: 'bar-vm-updated',
+              description: 'bar-description-updated',
             },
           ],
         ));
@@ -336,7 +434,7 @@ describe('inspector-proxy device socket handoff', () => {
           [
             {
               ...PAGE_DEFAULTS,
-              vm: 'bar-vm',
+              description: 'bar-description',
             },
           ],
         ));
@@ -352,7 +450,7 @@ describe('inspector-proxy device socket handoff', () => {
           [
             {
               ...PAGE_DEFAULTS,
-              vm: 'bar-vm-updated',
+              description: 'bar-description-updated',
             },
           ],
         ));
@@ -428,10 +526,9 @@ describe('inspector-proxy device socket handoff', () => {
           expect.arrayContaining(
             pageListSpec.map(pageSpec =>
               expect.objectContaining({
-                description: pageSpec.app,
+                description: pageSpec.description ?? pageSpec.app,
                 id: expect.stringContaining(pageSpec.id),
                 title: pageSpec.title,
-                vm: pageSpec.vm,
               }),
             ),
           ),

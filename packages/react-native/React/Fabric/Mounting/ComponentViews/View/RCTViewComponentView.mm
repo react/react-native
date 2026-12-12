@@ -11,20 +11,24 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <algorithm>
 #import <ranges>
 #import <string_view>
 #import <unordered_set>
 
 #import <RCTSwiftUIWrapper/RCTSwiftUIContainerViewWrapper.h>
 #import <React/RCTAssert.h>
+#import <React/RCTBackgroundImageURLLoader.h>
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
 #import <React/RCTBoxShadow.h>
+#import <React/RCTConicGradient.h>
 #import <React/RCTConversions.h>
 #import <React/RCTLinearGradient.h>
 #import <React/RCTLocalizedString.h>
 #import <React/RCTLog.h>
 #import <React/RCTRadialGradient.h>
+#import <React/RCTUtils.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/components/view/ViewComponentDescriptor.h>
 #import <react/renderer/components/view/ViewEventEmitter.h>
@@ -66,7 +70,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 
   // `role` wins over the legacy `accessibilityRole` when both are set, matching
   // how the traits themselves are resolved.
-  if (props.role != Role::None) {
+  if (props.role.value_or(Role::None) != Role::None) {
     static const std::unordered_set<Role> interactiveRoles{
         Role::Button,
         Role::Checkbox,
@@ -81,7 +85,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
         Role::Switch,
         Role::Tab,
         Role::Treeitem};
-    return interactiveRoles.contains(props.role);
+    return interactiveRoles.contains(*props.role);
   }
 
   static const std::unordered_set<std::string_view> interactiveAccessibilityRoles{
@@ -122,6 +126,8 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
   BOOL _focusable;
+  std::shared_ptr<ImageManager> _imageManager;
+  RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -242,6 +248,9 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   if (_removeClippedSubviews) {
     [_reactSubviews removeObjectAtIndex:index];
   } else {
+    // This getter can migrate children from a recycled clipping container.
+    // Reconcile before reading superview, even when assertions are disabled.
+    [[maybe_unused]] UIView *containerView = self.currentContainerView;
     RCTAssert(
         childComponentView.superview != nil,
         @"Attempt to unmount a view which is not mounted. (parent: %@, child: %@, index: %@)",
@@ -249,21 +258,24 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         childComponentView,
         @(index));
     RCTAssert(
-        childComponentView.superview == self.currentContainerView,
+        childComponentView.superview == containerView,
         @"Attempt to unmount a view which is mounted inside a different view. (parent: %@, child: %@, index: %@, existing parent: %@)",
         self,
         childComponentView,
         @(index),
         @([childComponentView.superview tag]));
+#ifndef NS_BLOCK_ASSERTIONS
+    NSArray<UIView *> *containerSubviews = containerView.subviews;
+    BOOL isIndexInBounds = index >= 0 && (NSUInteger)index < containerSubviews.count;
     RCTAssert(
-        (self.currentContainerView.subviews.count > index) &&
-            [self.currentContainerView.subviews objectAtIndex:index] == childComponentView,
+        isIndexInBounds && [containerSubviews objectAtIndex:index] == childComponentView,
         @"Attempt to unmount a view which has a different index. (parent: %@, child: %@, index: %@, actual index: %@, tag at index: %@)",
         self,
         childComponentView,
         @(index),
-        @([self.currentContainerView.subviews indexOfObject:childComponentView]),
-        @([[self.currentContainerView.subviews objectAtIndex:index] tag]));
+        @([containerSubviews indexOfObject:childComponentView]),
+        isIndexInBounds ? @([[containerSubviews objectAtIndex:index] tag]) : @"out of bounds");
+#endif
   }
 
   [childComponentView removeFromSuperview];
@@ -351,12 +363,17 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   if (oldViewProps.opacity != newViewProps.opacity &&
       ![_propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN containsObject:@"opacity"]) {
     self.layer.opacity = (float)newViewProps.opacity;
-    needsInvalidateLayer = YES;
+    // `invalidateLayer` only reads the opacity to combine it with `filter`.
+    if (!newViewProps.filter.empty()) {
+      needsInvalidateLayer = YES;
+    }
   }
 
   // Disable `removeClippedSubviews` when Fabric View Culling is enabled.
   if (!ReactNativeFeatureFlags::enableViewCulling()) {
-    if (oldViewProps.removeClippedSubviews != newViewProps.removeClippedSubviews) {
+    // Compare against the current state, not `_props`: `prepareForRecycle` resets
+    // `_removeClippedSubviews` but keeps `_props`.
+    if (_removeClippedSubviews != newViewProps.removeClippedSubviews) {
       _removeClippedSubviews = newViewProps.removeClippedSubviews;
       [self _updateRemoveClippedSubviewsState];
     }
@@ -435,6 +452,15 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         -newViewProps.hitSlop.right};
   }
 
+  // `onSafeAreaInsetsChange`. Re-armed whenever the prop is set rather than on
+  // its transition: `oldViewProps` comes from `_props`, which a recycled view
+  // keeps from its previous occupant, so `!old && new` would miss a reuse.
+  if (newViewProps.onSafeAreaInsetsChange) {
+    [self setNeedsLayout];
+  } else if (oldViewProps.onSafeAreaInsetsChange) {
+    [self _setLastSentSafeAreaInsets:nil];
+  }
+
   // `overflow`
   if (oldViewProps.getClipsContentToBounds() != newViewProps.getClipsContentToBounds()) {
     self.currentContainerView.clipsToBounds = newViewProps.getClipsContentToBounds();
@@ -443,7 +469,8 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 
   // `border`
   if (oldViewProps.borderStyles != newViewProps.borderStyles || oldViewProps.borderRadii != newViewProps.borderRadii ||
-      oldViewProps.borderColors != newViewProps.borderColors) {
+      oldViewProps.borderColors != newViewProps.borderColors ||
+      oldViewProps.borderCurves != newViewProps.borderCurves) {
     needsInvalidateLayer = YES;
   }
 
@@ -552,11 +579,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     } else if (
         newViewProps.accessibilityValue.now.has_value() && newViewProps.accessibilityValue.min.has_value() &&
         newViewProps.accessibilityValue.max.has_value()) {
-      CGFloat val = (CGFloat)(newViewProps.accessibilityValue.now.value()) /
-          (newViewProps.accessibilityValue.max.value() - newViewProps.accessibilityValue.min.value());
-      self.accessibilityElement.accessibilityValue =
-          [NSNumberFormatter localizedStringFromNumber:@(val) numberStyle:NSNumberFormatterPercentStyle];
-      ;
+      CGFloat min = newViewProps.accessibilityValue.min.value();
+      CGFloat max = newViewProps.accessibilityValue.max.value();
+      CGFloat now = newViewProps.accessibilityValue.now.value();
+      if (min < max && min <= now && now <= max) {
+        self.accessibilityElement.accessibilityValue =
+            [NSNumberFormatter localizedStringFromNumber:@((now - min) / (max - min))
+                                             numberStyle:NSNumberFormatterPercentStyle];
+      } else {
+        self.accessibilityElement.accessibilityValue = nil;
+      }
     } else {
       self.accessibilityElement.accessibilityValue = nil;
     }
@@ -685,8 +717,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   // the oldLayoutMetrics parameter (which comes from the shadow tree).
   auto previousFrameSize = _layoutMetrics.frame.size;
 
+  // A relayout that only moves the view leaves everything `invalidateLayer`
+  // derives unchanged, since it works in the view's own coordinates. The hover
+  // shape is the exception: iOS evaluates it in the superview's space.
+  auto movedLayoutMetrics = layoutMetrics;
+  movedLayoutMetrics.frame.origin = _layoutMetrics.frame.origin;
+  BOOL const onlyMoved = movedLayoutMetrics == _layoutMetrics;
   _layoutMetrics = layoutMetrics;
-  _needsInvalidateLayer = YES;
+  if (!onlyMoved || _props->cursor == Cursor::Pointer) {
+    _needsInvalidateLayer = YES;
+  }
 
   _borderLayer.frame = self.layer.bounds;
 
@@ -717,6 +757,90 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   }
 }
 
+#pragma mark - Safe area insets
+
+- (NSValue *_Nullable)_lastSentSafeAreaInsets
+{
+  return objc_getAssociatedObject(self, _cmd);
+}
+
+- (void)_setLastSentSafeAreaInsets:(NSValue *_Nullable)lastSentSafeAreaInsets
+{
+  objc_setAssociatedObject(
+      self, @selector(_lastSentSafeAreaInsets), lastSentSafeAreaInsets, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, CGFloat threshold)
+{
+  return ABS(lhs.left - rhs.left) <= threshold && ABS(lhs.top - rhs.top) <= threshold &&
+      ABS(lhs.right - rhs.right) <= threshold && ABS(lhs.bottom - rhs.bottom) <= threshold;
+}
+
+// The event is only ever emitted from `layoutSubviews`; everything that might
+// have changed the insets merely marks the view as needing layout. This defers
+// the emit out of arbitrary call contexts — in particular out of
+// `updateProps`, which runs inside the mounting transaction where
+// synchronously re-entering React is not safe — while keeping it in the same
+// frame: the layout pass runs before the frame is displayed.
+- (void)_safeAreaInsetsMayHaveChanged
+{
+  if (!_eventEmitter) {
+    return;
+  }
+
+  if (self.window == nil || CGSizeEqualToSize(self.bounds.size, CGSizeZero)) {
+    return;
+  }
+
+  UIEdgeInsets insets = self.safeAreaInsets;
+  NSValue *lastSentSafeAreaInsets = [self _lastSentSafeAreaInsets];
+  if (lastSentSafeAreaInsets != nil &&
+      RCTEdgeInsetsEqualWithThreshold(insets, lastSentSafeAreaInsets.UIEdgeInsetsValue, 1.0 / RCTScreenScale())) {
+    return;
+  }
+
+  [self _setLastSentSafeAreaInsets:[NSValue valueWithUIEdgeInsets:insets]];
+
+  static_cast<const ViewEventEmitter &>(*_eventEmitter)
+      .onSafeAreaInsetsChange(
+          EdgeInsets{
+              .left = (Float)insets.left,
+              .top = (Float)insets.top,
+              .right = (Float)insets.right,
+              .bottom = (Float)insets.bottom});
+}
+
+- (BOOL)_observesSafeAreaInsets
+{
+  return static_cast<const ViewProps &>(*_props).onSafeAreaInsetsChange;
+}
+
+- (void)safeAreaInsetsDidChange
+{
+  [super safeAreaInsetsDidChange];
+  if ([self _observesSafeAreaInsets]) {
+    [self setNeedsLayout];
+  }
+}
+
+- (void)didMoveToWindow
+{
+  [super didMoveToWindow];
+  if ([self _observesSafeAreaInsets]) {
+    [self setNeedsLayout];
+  }
+}
+
+- (void)layoutSubviews
+{
+  [super layoutSubviews];
+  // Moving or resizing the view changes its insets without
+  // `safeAreaInsetsDidChange` firing; that only reports window-level changes.
+  if ([self _observesSafeAreaInsets]) {
+    [self _safeAreaInsetsMayHaveChanged];
+  }
+}
+
 - (BOOL)isJSResponder
 {
   return _isJSResponder;
@@ -731,6 +855,9 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   [super finalizeUpdates:updateMask];
   _useCustomContainerView = [self styleWouldClipOverflowInk];
+  if ((updateMask & RNComponentViewUpdateMaskProps) != 0) {
+    [self updateBackgroundImageURLRequests];
+  }
   if (!_needsInvalidateLayer) {
     return;
   }
@@ -754,7 +881,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 
   // Clean up box shadow layers to prevent cross-component contamination
   if (_boxShadowLayers != nullptr) {
-    for (CALayer *boxShadowLayer = nullptr in _boxShadowLayers) {
+    for (CALayer *boxShadowLayer in _boxShadowLayers) {
       [boxShadowLayer removeFromSuperlayer];
     }
     [_boxShadowLayers removeAllObjects];
@@ -771,7 +898,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   [self clearExistingBackgroundImageLayers];
+  _backgroundImageURLLoader = nil;
 
+  // Drop the clipping container of the previous owner. Fabric mounts a view's
+  // children before it applies that view's props, so a container left in place
+  // would receive the next owner's children. With the flag cleared, this getter
+  // moves any remaining subviews out and removes the container.
+  _useCustomContainerView = NO;
+  [self currentContainerView];
+
+  [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
   _eventEmitter.reset();
   _isJSResponder = NO;
@@ -814,7 +950,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     return nil;
   }
 
-  for (UIView *subview = nullptr in [currentContainerView.subviews reverseObjectEnumerator]) {
+  for (UIView *subview in [currentContainerView.subviews reverseObjectEnumerator]) {
     UIView *hitView = [subview hitTest:[subview convertPoint:point fromView:currentContainerView] withEvent:event];
     if (hitView) {
       return hitView;
@@ -972,7 +1108,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     if (_swiftUIWrapper == nullptr) {
       _swiftUIWrapper = [RCTSwiftUIContainerViewWrapper new];
       UIView *swiftUIContentView = [[UIView alloc] init];
-      for (UIView *subview = nullptr in self.subviews) {
+      for (UIView *subview in self.subviews) {
         [swiftUIContentView addSubview:subview];
       }
       swiftUIContentView.clipsToBounds = self.clipsToBounds;
@@ -990,7 +1126,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   } else {
     if (_swiftUIWrapper != nullptr) {
       UIView *swiftUIContentView = _swiftUIWrapper.contentView;
-      for (UIView *subview = nullptr in swiftUIContentView.subviews) {
+      for (UIView *subview in swiftUIContentView.subviews) {
         [self addSubview:subview];
       }
       self.clipsToBounds = swiftUIContentView.clipsToBounds;
@@ -1016,7 +1152,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   if (_useCustomContainerView) {
     if (!_containerView) {
       _containerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.bounds.size.width, self.bounds.size.height)];
-      for (UIView *subview = nullptr in effectiveContentView.subviews) {
+      for (UIView *subview in effectiveContentView.subviews) {
         [_containerView addSubview:subview];
       }
       _containerView.clipsToBounds = effectiveContentView.clipsToBounds;
@@ -1029,8 +1165,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     effectiveContentView = _containerView;
   } else {
     if (_containerView) {
-      for (UIView *subview in _containerView.subviews) {
-        [effectiveContentView addSubview:subview];
+      // Put the children back below the layers this view draws itself (box
+      // shadows, outlines), where they sit when no container is used.
+      // `insertSubview:atIndex:` counts sublayers, so appending them after
+      // those layers would shift every later mount by one.
+      NSArray<UIView *> *subviews = _containerView.subviews;
+      for (NSUInteger index = 0; index < subviews.count; index++) {
+        [effectiveContentView insertSubview:subviews[index] atIndex:index];
       }
       effectiveContentView.clipsToBounds = _containerView.clipsToBounds;
       effectiveContentView.layer.mask = _containerView.layer.mask;
@@ -1188,7 +1329,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     _outlineLayer.frame = CGRectInset(
         layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-    if (areBorderRadiiCircular(borderMetrics.borderRadii) && borderMetrics.borderRadii.topLeft.horizontal == 0) {
+    // Core Animation can only draw solid contours, so dotted and dashed outlines
+    // have to be drawn with Core Graphics, the same way non-solid borders are.
+    if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
+        borderMetrics.borderRadii.topLeft.horizontal == 0) {
       UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
       _outlineLayer.borderWidth = _props->outlineWidth;
       _outlineLayer.borderColor = outlineColor.CGColor;
@@ -1209,6 +1353,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper beginFilterUpdates];
     [_swiftUIWrapper resetStyles];
   }
   self.layer.opacity = (float)_props->opacity;
@@ -1220,10 +1365,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         if (_swiftUIWrapper != nullptr && std::holds_alternative<DropShadowParams>(primitive.parameters)) {
           const auto &dropShadowParams = std::get<DropShadowParams>(primitive.parameters);
           UIColor *shadowColor = RCTUIColorFromSharedColor(dropShadowParams.color);
-          [_swiftUIWrapper updateDropShadow:@(dropShadowParams.standardDeviation)
-                                          x:@(dropShadowParams.offsetX)
-                                          y:@(dropShadowParams.offsetY)
-                                      color:shadowColor];
+          [_swiftUIWrapper addDropShadow:@(dropShadowParams.standardDeviation)
+                                       x:@(dropShadowParams.offsetX)
+                                       y:@(dropShadowParams.offsetY)
+                                   color:shadowColor];
         }
       } else if (std::holds_alternative<Float>(primitive.parameters)) {
         if (primitive.type == FilterType::Brightness) {
@@ -1234,27 +1379,27 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         } else if (primitive.type == FilterType::Blur) {
           if (_swiftUIWrapper != nullptr) {
             Float blurRadius = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateBlurRadius:@(blurRadius)];
+            [_swiftUIWrapper addBlurRadius:@(blurRadius)];
           }
         } else if (primitive.type == FilterType::Grayscale) {
           if (_swiftUIWrapper != nullptr) {
             Float grayscale = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateGrayscale:@(grayscale)];
+            [_swiftUIWrapper addGrayscale:@(grayscale)];
           }
         } else if (primitive.type == FilterType::Saturate) {
           if (_swiftUIWrapper != nullptr) {
             Float saturation = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateSaturation:@(saturation)];
+            [_swiftUIWrapper addSaturation:@(saturation)];
           }
         } else if (primitive.type == FilterType::Contrast) {
           if (_swiftUIWrapper != nullptr) {
             Float contrast = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateContrast:@(contrast)];
+            [_swiftUIWrapper addContrast:@(contrast)];
           }
         } else if (primitive.type == FilterType::HueRotate) {
           if (_swiftUIWrapper != nullptr) {
             Float hueRotateDegrees = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateHueRotate:@(hueRotateDegrees)];
+            [_swiftUIWrapper addHueRotate:@(hueRotateDegrees)];
           }
         }
       }
@@ -1274,6 +1419,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _filterLayer.zPosition = CGFLOAT_MAX;
       [layer addSublayer:_filterLayer];
     }
+  }
+  if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper commitFilterUpdates];
   }
 
   // background image
@@ -1304,29 +1452,51 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
       }
 
+      CGSize itemIntrinsicSize = backgroundPositioningArea.size;
+      BOOL itemHasIntrinsicRatio = NO;
+      UIImage *urlImage = nil;
+      if (const auto *urlBackgroundImage = std::get_if<URLBackgroundImage>(&backgroundImage)) {
+        urlImage = [_backgroundImageURLLoader imageForURI:urlBackgroundImage->uri];
+        // Bundled assets send their natural size in layout units. A plain url
+        // has none, so use the size of the decoded image.
+        if (urlBackgroundImage->intrinsicWidth > 0 && urlBackgroundImage->intrinsicHeight > 0) {
+          itemIntrinsicSize = CGSizeMake(urlBackgroundImage->intrinsicWidth, urlBackgroundImage->intrinsicHeight);
+          itemHasIntrinsicRatio = YES;
+        } else if (urlImage != nil) {
+          itemIntrinsicSize = urlImage.size;
+          itemHasIntrinsicRatio = YES;
+        }
+      }
+
       CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                       itemIntrinsicSize:backgroundPositioningArea.size
+                                                                       itemIntrinsicSize:itemIntrinsicSize
+                                                                   itemHasIntrinsicRatio:itemHasIntrinsicRatio
                                                                           backgroundSize:backgroundSize
                                                                         backgroundRepeat:backgroundRepeat];
 
-      CALayer *gradientLayer;
+      CALayer *itemLayer = nil;
 
-      if (std::holds_alternative<LinearGradient>(backgroundImage)) {
+      if (std::holds_alternative<ConicGradient>(backgroundImage)) {
+        const auto &conicGradient = std::get<ConicGradient>(backgroundImage);
+        itemLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
+      } else if (std::holds_alternative<LinearGradient>(backgroundImage)) {
         const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
-        gradientLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
+        itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
       } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
-        gradientLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+        itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+      } else if (urlImage != nil) {
+        itemLayer = [RCTBackgroundImageUtils createURLImageLayerWithImage:urlImage size:backgroundImageSize];
       }
 
-      if (gradientLayer != nil) {
+      if (itemLayer != nil) {
         CALayer *backgroundImageLayer =
             [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
                                                            paintingArea:backgroundPaintingArea
                                                                itemSize:backgroundImageSize
                                                      backgroundPosition:backgroundPosition
                                                        backgroundRepeat:backgroundRepeat
-                                                              itemLayer:gradientLayer];
+                                                              itemLayer:itemLayer];
         [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
         backgroundImageLayer.masksToBounds = YES;
         backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
@@ -1353,7 +1523,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
           RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
           self.layer.bounds.size);
-      shadowLayer.zPosition = _borderLayer.zPosition;
+      // Below the border and the children, as CSS paints box shadows
+      // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
+      // background, unlike CSS, but are masked to outside the border box.
+      shadowLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 0.5;
       [layer addSublayer:shadowLayer];
       [_boxShadowLayers addObject:shadowLayer];
     }
@@ -1426,6 +1599,35 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   maskLayer.path = path;
   CGPathRelease(path);
   return maskLayer;
+}
+
+- (void)setBackgroundImageManager:(std::shared_ptr<ImageManager>)imageManager
+{
+  _imageManager = std::move(imageManager);
+}
+
+- (void)updateBackgroundImageURLRequests
+{
+  bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
+    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
+  });
+  if (!hasURLBackgroundImage || !_imageManager) {
+    // Releasing it cancels all loads
+    _backgroundImageURLLoader = nil;
+    return;
+  }
+
+  if (_backgroundImageURLLoader == nil) {
+    __weak RCTViewComponentView *weakSelf = self;
+    _backgroundImageURLLoader = [[RCTBackgroundImageURLLoader alloc] initWithImageManager:_imageManager
+                                                                                   onLoad:^{
+                                                                                     [weakSelf invalidateLayer];
+                                                                                   }];
+  }
+
+  const auto &eventTarget = _eventEmitter ? _eventEmitter->getEventTarget() : nullptr;
+  [_backgroundImageURLLoader loadBackgroundImages:_props->backgroundImage
+                                        surfaceId:eventTarget ? eventTarget->getSurfaceId() : -1];
 }
 
 - (void)clearExistingBackgroundImageLayers
@@ -1575,8 +1777,9 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   }
 
   NSMutableArray *valueComponents = [NSMutableArray new];
-  NSString *roleString = (props.role != Role::None) ? [NSString stringWithUTF8String:toString(props.role).c_str()]
-                                                    : [NSString stringWithUTF8String:props.accessibilityRole.c_str()];
+  NSString *roleString = (props.role.value_or(Role::None) != Role::None)
+      ? [NSString stringWithUTF8String:toString(*props.role).c_str()]
+      : [NSString stringWithUTF8String:props.accessibilityRole.c_str()];
 
   // In iOS, checkbox and radio buttons aren't recognized as traits. However,
   // because our apps use checkbox and radio buttons often, we should announce
@@ -1608,9 +1811,15 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
         addObject:RCTLocalizedString(
                       "mixed", "a checkbox, radio button, or other widget which is both checked and unchecked")];
   }
-  if (accessibilityState.expanded.value_or(false)) {
-    [valueComponents
-        addObject:RCTLocalizedString("expanded", "a menu, dialog, accordian panel, or other widget which is expanded")];
+  if (const auto expanded = accessibilityState.expanded; expanded.has_value()) {
+    if (expanded.value()) {
+      [valueComponents addObject:RCTLocalizedString(
+                                     "expanded", "a menu, dialog, accordian panel, or other widget which is expanded")];
+    } else {
+      [valueComponents
+          addObject:RCTLocalizedString(
+                        "collapsed", "a menu, dialog, accordian panel, or other widget which is collapsed")];
+    }
   }
 
   if (accessibilityState.busy) {
@@ -1740,7 +1949,13 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
 - (BOOL)styleNeedsSwiftUIContainer
 {
-  if (!_props->filter.empty()) {
+  if (_props->filter.empty()) {
+    return NO;
+  }
+
+  // A filter must not affect layout, but UIHostingController insets its content by the safe area.
+  // To disable the insets we use `safeAreaRegions` which is only available in iOS 16.4 and tvOS 16.4.
+  if (@available(iOS 16.4, tvOS 16.4, *)) {
     for (const auto &primitive : _props->filter) {
       if (primitive.type == FilterType::Blur || primitive.type == FilterType::Grayscale ||
           primitive.type == FilterType::DropShadow || primitive.type == FilterType::Saturate ||
@@ -1749,6 +1964,7 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
       }
     }
   }
+
   return NO;
 }
 
@@ -1792,10 +2008,10 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   if (_filterLayer != nullptr) {
     [destinationView.layer addSublayer:_filterLayer];
   }
-  for (CALayer *layer = nullptr in _backgroundImageLayers) {
+  for (CALayer *layer in _backgroundImageLayers) {
     [destinationView.layer addSublayer:layer];
   }
-  for (CALayer *layer = nullptr in _boxShadowLayers) {
+  for (CALayer *layer in _boxShadowLayers) {
     [destinationView.layer addSublayer:layer];
   }
 }
@@ -1844,7 +2060,6 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 - (void)focus
 {
   UIView *viewToFocus = [self viewToFocus];
-  [viewToFocus becomeFirstResponder];
 
 #if TARGET_OS_TV
   RCTSurfaceHostingProxyRootView *rootView = [self containingRootView];
@@ -1855,6 +2070,8 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   rootView.reactPreferredFocusedView = viewToFocus;
   [rootView setNeedsFocusUpdate];
   [rootView updateFocusIfNeeded];
+#else
+  [viewToFocus becomeFirstResponder];
 #endif
 }
 

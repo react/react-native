@@ -146,6 +146,10 @@ public object YogaNative {
   @JvmStatic
   public external fun jni_YGNodeStyleSetFlexShrinkJNI(nativePointer: Long, flexShrink: Float)
 
+  @JvmStatic public external fun jni_YGNodeStyleGetOrderJNI(nativePointer: Long): Int
+
+  @JvmStatic public external fun jni_YGNodeStyleSetOrderJNI(nativePointer: Long, order: Int)
+
   @JvmStatic public external fun jni_YGNodeStyleGetFlexBasisJNI(nativePointer: Long): Long
 
   @JvmStatic
@@ -310,6 +314,8 @@ public object YogaNative {
 
   @JvmStatic
   public external fun jni_YGNodeSetHasMeasureFuncJNI(nativePointer: Long, hasMeasureFunc: Boolean)
+
+  @JvmStatic public external fun jni_YGNodeSetNodeTypeJNI(nativePointer: Long, nodeType: Int)
 
   @JvmStatic
   public external fun jni_YGNodeSetHasMinContentMeasureFuncJNI(

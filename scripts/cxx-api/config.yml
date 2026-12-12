@@ -30,6 +30,7 @@ platforms:
       - '*/platform/windows/*'
       - '*/platform/macos/*'
       - '*/platform/ios/*'
+      - '*/platform/tvos/*'
       - '*/platform/android/*'
     input_filter: false
     definitions:
@@ -45,6 +46,10 @@ platforms:
       newarch:
         definitions:
           RCT_REMOVE_LEGACY_ARCH: 1
+      frameworks:
+        visibility:
+          - public
+          - frameworks
   ReactAndroid:
     codegen:
       platform: android
@@ -59,6 +64,7 @@ platforms:
       - '*/platform/windows/*'
       - '*/platform/macos/*'
       - '*/platform/ios/*'
+      - '*/platform/tvos/*'
     exclude_symbols:
       - 'InputAccessory'
       - 'IOS'
@@ -78,6 +84,10 @@ platforms:
       newarch:
         definitions:
           RCT_REMOVE_LEGACY_ARCH: 1
+      frameworks:
+        visibility:
+          - public
+          - frameworks
   # ReactIOS?
   ReactApple:
     codegen:
@@ -118,3 +128,7 @@ platforms:
       newarch:
         definitions:
           RCT_REMOVE_LEGACY_ARCH: 1
+      frameworks:
+        visibility:
+          - public
+          - frameworks

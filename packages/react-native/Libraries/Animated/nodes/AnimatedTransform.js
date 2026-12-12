@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -19,12 +19,12 @@ import AnimatedNode from './AnimatedNode';
 import AnimatedWithChildren from './AnimatedWithChildren';
 
 type Transform<T = AnimatedNode> = {
-  [string]:
+  [key: string]:
     | number
     | string
     | T
     | ReadonlyArray<number | string | T>
-    | {[string]: number | string | T},
+    | {[key: string]: number | string | T},
 };
 
 function flatAnimatedNodes(
@@ -87,6 +87,7 @@ export default class AnimatedTransform extends AnimatedWithChildren {
     super.__makeNative(platformConfig);
   }
 
+  // $FlowFixMe[unclear-type]
   __getValue(): ReadonlyArray<Transform<any>> {
     return mapTransforms(this._transforms, animatedNode =>
       animatedNode.__getValue(),
@@ -94,7 +95,8 @@ export default class AnimatedTransform extends AnimatedWithChildren {
   }
 
   __getValueWithStaticTransforms(
-    staticTransforms: ReadonlyArray<Object>,
+    // $FlowFixMe[unclear-type]
+    staticTransforms: ReadonlyArray<any>,
   ): ReadonlyArray<Object> {
     const values = [];
     mapTransforms(this._transforms, node => {
@@ -105,6 +107,7 @@ export default class AnimatedTransform extends AnimatedWithChildren {
     return mapTransforms(staticTransforms, () => values.shift());
   }
 
+  // $FlowFixMe[unclear-type]
   __getAnimatedValue(): ReadonlyArray<Transform<any>> {
     return mapTransforms(this._transforms, animatedNode =>
       animatedNode.__getAnimatedValue(),
@@ -129,7 +132,9 @@ export default class AnimatedTransform extends AnimatedWithChildren {
     super.__detach();
   }
 
+  // $FlowFixMe[unclear-type]
   __getNativeConfig(): any {
+    // $FlowFixMe[unclear-type]
     const transformsConfig: Array<any> = [];
 
     const transforms = this._transforms;
@@ -170,7 +175,7 @@ export default class AnimatedTransform extends AnimatedWithChildren {
 
 function mapTransforms<T>(
   transforms: ReadonlyArray<Transform<>>,
-  mapFunction: AnimatedNode => T,
+  mapFunction: (v: AnimatedNode) => T,
 ): ReadonlyArray<Transform<T>> {
   return transforms.map(transform => {
     const result: Transform<T> = {};
@@ -184,7 +189,7 @@ function mapTransforms<T>(
           element instanceof AnimatedNode ? mapFunction(element) : element,
         );
       } else if (typeof value === 'object') {
-        const object: {[string]: number | string | T} = {};
+        const object: {[key: string]: number | string | T} = {};
         for (const propertyName in value) {
           const propertyValue = value[propertyName];
           object[propertyName] =

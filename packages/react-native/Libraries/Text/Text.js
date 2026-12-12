@@ -10,12 +10,16 @@
 
 import type {HostInstance} from '../../src/private/types/HostInstance';
 import type {TextStyleProp} from '../StyleSheet/StyleSheet';
-import type {____TextStyle_Internal as TextStyleInternal} from '../StyleSheet/StyleSheetTypes';
-import type {GestureResponderEvent} from '../Types/CoreEventTypes';
+import type {TextStyle} from '../StyleSheet/StyleSheetTypes';
+import type {
+  GestureResponderEvent,
+  TextLayoutLine,
+} from '../Types/CoreEventTypes';
 import type {NativeTextProps} from './TextNativeComponent';
 import type {PressRetentionOffset, TextProps} from './TextProps';
 
-import * as ReactNativeFeatureFlags from '../../src/private/featureflags/ReactNativeFeatureFlags';
+import {getNativeElementReference} from '../../src/private/webapis/dom/nodes/internals/NodeInternals';
+import NativeDOM from '../../src/private/webapis/dom/nodes/specs/NativeDOM';
 import * as PressabilityDebug from '../Pressability/PressabilityDebug';
 import usePressability from '../Pressability/usePressability';
 import flattenStyle from '../StyleSheet/flattenStyle';
@@ -31,7 +35,30 @@ import {
 import * as React from 'react';
 import {useContext, useMemo, useState} from 'react';
 
-export type TextInstance = HostInstance;
+/**
+ * The methods `Text` adds to the instance of a `<Text>` that is not nested in
+ * another `<Text>`.
+ */
+interface TextInstanceMethods {
+  /**
+   * The text's last layout, read synchronously (for example in a layout
+   * effect), so it is available before the `onTextLayout` event. It has the
+   * shape of that event's `nativeEvent`: `lines` holds the lines
+   * `onTextLayout` reports for that layout, with the same platform-specific
+   * `text`: it need not equal the painted text, and a truncated line does not
+   * end with an ellipsis on every platform. The text needs an `onTextLayout`
+   * handler; otherwise, and while new content has not been laid out (for
+   * example while the text is hidden), `lines` is empty.
+   *
+   * Only the instance of a `<Text>` that is not nested in another `<Text>`,
+   * and is passed a `ref`, has this method.
+   */
+  getTextLayout?: () => TextLayout;
+}
+
+type TextLayout = Readonly<{lines: ReadonlyArray<TextLayoutLine>}>;
+
+export type TextInstance = HostInstance & TextInstanceMethods;
 
 export type {TextProps} from './TextProps';
 
@@ -60,6 +87,7 @@ const TextImpl: component(
   'aria-expanded': ariaExpanded,
   'aria-hidden': ariaHidden,
   'aria-label': ariaLabel,
+  'aria-live': ariaLive,
   'aria-selected': ariaSelected,
   children,
   ellipsizeMode,
@@ -92,9 +120,22 @@ const TextImpl: component(
     ...NativeTextProps,
   };
   const _accessibilityLabel = ariaLabel ?? accessibilityLabel;
+  const _accessibilityStateDisabled =
+    ariaDisabled ?? accessibilityState?.disabled;
+  const _disabled = disabled ?? _accessibilityStateDisabled;
+
+  // If the disabled prop and accessibilityState.disabled are out of sync but not both in
+  // falsy states we need to update the accessibilityState object to use the disabled prop.
+  const needsAccessibilityStateDisabledUpdate =
+    _disabled !== _accessibilityStateDisabled &&
+    ((_disabled != null && _disabled !== false) ||
+      (_accessibilityStateDisabled != null &&
+        _accessibilityStateDisabled !== false));
+
   let _accessibilityState: ?TextProps['accessibilityState'] =
     accessibilityState;
   if (
+    needsAccessibilityStateDisabledUpdate ||
     ariaBusy != null ||
     ariaChecked != null ||
     ariaDisabled != null ||
@@ -105,7 +146,7 @@ const TextImpl: component(
       _accessibilityState = {
         busy: ariaBusy ?? _accessibilityState.busy,
         checked: ariaChecked ?? _accessibilityState.checked,
-        disabled: ariaDisabled ?? _accessibilityState.disabled,
+        disabled: _disabled,
         expanded: ariaExpanded ?? _accessibilityState.expanded,
         selected: ariaSelected ?? _accessibilityState.selected,
       };
@@ -113,28 +154,10 @@ const TextImpl: component(
       _accessibilityState = {
         busy: ariaBusy,
         checked: ariaChecked,
-        disabled: ariaDisabled,
+        disabled: _disabled,
         expanded: ariaExpanded,
         selected: ariaSelected,
       };
-    }
-  }
-
-  const _accessibilityStateDisabled = _accessibilityState?.disabled;
-  const _disabled = disabled ?? _accessibilityStateDisabled;
-
-  // If the disabled prop and accessibilityState.disabled are out of sync but not both in
-  // falsy states we need to update the accessibilityState object to use the disabled prop.
-  if (
-    _disabled !== _accessibilityStateDisabled &&
-    ((_disabled != null && _disabled !== false) ||
-      (_accessibilityStateDisabled != null &&
-        _accessibilityStateDisabled !== false))
-  ) {
-    if (_accessibilityState == null) {
-      _accessibilityState = {disabled};
-    } else {
-      _accessibilityState.disabled = _disabled;
     }
   }
 
@@ -143,6 +166,11 @@ const TextImpl: component(
     if (ariaHidden === true) {
       processedProps.importantForAccessibility = 'no-hide-descendants';
     }
+  }
+
+  if (ariaLive !== undefined) {
+    processedProps.accessibilityLiveRegion =
+      ariaLive === 'off' ? 'none' : ariaLive;
   }
 
   const _accessible = Platform.select({
@@ -171,11 +199,6 @@ const TextImpl: component(
     selectionColor != null ? processColor(selectionColor) : undefined;
 
   let _style = style;
-  if (__DEV__) {
-    if (PressabilityDebug.isEnabled() && onPress != null) {
-      _style = [style, {color: 'magenta'}];
-    }
-  }
 
   let _numberOfLines = numberOfLines;
   if (_numberOfLines != null && !(_numberOfLines >= 0)) {
@@ -191,36 +214,33 @@ const TextImpl: component(
 
   let processedStyle = flattenStyle<TextStyleProp>(_style);
   if (processedStyle != null) {
-    let overrides: ?{...TextStyleInternal} = null;
+    let overrides: ?{...TextStyle} = null;
     if (typeof processedStyle.fontWeight === 'number') {
-      overrides = overrides || ({} as {...TextStyleInternal});
+      overrides = overrides || ({} as {...TextStyle});
       overrides.fontWeight =
         // $FlowFixMe[incompatible-type]
-        String(processedStyle.fontWeight) as TextStyleInternal['fontWeight'];
+        String(processedStyle.fontWeight) as TextStyle['fontWeight'];
     }
 
     if (processedStyle.userSelect != null) {
       _selectable = userSelectToSelectableMap[processedStyle.userSelect];
-      overrides = overrides || ({} as {...TextStyleInternal});
+      overrides = overrides || ({} as {...TextStyle});
       overrides.userSelect = undefined;
     }
 
     if (processedStyle.verticalAlign != null) {
-      overrides = overrides || ({} as {...TextStyleInternal});
+      overrides = overrides || ({} as {...TextStyle});
       overrides.textAlignVertical =
         verticalAlignToTextAlignVerticalMap[processedStyle.verticalAlign];
       overrides.verticalAlign = undefined;
     }
 
     if (overrides != null) {
-      // $FlowFixMe[incompatible-type]
       _style = [_style, overrides];
     }
   }
 
-  if (ReactNativeFeatureFlags.defaultTextToOverflowHidden()) {
-    _style = [styles.default, _style];
-  }
+  _style = [styles.default, _style];
 
   const _nativeID = id ?? nativeID;
 
@@ -297,7 +317,7 @@ const TextImpl: component(
   if (isPressable) {
     nativeText = (
       <PressableText
-        ref={forwardedRef}
+        ref={getTextRef(forwardedRef)}
         selectable={_selectable}
         textProps={processedProps}
         textPressabilityProps={textPressabilityProps ?? {}}
@@ -306,9 +326,12 @@ const TextImpl: component(
   } else {
     nativeText =
       _selectable === true ? (
-        <NativeSelectableText {...processedProps} ref={forwardedRef} />
+        <NativeSelectableText
+          {...processedProps}
+          ref={getTextRef(forwardedRef)}
+        />
       ) : (
-        <NativeText {...processedProps} ref={forwardedRef} />
+        <NativeText {...processedProps} ref={getTextRef(forwardedRef)} />
       );
   }
 
@@ -341,6 +364,66 @@ const TextImpl: component(
 };
 
 TextImpl.displayName = 'Text';
+
+function getTextLayout(this: HostInstance): TextLayout {
+  const node = getNativeElementReference(this);
+  if (node == null || NativeDOM == null || NativeDOM.getTextLayout == null) {
+    return {lines: []};
+  }
+  return NativeDOM.getTextLayout(node);
+}
+
+function addTextInstanceMethods(instance: TextInstance): void {
+  // $FlowFixMe[incompatible-use] - Text adds this method to its host instance.
+  instance.getTextLayout = getTextLayout;
+}
+
+// One ref per forwarded ref, kept across renders, so a `<Text>` without a ref
+// does no work for it.
+const textRefs: WeakMap<
+  NonNullable<React.RefSetter<TextInstance>>,
+  (instance: TextInstance | null) => () => void,
+> = new WeakMap();
+
+/**
+ * The ref for a `<Text>` that is not nested in another `<Text>`: it adds the
+ * instance methods before the forwarded ref gets the instance.
+ */
+function getTextRef(
+  forwardedRef: ?React.RefSetter<TextInstance>,
+): ?React.RefSetter<TextInstance> {
+  if (forwardedRef == null) {
+    return undefined;
+  }
+  let textRef = textRefs.get(forwardedRef);
+  if (textRef == null) {
+    textRef = createTextRef(forwardedRef);
+    textRefs.set(forwardedRef, textRef);
+  }
+  return textRef;
+}
+
+function createTextRef(
+  forwardedRef: NonNullable<React.RefSetter<TextInstance>>,
+): (instance: TextInstance | null) => () => void {
+  return instance => {
+    if (instance != null) {
+      addTextInstanceMethods(instance);
+    }
+    if (typeof forwardedRef === 'function') {
+      const cleanup = forwardedRef(instance);
+      return typeof cleanup === 'function'
+        ? cleanup
+        : () => {
+            forwardedRef(null);
+          };
+    }
+    forwardedRef.current = instance;
+    return () => {
+      forwardedRef.current = null;
+    };
+  };
+}
 
 type TextPressabilityProps = Readonly<{
   onLongPress?: ?(event: GestureResponderEvent) => unknown,
@@ -476,6 +559,24 @@ function useTextPressability({
   );
 }
 
+function usePressabilityDebugStyleDev(
+  style: ?TextStyleProp,
+  onPress: ?(event: GestureResponderEvent) => unknown,
+): ?TextStyleProp {
+  const isDebugEnabled = PressabilityDebug.useIsEnabled();
+  return isDebugEnabled && onPress != null
+    ? [style, {color: 'magenta'}]
+    : style;
+}
+
+/**
+ * Colors pressable text when press targets are shown by the Inspector.
+ * Outside of `__DEV__` it returns the style unchanged and uses no hooks.
+ */
+const usePressabilityDebugStyle: typeof usePressabilityDebugStyleDev = __DEV__
+  ? usePressabilityDebugStyleDev
+  : style => style;
+
 /**
  * Wrap the NativeVirtualText component and initialize pressability.
  *
@@ -490,10 +591,15 @@ component PressableVirtualText(
   const [isHighlighted, eventHandlersForText] = useTextPressability(
     textPressabilityProps,
   );
+  const style = usePressabilityDebugStyle(
+    textProps.style,
+    textPressabilityProps.onPress,
+  );
 
   return (
     <NativeVirtualText
       {...textProps}
+      style={style}
       {...eventHandlersForText}
       isHighlighted={isHighlighted}
       isPressable={true}
@@ -518,12 +624,18 @@ component PressableText(
     textPressabilityProps,
   );
 
+  const style = usePressabilityDebugStyle(
+    textProps.style,
+    textPressabilityProps.onPress,
+  );
+
   const NativeComponent =
     selectable === true ? NativeSelectableText : NativeText;
 
   return (
     <NativeComponent
       {...textProps}
+      style={style}
       {...eventHandlersForText}
       isHighlighted={isHighlighted}
       isPressable={true}

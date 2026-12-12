@@ -294,6 +294,12 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
       YogaNative.jni_YGNodeStyleSetFlexShrinkJNI(nativePointer, value)
     }
 
+  override var order: Int
+    get() = YogaNative.jni_YGNodeStyleGetOrderJNI(nativePointer)
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetOrderJNI(nativePointer, value)
+    }
+
   override val flexBasis: YogaValue
     get() = valueFromLong(YogaNative.jni_YGNodeStyleGetFlexBasisJNI(nativePointer))
 
@@ -524,6 +530,10 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
   override fun setMeasureFunction(measureFunction: YogaMeasureFunction?) {
     this.measureFunction = measureFunction
     YogaNative.jni_YGNodeSetHasMeasureFuncJNI(nativePointer, measureFunction != null)
+  }
+
+  override fun setNodeType(nodeType: YogaNodeType) {
+    YogaNative.jni_YGNodeSetNodeTypeJNI(nativePointer, nodeType.intValue())
   }
 
   override fun setMinContentMeasureFunction(measureFunction: YogaMeasureFunction?) {

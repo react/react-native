@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <memory>
 
 namespace facebook::react::jsinspector_modern {
@@ -18,7 +20,6 @@ class ConsoleTaskOrchestrator;
 class ConsoleTask {
  public:
   /**
-   * \param runtimeTargetDelegate The delegate to the corresponding runtime.
    * \param taskContext The context that tracks the task.
    */
   explicit ConsoleTask(std::shared_ptr<ConsoleTaskContext> taskContext);

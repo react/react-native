@@ -271,9 +271,8 @@ RCT_EXPORT_MODULE()
     return _handlers;
   }
 
-  NSArray<id<RCTURLRequestHandler>> *newHandlers = _handlersProvider
-      ? _handlersProvider(self.moduleRegistry)
-      : [self.bridge modulesConformingToProtocol:@protocol(RCTURLRequestHandler)];
+  RCTAssert(_handlersProvider != nil, @"Trying to find RCTURLRequestHandlers and handlers provider not set.");
+  NSArray<id<RCTURLRequestHandler>> *newHandlers = _handlersProvider(self.moduleRegistry);
 
   // Get handlers, sorted in reverse priority order (highest priority first)
   newHandlers = [newHandlers
@@ -694,7 +693,11 @@ RCT_EXPORT_MODULE()
     if (error != nullptr) {
       [RCTInspectorNetworkReporter reportRequestFailed:task.devToolsRequestId cancelled:NO];
     } else {
-      [RCTInspectorNetworkReporter reportResponseEnd:task.devToolsRequestId encodedDataLength:data.length];
+      if (task.servedFromCache) {
+        [RCTInspectorNetworkReporter reportServedFromCache:task.devToolsRequestId];
+      }
+      [RCTInspectorNetworkReporter reportResponseEnd:task.devToolsRequestId
+                                   encodedDataLength:task.servedFromCache ? 0 : data.length];
     }
     [strongSelf sendEventWithName:@"didCompleteNetworkResponse" body:responseJSON];
     [strongSelf->_tasksByRequestID removeObjectForKey:task.requestID];
@@ -853,15 +856,6 @@ RCT_EXPORT_MODULE()
     (const facebook::react::ObjCTurboModule::InitParams &)params
 {
   return std::make_shared<facebook::react::NativeNetworkingIOSSpecJSI>(params);
-}
-
-@end
-
-@implementation RCTBridge (RCTNetworking)
-
-- (RCTNetworking *)networking
-{
-  return [self moduleForClass:[RCTNetworking class]];
 }
 
 @end

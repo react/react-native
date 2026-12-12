@@ -14,6 +14,7 @@ import type {NativeSyntheticEvent} from '../../Types/CoreEventTypes';
 import type {AccessibilityState} from '../View/ViewAccessibility';
 import type {ViewProps} from '../View/ViewPropTypes';
 
+import resolveAriaProps from '../../../src/private/components/view/resolveAriaProps';
 import StyleSheet from '../../StyleSheet/StyleSheet';
 import Platform from '../../Utilities/Platform';
 import useMergeRefs from '../../Utilities/useMergeRefs';
@@ -177,6 +178,7 @@ const Switch: component(
   ...SwitchProps,
 }): React.Node {
   const {
+    accessibilityState,
     disabled,
     ios_backgroundColor,
     onChange,
@@ -186,7 +188,7 @@ const Switch: component(
     trackColor,
     value,
     ...restProps
-  } = props;
+  } = resolveAriaProps(props);
   const trackColorForFalse = trackColor?.false;
   const trackColorForTrue = trackColor?.true;
 
@@ -216,7 +218,6 @@ const Switch: component(
       native.value != null && native.value !== jsValue;
     if (
       shouldUpdateNativeSwitch &&
-      // $FlowFixMe[method-unbinding]
       nativeSwitchRef.current?.setNativeProps != null
     ) {
       if (Platform.OS === 'android') {
@@ -227,69 +228,61 @@ const Switch: component(
     }
   }, [value, native]);
 
+  const _disabled = disabled != null ? disabled : accessibilityState?.disabled;
+
+  const _accessibilityState: ?AccessibilityState =
+    _disabled !== accessibilityState?.disabled
+      ? {...accessibilityState, disabled: _disabled}
+      : accessibilityState;
+
   if (Platform.OS === 'android') {
     const {onTintColor, tintColor, ...androidProps} = restProps;
-    const {accessibilityState} = androidProps;
-    const _disabled =
-      disabled != null ? disabled : accessibilityState?.disabled;
-
-    const _accessibilityState: ?AccessibilityState =
-      _disabled !== accessibilityState?.disabled
-        ? {...accessibilityState, disabled: _disabled}
-        : accessibilityState;
-
-    const platformProps = {
-      accessibilityState: _accessibilityState,
-      enabled: _disabled !== true,
-      on: value === true,
-      style,
-      thumbTintColor: thumbColor,
-      trackColorForFalse: trackColorForFalse,
-      trackColorForTrue: trackColorForTrue,
-      trackTintColor: value === true ? trackColorForTrue : trackColorForFalse,
-    };
 
     return (
       <AndroidSwitchNativeComponent
         {...androidProps}
-        {...platformProps}
         accessibilityRole={props.accessibilityRole ?? 'switch'}
+        accessibilityState={_accessibilityState}
+        enabled={_disabled !== true}
+        on={value === true}
         onChange={handleChange}
         onResponderTerminationRequest={returnsFalse}
         onStartShouldSetResponder={returnsTrue}
         ref={ref}
+        style={style}
+        thumbTintColor={thumbColor}
+        trackColorForFalse={trackColorForFalse}
+        trackColorForTrue={trackColorForTrue}
+        trackTintColor={value === true ? trackColorForTrue : trackColorForFalse}
       />
     );
   } else {
-    const platformProps = {
-      disabled,
-      onTintColor: trackColorForTrue,
-      style: StyleSheet.compose(
-        {alignSelf: 'flex-start' as const},
-        StyleSheet.compose(
-          style,
-          ios_backgroundColor == null
-            ? null
-            : {
-                backgroundColor: ios_backgroundColor,
-                borderRadius: 16,
-              },
-        ),
-      ),
-      thumbTintColor: thumbColor,
-      tintColor: trackColorForFalse,
-      value: value === true,
-    };
-
     return (
       <SwitchNativeComponent
         {...restProps}
-        {...platformProps}
         accessibilityRole={props.accessibilityRole ?? 'switch'}
+        accessibilityState={_accessibilityState}
+        disabled={disabled}
         onChange={handleChange}
         onResponderTerminationRequest={returnsFalse}
         onStartShouldSetResponder={returnsTrue}
+        onTintColor={trackColorForTrue}
         ref={ref}
+        style={StyleSheet.compose(
+          {alignSelf: 'flex-start' as const},
+          StyleSheet.compose(
+            style,
+            ios_backgroundColor == null
+              ? null
+              : {
+                  backgroundColor: ios_backgroundColor,
+                  borderRadius: 16,
+                },
+          ),
+        )}
+        thumbTintColor={thumbColor}
+        tintColor={trackColorForFalse}
+        value={value === true}
       />
     );
   }

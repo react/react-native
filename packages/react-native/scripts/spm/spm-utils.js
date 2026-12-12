@@ -14,6 +14,67 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+// The package and product names React Native's own generated manifests use. A
+// dependency whose Swift name lands on one of them surfaces as a duplicate-name
+// error from inside SPM's resolution, far from the react-native.config.js that
+// caused it, so the autolinker rejects the collision up front instead.
+//
+// These cover the emitters in this directory and the collision guard. Adding a
+// React Native SPM product also touches, depending on what the product is:
+//   - scripts/codegen/templates/Package.swift.spm-template — if the per-app
+//     codegen package must depend on it (a static Swift file, patched by
+//     string replacement, not generated from these constants)
+//   - flavored-frameworks.js INVARIANT_BINARY_TARGETS — if it is
+//     xcframework-backed
+//   - download-spm-artifacts.js REQUIRED_ARTIFACTS — if it ships as its own
+//     downloadable artifact (that list names ARTIFACTS, which overlap with
+//     product names without being the same set)
+const REACT_NATIVE_PACKAGE_NAME /*: string */ = 'ReactNative';
+const REACT_CODEGEN_PACKAGE_NAME /*: string */ = 'React-GeneratedCode';
+// The autolinking aggregator package, whose single product shares its name.
+const AUTOLINKED_PACKAGE_NAME /*: string */ = 'Autolinked';
+// React Native's products by KIND, so no consumer has to infer the kind from a
+// position in a flat list. The umbrella is a Clang target over the staged
+// headers that re-exports the pure-RN namespaces; the rest are each backed by
+// an xcframework of the same name.
+const REACT_NATIVE_UMBRELLA_PRODUCT /*: string */ = 'ReactHeaders';
+const REACT_NATIVE_HEADERS_PRODUCT /*: string */ = 'ReactNativeHeaders';
+const REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT /*: string */ =
+  'ReactNativeDependenciesHeaders';
+const REACT_NATIVE_XCFRAMEWORK_PRODUCTS /*: ReadonlyArray<string> */ =
+  Object.freeze([
+    REACT_NATIVE_HEADERS_PRODUCT,
+    REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT,
+  ]);
+// Derived, so a new product cannot be added without choosing a kind above.
+const REACT_NATIVE_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
+  REACT_NATIVE_UMBRELLA_PRODUCT,
+  ...REACT_NATIVE_XCFRAMEWORK_PRODUCTS,
+]);
+// The codegen package product every autolinked target depends on for the app's
+// generated headers.
+const REACT_CODEGEN_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
+  'ReactAppHeaders',
+]);
+// The codegen package products the APP target links, declared by the static
+// template rather than by any emitter here.
+const REACT_CODEGEN_APP_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
+  'ReactCodegen',
+  'ReactAppDependencyProvider',
+]);
+const REACT_HEADERS_TARGET_DIR /*: string */ = 'ReactHeadersTarget';
+// Target names only have to be unique within their own package, so
+// REACT_HEADERS_TARGET_DIR is deliberately absent: a dependency named after it
+// collides with nothing.
+const RESERVED_SWIFT_NAMES /*: ReadonlyArray<string> */ = Object.freeze([
+  REACT_NATIVE_PACKAGE_NAME,
+  REACT_CODEGEN_PACKAGE_NAME,
+  AUTOLINKED_PACKAGE_NAME,
+  ...REACT_NATIVE_PRODUCTS,
+  ...REACT_CODEGEN_PRODUCTS,
+  ...REACT_CODEGEN_APP_PRODUCTS,
+]);
+
 /**
  * Creates a logger trio {log, warn, die} that prefixes messages with [name].
  *   log  – green prefix, writes to stdout
@@ -110,6 +171,29 @@ function toSwiftName(name /*: string */) /*: string */ {
     .join('');
 }
 
+// The charset a declared SwiftPM name must satisfy — permissive on purpose,
+// since it has to admit header-dir style (lowercase with hyphens) as well as
+// Swift identifiers.
+function isValidSwiftName(name /*: unknown */) /*: boolean */ {
+  return typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name);
+}
+
+/**
+ * SwiftPM's `c99name` — the identifier a target's module is compiled under,
+ * with every character C99 rejects replaced by `_`. `react-native-svg` and
+ * `react_native_svg` share one, so they cannot both be targets.
+ */
+function toC99Name(name /*: string */) /*: string */ {
+  const mangled = name.replace(/[^A-Za-z0-9_]/g, '_');
+  return /^[0-9]/.test(mangled) ? `_${mangled}` : mangled;
+}
+
+// Collision key for a Swift target name: two names that share one collide, as a
+// module (punctuation) or as a headers directory (case).
+function swiftNameKey(name /*: string */) /*: string */ {
+  return toC99Name(name).toLowerCase();
+}
+
 /**
  * Derive a default app name from the raw package name and source path.
  * Prefers the source directory name when it's meaningful (e.g. "RNTester"),
@@ -130,12 +214,11 @@ function deriveAppName(
 }
 
 // $FlowFixMe[unclear-type] JSON data has dynamic shape
-function readPackageJson(dir /*: string */) /*: Object | null */ {
+function readPackageJson(dir /*: string */) /*: any | null */ {
   const pkgPath = path.join(dir, 'package.json');
   if (!fs.existsSync(pkgPath)) {
     return null;
   }
-  // $FlowFixMe[incompatible-return] JSON.parse returns any
   return JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 }
 
@@ -524,6 +607,46 @@ function buildPerAppHeaderTree(
   return {path: outDir, virtualPaths: new Set(linker.seen.keys())};
 }
 
+// React Native's C++ stable API opt-ins. Each macro is enabled by the env var
+// of the same name (=1) at `spm add`/`update`, and defined for the app's own
+// code (app target, spm.modules, app codegen); libraries build with their own
+// Package.swift settings. RN_STRICT_API arms the react/cxxstableapi guards;
+// RN_ALLOW_FRAMEWORKS silences their "for frameworks" warning.
+const CXX_API_DEFINES /*: ReadonlyArray<string> */ = [
+  'RN_STRICT_API',
+  'RN_ALLOW_FRAMEWORKS',
+];
+
+// The codegen template's C++ targets carry the config-gated DEBUG/NDEBUG
+// defines; the app's C++ API defines are added after each NDEBUG entry so every
+// C++ target in the package gets them.
+const NDEBUG_DEFINE_LINE_RE =
+  /^([ \t]*)\.define\("NDEBUG", \.when\(configuration: \.release\)\),$/gm;
+
+function withCxxApiDefines(
+  content /*: string */,
+  cxxApiDefines /*: ReadonlyArray<string> */,
+  logger /*: {log: (msg: string) => void} */,
+) /*: string */ {
+  // The template already defines RN_ALLOW_FRAMEWORKS for its generated code.
+  const missing = cxxApiDefines.filter(
+    name => !content.includes(`.define("${name}")`),
+  );
+  if (missing.length === 0) {
+    return content;
+  }
+  const updated = content.replace(NDEBUG_DEFINE_LINE_RE, (line, indent) =>
+    [line, ...missing.map(name => `${indent}.define("${name}"),`)].join('\n'),
+  );
+  if (updated === content) {
+    logger.log(
+      'warning: no NDEBUG define found in the SPM codegen template — ' +
+        `${missing.join(', ')} NOT added to build/generated/ios/Package.swift.`,
+    );
+  }
+  return updated;
+}
+
 /**
  * Runs React Native codegen and installs the SPM Package.swift template
  * into build/generated/ios/. Used by both setup-apple-spm.js and
@@ -545,6 +668,7 @@ function installSpmCodegenTemplate(
   appRoot /*: string */,
   reactNativeRoot /*: string */,
   logger /*: {log: (msg: string) => void} */ = {log() {}},
+  opts /*: {cxxApiDefines?: ReadonlyArray<string>} */ = {},
 ) /*: void */ {
   const spmTemplate = path.join(
     reactNativeRoot,
@@ -582,12 +706,13 @@ function installSpmCodegenTemplate(
   if (remote != null) {
     content = content
       .replace(
-        '.package(name: "ReactNative", path: "../../xcframeworks"),',
+        `.package(name: "${REACT_NATIVE_PACKAGE_NAME}", path: "../../xcframeworks"),`,
         `.package(url: "${remote.url}", exact: "${remote.version}"),`,
       )
-      .split('package: "ReactNative")')
+      .split(`package: "${REACT_NATIVE_PACKAGE_NAME}")`)
       .join(`package: "${remote.identity}")`);
   }
+  content = withCxxApiDefines(content, opts.cxxApiDefines ?? [], logger);
   fs.writeFileSync(codegenPkgSwift, content, 'utf8');
   logger.log(
     'Installed SPM codegen template' + (remote != null ? ' (remote mode)' : ''),
@@ -599,7 +724,7 @@ function runCodegenAndInstallTemplate(
   appRoot /*: string */,
   reactNativeRoot /*: string */,
   logger /*: {log: (msg: string) => void} */ = {log() {}},
-  opts /*: {installTemplate?: boolean} */ = {},
+  opts /*: {installTemplate?: boolean, cxxApiDefines?: ReadonlyArray<string>} */ = {},
 ) /*: void */ {
   const codegenScript = path.join(
     reactNativeRoot,
@@ -620,16 +745,74 @@ function runCodegenAndInstallTemplate(
   // themselves once the symlinks are final; they pass installTemplate: false to
   // avoid a wasted write that the later install would immediately supersede.
   if (opts.installTemplate !== false) {
-    installSpmCodegenTemplate(appRoot, reactNativeRoot, logger);
+    installSpmCodegenTemplate(appRoot, reactNativeRoot, logger, {
+      cxxApiDefines: opts.cxxApiDefines,
+    });
   }
 }
 
+// ---------------------------------------------------------------------------
+// Autolinking-plugin script phases — the shared validation rules. Two gates
+// apply them with different POLICIES (invokePlugins throws, the injector's
+// sidecar reader skips the entry), so only the rules live here. See
+// __doc__/spm-autolinking-plugins.md for the reasoning.
+// ---------------------------------------------------------------------------
+
+// `@` and `/` are admitted so a package can use its own scoped npm name
+// (`@expo/log-box`). `:` is not: the id is hashed into the UUID seed as
+// `plugin:<id>`, and keeping the separator out of the id keeps that seed
+// unambiguous.
+const SCRIPT_PHASE_ID_PATTERN = /^[@A-Za-z0-9_./-]+$/;
+
+// `ledger.__proto__ = uuid` sets the prototype instead of an own property, so a
+// phase with one of these ids would look recorded, vanish through
+// JSON.stringify, and never be removable by `deinit`.
+const RESERVED_SCRIPT_PHASE_IDS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+function isValidScriptPhaseId(value /*: unknown */) /*: boolean */ {
+  return (
+    typeof value === 'string' &&
+    SCRIPT_PHASE_ID_PATTERN.test(value) &&
+    !RESERVED_SCRIPT_PHASE_IDS.has(value)
+  );
+}
+
+/**
+ * The name reaches the project file twice: verbatim in the escaped `name` field
+ * Xcode displays, and normalized (spm-pbxproj's commentSafe) in the cosmetic
+ * `/* … *​/` comments. Both are safe for any single-line string, so the only
+ * thing left to refuse is a line break — which no Xcode phase display name can
+ * carry anyway.
+ */
+function isValidScriptPhaseName(value /*: unknown */) /*: boolean */ {
+  return typeof value === 'string' && value.length > 0 && !/[\r\n]/.test(value);
+}
+
 module.exports = {
+  CXX_API_DEFINES,
+  REACT_NATIVE_PACKAGE_NAME,
+  REACT_CODEGEN_PACKAGE_NAME,
+  AUTOLINKED_PACKAGE_NAME,
+  REACT_NATIVE_UMBRELLA_PRODUCT,
+  REACT_NATIVE_HEADERS_PRODUCT,
+  REACT_NATIVE_XCFRAMEWORK_PRODUCTS,
+  REACT_NATIVE_PRODUCTS,
+  REACT_CODEGEN_PRODUCTS,
+  REACT_CODEGEN_APP_PRODUCTS,
+  REACT_HEADERS_TARGET_DIR,
+  RESERVED_SWIFT_NAMES,
   makeLogger,
   displayPath,
   sharedCacheDir,
   defaultCacheDir,
   toSwiftName,
+  toC99Name,
+  swiftNameKey,
+  isValidSwiftName,
   deriveAppName,
   readPackageJson,
   findProjectRoot,
@@ -641,5 +824,7 @@ module.exports = {
   RemoteVersionError,
   installSpmCodegenTemplate,
   runCodegenAndInstallTemplate,
+  isValidScriptPhaseId,
+  isValidScriptPhaseName,
   SCAFFOLDER_MARKER,
 };

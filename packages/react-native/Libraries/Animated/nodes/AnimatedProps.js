@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -16,8 +16,8 @@ import type {AnimatedStyleAllowlist} from './AnimatedStyle';
 import NativeAnimatedHelper from '../../../src/private/animated/NativeAnimatedHelper';
 import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
 import {getFabricUIManager} from '../../ReactNative/FabricUIManager';
+import {getNodeFromPublicInstance} from '../../ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
 import {findNodeHandle} from '../../ReactNative/RendererProxy';
-import {getNodeFromPublicInstance} from '../../ReactPrivate/ReactNativePrivateInterface';
 import flattenStyle from '../../StyleSheet/flattenStyle';
 import {AnimatedEvent} from '../AnimatedEvent';
 import AnimatedNode from './AnimatedNode';
@@ -37,12 +37,16 @@ type TargetView = {
 type TargetViewInstance = React.ElementRef<React.ElementType>;
 
 function createAnimatedProps(
-  inputProps: {[string]: unknown},
+  inputProps: {[key: string]: unknown},
   allowlist: ?AnimatedPropsAllowlist,
-): [ReadonlyArray<string>, ReadonlyArray<AnimatedNode>, {[string]: unknown}] {
+): [
+  ReadonlyArray<string>,
+  ReadonlyArray<AnimatedNode>,
+  {[key: string]: unknown},
+] {
   const nodeKeys: Array<string> = [];
   const nodes: Array<AnimatedNode> = [];
-  const props: {[string]: unknown} = {};
+  const props: {[key: string]: unknown} = {};
 
   const keys = Object.keys(inputProps);
   for (let ii = 0, length = keys.length; ii < length; ii++) {
@@ -99,12 +103,12 @@ export default class AnimatedProps extends AnimatedNode {
   _callback: () => void;
   _nodeKeys: ReadonlyArray<string>;
   _nodes: ReadonlyArray<AnimatedNode>;
-  _props: {[string]: unknown};
+  _props: {[key: string]: unknown};
   _target: ?TargetView = null;
   _rootTag: ?RootTag = undefined;
 
   constructor(
-    inputProps: {[string]: unknown},
+    inputProps: {[key: string]: unknown},
     callback: () => void,
     allowlist?: ?AnimatedPropsAllowlist,
     rootTag?: RootTag,
@@ -119,8 +123,9 @@ export default class AnimatedProps extends AnimatedNode {
     this._rootTag = rootTag;
   }
 
-  __getValue(): Object {
-    const props: {[string]: unknown} = {};
+  // $FlowFixMe[unclear-type]
+  __getValue(): any {
+    const props: {[key: string]: unknown} = {};
 
     const keys = Object.keys(this._props);
     for (let ii = 0, length = keys.length; ii < length; ii++) {
@@ -144,8 +149,9 @@ export default class AnimatedProps extends AnimatedNode {
    * `staticProps` object, except with animated nodes for any props that were
    * created by this `AnimatedProps` instance.
    */
-  __getValueWithStaticProps(staticProps: Object): Object {
-    const props: {[string]: unknown} = {...staticProps};
+  // $FlowFixMe[unclear-type]
+  __getValueWithStaticProps(staticProps: any): any {
+    const props: {[key: string]: unknown} = {...staticProps};
 
     const keys = Object.keys(staticProps);
     for (let ii = 0, length = keys.length; ii < length; ii++) {
@@ -156,7 +162,7 @@ export default class AnimatedProps extends AnimatedNode {
         const staticStyle = staticProps.style;
         const flatStaticStyle = flattenStyle(staticStyle);
         if (maybeNode instanceof AnimatedStyle) {
-          const mutableStyle: {[string]: unknown} =
+          const mutableStyle: {[key: string]: unknown} =
             flatStaticStyle == null
               ? {}
               : flatStaticStyle === staticStyle
@@ -197,7 +203,7 @@ export default class AnimatedProps extends AnimatedNode {
   }
 
   __getAnimatedValue(): Object {
-    const props: {[string]: unknown} = {};
+    const props: {[key: string]: unknown} = {};
 
     const nodeKeys = this._nodeKeys;
     const nodes = this._nodes;
@@ -264,6 +270,9 @@ export default class AnimatedProps extends AnimatedNode {
   setNativeView(instance: TargetViewInstance): void {
     if (this._target?.instance === instance) {
       return;
+    }
+    if (this.__isNative && this._target != null) {
+      this.#disconnectAnimatedView(this._target);
     }
     const target = (this._target = {instance, connectedViewTag: null});
     if (this.__isNative) {
@@ -358,7 +367,7 @@ export default class AnimatedProps extends AnimatedNode {
 
   __getNativeConfig(): Object {
     const platformConfig = this.__getPlatformConfig();
-    const propsConfig: {[string]: number} = {};
+    const propsConfig: {[key: string]: number} = {};
 
     const nodeKeys = this._nodeKeys;
     const nodes = this._nodes;
@@ -380,8 +389,8 @@ export default class AnimatedProps extends AnimatedNode {
 
 // Supported versions of JSC do not implement the newer Object.hasOwn. Remove
 // this shim when they do.
-// $FlowFixMe[method-unbinding]
 const _hasOwnProp = Object.prototype.hasOwnProperty;
 const hasOwn: (obj: Readonly<{...}>, prop: string) => boolean =
-  // $FlowFixMe[method-unbinding]
+  /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+   * unsoundness in flow */
   Object.hasOwn ?? ((obj, prop) => _hasOwnProp.call(obj, prop));

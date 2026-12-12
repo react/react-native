@@ -36,6 +36,9 @@
   <!--tag is used to store accessibilityStateExpanded -->
   <item type="id" name="accessibility_state_expanded"/>
 
+  <!--tag is used to store whether accessibilityState.disabled disabled the view -->
+  <item type="id" name="accessibility_state_disabled"/>
+
   <!--tag is used to store accessibilityLabel tag-->
   <item type="id" name="accessibility_label"/>
 
@@ -77,9 +80,18 @@
   <!-- tag is used to store graphical filter effects to apply to the view -->
   <item type="id" name="filter"/>
 
+  <!-- tag is set while BackgroundStyleApplicator clips the view's padding box with its outline -->
+  <item type="id" name="padding_box_outline_clip"/>
+
   <!-- tag is used to store mixBlendMode effects to apply to the view -->
   <item type="id" name="mix_blend_mode"/>
 
   <!-- tag is used to store important_for_interaction state -->
   <item type="id" name="important_for_interaction"/>
+
+  <!-- tag is used to store the safe area insets observer attached to the view -->
+  <item type="id" name="safe_area_insets_observer"/>
+
+  <!-- tag marks that BaseViewManager installed the no-op touch listener -->
+  <item type="id" name="noop_touch_listener"/>
 </resources>

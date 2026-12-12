@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -24,9 +24,6 @@ const {VirtualizedList} = require('@react-native/virtualized-lists').default;
 
 export type ReactTestInstance = ReactTestRendererType['root'];
 export type Predicate = (node: ReactTestInstance) => boolean;
-/* $FlowFixMe[value-as-type] (>=0.125.1 site=react_native_fb) This comment
- * suppresses an error found when Flow v0.125.1 was deployed. To see the error,
- * delete this comment and run Flow. */
 export type ReactTestRendererJSON =
   /* $FlowFixMe[prop-missing] (>=0.125.1 site=react_native_fb) This comment
    * suppresses an error found when Flow v0.125.1 was deployed. To see the error,
@@ -163,7 +160,9 @@ function maximumDepthOfJSON(node: ?ReactTestRendererJSON): number {
   }
 }
 
-function renderAndEnforceStrictMode(element: React.Node): any {
+function renderAndEnforceStrictMode(
+  element: React.Node,
+): ReactTestRendererType {
   expectNoConsoleError();
   return renderWithStrictMode(element);
 }
@@ -217,7 +216,8 @@ function scrollToBottom(instance: ReactTestInstance) {
 // To make error messages a little bit better, we attach a custom toString
 // implementation to a predicate
 function withMessage(fn: Predicate, message: string): Predicate {
-  (fn as any).toString = () => message;
+  // $FlowFixMe[cannot-write] Deliberately overriding toString on the predicate.
+  fn.toString = () => message;
   return fn;
 }
 

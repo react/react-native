@@ -10,9 +10,14 @@
 #include <vector>
 
 #include <yoga/Yoga.h>
+#include <yoga/algorithm/OrderedChildren.h>
 #include <yoga/node/Node.h>
 
 namespace facebook::yoga {
+
+// Whether the items of a line grow or shrink to fill it, which the sizes they
+// would have without flexing decide (css-flexbox-1 §9.7, step 1).
+enum class FlexFactorInUse : uint8_t { None, Grow, Shrink };
 
 struct FlexLineRunningLayout {
   // Total flex grow factors of flex items which are to be laid in the current
@@ -26,6 +31,9 @@ struct FlexLineRunningLayout {
   // The amount of available space within inner dimensions of the line which may
   // still be distributed.
   float remainingFreeSpace{0.0f};
+
+  // Set with remainingFreeSpace, before the free space is distributed.
+  FlexFactorInUse flexFactorInUse{FlexFactorInUse::None};
 
   // The size of the mainDim for the row after considering size, padding, margin
   // and border of flex items. This is used to calculate maxLineDim after going
@@ -56,11 +64,12 @@ struct FlexLine {
   FlexLineRunningLayout layout{};
 };
 
-// Calculates where a line starting at a given index should break, returning
-// information about the collective children on the liune.
+// Calculates where a line starting at a given child should break, returning
+// information about the collective children on the line and leaving the
+// iterator at the first child of the next line.
 //
 // This function assumes that all the children of node have their
-// computedFlexBasis properly computed(To do this use
+// computedFlexBasis properly computed (to do this, use the
 // computeFlexBasisForChildren function).
 FlexLine calculateFlexLine(
     yoga::Node* node,
@@ -69,7 +78,8 @@ FlexLine calculateFlexLine(
     float mainAxisOwnerSize,
     float availableInnerWidth,
     float availableInnerMainDim,
-    Node::LayoutableChildren::Iterator& iterator,
+    OrderedChildren::Iterator& iterator,
+    OrderedChildren::Iterator childrenEnd,
     size_t lineCount);
 
 } // namespace facebook::yoga

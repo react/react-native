@@ -4,8 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @fantom_flags enableNativeEventTargetEventDispatching:true
- * @fantom_flags enableImperativeEvents:*
+ * @fantom_flags enableImperativeEvents:* enableStableFabricTextIdentity:*
  * @flow strict-local
  * @format
  */
@@ -15,37 +14,29 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 import type {HostInstance} from 'react-native';
 
 import ensureInstance from '../../../../__tests__/utilities/ensureInstance';
+import ReadOnlyText from '../ReadOnlyText';
 import * as Fantom from '@react-native/fantom';
 import invariant from 'invariant';
+import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {NativeText} from 'react-native/Libraries/Text/TextNativeComponent';
-import * as ReactNativeFeatureFlags from 'react-native/src/private/featureflags/ReactNativeFeatureFlags';
-import ReactNativeElement from 'react-native/src/private/webapis/dom/nodes/ReactNativeElement';
-import ReadOnlyNode from 'react-native/src/private/webapis/dom/nodes/ReadOnlyNode';
-import ReadOnlyText from 'react-native/src/private/webapis/dom/nodes/ReadOnlyText';
+import {unstable_NativeText as NativeText} from 'react-native';
+import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
 function ensureReadOnlyText(value: unknown): ReadOnlyText {
   return ensureInstance(value, ReadOnlyText);
 }
 
-function ensureReadOnlyNode(value: unknown): ReadOnlyNode {
-  return ensureInstance(value, ReadOnlyNode);
+function ensureReadOnlyNode(value: unknown): Node {
+  return ensureInstance(value, Node);
 }
 
-function ensureReactNativeElement(value: unknown): ReactNativeElement {
-  return ensureInstance(value, ReactNativeElement);
-}
-
-// The public imperative EventTarget API is not part of the static type of this
-// final class (it is only present at runtime, gated by feature flags), so we
-// cast to an interface with optional members to inspect it without Flow errors.
-// Optional members make this a valid upcast and let us assert both presence
-// (`'function'`) and absence (`'undefined'`).
+// The public imperative EventTarget API is gated at runtime. Read-only
+// optional members let these tests inspect its presence or absence.
 type MaybeEventTarget = interface {
-  addEventListener?: unknown,
-  removeEventListener?: unknown,
-  dispatchEvent?: unknown,
+  readonly addEventListener?: unknown,
+  readonly removeEventListener?: unknown,
+  readonly dispatchEvent?: unknown,
 };
 
 describe('ReadOnlyText', () => {
@@ -95,7 +86,7 @@ describe('ReadOnlyText', () => {
         const parentNode = ensureReadOnlyNode(parentNodeRef.current);
         const textNode = parentNode.childNodes[0];
 
-        expect(textNode.nodeType).toBe(ReadOnlyNode.TEXT_NODE);
+        expect(textNode.nodeType).toBe(Node.TEXT_NODE);
       });
     });
 
@@ -118,70 +109,65 @@ describe('ReadOnlyText', () => {
     });
 
     describe('traversal', () => {
-      it('only preserves text nodes when their contents do not change', () => {
-        const parentElementRef = createRef<HostInstance>();
-        const childElementARef = createRef<HostInstance>();
+      function updateSecondText(root: Fantom.Root) {
+        const parentRef = createRef<HostInstance>();
+        const nestedRef = createRef<HostInstance>();
+        const render = (text: string) => {
+          Fantom.runTask(() => {
+            root.render(
+              <NativeText ref={parentRef}>
+                {'Text A'}
+                <NativeText ref={nestedRef} />
+                {text}
+              </NativeText>,
+            );
+          });
+        };
 
-        const root = Fantom.createRoot();
+        render('Text B');
+        const parent = nullthrows(parentRef.current);
+        const nested = nullthrows(nestedRef.current);
+        const first = ensureReadOnlyText(parent.childNodes[0]);
+        const original = ensureReadOnlyText(parent.childNodes[2]);
+        expect(first.data).toBe('Text A');
+        expect(original.data).toBe('Text B');
 
-        Fantom.runTask(() => {
-          root.render(
-            <NativeText key="parent" ref={parentElementRef}>
-              Text A
-              <NativeText key="childA" ref={childElementARef} />
-              Text B
-            </NativeText>,
-          );
+        render('Text B modified');
+        expect(parent.childNodes.length).toBe(3);
+        expect(parent.childNodes[0]).toBe(first);
+        expect(parent.childNodes[1]).toBe(nested);
+        const modified = ensureReadOnlyText(parent.childNodes[2]);
+        expect(modified.data).toBe('Text B modified');
+        return {original, modified};
+      }
+
+      // The open-source renderer is synced separately from the internal build.
+      if (
+        !Fantom.getConstants().isOSS &&
+        ReactNativeFeatureFlags.enableStableFabricTextIdentity()
+      ) {
+        it('preserves the text node when its contents change', () => {
+          const root = Fantom.createRoot();
+          try {
+            const {original, modified} = updateSecondText(root);
+            expect(modified).toBe(original);
+            expect(original.isConnected).toBe(true);
+          } finally {
+            root.destroy();
+          }
         });
-
-        const parentElement: ReactNativeElement = ensureReactNativeElement(
-          parentElementRef.current,
-        );
-        const childElementA: ReactNativeElement = ensureReactNativeElement(
-          childElementARef.current,
-        );
-
-        // Get text nodes and refine them as text nodes for Flow
-        const childTextA = parentElement.childNodes[0];
-        invariant(
-          childTextA instanceof ReadOnlyText,
-          'expected instance of ReadOnlyText',
-        );
-        expect(childTextA.textContent).toBe('Text A');
-        const childTextB = parentElement.childNodes[2];
-        invariant(
-          childTextB instanceof ReadOnlyText,
-          'expected instance of ReadOnlyText',
-        );
-        expect(childTextB.textContent).toBe('Text B');
-
-        // Validate structure
-        expect(parentElement.childNodes.length).toBe(3);
-        expect(parentElement.childNodes[0]).toBe(childTextA);
-        expect(parentElement.childNodes[1]).toBe(childElementA);
-        expect(parentElement.childNodes[2]).toBe(childTextB);
-
-        // Change contents of the second text only
-        Fantom.runTask(() => {
-          root.render(
-            <NativeText key="parent" ref={parentElementRef}>
-              Text A
-              <NativeText key="childA" ref={childElementARef} />
-              Text B modified
-            </NativeText>,
-          );
+      } else {
+        it('replaces the text node when its contents change', () => {
+          const root = Fantom.createRoot();
+          try {
+            const {original, modified} = updateSecondText(root);
+            expect(modified).not.toBe(original);
+            expect(original.isConnected).toBe(false);
+          } finally {
+            root.destroy();
+          }
         });
-
-        expect(parentElement.childNodes.length).toBe(3);
-        expect(parentElement.childNodes[0]).toBe(childTextA);
-        expect(parentElement.childNodes[1]).toBe(childElementA);
-        expect(parentElement.childNodes[2]).not.toBe(childTextB);
-        expect(parentElement.childNodes[2]).toBeInstanceOf(ReadOnlyText);
-        expect(ensureReadOnlyText(parentElement.childNodes[2]).data).toBe(
-          'Text B modified',
-        );
-        expect(childTextB.isConnected).toBe(false);
-      });
+      }
     });
   });
 
@@ -196,9 +182,7 @@ describe('ReadOnlyText', () => {
           root.render(<NativeText ref={parentNodeRef}>Some text</NativeText>);
         });
 
-        const parentNode: ReadOnlyNode = ensureReadOnlyNode(
-          parentNodeRef.current,
-        );
+        const parentNode: Node = ensureReadOnlyNode(parentNodeRef.current);
         const textNode = ensureReadOnlyText(parentNode.childNodes[0]);
 
         expect(textNode.data).toBe('Some text');
@@ -229,18 +213,10 @@ describe('ReadOnlyText', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(
-          parentElementRef.current,
-        );
-        const childElementA = ensureReactNativeElement(
-          childElementARef.current,
-        );
-        const childElementB = ensureReactNativeElement(
-          childElementBRef.current,
-        );
-        const childElementC = ensureReactNativeElement(
-          childElementCRef.current,
-        );
+        const parentElement = nullthrows(parentElementRef.current);
+        const childElementA = nullthrows(childElementARef.current);
+        const childElementB = nullthrows(childElementBRef.current);
+        const childElementC = nullthrows(childElementCRef.current);
 
         // Get text nodes and refine them as text nodes for Flow
         const childTextA = parentElement.childNodes[0];
@@ -302,9 +278,7 @@ describe('ReadOnlyText', () => {
           );
         });
 
-        const parentElement = ensureReactNativeElement(
-          parentElementRef.current,
-        );
+        const parentElement = nullthrows(parentElementRef.current);
 
         // Get text nodes and refine them as text nodes for Flow
         const childTextA = parentElement.childNodes[0];
@@ -347,8 +321,8 @@ describe('ReadOnlyText', () => {
   });
 
   describe('imperative EventTarget API', () => {
-    // These tests run with `enableNativeEventTargetEventDispatching:true` and
-    // `enableImperativeEvents:*` (see the `@fantom_flags` pragmas). The public
+    // These tests run with `enableImperativeEvents:*` (see the
+    // `@fantom_flags` pragma). The public
     // EventTarget API is gated behind `enableImperativeEvents`: when it is off
     // the methods are removed from this final class, when it is on they are
     // available.

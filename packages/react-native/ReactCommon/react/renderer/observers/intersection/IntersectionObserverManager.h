@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <react/renderer/core/ShadowNode.h>
 #include <react/renderer/graphics/Float.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
@@ -31,6 +33,7 @@ class IntersectionObserverManager final : public UIManagerMountHook,
       std::vector<Float> thresholds,
       std::optional<std::vector<Float>> rootThresholds,
       std::optional<std::string> rootMargin,
+      const std::optional<std::string> &scrollMargin,
       const UIManager &uiManager);
 
   void unobserve(IntersectionObserverObserverId intersectionObserverId, const ShadowNodeFamily::Shared &shadowNode);

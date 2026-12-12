@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <glog/logging.h>
 #include <react/debug/react_native_assert.h>
 #include <react/debug/react_native_expect.h>
@@ -61,7 +63,7 @@ inline void fromString(const std::string &string, AccessibilityTraits &result)
     result = AccessibilityTraits::UpdatesFrequently;
     return;
   }
-  if (string == "search") {
+  if (string == "search" || string == "searchbox") {
     result = AccessibilityTraits::SearchField;
     return;
   }
@@ -69,7 +71,7 @@ inline void fromString(const std::string &string, AccessibilityTraits &result)
     result = AccessibilityTraits::StartsMediaSession;
     return;
   }
-  if (string == "adjustable") {
+  if (string == "adjustable" || string == "slider") {
     result = AccessibilityTraits::Adjustable;
     return;
   }
@@ -180,6 +182,10 @@ inline std::string toString(const ImportantForAccessibility &importantForAccessi
       return "no";
     case ImportantForAccessibility::NoHideDescendants:
       return "no-hide-descendants";
+    default:
+      LOG(ERROR) << "Unsupported ImportantForAccessibility value: " << static_cast<int>(importantForAccessibility);
+      react_native_expect(false);
+      return "auto";
   }
 }
 
@@ -349,7 +355,7 @@ inline std::string toString(const AccessibilityRole &accessibilityRole)
     case AccessibilityRole::Timer:
       return "timer";
     case AccessibilityRole::List:
-      return "timer";
+      return "list";
     case AccessibilityRole::Toolbar:
       return "toolbar";
     case AccessibilityRole::Grid:
@@ -370,12 +376,12 @@ inline std::string toString(const AccessibilityRole &accessibilityRole)
       return "slidingdrawer";
     case AccessibilityRole::Iconmenu:
       return "iconmenu";
+    default:
+      LOG(ERROR) << "Unsupported AccessibilityRole value: " << static_cast<int>(accessibilityRole);
+      react_native_expect(false);
+      // sane default for prod
+      return "none";
   }
-
-  LOG(ERROR) << "Unsupported AccessibilityRole value";
-  react_native_expect(false);
-  // sane default for prod
-  return "none";
 }
 
 inline void fromRawValue(const PropsParserContext &context, const RawValue &value, AccessibilityRole &result)
@@ -441,6 +447,8 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
       result = AccessibilityRole::Tablist;
     } else if (string == "timer") {
       result = AccessibilityRole::Timer;
+    } else if (string == "list") {
+      result = AccessibilityRole::List;
     } else if (string == "toolbar") {
       result = AccessibilityRole::Toolbar;
     } else if (string == "grid") {
@@ -609,12 +617,12 @@ inline std::string toString(const Role &role)
       return "treegrid";
     case Role::Treeitem:
       return "treeitem";
+    default:
+      LOG(ERROR) << "Unsupported Role value: " << static_cast<int>(role);
+      react_native_expect(false);
+      // sane default for prod
+      return "none";
   }
-
-  LOG(ERROR) << "Unsupported Role value";
-  react_native_expect(false);
-  // sane default for prod
-  return "none";
 }
 
 inline void fromRawValue(const PropsParserContext &context, const RawValue &value, Role &result)
@@ -776,6 +784,10 @@ inline std::string toString(AccessibilityLiveRegion accessibilityLiveRegion)
       return "polite";
     case AccessibilityLiveRegion::Assertive:
       return "assertive";
+    default:
+      LOG(ERROR) << "Unsupported AccessibilityLiveRegion value: " << static_cast<int>(accessibilityLiveRegion);
+      react_native_expect(false);
+      return "none";
   }
 }
 
@@ -790,6 +802,10 @@ inline std::string toString(AccessibilityState::CheckedState state)
     case AccessibilityState::Mixed:
       return "Mixed";
     case AccessibilityState::None:
+      return "None";
+    default:
+      LOG(ERROR) << "Unsupported AccessibilityState::CheckedState value: " << static_cast<int>(state);
+      react_native_expect(false);
       return "None";
   }
 }

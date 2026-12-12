@@ -105,6 +105,9 @@ BaseViewProps::BaseViewProps(
               .block = "borderBlockColor",
               .blockEnd = "borderBlockEndColor",
               .blockStart = "borderBlockStartColor",
+              .inline_ = "borderInlineColor",
+              .inlineEnd = "borderInlineEndColor",
+              .inlineStart = "borderInlineStartColor",
               .all = "borderColor"},
           sourceProps.borderColors,
           {})),
@@ -142,6 +145,9 @@ BaseViewProps::BaseViewProps(
               .block = "borderBlockStyle",
               .blockEnd = "borderBlockEndStyle",
               .blockStart = "borderBlockStartStyle",
+              .inline_ = "borderInlineStyle",
+              .inlineEnd = "borderInlineEndStyle",
+              .inlineStart = "borderInlineStartStyle",
               .all = "borderStyle"},
           sourceProps.borderStyles,
           {})),
@@ -180,7 +186,7 @@ BaseViewProps::BaseViewProps(
           rawProps,
           "shadowOffset",
           sourceProps.shadowOffset,
-          {})),
+          Size{0, -3})),
       shadowOpacity(convertRawProp(
           context,
           rawProps,
@@ -192,7 +198,7 @@ BaseViewProps::BaseViewProps(
           rawProps,
           "shadowRadius",
           sourceProps.shadowRadius,
-          {})),
+          (Float)3)),
       cursor(
           convertRawProp(context, rawProps, "cursor", sourceProps.cursor, {})),
       boxShadow(convertRawProp(
@@ -217,20 +223,35 @@ BaseViewProps::BaseViewProps(
       backgroundSize(convertRawProp(
           context,
           rawProps,
-          "experimental_backgroundSize",
-          sourceProps.backgroundSize,
+          "backgroundSize",
+          convertRawProp(
+              context,
+              rawProps,
+              "experimental_backgroundSize",
+              sourceProps.backgroundSize,
+              {}),
           {})),
       backgroundPosition(convertRawProp(
           context,
           rawProps,
-          "experimental_backgroundPosition",
-          sourceProps.backgroundPosition,
+          "backgroundPosition",
+          convertRawProp(
+              context,
+              rawProps,
+              "experimental_backgroundPosition",
+              sourceProps.backgroundPosition,
+              {}),
           {})),
       backgroundRepeat(convertRawProp(
           context,
           rawProps,
-          "experimental_backgroundRepeat",
-          sourceProps.backgroundRepeat,
+          "backgroundRepeat",
+          convertRawProp(
+              context,
+              rawProps,
+              "experimental_backgroundRepeat",
+              sourceProps.backgroundRepeat,
+              {}),
           {})),
       mixBlendMode(convertRawProp(
           context,
@@ -288,6 +309,12 @@ BaseViewProps::BaseViewProps(
           "onLayout",
           sourceProps.onLayout,
           {})),
+      onSafeAreaInsetsChange(convertRawProp(
+          context,
+          rawProps,
+          "experimental_onSafeAreaInsetsChange",
+          sourceProps.onSafeAreaInsetsChange,
+          {})),
       events(convertRawProp(context, rawProps, sourceProps.events, {})),
       collapsable(convertRawProp(
           context,
@@ -338,9 +365,12 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundImage);
     RAW_SET_PROP_SWITCH_CASE(backgroundImage, "experimental_backgroundImage");
+    RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundSize);
     RAW_SET_PROP_SWITCH_CASE(backgroundSize, "experimental_backgroundSize");
+    RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundPosition);
     RAW_SET_PROP_SWITCH_CASE(
         backgroundPosition, "experimental_backgroundPosition");
+    RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundRepeat);
     RAW_SET_PROP_SWITCH_CASE(backgroundRepeat, "experimental_backgroundRepeat");
     RAW_SET_PROP_SWITCH_CASE_BASIC(shadowColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(shadowOffset);
@@ -349,12 +379,14 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(transform);
     RAW_SET_PROP_SWITCH_CASE_BASIC(transformOrigin);
     RAW_SET_PROP_SWITCH_CASE_BASIC(backfaceVisibility);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(shouldRasterize);
+    RAW_SET_PROP_SWITCH_CASE(shouldRasterize, "shouldRasterizeIOS");
     RAW_SET_PROP_SWITCH_CASE_BASIC(zIndex);
     RAW_SET_PROP_SWITCH_CASE_BASIC(pointerEvents);
     RAW_SET_PROP_SWITCH_CASE_BASIC(isolation);
     RAW_SET_PROP_SWITCH_CASE_BASIC(hitSlop);
     RAW_SET_PROP_SWITCH_CASE_BASIC(onLayout);
+    RAW_SET_PROP_SWITCH_CASE(
+        onSafeAreaInsetsChange, "experimental_onSafeAreaInsetsChange");
     RAW_SET_PROP_SWITCH_CASE_BASIC(collapsable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(collapsableChildren);
     RAW_SET_PROP_SWITCH_CASE_BASIC(removeClippedSubviews);
@@ -487,18 +519,23 @@ static BorderRadii radiiPercentToPoint(
 }
 
 CascadedBorderWidths BaseViewProps::getBorderWidths() const {
+  auto pick = [](const yoga::Style::Length& value,
+                 const yoga::Style::Length& fallback) {
+    return optionalFloatFromYogaValue(value.isDefined() ? value : fallback);
+  };
+
   return CascadedBorderWidths{
       .left = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Left)),
-      .top = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Top)),
+      .top = pick(yogaStyle.border(yoga::Edge::Top), borderBlockStartWidth),
       .right = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Right)),
-      .bottom =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Bottom)),
-      .start = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Start)),
-      .end = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::End)),
+      .bottom = pick(yogaStyle.border(yoga::Edge::Bottom), borderBlockEndWidth),
+      .start =
+          pick(borderInlineStartWidth, yogaStyle.border(yoga::Edge::Start)),
+      .end = pick(borderInlineEndWidth, yogaStyle.border(yoga::Edge::End)),
       .horizontal =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Horizontal)),
+          pick(borderInlineWidth, yogaStyle.border(yoga::Edge::Horizontal)),
       .vertical =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Vertical)),
+          pick(borderBlockWidth, yogaStyle.border(yoga::Edge::Vertical)),
       .all = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::All)),
   };
 }
@@ -591,6 +628,10 @@ SharedDebugStringConvertibleList BaseViewProps::getDebugProps() const {
               "backgroundImage",
               backgroundImage,
               defaultBaseViewProps.backgroundImage),
+          debugStringConvertibleItem(
+              "experimental_onSafeAreaInsetsChange",
+              onSafeAreaInsetsChange,
+              defaultBaseViewProps.onSafeAreaInsetsChange),
       };
 }
 #endif

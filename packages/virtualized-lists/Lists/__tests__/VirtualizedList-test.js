@@ -9,6 +9,7 @@
  */
 
 import VirtualizedList from '../VirtualizedList';
+import CellRenderer from '../VirtualizedListCellRenderer';
 import {format} from 'node:util';
 import * as React from 'react';
 import {createElement, createRef} from 'react';
@@ -44,6 +45,59 @@ describe('VirtualizedList', () => {
       );
     });
     expect(component).toMatchSnapshot();
+  });
+
+  it('keeps cell refs stable when the list re-renders', async () => {
+    const listRef = createRef();
+    const renderItem = jest.fn(({item}) => <item value={item.key} />);
+    const props = {
+      data: [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}],
+      renderItem,
+      getItem: (data, index) => data[index],
+      getItemCount: data => data.length,
+    };
+    let component;
+    await act(() => {
+      component = create(
+        <VirtualizedList ref={listRef} {...props} style={{opacity: 1}} />,
+      );
+    });
+
+    const cellRefs = {...listRef.current._cellRefs};
+    expect(Object.keys(cellRefs)).toEqual(['i1', 'i2', 'i3']);
+    const refWrites = jest.fn();
+    listRef.current._cellRefs = new Proxy(listRef.current._cellRefs, {
+      set(target, key, value) {
+        refWrites(key, value);
+        target[key] = value;
+        return true;
+      },
+    });
+    for (const [key, ref] of Object.entries(cellRefs)) {
+      let current = ref.current;
+      Object.defineProperty(ref, 'current', {
+        get: () => current,
+        set: value => {
+          refWrites(key, value);
+          current = value;
+        },
+      });
+    }
+    renderItem.mockClear();
+
+    // Re-render the list with a prop that doesn't affect the cells.
+    await act(() => {
+      component.update(
+        <VirtualizedList ref={listRef} {...props} style={{opacity: 0.5}} />,
+      );
+    });
+
+    expect(renderItem).not.toHaveBeenCalled();
+    expect(refWrites).not.toHaveBeenCalled();
+    for (const key of ['i1', 'i2', 'i3']) {
+      expect(listRef.current._cellRefs[key]).toBe(cellRefs[key]);
+      expect(cellRefs[key].current).toBeInstanceOf(CellRenderer);
+    }
   });
 
   it('renders simple list using ListItemComponent', async () => {
@@ -373,7 +427,7 @@ describe('VirtualizedList', () => {
     expect(result).toBe(fragment);
   });
 
-  it('empty component clones the element and adds onLayout and style props if not a Fragment', () => {
+  it('empty component clones the element and adds the style prop if not a Fragment', () => {
     const listRef = createRef();
     const element = <div>Test</div>;
     const inversionStyle = {transform: [{scaleY: -1}]};
@@ -396,14 +450,14 @@ describe('VirtualizedList', () => {
       inversionStyle,
     );
 
-    // The result should be a cloned element with additional props
+    // The result should be a cloned element with the inversion style
     expect(result).not.toBe(element);
     expect(result.props).toEqual(
       expect.objectContaining({
-        onLayout: expect.any(Function),
         style: inversionStyle,
       }),
     );
+    expect(result.props.onLayout).toBeUndefined();
   });
 
   it('empty component preserves original onLayout handler if present', () => {
@@ -433,8 +487,37 @@ describe('VirtualizedList', () => {
     // Call the onLayout handler
     result.props.onLayout({nativeEvent: {layout: {width: 100, height: 100}}});
 
-    // Both the original and the new onLayout should be called
+    // The original onLayout should still be called
     expect(originalOnLayout).toHaveBeenCalled();
+  });
+
+  it('does not call onLayout with the layout of ListEmptyComponent', () => {
+    const listRef = createRef();
+    const onLayout = jest.fn();
+    const emptyOnLayout = jest.fn();
+    const element = <div onLayout={emptyOnLayout}>Empty</div>;
+
+    act(() => {
+      create(
+        <VirtualizedList
+          ref={listRef}
+          data={[]}
+          onLayout={onLayout}
+          ListEmptyComponent={element}
+          getItem={(data, index) => data[index]}
+          getItemCount={data => data.length}
+          renderItem={({item}) => <item value={item.key} />}
+        />,
+      );
+    });
+
+    const result = listRef.current._renderEmptyComponent(element, null);
+    result.props.onLayout({
+      nativeEvent: {layout: {x: 24, y: 24, width: 338, height: 66}},
+    });
+
+    expect(emptyOnLayout).toHaveBeenCalledTimes(1);
+    expect(onLayout).not.toHaveBeenCalled();
   });
 
   it('returns the viewableItems correctly in the onViewableItemsChanged callback after changing the data', async () => {
@@ -468,6 +551,7 @@ describe('VirtualizedList', () => {
 
     const instance = component.getInstance();
 
+    simulateViewportLayout(component, {width: 300, height: 600});
     instance._onScrollBeginDrag({nativeEvent});
     instance._onScroll({
       timeStamp: 1000,
@@ -502,6 +586,56 @@ describe('VirtualizedList', () => {
         viewableItems: [expect.objectContaining({isViewable: true, key: 'i4'})],
       }),
     );
+  });
+
+  it('does not report viewable items when scroll metrics have an empty cross-axis viewport', async () => {
+    const data = [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}];
+    const onViewableItemsChanged = jest.fn();
+    let component;
+
+    await act(() => {
+      component = create(
+        <VirtualizedList
+          data={data}
+          getItem={(items, index) => items[index]}
+          getItemCount={items => items.length}
+          getItemLayout={(items, index) => ({
+            index,
+            length: 100,
+            offset: index * 100,
+          })}
+          horizontal={true}
+          onViewableItemsChanged={onViewableItemsChanged}
+          renderItem={({item}) => <item value={item.key} />}
+        />,
+      );
+    });
+
+    component.getInstance()._onScroll({
+      timeStamp: 1000,
+      nativeEvent: {
+        contentInset: {bottom: 0, left: 0, right: 0, top: 0},
+        contentOffset: {x: 0, y: 0},
+        contentSize: {width: 300, height: 0},
+        layoutMeasurement: {width: 300, height: 0},
+        zoomScale: 1,
+      },
+    });
+
+    expect(onViewableItemsChanged).not.toHaveBeenCalled();
+
+    component.getInstance()._onScroll({
+      timeStamp: 2000,
+      nativeEvent: {
+        contentInset: {bottom: 0, left: 0, right: 0, top: 0},
+        contentOffset: {x: 0, y: 0},
+        contentSize: {width: 300, height: 100},
+        layoutMeasurement: {width: 300, height: 100},
+        zoomScale: 1,
+      },
+    });
+
+    expect(onViewableItemsChanged).toHaveBeenCalledTimes(1);
   });
 
   it('getScrollRef for case where it returns a ScrollView', async () => {
@@ -999,6 +1133,49 @@ describe('VirtualizedList', () => {
     // coordinates. This is because they will remain rendered even once
     // scrolled-past in layout space.
     expect(component).toMatchSnapshot();
+  });
+
+  it('does not forward stickyHeaderIndices when the prop is absent', async () => {
+    let scrollProps;
+    await act(() => {
+      create(
+        <VirtualizedList
+          ListHeaderComponent={() => createElement('Header')}
+          data={[{key: 'i1'}, {key: 'i2'}]}
+          renderItem={({item}) => <item value={item.key} />}
+          getItem={(data, index) => data[index]}
+          getItemCount={data => data.length}
+          renderScrollComponent={props => {
+            scrollProps = props;
+            return createElement('MockScrollView', props);
+          }}
+        />,
+      );
+    });
+    expect(scrollProps).not.toBe(undefined);
+    expect(scrollProps.stickyHeaderIndices).toEqual([]);
+  });
+
+  it('forwards stickyHeaderIndices including the header index when provided', async () => {
+    let scrollProps;
+    await act(() => {
+      create(
+        <VirtualizedList
+          ListHeaderComponent={() => createElement('Header')}
+          data={[{key: 'i1'}, {key: 'i2'}]}
+          renderItem={({item}) => <item value={item.key} />}
+          getItem={(data, index) => data[index]}
+          getItemCount={data => data.length}
+          stickyHeaderIndices={[0]}
+          renderScrollComponent={props => {
+            scrollProps = props;
+            return createElement('MockScrollView', props);
+          }}
+        />,
+      );
+    });
+    expect(scrollProps).not.toBe(undefined);
+    expect(scrollProps.stickyHeaderIndices).toEqual([0]);
   });
 
   it('does not add a sticky header to the render mask when no sticky headers are configured', () => {
@@ -1601,6 +1778,17 @@ it('does not move render area when initialScrollIndex is > 0 and offset not yet 
   // 5 cells should be present starting at index 1, since we have not seen a
   // scroll event yet for current position.
   expect(component).toMatchSnapshot();
+  const instance = component.getInstance();
+  expect(instance.state.pendingScrollUpdateCount).toBe(1);
+  expect(instance._hiPriInProgress).toBe(false);
+
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 10});
+  });
+
+  expect(instance.state.pendingScrollUpdateCount).toBe(0);
+  expect(instance.state.cellsAroundViewport.last).toBeGreaterThan(5);
+  expect(instance._hiPriInProgress).toBe(false);
 });
 
 it('clamps render area when items removed for initialScrollIndex > 0 and scroller position not yet known', async () => {
@@ -2181,6 +2369,139 @@ it('renders windowSize derived region at top', async () => {
   expect(component).toMatchSnapshot();
 });
 
+it('does not update state on a scroll that keeps the render window', async () => {
+  const items = generateItems(10);
+  const ITEM_HEIGHT = 10;
+  const onEndReached = jest.fn();
+
+  let component;
+  await act(() => {
+    component = create(
+      <VirtualizedList
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
+        windowSize={3}
+        onEndReached={onEndReached}
+        {...baseItemProps(items)}
+        {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+      />,
+    );
+  });
+
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 20},
+      content: {width: 10, height: 100},
+    });
+    performAllBatches();
+  });
+
+  await act(() => {
+    jest.runAllTimers();
+  });
+
+  const setStateSpy = jest.spyOn(component.getInstance(), 'setState');
+
+  // The window already covers the viewport at the top and the 20 dip below
+  // it, so a scroll back to the top doesn't change it.
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 0});
+    jest.runAllTimers();
+  });
+
+  expect(setStateSpy).not.toHaveBeenCalled();
+
+  const instance = component.getInstance();
+  const componentDidUpdateSpy = jest.spyOn(instance, 'componentDidUpdate');
+
+  await act(() => {
+    // The high-priority update reads the final scroll position when React
+    // processes it, so returning to the top makes the queued update a no-op.
+    simulateScroll(component, {x: 0, y: 60});
+    simulateScroll(component, {x: 0, y: 0});
+  });
+
+  expect(setStateSpy).toHaveBeenCalledTimes(1);
+  expect(componentDidUpdateSpy).not.toHaveBeenCalled();
+  expect(instance._hiPriInProgress).toBe(false);
+
+  const previousWindow = instance.state.cellsAroundViewport;
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 60});
+  });
+
+  // No timer tick should be needed for the next high-priority update.
+  expect(instance.state.cellsAroundViewport.last).toBeGreaterThan(
+    previousWindow.last,
+  );
+  expect(componentDidUpdateSpy).toHaveBeenCalledTimes(1);
+  expect(instance._hiPriInProgress).toBe(false);
+
+  const updateCellsToRenderSpy = jest.spyOn(instance, '_updateCellsToRender');
+  const computeCellsUpdateSpy = jest.spyOn(
+    VirtualizedList,
+    '_computeCellsUpdate',
+  );
+  componentDidUpdateSpy.mockClear();
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 0});
+    for (let i = 0; i < items.length; i++) {
+      instance._updateCellsToRender();
+    }
+  });
+
+  expect(
+    computeCellsUpdateSpy.mock.results.some(({value}) => value == null),
+  ).toBe(true);
+  expect(
+    computeCellsUpdateSpy.mock.results.some(({value}) => value != null),
+  ).toBe(true);
+  expect(componentDidUpdateSpy).toHaveBeenCalledTimes(1);
+  expect(updateCellsToRenderSpy).toHaveBeenCalledTimes(items.length + 1);
+  expect(instance._hiPriInProgress).toBe(false);
+  computeCellsUpdateSpy.mockRestore();
+
+  let reenteredFromOnEndReached = false;
+  onEndReached.mockImplementationOnce(() => {
+    reenteredFromOnEndReached = true;
+    simulateScroll(component, {x: 0, y: 0});
+    expect(instance._hiPriInProgress).toBe(true);
+  });
+
+  const setState = VirtualizedList.prototype.setState.bind(instance);
+  setStateSpy.mockRestore();
+  jest.spyOn(instance, 'setState').mockImplementation((updater, onComplete) => {
+    setState(
+      updater,
+      onComplete == null
+        ? undefined
+        : () => {
+            onComplete();
+            if (
+              reenteredFromOnEndReached &&
+              instance.state.cellsAroundViewport.last === items.length - 1
+            ) {
+              // The old completion must not release the new update queued
+              // by onEndReached during componentDidUpdate.
+              expect(instance._hiPriInProgress).toBe(true);
+              instance._updateCellsToRender();
+              expect(instance._hiPriInProgress).toBe(true);
+            }
+          },
+    );
+  });
+
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 80});
+    for (let i = 0; i < items.length; i++) {
+      instance._updateCellsToRender();
+    }
+  });
+
+  expect(reenteredFromOnEndReached).toBe(true);
+  expect(instance._hiPriInProgress).toBe(false);
+});
+
 it('renders windowSize derived region in middle', async () => {
   const items = generateItems(10);
   const ITEM_HEIGHT = 10;
@@ -2296,7 +2617,7 @@ it('calls _onCellLayout properly', async () => {
       />,
     );
   });
-  const cell = virtualList._cellRefs.i4;
+  const cell = virtualList._cellRefs.i4.current;
   const event = {
     nativeEvent: {layout: {x: 0, y: 0, width: 50, height: 50}, zoomScale: 1},
   };
@@ -2544,6 +2865,91 @@ it('handles maintainVisibleContentPosition', async () => {
 
   // Previously rendered cells should be rendered still + starting to render new cells ahead.
   expect(component).toMatchSnapshot();
+});
+
+// Trigger: Items prepended in the same render as a cells update that moves the
+// render window, e.g. when the app updates its data from a scroll event.
+// Expected: The prepend is handled as if it rendered on its own.
+it('handles a maintainVisibleContentPosition prepend batched with a cells update that moves the window', async () => {
+  const items = generateItems(20);
+  const ITEM_HEIGHT = 10;
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={1}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 0}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(items));
+  });
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: items.length * ITEM_HEIGHT},
+    });
+    performAllBatches();
+  });
+  const instance = component.getInstance();
+  expect(instance.state.cellsAroundViewport).toEqual({first: 0, last: 4});
+
+  // The cells update has to move the window, so it isn't skipped, and its
+  // updater runs with the new props.
+  await act(() => {
+    simulateScroll(component, {x: 0, y: 50});
+    component.update(list([...generateItems(10, items.length), ...items]));
+  });
+
+  // Rows 5..9, now in the viewport, are at 15..19 after the prepend.
+  expect(instance.state.cellsAroundViewport).toEqual({first: 14, last: 19});
+  expect(instance.state.pendingScrollUpdateCount).toBe(1);
+  expect(instance.state.firstVisibleItemKey).toBe(20);
+});
+
+// Trigger: An equal-count change at the head (the key at minIndexForVisible
+// changes), followed by a prepend.
+// Expected: The prepend is handled, and the anchor key tracks the head.
+it('handles a maintainVisibleContentPosition prepend after an equal-count change at the head', async () => {
+  const items = generateItems(20);
+  const ITEM_HEIGHT = 10;
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={1}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 0}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(items));
+  });
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: items.length * ITEM_HEIGHT},
+    });
+    performAllBatches();
+  });
+  const instance = component.getInstance();
+
+  const shiftedItems = [...generateItems(19, 1), {key: 20}];
+  await act(() => {
+    component.update(list(shiftedItems));
+    performAllBatches();
+  });
+  await act(() => {
+    component.update(list([...generateItems(10, 100), ...shiftedItems]));
+  });
+
+  expect(instance.state.cellsAroundViewport).toEqual({first: 10, last: 14});
+  expect(instance.state.firstVisibleItemKey).toBe(100);
 });
 
 // Trigger: Item at anchor position removed from data array.
@@ -2875,6 +3281,163 @@ it('maintainVisibleContentPosition with inverted VirtualizedList handles prepend
     component.getInstance().state.cellsAroundViewport.first;
   expect(anchorAfterPrepend).toBeGreaterThanOrEqual(anchorBeforePrepend);
   expect(anchorAfterPrepend).toBeLessThanOrEqual(anchorBeforePrepend + 10);
+});
+
+it('handles rapid prepends with coalesced scroll event (regression for #53542)', async () => {
+  const items = generateItems(20);
+  const ITEM_HEIGHT = 10;
+
+  let component;
+  await act(() => {
+    component = create(
+      <VirtualizedList
+        initialNumToRender={1}
+        windowSize={1}
+        maintainVisibleContentPosition={{minIndexForVisible: 0}}
+        {...baseItemProps(items)}
+        {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+      />,
+    );
+  });
+
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: items.length * ITEM_HEIGHT},
+    });
+    simulateScroll(component, {x: 0, y: 50});
+    performAllBatches();
+  });
+
+  const afterFirstPrepend = [...generateItems(5, items.length), ...items];
+  const afterSecondPrepend = [
+    ...generateItems(3, afterFirstPrepend.length),
+    ...afterFirstPrepend,
+  ];
+
+  // Two rapid prepends WITHOUT intermediate scroll (coalesced native event)
+  await act(() => {
+    component.update(
+      <VirtualizedList
+        initialNumToRender={1}
+        windowSize={1}
+        maintainVisibleContentPosition={{minIndexForVisible: 0}}
+        {...baseItemProps(afterFirstPrepend)}
+        {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+      />,
+    );
+  });
+
+  await act(() => {
+    component.update(
+      <VirtualizedList
+        initialNumToRender={1}
+        windowSize={1}
+        maintainVisibleContentPosition={{minIndexForVisible: 0}}
+        {...baseItemProps(afterSecondPrepend)}
+        {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+      />,
+    );
+  });
+
+  // Only ONE coalesced scroll event for both prepends (delta 8*ITEM_HEIGHT)
+  // This simulates EventQueue coalescing: dispatchUniqueEvent replaces previous scroll
+  // Previously: pending 0→1→2, scroll 2→1 (still blocked). Now: 0→1→1→0 (unblocked)
+  await act(() => {
+    simulateContentLayout(component, {
+      width: 10,
+      height: afterSecondPrepend.length * ITEM_HEIGHT,
+    });
+    simulateScroll(component, {x: 0, y: 50 + 8 * ITEM_HEIGHT});
+    performAllBatches();
+  });
+
+  // Pending should be 0, not 1 – this fails on main before fix
+  expect(component.getInstance().state.pendingScrollUpdateCount).toBe(0);
+  expect(component.getInstance().state.firstVisibleItemKey).not.toBeNull();
+  expect(
+    component.getInstance().state.cellsAroundViewport.first,
+  ).toBeGreaterThanOrEqual(0);
+});
+
+it('renders all cells after being hidden and revealed by Suspense with a pending batch update', async () => {
+  const ITEM_HEIGHT = 40;
+  const listRef = createRef();
+  // The simulate* helpers only need `getInstance()`; the root here is a
+  // Suspense boundary, so point them at the list instance via the ref.
+  const list = {getInstance: () => listRef.current};
+
+  // Mirrors react-freeze (react-native-screens `freezeOnBlur`): suspend on a
+  // promise that never resolves so React hides the already-mounted subtree
+  // (componentWillUnmount) and later reveals the same instance
+  // (componentDidMount) instead of remounting it.
+  const neverResolves = new Promise(() => {});
+  function Freeze({freeze, children}) {
+    if (freeze) {
+      throw neverResolves;
+    }
+    return children;
+  }
+
+  const renderList = ({freeze, items}) => (
+    <React.Suspense fallback={null}>
+      <Freeze freeze={freeze}>
+        <VirtualizedList
+          ref={listRef}
+          initialNumToRender={12}
+          {...baseItemProps(items)}
+          {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+        />
+      </Freeze>
+    </React.Suspense>
+  );
+
+  let component;
+  await act(() => {
+    component = create(renderList({freeze: false, items: []}), {
+      unstable_isConcurrent: true,
+    });
+  });
+
+  // Layout with no data schedules a low-priority batch update. Leave the
+  // timer pending so it is still outstanding when the list is hidden.
+  await act(() => {
+    simulateLayout(list, {
+      viewport: {width: 300, height: 600},
+      content: {width: 300, height: 0},
+    });
+  });
+
+  await act(() => {
+    component.update(renderList({freeze: true, items: []}));
+  });
+  await act(() => {
+    component.update(renderList({freeze: false, items: []}));
+  });
+
+  const items = generateItems(28);
+  await act(() => {
+    component.update(renderList({freeze: false, items}));
+  });
+  await act(() => {
+    simulateContentLayout(list, {
+      width: 300,
+      height: items.length * ITEM_HEIGHT,
+    });
+    simulateScroll(list, {x: 0, y: 0});
+  });
+
+  // Each low-priority batch grows the render window by at most
+  // `maxToRenderPerBatch` cells, so advance through several batching periods.
+  for (let i = 0; i < 5; i++) {
+    await act(() => {
+      performAllBatches();
+    });
+  }
+
+  expect(component.root.findAllByType('MockCellItem')).toHaveLength(
+    items.length,
+  );
 });
 
 function generateItems(count, startKey = 0) {

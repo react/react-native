@@ -10,7 +10,13 @@
 #include "ReactPerfetto.h"
 
 #include <perfetto.h>
+#include <atomic>
+#include <mutex>
 #include <unordered_map>
+
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "FuseboxPerfettoDataSource.h"
 #include "HermesPerfettoDataSource.h"
@@ -18,7 +24,7 @@
 
 namespace facebook::react {
 
-std::once_flag perfettoInit;
+constinit std::once_flag perfettoInit;
 void initializePerfetto() {
   std::call_once(perfettoInit, []() {
     perfetto::TracingInitArgs args;
@@ -26,7 +32,13 @@ void initializePerfetto() {
     // is only used in tracing build, large buffers are okay
     // for now.
     args.shmem_size_hint_kb = 20 * 1024;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // iOS and the other Apple device platforms have no system tracing
+    // service.
+    args.backends |= perfetto::kInProcessBackend;
+#else
     args.backends |= perfetto::kSystemBackend;
+#endif
     args.use_monotonic_clock = true;
     perfetto::Tracing::Initialize(args);
     TrackEvent::Register();
@@ -38,7 +50,7 @@ void initializePerfetto() {
 
 static perfetto::Track createTrack(const std::string& trackName) {
   // Offset for custom perfetto tracks
-  static uint64_t trackId = 0x5F3759DF;
+  static std::atomic<uint64_t> trackId{0x5F3759DF};
   auto track = perfetto::Track(trackId++);
   auto desc = track.Serialize();
   desc.set_name(trackName);
@@ -49,7 +61,9 @@ static perfetto::Track createTrack(const std::string& trackName) {
 perfetto::Track getPerfettoWebPerfTrackSync(const std::string& trackName) {
   // In the case of marks we can reuse the same track saving some resources,
   // because there's no risk of partial overlap that would break the timings.
+  static std::mutex tracksMutex;
   static std::unordered_map<std::string, perfetto::Track> tracks;
+  std::lock_guard lock(tracksMutex);
 
   auto it = tracks.find(trackName);
   if (it == tracks.end()) {

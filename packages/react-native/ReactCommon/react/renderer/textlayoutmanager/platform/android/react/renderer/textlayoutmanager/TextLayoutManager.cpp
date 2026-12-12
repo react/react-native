@@ -11,7 +11,7 @@
 #include <react/common/mapbuffer/JReadableMapBuffer.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
-#include <react/jni/ReadableNativeMap.h>
+#include <react/jni/NativeArray.h>
 #include <react/renderer/attributedstring/conversions.h>
 #include <react/renderer/core/conversions.h>
 #include <react/renderer/mapbuffer/MapBuffer.h>
@@ -48,8 +48,8 @@ Size measureText(
     float minHeight,
     float maxHeight,
     jfloatArray attachmentPositions) {
-  const jni::global_ref<jobject>& fabricUIManager =
-      contextContainer->at<jni::global_ref<jobject>>("FabricUIManager");
+  auto fabricUIManager =
+      contextContainer->at<jni::alias_ref<jobject>>("FabricUIManager");
 
   static auto measure =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
@@ -85,8 +85,9 @@ TextMeasurement doMeasure(
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) {
   const int attachmentCount = countAttachments(attributedString);
-  auto env = jni::Environment::current();
-  auto attachmentPositions = env->NewFloatArray(attachmentCount * 2);
+  auto env = attachmentCount > 0 ? jni::Environment::current() : nullptr;
+  jfloatArray attachmentPositions =
+      attachmentCount > 0 ? env->NewFloatArray(attachmentCount * 2) : nullptr;
 
   auto minimumSize = layoutConstraints.minimumSize;
   auto maximumSize = layoutConstraints.maximumSize;
@@ -110,13 +111,14 @@ TextMeasurement doMeasure(
       maximumSize.height,
       attachmentPositions);
 
-  jfloat* attachmentDataElements =
-      env->GetFloatArrayElements(attachmentPositions, nullptr /*isCopy*/);
-  std::span<float> attachmentData{
-      attachmentDataElements, static_cast<size_t>(attachmentCount * 2)};
-
   auto attachments = TextMeasurement::Attachments{};
   if (attachmentCount > 0) {
+    jfloat* attachmentDataElements =
+        env->GetFloatArrayElements(attachmentPositions, nullptr /*isCopy*/);
+    std::span<float> attachmentData{
+        attachmentDataElements, static_cast<size_t>(attachmentCount * 2)};
+
+    attachments.reserve(attachmentCount);
     for (const auto& fragment : attributedString.getFragments()) {
       if (fragment.isAttachment()) {
         float top = attachmentData[attachments.size() * 2];
@@ -138,12 +140,12 @@ TextMeasurement doMeasure(
         }
       }
     }
-  }
 
-  // Clean up allocated ref
-  env->ReleaseFloatArrayElements(
-      attachmentPositions, attachmentDataElements, JNI_ABORT);
-  env->DeleteLocalRef(attachmentPositions);
+    // Clean up allocated ref
+    env->ReleaseFloatArrayElements(
+        attachmentPositions, attachmentDataElements, JNI_ABORT);
+    env->DeleteLocalRef(attachmentPositions);
+  }
 
   return TextMeasurement{.size = size, .attachments = attachments};
 }
@@ -186,9 +188,7 @@ TextMeasurement TextLayoutManager::measure(
     return measurement;
   };
 
-  auto measurement =
-      (ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid() ||
-       ReactNativeFeatureFlags::enablePreparedTextLayout())
+  auto measurement = ReactNativeFeatureFlags::enablePreparedTextLayout()
       ? measureText()
       : textMeasureCache_.get(
             {.attributedString = attributedString,
@@ -206,8 +206,6 @@ TextMeasurement TextLayoutManager::measureCachedSpannableById(
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
-  auto env = jni::Environment::current();
-  auto attachmentPositions = env->NewFloatArray(0);
   auto minimumSize = layoutConstraints.minimumSize;
   auto maximumSize = layoutConstraints.maximumSize;
 
@@ -224,11 +222,7 @@ TextMeasurement TextLayoutManager::measureCachedSpannableById(
       maximumSize.width,
       minimumSize.height,
       maximumSize.height,
-      attachmentPositions);
-
-  // Clean up allocated ref - it still takes up space in the JNI ref table even
-  // though it's 0 length
-  env->DeleteLocalRef(attachmentPositions);
+      nullptr);
 
   // TODO: currently we do not support attachments for cached IDs - should we?
   auto attachments = TextMeasurement::Attachments{};
@@ -245,8 +239,8 @@ LinesMeasurements TextLayoutManager::measureLines(
   const auto& attributedString = attributedStringBox.getValue();
 
   auto doMeasureLines = [&]() {
-    const jni::global_ref<jobject>& fabricUIManager =
-        contextContainer_->at<jni::global_ref<jobject>>("FabricUIManager");
+    auto fabricUIManager =
+        contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
     static auto measureLines =
         jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
             ->getMethod<NativeArray::javaobject(
@@ -283,13 +277,11 @@ LinesMeasurements TextLayoutManager::measureLines(
     return lineMeasurements;
   };
 
-  return ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid()
-      ? doMeasureLines()
-      : lineMeasureCache_.get(
-            {.attributedString = attributedString,
-             .paragraphAttributes = paragraphAttributes,
-             .size = size},
-            std::move(doMeasureLines));
+  return lineMeasureCache_.get(
+      {.attributedString = attributedString,
+       .paragraphAttributes = paragraphAttributes,
+       .size = size},
+      std::move(doMeasureLines));
 }
 
 TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
@@ -319,8 +311,8 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
        .layoutConstraints = layoutConstraints,
        .pointScaleFactor = layoutContext.pointScaleFactor},
       [&]() {
-        const auto& fabricUIManager =
-            contextContainer_->at<jni::global_ref<jobject>>("FabricUIManager");
+        auto fabricUIManager =
+            contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
         auto attributedStringMB = JReadableMapBuffer::createWithContents(
             toMapBuffer(attributedString));
         auto paragraphAttributesMB = JReadableMapBuffer::createWithContents(
@@ -355,6 +347,10 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   }();
 
   if (needsNewReactTags) {
+    if (ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid()) {
+      return preparedText->withDivergentReactTags();
+    }
+
     std::vector<int> reactTags(fragments.size());
     for (size_t i = 0; i < reactTags.size(); i++) {
       reactTags[i] = fragments[i].parentShadowView.tag;
@@ -364,8 +360,8 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
     javaReactTags->setRegion(
         0, static_cast<jsize>(reactTags.size()), reactTags.data());
 
-    const auto& fabricUIManager =
-        contextContainer_->at<jni::global_ref<jobject>>("FabricUIManager");
+    auto fabricUIManager =
+        contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
     return PreparedTextLayout{
         jni::make_global(reusePreparedLayoutWithNewReactTags(
             fabricUIManager, preparedText->get(), javaReactTags.get()))};
@@ -378,8 +374,8 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
     const PreparedTextLayout& preparedLayout,
     const TextLayoutContext& /*layoutContext*/,
     const LayoutConstraints& layoutConstraints) const {
-  const auto& fabricUIManager =
-      contextContainer_->at<jni::global_ref<jobject>>("FabricUIManager");
+  auto fabricUIManager =
+      contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
   static auto measurePreparedLayout =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")

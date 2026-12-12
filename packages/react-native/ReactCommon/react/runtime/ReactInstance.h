@@ -7,14 +7,18 @@
 
 #pragma once
 
-#include <ReactCommon/RuntimeExecutor.h>
-#include <cxxreact/JSBigString.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/CallInvoker.h>
+#include <React/JSBigString.h>
+#include <React/RuntimeExecutor.h>
 #include <cxxreact/MessageQueueThread.h>
 #include <jserrorhandler/JsErrorHandler.h>
 #include <jsi/jsi.h>
 #include <jsinspector-modern/ReactCdp.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/runtime/BufferedRuntimeExecutor.h>
+#include <react/runtime/CallInvokerImpl.h>
 #include <react/runtime/JSRuntimeFactory.h>
 #include <react/runtime/TimerManager.h>
 
@@ -23,6 +27,7 @@ namespace facebook::react {
 class ReactInstance final : private jsinspector_modern::InstanceTargetDelegate {
  public:
   using BindingsInstallFunc = std::function<void(jsi::Runtime &runtime)>;
+  using ArgFactory = std::function<void(jsi::Runtime &runtime, std::vector<jsi::Value> &args)>;
 
   ReactInstance(
       std::unique_ptr<JSRuntime> runtime,
@@ -42,6 +47,14 @@ class ReactInstance final : private jsinspector_modern::InstanceTargetDelegate {
 
   std::shared_ptr<RuntimeScheduler> getRuntimeScheduler() noexcept;
 
+  /**
+   * The CallInvoker platforms should hand to TurboModules and other native
+   * callers. It shares the instance's BufferedRuntimeExecutor, so async calls
+   * are ordered against `callFunctionOnModule` and do not run before the main
+   * bundle has finished evaluating. See CallInvokerImpl.
+   */
+  std::shared_ptr<CallInvoker> createJSCallInvoker() noexcept;
+
   struct JSRuntimeFlags {
     bool isProfiling = false;
     const std::string runtimeDiagnosticFlags = {};
@@ -58,6 +71,12 @@ class ReactInstance final : private jsinspector_modern::InstanceTargetDelegate {
   void registerSegment(uint32_t segmentId, const std::string &segmentPath);
 
   void callFunctionOnModule(const std::string &moduleName, const std::string &methodName, folly::dynamic &&args);
+
+  /**
+   * Like the overload above, but `argFactory` adds the arguments on the JS thread, so platform
+   * values can be converted to JS values directly.
+   */
+  void callFunctionOnModule(const std::string &moduleName, const std::string &methodName, ArgFactory &&argFactory);
 
   void handleMemoryPressureJs(int pressureLevel);
 

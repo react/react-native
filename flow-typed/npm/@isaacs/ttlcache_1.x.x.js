@@ -17,7 +17,7 @@ declare module '@isaacs/ttlcache' {
     /**
      * The total number of items held in the cache at the current moment.
      */
-    +size: number;
+    readonly size: number;
 
     /**
      * Add a value to the cache.
@@ -90,7 +90,7 @@ declare module '@isaacs/ttlcache' {
      * Iterating over the cache itself yields the same results as
      * `cache.entries()`
      */
-    @@iterator(): Iterator<[K, V]>;
+    [Symbol.iterator](): Iterator<[K, V]>;
 
     /**
      * Cancel the timer and stop automatically expiring entries.

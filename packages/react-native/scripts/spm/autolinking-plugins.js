@@ -65,10 +65,19 @@
  *         // Absolute paths (dirs OR files) the Xcode auto-sync build phase
  *         // should watch for staleness — e.g. the plugin dep's own
  *         // `Package.swift`, `expo-module.config.json`, and per-module
- *         // manifests. Folded into `.spm-sync-watch-paths`; a file edit or a
+ *         // manifests. Folded into `.spm-sync-watch-paths` (or
+ *         // `.spm-sync-watch-absent` while missing); a file edit or a
  *         // dir add/remove there re-triggers the sync. Relative/empty/non-string
  *         // entries are dropped with a warning; a non-array is ignored.
  *         watchPaths: ['/abs/path/Package.swift', '/abs/dir'],
+ *         // Build-time shell phases on the app target — SwiftPM has no
+ *         // `script_phase`. Only id/name/script are required; `id` is the
+ *         // ledger key and UUID seed, `position` defaults to 'end'. Recorded
+ *         // to `.spm-plugin-script-phases.json`, from which the `spm add`/
+ *         // `update` injector emits a PBXShellScriptBuildPhase per entry.
+ *         // Malformed entries and duplicate ids are fatal.
+ *         scriptPhases: [{id, name, script, position, inputPaths, outputPaths,
+ *           alwaysOutOfDate}],
  *       };
  *     };
  *
@@ -76,26 +85,29 @@
  * the merge, so regeneration stays deterministic and idempotent.
  */
 
+const {isValidScriptPhaseId, isValidScriptPhaseName} = require('./spm-utils');
+const {readSwiftpmConfig} = require('./swiftpm-config');
 const path = require('node:path');
 
 /*:: import type {
   AutolinkedDep,
   PluginContext,
   PluginResult,
+  PluginScriptPhase,
   DiscoveredPlugin,
 } from './spm-types';
 */
 
 /**
  * Discover plugins declared by autolinked deps. `readConfig(root)` returns the
- * dep's parsed react-native.config.js (or null). `denyList` is the app's
- * `spm.denyPlugins` (npm names to skip). Fail-closed: a declared-but-missing
+ * dep's parsed react-native.config.js (or null), which is one of the two homes
+ * the plugin may be declared in. `denyList` is the app's `denyPlugins`. Fail-closed: a declared-but-missing
  * or unloadable plugin throws, naming the dep — a framework silently dropping
  * its modules is worse than a loud stop.
  */
 function discoverPlugins(
   deps /*: ReadonlyArray<AutolinkedDep> */,
-  readConfig /*: (root: string) => ?{readonly [string]: unknown} */,
+  readConfig /*: (root: string) => ?{readonly [key: string]: unknown} */,
   denyList /*: ReadonlyArray<string> */ = [],
 ) /*: Array<DiscoveredPlugin> */ {
   const denied = new Set(denyList);
@@ -104,15 +116,16 @@ function discoverPlugins(
     if (denied.has(dep.name)) {
       continue;
     }
-    const config = readConfig(dep.root);
-    // $FlowFixMe[incompatible-use] config has a dynamic shape
-    const rel = config?.spm?.autolinkingPlugin;
+    const rel = readSwiftpmConfig(
+      dep.root,
+      readConfig(dep.root),
+    )?.autolinkingPlugin;
     if (rel == null) {
       continue;
     }
     if (typeof rel !== 'string' || rel.length === 0) {
       throw new Error(
-        `react-native spm: '${dep.name}' declares an invalid spm.autolinkingPlugin ` +
+        `react-native spm: '${dep.name}' declares an invalid 'swiftpmConfig.autolinkingPlugin' ` +
           `(expected a module path string).`,
       );
     }
@@ -131,11 +144,9 @@ function discoverPlugins(
     const resolved =
       typeof fn === 'function'
         ? fn
-        : // $FlowFixMe[incompatible-use] interop shapes
-          typeof fn?.default === 'function'
+        : typeof fn?.default === 'function'
           ? fn.default
-          : // $FlowFixMe[incompatible-use]
-            typeof fn?.plugin === 'function'
+          : typeof fn?.plugin === 'function'
             ? fn.plugin
             : null;
     if (resolved == null) {
@@ -148,6 +159,12 @@ function discoverPlugins(
   }
   return found;
 }
+
+const isNonEmptyString = (value /*: unknown */) /*: boolean */ =>
+  typeof value === 'string' && value.length > 0;
+
+const isOptionalStringList = (value /*: unknown */) /*: boolean */ =>
+  value == null || (Array.isArray(value) && value.every(isNonEmptyString));
 
 /**
  * Invoke discovered plugins and merge their results. Each plugin gets the same
@@ -169,10 +186,12 @@ function invokePlugins(
   const flavoredFrameworks /*: Array<{id: string, frameworkName: string, linkage: 'dynamic', flavors: {debug: string, release: string}}> */ =
     [];
   const watchPaths /*: Array<string> */ = [];
+  const scriptPhases /*: Array<PluginScriptPhase> */ = [];
   const seenPackages /*: Set<string> */ = new Set();
   const seenProducts /*: Set<string> */ = new Set();
   const seenFrameworkIds /*: Set<string> */ = new Set();
   const seenFrameworkNames /*: Set<string> */ = new Set();
+  const seenScriptPhaseIds /*: Set<string> */ = new Set();
 
   for (const {depName, pluginPath, plugin} of plugins) {
     let result /*: unknown */ = null;
@@ -193,19 +212,20 @@ function invokePlugins(
           `${typeof result}; expected an object or undefined.`,
       );
     }
-    // $FlowFixMe[incompatible-use] validated field-by-field below
     const pkgs = result.packageDependencies ?? [];
-    // $FlowFixMe[incompatible-use]
     const prods = result.productDependencies ?? [];
-    // $FlowFixMe[incompatible-use]
     const srcs = result.generatedSources ?? [];
-    // $FlowFixMe[incompatible-use]
     const rawFrameworks = result.flavoredFrameworks ?? [];
-    // $FlowFixMe[incompatible-use]
     const rawWatch = result.watchPaths ?? [];
+    const rawScriptPhases = result.scriptPhases ?? [];
     if (!Array.isArray(rawFrameworks)) {
       throw new Error(
         `react-native spm: '${depName}' returned a non-array flavoredFrameworks.`,
+      );
+    }
+    if (!Array.isArray(rawScriptPhases)) {
+      throw new Error(
+        `react-native spm: '${depName}' returned a non-array scriptPhases.`,
       );
     }
     // Watch paths are best-effort staleness hints, so
@@ -314,6 +334,60 @@ function invokePlugins(
       }
       watchPaths.push(w);
     }
+    // Fatal like flavoredFrameworks, not dropped like watchPaths: a missing
+    // phase produces a GREEN build whose generated content was never written.
+    for (const phase of rawScriptPhases) {
+      if (
+        phase == null ||
+        !isValidScriptPhaseId(phase.id) ||
+        !isNonEmptyString(phase.script) ||
+        (phase.position != null &&
+          phase.position !== 'beforeCompile' &&
+          phase.position !== 'end') ||
+        !isOptionalStringList(phase.inputPaths) ||
+        !isOptionalStringList(phase.outputPaths) ||
+        (phase.alwaysOutOfDate != null &&
+          typeof phase.alwaysOutOfDate !== 'boolean')
+      ) {
+        const named = typeof phase?.id === 'string' ? ` '${phase.id}'` : '';
+        throw new Error(
+          `react-native spm: '${depName}' returned an invalid scriptPhase${named} ` +
+            '(need {id (matching /^[@A-Za-z0-9_./-]+$/, and not __proto__, ' +
+            'constructor or prototype), name, script} plus optional ' +
+            '{position: "beforeCompile" | "end", inputPaths, outputPaths, ' +
+            'alwaysOutOfDate}).',
+        );
+      }
+      if (!isValidScriptPhaseName(phase.name)) {
+        throw new Error(
+          `react-native spm: '${depName}' returned an invalid scriptPhase name for ` +
+            `'${phase.id}' (a name must be a non-empty single-line string — it is ` +
+            "the phase's display name in Xcode).",
+        );
+      }
+      if (seenScriptPhaseIds.has(phase.id)) {
+        throw new Error(
+          `react-native spm: duplicate script phase id '${phase.id}'.`,
+        );
+      }
+      seenScriptPhaseIds.add(phase.id);
+      const normalized /*: PluginScriptPhase */ = {
+        id: phase.id,
+        name: phase.name,
+        script: phase.script,
+        position: phase.position ?? 'end',
+      };
+      if (phase.inputPaths != null) {
+        normalized.inputPaths = [...phase.inputPaths];
+      }
+      if (phase.outputPaths != null) {
+        normalized.outputPaths = [...phase.outputPaths];
+      }
+      if (phase.alwaysOutOfDate != null) {
+        normalized.alwaysOutOfDate = phase.alwaysOutOfDate;
+      }
+      scriptPhases.push(normalized);
+    }
   }
 
   return {
@@ -322,6 +396,7 @@ function invokePlugins(
     generatedSources,
     flavoredFrameworks,
     watchPaths,
+    scriptPhases,
   };
 }
 

@@ -9,11 +9,16 @@
 
 namespace facebook::react {
 
+const ShadowView& CppMountItem::emptyShadowView() {
+  static const ShadowView emptyShadowView{};
+  return emptyShadowView;
+}
+
 CppMountItem CppMountItem::CreateMountItem(const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::Create,
       .parentTag = {},
-      .oldChildShadowView = {},
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }
@@ -22,7 +27,7 @@ CppMountItem CppMountItem::DeleteMountItem(const ShadowView& shadowView) {
       .type = CppMountItem::Type::Delete,
       .parentTag = {},
       .oldChildShadowView = shadowView,
-      .newChildShadowView = {},
+      .newChildShadowView = emptyShadowView(),
       .index = -1};
 }
 CppMountItem CppMountItem::InsertMountItem(
@@ -32,7 +37,7 @@ CppMountItem CppMountItem::InsertMountItem(
   return {
       .type = CppMountItem::Type::Insert,
       .parentTag = parentTag,
-      .oldChildShadowView = {},
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = index};
 }
@@ -44,7 +49,7 @@ CppMountItem CppMountItem::RemoveMountItem(
       .type = CppMountItem::Type::Remove,
       .parentTag = parentTag,
       .oldChildShadowView = shadowView,
-      .newChildShadowView = {},
+      .newChildShadowView = emptyShadowView(),
       .index = index};
 }
 CppMountItem CppMountItem::UpdatePropsMountItem(
@@ -61,7 +66,7 @@ CppMountItem CppMountItem::UpdateStateMountItem(const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::UpdateState,
       .parentTag = {},
-      .oldChildShadowView = {},
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }
@@ -71,7 +76,7 @@ CppMountItem CppMountItem::UpdateLayoutMountItem(
   return {
       .type = CppMountItem::Type::UpdateLayout,
       .parentTag = parentTag,
-      .oldChildShadowView = {},
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }
@@ -79,8 +84,8 @@ CppMountItem CppMountItem::UpdateEventEmitterMountItem(
     const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::UpdateEventEmitter,
-      .parentTag = -1,
-      .oldChildShadowView = {},
+      .parentTag = kNoTag,
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }
@@ -88,8 +93,8 @@ CppMountItem CppMountItem::UpdatePaddingMountItem(
     const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::UpdatePadding,
-      .parentTag = -1,
-      .oldChildShadowView = {},
+      .parentTag = kNoTag,
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }
@@ -97,8 +102,8 @@ CppMountItem CppMountItem::UpdateOverflowInsetMountItem(
     const ShadowView& shadowView) {
   return {
       .type = CppMountItem::Type::UpdateOverflowInset,
-      .parentTag = -1,
-      .oldChildShadowView = {},
+      .parentTag = kNoTag,
+      .oldChildShadowView = emptyShadowView(),
       .newChildShadowView = shadowView,
       .index = -1};
 }

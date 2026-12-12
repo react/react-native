@@ -63,13 +63,27 @@ void ShadowNodeFamily::setMounted() {
   hasBeenMounted_ = true;
 }
 
+bool ShadowNodeFamily::hasBeenMounted() const {
+  return hasBeenMounted_;
+}
+
 const ComponentDescriptor& ShadowNodeFamily::getComponentDescriptor() const {
   return componentDescriptor_;
 }
 
+void ShadowNodeFamily::onFamilyDestroyed(
+    std::function<void(const ShadowNodeFamily& family)> callback) {
+  onFamilyDestroyedCallback_ = std::move(callback);
+}
+
 void ShadowNodeFamily::onUnmountedFamilyDestroyed(
     std::function<void(const ShadowNodeFamily& family)> callback) {
-  onUnmountedFamilyDestroyedCallback_ = std::move(callback);
+  onFamilyDestroyed(
+      [callback = std::move(callback)](const ShadowNodeFamily& family) {
+        if (!family.hasBeenMounted()) {
+          callback(family);
+        }
+      });
 }
 
 Tag ShadowNodeFamily::getTag() const {
@@ -94,9 +108,31 @@ void ShadowNodeFamily::setInstanceHandle(
 }
 
 ShadowNodeFamily::~ShadowNodeFamily() {
-  if (!hasBeenMounted_ && onUnmountedFamilyDestroyedCallback_ != nullptr) {
-    onUnmountedFamilyDestroyedCallback_(*this);
+  if (onFamilyDestroyedCallback_ != nullptr) {
+    onFamilyDestroyedCallback_(*this);
   }
+  delete nativePropsHolder_.load(std::memory_order_relaxed);
+}
+
+ShadowNodeFamily::NativePropsHolder* ShadowNodeFamily::getNativePropsHolder()
+    const noexcept {
+  return nativePropsHolder_.load(std::memory_order_acquire);
+}
+
+ShadowNodeFamily::NativePropsHolder&
+ShadowNodeFamily::getOrCreateNativePropsHolder() const {
+  auto* holder = getNativePropsHolder();
+  if (holder == nullptr) {
+    auto created = std::make_unique<NativePropsHolder>();
+    if (nativePropsHolder_.compare_exchange_strong(
+            holder,
+            created.get(),
+            std::memory_order_acq_rel,
+            std::memory_order_acquire)) {
+      holder = created.release();
+    }
+  }
+  return *holder;
 }
 
 AncestorList ShadowNodeFamily::getAncestors(
@@ -162,15 +198,6 @@ void ShadowNodeFamily::setMostRecentState(const State::Shared& state) {
   }
 
   mostRecentState_ = state;
-}
-
-std::shared_ptr<const State> ShadowNodeFamily::getMostRecentStateIfObsolete(
-    const State& state) const {
-  std::unique_lock lock(mutex_);
-  if (!state.isObsolete_) {
-    return {};
-  }
-  return mostRecentState_;
 }
 
 void ShadowNodeFamily::dispatchRawState(

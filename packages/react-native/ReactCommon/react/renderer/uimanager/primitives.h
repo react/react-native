@@ -7,12 +7,23 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/Debug.h>
+#include <React/RendererCore.h>
+
 #include <folly/dynamic.h>
 #include <jsi/JSIDynamic.h>
 #include <jsi/jsi.h>
-#include <react/debug/react_native_assert.h>
+
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <react/renderer/bridging/bridging.h>
-#include <react/renderer/core/ShadowNode.h>
 
 namespace facebook::react {
 
@@ -32,7 +43,7 @@ struct ShadowNodeListWrapper : public jsi::NativeState {
   std::shared_ptr<std::vector<std::shared_ptr<const ShadowNode>>> shadowNodeList;
 };
 
-inline static jsi::Value valueFromShadowNode(
+inline static jsi::Object objectFromShadowNode(
     jsi::Runtime &runtime,
     std::shared_ptr<const ShadowNode> shadowNode,
     bool assignRuntimeShadowNodeReference = false)

@@ -14,6 +14,32 @@ import {PerformanceObserverEntryList_public} from '../PerformanceObserver';
 import * as Fantom from '@react-native/fantom';
 
 describe('PerformanceObserver', () => {
+  describe('constructor', () => {
+    it('requires a callback', () => {
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver();
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+    });
+
+    it('requires the callback to be a function', () => {
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver(null);
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'.",
+      );
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver('not a function');
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'.",
+      );
+    });
+  });
+
   it('receives notifications for marks and measures', () => {
     const callback = jest.fn();
     const observer = new PerformanceObserver(callback);
@@ -94,6 +120,30 @@ describe('PerformanceObserver', () => {
 
     expect(entries1.getEntries()[1]).toBe(measure);
     expect(entries2.getEntries()[1]).toBe(measure);
+  });
+
+  describe('observe()', () => {
+    it('rejects invalid entry type option combinations before registering with native', () => {
+      const callback = jest.fn();
+      const observer = new PerformanceObserver(callback);
+
+      expect(() => observer.observe()).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+      expect(() => observer.observe({})).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments.",
+      );
+      expect(() =>
+        observer.observe({entryTypes: ['mark'], type: 'measure'}),
+      ).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and type arguments.",
+      );
+      expect(() =>
+        observer.observe({entryTypes: ['mark'], buffered: true}),
+      ).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and buffered arguments.",
+      );
+    });
   });
 
   describe('takeRecords()', () => {

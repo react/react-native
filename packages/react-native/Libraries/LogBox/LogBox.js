@@ -55,7 +55,7 @@ interface ILogBox {
   install(): void;
   uninstall(): void;
   isInstalled(): boolean;
-  ignoreLogs(ReadonlyArray<IgnorePattern>): void;
+  ignoreLogs(v: ReadonlyArray<IgnorePattern>): void;
   ignoreAllLogs(value?: boolean): void;
   clearAllLogs(): void;
   addLog(log: LogData): void;
@@ -85,7 +85,9 @@ if (__DEV__) {
 
       if (global.RN$registerExceptionListener != null) {
         global.RN$registerExceptionListener(
-          (error: ExtendedExceptionData & {preventDefault: () => unknown}) => {
+          (
+            error: ExtendedExceptionData & {preventDefault: () => unknown, ...},
+          ) => {
             if (global.RN$isRuntimeReady?.() || !error.isFatal) {
               error.preventDefault();
               addException(error);
@@ -200,7 +202,6 @@ if (__DEV__) {
           let componentStack = result.componentStack;
           if (
             (!componentStack || componentStack.length === 0) &&
-            // $FlowExpectedError[prop-missing]
             React.captureOwnerStack
           ) {
             const ownerStack = React.captureOwnerStack();

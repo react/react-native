@@ -11,7 +11,10 @@
 import type {PartialViewConfig} from '../../Renderer/shims/ReactNativeTypes';
 
 import {ConditionallyIgnoredEventHandlers} from '../../NativeComponent/ViewConfigIgnore';
-import {colorAttribute} from '../View/ReactNativeStyleAttributes';
+import {
+  colorAttribute,
+  fontVariationSettingsAttribute,
+} from '../View/ReactNativeStyleAttributes';
 
 type PartialViewConfigWithoutName = Omit<PartialViewConfig, 'uiViewClassName'>;
 
@@ -74,6 +77,9 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     },
   },
   directEventTypes: {
+    topInsertInputSuggestion: {
+      registrationName: 'onInsertInputSuggestion',
+    },
     topScroll: {
       registrationName: 'onScroll',
     },
@@ -96,12 +102,12 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     fontSize: true,
     fontWeight: true,
     fontVariant: true,
-    // flowlint-next-line untyped-import:off
     textShadowOffset: {
       diff: require('../../Utilities/differ/sizesDiffer').default,
     },
     allowFontScaling: true,
     fontStyle: true,
+    fontVariationSettings: fontVariationSettingsAttribute,
     textTransform: true,
     textAlign: true,
     fontFamily: true,
@@ -150,6 +156,8 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     lineBreakStrategyIOS: true,
     lineBreakModeIOS: true,
     smartInsertDelete: true,
+    conversationContext: true,
+    onInsertInputSuggestion: true,
     ...ConditionallyIgnoredEventHandlers({
       onChange: true,
       onSelectionChange: true,

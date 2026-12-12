@@ -13,6 +13,7 @@ import android.text.Layout
 import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -21,6 +22,7 @@ import com.facebook.react.R
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.uimanager.ReactAccessibilityDelegate
 import com.facebook.react.views.text.internal.span.ReactClickableSpan
+import java.text.BreakIterator
 
 @OptIn(UnstableReactNativeAPI::class)
 internal class ReactTextViewAccessibilityDelegate(
@@ -29,6 +31,7 @@ internal class ReactTextViewAccessibilityDelegate(
     originalImportantForAccessibility: Int,
 ) : ReactAccessibilityDelegate(view, originalFocus, originalImportantForAccessibility) {
   private var accessibilityLinks: AccessibilityLinks? = null
+  private var textTraversal: TextTraversal? = null
 
   init {
     accessibilityLinks = hostView.getTag(R.id.accessibility_links) as AccessibilityLinks?
@@ -59,7 +62,11 @@ internal class ReactTextViewAccessibilityDelegate(
       }
     }
 
-    fun resetDelegate(view: View, originalFocus: Boolean, originalImportantForAccessibility: Int) {
+    private fun resetDelegate(
+        view: View,
+        originalFocus: Boolean,
+        originalImportantForAccessibility: Int,
+    ) {
       ViewCompat.setAccessibilityDelegate(
           view,
           ReactTextViewAccessibilityDelegate(
@@ -68,6 +75,33 @@ internal class ReactTextViewAccessibilityDelegate(
               originalImportantForAccessibility,
           ),
       )
+    }
+
+    /**
+     * Stores the links among the clickable spans of [text] in a view tag and resets the
+     * accessibility delegate so that these can be picked up by the accessibility system. A view
+     * that already has this delegate keeps it when the text has no links, before or after the
+     * update, as the delegate only reads the links when it's created.
+     */
+    fun updateAccessibilityLinks(view: View, text: Spanned) {
+      val accessibilityLinks = AccessibilityLinks(text)
+      val hadLinks = view.getTag(R.id.accessibility_links) != null
+      view.setTag(
+          R.id.accessibility_links,
+          if (accessibilityLinks.size() > 0) accessibilityLinks else null,
+      )
+      if (
+          accessibilityLinks.size() == 0 &&
+              !hadLinks &&
+              ViewCompat.getAccessibilityDelegate(view) is ReactTextViewAccessibilityDelegate
+      ) {
+        // Like setting the delegate through ViewCompat, which makes an "auto" view important.
+        if (view.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO) {
+          view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        return
+      }
+      resetDelegate(view, view.isFocusable, view.importantForAccessibility)
     }
   }
 
@@ -82,13 +116,13 @@ internal class ReactTextViewAccessibilityDelegate(
 
     if (span is ReactClickableSpan && hostView is TextView) {
       span.isKeyboardFocused = hasFocus
-      span.focusBgColor = (hostView as TextView).highlightColor
+      span.focusBgColor = hostView.highlightColor
       hostView.invalidate()
     } else if (hostView is PreparedLayoutTextView) {
       if (hasFocus) {
-        (hostView as PreparedLayoutTextView).setSelection(link.start, link.end)
+        hostView.setSelection(link.start, link.end)
       } else {
-        (hostView as PreparedLayoutTextView).clearSelection()
+        hostView.clearSelection()
       }
     }
   }
@@ -155,11 +189,11 @@ internal class ReactTextViewAccessibilityDelegate(
 
   private fun getLayoutFromHost(): Layout? {
     return if (hostView is PreparedLayoutTextView) {
-      (hostView as PreparedLayoutTextView).preparedLayout?.layout
-    } else if (hostView is ReactTextView && (hostView as ReactTextView).preparedLayout != null) {
-      (hostView as ReactTextView).preparedLayout?.layout
+      hostView.preparedLayout?.layout
+    } else if (hostView is ReactTextView && hostView.preparedLayout != null) {
+      hostView.preparedLayout?.layout
     } else if (hostView is TextView) {
-      (hostView as TextView).layout
+      hostView.layout
     } else {
       null
     }
@@ -190,6 +224,82 @@ internal class ReactTextViewAccessibilityDelegate(
     // it is holding so TalkBack knows what to announce when focusing it.
     if (host is PreparedLayoutTextView) {
       info.text = host.text
+      if (host.contentDescription.isNullOrEmpty() && !host.text.isNullOrEmpty()) {
+        info.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY)
+        info.addAction(AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY)
+        info.movementGranularities =
+            AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER or
+                AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD
+      }
+    }
+  }
+
+  override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+    if (host is PreparedLayoutTextView && host.contentDescription.isNullOrEmpty()) {
+      when (action) {
+        AccessibilityNodeInfoCompat.ACTION_SET_SELECTION -> textTraversal?.cursor = -1
+        AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+        AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY ->
+            return traverseText(
+                host,
+                action,
+                args?.getInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT)
+                    ?: 0,
+            )
+      }
+    }
+    return super.performAccessibilityAction(host, action, args)
+  }
+
+  internal fun resetTextTraversal() {
+    textTraversal = null
+  }
+
+  private fun traverseText(host: PreparedLayoutTextView, action: Int, granularity: Int): Boolean {
+    val text = host.text ?: return false
+    val traversal =
+        textTraversal?.takeIf { it.granularity == granularity }
+            ?: TextTraversal(
+                    when (granularity) {
+                      AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ->
+                          BreakIterator.getCharacterInstance()
+                      AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_WORD ->
+                          BreakIterator.getWordInstance()
+                      else -> return false
+                    }.apply { setText(text.toString()) },
+                    granularity,
+                    textTraversal?.cursor ?: -1,
+                )
+                .also { textTraversal = it }
+    val forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
+    var from = if (traversal.cursor >= 0) traversal.cursor else if (forward) 0 else text.length
+    while (true) {
+      val to = if (forward) traversal.breaks.following(from) else traversal.breaks.preceding(from)
+      if (to == BreakIterator.DONE) {
+        return false
+      }
+      val start = minOf(from, to)
+      val end = maxOf(from, to)
+      if (
+          granularity == AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER ||
+              (start until end).any { Character.isLetterOrDigit(Character.codePointAt(text, it)) }
+      ) {
+        traversal.cursor = to
+        @Suppress("DEPRECATION")
+        val event =
+            AccessibilityEvent.obtain(
+                AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY
+            )
+        host.onInitializeAccessibilityEvent(event)
+        event.text.add(text)
+        event.fromIndex = start
+        event.toIndex = end
+        event.action = action
+        event.movementGranularity = granularity
+        host.parent?.requestSendAccessibilityEvent(host, event)
+        return true
+      }
+      from = to
     }
   }
 
@@ -290,6 +400,8 @@ internal class ReactTextViewAccessibilityDelegate(
 
     return null
   }
+
+  private class TextTraversal(val breaks: BreakIterator, val granularity: Int, var cursor: Int)
 
   class AccessibilityLinks(text: Spanned) {
     private val links: List<AccessibleLink>
