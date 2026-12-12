@@ -132,6 +132,7 @@ class VirtualListLayoutEngine final {
       return;
     }
 
+    const bool hadPreviousKeys = !itemKeys_.empty();
     std::string prevAnchorKey;
     if (anchorIndex_ >= 0 && static_cast<size_t>(anchorIndex_) < itemKeys_.size()) {
       prevAnchorKey = itemKeys_[static_cast<size_t>(anchorIndex_)];
@@ -196,24 +197,45 @@ class VirtualListLayoutEngine final {
       anchorOffset_ = 0.0;
     }
 
-    // Reconcile slot assignments: unassign any slot whose index no longer
-    // points to the same item key so it either adopts JS's remapped
-    // `boundItemIndex` via `onSlotBound` or gets rebound cleanly.
+    // Reconcile slot assignments:
+    // - On subsequent key updates (`hadPreviousKeys`), unassign any slot whose
+    //   index no longer points to the same item key so it adopts JS's remapped
+    //   `boundItemIndex` via `onSlotBound` or gets rebound cleanly.
+    // - On initial mount (`!hadPreviousKeys`, e.g., iOS Fabric inserting child
+    //   slots before the parent's `updateProps` delivers `itemKeys`), preserve
+    //   and adopt valid pre-bound `slotToItem_` entries instead of wiping them.
     for (int32_t s = 0; s < slotCount_; ++s) {
-      const int32_t target = slotTargetItem_[s];
-      if (target >= 0) {
-        const bool sameItemAtIndex = target < nextCount && !prevSlotTargetKeys[static_cast<size_t>(s)].empty() &&
-            itemKeys_[static_cast<size_t>(target)] == prevSlotTargetKeys[static_cast<size_t>(s)];
-        if (!sameItemAtIndex) {
-          unassignSlot(s);
+      if (hadPreviousKeys) {
+        const int32_t target = slotTargetItem_[s];
+        if (target >= 0) {
+          const bool sameItemAtIndex = target < nextCount && !prevSlotTargetKeys[static_cast<size_t>(s)].empty() &&
+              itemKeys_[static_cast<size_t>(target)] == prevSlotTargetKeys[static_cast<size_t>(s)];
+          if (!sameItemAtIndex) {
+            unassignSlot(s);
+          }
         }
-      }
-      const int32_t bound = slotToItem_[s];
-      if (bound >= 0) {
-        const bool sameBoundAtIndex = bound < nextCount && !prevSlotBoundKeys[static_cast<size_t>(s)].empty() &&
-            itemKeys_[static_cast<size_t>(bound)] == prevSlotBoundKeys[static_cast<size_t>(s)];
-        if (!sameBoundAtIndex) {
+        const int32_t bound = slotToItem_[s];
+        if (bound >= 0) {
+          const bool sameBoundAtIndex = bound < nextCount && !prevSlotBoundKeys[static_cast<size_t>(s)].empty() &&
+              itemKeys_[static_cast<size_t>(bound)] == prevSlotBoundKeys[static_cast<size_t>(s)];
+          if (!sameBoundAtIndex) {
+            slotToItem_[s] = -1;
+          }
+        }
+      } else {
+        const int32_t bound = slotToItem_[s];
+        if (bound >= nextCount) {
           slotToItem_[s] = -1;
+          if (slotTargetItem_[s] >= nextCount) {
+            unassignSlot(s);
+          }
+        } else if (bound >= 0) {
+          slotLastType_[s] = getItemType(bound);
+          if (slotTargetItem_[s] == -1 && itemToSlot_.find(bound) == itemToSlot_.end()) {
+            slotTargetItem_[s] = bound;
+            slotPendingBind_[s] = false;
+            itemToSlot_[bound] = s;
+          }
         }
       }
     }

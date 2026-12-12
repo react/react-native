@@ -85,20 +85,16 @@ static constexpr CGFloat kUnmeasuredSlotSize = -1.0;
 - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
            oldLayoutMetrics:(const LayoutMetrics &)oldLayoutMetrics
 {
-  // Preserve parent-controlled main-axis origin while applying Yoga's measured size.
-  const CGPoint currentOrigin = self.frame.origin;
+  // Preserve parent-controlled main-axis origin via `center` (transform-safe
+  // for inverted lists) while applying Yoga's measured bounds.
+  const CGFloat prevOriginX = self.center.x - self.bounds.size.width * 0.5;
+  const CGFloat prevOriginY = self.center.y - self.bounds.size.height * 0.5;
   [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
-  CGRect frame = self.frame;
+  const CGSize newBoundsSize = self.bounds.size;
   if (_horizontal) {
-    if (frame.origin.x != currentOrigin.x) {
-      frame.origin.x = currentOrigin.x;
-      self.frame = frame;
-    }
+    self.center = CGPointMake(prevOriginX + newBoundsSize.width * 0.5, newBoundsSize.height * 0.5);
   } else {
-    if (frame.origin.y != currentOrigin.y) {
-      frame.origin.y = currentOrigin.y;
-      self.frame = frame;
-    }
+    self.center = CGPointMake(newBoundsSize.width * 0.5, prevOriginY + newBoundsSize.height * 0.5);
   }
 
   const CGFloat newSize = _horizontal ? layoutMetrics.frame.size.width : layoutMetrics.frame.size.height;

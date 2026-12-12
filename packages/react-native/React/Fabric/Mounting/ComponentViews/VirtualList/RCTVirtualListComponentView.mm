@@ -74,6 +74,7 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
 
     _scrollView = [[UIScrollView alloc] initWithFrame:self.bounds];
     _scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _scrollView.delegate = self;
     _scrollView.showsVerticalScrollIndicator = YES;
     _scrollView.showsHorizontalScrollIndicator = YES;
@@ -96,6 +97,20 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
 - (CGFloat)currentScrollOffset
 {
   return _horizontal ? _scrollView.contentOffset.x : _scrollView.contentOffset.y;
+}
+
+- (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
+           oldLayoutMetrics:(const LayoutMetrics &)oldLayoutMetrics
+{
+  [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
+  if (!CGRectEqualToRect(_scrollView.frame, self.bounds)) {
+    _scrollView.frame = self.bounds;
+  }
+  const CGFloat vp = [self viewportSize];
+  if (vp > 0.0 && fabs(vp - _engine.getViewportHeight()) >= 0.5) {
+    _engine.setViewportHeight(vp);
+    [self layoutSlotsAllowSyncBind:NO];
+  }
 }
 
 - (void)layoutSubviews
@@ -121,6 +136,9 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
       _slotViews[@(slot.slotIndex)] = slot;
       if (slot.boundItemIndex >= 0) {
         _engine.onSlotBound(static_cast<int32_t>(slot.slotIndex), static_cast<int32_t>(slot.boundItemIndex));
+        if (slot.measuredItemSize >= 0.0) {
+          _engine.recordMeasuredHeight(static_cast<int32_t>(slot.boundItemIndex), slot.measuredItemSize);
+        }
       }
     }
     [self layoutSlotsAllowSyncBind:NO];
@@ -150,12 +168,29 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
   const auto &newViewProps = static_cast<const RNVirtualListProps &>(*props);
 
   BOOL needsLayout = NO;
+  BOOL resyncMountedSlots = NO;
+  const int32_t prevItemCount = _engine.getItemCount();
+
+  // Apply slotCount and itemTypes before itemKeys/itemCount so pre-mounted
+  // child slots (inserted before parent updateProps on iOS Fabric) have full
+  // capacity and type info when adopted.
+  if (oldViewProps.slotCount != newViewProps.slotCount) {
+    _engine.setSlotCount(newViewProps.slotCount);
+    needsLayout = YES;
+    resyncMountedSlots = YES;
+  }
+  if (oldViewProps.itemTypes != newViewProps.itemTypes) {
+    _engine.setItemTypes(newViewProps.itemTypes);
+  }
   if (oldViewProps.itemKeys != newViewProps.itemKeys) {
     _engine.setItemKeys(newViewProps.itemKeys);
     if (static_cast<NSInteger>(_engine.getItemCount()) != _lastEndReachedItemCount) {
       _lastEndReachedItemCount = -1;
     }
     needsLayout = YES;
+    if (prevItemCount == 0 && _engine.getItemCount() > 0) {
+      resyncMountedSlots = YES;
+    }
   }
   if (oldViewProps.itemCount != newViewProps.itemCount) {
     if (newViewProps.itemKeys.empty()) {
@@ -165,16 +200,12 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
       _lastEndReachedItemCount = -1;
     }
     needsLayout = YES;
-  }
-  if (oldViewProps.itemTypes != newViewProps.itemTypes) {
-    _engine.setItemTypes(newViewProps.itemTypes);
+    if (prevItemCount == 0 && _engine.getItemCount() > 0) {
+      resyncMountedSlots = YES;
+    }
   }
   if (oldViewProps.stickyHeaderIndices != newViewProps.stickyHeaderIndices) {
     _engine.setStickyHeaderIndices(newViewProps.stickyHeaderIndices);
-    needsLayout = YES;
-  }
-  if (oldViewProps.slotCount != newViewProps.slotCount) {
-    _engine.setSlotCount(newViewProps.slotCount);
     needsLayout = YES;
   }
   if (oldViewProps.estimatedItemHeight != newViewProps.estimatedItemHeight) {
@@ -217,6 +248,17 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
   }
 
   [super updateProps:props oldProps:oldProps];
+
+  if (resyncMountedSlots && _engine.getItemCount() > 0) {
+    for (RCTVirtualListSlotComponentView *slot in _slotViews.allValues) {
+      if (slot.slotIndex >= 0 && slot.boundItemIndex >= 0) {
+        _engine.onSlotBound(static_cast<int32_t>(slot.slotIndex), static_cast<int32_t>(slot.boundItemIndex));
+        if (slot.measuredItemSize >= 0.0) {
+          _engine.recordMeasuredHeight(static_cast<int32_t>(slot.boundItemIndex), slot.measuredItemSize);
+        }
+      }
+    }
+  }
 
   if (needsLayout) {
     [self layoutSlotsAllowSyncBind:NO];
@@ -419,15 +461,14 @@ static constexpr size_t kMaxBlurSyncBinds = 2;
       continue;
     }
     const CGFloat targetPos = viewportOrigin + placement.y;
-    CGRect frame = slot.frame;
+    const CGSize size = slot.bounds.size;
+    // Position via `center` rather than `frame` so inverted slots (which carry
+    // a scaleY(-1)/scaleX(-1) layer transform) remain valid in UIKit.
     if (_horizontal) {
-      frame.origin.x = targetPos;
-      frame.origin.y = 0.0;
+      slot.center = CGPointMake(targetPos + size.width * 0.5, size.height * 0.5);
     } else {
-      frame.origin.x = 0.0;
-      frame.origin.y = targetPos;
+      slot.center = CGPointMake(size.width * 0.5, targetPos + size.height * 0.5);
     }
-    slot.frame = frame;
     slot.hidden = !placement.visible;
     slot.layer.zPosition = placement.sticky ? 10.0 : 0.0;
     const CGFloat stateOffset = (placement.y <= -50000.0) ? -10000.0 : targetPos;

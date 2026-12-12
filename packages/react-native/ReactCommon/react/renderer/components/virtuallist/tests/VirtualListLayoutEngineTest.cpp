@@ -466,6 +466,46 @@ static void testStickyHeaderPinsAndPushesOutSmoothly() {
   }
 }
 
+static void testInitialMountChildrenBeforeParentKeys() {
+  // Reproduces iOS Fabric initial mount order: child slot views are inserted
+  // and report `onSlotBound(s, s)` BEFORE the parent's `updateProps` delivers
+  // `itemKeys` / `slotCount` / `viewportHeight`. Pre-bound slots must be
+  // preserved and rendered visibly with zero redundant bindRequests.
+  VirtualListLayoutEngine engine;
+  engine.setSlotCount(24);
+  engine.setEstimatedItemHeight(240.0);
+  engine.setPrefetchDistance(600.0);
+
+  // Step 1: Child slots mount while parent still has itemCount == 0.
+  for (int i = 0; i < 24; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  // Step 2: Parent receives props (itemKeys, contentInsetTop, viewportHeight).
+  std::vector<std::string> keys;
+  keys.reserve(100);
+  for (int i = 0; i < 100; ++i) {
+    keys.push_back("post-" + std::to_string(i));
+  }
+  engine.setItemKeys(keys);
+  engine.setContentInsets(100.0, 0.0);
+  engine.setViewportHeight(900.0);
+
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+
+  assert(plan.bindRequests.empty());
+  assert(plan.firstVisibleIndex == 0);
+  assert(plan.lastVisibleIndex >= 3);
+  int visibleCount = 0;
+  for (const auto& p : plan.placements) {
+    if (p.visible) {
+      visibleCount++;
+    }
+  }
+  assert(visibleCount >= 4);
+}
+
 int main() {
   testInitialLayoutAndPreboundSlots();
   testScrollAndSlotRecyclingWithUrgentAndPrefetchBinds();
@@ -480,6 +520,7 @@ int main() {
   testTypedSlotRecyclingPrefersMatchingItemType();
   testVelocityScaledPrefetchAndScrollToIndexViewPosition();
   testStickyHeaderPinsAndPushesOutSmoothly();
+  testInitialMountChildrenBeforeParentKeys();
   std::cout << "All VirtualListLayoutEngine tests passed!" << std::endl;
   return 0;
 }
