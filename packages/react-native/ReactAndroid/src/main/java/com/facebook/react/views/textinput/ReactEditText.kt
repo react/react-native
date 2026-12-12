@@ -145,6 +145,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   private var touchDownY = 0f
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private var onKeyPress = false
+  private var selectionWasCollapsed = true
   private val textAttributes: TextAttributes
   private var typefaceDirty = false
   private var fontFamily: String? = null
@@ -556,6 +557,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (selectionWatcher != null && hasFocus()) {
       selectionWatcher?.onSelectionChanged(selStart, selEnd)
     }
+    maybeShowSoftKeyboardForSelection(selStart, selEnd)
   }
 
   override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
@@ -563,14 +565,21 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (focused && selectionWatcher != null) {
       selectionWatcher?.onSelectionChanged(selectionStart, selectionEnd)
     }
-    // Gaining focus with a non-collapsed selection means focus arrived through a
-    // long-press text selection rather than a tap or programmatic focus — the one focus
-    // path that never requests the soft keyboard (see onCreateActionMode). The action
-    // mode can be created before this view becomes the IME-served view, so request the
-    // keyboard again now that focus has landed.
-    if (focused && hasSelection()) {
-      showSoftKeyboardIfEditable()
+    if (focused) {
+      maybeShowSoftKeyboardForSelection(selectionStart, selectionEnd)
     }
+  }
+
+  private fun maybeShowSoftKeyboardForSelection(selectionStart: Int, selectionEnd: Int) {
+    if (!hasFocus() || !showSoftInputOnFocus) {
+      return
+    }
+
+    val selectionIsCollapsed = selectionStart == selectionEnd
+    if (!selectionIsCollapsed && selectionWasCollapsed) {
+      showSoftKeyboard()
+    }
+    selectionWasCollapsed = selectionIsCollapsed
   }
 
   internal fun setSelectionWatcher(selectionWatcher: SelectionWatcher?) {

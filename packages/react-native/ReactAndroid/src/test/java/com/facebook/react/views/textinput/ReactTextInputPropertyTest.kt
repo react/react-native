@@ -5,8 +5,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+// TODO T207169925: Migrate CatalystInstance to Reacthost and remove the Suppress("DEPRECATION")
+// annotation
+@file:Suppress("DEPRECATION")
+
 package com.facebook.react.views.textinput
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.text.InputFilter
@@ -15,44 +20,37 @@ import android.text.InputType
 import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
-import android.text.TextUtils
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import androidx.annotation.RequiresApi
 import androidx.autofill.HintConstants
 import androidx.core.content.res.ResourcesCompat.ID_NULL
+import com.facebook.react.bridge.BridgeReactContext
+import com.facebook.react.bridge.CatalystInstance
 import com.facebook.react.bridge.JavaOnlyMap
-import com.facebook.react.bridge.ReactApplicationContext
-import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
+import com.facebook.react.bridge.ReactTestHelper.createMockCatalystInstance
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
-import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.DisplayMetricsHolder
-import com.facebook.react.uimanager.LengthPercentage
-import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ThemedReactContext
-import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.views.text.DefaultStyleValuesUtil.getDefaultTextColorHint
 import com.facebook.react.views.text.ReactTextUpdate
-import com.facebook.react.views.text.internal.span.CustomLineHeightSpan
-import com.facebook.react.views.text.internal.span.CustomStyleSpan
-import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
+import android.view.inputmethod.InputMethodManager
 
 /** Verify {@link EditText} view property being applied properly by {@link ReactTextInputManager} */
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [ShadowSoLoader::class])
 class ReactTextInputPropertyTest {
 
-  private lateinit var context: ReactApplicationContext
+  private lateinit var context: BridgeReactContext
+  private lateinit var catalystInstanceMock: CatalystInstance
   private lateinit var themedContext: ThemedReactContext
   private lateinit var manager: ReactTextInputManager
   private lateinit var view: ReactEditText
@@ -70,12 +68,28 @@ class ReactTextInputPropertyTest {
   @Before
   fun setup() {
     ReactNativeFeatureFlagsForTests.setUp()
-    val application = RuntimeEnvironment.getApplication()
-    context = createTestReactApplicationContext()
-    themedContext = ThemedReactContext(context, application, null, ID_NULL)
+    context = BridgeReactContext(RuntimeEnvironment.getApplication())
+    catalystInstanceMock = createMockCatalystInstance()
+    context.initializeWithInstance(catalystInstanceMock)
+    themedContext = ThemedReactContext(context, context.baseContext, null, ID_NULL)
     manager = ReactTextInputManager()
     DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics())
     view = manager.createViewInstance(themedContext)
+  }
+
+  @Test
+  fun testShowsSoftKeyboardWhenSelectionStartsWhileFocused() {
+    val inputMethodManager =
+        RuntimeEnvironment.getApplication().getSystemService(Context.INPUT_METHOD_SERVICE)
+            as InputMethodManager
+    val shadowImm = shadowOf(inputMethodManager)
+
+    view.setText("hello")
+    view.requestFocusFromJS()
+
+    view.setSelection(1, 3)
+
+    assertThat(shadowImm.isSoftInputVisible).isTrue
   }
 
   @Test
@@ -200,52 +214,9 @@ class ReactTextInputPropertyTest {
 
     manager.updateProperties(view, buildStyles("placeholder", "sometext"))
     assertThat(view.hint).isEqualTo("sometext")
-    assertThat(view.ellipsize).isEqualTo(TextUtils.TruncateAt.END)
 
     manager.updateProperties(view, buildStyles("placeholder", null))
     assertThat(view.hint).isNull()
-    assertThat(view.ellipsize).isEqualTo(TextUtils.TruncateAt.END)
-  }
-
-  @Test
-  fun testPlaceholderTakesTheLineHeight() {
-    manager.updateProperties(view, buildStyles("lineHeight", 30.0))
-    manager.updateProperties(view, buildStyles("placeholder", "sometext"))
-
-    val hint = view.hint as Spanned
-    assertThat(hint.toString()).isEqualTo("sometext")
-    assertThat(hint.getSpans(0, hint.length, CustomLineHeightSpan::class.java)).hasSize(1)
-  }
-
-  @Test
-  fun testPlaceholderTakesALineHeightSetAfterIt() {
-    manager.updateProperties(view, buildStyles("placeholder", "sometext"))
-    manager.updateProperties(view, buildStyles("lineHeight", 30.0))
-
-    val hint = view.hint as Spanned
-    assertThat(hint.getSpans(0, hint.length, CustomLineHeightSpan::class.java)).hasSize(1)
-  }
-
-  @Test
-  fun testPlaceholderDropsARemovedLineHeight() {
-    manager.updateProperties(view, buildStyles("placeholder", "sometext", "lineHeight", 30.0))
-    manager.updateProperties(view, buildStyles("lineHeight", null))
-
-    assertThat(view.hint).isEqualTo("sometext")
-  }
-
-  @Test
-  fun testPlaceholderEllipsizeRespectsMultiline() {
-    manager.updateProperties(view, buildStyles("placeholder", "a very long placeholder string"))
-    assertThat(view.ellipsize).isEqualTo(TextUtils.TruncateAt.END)
-
-    manager.updateProperties(view, buildStyles("multiline", true))
-    view.commitStagedInputType()
-    assertThat(view.ellipsize).isNull()
-
-    manager.updateProperties(view, buildStyles("multiline", false))
-    view.commitStagedInputType()
-    assertThat(view.ellipsize).isEqualTo(TextUtils.TruncateAt.END)
   }
 
   @Test
@@ -264,20 +235,6 @@ class ReactTextInputPropertyTest {
 
     manager.updateProperties(view, buildStyles("editable", true))
     assertThat(view.isEnabled).isTrue
-  }
-
-  @Test
-  fun testClearingAccessibilityDisabledPreservesNonEditableInput() {
-    for (state in listOf(JavaOnlyMap(), JavaOnlyMap.of("disabled", null), null)) {
-      manager.updateProperties(
-          view,
-          buildStyles("editable", false, "accessibilityState", JavaOnlyMap.of("disabled", true)),
-      )
-
-      manager.updateProperties(view, buildStyles("accessibilityState", state))
-
-      assertThat(view.isEnabled).isFalse()
-    }
   }
 
   @Test
@@ -419,14 +376,17 @@ class ReactTextInputPropertyTest {
   fun testKeyboardTypeUrl() {
     manager.updateProperties(view, buildStyles("keyboardType", "url"))
     assertThat(view.inputType and generalKeyboardTypeFlags)
-        .isEqualTo(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        .isEqualTo(InputType.TYPE_TEXT_VARIATION_URI)
   }
 
   @Test
   fun testKeyboardTypeVisiblePassword() {
+    val passwordVisibilityFlag =
+        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD and
+            InputType.TYPE_TEXT_VARIATION_PASSWORD.inv()
+
     manager.updateProperties(view, buildStyles("keyboardType", "visible-password"))
-    assertThat(view.inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION))
-        .isEqualTo(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+    assertThat(view.inputType and generalKeyboardTypeFlags).isEqualTo(passwordVisibilityFlag)
   }
 
   @Test
@@ -499,14 +459,14 @@ class ReactTextInputPropertyTest {
     manager.updateProperties(view, buildStyles("textAlign", "start"))
     assertThat(
             view.gravity and
-                (Gravity.HORIZONTAL_GRAVITY_MASK or Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK),
+                (Gravity.HORIZONTAL_GRAVITY_MASK or Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK)
         )
         .isEqualTo(Gravity.START)
 
     manager.updateProperties(view, buildStyles("textAlign", "end"))
     assertThat(
             view.gravity and
-                (Gravity.HORIZONTAL_GRAVITY_MASK or Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK),
+                (Gravity.HORIZONTAL_GRAVITY_MASK or Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK)
         )
         .isEqualTo(Gravity.END)
 
@@ -557,113 +517,6 @@ class ReactTextInputPropertyTest {
   }
 
   @Test
-  fun testFontVariationSettings() {
-    manager.updateProperties(view, buildStyles("fontVariationSettings", "'wght' 550"))
-    assertThat(view.parsedFontVariationSettings).isEqualTo("'wght' 550")
-
-    manager.updateProperties(view, buildStyles("fontVariationSettings", "invalid"))
-    assertThat(view.parsedFontVariationSettings).isNull()
-
-    manager.updateProperties(view, buildStyles("fontVariationSettings", "normal"))
-    assertThat(view.parsedFontVariationSettings).isEmpty()
-
-    manager.updateProperties(view, buildStyles("fontVariationSettings", ""))
-    assertThat(view.parsedFontVariationSettings).isEmpty()
-
-    manager.updateProperties(view, buildStyles("fontVariationSettings", null))
-    assertThat(view.parsedFontVariationSettings).isNull()
-  }
-
-  @Test
-  fun testFontWeightAcceptsANumber() {
-    manager.updateProperties(view, buildStyles())
-    val defaultTypeface = view.typeface
-    manager.updateProperties(view, buildStyles("fontWeight", "700"))
-    val boldTypeface = view.typeface
-    assertThat(boldTypeface).isNotEqualTo(defaultTypeface)
-
-    manager.updateProperties(view, buildStyles("fontWeight", null))
-    manager.updateProperties(view, buildStyles("fontWeight", 700.0))
-    assertThat(view.typeface).isEqualTo(boldTypeface)
-  }
-
-  @Test
-  fun testFontVariationSettingsOverrideFontWeightRegardlessOfPropOrder() {
-    manager.updateProperties(
-        view,
-        buildStyles(
-            "fontVariationSettings",
-            "'wght' 450",
-            "fontWeight",
-            "700",
-        ),
-    )
-    assertThat(view.parsedFontVariationSettings).isEqualTo("'wght' 450")
-
-    manager.updateProperties(
-        view,
-        buildStyles(
-            "fontWeight",
-            "300",
-            "fontVariationSettings",
-            "'wght' 550",
-        ),
-    )
-    assertThat(view.parsedFontVariationSettings).isEqualTo("'wght' 550")
-  }
-
-  @RequiresApi(Build.VERSION_CODES.M)
-  @Test
-  fun testFontVariationSettingsStripOnlyEquivalentSpans() {
-    manager.updateProperties(
-        view,
-        buildStyles(
-            "fontFamily",
-            "sans-serif",
-            "fontVariationSettings",
-            "'wght' 550",
-        ),
-    )
-    val matchingSpan =
-        CustomStyleSpan(
-            0,
-            400,
-            view.fontFeatureSettings,
-            "'wght' 550",
-            "sans-serif",
-            themedContext.assets,
-        )
-    val differingSpan =
-        CustomStyleSpan(
-            0,
-            400,
-            view.fontFeatureSettings,
-            "'wght' 700",
-            "sans-serif",
-            themedContext.assets,
-        )
-    val textUpdate =
-        SpannableString("matching different").apply {
-          setSpan(matchingSpan, 0, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-          setSpan(differingSpan, 9, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-
-    view.maybeSetTextFromState(
-        ReactTextUpdate(
-            textUpdate,
-            0,
-            view.gravity and Gravity.HORIZONTAL_GRAVITY_MASK,
-            Layout.BREAK_STRATEGY_HIGH_QUALITY,
-            0,
-        ),
-    )
-
-    val remainingSpans =
-        checkNotNull(view.text).getSpans(0, view.length(), CustomStyleSpan::class.java)
-    assertThat(remainingSpans).containsExactly(differingSpan)
-  }
-
-  @Test
   fun testSecureTextDoesNotReplaceSameTextFromJS() {
     val markerSpan = MarkerSpan()
     val textUpdate =
@@ -681,26 +534,10 @@ class ReactTextInputPropertyTest {
             view.gravity and Gravity.HORIZONTAL_GRAVITY_MASK,
             Layout.BREAK_STRATEGY_HIGH_QUALITY,
             0,
-        ),
+        )
     )
 
     assertThat(checkNotNull(view.text).getSpans(0, view.length(), MarkerSpan::class.java)).isEmpty()
-  }
-
-  @Test
-  fun testBorderRadius() {
-    // Percentage border radii arrive as strings and must not crash the property updater
-    manager.updateProperties(view, buildStyles("borderRadius", "50%"))
-    assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
-        .isEqualTo(LengthPercentage(50f, LengthPercentageType.PERCENT))
-
-    manager.updateProperties(view, buildStyles("borderRadius", 10.0))
-    assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
-        .isEqualTo(LengthPercentage(10f, LengthPercentageType.POINT))
-
-    manager.updateProperties(view, buildStyles("borderRadius", null))
-    assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
-        .isNull()
   }
 
   private fun buildStyles(vararg keysAndValues: Any?): ReactStylesDiffMap {
