@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1d384b60412db920a363fd903634e6d4>>
+ * @generated SignedSource<<db5843f8ba82aeb35ccd2dcd7aff46ba>>
  */
 
 /**
@@ -861,6 +861,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
 
               if (stableFrames >= 3) {
                 postTouchRunnable = null
+                ReactScrollViewHelper.emitFinalScrollEventIfThrottled(this@ReactNestedScrollView)
                 if (sendMomentumEvents) {
                   ReactScrollViewHelper.emitScrollMomentumEndEvent(this@ReactNestedScrollView)
                 }
