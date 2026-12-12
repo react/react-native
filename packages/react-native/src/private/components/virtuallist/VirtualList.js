@@ -551,6 +551,12 @@ export default function VirtualList<ItemT>({
       if (changed) {
         setSlotItems(remapped);
       }
+    } else if (prevItemKeys.length === 0 && itemKeys.length > 0) {
+      // Pre-bind slots immediately when transitioning from empty -> populated
+      // (e.g. initial network fetch completing) to avoid an extra round-trip.
+      setSlotItems(createInitialSlots(slotCount, totalRowCount));
+    } else if (itemKeys.length === 0) {
+      setSlotItems(createInitialSlots(slotCount, 0));
     }
   }
 

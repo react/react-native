@@ -15,6 +15,7 @@ import type {
   VirtualListViewableItemsChangedInfo,
 } from '../VirtualList';
 
+import RefreshControl from '../../../../../Libraries/Components/RefreshControl/RefreshControl';
 import View from '../../../../../Libraries/Components/View/View';
 import Text from '../../../../../Libraries/Text/Text';
 import VirtualList, {useRecyclingState} from '../VirtualList';
@@ -461,6 +462,393 @@ describe('VirtualList Fantom E2E integration', () => {
       );
     });
     expect(getOutputJson(root)).toContain('EMPTY_STATE');
+
+    root.destroy();
+  });
+
+  test('inverted vertical and horizontal modes render cleanly without corrupting slot metrics', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(8);
+    const slotRefs: Array<?React.ElementRef<typeof View>> = [];
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          inverted={true}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          renderItem={({item, index}) => (
+            <View
+              ref={node => {
+                slotRefs[index] = node;
+              }}
+              style={{height: item.height}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const verticalTree = root
+      .getRenderedOutput({props: ['itemCount', 'horizontal']})
+      .toJSONObject();
+    expect(verticalTree.props.itemCount).toBe('8');
+    // `horizontal` equals its default (false), so Fabric omits it from debug props.
+    expect(verticalTree.props.horizontal).toBeUndefined();
+    // Slot dimensions remain exact under inverted scaleY(-1).
+    for (let i = 0; i < 4; i++) {
+      const rect = nullthrows(slotRefs[i]).getBoundingClientRect();
+      expect(rect.width).toBe(360);
+      expect(rect.height).toBe(items[i].height);
+    }
+
+    // Switch to inverted horizontal.
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          horizontal={true}
+          inverted={true}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          renderItem={({item}) => (
+            <View style={{width: 120, height: 640}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+    const horizTree = root
+      .getRenderedOutput({props: ['horizontal']})
+      .toJSONObject();
+    expect(horizTree.props.horizontal).toBe('true');
+
+    root.destroy();
+  });
+
+  test('stickyHeaderIndices and getItemType forward compact type IDs with distinct header/footer types', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(4);
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          slotCount={6}
+          keyExtractor={item => item.id}
+          getItemType={item => item.kind}
+          stickyHeaderIndices={[0, 2]}
+          ListHeaderComponent={<Text>TOP_HDR</Text>}
+          ListFooterComponent={<Text>BOT_FTR</Text>}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const tree = root
+      .getRenderedOutput({
+        props: ['itemCount', 'stickyHeaderIndices', 'itemTypes'],
+      })
+      .toJSONObject();
+    expect(tree.props.itemCount).toBe('6');
+    expect(tree.props.stickyHeaderIndices).toContain('0');
+    expect(tree.props.stickyHeaderIndices).toContain('2');
+    // Header type (-2), alternating item types (0, 1, 0, 1), footer type (-3).
+    expect(tree.props.itemTypes).toBe('[-2, 0, 1, 0, 1, -3]');
+
+    root.destroy();
+  });
+
+  test('contentContainerStyle maps main-axis padding to contentInsetTop/Bottom and cross-axis padding to slots', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(4);
+    const innerRefs: Array<?React.ElementRef<typeof View>> = [];
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          slotCount={4}
+          contentInsetTop={20}
+          contentInsetBottom={10}
+          contentContainerStyle={{
+            paddingTop: 30,
+            paddingBottom: 15,
+            paddingHorizontal: 16,
+          }}
+          keyExtractor={item => item.id}
+          renderItem={({item, index}) => (
+            <View
+              ref={node => {
+                innerRefs[index] = node;
+              }}
+              style={{height: 60}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const tree = root
+      .getRenderedOutput({props: ['contentInsetTop', 'contentInsetBottom']})
+      .toJSONObject();
+    // Explicit insets (20, 10) + paddingTop/Bottom (30, 15) = (50, 25).
+    expect(Number(tree.props.contentInsetTop)).toBe(50);
+    expect(Number(tree.props.contentInsetBottom)).toBe(25);
+    // Cross-axis paddingHorizontal: 16 shrinks item content width from 360 -> 328.
+    const rect = nullthrows(innerRefs[0]).getBoundingClientRect();
+    expect(rect.width).toBe(328);
+
+    root.destroy();
+  });
+
+  test('viewabilityConfigCallbackPairs, onStartReached, and scroll lifecycle callbacks fire accurately', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(10);
+    const pairAEvents: Array<VirtualListViewableItemsChangedInfo<TestItem>> =
+      [];
+    const pairBEvents: Array<VirtualListViewableItemsChangedInfo<TestItem>> =
+      [];
+    const startDistances: Array<number> = [];
+    const lifecycleLog: Array<string> = [];
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          slotCount={6}
+          keyExtractor={item => item.id}
+          viewabilityConfigCallbackPairs={[
+            {
+              viewabilityConfig: {itemVisiblePercentThreshold: 50},
+              onViewableItemsChanged: info => pairAEvents.push(info),
+            },
+            {
+              viewabilityConfig: {viewAreaCoveragePercentThreshold: 80},
+              onViewableItemsChanged: info => pairBEvents.push(info),
+            },
+          ]}
+          onStartReached={({distanceFromStart}) => {
+            startDistances.push(distanceFromStart);
+          }}
+          onScrollBeginDrag={() => lifecycleLog.push('beginDrag')}
+          onScroll={() => lifecycleLog.push('scroll')}
+          onScrollEndDrag={() => lifecycleLog.push('endDrag')}
+          onMomentumScrollBegin={() => lifecycleLog.push('momentumBegin')}
+          onMomentumScrollEnd={() => lifecycleLog.push('momentumEnd')}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const hostNode = getVirtualListHostNode(root);
+    const scrollPayload = {
+      contentOffset: {x: 0, y: 120},
+      contentSize: {width: 360, height: 800},
+      layoutMeasurement: {width: 360, height: 640},
+    };
+    Fantom.dispatchNativeEvent(hostNode, 'scrollBeginDrag', scrollPayload);
+    Fantom.dispatchNativeEvent(hostNode, 'scroll', scrollPayload);
+    Fantom.dispatchNativeEvent(hostNode, 'scrollEndDrag', scrollPayload);
+    Fantom.dispatchNativeEvent(hostNode, 'momentumScrollBegin', scrollPayload);
+    Fantom.dispatchNativeEvent(hostNode, 'momentumScrollEnd', scrollPayload);
+    Fantom.dispatchNativeEvent(hostNode, 'startReached', {
+      distanceFromStart: 12,
+    });
+    Fantom.dispatchNativeEvent(hostNode, 'visibleRangeChange', {
+      firstVisibleIndex: 1,
+      lastVisibleIndex: 3,
+    });
+
+    expect(lifecycleLog).toEqual([
+      'beginDrag',
+      'scroll',
+      'endDrag',
+      'momentumBegin',
+      'momentumEnd',
+    ]);
+    expect(startDistances).toEqual([12]);
+    expect(pairAEvents).toHaveLength(1);
+    expect(pairBEvents).toHaveLength(1);
+    expect(pairAEvents[0].viewableItems.map(v => v.index)).toEqual([1, 2, 3]);
+
+    root.destroy();
+  });
+
+  test('empty-to-populated network load pre-binds slots immediately and shrinking clamps out-of-range slots', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const emptyItems: ReadonlyArray<TestItem> = [];
+
+    // Mount initially empty (e.g., before network data arrives).
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={emptyItems}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          ListEmptyComponent={<Text>LOADING_EMPTY</Text>}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+    expect(getOutputJson(root)).toContain('LOADING_EMPTY');
+
+    // Data arrives: slots 0..3 must immediately pre-bind to 0..3 in the same render!
+    const loaded = makeItems(10, 'net');
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={loaded}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          ListEmptyComponent={<Text>LOADING_EMPTY</Text>}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+    const loadedTree = root
+      .getRenderedOutput({props: ['boundItemIndex', 'itemCount']})
+      .toJSONObject();
+    expect(loadedTree.props.itemCount).toBe('10');
+    const loadedBound = loadedTree.children.map(c =>
+      typeof c === 'object' ? c.props.boundItemIndex : null,
+    );
+    expect(loadedBound).toEqual(['0', '1', '2', '3']);
+    expect(JSON.stringify(loadedTree)).toContain('net #0');
+    expect(JSON.stringify(loadedTree)).toContain('net #3');
+
+    // Shrink data down to 2 items (fewer than slotCount=4): slots 2..3 clamp to
+    // default unbound (-1, omitted by Fabric debug props).
+    const shrunk = loaded.slice(0, 2);
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={shrunk}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+    const shrunkTree = root
+      .getRenderedOutput({props: ['boundItemIndex', 'itemCount']})
+      .toJSONObject();
+    expect(shrunkTree.props.itemCount).toBe('2');
+    const shrunkBound = shrunkTree.children.map(c =>
+      typeof c === 'object' ? c.props.boundItemIndex : null,
+    );
+    expect(shrunkBound).toEqual(['0', '1', undefined, undefined]);
+
+    root.destroy();
+  });
+
+  test('deleting and reordering keyed items remaps active slots without crashing', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(10, 'row');
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    // Delete item 1 and move item 3 to index 0: [row-3, row-0, row-2, row-4..9].
+    const reordered = [items[3], items[0], items[2], ...items.slice(4)];
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={reordered}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const tree = root
+      .getRenderedOutput({props: ['boundItemIndex', 'itemCount']})
+      .toJSONObject();
+    expect(tree.props.itemCount).toBe('9');
+    // Slot 0 (was row-0 -> now index 1), slot 1 (row-1 deleted -> default -1 / undefined),
+    // slot 2 (row-2 -> index 2), slot 3 (row-3 -> index 0).
+    const bound = tree.children.map(c =>
+      typeof c === 'object' ? c.props.boundItemIndex : null,
+    );
+    expect(bound).toEqual(['1', undefined, '2', '0']);
+
+    root.destroy();
+  });
+
+  test('refreshControl mounts cleanly without shifting itemCount or slot bindings', () => {
+    const root = Fantom.createRoot({viewportWidth: 360, viewportHeight: 640});
+    const items = makeItems(5);
+    let refreshed = 0;
+
+    Fantom.runTask(() => {
+      root.render(
+        <VirtualList
+          data={items}
+          slotCount={4}
+          keyExtractor={item => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={false}
+              onRefresh={() => {
+                refreshed++;
+              }}
+            />
+          }
+          renderItem={({item}) => (
+            <View style={{height: 80}}>
+              <Text>{item.label}</Text>
+            </View>
+          )}
+        />,
+      );
+    });
+
+    const out = getOutputJson(root, ['itemCount']);
+    expect(out).toContain('"itemCount":"5"');
+    expect(out).toContain('item #0');
+    expect(out).toContain('item #3');
+    expect(refreshed).toBe(0);
 
     root.destroy();
   });

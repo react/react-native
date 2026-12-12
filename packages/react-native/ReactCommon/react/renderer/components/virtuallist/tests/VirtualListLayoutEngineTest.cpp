@@ -506,6 +506,173 @@ static void testInitialMountChildrenBeforeParentKeys() {
   assert(visibleCount >= 4);
 }
 
+static void testInitialMountWithSlotCountGrowthBeforeKeys() {
+  // Reproduces large-screen iOS mount (e.g., iPhone 15 Pro Max where adaptive
+  // slotCount grows from default 24 -> 28 after initial child slot mounts).
+  VirtualListLayoutEngine engine;
+  engine.setSlotCount(24);
+  engine.setEstimatedItemHeight(240.0);
+  engine.setPrefetchDistance(600.0);
+
+  for (int i = 0; i < 24; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  engine.setSlotCount(28);
+  std::vector<std::string> keys;
+  keys.reserve(100);
+  for (int i = 0; i < 100; ++i) {
+    keys.push_back("k-" + std::to_string(i));
+  }
+  engine.setItemKeys(keys);
+  for (int i = 24; i < 28; ++i) {
+    engine.onSlotBound(i, i);
+  }
+  engine.setViewportHeight(932.0);
+
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  assert(plan.bindRequests.empty());
+  assert(plan.firstVisibleIndex == 0);
+  int visibleCount = 0;
+  for (const auto& p : plan.placements) {
+    if (p.visible) {
+      visibleCount++;
+    }
+  }
+  assert(visibleCount >= 4);
+}
+
+static void testEmptyToPopulatedAndBackToEmpty() {
+  VirtualListLayoutEngine engine;
+  engine.setSlotCount(8);
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(400.0);
+  engine.setPrefetchDistance(100.0);
+
+  // Start empty -> populate 20 items -> shrink to 0 -> repopulate 15 items.
+  engine.setItemCount(0);
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  assert(plan.placements.empty());
+
+  std::vector<std::string> keys20;
+  for (int i = 0; i < 20; ++i) {
+    keys20.push_back("a-" + std::to_string(i));
+  }
+  engine.setItemKeys(keys20);
+  for (int i = 0; i < 8; ++i) {
+    engine.onSlotBound(i, i);
+  }
+  engine.scrollBy(500.0);
+  engine.computeLayout(plan);
+  assert(plan.firstVisibleIndex >= 4);
+
+  // Clear to empty via setItemCount(0) + empty keys.
+  engine.setItemKeys({});
+  engine.setItemCount(0);
+  engine.computeLayout(plan);
+  assert(plan.placements.empty());
+  assert(engine.getAnchorIndex() == 0);
+
+  // Repopulate 15 new items and verify layout recovers cleanly at top.
+  std::vector<std::string> keys15;
+  for (int i = 0; i < 15; ++i) {
+    keys15.push_back("b-" + std::to_string(i));
+  }
+  engine.setItemKeys(keys15);
+  for (int i = 0; i < 8; ++i) {
+    engine.onSlotBound(i, i);
+  }
+  engine.computeLayout(plan);
+  assert(plan.firstVisibleIndex == 0);
+  assert(plan.lastVisibleIndex >= 3);
+  assertNear(plan.estimatedContentHeight, 1500.0);
+}
+
+static void testOffscreenResizeDoesNotJumpVisibleViewport() {
+  VirtualListLayoutEngine engine;
+  engine.setSlotCount(12);
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(300.0);
+  engine.setPrefetchDistance(200.0);
+  engine.setItemCount(40);
+  for (int i = 0; i < 12; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  engine.scrollToIndex(10);
+  VirtualListLayoutEngine::LayoutPlan plan;
+  engine.computeLayout(plan);
+  for (const auto& req : plan.bindRequests) {
+    engine.onSlotBound(req.slotIndex, req.itemIndex);
+  }
+  engine.computeLayout(plan);
+  double y10Before = -999.0;
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 10 && p.visible) {
+      y10Before = p.y;
+    }
+  }
+  assertNear(y10Before, 0.0);
+
+  // Item 2 (far above anchor 10) grows from 100 -> 260: anchor 10 must stay
+  // pinned at y = 0 (zero visible jump), while estimatedScrollOffset updates.
+  engine.recordMeasuredHeight(2, 260.0);
+  engine.computeLayout(plan);
+  double y10After = -999.0;
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 10 && p.visible) {
+      y10After = p.y;
+    }
+  }
+  assertNear(y10After, 0.0);
+  assert(plan.estimatedScrollOffset > 1000.0);
+}
+
+static void testDirectionReversalKeepBehindBackBuffer() {
+  VirtualListLayoutEngine engine;
+  engine.setSlotCount(14);
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(300.0);
+  engine.setPrefetchDistance(200.0);
+  engine.setItemCount(50);
+
+  for (int i = 0; i < 14; ++i) {
+    engine.onSlotBound(i, i);
+  }
+
+  // Scroll forward steadily so items 0..3 scroll off the top, while items 4..6
+  // are visible and items 0..3 sit inside the KEEP_BEHIND (4-item) back-buffer.
+  engine.setScrollVelocity(600.0);
+  VirtualListLayoutEngine::LayoutPlan plan;
+  for (int step = 0; step < 4; ++step) {
+    engine.scrollBy(100.0);
+    engine.computeLayout(plan);
+    for (const auto& req : plan.bindRequests) {
+      engine.onSlotBound(req.slotIndex, req.itemIndex);
+    }
+  }
+
+  // Reverse scroll by 200px (revealing items 2 and 3): because KEEP_BEHIND
+  // protected them from recycling, reversing must need ZERO urgent binds!
+  engine.setScrollVelocity(-400.0);
+  engine.scrollBy(-200.0);
+  engine.computeLayout(plan);
+  assert(!plan.hasUrgentBinds);
+  bool found2 = false;
+  bool found3 = false;
+  for (const auto& p : plan.placements) {
+    if (p.itemIndex == 2 && p.visible) {
+      found2 = true;
+    }
+    if (p.itemIndex == 3 && p.visible) {
+      found3 = true;
+    }
+  }
+  assert(found2 && found3);
+}
+
 int main() {
   testInitialLayoutAndPreboundSlots();
   testScrollAndSlotRecyclingWithUrgentAndPrefetchBinds();
@@ -521,6 +688,10 @@ int main() {
   testVelocityScaledPrefetchAndScrollToIndexViewPosition();
   testStickyHeaderPinsAndPushesOutSmoothly();
   testInitialMountChildrenBeforeParentKeys();
+  testInitialMountWithSlotCountGrowthBeforeKeys();
+  testEmptyToPopulatedAndBackToEmpty();
+  testOffscreenResizeDoesNotJumpVisibleViewport();
+  testDirectionReversalKeepBehindBackBuffer();
   std::cout << "All VirtualListLayoutEngine tests passed!" << std::endl;
   return 0;
 }

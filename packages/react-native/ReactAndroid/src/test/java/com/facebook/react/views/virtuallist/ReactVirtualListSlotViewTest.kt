@@ -138,4 +138,88 @@ class ReactVirtualListSlotViewTest {
     assertThat(asyncEvent.canCoalesce()).isFalse()
     assertThat(asyncEvent.internal_experimental_isSynchronous()).isFalse()
   }
+
+  @Test
+  fun axisSwitch_resetsMeasuredSizeAndClearsStaleCrossAxisTranslation() {
+    val slot = ReactVirtualListSlotView(themedContext)
+    slot.layout(0, 0, 360, 140)
+    slot.setDesiredViewportPos(300f, isHorizontal = false)
+    assertThat(slot.measuredItemSize).isEqualTo(140)
+    assertThat(slot.translationY).isEqualTo(300f)
+
+    // Switch vertical -> horizontal: measuredItemSize resets and translationY clears on horizontal position.
+    slotManager.setHorizontal(slot, true)
+    assertThat(slot.measuredItemSize).isEqualTo(ReactVirtualListSlotView.UNMEASURED_SIZE)
+
+    slot.layout(0, 0, 220, 640)
+    assertThat(slot.measuredItemSize).isEqualTo(220)
+    slot.setDesiredViewportPos(150f, isHorizontal = true)
+    assertThat(slot.translationX).isEqualTo(150f)
+    assertThat(slot.translationY).isEqualTo(0f)
+  }
+
+  @Test
+  fun slotRebindWithSameIndex_preservesMeasuredSize() {
+    val slot = ReactVirtualListSlotView(themedContext)
+    slotManager.setSlotIndex(slot, 2)
+    slotManager.setBoundItemIndex(slot, 7)
+    slot.layout(0, 0, 360, 185)
+    assertThat(slot.measuredItemSize).isEqualTo(185)
+
+    // Setting the exact same boundItemIndex again must NOT discard measuredItemSize.
+    slotManager.setBoundItemIndex(slot, 7)
+    assertThat(slot.measuredItemSize).isEqualTo(185)
+  }
+
+  @Test
+  fun scrollLifecycleEvents_preserveNamesAndCoalescingFlags() {
+    val scrollEvent =
+        VirtualListScrollEvent(
+            surfaceId = 1,
+            viewTag = 42,
+            scrollEventName = "topScroll",
+            scrollX = 0.0,
+            scrollY = 300.0,
+            contentWidth = 360.0,
+            contentHeight = 3000.0,
+            viewportWidth = 360.0,
+            viewportHeight = 640.0,
+            coalescable = true,
+        )
+    assertThat(scrollEvent.getEventName()).isEqualTo("topScroll")
+    assertThat(scrollEvent.canCoalesce()).isTrue()
+
+    val beginDragEvent =
+        VirtualListScrollEvent(
+            surfaceId = 1,
+            viewTag = 42,
+            scrollEventName = "topScrollBeginDrag",
+            scrollX = 0.0,
+            scrollY = 0.0,
+            contentWidth = 360.0,
+            contentHeight = 3000.0,
+            viewportWidth = 360.0,
+            viewportHeight = 640.0,
+            coalescable = false,
+        )
+    assertThat(beginDragEvent.getEventName()).isEqualTo("topScrollBeginDrag")
+    assertThat(beginDragEvent.canCoalesce()).isFalse()
+  }
+
+  @Test
+  fun boundaryAndRangeEvents_haveExpectedNames() {
+    val endEvent = VirtualListEndReachedEvent(surfaceId = 1, viewTag = 7, distanceFromEnd = 64.0)
+    val startEvent =
+        VirtualListStartReachedEvent(surfaceId = 1, viewTag = 7, distanceFromStart = 16.0)
+    val rangeEvent =
+        VirtualListVisibleRangeEvent(
+            surfaceId = 1,
+            viewTag = 7,
+            firstVisibleIndex = 3,
+            lastVisibleIndex = 9,
+        )
+    assertThat(endEvent.getEventName()).isEqualTo("topEndReached")
+    assertThat(startEvent.getEventName()).isEqualTo("topStartReached")
+    assertThat(rangeEvent.getEventName()).isEqualTo("topVisibleRangeChange")
+  }
 }
