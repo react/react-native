@@ -114,6 +114,21 @@ static UIEdgeInsets RCTWindowSafeAreaInsetsInView(UIView *view)
       MAX(0, insets.right - (CGRectGetMaxX(bounds) - CGRectGetMaxX(frame))));
 }
 
+// The frame of a view without its transform.
+//
+// `UIView.frame` includes the view's transform. Sticky headers (and anything else moved with
+// `transform`) report a different `frame` on every scroll, even though nothing was laid out
+// differently. maintainVisibleContentPosition tracks layout shifts only, so it must not read
+// the transform: a sticky header that follows the scroll position would otherwise be picked as
+// the anchor, and its movement would be applied to `contentOffset`, cancelling animated scrolls.
+static CGRect RCTLayoutFrameOfView(UIView *view)
+{
+  CGSize size = view.bounds.size;
+  CGPoint anchorPoint = view.layer.anchorPoint;
+  return CGRectMake(
+      view.center.x - size.width * anchorPoint.x, view.center.y - size.height * anchorPoint.y, size.width, size.height);
+}
+
 static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windowSafeAreaInset)
 {
   return RCTRoundPixelValue(contentInset) > RCTRoundPixelValue(windowSafeAreaInset) ? 0 : contentInset;
@@ -1313,10 +1328,11 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   CGFloat firstVisibleViewPosition = CGFLOAT_MAX;
   for (NSUInteger index = minIndex; index < subviews.count; ++index) {
     UIView *subview = subviews[index];
+    CGRect subviewFrame = RCTLayoutFrameOfView(subview);
 
     // Compute the position of the end of the child
-    CGFloat position = horizontal ? subview.frame.origin.x + subview.frame.size.width
-                                  : subview.frame.origin.y + subview.frame.size.height;
+    CGFloat position =
+        horizontal ? subviewFrame.origin.x + subviewFrame.size.width : subviewFrame.origin.y + subviewFrame.size.height;
 
     // If we encounter a zero-sized view as the first subview, assume it's the anchor without
     // checking anything else.
@@ -1330,8 +1346,7 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     // https://github.com/react/react-native/pull/57959#issuecomment-6341492122
     // https://github.com/LegendApp/legend-list/blob/v3.7.0/src/components/ScrollAdjust.native.tsx#L15-L24
     // https://github.com/LegendApp/legend-list/blob/v3.7.0/src/components/ListComponent.tsx#L246-L257
-    if (index == (NSUInteger)minIndex && CGSizeEqualToSize(subview.frame.size, CGSizeZero) &&
-        position > currentScroll) {
+    if (index == (NSUInteger)minIndex && CGSizeEqualToSize(subviewFrame.size, CGSizeZero) && position > currentScroll) {
       firstVisibleView = subview;
       break;
     }
@@ -1348,7 +1363,7 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     return;
   }
 
-  _prevFirstVisibleFrame = firstVisibleView.frame;
+  _prevFirstVisibleFrame = RCTLayoutFrameOfView(firstVisibleView);
   _firstVisibleView = firstVisibleView;
   _firstVisibleViewTag = firstVisibleView.tag;
 }
@@ -1361,8 +1376,10 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 {
   NSArray<UIView *> *subviews = _contentView.subviews;
   return [subviews sortedArrayUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-    CGFloat offsetA = horizontal ? CGRectGetMinX(a.frame) : CGRectGetMinY(a.frame);
-    CGFloat offsetB = horizontal ? CGRectGetMinX(b.frame) : CGRectGetMinY(b.frame);
+    CGRect frameA = RCTLayoutFrameOfView(a);
+    CGRect frameB = RCTLayoutFrameOfView(b);
+    CGFloat offsetA = horizontal ? CGRectGetMinX(frameA) : CGRectGetMinY(frameA);
+    CGFloat offsetB = horizontal ? CGRectGetMinX(frameB) : CGRectGetMinY(frameB);
     if (offsetA != offsetB) {
       return offsetA < offsetB ? NSOrderedAscending : NSOrderedDescending;
     }
@@ -1403,8 +1420,9 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 
   std::optional<int> autoscrollThreshold = props.maintainVisibleContentPosition.value().autoscrollToTopThreshold;
   BOOL horizontal = _scrollView.contentSize.width > self.frame.size.width;
+  CGRect newFrame = RCTLayoutFrameOfView(_firstVisibleView);
   if (horizontal) {
-    CGFloat deltaX = _firstVisibleView.frame.origin.x - _prevFirstVisibleFrame.origin.x;
+    CGFloat deltaX = newFrame.origin.x - _prevFirstVisibleFrame.origin.x;
     if (ABS(deltaX) > 0.5) {
       CGFloat x = _scrollView.contentOffset.x;
       [self _forceDispatchNextScrollEvent];
@@ -1417,7 +1435,6 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
       }
     }
   } else {
-    CGRect newFrame = _firstVisibleView.frame;
     CGFloat deltaY = newFrame.origin.y - _prevFirstVisibleFrame.origin.y;
     if (ABS(deltaY) > 0.5) {
       CGFloat y = _scrollView.contentOffset.y;
