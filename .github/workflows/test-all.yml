@@ -11,6 +11,7 @@ on:
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 concurrency:
   # A new push to a pull request makes the previous run obsolete, so cancel it

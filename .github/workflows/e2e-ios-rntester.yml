@@ -3,6 +3,7 @@ name: E2E iOS RNTester
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 on:
   workflow_call:
@@ -13,6 +14,18 @@ on:
       retry-attempt:
         type: number
         default: 0
+      artifact-run-id:
+        description: Run to take the app artifacts from; defaults to this run
+        type: string
+        default: ''
+      flows-ref:
+        description: Ref to take the Maestro flows from; defaults to the checked-out tree
+        type: string
+        default: ''
+      argent-label:
+        description: Label the calling workflow is registered under on Argent Cloud
+        type: string
+        required: true
     outputs:
       status:
         description: 'The result of the E2E tests (success or failure)'
@@ -23,10 +36,11 @@ on:
 
 jobs:
   test:
-    # Standard arm64 runner: the simulator runs natively, and standard runners
-    # aren't billed for public repositories. RNTesterApp is built for both
-    # x86_64 and arm64 simulators.
-    runs-on: macos-26
+    # A pull_request run has no id token to log into the remote simulators
+    # with; the suite runs on request from e2e-ios-on-demand.yml instead.
+    if: github.event_name != 'pull_request'
+    # The tests drive a simulator on a remote macOS host, so Linux is enough.
+    runs-on: ubuntu-latest
     outputs:
       # Matrix legs only keep the last value written to an output name, so each
       # flavor writes its own.
@@ -66,6 +80,20 @@ jobs:
         with:
           name: RNTesterApp-NewArch-${{ matrix.flavor }}
           path: /tmp/RNTesterBuild/RNTester.app
+          run-id: ${{ inputs.artifact-run-id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Checkout the Maestro flows under test
+        if: ${{ steps.test-state.outputs.should-run == 'true' && inputs.flows-ref != '' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.flows-ref }}
+          path: .flows-under-test
+          sparse-checkout: packages/rn-tester/.maestro
+      - name: Use the Maestro flows under test
+        if: ${{ steps.test-state.outputs.should-run == 'true' && inputs.flows-ref != '' }}
+        run: |
+          rm -rf packages/rn-tester/.maestro
+          mv .flows-under-test/packages/rn-tester/.maestro packages/rn-tester/.maestro
       - name: Check downloaded folder content
         if: steps.test-state.outputs.should-run == 'true'
         run: ls -lR /tmp/RNTesterBuild
@@ -78,6 +106,7 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/maestro-ios
         with:
+          argent-label: ${{ inputs.argent-label }}
           app-path: '/tmp/RNTesterBuild/RNTester.app'
           app-id: com.meta.RNTester.localDevelopment
           maestro-flow: ./packages/rn-tester/.maestro/
@@ -151,13 +180,18 @@ jobs:
     steps:
       - id: check
         env:
+          TEST_RESULT: ${{ needs.test.result }}
           DEBUG_RESULT: ${{ needs.test.outputs.debug-result }}
           RELEASE_RESULT: ${{ needs.test.outputs.release-result }}
         # A missing result means the leg did not get as far as classifying
-        # itself, which is treated like an incomplete run.
+        # itself, which is treated like an incomplete run. A skipped test job
+        # is not a failure: the tests do not run on a pull_request run.
         run: |
           echo "Debug: ${DEBUG_RESULT:-<missing>}, Release: ${RELEASE_RESULT:-<missing>}"
-          if [[ "$DEBUG_RESULT" == "passed" && "$RELEASE_RESULT" == "passed" ]]; then
+          if [[ "$TEST_RESULT" == "skipped" ]]; then
+            echo "status=success" >> $GITHUB_OUTPUT
+            echo "retryable=false" >> $GITHUB_OUTPUT
+          elif [[ "$DEBUG_RESULT" == "passed" && "$RELEASE_RESULT" == "passed" ]]; then
             echo "status=success" >> $GITHUB_OUTPUT
             echo "retryable=false" >> $GITHUB_OUTPUT
           elif [[ "$DEBUG_RESULT" == "failed" || "$RELEASE_RESULT" == "failed" ]]; then
