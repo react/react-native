@@ -72,4 +72,15 @@ class BackgroundImageURLLoaderTest {
       assertThat(loader.imageForUri(uri)).isNull()
     }
   }
+
+  @Test
+  fun testSkipsLoadWithoutImagePipeline() {
+    val context = RuntimeEnvironment.getApplication()
+    ImagePipelineFactory.shutDown()
+    val loader = BackgroundImageURLLoader(context) {}
+    val uri = "res:/${android.R.drawable.btn_star}"
+    val layer = BackgroundImageLayer.parse(JavaOnlyMap.of("type", "url", "uri", uri), context)
+    loader.loadBackgroundImages(listOfNotNull(layer))
+    assertThat(loader.imageForUri(uri)).isNull()
+  }
 }
