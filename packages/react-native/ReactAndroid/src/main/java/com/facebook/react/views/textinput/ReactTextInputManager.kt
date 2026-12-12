@@ -922,6 +922,11 @@ public open class ReactTextInputManager public constructor() :
     view.maybeUpdateTypeface()
   }
 
+  override fun onDropViewInstance(view: ReactEditText) {
+    TextLayoutManager.deleteCachedSpannableForTag(view.id)
+    super.onDropViewInstance(view)
+  }
+
   override fun addEventEmitters(reactContext: ThemedReactContext, editText: ReactEditText) {
     editText.setEventDispatcher(getEventDispatcher(reactContext, editText))
     editText.addTextChangedListener(ReactTextInputTextWatcher(reactContext, editText))
