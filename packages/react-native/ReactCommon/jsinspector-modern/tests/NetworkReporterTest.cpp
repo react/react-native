@@ -976,6 +976,71 @@ TEST_P(NetworkReporterTest, testReportsDecodedBodyLengthForImages) {
           AtJsonPtr("/args/data/decodedBodyLength", 0))));
 }
 
+TEST_P(NetworkReporterTest, testReportsCachedRequestsToTracingDomain) {
+  this->startTracing();
+
+  auto reportCachedResponse = [](const std::string& requestId,
+                                 bool fromDiskCache) {
+    NetworkReporter::getInstance().reportRequestStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/cached",
+            .httpMethod = "GET",
+        },
+        0,
+        std::nullopt);
+    if (!fromDiskCache) {
+      NetworkReporter::getInstance().reportServedFromCache(requestId);
+    }
+    NetworkReporter::getInstance().reportConnectionTiming(
+        requestId, std::nullopt);
+    NetworkReporter::getInstance().reportResponseStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/cached",
+            .statusCode = 200,
+            .headers = Headers{{"Content-Type", "application/json"}},
+            .fromDiskCache = fromDiskCache,
+        },
+        1024);
+    NetworkReporter::getInstance().reportResponseEnd(requestId, 0);
+  };
+
+  reportCachedResponse("memory-cached", false);
+  reportCachedResponse("disk-cached", true);
+
+  auto allTraceEvents = endTracingAndCollectEvents();
+
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceMarkAsCached"),
+          AtJsonPtr("/cat", "devtools.timeline"),
+          AtJsonPtr("/ph", "I"),
+          AtJsonPtr("/s", "t"),
+          AtJsonPtr("/tid", oscompat::getCurrentThreadId()),
+          AtJsonPtr("/pid", oscompat::getCurrentProcessId()),
+          AtJsonPtr("/args/data/requestId", "memory-cached"))));
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceReceiveResponse"),
+          AtJsonPtr("/args/data/requestId", "memory-cached"),
+          AtJsonPtr("/args/data/fromCache", false))));
+
+  EXPECT_THAT(
+      allTraceEvents,
+      Not(Contains(AllOf(
+          AtJsonPtr("/name", "ResourceMarkAsCached"),
+          AtJsonPtr("/args/data/requestId", "disk-cached")))));
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceReceiveResponse"),
+          AtJsonPtr("/args/data/requestId", "disk-cached"),
+          AtJsonPtr("/args/data/fromCache", true))));
+}
+
 struct NetworkReporterTracingTestParams {
   bool enableNetworkDomain;
 
