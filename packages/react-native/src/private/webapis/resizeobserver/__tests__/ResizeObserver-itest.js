@@ -2978,6 +2978,53 @@ describe('ResizeObserver', () => {
       const [secondEntries] = callback.mock.calls[1];
       expect(secondEntries.map(entry => entry.target)).toEqual([nodeB]);
     });
+
+    it('should deliver a deeper target resized with setNativeProps from a callback on a follow-up loop round', () => {
+      const parentRef = createRef<HostInstance>();
+      const childRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View style={{width: 100, height: 100}} ref={parentRef}>
+            <View style={{width: 50, height: 50}} ref={childRef} />
+          </View>,
+        );
+      });
+
+      const parent = nullthrows(parentRef.current);
+      const child = nullthrows(childRef.current);
+      const events: Array<string> = [];
+
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(entries => {
+          for (const entry of entries) {
+            const width = entry.contentRect.width;
+            if (entry.target === parent) {
+              events.push(`parent ${width}`);
+              if (width === 120) {
+                child.setNativeProps({style: {width: 80}});
+              }
+            } else {
+              events.push(`child ${width}`);
+            }
+          }
+        });
+        observer.observe(parent);
+        observer.observe(child);
+      });
+      expect(events).toEqual(['parent 100', 'child 50']);
+
+      events.length = 0;
+      Fantom.runTask(() => {
+        parent.setNativeProps({style: {width: 120}});
+        Fantom.scheduleTask(() => {
+          events.push('next task');
+        });
+      });
+
+      expect(events).toEqual(['parent 120', 'child 80', 'next task']);
+    });
   });
 
   describe('resize loop error', () => {
@@ -3060,6 +3107,34 @@ describe('ResizeObserver', () => {
 
       expect(callback).toHaveBeenCalledTimes(2);
       expectNoResizeLoopError();
+    });
+
+    it('should report a loop error when a callback resizes its own target with setNativeProps', () => {
+      const nodeRef = createRef<HostInstance>();
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<View style={{width: 100, height: 50}} ref={nodeRef} />);
+      });
+
+      const node = nullthrows(nodeRef.current);
+      const callback: ResizeObserverMockCallback = jest.fn(entries => {
+        if (entries[0].contentRect.width === 100) {
+          node.setNativeProps({style: {width: 120}});
+        }
+      });
+
+      Fantom.runTask(() => {
+        observer = new ResizeObserver(callback);
+        observer.observe(node);
+      });
+
+      // The new size is at the depth just delivered, so it's skipped.
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(consoleErrorMock).toHaveBeenCalledTimes(1);
+      expect(consoleErrorMock.mock.lastCall[0]).toBe(
+        'ResizeObserver loop completed with undelivered notifications.',
+      );
     });
   });
 

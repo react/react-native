@@ -459,7 +459,7 @@ void UIManager::dispatchCommand(
   }
 }
 
-void UIManager::setNativeProps_DEPRECATED(
+ShadowTree::CommitStatus UIManager::setNativeProps_DEPRECATED(
     const std::shared_ptr<const ShadowNode>& shadowNode,
     RawProps rawProps) const {
   auto& family = shadowNode->getFamily();
@@ -483,13 +483,14 @@ void UIManager::setNativeProps_DEPRECATED(
     }
   }
 
+  auto commitStatus = ShadowTree::CommitStatus::Cancelled;
   shadowTreeRegistry_.visit(
       family.getSurfaceId(), [&](const ShadowTree& shadowTree) {
         // The lambda passed to `commit` may be executed multiple times.
         // We need to create fresh copy of the `RawProps` object each time.
         auto ancestorShadowNode =
             shadowTree.getCurrentRevision().rootShadowNode;
-        shadowTree.commit(
+        commitStatus = shadowTree.commit(
             [&](const RootShadowNode& oldRootShadowNode) {
               auto rootNode = oldRootShadowNode.cloneTree(
                   family, [&](const ShadowNode& oldShadowNode) {
@@ -511,6 +512,20 @@ void UIManager::setNativeProps_DEPRECATED(
             },
             {/* default commit options */});
       });
+  return commitStatus;
+}
+
+void UIManager::setNativeProps_DEPRECATED(
+    jsi::Runtime& /*runtime*/,
+    const std::shared_ptr<const ShadowNode>& shadowNode,
+    RawProps rawProps) const {
+  if (setNativeProps_DEPRECATED(shadowNode, std::move(rawProps)) ==
+      ShadowTree::CommitStatus::Succeeded) {
+    // As `completeSurface` does, so that reads later in the task see these
+    // props even if the task read this surface before the call.
+    lazyShadowTreeRevisionConsistencyManager_->updateCurrentRevision(
+        shadowNode->getSurfaceId());
+  }
 }
 
 void UIManager::sendAccessibilityEvent(
