@@ -12,6 +12,7 @@
 #include <React/View.h>
 #include <react/renderer/attributedstring/AttributedString.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,20 @@ class TextInputEventEmitter : public ViewEventEmitter {
     std::vector<std::string> whenValues;
   };
 
+  struct PasteFile {
+    std::string blobId;
+    int64_t size{0};
+    std::string type;
+    std::string name;
+    double lastModified{0};
+  };
+
+  struct PasteMetrics {
+    std::vector<std::string> types;
+    std::optional<std::string> text;
+    std::vector<PasteFile> files;
+  };
+
   void onFocus(const Metrics &textInputMetrics) const;
   void onBlur(const Metrics &textInputMetrics) const;
   void onChange(const Metrics &textInputMetrics) const;
@@ -64,6 +79,7 @@ class TextInputEventEmitter : public ViewEventEmitter {
   void onKeyPress(const KeyPressMetrics &keyPressMetrics) const;
   void onScroll(const Metrics &textInputMetrics) const;
   void onInsertInputSuggestion(const InputSuggestionMetrics &inputSuggestionMetrics) const;
+  void onPaste(const PasteMetrics &pasteMetrics) const;
 
  private:
   void dispatchTextInputEvent(

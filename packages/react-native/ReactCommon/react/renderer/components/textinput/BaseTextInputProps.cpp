@@ -134,6 +134,12 @@ BaseTextInputProps::BaseTextInputProps(
           rawProps,
           "acceptDragAndDropTypes",
           sourceProps.acceptDragAndDropTypes,
+          {})),
+      acceptPasteTypes(convertRawProp(
+          context,
+          rawProps,
+          "acceptPasteTypes",
+          sourceProps.acceptPasteTypes,
           {})) {}
 
 void BaseTextInputProps::setProp(
@@ -234,6 +240,7 @@ void BaseTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(multiline);
     RAW_SET_PROP_SWITCH_CASE_BASIC(disableKeyboardShortcuts);
     RAW_SET_PROP_SWITCH_CASE_BASIC(acceptDragAndDropTypes);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(acceptPasteTypes);
   }
 }
 

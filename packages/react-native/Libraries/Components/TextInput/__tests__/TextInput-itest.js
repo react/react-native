@@ -228,6 +228,113 @@ describe('<TextInput>', () => {
       });
     });
 
+    describe('onPaste', () => {
+      it('is called with the pasted text', () => {
+        const root = Fantom.createRoot();
+        const nodeRef = createRef<HostInstance>();
+        const onPaste = jest.fn();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TextInput
+              onPaste={event => {
+                onPaste(event.nativeEvent.clipboardData);
+              }}
+              ref={nodeRef}
+            />,
+          );
+        });
+
+        Fantom.dispatchNativeEvent(nodeRef, 'paste', {
+          clipboardData: {types: ['text/plain'], text: 'hello', files: []},
+        });
+
+        expect(onPaste).toHaveBeenCalledTimes(1);
+        const [clipboardData] = onPaste.mock.lastCall;
+        expect(clipboardData.types).toEqual(['text/plain']);
+        expect(clipboardData.getData('text/plain')).toBe('hello');
+        expect(clipboardData.getData('Text')).toBe('hello');
+        expect(clipboardData.getData('text/html')).toBe('');
+        expect(clipboardData.files).toEqual([]);
+      });
+
+      it('delivers pasted files as File objects', () => {
+        const File = require('../../../Blob/File').default;
+        const root = Fantom.createRoot();
+        const nodeRef = createRef<HostInstance>();
+        const onPaste = jest.fn();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TextInput
+              acceptPasteTypes={['image/*']}
+              onPaste={event => {
+                onPaste(event.nativeEvent.clipboardData);
+              }}
+              ref={nodeRef}
+            />,
+          );
+        });
+
+        Fantom.dispatchNativeEvent(nodeRef, 'paste', {
+          clipboardData: {
+            types: ['Files'],
+            files: [
+              {
+                blobId: 'pasted-blob',
+                offset: 0,
+                size: 42,
+                type: 'image/png',
+                name: 'image.png',
+                lastModified: 1000,
+              },
+            ],
+          },
+        });
+
+        expect(onPaste).toHaveBeenCalledTimes(1);
+        const [clipboardData] = onPaste.mock.lastCall;
+        expect(clipboardData.types).toEqual(['Files']);
+        expect(clipboardData.getData('text/plain')).toBe('');
+        expect(clipboardData.files).toHaveLength(1);
+        const [file] = clipboardData.files;
+        expect(file).toBeInstanceOf(File);
+        expect(file.name).toBe('image.png');
+        expect(file.type).toBe('image/png');
+        expect(file.size).toBe(42);
+        expect(file.lastModified).toBe(1000);
+      });
+
+      it('warns that preventDefault does not cancel the paste', () => {
+        const root = Fantom.createRoot();
+        const nodeRef = createRef<HostInstance>();
+        const originalConsoleWarn = console.warn;
+        const warn = jest.fn();
+        // $FlowExpectedError[cannot-write]
+        console.warn = warn;
+
+        Fantom.runTask(() => {
+          root.render(
+            <TextInput
+              onPaste={event => {
+                event.preventDefault();
+              }}
+              ref={nodeRef}
+            />,
+          );
+        });
+
+        Fantom.dispatchNativeEvent(nodeRef, 'paste', {
+          clipboardData: {types: ['text/plain'], text: 'hello', files: []},
+        });
+
+        // $FlowExpectedError[cannot-write]
+        console.warn = originalConsoleWarn;
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.lastCall[0]).toContain('does not cancel the paste');
+      });
+    });
+
     describe('onEndEditing', () => {
       it('is called when the end editing native event is dispatched', () => {
         const root = Fantom.createRoot();

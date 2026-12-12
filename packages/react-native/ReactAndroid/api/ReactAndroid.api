@@ -6319,6 +6319,7 @@ public class com/facebook/react/views/textinput/ReactEditText : androidx/appcomp
 	public final fun setOnKeyPress (Z)V
 	public final fun setOverflow (Ljava/lang/String;)V
 	public final fun setPlaceholder (Ljava/lang/String;)V
+	protected final fun setReceiveContentListener ([Ljava/lang/String;Landroidx/core/view/OnReceiveContentListener;)V
 	public final fun setReturnKeyType (Ljava/lang/String;)V
 	public final fun setScrollWatcher (Lcom/facebook/react/views/textinput/ScrollWatcher;)V
 	public final fun setSelectTextOnFocus (Z)V
@@ -6368,6 +6369,7 @@ public class com/facebook/react/views/textinput/ReactTextInputManager : com/face
 	public fun receiveCommand (Lcom/facebook/react/views/textinput/ReactEditText;ILcom/facebook/react/bridge/ReadableArray;)V
 	public fun receiveCommand (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public final fun setAcceptDragAndDropTypes (Lcom/facebook/react/views/textinput/ReactEditText;Lcom/facebook/react/bridge/ReadableArray;)V
+	public final fun setAcceptPasteTypes (Lcom/facebook/react/views/textinput/ReactEditText;Lcom/facebook/react/bridge/ReadableArray;)V
 	public final fun setAllowFontScaling (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
 	public final fun setAutoCapitalize (Lcom/facebook/react/views/textinput/ReactEditText;Lcom/facebook/react/bridge/Dynamic;)V
 	public final fun setAutoCorrect (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/Boolean;)V

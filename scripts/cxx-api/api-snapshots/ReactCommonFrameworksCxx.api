@@ -810,6 +810,7 @@ class facebook::react::BaseTextInputProps : public facebook::react::ViewProps, p
   public int maxLength;
   public int mostRecentEventCount;
   public std::optional<std::vector<std::string>> acceptDragAndDropTypes;
+  public std::optional<std::vector<std::string>> acceptPasteTypes;
   public std::string autoCapitalize;
   public std::string defaultValue;
   public std::string placeholder;
@@ -2513,6 +2514,7 @@ class facebook::react::TextInputEventEmitter : public facebook::react::ViewEvent
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
+  public void onPaste(const facebook::react::TextInputEventEmitter::PasteMetrics& pasteMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
@@ -2552,6 +2554,20 @@ struct facebook::react::TextInputEventEmitter::Metrics {
   public std::string text;
 }
 
+struct facebook::react::TextInputEventEmitter::PasteFile {
+  public double lastModified;
+  public int64_t size;
+  public std::string blobId;
+  public std::string name;
+  public std::string type;
+}
+
+struct facebook::react::TextInputEventEmitter::PasteMetrics {
+  public std::optional<std::string> text;
+  public std::vector<facebook::react::TextInputEventEmitter::PasteFile> files;
+  public std::vector<std::string> types;
+}
+
 class facebook::react::TextInputState {
   public TextInputState() = default;
   public TextInputState(facebook::react::AttributedStringBox attributedStringBox, facebook::react::AttributedString reactTreeAttributedString, facebook::react::ParagraphAttributes paragraphAttributes, int64_t mostRecentEventCount);
@@ -2559,6 +2575,7 @@ class facebook::react::TextInputState {
   public facebook::react::AttributedStringBox attributedStringBox;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public int64_t mostRecentEventCount;
+  public std::shared_ptr<void> bridgeModuleDecorator;
 }
 
 class facebook::react::TextLayoutLinesProvider {

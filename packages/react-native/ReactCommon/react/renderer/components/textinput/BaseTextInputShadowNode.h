@@ -164,12 +164,13 @@ class BaseTextInputShadowNode
     }
 
     const auto &props = BaseShadowNode::getConcreteProps();
-    BaseShadowNode::setStateData(
-        TextInputState{
-            AttributedStringBox{reactTreeAttributedString},
-            reactTreeAttributedString,
-            props.paragraphAttributes,
-            props.mostRecentEventCount});
+    auto newStateData = TextInputState{
+        AttributedStringBox{reactTreeAttributedString},
+        reactTreeAttributedString,
+        props.paragraphAttributes,
+        props.mostRecentEventCount};
+    newStateData.bridgeModuleDecorator = stateData.bridgeModuleDecorator;
+    BaseShadowNode::setStateData(std::move(newStateData));
   }
 
   /*
