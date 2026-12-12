@@ -20,6 +20,8 @@
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/view/LayoutConformanceComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
+#include <react/renderer/components/virtuallist/RNVirtualListComponentDescriptor.h>
+#include <react/renderer/components/virtuallist/RNVirtualListSlotComponentDescriptor.h>
 
 namespace facebook::react {
 
@@ -39,6 +41,8 @@ inline ComponentRegistryFactory getDefaultComponentRegistryFactory(std::shared_p
       providerRegistry->add(concreteComponentDescriptorProvider<SelectableParagraphComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<TextComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+      providerRegistry->add(concreteComponentDescriptorProvider<RNVirtualListComponentDescriptor>());
+      providerRegistry->add(concreteComponentDescriptorProvider<RNVirtualListSlotComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<ModalHostViewComponentDescriptor>());
       providerRegistry->add(
           concreteComponentDescriptorProvider<FantomTextInputComponentDescriptor<FantomAndroidTextInputName>>());
