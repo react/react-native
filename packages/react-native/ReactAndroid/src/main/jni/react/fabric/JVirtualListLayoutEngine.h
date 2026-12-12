@@ -24,6 +24,7 @@ class JVirtualListLayoutEngine : public facebook::jni::HybridClass<JVirtualListL
   friend HybridBase;
 
   void setItemCount(jint count);
+  void setItemKeys(facebook::jni::alias_ref<facebook::jni::JArrayClass<facebook::jni::JString>> keys);
   void setSlotCount(jint count);
   void setViewportHeight(jdouble height);
   void setEstimatedItemHeight(jdouble height);

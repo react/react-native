@@ -35,13 +35,18 @@ void AndroidEventBeat::tick() const {
 void AndroidEventBeat::request() const {
   bool alreadyRequested = isEventBeatRequested_;
   EventBeat::request();
-  if (!alreadyRequested) {
+  if (!alreadyRequested && javaUIManager_) {
     // Notifies java side that an event will be dispatched (e.g. LayoutEvent)
     static auto onRequestEventBeat =
         jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
             ->getMethod<void()>("onRequestEventBeat");
     onRequestEventBeat(javaUIManager_);
   }
+}
+
+void AndroidEventBeat::requestSynchronous(Tag tag) const {
+  EventBeat::requestSynchronous(tag);
+  induce();
 }
 
 } // namespace facebook::react

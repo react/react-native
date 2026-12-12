@@ -2258,6 +2258,7 @@ public class com/facebook/react/fabric/FabricUIManager : com/facebook/react/brid
 	public fun dispatchCommand (IILjava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun dispatchCommand (ILjava/lang/String;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun findNextFocusableElement (III)Ljava/lang/Integer;
+	public fun flushPendingMountItemsSynchronously ()V
 	public fun getColor (I[Ljava/lang/String;)Ljava/lang/Integer;
 	public fun getEventDispatcher ()Lcom/facebook/react/uimanager/events/EventDispatcher;
 	public fun getPerformanceCounters ()Ljava/util/Map;
@@ -5151,6 +5152,7 @@ public abstract interface class com/facebook/react/viewmanagers/RNVirtualListMan
 	public abstract fun setContentInsetTop (Landroid/view/View;F)V
 	public abstract fun setEstimatedItemHeight (Landroid/view/View;F)V
 	public abstract fun setItemCount (Landroid/view/View;I)V
+	public abstract fun setItemKeys (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;)V
 	public abstract fun setPrefetchDistance (Landroid/view/View;F)V
 	public abstract fun setShowsVerticalScrollIndicator (Landroid/view/View;Z)V
 	public abstract fun setSlotCount (Landroid/view/View;I)V

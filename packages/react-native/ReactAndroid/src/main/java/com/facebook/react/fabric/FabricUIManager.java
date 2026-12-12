@@ -1339,10 +1339,12 @@ public class FabricUIManager
       UiThreadUtil.assertOnUiThread();
       EventEmitterWrapper eventEmitter = mMountingManager.getEventEmitter(surfaceId, reactTag);
       if (eventEmitter != null) {
-        // add() returns true only if there are no equivalent events already in the set
-        boolean firstEventForFrame =
-            mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
-        if (firstEventForFrame) {
+        // Deduplicate coalescable events within the same frame, but never drop non-coalescable
+        // ones.
+        boolean shouldDispatch =
+            !canCoalesceEvent
+                || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
+        if (shouldDispatch) {
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
@@ -1351,6 +1353,19 @@ public class FabricUIManager
 
     mMountingManager.dispatchEvent(
         surfaceId, reactTag, eventName, canCoalesceEvent, params, eventCategory, eventTimestamp);
+  }
+
+  /**
+   * Synchronously flushes any mount items enqueued by a synchronous UI-thread JS commit so newly
+   * bound native views and measurements are visible within the same frame.
+   */
+  @UiThread
+  @ThreadConfined(UI)
+  public void flushPendingMountItemsSynchronously() {
+    UiThreadUtil.assertOnUiThread();
+    if (!mDestroyed && mMountItemDispatcher.hasPendingItems()) {
+      mMountItemDispatcher.tryDispatchMountItems();
+    }
   }
 
   @Override

@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) CGFloat measuredItemHeight;
 @property (nonatomic, weak, nullable) id<RCTVirtualListSlotDelegate> slotDelegate;
 
+- (void)updateShadowStateOffsetY:(CGFloat)offsetY;
+
 @end
 
 NS_ASSUME_NONNULL_END

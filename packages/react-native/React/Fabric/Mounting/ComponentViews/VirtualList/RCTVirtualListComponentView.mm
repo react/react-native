@@ -31,7 +31,10 @@ using namespace facebook::react;
   VirtualListLayoutEngine _engine;
   VirtualListLayoutEngine::LayoutPlan _plan;
   NSMutableDictionary<NSNumber *, RCTVirtualListSlotComponentView *> *_slotViews;
+  RNVirtualListShadowNode::ConcreteState::Shared _state;
   CGFloat _lastContentOffsetY;
+  CGFloat _lastStateContentOffsetY;
+  CFTimeInterval _lastStateUpdateTime;
   BOOL _suppressScrollEvent;
   BOOL _inLayoutPass;
   NSInteger _lastEndReachedItemCount;
@@ -45,6 +48,8 @@ using namespace facebook::react;
 
     _slotViews = [NSMutableDictionary new];
     _lastContentOffsetY = 0.0;
+    _lastStateContentOffsetY = NAN;
+    _lastStateUpdateTime = 0.0;
     _lastEndReachedItemCount = -1;
 
     _scrollView = [[UIScrollView alloc] initWithFrame:self.bounds];
@@ -103,14 +108,28 @@ using namespace facebook::react;
   [childComponentView removeFromSuperview];
 }
 
+- (void)updateState:(const State::Shared &)state oldState:(const State::Shared &)oldState
+{
+  _state = std::static_pointer_cast<const RNVirtualListShadowNode::ConcreteState>(state);
+}
+
 - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &)oldProps
 {
   const auto &oldViewProps = static_cast<const RNVirtualListProps &>(*_props);
   const auto &newViewProps = static_cast<const RNVirtualListProps &>(*props);
 
   BOOL needsLayout = NO;
+  if (oldViewProps.itemKeys != newViewProps.itemKeys) {
+    _engine.setItemKeys(newViewProps.itemKeys);
+    if (static_cast<NSInteger>(_engine.getItemCount()) != _lastEndReachedItemCount) {
+      _lastEndReachedItemCount = -1;
+    }
+    needsLayout = YES;
+  }
   if (oldViewProps.itemCount != newViewProps.itemCount) {
-    _engine.setItemCount(newViewProps.itemCount);
+    if (newViewProps.itemKeys.empty()) {
+      _engine.setItemCount(newViewProps.itemCount);
+    }
     if (newViewProps.itemCount != _lastEndReachedItemCount) {
       _lastEndReachedItemCount = -1;
     }
@@ -187,8 +206,21 @@ using namespace facebook::react;
   if (fabs(deltaY) > 0.0) {
     _engine.scrollBy(deltaY);
     [self layoutSlotsAllowSyncBind:YES];
+    [self updateShadowScrollOffsetForce:NO];
     [self emitScrollEvent];
   }
+}
+
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate
+{
+  if (!decelerate) {
+    [self updateShadowScrollOffsetForce:YES];
+  }
+}
+
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView
+{
+  [self updateShadowScrollOffsetForce:YES];
 }
 
 #pragma mark - Commands
@@ -203,6 +235,7 @@ using namespace facebook::react;
   _engine.scrollToIndex(static_cast<int32_t>(index));
   [self layoutSlotsAllowSyncBind:!animated];
   [self syncScrollViewContentOffsetAnimated:animated];
+  [self updateShadowScrollOffsetForce:YES];
   [self emitScrollEvent];
 }
 
@@ -211,10 +244,34 @@ using namespace facebook::react;
   _engine.scrollToOffset(offset);
   [self layoutSlotsAllowSyncBind:!animated];
   [self syncScrollViewContentOffsetAnimated:animated];
+  [self updateShadowScrollOffsetForce:YES];
   [self emitScrollEvent];
 }
 
 #pragma mark - Layout & Events
+
+- (void)updateShadowScrollOffsetForce:(BOOL)force
+{
+  if (!_state) {
+    return;
+  }
+  const CGFloat offsetY = _scrollView.contentOffset.y;
+  if (!isnan(_lastStateContentOffsetY) && fabs(offsetY - _lastStateContentOffsetY) < 0.5) {
+    return;
+  }
+  const CFTimeInterval now = CACurrentMediaTime();
+  if (!force && now - _lastStateUpdateTime < 0.1) {
+    return;
+  }
+  _lastStateContentOffsetY = offsetY;
+  _lastStateUpdateTime = now;
+  const Point nextOffset{0.0f, static_cast<Float>(offsetY)};
+  _state->updateState([nextOffset](const RNVirtualListShadowNode::ConcreteState::Data &oldData) {
+    auto next = oldData;
+    next.contentOffset = nextOffset;
+    return std::make_shared<const RNVirtualListShadowNode::ConcreteState::Data>(next);
+  });
+}
 
 - (void)syncScrollViewContentOffsetAnimated:(BOOL)animated
 {
@@ -248,29 +305,18 @@ using namespace facebook::react;
     if (!slot) {
       continue;
     }
+    const CGFloat targetY = viewportOriginY + placement.y;
     CGRect frame = slot.frame;
-    frame.origin.y = viewportOriginY + placement.y;
+    frame.origin.y = targetY;
     slot.frame = frame;
     slot.hidden = !placement.visible;
+    const CGFloat stateOffsetY = (placement.y <= -50000.0) ? -10000.0 : targetY;
+    [slot updateShadowStateOffsetY:stateOffsetY];
   }
 
   if (!_plan.bindRequests.empty()) {
-    const BOOL sync = _plan.hasUrgentBinds && allowSyncBind;
+    const BOOL sync = _plan.hasUrgentBinds && allowSyncBind && self.window != nil;
     [self emitBindSlotsEventSynchronous:sync];
-    if (sync) {
-      _engine.computeLayout(_plan);
-      const CGFloat updatedOriginY = _scrollView.contentOffset.y;
-      for (const auto &placement : _plan.placements) {
-        RCTVirtualListSlotComponentView *slot = _slotViews[@(placement.slotIndex)];
-        if (!slot) {
-          continue;
-        }
-        CGRect frame = slot.frame;
-        frame.origin.y = updatedOriginY + placement.y;
-        slot.frame = frame;
-        slot.hidden = !placement.visible;
-      }
-    }
   }
 
   const int32_t itemCount = _engine.getItemCount();
@@ -302,22 +348,24 @@ using namespace facebook::react;
     event.itemIndices.push_back(req.itemIndex);
   }
   if (synchronous) {
-    emitter.dispatchEvent(
-        "bindSlots",
-        [event](jsi::Runtime &runtime) {
-          auto payload = jsi::Object(runtime);
-          auto slotIndices = jsi::Array(runtime, event.slotIndices.size());
-          auto itemIndices = jsi::Array(runtime, event.itemIndices.size());
-          for (size_t i = 0; i < event.slotIndices.size(); ++i) {
-            slotIndices.setValueAtIndex(runtime, i, event.slotIndices[i]);
-            itemIndices.setValueAtIndex(runtime, i, event.itemIndices[i]);
-          }
-          payload.setProperty(runtime, "slotIndices", slotIndices);
-          payload.setProperty(runtime, "itemIndices", itemIndices);
-          payload.setProperty(runtime, "synchronous", true);
-          return payload;
-        },
-        RawEvent::Category::Discrete);
+    emitter.experimental_flushSync([&emitter, event = std::move(event)]() {
+      emitter.dispatchEvent(
+          "bindSlots",
+          [event](jsi::Runtime &runtime) {
+            auto payload = jsi::Object(runtime);
+            auto slotIndices = jsi::Array(runtime, event.slotIndices.size());
+            auto itemIndices = jsi::Array(runtime, event.itemIndices.size());
+            for (size_t i = 0; i < event.slotIndices.size(); ++i) {
+              slotIndices.setValueAtIndex(runtime, i, event.slotIndices[i]);
+              itemIndices.setValueAtIndex(runtime, i, event.itemIndices[i]);
+            }
+            payload.setProperty(runtime, "slotIndices", slotIndices);
+            payload.setProperty(runtime, "itemIndices", itemIndices);
+            payload.setProperty(runtime, "synchronous", true);
+            return payload;
+          },
+          RawEvent::Category::Discrete);
+    });
   } else {
     emitter.onBindSlots(std::move(event));
   }

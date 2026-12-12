@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -77,10 +78,11 @@ class VirtualListLayoutEngine final {
     const int32_t prevCount = itemCount_;
     itemCount_ = count;
     measuredHeights_.resize(static_cast<size_t>(count), kUnmeasuredHeight);
+    if (!itemKeys_.empty()) {
+      itemKeys_.resize(static_cast<size_t>(count));
+    }
 
     if (count < prevCount) {
-      // Recompute running average when items are truncated.
-      recomputeMeasuredStats();
       // Drop any slot assignments pointing past the new end.
       for (int32_t s = 0; s < slotCount_; ++s) {
         if (slotTargetItem_[s] >= count) {
@@ -98,6 +100,114 @@ class VirtualListLayoutEngine final {
         anchorOffset_ = 0.0;
       }
     }
+    rebuildFenwick();
+    clampAnchor();
+  }
+
+  /**
+   * Updates the ordered item keys (e.g. from `keyExtractor`). Preserves
+   * measured heights across insertions/deletions/reorders via `keyedHeights_`
+   * and keeps the anchor pinned to the same item key (maintainVisibleContentPosition).
+   *
+   * Passing an empty vector clears key tracking without changing `itemCount_`.
+   */
+  void setItemKeys(std::vector<std::string> keys)
+  {
+    if (keys.empty()) {
+      itemKeys_.clear();
+      return;
+    }
+    if (keys == itemKeys_ && static_cast<int32_t>(keys.size()) == itemCount_) {
+      return;
+    }
+
+    std::string prevAnchorKey;
+    if (anchorIndex_ >= 0 && static_cast<size_t>(anchorIndex_) < itemKeys_.size()) {
+      prevAnchorKey = itemKeys_[static_cast<size_t>(anchorIndex_)];
+    }
+
+    std::vector<std::string> prevSlotTargetKeys(static_cast<size_t>(slotCount_));
+    std::vector<std::string> prevSlotBoundKeys(static_cast<size_t>(slotCount_));
+    for (int32_t s = 0; s < slotCount_; ++s) {
+      const int32_t target = slotTargetItem_[s];
+      if (target >= 0 && static_cast<size_t>(target) < itemKeys_.size()) {
+        prevSlotTargetKeys[static_cast<size_t>(s)] = itemKeys_[static_cast<size_t>(target)];
+      }
+      const int32_t bound = slotToItem_[s];
+      if (bound >= 0 && static_cast<size_t>(bound) < itemKeys_.size()) {
+        prevSlotBoundKeys[static_cast<size_t>(s)] = itemKeys_[static_cast<size_t>(bound)];
+      }
+    }
+
+    // Snapshot any measured heights we had under the previous keys before replacing.
+    for (size_t i = 0; i < itemKeys_.size() && i < measuredHeights_.size(); ++i) {
+      if (!itemKeys_[i].empty() && measuredHeights_[i] >= 0.0) {
+        keyedHeights_[itemKeys_[i]] = measuredHeights_[i];
+      }
+    }
+
+    const int32_t nextCount = static_cast<int32_t>(keys.size());
+    std::unordered_map<std::string, int32_t> newKeyToIndex;
+    newKeyToIndex.reserve(keys.size());
+    for (int32_t i = 0; i < nextCount; ++i) {
+      if (!keys[static_cast<size_t>(i)].empty()) {
+        newKeyToIndex.emplace(keys[static_cast<size_t>(i)], i);
+      }
+    }
+
+    itemKeys_ = std::move(keys);
+    itemCount_ = nextCount;
+    measuredHeights_.assign(static_cast<size_t>(nextCount), kUnmeasuredHeight);
+    for (int32_t i = 0; i < nextCount; ++i) {
+      const std::string &k = itemKeys_[static_cast<size_t>(i)];
+      if (!k.empty()) {
+        auto it = keyedHeights_.find(k);
+        if (it != keyedHeights_.end()) {
+          measuredHeights_[static_cast<size_t>(i)] = it->second;
+        }
+      }
+    }
+
+    // Maintain visible content position: keep anchor locked to the same key.
+    if (nextCount == 0) {
+      anchorIndex_ = 0;
+      anchorOffset_ = -contentInsetTop_;
+    } else if (!prevAnchorKey.empty()) {
+      auto it = newKeyToIndex.find(prevAnchorKey);
+      if (it != newKeyToIndex.end()) {
+        anchorIndex_ = it->second;
+      } else if (anchorIndex_ >= nextCount) {
+        anchorIndex_ = nextCount - 1;
+        anchorOffset_ = 0.0;
+      }
+    } else if (anchorIndex_ >= nextCount) {
+      anchorIndex_ = nextCount - 1;
+      anchorOffset_ = 0.0;
+    }
+
+    // Reconcile slot assignments: unassign any slot whose index no longer
+    // points to the same item key so it either adopts JS's remapped
+    // `boundItemIndex` via `onSlotBound` or gets rebound cleanly.
+    for (int32_t s = 0; s < slotCount_; ++s) {
+      const int32_t target = slotTargetItem_[s];
+      if (target >= 0) {
+        const bool sameItemAtIndex = target < nextCount && !prevSlotTargetKeys[static_cast<size_t>(s)].empty() &&
+            itemKeys_[static_cast<size_t>(target)] == prevSlotTargetKeys[static_cast<size_t>(s)];
+        if (!sameItemAtIndex) {
+          unassignSlot(s);
+        }
+      }
+      const int32_t bound = slotToItem_[s];
+      if (bound >= 0) {
+        const bool sameBoundAtIndex = bound < nextCount && !prevSlotBoundKeys[static_cast<size_t>(s)].empty() &&
+            itemKeys_[static_cast<size_t>(bound)] == prevSlotBoundKeys[static_cast<size_t>(s)];
+        if (!sameBoundAtIndex) {
+          slotToItem_[s] = -1;
+        }
+      }
+    }
+
+    rebuildFenwick();
     clampAnchor();
   }
 
@@ -224,14 +334,25 @@ class VirtualListLayoutEngine final {
     if (prev >= 0.0 && std::abs(prev - height) < 0.5) {
       return false;
     }
+    const double prevVal = prev >= 0.0 ? prev : 0.0;
+    const int32_t deltaCount = prev >= 0.0 ? 0 : 1;
+    bitAdd(itemIndex, height - prevVal, deltaCount);
+
     if (prev > 0.0) {
       measuredPositiveSum_ -= prev;
       measuredPositiveCount_--;
+    } else if (prev == 0.0) {
+      measuredZeroCount_--;
     }
     measuredHeights_[static_cast<size_t>(itemIndex)] = height;
     if (height > 0.0) {
       measuredPositiveSum_ += height;
       measuredPositiveCount_++;
+    } else {
+      measuredZeroCount_++;
+    }
+    if (static_cast<size_t>(itemIndex) < itemKeys_.size() && !itemKeys_[static_cast<size_t>(itemIndex)].empty()) {
+      keyedHeights_[itemKeys_[static_cast<size_t>(itemIndex)]] = height;
     }
     if (itemIndex == anchorIndex_) {
       normalizeAnchor();
@@ -278,19 +399,7 @@ class VirtualListLayoutEngine final {
       return;
     }
     const double target = std::max(0.0, offset);
-    double cursor = contentInsetTop_;
-    int32_t idx = 0;
-    while (idx < itemCount_ - 1) {
-      const double h = getItemHeight(idx);
-      if (cursor + h > target) {
-        break;
-      }
-      cursor += h;
-      idx++;
-    }
-    anchorIndex_ = idx;
-    anchorOffset_ = target - cursor;
-    normalizeAnchor();
+    seekContentOffset(target - contentInsetTop_);
     clampAnchor();
   }
 
@@ -429,7 +538,7 @@ class VirtualListLayoutEngine final {
       return contentInsetTop_ + contentInsetBottom_;
     }
     const double est = getEstimatedItemHeight();
-    const int32_t unmeasured = itemCount_ - measuredZeroCount() - measuredPositiveCount_;
+    const int32_t unmeasured = itemCount_ - measuredZeroCount_ - measuredPositiveCount_;
     return contentInsetTop_ + contentInsetBottom_ + measuredPositiveSum_ +
         static_cast<double>(std::max<int32_t>(0, unmeasured)) * est;
   }
@@ -439,33 +548,114 @@ class VirtualListLayoutEngine final {
     if (itemCount_ == 0) {
       return 0.0;
     }
-    double offset = contentInsetTop_;
-    for (int32_t i = 0; i < anchorIndex_; ++i) {
-      offset += getItemHeight(i);
-    }
-    return std::max(0.0, offset + anchorOffset_);
+    return std::max(0.0, contentInsetTop_ + prefixHeight(anchorIndex_) + anchorOffset_);
   }
 
  private:
-  int32_t measuredZeroCount() const
+  void bitAdd(int32_t index, double deltaSum, int32_t deltaCount)
   {
-    int32_t zeros = 0;
-    for (double h : measuredHeights_) {
-      if (h == 0.0) {
-        zeros++;
-      }
+    for (size_t i = static_cast<size_t>(index) + 1; i < bitSum_.size(); i += (i & -i)) {
+      bitSum_[i] += deltaSum;
+      bitCount_[i] += deltaCount;
     }
-    return zeros;
   }
 
-  void recomputeMeasuredStats()
+  void bitQuery(int32_t count, double &outSum, int32_t &outCount) const
   {
+    double sum = 0.0;
+    int32_t cnt = 0;
+    for (size_t i = static_cast<size_t>(count); i > 0; i -= (i & -i)) {
+      sum += bitSum_[i];
+      cnt += bitCount_[i];
+    }
+    outSum = sum;
+    outCount = cnt;
+  }
+
+  /**
+   * Returns exact prefix height of items `[0, count)` in O(log n), combining
+   * measured heights with the current dynamic `getEstimatedItemHeight()` for
+   * unmeasured items.
+   */
+  double prefixHeight(int32_t count) const
+  {
+    if (count <= 0 || itemCount_ == 0) {
+      return 0.0;
+    }
+    const int32_t clamped = std::min(count, itemCount_);
+    double sum = 0.0;
+    int32_t cnt = 0;
+    bitQuery(clamped, sum, cnt);
+    return sum + static_cast<double>(clamped - cnt) * getEstimatedItemHeight();
+  }
+
+  /**
+   * Sets `(anchorIndex_, anchorOffset_)` to match `contentOffset` (measured
+   * from top of item 0, excluding `contentInsetTop_`) in O(log n) using
+   * binary lifting over the Fenwick tree.
+   */
+  void seekContentOffset(double contentTarget)
+  {
+    if (itemCount_ == 0) {
+      anchorIndex_ = 0;
+      anchorOffset_ = -contentInsetTop_;
+      return;
+    }
+    if (contentTarget < 0.0) {
+      anchorIndex_ = 0;
+      anchorOffset_ = contentTarget;
+      return;
+    }
+    const double est = getEstimatedItemHeight();
+    int32_t pos = 0;
+    double accSum = 0.0;
+    int32_t accCnt = 0;
+    int32_t bit = 1;
+    while ((bit << 1) <= itemCount_) {
+      bit <<= 1;
+    }
+    for (; bit > 0; bit >>= 1) {
+      const int32_t nextPos = pos + bit;
+      if (nextPos < itemCount_) {
+        const double candSum = accSum + bitSum_[static_cast<size_t>(nextPos)];
+        const int32_t candCnt = accCnt + bitCount_[static_cast<size_t>(nextPos)];
+        const double candHeight = candSum + static_cast<double>(nextPos - candCnt) * est;
+        if (candHeight <= contentTarget) {
+          pos = nextPos;
+          accSum = candSum;
+          accCnt = candCnt;
+        }
+      }
+    }
+    const double baseHeight = accSum + static_cast<double>(pos - accCnt) * est;
+    anchorIndex_ = pos;
+    anchorOffset_ = contentTarget - baseHeight;
+  }
+
+  void rebuildFenwick()
+  {
+    const size_t n = static_cast<size_t>(itemCount_);
+    bitSum_.assign(n + 1, 0.0);
+    bitCount_.assign(n + 1, 0);
     measuredPositiveSum_ = 0.0;
     measuredPositiveCount_ = 0;
-    for (double h : measuredHeights_) {
-      if (h > 0.0) {
-        measuredPositiveSum_ += h;
-        measuredPositiveCount_++;
+    measuredZeroCount_ = 0;
+    for (size_t i = 0; i < n; ++i) {
+      const double h = measuredHeights_[i];
+      if (h >= 0.0) {
+        bitSum_[i + 1] += h;
+        bitCount_[i + 1] += 1;
+        if (h > 0.0) {
+          measuredPositiveSum_ += h;
+          measuredPositiveCount_++;
+        } else {
+          measuredZeroCount_++;
+        }
+      }
+      const size_t parent = (i + 1) + ((i + 1) & -(i + 1));
+      if (parent <= n) {
+        bitSum_[parent] += bitSum_[i + 1];
+        bitCount_[parent] += bitCount_[i + 1];
       }
     }
   }
@@ -527,6 +717,11 @@ class VirtualListLayoutEngine final {
       anchorOffset_ = -contentInsetTop_;
       return;
     }
+    // For very large single-step jumps, seek in O(log n) instead of stepping
+    // item by item.
+    if (viewportHeight_ > 0.0 && std::abs(anchorOffset_) > viewportHeight_ * 2.0) {
+      seekContentOffset(prefixHeight(anchorIndex_) + anchorOffset_);
+    }
     // Advance forward while anchorOffset_ exceeds current anchor item height.
     while (anchorIndex_ < itemCount_ - 1) {
       const double h = getItemHeight(anchorIndex_);
@@ -552,39 +747,32 @@ class VirtualListLayoutEngine final {
     }
     normalizeAnchor();
 
+    if (viewportHeight_ <= 0.0) {
+      if (anchorIndex_ == 0 && anchorOffset_ < -contentInsetTop_) {
+        anchorOffset_ = -contentInsetTop_;
+      }
+      return;
+    }
+
+    const double totalContentHeight = computeEstimatedContentHeight();
+    if (totalContentHeight <= viewportHeight_) {
+      // Total content fits inside the viewport: pin to top.
+      anchorIndex_ = 0;
+      anchorOffset_ = -contentInsetTop_;
+      return;
+    }
+
     // Clamp top boundary.
     if (anchorIndex_ == 0 && anchorOffset_ < -contentInsetTop_) {
       anchorOffset_ = -contentInsetTop_;
       return;
     }
 
-    if (viewportHeight_ <= 0.0) {
-      return;
-    }
-
-    // Compute exact bottom-most valid (maxAnchorIndex, maxAnchorOffset) by
-    // walking backward from the last item up to `viewportHeight_ - contentInsetBottom_`.
-    double remaining = viewportHeight_ - contentInsetBottom_;
-    int32_t bottomIdx = itemCount_ - 1;
-    while (bottomIdx >= 0) {
-      const double h = getItemHeight(bottomIdx);
-      if (h >= remaining) {
-        break;
-      }
-      remaining -= h;
-      if (bottomIdx == 0) {
-        // Total content fits inside the viewport: pin to top.
-        anchorIndex_ = 0;
-        anchorOffset_ = -contentInsetTop_;
-        return;
-      }
-      bottomIdx--;
-    }
-
-    const double maxAnchorOffset = getItemHeight(bottomIdx) - remaining;
-    if (anchorIndex_ > bottomIdx || (anchorIndex_ == bottomIdx && anchorOffset_ > maxAnchorOffset)) {
-      anchorIndex_ = bottomIdx;
-      anchorOffset_ = maxAnchorOffset;
+    // O(log n) bottom boundary clamp using the Fenwick tree.
+    const double maxScrollOffset = totalContentHeight - viewportHeight_;
+    const double currentScrollOffset = contentInsetTop_ + prefixHeight(anchorIndex_) + anchorOffset_;
+    if (currentScrollOffset > maxScrollOffset) {
+      seekContentOffset(maxScrollOffset - contentInsetTop_);
       normalizeAnchor();
     }
   }
@@ -598,8 +786,14 @@ class VirtualListLayoutEngine final {
   double contentInsetBottom_{0.0};
 
   std::vector<double> measuredHeights_;
+  std::vector<double> bitSum_;
+  std::vector<int32_t> bitCount_;
   double measuredPositiveSum_{0.0};
   int32_t measuredPositiveCount_{0};
+  int32_t measuredZeroCount_{0};
+
+  std::vector<std::string> itemKeys_;
+  std::unordered_map<std::string, double> keyedHeights_;
 
   int32_t anchorIndex_{0};
   double anchorOffset_{0.0};

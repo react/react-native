@@ -48,6 +48,12 @@ export type VirtualListRef = Readonly<{
 export type VirtualListProps<ItemT> = Readonly<{
   data: ?ReadonlyArray<ItemT>,
   renderItem: (info: VirtualListRenderItemInfo<ItemT>) => React.Node,
+  /**
+   * Stable unique key per item. Used by the native layout engine to preserve
+   * cached heights and maintain visible content position across insertions,
+   * prepends, and deletions without disabling slot recycling.
+   */
+  keyExtractor?: ?(item: ItemT, index: number) => string,
   estimatedItemSize?: number,
   slotCount?: number,
   prefetchDistance?: number,
@@ -67,6 +73,7 @@ export type VirtualListProps<ItemT> = Readonly<{
 const DEFAULT_SLOT_COUNT = 20;
 const DEFAULT_ESTIMATED_ITEM_SIZE = 100;
 const DEFAULT_PREFETCH_DISTANCE = 400;
+const EMPTY_KEYS: ReadonlyArray<string> = [];
 
 type SlotProps = Readonly<{
   slotIndex: number,
@@ -106,6 +113,7 @@ function createInitialSlots(
 export default function VirtualList<ItemT>({
   data,
   renderItem,
+  keyExtractor,
   estimatedItemSize = DEFAULT_ESTIMATED_ITEM_SIZE,
   slotCount = DEFAULT_SLOT_COUNT,
   prefetchDistance = DEFAULT_PREFETCH_DISTANCE,
@@ -124,9 +132,54 @@ export default function VirtualList<ItemT>({
     typeof RNVirtualListNativeComponent,
   > | null>(null);
 
+  const itemKeys = useMemo<ReadonlyArray<string>>(() => {
+    if (keyExtractor == null || data == null) {
+      return EMPTY_KEYS;
+    }
+    const keys = new Array<string>(data.length);
+    for (let i = 0; i < data.length; i++) {
+      keys[i] = keyExtractor(data[i], i);
+    }
+    return keys;
+  }, [data, keyExtractor]);
+
   const [slotItems, setSlotItems] = useState<Array<number>>(() =>
     createInitialSlots(slotCount, itemCount),
   );
+  const [prevItemKeys, setPrevItemKeys] =
+    useState<ReadonlyArray<string>>(itemKeys);
+
+  // Remap existing slot bindings to their items' new indices in the same render
+  // when keyed data changes (prepend/insert/delete) so slots keep showing the
+  // same items without losing recycling or flashing.
+  if (itemKeys !== prevItemKeys) {
+    setPrevItemKeys(itemKeys);
+    if (prevItemKeys.length > 0 && itemKeys.length > 0) {
+      const keyToNewIndex = new Map<string, number>();
+      for (let i = 0; i < itemKeys.length; i++) {
+        keyToNewIndex.set(itemKeys[i], i);
+      }
+      const remapped = new Array<number>(slotCount);
+      let changed = slotItems.length !== slotCount;
+      for (let s = 0; s < slotCount; s++) {
+        const prevIdx = s < slotItems.length ? slotItems[s] : -1;
+        let nextIdx = -1;
+        if (prevIdx >= 0 && prevIdx < prevItemKeys.length) {
+          const mapped = keyToNewIndex.get(prevItemKeys[prevIdx]);
+          if (mapped != null) {
+            nextIdx = mapped;
+          }
+        }
+        remapped[s] = nextIdx;
+        if (nextIdx !== prevIdx) {
+          changed = true;
+        }
+      }
+      if (changed) {
+        setSlotItems(remapped);
+      }
+    }
+  }
 
   // Resize slot array cleanly if slotCount prop changes, or clamp out-of-range
   // bindings when data shrinks.
@@ -236,6 +289,7 @@ export default function VirtualList<ItemT>({
       style={[styles.container, style]}
       testID={testID}
       itemCount={itemCount}
+      itemKeys={itemKeys}
       slotCount={slotCount}
       estimatedItemHeight={estimatedItemSize}
       prefetchDistance={prefetchDistance}

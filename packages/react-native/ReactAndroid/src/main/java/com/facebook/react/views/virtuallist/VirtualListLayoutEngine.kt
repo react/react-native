@@ -21,6 +21,8 @@ internal class VirtualListLayoutEngine {
 
   external fun setItemCount(count: Int)
 
+  external fun setItemKeys(keys: Array<String>?)
+
   external fun setSlotCount(count: Int)
 
   external fun setViewportHeight(height: Double)

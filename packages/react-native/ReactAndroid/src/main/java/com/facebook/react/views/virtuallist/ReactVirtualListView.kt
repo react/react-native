@@ -9,6 +9,7 @@ package com.facebook.react.views.virtuallist
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -16,8 +17,13 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.OverScroller
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.WritableNativeMap
+import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.uimanager.PixelUtil.dpToPx
+import com.facebook.react.uimanager.PixelUtil.pxToDp
+import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.common.UIManagerType
 import com.facebook.react.views.view.ReactViewGroup
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -49,8 +55,12 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
   private var bindSlotIndices = IntArray(slotCount)
   private var bindItemIndices = IntArray(slotCount)
 
+  var stateWrapper: StateWrapper? = null
+
   private var lastScrollOffsetPx: Double = 0.0
   private var lastContentHeightPx: Double = 0.0
+  private var lastStateScrollOffsetDp: Double = Double.NaN
+  private var lastStateUpdateMs: Long = 0L
   private var lastEndReachedItemCount: Int = -1
   private var inLayoutPass: Boolean = false
 
@@ -106,6 +116,17 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
     }
   }
 
+  fun setItemKeys(keys: Array<String>?) {
+    engine.setItemKeys(keys)
+    if (keys != null && keys.size != itemCount) {
+      itemCount = keys.size
+      if (itemCount != lastEndReachedItemCount) {
+        lastEndReachedItemCount = -1
+      }
+    }
+    layoutSlots(allowSyncBind = false)
+  }
+
   fun setSlotCount(count: Int) {
     val safe = count.coerceAtLeast(1)
     if (safe != slotCount) {
@@ -152,6 +173,7 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
     stopFling()
     engine.scrollToIndex(index)
     layoutSlots(allowSyncBind = !animated)
+    updateShadowScrollOffset(force = true)
     dispatchScrollEvent()
     awakenScrollBars()
   }
@@ -170,6 +192,7 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
     }
     engine.scrollToOffset(targetPx)
     layoutSlots(allowSyncBind = true)
+    updateShadowScrollOffset(force = true)
     dispatchScrollEvent()
     awakenScrollBars()
   }
@@ -302,6 +325,7 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
         return true
       }
       MotionEvent.ACTION_UP -> {
+        var startedFling = false
         if (isDragging) {
           val vt = velocityTracker
           if (vt != null) {
@@ -311,16 +335,21 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
               lastScrollerY = 0
               scroller.fling(0, 0, 0, vy, 0, 0, Int.MIN_VALUE / 2, Int.MAX_VALUE / 2)
               startFling()
+              startedFling = true
             }
           }
         }
         isDragging = false
         recycleVelocityTracker()
+        if (!startedFling) {
+          updateShadowScrollOffset(force = true)
+        }
         return true
       }
       MotionEvent.ACTION_CANCEL -> {
         isDragging = false
         recycleVelocityTracker()
+        updateShadowScrollOffset(force = true)
         return true
       }
     }
@@ -335,6 +364,7 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
   }
 
   private fun stopFling() {
+    val wasFlinging = isFlinging
     if (isFlinging) {
       isFlinging = false
       Choreographer.getInstance().removeFrameCallback(flingFrameCallback)
@@ -342,6 +372,58 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
     if (!scroller.isFinished) {
       scroller.abortAnimation()
     }
+    if (wasFlinging) {
+      updateShadowScrollOffset(force = true)
+    }
+  }
+
+  private fun applyPlacements(placementCount: Int, syncShadowState: Boolean) {
+    for (i in 0 until placementCount) {
+      val off = i * 4
+      val slotIdx = placementBuf[off]
+      val yPx = placementBuf[off + 2]
+      val visible = placementBuf[off + 3] != 0
+      val slotView = slotViews[slotIdx] ?: continue
+      slotView.setDesiredViewportY(yPx.toFloat())
+      val desiredVis = if (visible) View.VISIBLE else View.INVISIBLE
+      if (slotView.visibility != desiredVis) {
+        slotView.visibility = desiredVis
+      }
+      if (syncShadowState) {
+        val contentYDp =
+            if (yPx <= OFF_SCREEN_THRESHOLD_PX) {
+              OFF_SCREEN_STATE_DP
+            } else {
+              (lastScrollOffsetPx + yPx).toFloat().pxToDp()
+            }
+        slotView.updateShadowStateOffsetYDp(contentYDp)
+      }
+    }
+  }
+
+  private fun updateShadowScrollOffset(force: Boolean) {
+    val wrapper = stateWrapper ?: return
+    val offsetDp = lastScrollOffsetPx.toFloat().pxToDp().toDouble()
+    if (!lastStateScrollOffsetDp.isNaN() && abs(offsetDp - lastStateScrollOffsetDp) < 0.5) {
+      return
+    }
+    val now = SystemClock.uptimeMillis()
+    if (!force && now - lastStateUpdateMs < STATE_UPDATE_THROTTLE_MS) {
+      return
+    }
+    lastStateScrollOffsetDp = offsetDp
+    lastStateUpdateMs = now
+    val stateData = WritableNativeMap()
+    stateData.putDouble("contentOffsetLeft", 0.0)
+    stateData.putDouble("contentOffsetTop", offsetDp)
+    wrapper.updateState(stateData)
+  }
+
+  private fun flushPendingMountItems() {
+    val reactContext = context as? ReactContext ?: return
+    val uiManager =
+        UIManagerHelper.getUIManager(reactContext, UIManagerType.FABRIC) as? FabricUIManager
+    uiManager?.flushPendingMountItemsSynchronously()
   }
 
   private fun layoutSlots(allowSyncBind: Boolean) {
@@ -350,54 +432,40 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
     }
     inLayoutPass = true
     try {
-      val packed = engine.computeLayout(placementBuf, bindBuf, metaBuf)
-      val placementCount = (packed ushr 32).toInt()
-      val bindCount = (packed and 0xFFFFFFFFL).toInt()
+      var lastVisibleIndex = -1
+      var pass = 0
+      while (pass < MAX_SYNC_BIND_PASSES) {
+        pass++
+        val packed = engine.computeLayout(placementBuf, bindBuf, metaBuf)
+        val placementCount = (packed ushr 32).toInt()
+        val bindCount = (packed and 0xFFFFFFFFL).toInt()
 
-      lastScrollOffsetPx = metaBuf[0]
-      lastContentHeightPx = metaBuf[1]
-      val lastVisibleIndex = metaBuf[3].toInt()
-      val hasUrgentBinds = metaBuf[4] > 0.5
+        lastScrollOffsetPx = metaBuf[0]
+        lastContentHeightPx = metaBuf[1]
+        lastVisibleIndex = metaBuf[3].toInt()
+        val hasUrgentBinds = metaBuf[4] > 0.5
 
-      for (i in 0 until placementCount) {
-        val off = i * 4
-        val slotIdx = placementBuf[off]
-        val yPx = placementBuf[off + 2]
-        val visible = placementBuf[off + 3] != 0
-        val slotView = slotViews[slotIdx] ?: continue
-        slotView.translationY = yPx.toFloat()
-        val desiredVis = if (visible) View.VISIBLE else View.INVISIBLE
-        if (slotView.visibility != desiredVis) {
-          slotView.visibility = desiredVis
-        }
-      }
+        val willSyncBind =
+            bindCount > 0 && hasUrgentBinds && allowSyncBind && pass < MAX_SYNC_BIND_PASSES
+        applyPlacements(placementCount, syncShadowState = !willSyncBind)
 
-      if (bindCount > 0) {
-        val sync = hasUrgentBinds && allowSyncBind
-        for (i in 0 until bindCount) {
-          val off = i * 3
-          bindSlotIndices[i] = bindBuf[off]
-          bindItemIndices[i] = bindBuf[off + 1]
-        }
-        dispatchBindSlotsEvent(bindCount, sync)
-        if (sync) {
-          // Re-position any slots that just synchronously committed.
-          val postPacked = engine.computeLayout(placementBuf, bindBuf, metaBuf)
-          val postCount = (postPacked ushr 32).toInt()
-          for (i in 0 until postCount) {
-            val off = i * 4
-            val slotIdx = placementBuf[off]
-            val yPx = placementBuf[off + 2]
-            val visible = placementBuf[off + 3] != 0
-            val slotView = slotViews[slotIdx] ?: continue
-            slotView.translationY = yPx.toFloat()
-            val desiredVis = if (visible) View.VISIBLE else View.INVISIBLE
-            if (slotView.visibility != desiredVis) {
-              slotView.visibility = desiredVis
-            }
+        if (bindCount > 0) {
+          val sync = hasUrgentBinds && allowSyncBind
+          for (i in 0 until bindCount) {
+            val off = i * 3
+            bindSlotIndices[i] = bindBuf[off]
+            bindItemIndices[i] = bindBuf[off + 1]
+          }
+          dispatchBindSlotsEvent(bindCount, sync)
+          if (willSyncBind) {
+            flushPendingMountItems()
+            continue
           }
         }
+        break
       }
+
+      updateShadowScrollOffset(force = !isDragging && !isFlinging)
 
       // Trigger onEndReached when approaching the end of the list.
       if (
@@ -481,5 +549,12 @@ internal class ReactVirtualListView(context: Context) : ReactViewGroup(context) 
   private fun recycleVelocityTracker() {
     velocityTracker?.recycle()
     velocityTracker = null
+  }
+
+  private companion object {
+    const val MAX_SYNC_BIND_PASSES: Int = 3
+    const val OFF_SCREEN_THRESHOLD_PX: Int = -50000
+    const val OFF_SCREEN_STATE_DP: Float = -10000f
+    const val STATE_UPDATE_THROTTLE_MS: Long = 100L
   }
 }

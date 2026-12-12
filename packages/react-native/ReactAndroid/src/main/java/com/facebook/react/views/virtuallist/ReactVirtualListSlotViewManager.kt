@@ -8,6 +8,8 @@
 package com.facebook.react.views.virtuallist
 
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.uimanager.ReactStylesDiffMap
+import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewGroupManager
 import com.facebook.react.uimanager.ViewManagerDelegate
@@ -28,6 +30,15 @@ internal class ReactVirtualListSlotViewManager :
 
   override fun createViewInstance(reactContext: ThemedReactContext): ReactVirtualListSlotView =
       ReactVirtualListSlotView(reactContext)
+
+  override fun updateState(
+      view: ReactVirtualListSlotView,
+      props: ReactStylesDiffMap?,
+      stateWrapper: StateWrapper?,
+  ): Any? {
+    view.stateWrapper = stateWrapper
+    return null
+  }
 
   override fun setSlotIndex(view: ReactVirtualListSlotView, value: Int) {
     view.slotIndex = value

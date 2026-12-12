@@ -12,12 +12,12 @@ import type {RNTesterModule} from '../../types/RNTesterTypes';
 import type {VirtualListRef} from 'react-native/src/private/components/virtuallist/VirtualList';
 
 import * as React from 'react';
-import {useCallback, useMemo, useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import VirtualList from 'react-native/src/private/components/virtuallist/VirtualList';
 
 type FeedItem = Readonly<{
-  id: number,
+  key: string,
   title: string,
   body: string,
   accent: string,
@@ -33,30 +33,50 @@ const ACCENTS = [
   '#0891B2',
 ];
 
+function createItem(id: number, prefix: string): FeedItem {
+  const absId = Math.abs(id);
+  const extraLines = absId % 4;
+  const paragraphs = Array.from(
+    {length: extraLines + 1},
+    (_, p) =>
+      `Paragraph ${p + 1}: Variable height content rendered inside a recycled native slot for ${prefix} #${id}.`,
+  ).join('\n');
+  return {
+    key: `${prefix}-${id}`,
+    title: `${prefix} #${id}`,
+    body: paragraphs,
+    accent: ACCENTS[absId % ACCENTS.length],
+    extraLines,
+  };
+}
+
 function createItems(count: number): Array<FeedItem> {
   const items: Array<FeedItem> = [];
   for (let i = 0; i < count; i++) {
-    const extraLines = i % 4;
-    const paragraphs = Array.from(
-      {length: extraLines + 1},
-      (_, p) =>
-        `Paragraph ${p + 1}: Variable height content rendered inside a recycled native slot for item #${i}.`,
-    ).join('\n');
-    items.push({
-      id: i,
-      title: `Item #${i}`,
-      body: paragraphs,
-      accent: ACCENTS[i % ACCENTS.length],
-      extraLines,
-    });
+    items.push(createItem(i, 'Item'));
   }
   return items;
 }
 
 function VirtualListBasicExample(): React.Node {
   const listRef = useRef<VirtualListRef | null>(null);
-  const items = useMemo(() => createItems(1000), []);
+  const nextPrependedIdRef = useRef(1);
+  const [items, setItems] = useState<Array<FeedItem>>(() => createItems(1000));
   const [scrollY, setScrollY] = useState(0);
+
+  const keyExtractor = useCallback((item: FeedItem): string => item.key, []);
+
+  const prependFive = useCallback(() => {
+    setItems(prev => {
+      const start = nextPrependedIdRef.current;
+      nextPrependedIdRef.current += 5;
+      const fresh: Array<FeedItem> = [];
+      for (let i = 0; i < 5; i++) {
+        fresh.push(createItem(start + i, 'New'));
+      }
+      return [...fresh, ...prev];
+    });
+  }, []);
 
   const renderItem = useCallback(
     ({item}: Readonly<{item: FeedItem, index: number}>): React.Node => (
@@ -78,6 +98,9 @@ function VirtualListBasicExample(): React.Node {
           {items.length} items · y={Math.round(scrollY)}
         </Text>
         <View style={styles.buttons}>
+          <Pressable style={styles.button} onPress={prependFive}>
+            <Text style={styles.buttonText}>+5</Text>
+          </Pressable>
           <Pressable
             style={styles.button}
             onPress={() => listRef.current?.scrollToIndex({index: 0})}>
@@ -90,7 +113,9 @@ function VirtualListBasicExample(): React.Node {
           </Pressable>
           <Pressable
             style={styles.button}
-            onPress={() => listRef.current?.scrollToIndex({index: 999})}>
+            onPress={() =>
+              listRef.current?.scrollToIndex({index: items.length - 1})
+            }>
             <Text style={styles.buttonText}>End</Text>
           </Pressable>
         </View>
@@ -98,6 +123,7 @@ function VirtualListBasicExample(): React.Node {
       <VirtualList
         ref={listRef}
         data={items}
+        keyExtractor={keyExtractor}
         renderItem={renderItem}
         estimatedItemSize={96}
         onScroll={event => {

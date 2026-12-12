@@ -50,6 +50,7 @@ export type NativeEndReachedEvent = Readonly<{
 export type RNVirtualListNativeProps = Readonly<{
   ...ViewProps,
   itemCount?: WithDefault<Int32, 0>,
+  itemKeys?: ReadonlyArray<string>,
   slotCount?: WithDefault<Int32, 20>,
   estimatedItemHeight?: WithDefault<Float, 100>,
   prefetchDistance?: WithDefault<Float, 400>,

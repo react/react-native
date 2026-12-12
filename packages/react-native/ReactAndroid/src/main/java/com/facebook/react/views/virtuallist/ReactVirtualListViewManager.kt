@@ -7,7 +7,10 @@
 
 package com.facebook.react.views.virtuallist
 
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.uimanager.ReactStylesDiffMap
+import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewGroupManager
 import com.facebook.react.uimanager.ViewManagerDelegate
@@ -28,8 +31,26 @@ internal class ReactVirtualListViewManager :
   override fun createViewInstance(reactContext: ThemedReactContext): ReactVirtualListView =
       ReactVirtualListView(reactContext)
 
+  override fun updateState(
+      view: ReactVirtualListView,
+      props: ReactStylesDiffMap?,
+      stateWrapper: StateWrapper?,
+  ): Any? {
+    view.stateWrapper = stateWrapper
+    return null
+  }
+
   override fun setItemCount(view: ReactVirtualListView, value: Int) {
     view.setItemCount(value)
+  }
+
+  override fun setItemKeys(view: ReactVirtualListView, value: ReadableArray?) {
+    if (value == null || value.size() == 0) {
+      view.setItemKeys(null)
+      return
+    }
+    val keys = Array(value.size()) { i -> value.getString(i) ?: "" }
+    view.setItemKeys(keys)
   }
 
   override fun setSlotCount(view: ReactVirtualListView, value: Int) {

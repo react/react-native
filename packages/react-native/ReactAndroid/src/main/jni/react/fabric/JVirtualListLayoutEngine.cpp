@@ -22,6 +22,23 @@ void JVirtualListLayoutEngine::setItemCount(jint count) {
   engine_.setItemCount(count);
 }
 
+void JVirtualListLayoutEngine::setItemKeys(
+    facebook::jni::alias_ref<facebook::jni::JArrayClass<facebook::jni::JString>>
+        keys) {
+  if (!keys) {
+    engine_.setItemKeys({});
+    return;
+  }
+  const size_t size = keys->size();
+  std::vector<std::string> vec;
+  vec.reserve(size);
+  for (size_t i = 0; i < size; ++i) {
+    auto elem = keys->getElement(i);
+    vec.push_back(elem ? elem->toStdString() : std::string{});
+  }
+  engine_.setItemKeys(std::move(vec));
+}
+
 void JVirtualListLayoutEngine::setSlotCount(jint count) {
   engine_.setSlotCount(count);
 }
@@ -119,6 +136,7 @@ void JVirtualListLayoutEngine::registerNatives() {
   registerHybrid({
       makeNativeMethod("initHybrid", JVirtualListLayoutEngine::initHybrid),
       makeNativeMethod("setItemCount", JVirtualListLayoutEngine::setItemCount),
+      makeNativeMethod("setItemKeys", JVirtualListLayoutEngine::setItemKeys),
       makeNativeMethod("setSlotCount", JVirtualListLayoutEngine::setSlotCount),
       makeNativeMethod(
           "setViewportHeight", JVirtualListLayoutEngine::setViewportHeight),

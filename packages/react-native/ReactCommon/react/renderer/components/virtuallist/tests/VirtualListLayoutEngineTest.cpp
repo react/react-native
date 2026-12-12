@@ -182,6 +182,128 @@ static void testShortListSmallerThanViewportPinsToTop() {
   assertNear(engine.getAnchorOffset(), 0.0);
 }
 
+static void testFenwickOffsetAndScrollToOffsetAccuracy() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(400.0);
+  engine.setContentInsets(20.0, 30.0);
+  engine.setItemCount(20);
+  engine.setSlotCount(10);
+
+  // Measure a mix of tall, short, and 0-height items so average estimate
+  // shifts.
+  engine.recordMeasuredHeight(0, 150.0);
+  engine.recordMeasuredHeight(1, 0.0);
+  engine.recordMeasuredHeight(2, 50.0);
+  engine.recordMeasuredHeight(5, 300.0);
+  // Measured positive: 150 + 50 + 300 = 500 across 3 items -> est = 500/3.
+  // Measured zero: 1 item (idx 1).
+  // Unmeasured: 16 items.
+  const double est = 500.0 / 3.0;
+  assertNear(engine.getEstimatedItemHeight(), est);
+  assertNear(
+      engine.computeEstimatedContentHeight(), 20.0 + 30.0 + 500.0 + 16.0 * est);
+
+  // Scroll to every index and verify computeEstimatedScrollOffset matches naive
+  // sum.
+  double expected = 20.0;
+  for (int32_t i = 0; i < 15; ++i) {
+    engine.scrollToIndex(i);
+    if (i > 0) {
+      assertNear(engine.computeEstimatedScrollOffset(), expected);
+    }
+    expected += engine.getItemHeight(i);
+  }
+
+  // Verify scrollToOffset lands on exact item + offset via O(log n) binary
+  // lift. Item 0: [20, 170), Item 1: [170, 170), Item 2: [170, 220), Item 3:
+  // [220, 220+est).
+  engine.scrollToOffset(195.0);
+  assert(engine.getAnchorIndex() == 2);
+  assertNear(engine.getAnchorOffset(), 25.0);
+  assertNear(engine.computeEstimatedScrollOffset(), 195.0);
+
+  // Re-measure item 0 from 150 -> 250 and confirm BIT delta update is exact.
+  engine.recordMeasuredHeight(0, 250.0);
+  const double est2 = 600.0 / 3.0; // 200.0
+  assertNear(engine.getEstimatedItemHeight(), est2);
+  // Item 0: 250, Item 1: 0, Item 2: 50, Item 3: 200, Item 4: 200, Item 5: 300.
+  engine.scrollToIndex(6);
+  assertNear(
+      engine.computeEstimatedScrollOffset(),
+      20.0 + 250.0 + 0.0 + 50.0 + 200.0 + 200.0 + 300.0);
+}
+
+static void testItemKeysPreserveHeightsAndMaintainAnchorOnPrependAndDelete() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(100.0);
+  engine.setViewportHeight(300.0);
+  engine.setPrefetchDistance(100.0);
+  engine.setSlotCount(10);
+
+  std::vector<std::string> keys;
+  for (int i = 0; i < 30; ++i) {
+    keys.push_back("post-" + std::to_string(i));
+  }
+  engine.setItemKeys(keys);
+
+  // Measure several items with distinct heights.
+  engine.recordMeasuredHeight(10, 240.0); // post-10
+  engine.recordMeasuredHeight(11, 180.0); // post-11
+  engine.recordMeasuredHeight(12, 90.0); // post-12
+
+  // Scroll to post-10 with offset 45px.
+  engine.scrollToIndex(10);
+  engine.scrollBy(45.0);
+  assert(engine.getAnchorIndex() == 10);
+  assertNear(engine.getAnchorOffset(), 45.0);
+
+  // Prepend 5 new items at the top of the feed.
+  std::vector<std::string> prepended;
+  for (int i = 0; i < 5; ++i) {
+    prepended.push_back("new-" + std::to_string(i));
+  }
+  prepended.insert(prepended.end(), keys.begin(), keys.end());
+  engine.setItemKeys(prepended);
+
+  // Anchor must follow "post-10" -> index 15, keeping exact 45px offset!
+  assert(engine.getAnchorIndex() == 15);
+  assertNear(engine.getAnchorOffset(), 45.0);
+  // Measured heights must follow their keys!
+  assertNear(engine.getItemHeight(15), 240.0); // post-10
+  assertNear(engine.getItemHeight(16), 180.0); // post-11
+  assertNear(engine.getItemHeight(17), 90.0); // post-12
+
+  // Delete 3 items above the anchor (new-0..new-2).
+  std::vector<std::string> afterDelete(prepended.begin() + 3, prepended.end());
+  engine.setItemKeys(afterDelete);
+  assert(engine.getAnchorIndex() == 12); // post-10 shifted 15 -> 12
+  assertNear(engine.getAnchorOffset(), 45.0);
+  assertNear(engine.getItemHeight(12), 240.0);
+}
+
+static void testLargeListLogarithmicPerformance() {
+  VirtualListLayoutEngine engine;
+  engine.setEstimatedItemHeight(80.0);
+  engine.setViewportHeight(800.0);
+  engine.setPrefetchDistance(400.0);
+  engine.setItemCount(100000);
+  engine.setSlotCount(24);
+
+  engine.scrollToIndex(50000);
+  assert(engine.getAnchorIndex() == 50000);
+  assertNear(engine.computeEstimatedScrollOffset(), 50000.0 * 80.0);
+
+  VirtualListLayoutEngine::LayoutPlan plan;
+  for (int step = 0; step < 500; ++step) {
+    engine.scrollBy(37.5);
+    engine.recordMeasuredHeight(
+        engine.getAnchorIndex(), 60.0 + (step % 7) * 20.0);
+    engine.computeLayout(plan);
+  }
+  assert(plan.firstVisibleIndex >= 50000);
+}
+
 int main() {
   testInitialLayoutAndPreboundSlots();
   testScrollAndSlotRecyclingWithUrgentAndPrefetchBinds();
@@ -189,6 +311,9 @@ int main() {
   testZeroHeightItemsDoNotCorruptEstimate();
   testTopAndBottomClamping();
   testShortListSmallerThanViewportPinsToTop();
+  testFenwickOffsetAndScrollToOffsetAccuracy();
+  testItemKeysPreserveHeightsAndMaintainAnchorOnPrependAndDelete();
+  testLargeListLogarithmicPerformance();
   std::cout << "All VirtualListLayoutEngine tests passed!" << std::endl;
   return 0;
 }

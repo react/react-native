@@ -21,6 +21,8 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
   NSInteger _slotIndex;
   NSInteger _boundItemIndex;
   CGFloat _measuredItemHeight;
+  RNVirtualListSlotShadowNode::ConcreteState::Shared _state;
+  CGFloat _lastStateOffsetY;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -31,6 +33,7 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
     _slotIndex = -1;
     _boundItemIndex = -1;
     _measuredItemHeight = kUnmeasuredSlotHeight;
+    _lastStateOffsetY = NAN;
   }
   return self;
 }
@@ -92,12 +95,36 @@ static constexpr CGFloat kUnmeasuredSlotHeight = -1.0;
   }
 }
 
+- (void)updateState:(const State::Shared &)state oldState:(const State::Shared &)oldState
+{
+  _state = std::static_pointer_cast<const RNVirtualListSlotShadowNode::ConcreteState>(state);
+}
+
+- (void)updateShadowStateOffsetY:(CGFloat)offsetY
+{
+  if (!_state) {
+    return;
+  }
+  if (!isnan(_lastStateOffsetY) && fabs(offsetY - _lastStateOffsetY) < 0.5) {
+    return;
+  }
+  _lastStateOffsetY = offsetY;
+  const Float targetY = static_cast<Float>(offsetY);
+  _state->updateState([targetY](const RNVirtualListSlotShadowNode::ConcreteState::Data &oldData) {
+    auto next = oldData;
+    next.offsetY = targetY;
+    return std::make_shared<const RNVirtualListSlotShadowNode::ConcreteState::Data>(next);
+  });
+}
+
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
   _slotIndex = -1;
   _boundItemIndex = -1;
   _measuredItemHeight = kUnmeasuredSlotHeight;
+  _state.reset();
+  _lastStateOffsetY = NAN;
   _slotDelegate = nil;
 }
 
