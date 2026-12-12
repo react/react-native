@@ -263,10 +263,16 @@ export default class Device {
       'dangerouslyRecreateDevice() can only be used for the same device ID',
     );
 
-    // Store existing debugger connections for potential reuse
-    let oldDebuggerConnections: Map<string, DebuggerConnection> = new Map();
+    // Debugger connections can only be handed off to the same app and device.
+    const canReuseDebuggerConnections =
+      this.#app === deviceOptions.app && this.#name === deviceOptions.name;
 
-    if (this.#app !== deviceOptions.app || this.#name !== deviceOptions.name) {
+    const oldDebuggerConnections: Map<string, DebuggerConnection> =
+      canReuseDebuggerConnections
+        ? new Map(this.#debuggerConnections)
+        : new Map();
+
+    if (!canReuseDebuggerConnections) {
       this.#deviceSocket.close(
         WS_CLOSURE_CODE.NORMAL,
         WS_CLOSE_REASON.RECREATING_DEVICE,
@@ -275,8 +281,6 @@ export default class Device {
         WS_CLOSURE_CODE.NORMAL,
         WS_CLOSE_REASON.RECREATING_DEVICE,
       );
-    } else {
-      oldDebuggerConnections = new Map(this.#debuggerConnections);
     }
 
     this.#debuggerConnections.clear();
