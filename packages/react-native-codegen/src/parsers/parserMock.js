@@ -137,6 +137,12 @@ export class MockedParser implements Parser {
     return functionTypeAnnotation.params;
   }
 
+  getFunctionTypeAnnotationRestParameter(
+    functionTypeAnnotation: $FlowFixMe,
+  ): ?$FlowFixMe {
+    return functionTypeAnnotation.rest;
+  }
+
   getFunctionNameFromParameter(
     parameter: NamedShape<Nullable<NativeModuleParamTypeAnnotation>>,
   ): $FlowFixMe {
