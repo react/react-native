@@ -80,7 +80,7 @@ static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
 static constexpr auto facebook::react::kPropNameLengthHardCap;
 static constexpr facebook::react::RawPropsValueIndex facebook::react::kRawPropsValueIndexEmpty;
-using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient>;
+using facebook::react::BackgroundImage = std::variant<facebook::react::ConicGradient, facebook::react::LinearGradient, facebook::react::RadialGradient, facebook::react::URLBackgroundImage>;
 using facebook::react::BackgroundSize = std::variant<facebook::react::BackgroundSizeKeyword, facebook::react::BackgroundSizeLengthPercentage>;
 using facebook::react::BorderColors = facebook::react::RectangleEdges<facebook::react::SharedColor>;
 using facebook::react::BorderCurves = facebook::react::RectangleCorners<facebook::react::BorderCurve>;
@@ -1070,7 +1070,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -1130,8 +1129,10 @@ class facebook::react::State {
   protected const facebook::react::StateData::Shared& getDataPointer() const;
   protected facebook::react::ShadowNodeFamily::Weak family_;
   protected facebook::react::StateData::Shared data_;
-  protected mutable bool isObsolete_;
+  protected mutable std::atomic<bool> isObsolete_;
   protected size_t revision_;
+  public State(const facebook::react::State& other);
+  public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
   public size_t getRevision() const;
@@ -1645,6 +1646,7 @@ struct facebook::react::AccessibilityLabelledBy {
 struct facebook::react::AccessibilityState {
   public bool busy;
   public bool disabled;
+  public bool isMeaningful() const;
   public facebook::react::AccessibilityState::CheckedState checked;
   public std::optional<bool> expanded;
   public std::optional<bool> selected;
@@ -2078,6 +2080,14 @@ struct facebook::react::TransformOrigin {
   public bool operator==(const facebook::react::TransformOrigin& other) const = default;
   public float z;
   public std::array<facebook::react::ValueUnit, 2> xy;
+}
+
+struct facebook::react::URLBackgroundImage {
+  public Float intrinsicHeight;
+  public Float intrinsicWidth;
+  public bool operator!=(const facebook::react::URLBackgroundImage& rhs) const;
+  public bool operator==(const facebook::react::URLBackgroundImage& rhs) const;
+  public std::string uri;
 }
 
 struct facebook::react::ValueUnit {
@@ -4207,7 +4217,9 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
+  FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
   StretchFlexBasis,
@@ -4218,6 +4230,12 @@ enum facebook::yoga::FlexDirection : uint8_t {
   ColumnReverse,
   Row,
   RowReverse,
+}
+
+enum facebook::yoga::FlexFactorInUse : uint8_t {
+  Grow,
+  None,
+  Shrink,
 }
 
 enum facebook::yoga::GridLineType : uint8_t {
@@ -4413,6 +4431,7 @@ struct facebook::yoga::FlexLine {
 }
 
 struct facebook::yoga::FlexLineRunningLayout {
+  public facebook::yoga::FlexFactorInUse flexFactorInUse;
   public float crossDim;
   public float mainDim;
   public float remainingFreeSpace;

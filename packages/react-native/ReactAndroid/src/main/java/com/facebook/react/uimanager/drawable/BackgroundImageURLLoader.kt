@@ -15,10 +15,10 @@ import com.facebook.common.logging.FLog
 import com.facebook.common.references.CloseableReference
 import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
-import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.components.DeferredReleaser
 import com.facebook.fresco.middleware.HasExtraData
 import com.facebook.imagepipeline.common.ImageDecodeOptions
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.image.CloseableStaticBitmap
 import com.facebook.imagepipeline.request.ImageRequestBuilder
@@ -115,8 +115,19 @@ internal class BackgroundImageURLLoader(
             ImageDecodeOptions.newBuilder().setForceStaticImage(true).build()
         )
       }
-      val dataSource =
-          Fresco.getImagePipeline().fetchDecodedImage(requestBuilder.build(), CALLER_CONTEXT)
+      val imageRequest =
+          try {
+            requestBuilder.build()
+          } catch (e: RuntimeException) {
+            // `build()` validates the uri, e.g. a `res:` uri must name a resource id.
+            FLog.w(ReactConstants.TAG, e, "Invalid background image uri: %s", uri)
+            return
+          }
+      val imagePipeline =
+          checkNotNull(ImagePipelineFactory.getImagePipelineOrNull()) {
+            "ImagePipelineFactory was not initialized!"
+          }
+      val dataSource = imagePipeline.fetchDecodedImage(imageRequest, CALLER_CONTEXT)
       this.dataSource = dataSource
       dataSource.subscribe(
           object : BaseDataSubscriber<CloseableReference<CloseableImage>>() {

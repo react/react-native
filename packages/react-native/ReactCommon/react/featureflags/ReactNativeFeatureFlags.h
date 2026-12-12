@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ddd9296377ea4c1fd9c84883fbde049>>
+ * @generated SignedSource<<f284a52a1c58d2e89878dda96dbe65a8>>
  */
 
 /**
@@ -57,9 +57,9 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool cxxNativeAnimatedEnabled();
 
   /**
-   * When enabled, sets the default overflow style for Text components to hidden instead of visible.
+   * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
    */
-  RN_EXPORT static bool defaultTextToOverflowHidden();
+  RN_EXPORT static bool deferPreparedLayoutReactTagsToMountAndroid();
 
   /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
@@ -82,24 +82,9 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool disableIdleMountItemFrameCallbackRearmAndroid();
 
   /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  RN_EXPORT static bool disableImageViewPreallocationAndroid();
-
-  /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   RN_EXPORT static bool disableMountItemReorderingAndroid();
-
-  /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  RN_EXPORT static bool disableTextLayoutManagerCacheAndroid();
-
-  /**
-   * Force disable view preallocation triggered from createNode off the main thread on Android
-   */
-  RN_EXPORT static bool disableViewPreallocationAndroid();
 
   /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
@@ -115,11 +100,6 @@ class ReactNativeFeatureFlags {
    * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   RN_EXPORT static bool enableAliasedTextRoleInheritance();
-
-  /**
-   * Enables various optimizations throughout the path of measuring text on Android.
-   */
-  RN_EXPORT static bool enableAndroidTextMeasurementOptimizations();
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
@@ -145,6 +125,11 @@ class ReactNativeFeatureFlags {
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
    */
   RN_EXPORT static bool enableDestroyShadowTreeRevisionAsync();
+
+  /**
+   * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
+   */
+  RN_EXPORT static bool enableDirectSubtreeMutations();
 
   /**
    * When enabled a subset of components will avoid double measurement on Android.
@@ -182,7 +167,7 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableFlexboxAutoMinSizeInStrictMode();
 
   /**
-   * Exposes `unstable_flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
    */
   RN_EXPORT static bool enableFlushSync();
 
@@ -210,6 +195,11 @@ class ReactNativeFeatureFlags {
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
    */
   RN_EXPORT static bool enableImagePrefetchingAndroid();
+
+  /**
+   * When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.
+   */
+  RN_EXPORT static bool enableImagePrepareForDisplayIOS();
 
   /**
    * When enabled, Image `tintColor` is handled as a true optional: any defined color is applied as a tint — including `transparent` (alpha 0), which renders the image invisible — and an unset value clears a previously applied tint. When disabled, the prior behavior is preserved, where a transparent `tintColor` is treated as unassigned and the image renders untinted.
@@ -482,6 +472,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool skipUnchangedChildrenInDifferentiator();
 
   /**
+   * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+   */
+  RN_EXPORT static bool skipUnhandledImageLoadEventsAndroid();
+
+  /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden
    */
   RN_EXPORT static bool syncAndroidClipBoundsWithOverflow();
@@ -500,11 +495,6 @@ class ReactNativeFeatureFlags {
    * When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.
    */
   RN_EXPORT static bool updateRuntimeShadowNodeReferencesOnCommitThread();
-
-  /**
-   * In Bridgeless mode, use the always available javascript error reporting pipeline.
-   */
-  RN_EXPORT static bool useAlwaysAvailableJSErrorHandling();
 
   /**
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.

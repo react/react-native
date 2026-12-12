@@ -8,6 +8,8 @@
 package com.facebook.react.views.text
 
 import android.text.Spannable
+import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.style.ClickableSpan
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.mapbuffer.MapBuffer
@@ -37,10 +39,7 @@ import org.robolectric.annotation.Config
 @OptIn(UnstableReactNativeAPI::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34], shadows = [ShadowNativeLoader::class])
-class TextLayoutManagerInlineButtonTest(
-    private val optimized: Boolean,
-    private val prepared: Boolean,
-) {
+class TextLayoutManagerInlineButtonTest(private val prepared: Boolean) {
   private var buttonsEnabled = true
   private var preparedLayout: PreparedLayout? = null
 
@@ -53,8 +52,6 @@ class TextLayoutManagerInlineButtonTest(
         object : ReactNativeFeatureFlagsDefaults() {
           override fun enableInteractiveInlineButtons(): Boolean = buttonsEnabled
 
-          override fun enableAndroidTextMeasurementOptimizations(): Boolean = optimized
-
           override fun enablePreparedTextLayout(): Boolean = prepared
         },
     )
@@ -65,6 +62,18 @@ class TextLayoutManagerInlineButtonTest(
   fun tearDown() {
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
     ReactNativeFeatureFlags.dangerouslyReset()
+  }
+
+  @Test
+  fun `prepared text layout controls the spannable representation`() {
+    val text = build(fragment("Follow", 42))
+    val expectedType =
+        if (prepared) {
+          SpannableString::class.java
+        } else {
+          SpannableStringBuilder::class.java
+        }
+    assertThat(text).isExactlyInstanceOf(expectedType)
   }
 
   @Test
@@ -258,13 +267,7 @@ class TextLayoutManagerInlineButtonTest(
 
   companion object {
     @JvmStatic
-    @ParameterizedRobolectricTestRunner.Parameters(name = "optimized={0}, prepared={1}")
-    fun parameters(): List<Array<Boolean>> =
-        listOf(
-            arrayOf(false, false),
-            arrayOf(false, true),
-            arrayOf(true, false),
-            arrayOf(true, true),
-        )
+    @ParameterizedRobolectricTestRunner.Parameters(name = "prepared={0}")
+    fun parameters(): List<Array<Boolean>> = listOf(arrayOf(false), arrayOf(true))
   }
 }

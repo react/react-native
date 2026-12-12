@@ -501,6 +501,15 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   if (props.paddingBlock.isDefined()) {
     result.setPadding(yoga::Edge::Vertical, props.paddingBlock);
   }
+  // Yoga has no block-start or block-end edge. Setting the physical edges
+  // makes these win over `paddingTop` and `paddingBottom`, as Yoga's `Start`
+  // and `End` win over `Left` and `Right`.
+  if (props.paddingBlockStart.isDefined()) {
+    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
+  }
+  if (props.paddingBlockEnd.isDefined()) {
+    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
+  }
   if (props.borderBlockWidth.isDefined()) {
     result.setBorder(yoga::Edge::Vertical, props.borderBlockWidth);
   }
@@ -526,12 +535,6 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   }
   if (result.margin(yoga::Edge::Bottom).isUndefined()) {
     result.setMargin(yoga::Edge::Bottom, props.marginBlockEnd);
-  }
-  if (result.padding(yoga::Edge::Top).isUndefined()) {
-    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
-  }
-  if (result.padding(yoga::Edge::Bottom).isUndefined()) {
-    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
   }
   if (result.border(yoga::Edge::Top).isUndefined()) {
     result.setBorder(yoga::Edge::Top, props.borderBlockStartWidth);
@@ -667,11 +670,21 @@ YogaLayoutableShadowNode& YogaLayoutableShadowNode::cloneChildInPlace(
 void YogaLayoutableShadowNode::setSize(Size size) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
-  style.setDimension(
-      yoga::Dimension::Width, yoga::StyleSizeLength::points(size.width));
-  style.setDimension(
-      yoga::Dimension::Height, yoga::StyleSizeLength::points(size.height));
+  auto width = yoga::StyleSizeLength::points(size.width);
+  auto height = yoga::StyleSizeLength::points(size.height);
+
+  // Component descriptors call this from `adopt`, which runs on every clone.
+  // Dirtying the node when nothing changed would make every commit that clones
+  // it re-run layout over the whole tree.
+  const auto& currentStyle = yogaNode_.style();
+  if (width == currentStyle.dimension(yoga::Dimension::Width) &&
+      height == currentStyle.dimension(yoga::Dimension::Height)) {
+    return;
+  }
+
+  auto style = currentStyle;
+  style.setDimension(yoga::Dimension::Width, width);
+  style.setDimension(yoga::Dimension::Height, height);
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);
 }
@@ -705,7 +718,12 @@ void YogaLayoutableShadowNode::setPositionType(
     YGPositionType positionType) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
+  const auto& currentStyle = yogaNode_.style();
+  if (currentStyle.positionType() == yoga::scopedEnum(positionType)) {
+    return;
+  }
+
+  auto style = currentStyle;
   style.setPositionType(yoga::scopedEnum(positionType));
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);

@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstring>
 #include <optional>
+#include <utility>
 
 #include <yoga/Yoga.h>
 
@@ -271,10 +272,18 @@ static void computeFlexBasisForChild(
       resolvedFlexBasis.isDefined() && yoga::isDefined(mainAxisSize);
 
   if (useResolvedFlexBasis) {
+    // A basis computed earlier in this layout may come from the item's
+    // content, if the container was first measured with no main size. Replace
+    // it once the container has an exact main size, where the items flex from
+    // their flex bases. A container sized by its content within an available
+    // size keeps it, as the item's contribution to that size.
+    const bool hasExactMainSize =
+        (isMainAxisRow ? widthMode : heightMode) == SizingMode::StretchFit;
     if (child->getLayout().computedFlexBasis.isUndefined() ||
         (child->getConfig()->isExperimentalFeatureEnabled(
              ExperimentalFeature::WebFlexBasis) &&
-         child->getLayout().computedFlexBasisGeneration != generationCount)) {
+         (hasExactMainSize ||
+          child->getLayout().computedFlexBasisGeneration != generationCount))) {
       const FloatOptional paddingAndBorder = FloatOptional(
           paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
       child->setLayoutComputedFlexBasis(
@@ -332,8 +341,17 @@ static void computeFlexBasisForChild(
 
     // The W3C spec doesn't say anything about the 'overflow' property, but all
     // major browsers appear to implement the following logic.
-    if ((!isMainAxisRow && node->style().overflow() == Overflow::Scroll) ||
-        node->style().overflow() != Overflow::Scroll) {
+    // A row that shrinks its items to fit the space available would do so in
+    // this measure too, and its flex base size in a row is its max-content
+    // width (css-flexbox-1 §9.2, step 3E), so measure it without that space.
+    // Other items keep the space, so that text in them wraps to it.
+    const bool isRowThatShrinksToFit = isMainAxisRow &&
+        isRow(child->style().flexDirection()) && !child->hasMeasureFunc() &&
+        !child->hasErrata(Errata::StretchFlexBasis) &&
+        !child->hasErrata(Errata::FitContentRowKeepsMaxContentWidth);
+    if (!isRowThatShrinksToFit &&
+        ((!isMainAxisRow && node->style().overflow() == Overflow::Scroll) ||
+         node->style().overflow() != Overflow::Scroll)) {
       if (yoga::isUndefined(childWidth) && yoga::isDefined(width)) {
         childWidth = width;
         childWidthSizingMode = SizingMode::FitContent;
@@ -1436,6 +1454,72 @@ static float boundAxisWithAutoMin(
   return bounded;
 }
 
+// Whether an item that can flex in the line's direction starts frozen at its
+// hypothetical main size all the same, because its minimum or maximum already
+// holds it on the far side of its flex base size (css-flexbox-1 §9.7, step 2).
+// It then takes no part in the distribution: its flex factor leaves the line's
+// total.
+static bool startsFrozenWithFlexFactor(
+    const yoga::Node* const node,
+    const yoga::Node* const child,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const FlexFactorInUse flexFactorInUse,
+    const float mainAxisOwnerSize,
+    const float ownerWidth) {
+  if (flexFactorInUse == FlexFactorInUse::None ||
+      node->hasErrata(Errata::FlexFromClampedFlexBasis)) {
+    return false;
+  }
+  const bool grows = flexFactorInUse == FlexFactorInUse::Grow;
+  const float flexFactor =
+      grows ? child->resolveFlexGrow() : child->resolveFlexShrink();
+  if (yoga::isUndefined(flexFactor) || flexFactor == 0) {
+    return false;
+  }
+  const FloatOptional flexBaseSize = child->getLayout().computedFlexBasis;
+  const FloatOptional hypotheticalMainSize = boundAxisWithinMinAndMax(
+      child, direction, mainAxis, flexBaseSize, mainAxisOwnerSize, ownerWidth);
+  return grows ? flexBaseSize > hypotheticalMainSize
+               : flexBaseSize < hypotheticalMainSize;
+}
+
+// The size an item starts to grow or shrink from. An item that cannot flex in
+// the direction the line flexes, or whose minimum or maximum already holds it
+// on the far side of its flex base size, starts frozen at its hypothetical main
+// size, which is its flex basis clamped by its minimum and maximum. Any other
+// item starts from its flex base size (css-flexbox-1 §9.7, steps 2 and 3). The
+// errata FlexFromClampedFlexBasis starts every item from the clamped size.
+static float flexStartSize(
+    const yoga::Node* const node,
+    const yoga::Node* const child,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const FlexFactorInUse flexFactorInUse,
+    const float mainAxisOwnerSize,
+    const float ownerWidth) {
+  const FloatOptional flexBaseSize = child->getLayout().computedFlexBasis;
+  const FloatOptional hypotheticalMainSize = boundAxisWithinMinAndMax(
+      child, direction, mainAxis, flexBaseSize, mainAxisOwnerSize, ownerWidth);
+  if (flexFactorInUse == FlexFactorInUse::None ||
+      node->hasErrata(Errata::FlexFromClampedFlexBasis)) {
+    return hypotheticalMainSize.unwrap();
+  }
+  const bool grows = flexFactorInUse == FlexFactorInUse::Grow;
+  const float flexFactor =
+      grows ? child->resolveFlexGrow() : child->resolveFlexShrink();
+  const bool isFrozen = yoga::isUndefined(flexFactor) || flexFactor == 0 ||
+      startsFrozenWithFlexFactor(
+                            node,
+                            child,
+                            mainAxis,
+                            direction,
+                            flexFactorInUse,
+                            mainAxisOwnerSize,
+                            ownerWidth);
+  return isFrozen ? hypotheticalMainSize.unwrap() : flexBaseSize.unwrap();
+}
+
 // It distributes the free space to the flexible items and ensures that the size
 // of the flex items abide the min and max constraints. At the end of this
 // function the child nodes would have proper size. Prior using this function
@@ -1466,14 +1550,14 @@ static float distributeFreeSpaceSecondPass(
   const bool isNodeFlexWrap = node->style().flexWrap() != Wrap::NoWrap;
 
   for (auto currentLineChild : flexLine.itemsInFlow) {
-    childFlexBasis = boundAxisWithinMinAndMax(
-                         currentLineChild,
-                         direction,
-                         mainAxis,
-                         currentLineChild->getLayout().computedFlexBasis,
-                         mainAxisOwnerSize,
-                         ownerWidth)
-                         .unwrap();
+    childFlexBasis = flexStartSize(
+        node,
+        currentLineChild,
+        mainAxis,
+        direction,
+        flexLine.layout.flexFactorInUse,
+        mainAxisOwnerSize,
+        ownerWidth);
     float updatedMainSize = childFlexBasis;
 
     if (yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
@@ -1628,7 +1712,18 @@ static float distributeFreeSpaceSecondPass(
     const SizingMode childHeightSizingMode =
         !isMainAxisRow ? childMainSizingMode : childCrossSizingMode;
 
-    const bool isLayoutPass = performLayout && !requiresStretchLayout;
+    // A baseline-aligned item's baseline comes from the positions of its
+    // descendants, which only a layout pass sets, and the line's cross size
+    // comes from that baseline. Lay the item out even when the node is only
+    // measured, if the node is dirty: its own layout pass then follows in this
+    // layout and visits the item again. A clean node may never get one, so its
+    // items keep the layout, and the baselines, they have.
+    const bool needsLayoutForBaseline = node->isDirty() &&
+        resolveChildAlignment(node, currentLineChild) == Align::Baseline &&
+        !currentLineChild->hasBaselineFunc() &&
+        currentLineChild->getLayoutChildCount() != 0;
+    const bool isLayoutPass =
+        (performLayout && !requiresStretchLayout) || needsLayoutForBaseline;
     // Recursively call the layout algorithm for this child with the updated
     // main size.
     calculateLayoutInternal(
@@ -1667,10 +1762,6 @@ static void distributeFreeSpaceFirstPass(
     const float availableInnerWidth,
     const float availableInnerHeight,
     const uint32_t generationCount) {
-  float flexShrinkScaledFactor = 0;
-  float flexGrowFactor = 0;
-  float baseMainSize = 0;
-  float boundMainSize = 0;
   float deltaFreeSpace = 0;
 
   // The first pass performs a single distribution of the free space over all
@@ -1692,80 +1783,144 @@ static void distributeFreeSpaceFirstPass(
   const float originalTotalFlexShrinkScaledFactors =
       flexLine.layout.totalFlexShrinkScaledFactors;
 
-  for (auto currentLineChild : flexLine.itemsInFlow) {
-    float childFlexBasis = boundAxisWithinMinAndMax(
-                               currentLineChild,
-                               direction,
-                               mainAxis,
-                               currentLineChild->getLayout().computedFlexBasis,
-                               mainAxisOwnerSize,
-                               ownerWidth)
-                               .unwrap();
+  const float freeSpace = flexLine.layout.remainingFreeSpace;
+  const bool shrinks = freeSpace < 0;
+  const bool grows = yoga::isDefined(freeSpace) && freeSpace > 0;
 
-    if (flexLine.layout.remainingFreeSpace < 0) {
-      flexShrinkScaledFactor =
-          -currentLineChild->resolveFlexShrink() * childFlexBasis;
-
-      // Is this child able to shrink?
-      if (yoga::isDefined(flexShrinkScaledFactor) &&
-          flexShrinkScaledFactor != 0) {
-        baseMainSize = childFlexBasis +
-            flexLine.layout.remainingFreeSpace /
-                (useRunningTotals ? flexLine.layout.totalFlexShrinkScaledFactors
-                                  : originalTotalFlexShrinkScaledFactors) *
-                flexShrinkScaledFactor;
-        boundMainSize = boundAxisWithAutoMin(
-            currentLineChild,
+  // The size an item's share of the free space gives it, and that size held
+  // within the item's bounds. Empty for an item that does not flex.
+  const auto flexedSizes = [&](yoga::Node* const child,
+                               const float childFlexBasis,
+                               const float totalFlexGrowFactors,
+                               const float totalFlexShrinkScaledFactors)
+      -> std::optional<std::pair<float, float>> {
+    if (startsFrozenWithFlexFactor(
+            node,
+            child,
             mainAxis,
             direction,
-            baseMainSize,
-            availableInnerMainDim,
+            flexLine.layout.flexFactorInUse,
             mainAxisOwnerSize,
-            availableInnerWidth,
-            availableInnerHeight,
-            generationCount);
-        if (yoga::isDefined(baseMainSize) && yoga::isDefined(boundMainSize) &&
-            baseMainSize != boundMainSize) {
-          // By excluding this item's size and flex factor from remaining, this
-          // item's min/max constraints should also trigger in the second pass
-          // resulting in the item's size calculation being identical in the
-          // first and second passes.
-          deltaFreeSpace += boundMainSize - childFlexBasis;
-          flexLine.layout.totalFlexShrinkScaledFactors -=
-              (-currentLineChild->resolveFlexShrink() *
-               currentLineChild->getLayout().computedFlexBasis.unwrap());
-        }
+            ownerWidth)) {
+      return std::nullopt;
+    }
+    if (shrinks) {
+      const float flexShrinkScaledFactor =
+          -child->resolveFlexShrink() * childFlexBasis;
+      if (yoga::isUndefined(flexShrinkScaledFactor) ||
+          flexShrinkScaledFactor == 0) {
+        return std::nullopt;
       }
-    } else if (
-        yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
-        flexLine.layout.remainingFreeSpace > 0) {
-      flexGrowFactor = currentLineChild->resolveFlexGrow();
-
-      // Is this child able to grow?
-      if (yoga::isDefined(flexGrowFactor) && flexGrowFactor != 0) {
-        baseMainSize = childFlexBasis +
-            flexLine.layout.remainingFreeSpace /
-                (useRunningTotals ? flexLine.layout.totalFlexGrowFactors
-                                  : originalTotalFlexGrowFactors) *
-                flexGrowFactor;
-        boundMainSize = boundAxis(
-            currentLineChild,
-            mainAxis,
-            direction,
-            baseMainSize,
-            availableInnerMainDim,
-            availableInnerWidth);
-
-        if (yoga::isDefined(baseMainSize) && yoga::isDefined(boundMainSize) &&
-            baseMainSize != boundMainSize) {
-          // By excluding this item's size and flex factor from remaining, this
-          // item's min/max constraints should also trigger in the second pass
-          // resulting in the item's size calculation being identical in the
-          // first and second passes.
-          deltaFreeSpace += boundMainSize - childFlexBasis;
-          flexLine.layout.totalFlexGrowFactors -= flexGrowFactor;
-        }
+      const float baseMainSize = childFlexBasis +
+          freeSpace / totalFlexShrinkScaledFactors * flexShrinkScaledFactor;
+      return std::pair{
+          baseMainSize,
+          boundAxisWithAutoMin(
+              child,
+              mainAxis,
+              direction,
+              baseMainSize,
+              availableInnerMainDim,
+              mainAxisOwnerSize,
+              availableInnerWidth,
+              availableInnerHeight,
+              generationCount)};
+    }
+    if (grows) {
+      const float flexGrowFactor = child->resolveFlexGrow();
+      if (yoga::isUndefined(flexGrowFactor) || flexGrowFactor == 0) {
+        return std::nullopt;
       }
+      const float baseMainSize =
+          childFlexBasis + freeSpace / totalFlexGrowFactors * flexGrowFactor;
+      return std::pair{
+          baseMainSize,
+          boundAxis(
+              child,
+              mainAxis,
+              direction,
+              baseMainSize,
+              availableInnerMainDim,
+              availableInnerWidth)};
+    }
+    return std::nullopt;
+  };
+
+  // An item that starts from its flex base size can end below its minimum in
+  // a line that grows, or above its maximum in one that shrinks, so a line can
+  // hold violations of both kinds. Freeze only the kind that the sum of the
+  // violations selects, and leave the other to the second pass
+  // (css-flexbox-1 §9.7, step 4c and 4d). Under the errata every item starts
+  // within its bounds, and every violation is of one kind.
+  float totalViolation = 0;
+  if (!node->hasErrata(Errata::FlexFromClampedFlexBasis)) {
+    for (auto currentLineChild : flexLine.itemsInFlow) {
+      const auto sizes = flexedSizes(
+          currentLineChild,
+          flexStartSize(
+              node,
+              currentLineChild,
+              mainAxis,
+              direction,
+              flexLine.layout.flexFactorInUse,
+              mainAxisOwnerSize,
+              ownerWidth),
+          originalTotalFlexGrowFactors,
+          originalTotalFlexShrinkScaledFactors);
+      // Two infinite sizes are equal, and their difference is NaN
+      if (sizes.has_value() && yoga::isDefined(sizes->first) &&
+          yoga::isDefined(sizes->second) && sizes->first != sizes->second) {
+        totalViolation += sizes->second - sizes->first;
+      }
+    }
+    // The spec freezes all items when the total violation is zero
+    // (https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths, "Freeze
+    // over-flexed items"). The clamped sizes then fill the line exactly, so
+    // freeze nothing here and let the second pass clamp each item to its bound.
+    if (totalViolation == 0) {
+      return;
+    }
+  }
+
+  for (auto currentLineChild : flexLine.itemsInFlow) {
+    const float childFlexBasis = flexStartSize(
+        node,
+        currentLineChild,
+        mainAxis,
+        direction,
+        flexLine.layout.flexFactorInUse,
+        mainAxisOwnerSize,
+        ownerWidth);
+    const auto sizes = flexedSizes(
+        currentLineChild,
+        childFlexBasis,
+        useRunningTotals ? flexLine.layout.totalFlexGrowFactors
+                         : originalTotalFlexGrowFactors,
+        useRunningTotals ? flexLine.layout.totalFlexShrinkScaledFactors
+                         : originalTotalFlexShrinkScaledFactors);
+    if (!sizes.has_value() || yoga::isUndefined(sizes->first) ||
+        yoga::isUndefined(sizes->second)) {
+      continue;
+    }
+    // Compare the sizes, not their difference to zero: two infinite sizes are
+    // equal, and their difference is NaN
+    const float violation = sizes->second - sizes->first;
+    if (!(sizes->first != sizes->second) || violation * totalViolation < 0) {
+      continue;
+    }
+
+    // By excluding this item's size and flex factor from remaining, this
+    // item's min/max constraints should also trigger in the second pass
+    // resulting in the item's size calculation being identical in the
+    // first and second passes.
+    deltaFreeSpace += sizes->second - childFlexBasis;
+    if (shrinks) {
+      flexLine.layout.totalFlexShrinkScaledFactors -=
+          (-currentLineChild->resolveFlexShrink() *
+           currentLineChild->getLayout().computedFlexBasis.unwrap());
+    } else {
+      flexLine.layout.totalFlexGrowFactors -=
+          currentLineChild->resolveFlexGrow();
     }
   }
   flexLine.layout.remainingFreeSpace -= deltaFreeSpace;
@@ -2018,7 +2173,8 @@ static void justifyMainAxis(
       flexLine.layout.mainDim +=
           child->dimensionWithMargin(mainAxis, availableInnerWidth);
 
-      if (isNodeBaselineLayout) {
+      if (isNodeBaselineLayout &&
+          resolveChildAlignment(node, child) == Align::Baseline) {
         // If the child is baseline aligned then the cross dimension is
         // calculated by adding maxAscent and maxDescent from the baseline.
         const float ascent = calculateBaseline(child) +
@@ -2037,7 +2193,7 @@ static void justifyMainAxis(
       } else {
         // The cross dimension is the max of the elements dimension since
         // there can only be one element in that cross dimension in the case
-        // when the items are not baseline aligned
+        // when the item is not baseline aligned
         flexLine.layout.crossDim = yoga::maxOrDefined(
             flexLine.layout.crossDim,
             child->dimensionWithMargin(crossAxis, availableInnerWidth));
@@ -2047,8 +2203,11 @@ static void justifyMainAxis(
   flexLine.layout.mainDim += trailingPaddingAndBorderMain;
 
   if (isNodeBaselineLayout) {
-    flexLine.layout.crossDim =
-        maxAscentForCurrentLine + maxDescentForCurrentLine;
+    // The line fits both its baseline-aligned items, placed on their shared
+    // baseline, and its largest other item (css-flexbox-1 §9.4, step 8).
+    flexLine.layout.crossDim = yoga::maxOrDefined(
+        flexLine.layout.crossDim,
+        maxAscentForCurrentLine + maxDescentForCurrentLine);
   }
 }
 
@@ -2442,18 +2601,39 @@ static void calculateLayoutImpl(
         bool useLegacyStretchBehaviour =
             node->hasErrata(Errata::StretchFlexBasis);
 
-        if (!useLegacyStretchBehaviour &&
-            ((yoga::isDefined(flexLine.layout.totalFlexGrowFactors) &&
-              flexLine.layout.totalFlexGrowFactors == 0) ||
-             (yoga::isDefined(node->resolveFlexGrow()) &&
-              node->resolveFlexGrow() == 0))) {
-          // If we don't have any children to flex or we can't flex the node
-          // itself, space we've used is all space we need. Root node also
-          // should be shrunk to minimum
-          availableInnerMainDim = flexLine.sizeConsumed;
-        }
+        if (!useLegacyStretchBehaviour && isMainAxisRow &&
+            sizingModeMainDim == SizingMode::FitContent &&
+            flexLine.sizeConsumed > availableInnerMainDim &&
+            !node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth)) {
+          // A row sized to fit content that is wider than the space available
+          // is as wide as that space, or as its min-content width if that is
+          // larger, and its items shrink to fit (css-sizing-3 §2.1). A column
+          // keeps its content's height, as it does in browsers.
+          availableInnerMainDim = yoga::maxOrDefined(
+              availableInnerMainDim,
+              computeMinContentMainSize(
+                  node,
+                  mainAxis,
+                  ownerDirection,
+                  ownerWidth,
+                  ownerHeight,
+                  generationCount)
+                      .size -
+                  paddingAndBorderAxisMain);
+        } else {
+          if (!useLegacyStretchBehaviour &&
+              ((yoga::isDefined(flexLine.layout.totalFlexGrowFactors) &&
+                flexLine.layout.totalFlexGrowFactors == 0) ||
+               (yoga::isDefined(node->resolveFlexGrow()) &&
+                node->resolveFlexGrow() == 0))) {
+            // If we don't have any children to flex or we can't flex the node
+            // itself, space we've used is all space we need. Root node also
+            // should be shrunk to minimum
+            availableInnerMainDim = flexLine.sizeConsumed;
+          }
 
-        sizeBasedOnContent = !useLegacyStretchBehaviour;
+          sizeBasedOnContent = !useLegacyStretchBehaviour;
+        }
       }
     }
 
@@ -2466,6 +2646,57 @@ static void calculateLayoutImpl(
       // the node will allocate 0 points for its content. Consequently,
       // remainingFreeSpace is 0 - sizeConsumed.
       flexLine.layout.remainingFreeSpace = -flexLine.sizeConsumed;
+    }
+
+    // The hypothetical main sizes in sizeConsumed decide whether the line grows
+    // or shrinks. The free space to distribute then counts each item at the
+    // size it starts to flex from.
+    if (flexLine.layout.remainingFreeSpace > 0) {
+      flexLine.layout.flexFactorInUse = FlexFactorInUse::Grow;
+    } else if (flexLine.layout.remainingFreeSpace < 0) {
+      flexLine.layout.flexFactorInUse = FlexFactorInUse::Shrink;
+    }
+    if (!node->hasErrata(Errata::FlexFromClampedFlexBasis)) {
+      for (auto child : flexLine.itemsInFlow) {
+        if (startsFrozenWithFlexFactor(
+                node,
+                child,
+                mainAxis,
+                direction,
+                flexLine.layout.flexFactorInUse,
+                mainAxisOwnerSize,
+                ownerWidth)) {
+          if (flexLine.layout.flexFactorInUse == FlexFactorInUse::Grow) {
+            flexLine.layout.totalFlexGrowFactors -= child->resolveFlexGrow();
+          } else {
+            flexLine.layout.totalFlexShrinkScaledFactors -=
+                -child->resolveFlexShrink() *
+                child->getLayout().computedFlexBasis.unwrap();
+          }
+        }
+        const float hypotheticalMainSize = flexStartSize(
+            node,
+            child,
+            mainAxis,
+            direction,
+            FlexFactorInUse::None,
+            mainAxisOwnerSize,
+            ownerWidth);
+        const float startSize = flexStartSize(
+            node,
+            child,
+            mainAxis,
+            direction,
+            flexLine.layout.flexFactorInUse,
+            mainAxisOwnerSize,
+            ownerWidth);
+        // Compare the sizes, not their difference to zero: two infinite sizes
+        // are equal, and their difference is NaN
+        if (startSize != hypotheticalMainSize) {
+          flexLine.layout.remainingFreeSpace +=
+              hypotheticalMainSize - startSize;
+        }
+      }
     }
 
     if (!canSkipFlex) {
@@ -2797,6 +3028,14 @@ static void calculateLayoutImpl(
           continue;
         }
         if (child->style().positionType() != PositionType::Absolute) {
+          const float marginStart = child->style().computeFlexStartMargin(
+              crossAxis, direction, availableInnerWidth);
+          const float marginEnd = child->style().computeFlexEndMargin(
+              crossAxis, direction, availableInnerWidth);
+          // The start of the line, shifted by the item's relative offset
+          const float lineStart = currentLead +
+              child->relativePosition(
+                  crossAxis, direction, availableInnerCrossDim);
           switch (resolveChildAlignment(node, child)) {
             case Align::Start:
             case Align::End:
@@ -2804,37 +3043,29 @@ static void calculateLayoutImpl(
               break;
             case Align::FlexStart: {
               child->setLayoutPosition(
-                  currentLead +
-                      child->style().computeFlexStartPosition(
-                          crossAxis, direction, availableInnerWidth),
-                  flexStartEdge(crossAxis));
+                  lineStart + marginStart, flexStartEdge(crossAxis));
               break;
             }
             case Align::FlexEnd: {
               child->setLayoutPosition(
-                  currentLead + lineHeight -
-                      child->style().computeFlexEndMargin(
-                          crossAxis, direction, availableInnerWidth) -
+                  lineStart + lineHeight - marginEnd -
                       child->getLayout().measuredDimension(
                           dimension(crossAxis)),
                   flexStartEdge(crossAxis));
               break;
             }
             case Align::Center: {
-              float childHeight =
+              const float outerSize = marginStart + marginEnd +
                   child->getLayout().measuredDimension(dimension(crossAxis));
 
               child->setLayoutPosition(
-                  currentLead + (lineHeight - childHeight) / 2,
+                  lineStart + marginStart + (lineHeight - outerSize) / 2,
                   flexStartEdge(crossAxis));
               break;
             }
             case Align::Stretch: {
               child->setLayoutPosition(
-                  currentLead +
-                      child->style().computeFlexStartMargin(
-                          crossAxis, direction, availableInnerWidth),
-                  flexStartEdge(crossAxis));
+                  lineStart + marginStart, flexStartEdge(crossAxis));
 
               // Remeasure child with the line height as it as been only
               // measured with the owners height yet.
@@ -2880,12 +3111,8 @@ static void calculateLayoutImpl(
             }
             case Align::Baseline: {
               child->setLayoutPosition(
-                  currentLead + maxAscentForCurrentLine -
-                      calculateBaseline(child) +
-                      child->style().computeFlexStartPosition(
-                          FlexDirection::Column,
-                          direction,
-                          availableInnerCrossDim),
+                  lineStart + maxAscentForCurrentLine -
+                      calculateBaseline(child),
                   PhysicalEdge::Top);
 
               break;
@@ -2999,12 +3226,27 @@ static void calculateLayoutImpl(
   // As we only wrapped in normal direction yet, we need to reverse the
   // positions on wrap-reverse.
   if (performLayout && node->style().flexWrap() == Wrap::WrapReverse) {
+    const float trailingPaddingAndBorderCross =
+        paddingAndBorderAxisCross - leadingPaddingAndBorderCross;
     for (auto child : node->getLayoutChildren()) {
-      if (child->style().positionType() != PositionType::Absolute) {
+      // Skip hidden children because their measured size is NaN, and their
+      // position must stay zeroed out
+      if (child->style().display() != Display::None &&
+          child->style().positionType() != PositionType::Absolute) {
+        // Mirror the item's margin box about the middle of the node's
+        // content box, and keep its relative offset on the side it was on.
+        const float marginStart = child->style().computeFlexStartMargin(
+            crossAxis, direction, availableInnerWidth);
+        const float marginEnd = child->style().computeFlexEndMargin(
+            crossAxis, direction, availableInnerWidth);
+        const float relativeOffset = child->relativePosition(
+            crossAxis, direction, availableInnerCrossDim);
         child->setLayoutPosition(
             node->getLayout().measuredDimension(dimension(crossAxis)) -
                 child->getLayout().position(flexStartEdge(crossAxis)) -
-                child->getLayout().measuredDimension(dimension(crossAxis)),
+                child->getLayout().measuredDimension(dimension(crossAxis)) +
+                marginStart - marginEnd + 2 * relativeOffset +
+                leadingPaddingAndBorderCross - trailingPaddingAndBorderCross,
             flexStartEdge(crossAxis));
       }
     }
@@ -3375,20 +3617,25 @@ void calculateLayout(
           ExperimentalFeature::FixFlexBasisFitContent)
       ? currentGenerationCount
       : gCurrentGenerationCount.load(std::memory_order_relaxed);
-  if (calculateLayoutInternal(
-          node,
-          width,
-          height,
-          ownerDirection,
-          widthSizingMode,
-          heightSizingMode,
-          ownerWidth,
-          ownerHeight,
-          true,
-          LayoutPassReason::kInitial,
-          markerData,
-          0, // tree root
-          generationCount)) {
+  const bool didLayout = calculateLayoutInternal(
+      node,
+      width,
+      height,
+      ownerDirection,
+      widthSizingMode,
+      heightSizingMode,
+      ownerWidth,
+      ownerHeight,
+      true,
+      LayoutPassReason::kInitial,
+      markerData,
+      0, // tree root
+      generationCount);
+
+  // Round even when a root was answered from its cache: that also resets its
+  // layout size to the measured, unrounded size. A node with an owner that was
+  // answered from its cache keeps the position its owner's layout gave it.
+  if (didLayout || node->getOwner() == nullptr) {
     node->setPosition(node->getLayout().direction(), ownerWidth, ownerHeight);
     roundLayoutResultsToPixelGrid(node, 0.0f, 0.0f);
   }

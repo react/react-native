@@ -9,6 +9,8 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
+#include <type_traits>
 
 #include <react/renderer/textlayoutmanager/TextMeasureCache.h>
 #include <react/renderer/textlayoutmanager/TextMeasurementRounding.h>
@@ -350,4 +352,152 @@ TEST(TextMeasurementRoundingTest, doesNotInflateHeightWithSubpixelHeadroom) {
 // Width with sub-pixel headroom must NOT be inflated either: 20.1pt -> 61px.
 TEST(TextMeasurementRoundingTest, doesNotInflateWidthWithSubpixelHeadroom) {
   EXPECT_EQ(widthInPixels(Size{20.1, 100.0}), 61);
+}
+
+TEST(TextLayoutManagerTest, cacheKeysDistinguishAdjacentFloatValues) {
+  AttributedString first;
+  TextAttributes attributes;
+  attributes.fontSize = 16;
+  first.appendFragment({.string = "Text", .textAttributes = attributes});
+  auto second = first;
+  second.getFragments().front().textAttributes.fontSize =
+      std::nextafter(attributes.fontSize, Float{17});
+
+  EXPECT_NE(
+      (TextMeasureCacheKey{.attributedString = first}),
+      (TextMeasureCacheKey{.attributedString = second}));
+  EXPECT_NE(
+      (LineMeasureCacheKey{.attributedString = first}),
+      (LineMeasureCacheKey{.attributedString = second}));
+  EXPECT_NE(
+      (PreparedTextCacheKey{.attributedString = first}),
+      (PreparedTextCacheKey{.attributedString = second}));
+
+  ParagraphAttributes paragraph;
+  paragraph.minimumFontSize = 8;
+  paragraph.minimumFontScale = 0.5;
+  auto changed = paragraph;
+  changed.minimumFontSize = std::nextafter(paragraph.minimumFontSize, Float{9});
+  EXPECT_NE(
+      (LineMeasureCacheKey{.paragraphAttributes = paragraph}),
+      (LineMeasureCacheKey{.paragraphAttributes = changed}));
+  changed = paragraph;
+  changed.minimumFontScale =
+      std::nextafter(paragraph.minimumFontScale, Float{1});
+  EXPECT_NE(
+      (LineMeasureCacheKey{.paragraphAttributes = paragraph}),
+      (LineMeasureCacheKey{.paragraphAttributes = changed}));
+
+  const auto scale = Float{2};
+  const auto nextScale = std::nextafter(scale, Float{3});
+  EXPECT_NE(
+      (TextMeasureCacheKey{.pointScaleFactor = scale}),
+      (TextMeasureCacheKey{.pointScaleFactor = nextScale}));
+  EXPECT_NE(
+      (PreparedTextCacheKey{.pointScaleFactor = scale}),
+      (PreparedTextCacheKey{.pointScaleFactor = nextScale}));
+}
+
+TEST(TextLayoutManagerTest, cacheKeysHashUnsetFloatRepresentationsEqually) {
+  const auto expectSameKey = [](const auto& lhs, const auto& rhs) {
+    using Key = std::decay_t<decltype(lhs)>;
+    EXPECT_EQ(lhs, rhs);
+    EXPECT_EQ(std::hash<Key>{}(lhs), std::hash<Key>{}(rhs));
+  };
+
+  for (const auto value : {std::numeric_limits<Float>::quiet_NaN(), Float{0}}) {
+    SCOPED_TRACE(value);
+    TextAttributes attributes;
+    attributes.fontSize = value;
+    AttributedString first;
+    first.appendFragment({.string = "Text", .textAttributes = attributes});
+    auto second = first;
+    second.getFragments().front().textAttributes.fontSize = -value;
+    expectSameKey(
+        TextMeasureCacheKey{.attributedString = first},
+        TextMeasureCacheKey{.attributedString = second});
+    expectSameKey(
+        LineMeasureCacheKey{.attributedString = first},
+        LineMeasureCacheKey{.attributedString = second});
+    expectSameKey(
+        PreparedTextCacheKey{.attributedString = first},
+        PreparedTextCacheKey{.attributedString = second});
+
+    ParagraphAttributes paragraph;
+    paragraph.minimumFontScale = value;
+    auto changed = paragraph;
+    changed.minimumFontScale = -value;
+    expectSameKey(
+        TextMeasureCacheKey{.paragraphAttributes = paragraph},
+        TextMeasureCacheKey{.paragraphAttributes = changed});
+    expectSameKey(
+        LineMeasureCacheKey{.paragraphAttributes = paragraph},
+        LineMeasureCacheKey{.paragraphAttributes = changed});
+    expectSameKey(
+        PreparedTextCacheKey{.paragraphAttributes = paragraph},
+        PreparedTextCacheKey{.paragraphAttributes = changed});
+
+    expectSameKey(
+        TextMeasureCacheKey{.pointScaleFactor = value},
+        TextMeasureCacheKey{.pointScaleFactor = -value});
+    expectSameKey(
+        PreparedTextCacheKey{.pointScaleFactor = value},
+        PreparedTextCacheKey{.pointScaleFactor = -value});
+  }
+}
+
+TEST(TextLayoutManagerTest, identicalInfiniteFontLimitsAreReusableCacheKeys) {
+  ParagraphAttributes paragraph;
+  paragraph.minimumFontSize = std::numeric_limits<Float>::infinity();
+  const LineMeasureCacheKey key{.paragraphAttributes = paragraph};
+  LineMeasureCache cache{1};
+  int measurements = 0;
+  const auto measure = [&] {
+    ++measurements;
+    return LinesMeasurements{};
+  };
+
+  cache.get(key, measure);
+  cache.get(key, measure);
+
+  EXPECT_EQ(measurements, 1);
+}
+
+TEST(TextLayoutManagerTest, preparedCacheDistinguishesHashedLineBreakModes) {
+  AttributedString first;
+  first.appendFragment({.string = "Text"});
+  auto second = first;
+  second.getFragments().front().textAttributes.lineBreakMode =
+      LineBreakMode::Char;
+
+  EXPECT_FALSE(
+      (PreparedTextCacheKey{.attributedString = first} ==
+       PreparedTextCacheKey{.attributedString = second}));
+}
+
+TEST(TextLayoutManagerTest, preparedCacheReusesNaNShadowOffsets) {
+  TextAttributes attributes;
+  attributes.textShadowOffset =
+      Size{.width = std::numeric_limits<Float>::quiet_NaN(), .height = 1};
+  AttributedString text;
+  text.appendFragment({.string = "Text", .textAttributes = attributes});
+  const PreparedTextCacheKey first{.attributedString = text};
+  auto second = first;
+  second.attributedString.getFragments()
+      .front()
+      .textAttributes.textShadowOffset->width =
+      -attributes.textShadowOffset->width;
+
+  EXPECT_EQ(first, second);
+  EXPECT_EQ(
+      std::hash<PreparedTextCacheKey>{}(first),
+      std::hash<PreparedTextCacheKey>{}(second));
+
+  SimpleThreadSafeCache<PreparedTextCacheKey, int, 1> cache;
+  int preparations = 0;
+  const auto prepare = [&] { return ++preparations; };
+  EXPECT_EQ(cache.get(first, prepare), 1);
+  EXPECT_EQ(cache.get(second, prepare), 1);
+  EXPECT_EQ(cache.get(PreparedTextCacheKey{}, prepare), 2);
+  EXPECT_EQ(cache.get(first, prepare), 3);
 }

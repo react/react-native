@@ -22,11 +22,11 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.common.ModuleDataCleaner
+import com.facebook.react.modules.network.CookieHandlerCookieJar
 import com.facebook.react.modules.network.CookieJarContainer
 import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.turbomodule.core.interfaces.TurboModule
-import okhttp3.JavaNetCookieJar
 
 /**
  * Module to initialize the Fresco library.
@@ -162,7 +162,7 @@ constructor(
       val container = client.cookieJar() as CookieJarContainer
 
       val handler = ForwardingCookieHandler()
-      container.setCookieJar(JavaNetCookieJar(handler))
+      container.setCookieJar(CookieHandlerCookieJar(handler))
       val builder =
           OkHttpImagePipelineConfigFactory.newBuilder(context.applicationContext, client)
               .setNetworkFetcher(ReactOkHttpNetworkFetcher(client))

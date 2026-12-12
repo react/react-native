@@ -11,94 +11,26 @@
 'use strict';
 
 import type {ExtendedError} from './ExtendedError';
-import type {ExceptionData} from './NativeExceptionsManager';
+
+import {
+  decoratedExtraDataKey,
+  getExceptionData,
+  unstable_setExceptionDecorator,
+} from '../../src/private/errorreporting/ExceptionData';
 
 export class SyntheticError extends Error {
   name: string = '';
 }
 
-type ExceptionDecorator = (v: ExceptionData) => ExceptionData;
-
-let userExceptionDecorator: ?ExceptionDecorator;
-let inUserExceptionDecorator = false;
-
-// This string is used to decorate an ExtendedError with extra data in select usecases.
-// Note that data passed using this method should be strictly contained,
-// as data that's not serializable/too large may cause issues with passing the error to the native code.
-// TODO(T204185517): We should use a Symbol for this, but jsi through jsc doesn't support it yet.
-const decoratedExtraDataKey = 'RN$ErrorExtraDataKey';
-
-/**
- * Allows the app to add information to the exception report before it is sent
- * to native. This API is not final.
- */
-
-function unstable_setExceptionDecorator(
-  exceptionDecorator: ?ExceptionDecorator,
-) {
-  userExceptionDecorator = exceptionDecorator;
-}
-
-function preprocessException(data: ExceptionData): ExceptionData {
-  if (userExceptionDecorator && !inUserExceptionDecorator) {
-    inUserExceptionDecorator = true;
-    try {
-      return userExceptionDecorator(data);
-    } catch {
-      // Fall through
-    } finally {
-      inUserExceptionDecorator = false;
-    }
-  }
-  return data;
-}
-
 /**
  * Handles the developer-visible aspect of errors and exceptions
  */
-let exceptionID = 0;
 function reportException(
   e: ExtendedError,
   isFatal: boolean,
   reportToConsole: boolean, // only true when coming from handleException; the error has not yet been logged
 ) {
-  const parseErrorStack = require('./Devtools/parseErrorStack').default;
-  const stack = parseErrorStack(e?.stack);
-  const currentExceptionID = ++exceptionID;
-  const originalMessage = e.message || '';
-  let message = originalMessage;
-  if (e.componentStack != null) {
-    message += `\n\nThis error is located at:${e.componentStack}`;
-  }
-  const namePrefix = e.name == null || e.name === '' ? '' : `${e.name}: `;
-
-  if (!message.startsWith(namePrefix)) {
-    message = namePrefix + message;
-  }
-
-  // $FlowFixMe[unclear-type]
-  const extraData: any = {
-    ...e[decoratedExtraDataKey],
-    jsEngine: e.jsEngine,
-    rawStack: e.stack,
-  };
-  if (e.cause != null && typeof e.cause === 'object') {
-    extraData.stackSymbols = e.cause.stackSymbols;
-    extraData.stackReturnAddresses = e.cause.stackReturnAddresses;
-    extraData.stackElements = e.cause.stackElements;
-  }
-
-  const data = preprocessException({
-    message,
-    originalMessage: message === originalMessage ? null : originalMessage,
-    name: e.name == null || e.name === '' ? null : e.name,
-    componentStack:
-      typeof e.componentStack === 'string' ? e.componentStack : null,
-    stack,
-    id: currentExceptionID,
-    isFatal,
-    extraData,
-  });
+  const data = getExceptionData(e, isFatal);
 
   if (reportToConsole) {
     // we feed back into console.error, to make sure any methods that are

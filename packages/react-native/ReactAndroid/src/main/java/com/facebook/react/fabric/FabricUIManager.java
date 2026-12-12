@@ -20,6 +20,7 @@ import static com.facebook.react.uimanager.UIManagerHelper.PADDING_TOP_INDEX;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.graphics.Point;
 import android.os.SystemClock;
 import android.view.View;
@@ -65,6 +66,7 @@ import com.facebook.react.fabric.mounting.SurfaceMountingManager;
 import com.facebook.react.fabric.mounting.mountitems.BatchMountItem;
 import com.facebook.react.fabric.mounting.mountitems.BatchedAnimatedPropsMountItem;
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem;
+import com.facebook.react.fabric.mounting.mountitems.FabricNameComponentMapping;
 import com.facebook.react.fabric.mounting.mountitems.MountItem;
 import com.facebook.react.fabric.mounting.mountitems.MountItemFactory;
 import com.facebook.react.fabric.mounting.mountitems.PrefetchResourcesMountItem;
@@ -100,6 +102,7 @@ import com.facebook.react.views.text.ReactTypefaceUtils;
 import com.facebook.react.views.text.TextEffectRegistry;
 import com.facebook.react.views.text.TextLayoutManager;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -186,8 +189,15 @@ public class FabricUIManager
   private final ViewManagerRegistry mViewManagerRegistry;
 
   private final TextEffectRegistry mTextEffectRegistry = new TextEffectRegistry();
+  private volatile @Nullable ReactTextViewManagerCallback mReactTextViewManagerCallback = null;
+  private volatile boolean mReactTextViewManagerCallbackResolved = false;
+  private volatile @Nullable AssetManager mCachedAssets = null;
 
   private final BatchEventDispatchedListener mBatchEventDispatchedListener;
+
+  // Replaced with a copy on each registration and published via volatile so batches capture an
+  // immutable snapshot and read component names without locking.
+  private volatile String[] mComponentNames = new String[0];
 
   private final List<UIManagerListener> mListeners = new CopyOnWriteArrayList<>();
 
@@ -657,6 +667,28 @@ public class FabricUIManager
         null);
   }
 
+  private @Nullable ReactTextViewManagerCallback getReactTextViewManagerCallback() {
+    if (!mReactTextViewManagerCallbackResolved) {
+      ViewManager<?, ?> textViewManager =
+          mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
+      mReactTextViewManagerCallback =
+          textViewManager instanceof ReactTextViewManagerCallback
+              ? (ReactTextViewManagerCallback) textViewManager
+              : null;
+      mReactTextViewManagerCallbackResolved = true;
+    }
+    return mReactTextViewManagerCallback;
+  }
+
+  private AssetManager getCachedAssets() {
+    AssetManager assets = mCachedAssets;
+    if (assets == null) {
+      assets = mReactApplicationContext.getAssets();
+      mCachedAssets = assets;
+    }
+    return assets;
+  }
+
   @AnyThread
   @ThreadConfined(ANY)
   @UnstableReactNativeAPI
@@ -668,11 +700,8 @@ public class FabricUIManager
       float minHeight,
       float maxHeight,
       @Nullable float[] attachmentsPositions) {
-
-    ViewManager<?, ?> textViewManager = mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
-
     return TextLayoutManager.measureText(
-        mReactApplicationContext.getAssets(),
+        getCachedAssets(),
         ReactTypefaceUtils.getFontWeightAdjustment(mReactApplicationContext),
         attributedString,
         paragraphAttributes,
@@ -680,9 +709,7 @@ public class FabricUIManager
         getYogaMeasureMode(minWidth, maxWidth),
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight),
-        textViewManager instanceof ReactTextViewManagerCallback
-            ? (ReactTextViewManagerCallback) textViewManager
-            : null,
+        getReactTextViewManagerCallback(),
         attachmentsPositions,
         mTextEffectRegistry,
         mReactApplicationContext);
@@ -698,10 +725,8 @@ public class FabricUIManager
       float maxWidth,
       float minHeight,
       float maxHeight) {
-    ViewManager<?, ?> textViewManager = mViewManagerRegistry.get(ReactTextViewManager.REACT_CLASS);
-
     return TextLayoutManager.createPreparedLayout(
-        mReactApplicationContext.getAssets(),
+        getCachedAssets(),
         ReactTypefaceUtils.getFontWeightAdjustment(mReactApplicationContext),
         attributedString,
         paragraphAttributes,
@@ -709,9 +734,7 @@ public class FabricUIManager
         getYogaMeasureMode(minWidth, maxWidth),
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight),
-        textViewManager instanceof ReactTextViewManagerCallback
-            ? (ReactTextViewManagerCallback) textViewManager
-            : null,
+        getReactTextViewManagerCallback(),
         mTextEffectRegistry);
   }
 
@@ -933,10 +956,30 @@ public class FabricUIManager
   @SuppressWarnings("unused")
   @AnyThread
   @ThreadConfined(ANY)
+  private void registerComponentName(int index, String componentName) {
+    String[] current = mComponentNames;
+    if (index != current.length) {
+      throw new IllegalStateException(
+          "Component name index "
+              + index
+              + " does not match table size "
+              + current.length
+              + ": names must be registered in order by the FabricMountingManager bound to this"
+              + " FabricUIManager.");
+    }
+    String[] next = Arrays.copyOf(current, current.length + 1);
+    next[index] = FabricNameComponentMapping.getFabricComponentName(componentName);
+    mComponentNames = next;
+  }
+
+  @SuppressLint("NotInvokedPrivateMethod")
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
   private void preallocateView(
       int rootTag,
       int reactTag,
-      String componentName,
+      int componentNameId,
       Object props,
       @Nullable Object stateWrapper,
       boolean isLayoutable) {
@@ -944,7 +987,7 @@ public class FabricUIManager
         MountItemFactory.createPreAllocateViewMountItem(
             rootTag,
             reactTag,
-            componentName,
+            mComponentNames[componentNameId],
             (ReadableMap) props,
             (StateWrapper) stateWrapper,
             isLayoutable));
@@ -976,6 +1019,7 @@ public class FabricUIManager
         rootTag,
         intBuffer == null ? new int[0] : intBuffer,
         objBuffer == null ? new Object[0] : objBuffer,
+        mComponentNames,
         commitNumber);
   }
 
@@ -1733,7 +1777,7 @@ public class FabricUIManager
         mBinding.driveCxxAnimations();
       }
 
-      if (!ReactNativeFeatureFlags.disableViewPreallocationAndroid() && mBinding != null) {
+      if (mBinding != null) {
         mBinding.drainPreallocateViewsQueue();
       }
 

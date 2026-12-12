@@ -741,6 +741,11 @@ And the result would look like this:
     ✓ should only run when the flag is true
 ```
 
+Check the flag when declaring tests, not inside the test body. If an operation
+has different expected behavior depending on the flag, use an `if`/`else` around
+the `it(...)` declarations to give each behavior its own test. Name each test
+after the behavior it verifies so failures are easier to understand.
+
 ---
 
 If you have any questions not answered here, please reach out to us.

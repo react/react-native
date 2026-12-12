@@ -576,6 +576,11 @@ fun enableWarningsAsErrors(): Boolean {
   return value?.toString()?.toBoolean() ?: false
 }
 
+fun enableFrescoVito(): Boolean {
+  val value = project.properties["enableFrescoVito"]
+  return value?.toString()?.toBoolean() ?: false
+}
+
 repositories {
   // Normally RNGP will set repositories for all modules,
   // but when consumed from source, we need to re-declare
@@ -756,6 +761,9 @@ tasks.withType<KotlinCompile>().configureEach {
   exclude("com/facebook/annotationprocessors/**")
   exclude("com/facebook/react/processing/**")
   exclude("com/facebook/react/module/processing/**")
+  if (!enableFrescoVito()) {
+    exclude("com/facebook/react/views/image/vito/**")
+  }
   // These are instrumentation tests that require a device/emulator and native test
   // libraries not available in the OSS Gradle build (Buck-only).
   exclude("com/facebook/react/fabric/FabricMountingManagerInstrumentationTest.kt")
@@ -776,11 +784,24 @@ dependencies {
   api(libs.fresco.imagepipeline.okhttp3)
   api(libs.fresco.middleware)
   api(libs.fresco.ui.common)
+  if (enableFrescoVito()) {
+    api(libs.fresco.ui.core)
+    api(libs.fresco.urimod)
+    api(libs.fresco.vito)
+    api(libs.fresco.vito.core)
+    api(libs.fresco.vito.core.java.impl)
+    api(libs.fresco.vito.options)
+    api(libs.fresco.vito.provider)
+    api(libs.fresco.vito.source)
+    api(libs.fresco.vito.view)
+  }
   api(libs.infer.annotation)
   api(libs.soloader)
   api(libs.yoga.proguard.annotations)
 
   api(libs.jsr305)
+  // Publish okhttp-urlconnection for code that uses JavaNetCookieJar or
+  // JavaNetAuthenticator through react-android. React Native itself doesn't use it.
   api(libs.okhttp3.urlconnection)
   api(libs.okhttp3)
   api(libs.okio)

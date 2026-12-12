@@ -34,8 +34,19 @@ module.exports = {
     return require('./Libraries/Components/ActivityIndicator/ActivityIndicator')
       .default;
   },
+  /**
+   * @deprecated Button is deprecated and will be removed in a future release.
+   * Build your own button with Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get Button() {
+    warnOnce(
+      'button-deprecated',
+      'Button is deprecated and will be removed in a future release. ' +
+        'Build your own button with Pressable instead. ' +
+        'See https://reactnative.dev/docs/pressable',
+    );
     return require('./Libraries/Components/Button').default;
   },
   /**
@@ -376,8 +387,8 @@ module.exports = {
     return require('./Libraries/ReactNative/RendererProxy').findNodeHandle;
   },
   // $FlowFixMe[unsafe-getters-setters]
-  get unstable_flushSync() {
-    // Only available when the `enableFlushSync` feature flag is enabled.
+  get flushSync() {
+    // Only available in the canary and experimental release levels for now.
     if (
       !require('./src/private/featureflags/ReactNativeFeatureFlags').enableFlushSync()
     ) {

@@ -6,7 +6,7 @@ Each test is a [Maestro](https://maestro.dev) flow in `flows/`. Maestro only ope
 
 ## How it runs in CI
 
-1. Test All builds RNTester Release for Android and iOS. Once a build is ready, the `test_visual_rntester` jobs (`.github/workflows/visual-capture-rntester.yml`) run every flow in this directory on one canonical device per platform: an API 35 Pixel 7 emulator and an iPhone 17 Pro simulator on iOS 26.2. Any screenshot that differs from the baseline is retaken once, and the retake is kept if it matches, so a notification or other system UI that briefly covers the app doesn't cause a failure. A new test is taken twice too, and if the two captures differ, the report marks it unstable and it isn't published as the baseline. They upload the screenshots and a manifest of the device environment as `visual-capture-android` and `visual-capture-ios` artifacts.
+1. Test All builds RNTester Release for Android and iOS. Once a build is ready, the `test_visual_rntester` jobs (`.github/workflows/visual-capture-rntester.yml`) run every flow in this directory on one canonical device per platform: an API 35 Pixel 7 emulator and an iPhone 17 Pro simulator on iOS 26.2. Any screenshot that differs from the baseline is retaken once, and the retake is kept if it matches, so a notification or other system UI that briefly covers the app doesn't cause a failure. A new test is taken twice too, and if the two captures differ, the report marks it unstable and it isn't published as the baseline. If a retake can't be taken, for example because its flow failed earlier, the change is marked unconfirmed, and `main` keeps publishing the previous baseline image for it until a later push captures the change again. They upload the screenshots and a manifest of the device environment as `visual-capture-android` and `visual-capture-ios` artifacts.
 2. When Test All completes, Visual Compare RNTester (`.github/workflows/visual-compare-rntester.yml`) compares the screenshots with the baseline and reports a `Visual regression (android)` and `Visual regression (ios)` check, which are neutral when there are differences, and a `Visual regression approval` gate, which fails until a maintainer approves them, plus a single PR comment with the expected, captured and diff images for anything that changed.
 3. On pushes to `main`, Visual Compare RNTester also publishes the captures as the baseline for that commit. There's no separate workflow for this: the same run publishes them once it has compared them.
 
@@ -47,11 +47,12 @@ To try a flow locally, build and install RNTester Release on a simulator or emul
 ```sh
 maestro test \
   -e APP_ID=com.meta.RNTester.localDevelopment \
-  -e VISUAL_OUTPUT_DIR=/tmp/visual \
+  -e VISUAL_OUTPUT_DIR=visual \
+  --test-output-dir /tmp/visual \
   packages/rn-tester/visual-tests/flows/text-width-mode.yml
 ```
 
-Use `com.facebook.react.uiapp` as the `APP_ID` on Android. Local screenshots are only useful for checking the flow and the crop - they won't match CI's pixel for pixel unless you use the same device and OS image.
+Maestro only writes screenshots inside its own output folder, so they land in `/tmp/visual/<timestamp>/<flow>/takeScreenshot/visual/`. Use `com.facebook.react.uiapp` as the `APP_ID` on Android. Local screenshots are only useful for checking the flow and the crop - they won't match CI's pixel for pixel unless you use the same device and OS image.
 
 ## When a check fails
 
