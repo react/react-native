@@ -145,8 +145,10 @@ TEST_F(ConditionalValuesTest, aMatchWorksWithoutADefault) {
 
 TEST_F(ConditionalValuesTest, propsKeepTheConditionalValuesOfTheSource) {
   Props source;
-  source.conditionalValues = std::make_shared<const ConditionalValues>(
-      ConditionalValues{.values = folly::dynamic::object("opacity", 1)});
+  source.conditionalValues =
+      std::make_shared<const ConditionalValues>(ConditionalValues{
+          .values = std::make_shared<const folly::dynamic>(
+              folly::dynamic::object("opacity", 1))});
 
   // The iterator-setter path copies the source.
   EXPECT_EQ(Props(source).conditionalValues, source.conditionalValues);
@@ -199,7 +201,8 @@ Props propsWith(folly::dynamic values, const MediaFeatures& features = kDark) {
   for (const auto& item : values.items()) {
     conditionalValues.dependencies |= getMediaFeatureDependencies(item.second);
   }
-  conditionalValues.values = std::move(values);
+  conditionalValues.values =
+      std::make_shared<const folly::dynamic>(std::move(values));
   Props props;
   props.conditionalValues =
       std::make_shared<const ConditionalValues>(std::move(conditionalValues));
@@ -269,7 +272,7 @@ TEST_F(ConditionalValuesTest, mergesJSIUpdatesWithOutdatedConditions) {
       containerWith(kDark).get());
   ASSERT_TRUE(result);
   ASSERT_NE(result->conditionalValues, nullptr);
-  EXPECT_EQ(result->conditionalValues->values.count("opacity"), 0);
+  EXPECT_EQ(result->conditionalValues->values->count("opacity"), 0);
   EXPECT_EQ(result->conditionalValues->resolvedFor, kDark);
   EXPECT_EQ(
       result->rawProps.toDynamic(),
@@ -289,7 +292,7 @@ TEST_F(ConditionalValuesTest, resolvesNewConditionalValues) {
       folly::dynamic(folly::dynamic::object("opacity", 2)("nativeID", "a")));
   ASSERT_NE(dark->conditionalValues, nullptr);
   EXPECT_EQ(
-      dark->conditionalValues->values,
+      *dark->conditionalValues->values,
       folly::dynamic(folly::dynamic::object("opacity", oneOrTwo())));
 
   auto light = resolveValues(nullptr, values, kLight);
@@ -321,7 +324,7 @@ TEST_F(ConditionalValuesTest, aPlainValueRemovesTheStoredValue) {
       result->rawProps.toDynamic(),
       folly::dynamic(folly::dynamic::object("opacity", 3)));
   EXPECT_EQ(
-      result->conditionalValues->values,
+      *result->conditionalValues->values,
       folly::dynamic(folly::dynamic::object("borderWidth", halfOrQuarter())));
 }
 
@@ -392,7 +395,7 @@ TEST_F(ConditionalValuesTest, mergesNewValuesWithStoredValues) {
       result->rawProps.toDynamic(),
       folly::dynamic(folly::dynamic::object("borderWidth", 0.25)));
   EXPECT_EQ(
-      result->conditionalValues->values,
+      *result->conditionalValues->values,
       folly::dynamic(
           folly::dynamic::object("opacity", oneOrTwo())(
               "borderWidth", halfOrQuarter())));
@@ -414,7 +417,7 @@ TEST_F(ConditionalValuesTest, aNewValueReplacesTheStoredValue) {
       result->rawProps.toDynamic(),
       folly::dynamic(folly::dynamic::object("opacity", 0.25)));
   EXPECT_EQ(
-      result->conditionalValues->values,
+      *result->conditionalValues->values,
       folly::dynamic(folly::dynamic::object("opacity", halfOrQuarter())));
 }
 
@@ -483,6 +486,20 @@ void expectClonePropsResolvesConditionalValues() {
   EXPECT_EQ(updated->nativeId, "a");
   EXPECT_EQ(updated->conditionalValues, created->conditionalValues);
 
+  // A native refresh reuses the rules, even when the descriptor's store
+  // still has a different scheme. Older props keep their original values.
+  PropsParserContext refreshContext{-1, contextContainer};
+  refreshContext.mediaFeaturesForRefresh = kLight;
+  auto light = descriptor->cloneProps(refreshContext, updated, RawProps{});
+  EXPECT_EQ(opacity(light), 0.5);
+  EXPECT_EQ(opacity(updated), 0.25);
+  EXPECT_EQ(light->nativeId, "a");
+  ASSERT_NE(light->conditionalValues, nullptr);
+  EXPECT_EQ(
+      light->conditionalValues->values, updated->conditionalValues->values);
+  EXPECT_EQ(light->conditionalValues->resolvedFor, kLight);
+  EXPECT_EQ(updated->conditionalValues->resolvedFor, kDark);
+
   // After a media features change, React sends the conditional value again.
   store->set(kLight);
   auto refreshed = descriptor->cloneProps(
@@ -493,7 +510,8 @@ void expectClonePropsResolvesConditionalValues() {
   EXPECT_EQ(opacity(refreshed), 0.5);
   EXPECT_EQ(refreshed->nativeId, "a");
   EXPECT_EQ(
-      refreshed->conditionalValues->values, updated->conditionalValues->values);
+      *refreshed->conditionalValues->values,
+      *updated->conditionalValues->values);
 
   auto replaced = descriptor->cloneProps(
       context,

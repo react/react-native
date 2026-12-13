@@ -183,13 +183,30 @@ class ConditionalPropsResolver {
 std::optional<ConditionalValuesResolution> resolveConditionalValues(
     const Props* sourceProps,
     const RawProps& rawProps,
-    const ContextContainer* contextContainer) {
+    const ContextContainer* contextContainer,
+    std::optional<MediaFeatures> mediaFeaturesForRefresh) {
   if (!ReactNativeFeatureFlags::enableConditionalStyleValues()) {
     return std::nullopt;
   }
 
   const auto* sourceConditionalValues =
       sourceProps != nullptr ? sourceProps->conditionalValues.get() : nullptr;
+
+  // A media change supplies no new styles. Keep the definitions and their
+  // dependencies, and send only the resolved values to the props parser.
+  if (mediaFeaturesForRefresh && sourceConditionalValues &&
+      rawProps.isEmpty()) {
+    auto updated =
+        std::make_shared<ConditionalValues>(*sourceConditionalValues);
+    updated->resolvedFor = *mediaFeaturesForRefresh;
+    folly::dynamic values = folly::dynamic::object();
+    for (const auto& [name, definition] : updated->values->items()) {
+      values[name] = resolveConditionalValue(definition, updated->resolvedFor);
+    }
+    return ConditionalValuesResolution{
+        .rawProps = RawProps(std::move(values)),
+        .conditionalValues = std::move(updated)};
+  }
 
   // JavaScript adds the flag to each payload with a conditional value.
   if (!rawProps.hasProperty(kHasConditionalValuesPropName)) {
@@ -198,7 +215,7 @@ std::optional<ConditionalValuesResolution> resolveConditionalValues(
     }
     // Only a new value for a prop with a conditional value changes something.
     auto isAnyReplaced = false;
-    for (const auto& item : sourceConditionalValues->values.items()) {
+    for (const auto& item : sourceConditionalValues->values->items()) {
       if (rawProps.hasProperty(item.first.c_str())) {
         isAnyReplaced = true;
         break;
@@ -210,7 +227,7 @@ std::optional<ConditionalValuesResolution> resolveConditionalValues(
   }
 
   auto conditionalValues = sourceConditionalValues != nullptr
-      ? sourceConditionalValues->values
+      ? *sourceConditionalValues->values
       : folly::dynamic(folly::dynamic::object());
   std::optional<MediaFeatures> features;
   auto values = ConditionalPropsResolver::resolve(
@@ -243,7 +260,8 @@ std::optional<ConditionalValuesResolution> resolveConditionalValues(
   for (const auto& item : conditionalValues.items()) {
     result->dependencies |= getMediaFeatureDependencies(item.second);
   }
-  result->values = std::move(conditionalValues);
+  result->values =
+      std::make_shared<const folly::dynamic>(std::move(conditionalValues));
 
   return ConditionalValuesResolution{
       .rawProps = std::move(values), .conditionalValues = std::move(result)};
