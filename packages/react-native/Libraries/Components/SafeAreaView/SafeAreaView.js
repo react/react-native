@@ -29,10 +29,7 @@ component SafeAreaViewIOS(
   const RCTSafeAreaViewNativeComponent =
     require('./RCTSafeAreaViewNativeComponent').default;
   return (
-    <RCTSafeAreaViewNativeComponent
-      {...resolveAriaProps({...props})}
-      ref={ref}
-    />
+    <RCTSafeAreaViewNativeComponent {...resolveAriaProps(props)} ref={ref} />
   );
 }
 
