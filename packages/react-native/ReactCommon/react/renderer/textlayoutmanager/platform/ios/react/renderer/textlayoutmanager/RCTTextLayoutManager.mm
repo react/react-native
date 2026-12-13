@@ -9,6 +9,9 @@
 
 #import <array>
 #import <cmath>
+#import <list>
+#import <mutex>
+#import <unordered_map>
 
 #import "RCTAttributedTextUtils.h"
 
@@ -18,6 +21,7 @@
 #import <react/renderer/textlayoutmanager/TextMeasurementRounding.h>
 #import <react/utils/ManagedObjectWrapper.h>
 #import <react/utils/SimpleThreadSafeCache.h>
+#import <react/utils/hash_combine.h>
 
 using namespace facebook::react;
 
@@ -117,11 +121,95 @@ using namespace facebook::react;
 
 @end
 
+namespace {
+
+/*
+ * Laid-out text storages waiting to be drawn. Each one is handed out once, so that only one thread uses a text
+ * storage at a time, and the oldest are evicted first.
+ */
+class RCTTextLayoutPool {
+ public:
+  void add(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      CGSize size,
+      NSTextStorage *textStorage)
+  {
+    Entry entry{
+        .hash = hash_combine(attributedString, paragraphAttributes),
+        .attributedString = attributedString,
+        .paragraphAttributes = paragraphAttributes,
+        .size = size,
+        .textStorage = textStorage};
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    entries_.push_back(std::move(entry));
+    index_.emplace(entries_.back().hash, std::prev(entries_.end()));
+    if (entries_.size() > kCapacity) {
+      erase(entries_.begin());
+    }
+  }
+
+  NSTextStorage *_Nullable take(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      CGSize size,
+      CGFloat tolerance)
+  {
+    auto hash = hash_combine(attributedString, paragraphAttributes);
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto [begin, end] = index_.equal_range(hash);
+    for (auto it = begin; it != end; ++it) {
+      const auto &entry = *it->second;
+      if (std::fabs(entry.size.width - size.width) <= tolerance &&
+          std::fabs(entry.size.height - size.height) <= tolerance && entry.paragraphAttributes == paragraphAttributes &&
+          entry.attributedString == attributedString) {
+        NSTextStorage *textStorage = entry.textStorage;
+        erase(it->second);
+        return textStorage;
+      }
+    }
+    return nil;
+  }
+
+ private:
+  static constexpr size_t kCapacity = 512;
+
+  struct Entry {
+    size_t hash;
+    AttributedString attributedString;
+    ParagraphAttributes paragraphAttributes;
+    CGSize size;
+    NSTextStorage *textStorage;
+  };
+
+  void erase(std::list<Entry>::iterator entry)
+  {
+    auto [begin, end] = index_.equal_range(entry->hash);
+    for (auto it = begin; it != end; ++it) {
+      if (it->second == entry) {
+        index_.erase(it);
+        break;
+      }
+    }
+    entries_.erase(entry);
+  }
+
+  std::mutex mutex_;
+  std::list<Entry> entries_;
+  std::unordered_multimap<size_t, std::list<Entry>::iterator> index_;
+};
+
+} // namespace
+
 @interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
 @end
 
 @implementation RCTTextLayoutManager {
   SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _cache;
+  RCTTextLayoutPool _measuredLayouts;
+  RCTTextLayoutPool _preparedLayouts;
 }
 
 static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsizeMode)
@@ -192,10 +280,51 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                              layoutContext:(TextLayoutContext)layoutContext
                          layoutConstraints:(LayoutConstraints)layoutConstraints
 {
-  return [self measureNSAttributedString:[self _nsAttributedStringFromAttributedString:attributedString]
-                     paragraphAttributes:paragraphAttributes
-                           layoutContext:layoutContext
-                       layoutConstraints:layoutConstraints];
+  NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString];
+  if (!ReactNativeFeatureFlags::enableIOSPreparedTextLayout() || nsAttributedString.length == 0 ||
+      paragraphAttributes.adjustsFontSizeToFit || !std::isfinite(layoutConstraints.maximumSize.width)) {
+    return [self measureNSAttributedString:nsAttributedString
+                       paragraphAttributes:paragraphAttributes
+                             layoutContext:layoutContext
+                         layoutConstraints:layoutConstraints];
+  }
+
+  // The same layout as measureNSAttributedString:, kept for prepareAttributedStringForDrawing:.
+  CGSize size = CGSize{layoutConstraints.maximumSize.width, CGFLOAT_MAX};
+  NSTextStorage *textStorage = [self _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
+                                                                  paragraphAttributes:paragraphAttributes
+                                                                                 size:size];
+  TextMeasurement measurement = [self _measureTextStorage:textStorage
+                                      paragraphAttributes:paragraphAttributes
+                                            layoutContext:layoutContext];
+  _measuredLayouts.add(attributedString, paragraphAttributes, size, textStorage);
+  return measurement;
+}
+
+- (void)prepareAttributedStringForDrawing:(const AttributedString &)attributedString
+                      paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+                                     size:(CGSize)size
+{
+  if (size.width <= 0 || size.height <= 0) {
+    return;
+  }
+
+  CGSize layoutSize = RCTTextLayoutSizeForFrameSize(size, paragraphAttributes);
+  // Yoga rounds the frame to the pixel grid, so it can be a fraction of a point off the width text was measured at.
+  NSTextStorage *textStorage = _measuredLayouts.take(attributedString, paragraphAttributes, layoutSize, 0.5);
+  if (textStorage == nil) {
+    NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString];
+    if (nsAttributedString.length == 0) {
+      return;
+    }
+    textStorage = [self _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
+                                                     paragraphAttributes:paragraphAttributes
+                                                                    size:layoutSize];
+    NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+    [layoutManager ensureLayoutForTextContainer:layoutManager.textContainers.firstObject];
+  }
+
+  _preparedLayouts.add(attributedString, paragraphAttributes, layoutSize, textStorage);
 }
 
 - (CGRect)drawingFrameForAttributedString:(const AttributedString &)attributedString
@@ -261,10 +390,16 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                        frame:(CGRect)frame
            drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
 {
-  NSTextStorage *textStorage = [self
-      _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
-                                   paragraphAttributes:paragraphAttributes
-                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
+  CGSize layoutSize = RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes);
+  NSTextStorage *textStorage = ReactNativeFeatureFlags::enableIOSPreparedTextLayout()
+      ? _preparedLayouts.take(attributedString, paragraphAttributes, layoutSize, 0)
+      : nil;
+  if (textStorage == nil) {
+    textStorage = [self
+        _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+                                     paragraphAttributes:paragraphAttributes
+                                                    size:layoutSize];
+  }
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 
