@@ -13,6 +13,8 @@
 
 #include <jsi/jsi.h>
 
+#include <chrono>
+
 namespace facebook::react {
 
 /*
@@ -35,6 +37,12 @@ inline static DataT executeSynchronouslyOnSameThread_CAN_DEADLOCK(
 
   return data;
 }
+
+// On main, service coordinated UI tasks while a worker performs the bounded wait.
+// Capture by value: the worker can finish after the deadline.
+bool waitWhileProcessingUITasks(
+    std::chrono::duration<double> timeout,
+    std::function<bool(std::chrono::duration<double>)> wait);
 
 void unsafeExecuteOnMainThreadSync(std::function<void()> work);
 

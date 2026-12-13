@@ -424,14 +424,25 @@ CGSize RCTSwitchSize(void)
 #if TARGET_OS_TV
   return CGSizeMake(0, 0);
 #else
-  static CGSize rctSwitchSize;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    RCTUnsafeExecuteOnMainQueueSync(^{
-      rctSwitchSize = [UISwitch new].intrinsicContentSize;
-    });
-  });
-  return rctSwitchSize;
+  static constinit std::atomic<CGSize> cachedSize{};
+  __block CGSize size = cachedSize.load(std::memory_order_relaxed);
+  if (CGSizeEqualToSize(size, CGSizeZero)) {
+    // Only the main thread initializes the cache. Another caller may have filled it while we waited.
+    auto measure = ^{
+      size = cachedSize.load(std::memory_order_relaxed);
+      if (CGSizeEqualToSize(size, CGSizeZero)) {
+        size = [UISwitch new].intrinsicContentSize;
+        cachedSize.store(size, std::memory_order_relaxed);
+      }
+    };
+    // A synchronous dispatch to another queue can still run on the main thread.
+    if ([NSThread isMainThread]) {
+      measure();
+    } else {
+      RCTUnsafeExecuteOnMainQueueSync(measure);
+    }
+  }
+  return size;
 #endif
 }
 

@@ -13,16 +13,36 @@ namespace facebook::react {
 
 extern const char AppleSwitchComponentName[] = "Switch";
 
+// Resolve UIKit's size before commit. Layout and cloning can run with Fabric locks held.
+static Size getIntrinsicSize()
+{
+  CGSize uiSwitchSize = RCTSwitchSize();
+  // Apple has some error when returning the width of the component and it doesn't
+  // account for the borders.
+  return {.width = uiSwitchSize.width + 2, .height = uiSwitchSize.height};
+}
+
+SwitchShadowNode::SwitchShadowNode(
+    const ShadowNodeFragment &fragment,
+    const ShadowNodeFamily::Shared &family,
+    ShadowNodeTraits traits)
+    : ConcreteViewShadowNode(fragment, family, traits), intrinsicSize_(getIntrinsicSize())
+{
+}
+
+SwitchShadowNode::SwitchShadowNode(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment)
+    : ConcreteViewShadowNode(sourceShadowNode, fragment),
+      intrinsicSize_(static_cast<const SwitchShadowNode &>(sourceShadowNode).intrinsicSize_)
+{
+}
+
 #pragma mark - LayoutableShadowNode
 
 Size SwitchShadowNode::measureContent(
     const LayoutContext & /*layoutContext*/,
     const LayoutConstraints & /*layoutConstraints*/) const
 {
-  CGSize uiSwitchSize = RCTSwitchSize();
-  // Apple has some error when returning the width of the component and it doesn't
-  // account for the borders.
-  return {.width = uiSwitchSize.width + 2, .height = uiSwitchSize.height};
+  return intrinsicSize_;
 }
 
 } // namespace facebook::react

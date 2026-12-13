@@ -12,6 +12,7 @@
 #import <react/utils/OnScopeExit.h>
 #import <functional>
 #import <future>
+#import <memory>
 #import <mutex>
 #import <optional>
 #import <thread>
@@ -200,6 +201,43 @@ void executeSynchronouslyOnSameThread_CAN_DEADLOCK(
     coordinatedExecuteSynchronouslyOnSameThread_CAN_DEADLOCK(runtimeExecutor, std::move(runtimeWork));
   } else {
     simpleExecuteSynchronouslyOnSameThread_CAN_DEADLOCK(runtimeExecutor, std::move(runtimeWork));
+  }
+}
+
+bool waitWhileProcessingUITasks(
+    std::chrono::duration<double> timeout,
+    std::function<bool(std::chrono::duration<double>)> wait)
+{
+  using namespace std::chrono;
+  if (![NSThread isMainThread] || g_isRunningUITask || timeout <= duration<double>::zero()) {
+    return wait(timeout);
+  }
+
+  const auto deadline = steady_clock::now() + timeout;
+  // The worker may outlive the caller. Only access the shared result under g_mutex().
+  auto result = std::make_shared<std::optional<bool>>();
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+    const auto remaining = deadline - steady_clock::now();
+    const bool ready = remaining > duration<double>::zero() && wait(remaining);
+    std::lock_guard<std::mutex> lock(g_mutex());
+    *result = ready;
+    g_cv().notify_one();
+  });
+
+  while (true) {
+    std::unique_lock<std::mutex> lock(g_mutex());
+    if (!g_cv().wait_until(lock, deadline, [&] { return result->has_value() || hasUITask(); })) {
+      return false;
+    }
+    if (result->has_value()) {
+      return result->value();
+    }
+    if (steady_clock::now() >= deadline) {
+      return false;
+    }
+    auto uiTask = takeUITask();
+    lock.unlock();
+    runUITask(uiTask);
   }
 }
 

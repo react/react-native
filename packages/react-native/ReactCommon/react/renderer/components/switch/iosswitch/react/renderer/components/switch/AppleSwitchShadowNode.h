@@ -9,6 +9,8 @@
 
 #include <react/cxxstableapi/PrivateGuard.h>
 
+#include <TargetConditionals.h>
+
 #include <react/renderer/components/FBReactNativeSpec/EventEmitters.h>
 #include <react/renderer/components/FBReactNativeSpec/Props.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
@@ -23,7 +25,12 @@ extern const char AppleSwitchComponentName[];
 class SwitchShadowNode final
     : public ConcreteViewShadowNode<AppleSwitchComponentName, SwitchProps, SwitchEventEmitter> {
  public:
+#if TARGET_OS_OSX
   using ConcreteViewShadowNode::ConcreteViewShadowNode;
+#else
+  SwitchShadowNode(const ShadowNodeFragment &fragment, const ShadowNodeFamily::Shared &family, ShadowNodeTraits traits);
+  SwitchShadowNode(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment);
+#endif
 
   static constexpr ShadowNodeTraits BaseTraits()
   {
@@ -36,6 +43,11 @@ class SwitchShadowNode final
 #pragma mark - LayoutableShadowNode
 
   Size measureContent(const LayoutContext &layoutContext, const LayoutConstraints &layoutConstraints) const override;
+
+#if !TARGET_OS_OSX
+ private:
+  const Size intrinsicSize_;
+#endif
 };
 
 } // namespace facebook::react

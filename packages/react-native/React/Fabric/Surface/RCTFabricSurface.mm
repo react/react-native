@@ -21,6 +21,7 @@
 #import <React/RCTSurfaceView.h>
 #import <React/RCTUIManagerUtils.h>
 #import <React/RCTUtils.h>
+#import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #import <react/renderer/core/ReactRootViewTagGenerator.h>
 #import <react/renderer/mounting/MountingCoordinator.h>
 #import <react/utils/FollyConvert.h>
@@ -279,7 +280,11 @@ using namespace facebook::react;
     return NO;
   }
 
-  if (!mountingCoordinator->waitForTransaction(std::chrono::duration<NSTimeInterval>(timeout))) {
+  // The first transaction may need main-thread UIKit measurements before it can commit.
+  if (!mountingCoordinator->waitForTransaction(std::chrono::duration<double>::zero()) &&
+      !waitWhileProcessingUITasks(std::chrono::duration<double>(timeout), [mountingCoordinator](auto remaining) {
+        return mountingCoordinator->waitForTransaction(remaining);
+      })) {
     return NO;
   }
 

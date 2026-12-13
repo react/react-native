@@ -36,6 +36,29 @@ static NSString *RCTLogsError(void (^block)(void))
 
 @implementation RCTUtilsTests
 
+#if !TARGET_OS_TV
+- (void)testSwitchSizeFromConcurrentCallers
+{
+  XCTAssertTrue([NSThread isMainThread]);
+  CGSize expected = [UISwitch new].intrinsicContentSize;
+  XCTestExpectation *done = [self expectationWithDescription:@"Background measurements completed"];
+  done.expectedFulfillmentCount = 8;
+  for (NSUInteger i = 0; i < done.expectedFulfillmentCount; i++) {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      XCTAssertTrue(CGSizeEqualToSize(RCTSwitchSize(), expected));
+      [done fulfill];
+    });
+  }
+
+  // A caller on the main thread can be executing on a different dispatch queue.
+  dispatch_sync(dispatch_queue_create("RCTUtilsTests.switchSize", DISPATCH_QUEUE_SERIAL), ^{
+    XCTAssertTrue(CGSizeEqualToSize(RCTSwitchSize(), expected));
+  });
+
+  [self waitForExpectations:@[ done ] timeout:5.0];
+}
+#endif
+
 - (void)testRCTHumanReadableType
 {
   XCTAssertEqualObjects(RCTHumanReadableType(@"str"), @"string");

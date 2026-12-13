@@ -12,6 +12,7 @@
 #import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #import <hermes/hermes.h>
 #import <chrono>
+#import <future>
 #import <thread>
 
 using namespace facebook::react;
@@ -38,6 +39,34 @@ using namespace facebook::react;
   [self waitForExpectations:@[ done ] timeout:5.0];
   XCTAssertTrue(ranOnMain, @"Block must execute on main queue");
   XCTAssertTrue(returnedToBG, @"BG thread must resume after sync call returns");
+}
+
+- (void)testBoundedWaitServicesSynchronousUITasks
+{
+  XCTAssertTrue([NSThread isMainThread]);
+  bool completed = waitWhileProcessingUITasks(std::chrono::seconds(5), [](auto remaining) {
+    if ([NSThread isMainThread] || remaining <= std::chrono::seconds::zero()) {
+      return false;
+    }
+    __block BOOL ranOnMain = NO;
+    RCTUnsafeExecuteOnMainQueueSync(^{
+      ranOnMain = [NSThread isMainThread];
+    });
+    return ranOnMain == YES;
+  });
+  XCTAssertTrue(completed);
+}
+
+- (void)testBoundedWaitReturnsBeforeBlockedWorkerFinishes
+{
+  std::promise<void> releaseWorker;
+  auto gate = releaseWorker.get_future().share();
+  bool completed = waitWhileProcessingUITasks(std::chrono::milliseconds(50), [gate](auto) {
+    gate.wait_for(std::chrono::seconds(5));
+    return true;
+  });
+  releaseWorker.set_value();
+  XCTAssertFalse(completed);
 }
 
 - (void)testExecuteSynchronouslyOnSameThread_pumpsUITasksWhileWaitingForJS
