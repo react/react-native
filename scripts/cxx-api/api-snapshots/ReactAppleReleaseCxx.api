@@ -3269,7 +3269,7 @@ folly::dynamic facebook::react::resolveConditionalValue(const folly::dynamic& co
 int facebook::react::toInt(const facebook::react::DisplayType& displayType);
 int facebook::react::toInt(const facebook::react::LayoutDirection& layoutDirection);
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
-std::optional<facebook::react::ConditionalValuesResolution> facebook::react::resolveConditionalValues(const facebook::react::Props* sourceProps, const facebook::react::RawProps& rawProps, const facebook::react::ContextContainer* contextContainer);
+std::optional<facebook::react::ConditionalValuesResolution> facebook::react::resolveConditionalValues(const facebook::react::Props* sourceProps, const facebook::react::RawProps& rawProps, const facebook::react::ContextContainer* contextContainer, std::optional<facebook::react::MediaFeatures> mediaFeaturesForRefresh = std::nullopt);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Float> facebook::react::optionalFloatFromYogaValue(const facebook::yoga::Style::Length& length, std::optional<facebook::react::Float> base = {});
 std::optional<facebook::react::Isolation> facebook::react::isolationFromString(std::string_view isolationSetting);
@@ -5362,7 +5362,7 @@ struct facebook::react::ConditionalValues {
   public bool isOutdatedFor(const facebook::react::MediaFeatures& features) const;
   public facebook::react::MediaFeatureSet dependencies;
   public facebook::react::MediaFeatures resolvedFor;
-  public folly::dynamic values;
+  public std::shared_ptr<const folly::dynamic> values;
 }
 
 struct facebook::react::ConditionalValuesResolution {
@@ -5539,6 +5539,7 @@ struct facebook::react::PropsParserContext {
   public const facebook::react::ContextContainer& contextContainer;
   public const facebook::react::SurfaceId surfaceId;
   public facebook::react::PropsParserContext& operator=(const facebook::react::PropsParserContext&) = delete;
+  public std::optional<facebook::react::MediaFeatures> mediaFeaturesForRefresh;
 }
 
 struct facebook::react::RadialGradient {

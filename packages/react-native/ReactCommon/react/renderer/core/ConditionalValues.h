@@ -36,9 +36,9 @@ MediaFeatureSet getMediaFeatureDependencies(const folly::dynamic &conditionalVal
 struct ConditionalValues {
   /*
    * The conditional values by prop name, in the format of
-   * `resolveConditionalValue`.
+   * `resolveConditionalValue`. Shared across media feature changes.
    */
-  folly::dynamic values;
+  std::shared_ptr<const folly::dynamic> values;
 
   /*
    * The media features that the queries of `values` read.
@@ -85,7 +85,10 @@ struct ConditionalValuesResolution {
  * outdated for these media features are resolved again. Returns nullopt if
  * nothing changes. Does not need `parse`.
  */
-std::optional<ConditionalValuesResolution>
-resolveConditionalValues(const Props *sourceProps, const RawProps &rawProps, const ContextContainer *contextContainer);
+std::optional<ConditionalValuesResolution> resolveConditionalValues(
+    const Props *sourceProps,
+    const RawProps &rawProps,
+    const ContextContainer *contextContainer,
+    std::optional<MediaFeatures> mediaFeaturesForRefresh = std::nullopt);
 
 } // namespace facebook::react
