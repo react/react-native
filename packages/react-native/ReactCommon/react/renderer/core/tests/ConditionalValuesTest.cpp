@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <folly/json.h>
+#include <hermes/hermes.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -228,6 +229,55 @@ TEST_F(ConditionalValuesTest, changesNothingWithoutConditionalValues) {
   EXPECT_FALSE(resolveValues(nullptr, folly::dynamic::object("opacity", 1)));
 }
 
+TEST_F(ConditionalValuesTest, keepsUnrelatedJSIValuesLazy) {
+  auto runtime = hermes::makeHermesRuntime();
+  auto payload = runtime->evaluateJavaScript(
+      std::make_shared<jsi::StringBuffer>(R"(({
+        $hasConditionalValues: true,
+        opacity: {$conditionalValue: {default: 0.5}},
+        other: {get nested() { throw new Error('unexpected conversion'); }}
+      }))"),
+      "conditional-values.js");
+  const RawProps rawProps(*runtime, payload);
+  auto resolved = resolveConditionalValues(nullptr, rawProps, nullptr);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(resolved->rawProps.getDynamic(), nullptr);
+  EXPECT_FALSE(resolved->rawProps.hasProperty(kHasConditionalValuesPropName));
+  EXPECT_TRUE(resolved->rawProps.hasProperty("other"));
+  EXPECT_TRUE(rawProps.hasProperty(kHasConditionalValuesPropName));
+  EXPECT_TRUE(
+      payload.getObject(*runtime).getProperty(*runtime, "opacity").isObject());
+  resolved->rawProps.forEachItem(
+      [](std::string_view name, const RawValue& value) {
+        if (name == "opacity") {
+          EXPECT_EQ(static_cast<double>(value), 0.5);
+        }
+      });
+}
+
+TEST_F(ConditionalValuesTest, mergesJSIUpdatesWithOutdatedConditions) {
+  auto runtime = hermes::makeHermesRuntime();
+  auto source = propsWith(
+      folly::dynamic::object("opacity", halfOrQuarter())("width", oneOrTwo()),
+      kLight);
+  auto payload = withFlag(
+      folly::dynamic::object("opacity", nullptr)("height", sent(oneOrTwo()))(
+          "nativeID", "a"));
+  auto result = resolveConditionalValues(
+      &source,
+      RawProps(*runtime, jsi::valueFromDynamic(*runtime, payload)),
+      containerWith(kDark).get());
+  ASSERT_TRUE(result);
+  ASSERT_NE(result->conditionalValues, nullptr);
+  EXPECT_EQ(result->conditionalValues->values.count("opacity"), 0);
+  EXPECT_EQ(result->conditionalValues->resolvedFor, kDark);
+  EXPECT_EQ(
+      result->rawProps.toDynamic(),
+      folly::dynamic(
+          folly::dynamic::object("opacity", nullptr)("width", 2)("height", 2)(
+              "nativeID", "a")));
+}
+
 TEST_F(ConditionalValuesTest, resolvesNewConditionalValues) {
   auto values = withFlag(
       folly::dynamic::object("opacity", sent(oneOrTwo()))("nativeID", "a"));
@@ -397,7 +447,7 @@ TEST_F(ConditionalValuesTest, removesTheFlag) {
 
 namespace {
 
-// Clones props 3 times with `descriptor`, like React updates do.
+// Exercise both JS payloads and native updates on the same descriptor.
 template <typename DescriptorT, typename PropsT>
 void expectClonePropsResolvesConditionalValues() {
   auto store = std::make_shared<MediaFeaturesStore>();
@@ -415,11 +465,15 @@ void expectClonePropsResolvesConditionalValues() {
     return std::static_pointer_cast<const PropsT>(props)->opacity;
   };
 
+  auto runtime = hermes::makeHermesRuntime();
+  auto payload = withFlag(
+      folly::dynamic::object("opacity", sent(halfOrQuarter()))(
+          "nativeID", "initial"));
   auto created = descriptor->cloneProps(
       context,
       nullptr,
-      RawProps(
-          withFlag(folly::dynamic::object("opacity", sent(halfOrQuarter())))));
+      RawProps(*runtime, jsi::valueFromDynamic(*runtime, payload)));
+  EXPECT_EQ(created->nativeId, "initial");
   EXPECT_EQ(opacity(created), 0.25);
   ASSERT_NE(created->conditionalValues, nullptr);
 
@@ -442,7 +496,12 @@ void expectClonePropsResolvesConditionalValues() {
       refreshed->conditionalValues->values, updated->conditionalValues->values);
 
   auto replaced = descriptor->cloneProps(
-      context, refreshed, RawProps(folly::dynamic::object("opacity", 0.75)));
+      context,
+      refreshed,
+      RawProps(
+          *runtime,
+          jsi::valueFromDynamic(
+              *runtime, folly::dynamic::object("opacity", 0.75))));
   EXPECT_EQ(opacity(replaced), 0.75);
   EXPECT_EQ(replaced->conditionalValues, nullptr);
 }

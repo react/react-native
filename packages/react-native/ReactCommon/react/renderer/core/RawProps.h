@@ -152,6 +152,7 @@ class RawProps final {
 
  private:
   friend class RawPropsParser;
+  friend class ConditionalPropsResolver;
 
   mutable const RawPropsParser *parser_{nullptr};
 
