@@ -37,7 +37,8 @@ Pod::Spec.new do |spec|
   }
 
   spec.source               = source
-  spec.preserve_paths       = '**/*.*'
+  # Keep the configuration marker when CocoaPods cleans an unchanged pod.
+  spec.preserve_paths       = ['**/*.*', '.last_build_configuration']
   spec.vendored_frameworks  = 'framework/packages/react-native/ReactNativeDependencies.xcframework'
   spec.header_mappings_dir  = 'Headers'
   spec.source_files         = 'Headers/**/*.{h,hpp}'
