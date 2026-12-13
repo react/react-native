@@ -39,6 +39,14 @@ using RCTTextLayoutFragmentEnumerationBlock =
                                                 layoutContext:(facebook::react::TextLayoutContext)layoutContext
                                             layoutConstraints:(facebook::react::LayoutConstraints)layoutConstraints;
 
+/**
+ * Lays out `attributedString` for a text view that draws it in a frame of `size`, so that
+ * drawAttributedString: in that frame can reuse the layout. Can be called from any thread.
+ */
+- (void)prepareAttributedStringForDrawing:(const facebook::react::AttributedString &)attributedString
+                      paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
+                                     size:(CGSize)size;
+
 - (void)drawAttributedString:(const facebook::react::AttributedString &)attributedString
          paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
                        frame:(CGRect)frame
