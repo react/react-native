@@ -12,6 +12,7 @@
 #include <optional>
 
 #include <React/Utils.h>
+#include <react/renderer/core/MediaFeatures.h>
 #include <react/renderer/core/ReactPrimitives.h>
 
 namespace facebook::react {
@@ -30,6 +31,8 @@ struct PropsParserContext {
   PropsParserContext &operator=(const PropsParserContext &) = delete;
 
   const SurfaceId surfaceId;
+  // Set only when the shadow tree refreshes existing conditional values.
+  std::optional<MediaFeatures> mediaFeaturesForRefresh;
   const ContextContainer &contextContainer;
 };
 

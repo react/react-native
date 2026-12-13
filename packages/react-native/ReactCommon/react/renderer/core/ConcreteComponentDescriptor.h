@@ -128,7 +128,8 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
 
     // Use the descriptor's container: when `ShadowNode::clone` applies the
     // `setNativeProps` props again, `context` has an empty one.
-    auto conditionalValues = resolveConditionalValues(props.get(), rawProps, contextContainer_.get());
+    auto conditionalValues =
+        resolveConditionalValues(props.get(), rawProps, contextContainer_.get(), context.mediaFeaturesForRefresh);
     auto &resolvedRawProps = conditionalValues ? conditionalValues->rawProps : rawProps;
 
     // Two construction paths:

@@ -226,20 +226,6 @@ static std::shared_ptr<RootShadowNode> progressRootLayoutInfo(
 }
 
 /*
- * The stored conditional values as JavaScript sends them, so that `cloneProps`
- * resolves them again.
- */
-static RawProps conditionalValuesAsRawProps(const folly::dynamic& values) {
-  folly::dynamic rawProps =
-      folly::dynamic::object(kHasConditionalValuesPropName, true);
-  for (const auto& item : values.items()) {
-    rawProps[item.first] =
-        folly::dynamic::object(kConditionalValueKey, item.second);
-  }
-  return RawProps(std::move(rawProps));
-}
-
-/*
  * Returns null if no view in the subtree has outdated conditional values.
  */
 static std::shared_ptr<ShadowNode> resolveOutdatedConditionalValues(
@@ -269,10 +255,9 @@ static std::shared_ptr<ShadowNode> resolveOutdatedConditionalValues(
       props->conditionalValues->isOutdatedFor(mediaFeatures)) {
     PropsParserContext context{
         shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
+    context.mediaFeaturesForRefresh = mediaFeatures;
     newProps = shadowNode.getComponentDescriptor().cloneProps(
-        context,
-        props,
-        conditionalValuesAsRawProps(props->conditionalValues->values));
+        context, props, RawProps{});
   }
 
   if (!newChildren && !newProps) {
