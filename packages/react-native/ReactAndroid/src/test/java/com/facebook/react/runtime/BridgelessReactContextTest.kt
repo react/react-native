@@ -11,6 +11,7 @@ package com.facebook.react.runtime
 
 import android.app.Activity
 import android.content.Context
+import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.fabric.FabricUIManager
@@ -26,10 +27,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -95,5 +98,35 @@ class BridgelessReactContextTest {
     val argsList = ShadowNativeArray.getContents(argsCapture.firstValue)
     assertThat(argsList[0]).isEqualTo("onNetworkResponseReceived")
     @Suppress("UNCHECKED_CAST") assertThat((argsList[1] as Map<Any, Any>)["foo"]).isEqualTo("bar")
+  }
+
+  @Test
+  fun testEmitDeviceEventAfterDestroyDoesNotForwardToReactHost() {
+    bridgelessReactContext.destroy()
+    bridgelessReactContext.emitDeviceEvent("didReceiveNetworkData", listOf(1, "stale body"))
+
+    verify(reactHost, never()).callFunctionOnModule(any(), any(), anyOrNull())
+  }
+
+  @Test
+  fun testHasActiveReactInstanceAfterDestroyReturnsFalse() {
+    whenever(reactHost.isInstanceInitialized).doReturn(true)
+    assertThat(bridgelessReactContext.hasActiveReactInstance()).isTrue()
+    assertThat(bridgelessReactContext.hasReactInstance()).isTrue()
+
+    bridgelessReactContext.destroy()
+
+    assertThat(bridgelessReactContext.hasActiveReactInstance()).isFalse()
+    assertThat(bridgelessReactContext.hasReactInstance()).isFalse()
+  }
+
+  @Test
+  fun testGetJSModuleAfterDestroyDoesNotForwardToReactHost() {
+    val emitter =
+        bridgelessReactContext.getJSModule(ReactContext.RCTDeviceEventEmitter::class.java)
+    bridgelessReactContext.destroy()
+    emitter?.emit("didReceiveNetworkData", null)
+
+    verify(reactHost, never()).callFunctionOnModule(any(), any(), anyOrNull())
   }
 }
