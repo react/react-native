@@ -50,7 +50,7 @@ import com.facebook.react.devsupport.inspector.InspectorNetworkHelper
 import com.facebook.react.devsupport.inspector.InspectorNetworkRequestListener
 import com.facebook.react.devsupport.inspector.TracingState
 import com.facebook.react.devsupport.inspector.TracingStateListener
-import com.facebook.react.devsupport.interfaces.BundleLoadCallback
+import com.facebook.react.devsupport.interfaces.BundleLoadCallbackWithSourceUrl
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.devsupport.interfaces.DevSupportManager.PausedInDebuggerOverlayCommandListener
 import com.facebook.react.fabric.ComponentFactory
@@ -1217,12 +1217,14 @@ public class ReactHostImpl(
 
     asyncDevSupportManager.reloadJSFromServer(
         bundleURL,
-        object : BundleLoadCallback {
-          override fun onSuccess() {
+        object : BundleLoadCallbackWithSourceUrl {
+          override fun onSuccess() = onSuccess(bundleURL)
+
+          override fun onSuccess(sourceUrl: String) {
             stateTracker.enterState(method, "Creating BundleLoader")
             val bundleLoader =
                 JSBundleLoader.createCachedBundleFromNetworkLoader(
-                    bundleURL,
+                    sourceUrl,
                     asyncDevSupportManager.downloadedJSBundleFile,
                 )
             taskCompletionSource.setResult(bundleLoader)
