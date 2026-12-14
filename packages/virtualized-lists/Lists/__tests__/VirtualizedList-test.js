@@ -309,7 +309,7 @@ describe('VirtualizedList', () => {
         <VirtualizedList
           data={new Map([['id_0', {key: 'item_0'}]])}
           getItem={(data, index) => data.get('id_' + index)}
-          getItemCount={(data: Map) => data.size}
+          getItemCount={data => data.size}
           renderItem={({item}) => <item value={item.key} />}
         />,
       );
@@ -2605,7 +2605,7 @@ it('calls _onCellLayout properly', async () => {
       />,
     );
   });
-  const virtualList: VirtualizedList = component.getInstance();
+  const virtualList = component.getInstance();
   virtualList._onCellLayout = mock;
   await act(() => {
     component.update(
