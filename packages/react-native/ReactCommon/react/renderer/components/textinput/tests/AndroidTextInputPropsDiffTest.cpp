@@ -10,9 +10,25 @@
 #if defined(ANDROID) && defined(RN_SERIALIZABLE_STATE)
 
 #include <react/renderer/components/androidtextinput/AndroidTextInputProps.h>
+#include <react/renderer/components/androidtextinput/AndroidTextInputShadowNode.h>
 #include <react/test_utils/PropsPayloads.h>
 
 namespace facebook::react {
+
+TEST(AndroidTextInputPropsDiffTest, targetsAndroidTextInput) {
+  EXPECT_STREQ(
+      AndroidTextInputProps().getDiffPropsImplementationTarget(),
+      AndroidTextInputShadowNode::Name());
+}
+
+TEST(AndroidTextInputPropsDiffTest, sendsAndClearsTextColor) {
+  using folly::dynamic;
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {dynamic::object("color", -65536)},
+      {dynamic::object("color", 0)},
+      {dynamic::object("color", nullptr)},
+  });
+}
 
 // ReactTextInputManager only sets up the event watchers when these props are
 // sent. JS sends a handler as `true`, and false resets it like null does.

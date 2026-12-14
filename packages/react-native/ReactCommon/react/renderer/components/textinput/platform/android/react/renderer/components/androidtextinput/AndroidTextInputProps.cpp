@@ -6,6 +6,7 @@
  */
 
 #include "AndroidTextInputProps.h"
+#include "AndroidTextInputShadowNode.h"
 #include <react/renderer/components/image/conversions.h>
 #include <react/renderer/components/textinput/baseConversions.h>
 #include <react/renderer/core/graphicsConversions.h>
@@ -440,7 +441,7 @@ SharedDebugStringConvertibleList AndroidTextInputProps::getDebugProps() const {
 #endif
 
 ComponentName AndroidTextInputProps::getDiffPropsImplementationTarget() const {
-  return "TextInput";
+  return AndroidTextInputComponentName;
 }
 
 folly::dynamic AndroidTextInputProps::getDiffProps(
@@ -452,6 +453,13 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
       : static_cast<const AndroidTextInputProps*>(prevProps);
 
   folly::dynamic result = ViewProps::getDiffProps(oldProps);
+
+  if (textAttributes.foregroundColor !=
+      oldProps->textAttributes.foregroundColor) {
+    result["color"] = textAttributes.foregroundColor
+        ? folly::dynamic(*textAttributes.foregroundColor)
+        : folly::dynamic(nullptr);
+  }
 
   // Base text input paragraph props
   if (paragraphAttributes.maximumNumberOfLines !=
