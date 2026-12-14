@@ -1069,30 +1069,22 @@ static MinContentSize measureOrWalkMinContentMainSize(
     // 2. Dynamic min-content callback if set (for Primitives whose
     // min-content depends on state). Otherwise fall back to the regular
     // measure function. A width is probed with `AtMost 0`, which text
-    // measurers naturally answer with longest-word width. A height is probed
-    // the same way unless `MinContentHeightAtGivenWidth` is on: a text
-    // measurer answers `AtMost 0` with no height at all, where a min-content
+    // measurers naturally answer with longest-word width. A min-content
     // height is the height the content takes at the box's width (css-sizing-3
     // §2.1), so the leaf is measured at its width with no limit on its height.
-    const bool heightAtGivenWidth = !wantRow &&
-        node->getConfig()->isExperimentalFeatureEnabled(
-            ExperimentalFeature::MinContentHeightAtGivenWidth);
-    float width = wantRow ? 0.0f : YGUndefined;
-    if (heightAtGivenWidth) {
-      width = contentWidthUnderOwner(node, ownerDirection, ownerWidth);
-    }
+    const float width = wantRow
+        ? 0.0f
+        : contentWidthUnderOwner(node, ownerDirection, ownerWidth);
     const MeasureMode widthMode =
         yoga::isDefined(width) ? MeasureMode::AtMost : MeasureMode::Undefined;
-    const float height = wantRow || heightAtGivenWidth ? YGUndefined : 0.0f;
-    const MeasureMode heightMode =
-        yoga::isDefined(height) ? MeasureMode::AtMost : MeasureMode::Undefined;
     const YGSize size = node->hasMinContentMeasureFunc()
-        ? node->measureMinContent(width, widthMode, height, heightMode)
-        : node->measure(width, widthMode, height, heightMode);
+        ? node->measureMinContent(
+              width, widthMode, YGUndefined, MeasureMode::Undefined)
+        : node->measure(width, widthMode, YGUndefined, MeasureMode::Undefined);
     layout.minContent[axisIndex] = wantRow ? size.width : size.height;
     layout.minContentOwnerWidth[axisIndex] = ownerWidth;
     layout.setMinContentResolvesAgainstOwnerWidth(
-        dimension(requestedAxis), heightAtGivenWidth);
+        dimension(requestedAxis), !wantRow);
     layout.minContentGeneration[axisIndex] = generationCount;
     return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
   }
@@ -1112,9 +1104,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
   // which the walk does not know, so they are walked against no width and
   // their text is as tall as it is unwrapped, the least it can be.
   float childOwnerWidth = ownerWidth;
-  if (!wantRow &&
-      node->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::MinContentHeightAtGivenWidth)) {
+  if (!wantRow) {
     childOwnerWidth = childrenAddUp
         ? contentWidthUnderOwner(node, ownerDirection, ownerWidth)
         : YGUndefined;
@@ -1272,10 +1262,12 @@ static MinContentSize computeChildMinContentContribution(
 // directly into containers rather than going through a measure callback.
 //
 // Algorithm:
-//   * Leaf with measure function: invoke it with `AtMost 0` on the
-//     requested axis and `Undefined` on the other. Text measure-funcs
-//     respond with longest-word width; image/collection-like measures
-//     respond with 0 along their scroll axis.
+//   * Leaf with measure function: invoke it with no limit on its height,
+//     and with an `AtMost 0` width when probing a width or the leaf's
+//     content width when probing a height. Text measure-funcs respond with
+//     longest-word width and with the height of their wrapped lines;
+//     image/collection-like measures respond with 0 along their scroll
+//     axis.
 //   * Empty leaf: return 0.
 //   * Container: iterate in-flow children. For each, take its
 //     min-content contribution along `requestedAxis` plus its margins:
@@ -1295,9 +1287,10 @@ static MinContentSize computeChildMinContentContribution(
 // Results are memoized per node and axis (see `LayoutResults::minContent`) for
 // as long as the node's cached measurements hold, so a later layout walks only
 // the subtrees that changed: a leaf's measure callback runs again only once the
-// leaf is marked dirty, and a container is walked again for a new `ownerWidth`
-// only when its own percentage padding, or a percentage padding or margin
-// below it, resolves against it.
+// leaf is marked dirty or, for its height, given a new `ownerWidth`, and a
+// container is walked again for a new `ownerWidth` only when a percentage
+// padding or margin in it or below it resolves against it or, for its height,
+// when a measured leaf below it is measured at it.
 static MinContentSize computeMinContentMainSize(
     yoga::Node* const node,
     const FlexDirection requestedAxis,

@@ -18,12 +18,11 @@ namespace facebook::yoga {
 enum class ExperimentalFeature : uint8_t {
   WebFlexBasis = YGExperimentalFeatureWebFlexBasis,
   FixFlexBasisFitContent = YGExperimentalFeatureFixFlexBasisFitContent,
-  MinContentHeightAtGivenWidth = YGExperimentalFeatureMinContentHeightAtGivenWidth,
 };
 
 template <>
 constexpr int32_t ordinalCount<ExperimentalFeature>() {
-  return 3;
+  return 2;
 }
 
 constexpr ExperimentalFeature scopedEnum(YGExperimentalFeature unscoped) {
