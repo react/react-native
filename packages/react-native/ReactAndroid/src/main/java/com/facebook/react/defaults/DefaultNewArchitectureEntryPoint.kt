@@ -7,8 +7,12 @@
 
 package com.facebook.react.defaults
 
+import com.facebook.common.logging.FLog
+import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.ReleaseLevel
+import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDynamicProvider
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android
@@ -27,6 +31,12 @@ public object DefaultNewArchitectureEntryPoint {
 
   public var releaseLevel: ReleaseLevel = ReleaseLevel.STABLE
 
+  /**
+   * Overrides applied on top of the flags for [releaseLevel], keyed by [ReactNativeFeatureFlags]
+   * name. Set before [load], which throws for a value of the wrong type.
+   */
+  @FrameworkAPI public var featureFlagOverrides: Map<String, Any> = emptyMap()
+
   /** Loads the React Native New Architecture entry point for the configured [releaseLevel]. */
   @JvmStatic
   public fun load() {
@@ -42,10 +52,25 @@ public object DefaultNewArchitectureEntryPoint {
     DefaultSoLoader.maybeLoadSoLibrary()
   }
 
-  internal fun getDefaultFeatureFlagsProvider(): ReactNativeFeatureFlagsProvider =
-      when (releaseLevel) {
-        ReleaseLevel.EXPERIMENTAL -> ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android()
-        ReleaseLevel.CANARY -> ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android()
-        ReleaseLevel.STABLE -> ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android()
+  @OptIn(FrameworkAPI::class)
+  internal fun getDefaultFeatureFlagsProvider(): ReactNativeFeatureFlagsProvider {
+    val releaseLevelProvider =
+        when (releaseLevel) {
+          ReleaseLevel.EXPERIMENTAL -> ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android()
+          ReleaseLevel.CANARY -> ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android()
+          ReleaseLevel.STABLE -> ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android()
+        }
+    return if (featureFlagOverrides.isEmpty()) {
+      releaseLevelProvider
+    } else {
+      ReactNativeFeatureFlagsDynamicProvider(featureFlagOverrides, releaseLevelProvider).also {
+        require(it.mistypedFlagNames.isEmpty()) {
+          "ReactNativeFeatureFlags overrides have the wrong type: ${it.mistypedFlagNames}"
+        }
+        for (flagName in it.unknownFlagNames) {
+          FLog.w(ReactConstants.TAG, "Ignoring unknown ReactNativeFeatureFlags override: $flagName")
+        }
       }
+    }
+  }
 }
