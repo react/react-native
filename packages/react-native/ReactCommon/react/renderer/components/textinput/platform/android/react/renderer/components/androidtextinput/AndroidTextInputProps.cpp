@@ -12,6 +12,7 @@
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
 #include <react/utils/FloatComparison.h>
+#include <cmath>
 
 namespace facebook::react {
 
@@ -90,6 +91,24 @@ static AndroidTextInputEvents convertRawProp(
 // A null color restores the Android default. Zero is transparent.
 static folly::dynamic colorOrNull(const SharedColor& color) {
   return color ? folly::dynamic(*color) : folly::dynamic(nullptr);
+}
+
+static folly::dynamic stringOrNull(const std::string& value) {
+  return value.empty() ? folly::dynamic(nullptr) : folly::dynamic(value);
+}
+
+static folly::dynamic fontVariantArray(const std::optional<FontVariant>& value) {
+  if (!value) {
+    return nullptr;
+  }
+
+  // Reuse the Android font variant names and ordering used for text layout.
+  auto variants = toMapBuffer(*value);
+  auto result = folly::dynamic::array();
+  for (MapBuffer::Key i = 0; i < variants.count(); ++i) {
+    result.push_back(variants.getString(i));
+  }
+  return result;
 }
 
 static void updateEventProp(
@@ -597,11 +616,11 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   // Android text input props
   if (autoComplete != oldProps->autoComplete) {
-    result["autoComplete"] = autoComplete;
+    result["autoComplete"] = stringOrNull(autoComplete);
   }
 
   if (returnKeyLabel != oldProps->returnKeyLabel) {
-    result["returnKeyLabel"] = returnKeyLabel;
+    result["returnKeyLabel"] = stringOrNull(returnKeyLabel);
   }
 
   if (hasNumberOfLines_ != oldProps->hasNumberOfLines_ ||
@@ -719,7 +738,7 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   }
 
   if (textAlign != oldProps->textAlign) {
-    result["textAlign"] = textAlign;
+    result["textAlign"] = stringOrNull(textAlign);
   }
 
   if (fontWeight != oldProps->fontWeight) {
@@ -727,7 +746,11 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   }
 
   if (fontFamily != oldProps->fontFamily) {
-    result["fontFamily"] = fontFamily;
+    result["fontFamily"] = stringOrNull(fontFamily);
+  }
+
+  if (textAttributes.fontVariant != oldProps->textAttributes.fontVariant) {
+    result["fontVariant"] = fontVariantArray(textAttributes.fontVariant);
   }
 
   if (textAttributes.fontVariationSettings !=
