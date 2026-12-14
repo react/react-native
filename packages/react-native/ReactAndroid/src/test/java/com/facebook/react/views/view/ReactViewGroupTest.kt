@@ -246,6 +246,41 @@ class ReactViewGroupTest {
   }
 
   @Test
+  fun `View clipping - removing a later child while clipping one does not crash`() {
+    val rvg = clippingViewGroup()
+    val clippedByScroll = TestView(context, 0)
+    val removed = TestView(context, 200)
+    val visible = TestView(context, 10)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 1)
+    rvg.addViewWithSubviewClippingEnabled(visible, 2)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(2)
+    assertThat(rvg.childCount).isEqualTo(1)
+    assertThat(rvg.getChildAt(0)).isSameAs(visible)
+  }
+
+  @Test
+  fun `View clipping - removing an earlier child while clipping the last one does not crash`() {
+    val rvg = clippingViewGroup()
+    val removed = TestView(context, 200)
+    val clippedByScroll = TestView(context, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 0)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 1)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(1)
+    assertThat(rvg.childCount).isEqualTo(0)
+  }
+
+  @Test
   fun `mix blend mode - drawing a child reads no sibling's blend mode`() {
     fun blendModeReadsPerChild(childCount: Int): Int {
       val rvg = ReactViewGroup(context)
@@ -454,6 +489,32 @@ class ReactViewGroupTest {
   }
 
   private fun elevatedChild(): View = View(context).apply { elevation = 10f }
+
+  private fun clippingViewGroup(): ReactViewGroup {
+    val rvg = ReactViewGroup(context)
+    rvg.left = 0
+    rvg.right = 100
+    rvg.top = 0
+    rvg.bottom = 100
+    FrameLayout(context).addView(rvg)
+    rvg.removeClippedSubviews = true
+    return rvg
+  }
+
+  // Stands in for a mount that runs synchronously while a child is being detached.
+  private fun ReactViewGroup.removeChildWhenDetached(detached: View, toRemove: View) {
+    setOnHierarchyChangeListener(
+        object : ViewGroup.OnHierarchyChangeListener {
+          override fun onChildViewAdded(parent: View, child: View) = Unit
+
+          override fun onChildViewRemoved(parent: View, child: View) {
+            if (child === detached) {
+              removeViewWithSubviewClippingEnabled(toRemove)
+            }
+          }
+        }
+    )
+  }
 
   private fun enablePointerEvents() {
     @Suppress("DEPRECATION")

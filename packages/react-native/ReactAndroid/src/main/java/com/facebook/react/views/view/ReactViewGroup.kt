@@ -626,6 +626,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
     inSubviewClippingLoop = true
     var clippedSoFar = 0
     for (i in 0..<allChildrenCount) {
+      // Clipping a child can synchronously remove children from this view, shrinking allChildren.
+      if (i >= allChildrenCount) {
+        break
+      }
       try {
         updateSubviewClipStatus(clippingRect, i, clippedSoFar, excludedViewsSet)
       } catch (ex: IndexOutOfBoundsException) {
@@ -642,6 +646,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
             "Invalid clipping state. i=$i clippedSoFar=$clippedSoFar count=$childCount allChildrenCount=$allChildrenCount recycleCount=$recycleCount realClippedSoFar=$realClippedSoFar uniqueViewsCount=${uniqueViews.size} excludedViews=${excludedViewsSet?.size ?: 0}",
             ex,
         )
+      }
+      if (i >= allChildrenCount) {
+        break
       }
       if (isViewClipped(childArray[i], i)) {
         clippedSoFar++

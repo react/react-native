@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14a710c2bffe47a9b6f7243ed2c9d880>>
+ * @generated SignedSource<<9adc7af4399e938405ee6b6de23869da>>
  */
 
 /**
@@ -743,7 +743,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double preparedTextCacheSize() override {
     auto value = values_["preparedTextCacheSize"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::preparedTextCacheSize();
@@ -932,7 +932,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double viewCullingOutsetRatio() override {
     auto value = values_["viewCullingOutsetRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::viewCullingOutsetRatio();
@@ -959,7 +959,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double virtualViewPrerenderRatio() override {
     auto value = values_["virtualViewPrerenderRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::virtualViewPrerenderRatio();
