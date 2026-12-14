@@ -263,6 +263,7 @@ void TextInputEventEmitter::onPaste(const PasteMetrics& pasteMetrics) const {
     clipboardData.setProperty(runtime, "files", std::move(files));
 
     auto payload = jsi::Object(runtime);
+    payload.setProperty(runtime, "target", pasteMetrics.target);
     payload.setProperty(runtime, "clipboardData", std::move(clipboardData));
     return payload;
   });

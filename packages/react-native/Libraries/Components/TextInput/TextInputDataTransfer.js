@@ -24,11 +24,11 @@ export default class TextInputDataTransfer implements TextInputDataTransferType 
 
   readonly files: ReadonlyArray<File>;
 
-  _text: ?string;
+  #text: ?string;
 
   constructor(clipboardData: NativeTextInputClipboardData) {
     this.types = Object.freeze([...clipboardData.types]);
-    this._text = clipboardData.text;
+    this.#text = clipboardData.text;
     this.files = Object.freeze(clipboardData.files.map(createFile));
   }
 
@@ -36,9 +36,9 @@ export default class TextInputDataTransfer implements TextInputDataTransferType 
     const normalizedFormat = format.toLowerCase();
     if (
       (normalizedFormat === 'text/plain' || normalizedFormat === 'text') &&
-      this._text != null
+      this.#text != null
     ) {
-      return this._text;
+      return this.#text;
     }
     return '';
   }

@@ -306,6 +306,10 @@ describe('<TextInput>', () => {
       });
 
       it('warns that preventDefault does not cancel the paste', () => {
+        const {
+          resetPreventDefaultWarningForTesting,
+        } = require('../warnThatPreventDefaultCannotCancelPaste');
+        resetPreventDefaultWarningForTesting();
         const root = Fantom.createRoot();
         const nodeRef = createRef<HostInstance>();
         const originalConsoleWarn = console.warn;
@@ -313,23 +317,26 @@ describe('<TextInput>', () => {
         // $FlowExpectedError[cannot-write]
         console.warn = warn;
 
-        Fantom.runTask(() => {
-          root.render(
-            <TextInput
-              onPaste={event => {
-                event.preventDefault();
-              }}
-              ref={nodeRef}
-            />,
-          );
-        });
+        try {
+          Fantom.runTask(() => {
+            root.render(
+              <TextInput
+                onPaste={event => {
+                  event.preventDefault();
+                }}
+                ref={nodeRef}
+              />,
+            );
+          });
 
-        Fantom.dispatchNativeEvent(nodeRef, 'paste', {
-          clipboardData: {types: ['text/plain'], text: 'hello', files: []},
-        });
-
-        // $FlowExpectedError[cannot-write]
-        console.warn = originalConsoleWarn;
+          Fantom.dispatchNativeEvent(nodeRef, 'paste', {
+            clipboardData: {types: ['text/plain'], text: 'hello', files: []},
+          });
+        } finally {
+          // $FlowExpectedError[cannot-write]
+          console.warn = originalConsoleWarn;
+          resetPreventDefaultWarningForTesting();
+        }
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.mock.lastCall[0]).toContain('does not cancel the paste');
       });

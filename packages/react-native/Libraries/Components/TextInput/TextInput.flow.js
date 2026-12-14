@@ -193,7 +193,8 @@ export type TextInputKeyPressEvent =
   NativeSyntheticEvent<TextInputKeyPressEventData>;
 
 /**
- * The subset of the web `DataTransfer` that a paste uses.
+ * The subset of the web `DataTransfer` that a paste uses. Unlike the web,
+ * `files` is an array and not a `FileList`, so it has no `item()` method.
  */
 export interface TextInputDataTransfer {
   readonly types: ReadonlyArray<string>;
@@ -202,6 +203,7 @@ export interface TextInputDataTransfer {
 }
 
 type TextInputPasteEventData = Readonly<{
+  ...TargetEvent,
   clipboardData: TextInputDataTransfer,
   ...
 }>;
@@ -994,6 +996,10 @@ type TextInputBaseProps = Readonly<{
    * `preventDefault()` cannot cancel the paste.
    * The event can have no text and no files, for example when the pasted
    * content is a file that `acceptPasteTypes` does not accept, as on the web.
+   * `clipboardData.files` is an array, not a `FileList`, so use `files[0]`
+   * and not `files.item(0)`.
+   * On iOS, "Paste and Match Style" and `UIPasteControl` do not call
+   * `onPaste` yet.
    */
   onPaste?: ?(e: TextInputPasteEvent) => unknown,
 
