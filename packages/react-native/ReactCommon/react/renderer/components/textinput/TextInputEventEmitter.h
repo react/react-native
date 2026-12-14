@@ -64,6 +64,7 @@ class TextInputEventEmitter : public ViewEventEmitter {
   };
 
   struct PasteMetrics {
+    Tag target{0};
     std::vector<std::string> types;
     std::optional<std::string> text;
     std::vector<PasteFile> files;

@@ -65,6 +65,7 @@ import Platform from '../../Utilities/Platform';
 import useMergeRefs from '../../Utilities/useMergeRefs';
 import TextInputDataTransferImpl from './TextInputDataTransfer';
 import TextInputState from './TextInputState';
+import warnThatPreventDefaultCannotCancelPaste from './warnThatPreventDefaultCannotCancelPaste';
 import invariant from 'invariant';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
@@ -710,26 +711,6 @@ function InternalTextInput(props: TextInputProps): React.Node {
 }
 
 const EMPTY_PASTE_TYPES: ReadonlyArray<string> = [];
-
-let didWarnAboutPastePreventDefault = false;
-
-function warnThatPreventDefaultCannotCancelPaste(
-  event: TextInputPasteEvent,
-): void {
-  const preventDefault = event.preventDefault;
-  // $FlowFixMe[cannot-write] Wrap the method to add a warning.
-  event.preventDefault = () => {
-    if (!didWarnAboutPastePreventDefault) {
-      didWarnAboutPastePreventDefault = true;
-      console.warn(
-        'TextInput: calling preventDefault() in onPaste does not cancel the ' +
-          'paste on iOS and Android, because the event is delivered ' +
-          'asynchronously. The pasted text is still inserted.',
-      );
-    }
-    preventDefault.call(event);
-  };
-}
 
 const enterKeyHintToReturnTypeMap = {
   done: 'done',

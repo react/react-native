@@ -177,6 +177,11 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
    * Pastes whose files are still loading.
    */
   NSUInteger _pendingPasteLoads;
+
+  /*
+   * Completes when the last paste with a pending load is sent.
+   */
+  dispatch_group_t _lastPasteSent;
 }
 
 #pragma mark - UIView overrides
@@ -590,6 +595,7 @@ static std::vector<TextInputEventEmitter::PasteFile> RCTStorePastedFiles(
 
 static void RCTEmitPaste(
     const std::shared_ptr<const EventEmitter> &eventEmitter,
+    Tag target,
     NSString *_Nullable text,
     std::vector<TextInputEventEmitter::PasteFile> files)
 {
@@ -597,6 +603,7 @@ static void RCTEmitPaste(
     return;
   }
   TextInputEventEmitter::PasteMetrics metrics;
+  metrics.target = target;
   if (text != nil) {
     metrics.types.emplace_back("text/plain");
     metrics.text = std::string(text.UTF8String ?: "");
@@ -606,19 +613,6 @@ static void RCTEmitPaste(
     metrics.files = std::move(files);
   }
   static_cast<const TextInputEventEmitter &>(*eventEmitter).onPaste(metrics);
-}
-
-/*
- * Loads pasted files in paste order.
- */
-static dispatch_queue_t RCTTextInputPasteQueue(void)
-{
-  static dispatch_queue_t queue;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    queue = dispatch_queue_create("com.facebook.react.TextInputPaste", DISPATCH_QUEUE_SERIAL);
-  });
-  return queue;
 }
 
 - (BOOL)textInputShouldPaste
@@ -685,7 +679,7 @@ static dispatch_queue_t RCTTextInputPasteQueue(void)
                itemProviders:hasFiles ? pasteboard.itemProviders : @[]
                    blobStore:blobStore];
   } else {
-    RCTEmitPaste(_eventEmitter, text, {});
+    RCTEmitPaste(_eventEmitter, self.tag, text, {});
   }
 
   // With only files, skip the default paste.
@@ -729,8 +723,8 @@ static dispatch_queue_t RCTTextInputPasteQueue(void)
 
 /*
  * Loads the files off the main thread, then sends the event. The loads start during the paste, so they still
- * finish when the clipboard changes later. A paste without files also waits here while an earlier load is
- * pending, so the events keep the paste order.
+ * finish when the clipboard changes later. Pastes into this input are sent in paste order, so a paste without
+ * files also waits while an earlier load is pending.
  */
 - (void)_emitPasteWithText:(nullable NSString *)text
               loadingFiles:(NSArray<NSDictionary<NSString *, id> *> *)pendingFiles
@@ -740,8 +734,20 @@ static dispatch_queue_t RCTTextInputPasteQueue(void)
   // The view can be recycled for another input before the load finishes, so the event goes to the emitter of
   // the input that received the paste.
   std::shared_ptr<const EventEmitter> eventEmitter = _eventEmitter;
+  Tag target = self.tag;
   _pendingPasteLoads++;
   dispatch_group_t group = dispatch_group_create();
+  // `sent` completes when this paste is sent. The next paste into this input waits for it.
+  dispatch_group_t previousPasteSent = _lastPasteSent;
+  dispatch_group_t sent = dispatch_group_create();
+  dispatch_group_enter(sent);
+  _lastPasteSent = sent;
+  if (previousPasteSent != nil) {
+    dispatch_group_enter(group);
+    dispatch_group_notify(previousPasteSent, dispatch_get_main_queue(), ^{
+      dispatch_group_leave(group);
+    });
+  }
   NSMutableArray *loadedFiles = [NSMutableArray arrayWithCapacity:pendingFiles.count];
   for (NSUInteger i = 0; i < pendingFiles.count; i++) {
     [loadedFiles addObject:[NSNull null]];
@@ -772,13 +778,14 @@ static dispatch_queue_t RCTTextInputPasteQueue(void)
   }];
 
   __weak __typeof(self) weakSelf = self;
-  dispatch_async(RCTTextInputPasteQueue(), ^{
-    dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
-    dispatch_async(dispatch_get_main_queue(), ^{
-      __typeof(self) strongSelf = weakSelf;
-      if (strongSelf != nil) {
-        strongSelf->_pendingPasteLoads--;
-      }
+  dispatch_group_notify(group, dispatch_get_main_queue(), ^{
+    __typeof(self) strongSelf = weakSelf;
+    if (strongSelf != nil) {
+      strongSelf->_pendingPasteLoads--;
+    }
+    // The input can unmount, lose `onPaste` or become another input during the load. Then nothing would receive
+    // the event and free its blobs, so the files are not stored.
+    if (strongSelf != nil && strongSelf->_eventEmitter == eventEmitter && [strongSelf _acceptPasteTypes] != nil) {
       NSMutableArray<NSDictionary<NSString *, id> *> *files = [NSMutableArray new];
       @synchronized(loadedFiles) {
         for (id file in loadedFiles) {
@@ -787,8 +794,9 @@ static dispatch_queue_t RCTTextInputPasteQueue(void)
           }
         }
       }
-      RCTEmitPaste(eventEmitter, text, RCTStorePastedFiles(blobStore, files));
-    });
+      RCTEmitPaste(eventEmitter, target, text, RCTStorePastedFiles(blobStore, files));
+    }
+    dispatch_group_leave(sent);
   });
 }
 

@@ -62,7 +62,10 @@ internal class ReactTextInputPasteEvent(
           }
           putArray("files", filesArray)
         }
-    return Arguments.createMap().apply { putMap("clipboardData", clipboardData) }
+    return Arguments.createMap().apply {
+      putInt("target", viewTag)
+      putMap("clipboardData", clipboardData)
+    }
   }
 
   companion object {

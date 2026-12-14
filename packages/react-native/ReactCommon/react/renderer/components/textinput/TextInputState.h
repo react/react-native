@@ -58,11 +58,15 @@ class TextInputState final {
 
   int64_t mostRecentEventCount{0};
 
+#ifdef __APPLE__
   /*
-   * iOS only: the `RCTBridgeModuleDecorator` of the React Native instance,
-   * so a paste can store files in its Blob module.
+   * The `RCTBridgeModuleDecorator` of the React Native instance, so a paste
+   * can store files in its Blob module. The component view has no other route
+   * to native modules. The component descriptor reads it from the context
+   * container, as `LegacyViewManagerInteropState::coordinator` does.
    */
   std::shared_ptr<void> bridgeModuleDecorator;
+#endif
 };
 
 } // namespace facebook::react

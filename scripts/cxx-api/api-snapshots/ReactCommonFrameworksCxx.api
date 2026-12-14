@@ -2563,6 +2563,7 @@ struct facebook::react::TextInputEventEmitter::PasteFile {
 }
 
 struct facebook::react::TextInputEventEmitter::PasteMetrics {
+  public facebook::react::Tag target;
   public std::optional<std::string> text;
   public std::vector<facebook::react::TextInputEventEmitter::PasteFile> files;
   public std::vector<std::string> types;
@@ -2575,7 +2576,6 @@ class facebook::react::TextInputState {
   public facebook::react::AttributedStringBox attributedStringBox;
   public facebook::react::ParagraphAttributes paragraphAttributes;
   public int64_t mostRecentEventCount;
-  public std::shared_ptr<void> bridgeModuleDecorator;
 }
 
 class facebook::react::TextLayoutLinesProvider {

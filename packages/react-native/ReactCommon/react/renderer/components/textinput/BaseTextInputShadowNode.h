@@ -169,7 +169,9 @@ class BaseTextInputShadowNode
         reactTreeAttributedString,
         props.paragraphAttributes,
         props.mostRecentEventCount};
+#ifdef __APPLE__
     newStateData.bridgeModuleDecorator = stateData.bridgeModuleDecorator;
+#endif
     BaseShadowNode::setStateData(std::move(newStateData));
   }
 

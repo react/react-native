@@ -110,7 +110,9 @@ import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -223,8 +225,27 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     remaining?.let(::onReceivePasteContent)
   }
 
-  /** Pastes whose files are still read. Only used on the UI thread. */
-  private var pendingPasteReads = 0
+  /** Pastes that wait for their files to be read, in paste order. Only used on the UI thread. */
+  private val pendingPastes = ArrayDeque<PendingPaste>()
+
+  /**
+   * A paste whose event is not sent yet. The view can become another input before the read
+   * finishes, so the event uses the values of the input that received the paste.
+   */
+  private class PendingPaste(
+      val surfaceId: Int,
+      val viewId: Int,
+      val dispatcher: EventDispatcher,
+      val text: String?,
+      // Not read: kept so that the read permission of keyboard content lasts until the read ends.
+      @Suppress("unused") val payload: ContentInfoCompat,
+  ) {
+    var isRead = false
+    var files: List<ReadPastedFile> = emptyList()
+    var blobModule: BlobModule? = null
+  }
+
+  private class ReadPastedFile(val bytes: ByteArray, val mimeType: String)
 
   private var disableFullscreen: Boolean
   private var selectionWatcher: SelectionWatcher? = null
@@ -1500,72 +1521,112 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       }
     }
 
-    // The view can be recycled for another input before the read finishes, so the event uses the
-    // values of the input that received the paste.
     val dispatcher = eventDispatcher ?: return remaining
     val surfaceId = UIManagerHelper.getSurfaceId(this)
-    val viewId = id
-    if (pendingFiles.isEmpty() && pendingPasteReads == 0) {
-      dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, viewId, text, emptyList()))
+    if (pendingFiles.isEmpty() && pendingPastes.isEmpty()) {
+      dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, id, text, emptyList()))
       return remaining
     }
 
     // Opening and reading a file calls the content provider in another process, which can block,
     // so files are read off the UI thread, and the event is sent after the read. The read starts at
-    // once: the read permission of a clipboard URI ends when the clipboard changes. A paste with no
-    // files also goes through the same thread while an earlier read is pending, so the events keep
-    // the paste order.
-    pendingPasteReads++
-    val module = if (pendingFiles.isEmpty()) null else blobModule
+    // once: the read permission of a clipboard URI ends when the clipboard changes. Pastes into
+    // this input are sent in paste order, so a paste with no files also waits for earlier reads.
+    // The paste keeps the payload until the read ends: the read permission of keyboard content is
+    // released when nothing refers to its `InputContentInfo`, which the payload holds.
+    val paste = PendingPaste(surfaceId, id, dispatcher, text, payload)
+    pendingPastes.addLast(paste)
+    if (pendingFiles.isEmpty()) {
+      paste.isRead = true
+      return remaining
+    }
+    // Files are only accepted when the Blob module exists.
+    val module = checkNotNull(blobModule)
     pasteReadExecutor.execute {
-      val files =
-          if (module == null) emptyList()
-          else pendingFiles.mapNotNull { (uri, mimeType) -> readPastedFile(uri, mimeType, module) }
+      val files = readPastedFiles(pendingFiles)
       UiThreadUtil.runOnUiThread {
-        pendingPasteReads--
-        dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, viewId, text, files))
+        paste.files = files
+        paste.blobModule = module
+        paste.isRead = true
+        sendReadPastes()
       }
     }
     return remaining
   }
 
-  private fun readPastedFile(
-      uri: Uri,
-      mimeType: String,
-      blobModule: BlobModule,
-  ): ReactTextInputPasteEvent.PastedFile? {
-    val bytes =
-        try {
-          context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
-            val length =
-                if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
-                else descriptor.parcelFileDescriptor.statSize
-            // A byte array cannot hold more than Int.MAX_VALUE bytes. A file that is
-            // larger than the free heap is skipped before the read, because the
-            // allocation would fail with OutOfMemoryError after a long wait.
-            if (length > Int.MAX_VALUE || length > freeHeapBytes()) {
-              FLog.w(TAG, "Pasted content is too large to read")
-              return null
-            }
-            descriptor.createInputStream().use { stream ->
-              if (length > 0) readWithSizeHint(stream, length.toInt()) else stream.readBytes()
-            }
-          }
-        } catch (e: Exception) {
-          FLog.w(TAG, "Could not read pasted content", e)
-          null
-        } catch (e: OutOfMemoryError) {
-          FLog.w(TAG, "Pasted content is too large to read", e)
-          null
-        } ?: return null
-    return ReactTextInputPasteEvent.PastedFile(
-        blobId = blobModule.store(bytes),
-        size = bytes.size,
-        type = mimeType,
-        name = pastedFileName(mimeType),
-        lastModified = System.currentTimeMillis().toDouble(),
-    )
+  /** Sends the pastes at the head of [pendingPastes] whose files are read, in paste order. */
+  private fun sendReadPastes() {
+    while (pendingPastes.firstOrNull()?.isRead == true) {
+      val paste = pendingPastes.removeFirst()
+      // The input can unmount, lose `onPaste` or become another input while the files are read.
+      // Then nothing would receive the event and free its blobs, so the files are not stored.
+      if (acceptPasteTypes == null || id != paste.viewId) {
+        continue
+      }
+      val module = paste.blobModule
+      val files =
+          if (module == null) emptyList()
+          else
+              paste.files.map { file ->
+                ReactTextInputPasteEvent.PastedFile(
+                    blobId = module.store(file.bytes),
+                    size = file.bytes.size,
+                    type = file.mimeType,
+                    name = pastedFileName(file.mimeType),
+                    lastModified = System.currentTimeMillis().toDouble(),
+                )
+              }
+      paste.dispatcher.dispatchEvent(
+          ReactTextInputPasteEvent(paste.surfaceId, paste.viewId, paste.text, files)
+      )
+    }
   }
+
+  /**
+   * Opens all files first, so that a clipboard change during a long read does not end the read
+   * permission of a later file, and then reads them.
+   */
+  private fun readPastedFiles(files: List<Pair<Uri, String>>): List<ReadPastedFile> {
+    val descriptors =
+        files.mapNotNull { (uri, mimeType) ->
+          try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.let { it to mimeType }
+          } catch (e: Exception) {
+            FLog.w(TAG, "Could not read pasted content", e)
+            null
+          }
+        }
+    return descriptors.mapNotNull { (descriptor, mimeType) ->
+      descriptor.use { readPastedFile(it)?.let { bytes -> ReadPastedFile(bytes, mimeType) } }
+    }
+  }
+
+  private fun readPastedFile(descriptor: AssetFileDescriptor): ByteArray? =
+      try {
+        val length =
+            if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
+            else descriptor.parcelFileDescriptor.statSize
+        // Content larger than the free heap is skipped, also when its length is not known before
+        // the read, because the allocation would fail with OutOfMemoryError after a long wait.
+        // A byte array cannot hold more than Int.MAX_VALUE bytes.
+        val limit = min(freeHeapBytes(), Int.MAX_VALUE.toLong()).toInt()
+        val bytes =
+            if (length > limit) null
+            else
+                descriptor.createInputStream().use { stream ->
+                  readWithLimit(stream, if (length > 0) length.toInt() else 0, limit)
+                }
+        if (bytes == null) {
+          FLog.w(TAG, "Pasted content is too large to read")
+        }
+        bytes
+      } catch (e: Exception) {
+        FLog.w(TAG, "Could not read pasted content", e)
+        null
+      } catch (e: OutOfMemoryError) {
+        FLog.w(TAG, "Pasted content is too large to read", e)
+        null
+      }
 
   /**
    * The MIME type of a pasted item with a URI. For a clip with one item, the type that the source
@@ -1720,7 +1781,11 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
  * that size, which is faster than a growing buffer for large files. A wrong hint still gives all
  * the bytes.
  */
-private fun readWithSizeHint(stream: InputStream, sizeHint: Int): ByteArray {
+/**
+ * Reads [stream] to the end. [sizeHint] is the expected size, or 0 when it is not known. Returns
+ * null when the content is larger than [limit] bytes.
+ */
+private fun readWithLimit(stream: InputStream, sizeHint: Int, limit: Int): ByteArray? {
   val bytes = ByteArray(sizeHint)
   var offset = 0
   while (offset < sizeHint) {
@@ -1737,8 +1802,17 @@ private fun readWithSizeHint(stream: InputStream, sizeHint: Int): ByteArray {
   val output = ByteArrayOutputStream()
   output.write(bytes)
   output.write(next)
-  stream.copyTo(output)
-  return output.toByteArray()
+  val buffer = ByteArray(64 * 1024)
+  while (true) {
+    val count = stream.read(buffer)
+    if (count < 0) {
+      return output.toByteArray()
+    }
+    if (output.size() + count > limit) {
+      return null
+    }
+    output.write(buffer, 0, count)
+  }
 }
 
 private var didWarmUpMimeTypeMap = false
@@ -1758,9 +1832,15 @@ private fun warmUpMimeTypeMap() {
   }
 }
 
-/** Reads pasted files in paste order. */
+/**
+ * Reads pasted files. Pastes are read in parallel, so that a large read does not delay later
+ * pastes, whose clipboard read permission can end while they wait.
+ */
 private val pasteReadExecutor by lazy {
-  Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "ReactTextInputPaste") }
+  ThreadPoolExecutor(4, 4, 10, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
+        Thread(runnable, "ReactTextInputPaste")
+      }
+      .apply { allowCoreThreadTimeOut(true) }
 }
 
 /** The bytes that the heap can still grow by. */
