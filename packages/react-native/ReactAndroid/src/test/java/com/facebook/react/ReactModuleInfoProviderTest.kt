@@ -14,6 +14,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.module.model.ReactModuleInfo
+import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.modules.accessibilityinfo.AccessibilityInfoModule
 import com.facebook.react.modules.appearance.AppearanceModule
 import com.facebook.react.modules.appstate.AppStateModule
@@ -56,7 +57,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The OSS packages list their module infos by hand instead of reading @ReactModule by reflection at
- * startup. This test reads the annotations and checks that the lists match them.
+ * startup. This test reads the annotations and checks that the lists match them. It calls
+ * `fallbackForMissingClass()` directly, because internal builds load a generated provider instead.
  */
 @RunWith(RobolectricTestRunner::class)
 class ReactModuleInfoProviderTest {
@@ -99,13 +101,13 @@ class ReactModuleInfoProviderTest {
               it == NativeAnimatedModule::class.java &&
                   ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
             }
-    assertMatchesAnnotations(MainReactPackage(), modules)
+    assertMatchesAnnotations(MainReactPackage().fallbackForMissingClass(), modules)
   }
 
   @Test
   fun coreReactPackage_moduleInfosMatchAnnotations() {
     assertMatchesAnnotations(
-        CoreReactPackage(mock<DevSupportManager>(), mock()),
+        CoreReactPackage(mock<DevSupportManager>(), mock()).fallbackForMissingClass(),
         listOf(
             AndroidInfoModule::class.java,
             DeviceInfoModule::class.java,
@@ -121,7 +123,7 @@ class ReactModuleInfoProviderTest {
   }
 
   private fun assertMatchesAnnotations(
-      reactPackage: BaseReactPackage,
+      provider: ReactModuleInfoProvider,
       moduleClasses: List<Class<*>>,
   ) {
     val expected =
@@ -137,7 +139,7 @@ class ReactModuleInfoProviderTest {
           )
         }
 
-    val actual = reactPackage.getReactModuleInfoProvider().getReactModuleInfos()
+    val actual = provider.getReactModuleInfos()
 
     assertThat(actual.keys).containsExactlyInAnyOrderElementsOf(expected.map { it.name })
     for (info in expected) {

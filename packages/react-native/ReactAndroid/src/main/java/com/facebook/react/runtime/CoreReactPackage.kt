@@ -20,6 +20,7 @@ import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.common.ClassFinder
+import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.devsupport.LogBoxModule
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.module.annotations.ReactModuleList
@@ -94,7 +95,8 @@ internal class CoreReactPackage(
     }
   }
 
-  private fun fallbackForMissingClass(): ReactModuleInfoProvider {
+  @VisibleForTesting
+  internal fun fallbackForMissingClass(): ReactModuleInfoProvider {
     // In the OSS case, the annotation processor does not run. The module infos are written by hand
     // so that startup does not load each module class and read its annotation by reflection.
     // ReactModuleInfoProviderTest checks them against the @ReactModule annotations.
