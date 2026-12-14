@@ -139,6 +139,17 @@ static std::optional<std::vector<std::string>> parseFontVariants(
   return result;
 }
 
+static void updateTextFloat(
+    folly::dynamic& result,
+    const char* name,
+    Float value,
+    Float previous) {
+  if (!exactFloatEquality(value, previous)) {
+    result[name] =
+        std::isnan(value) ? folly::dynamic(nullptr) : folly::dynamic(value);
+  }
+}
+
 static void updateEventProp(
     folly::dynamic& result,
     const AndroidTextInputEvents& newEvents,
@@ -700,10 +711,6 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
         : folly::dynamic(nullptr);
   }
 
-  if (maxFontSizeMultiplier != oldProps->maxFontSizeMultiplier) {
-    result["maxFontSizeMultiplier"] = maxFontSizeMultiplier;
-  }
-
   if (keyboardType != oldProps->keyboardType) {
     result["keyboardType"] = keyboardType;
   }
@@ -752,24 +759,31 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
     result["textShadowOffset"] = toDynamic(textShadowOffset);
   }
 
-  if (lineHeight != oldProps->lineHeight) {
-    result["lineHeight"] = lineHeight;
-  }
-
   if (textTransform != oldProps->textTransform) {
     result["textTransform"] = textTransform;
   }
 
-  if (letterSpacing != oldProps->letterSpacing) {
-    result["letterSpacing"] = letterSpacing;
-  }
-
-  if (!floatEquality(
-          textAttributes.fontSize, oldProps->textAttributes.fontSize)) {
-    result["fontSize"] = std::isnan(textAttributes.fontSize)
-        ? folly::dynamic(nullptr)
-        : folly::dynamic(textAttributes.fontSize);
-  }
+  // TextAttributes uses NaN for an absent value, preserving explicit zero.
+  updateTextFloat(
+      result,
+      "fontSize",
+      textAttributes.fontSize,
+      oldProps->textAttributes.fontSize);
+  updateTextFloat(
+      result,
+      "maxFontSizeMultiplier",
+      textAttributes.maxFontSizeMultiplier,
+      oldProps->textAttributes.maxFontSizeMultiplier);
+  updateTextFloat(
+      result,
+      "lineHeight",
+      textAttributes.lineHeight,
+      oldProps->textAttributes.lineHeight);
+  updateTextFloat(
+      result,
+      "letterSpacing",
+      textAttributes.letterSpacing,
+      oldProps->textAttributes.letterSpacing);
 
   if (textAlign != oldProps->textAlign) {
     result["textAlign"] = stringOrNull(textAlign);

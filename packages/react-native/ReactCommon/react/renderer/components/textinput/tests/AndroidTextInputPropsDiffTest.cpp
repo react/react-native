@@ -83,6 +83,28 @@ TEST(AndroidTextInputPropsDiffTest, clearsNumericProps) {
   });
 }
 
+TEST(
+    AndroidTextInputPropsDiffTest,
+    numericTextStylesDistinguishZeroFromRemoval) {
+  using folly::dynamic;
+  const dynamic zero = dynamic::object("letterSpacing", 0)("lineHeight", 0)(
+      "maxFontSizeMultiplier", 0)("fontSize", 0);
+  const dynamic cleared =
+      dynamic::object("letterSpacing", nullptr)("lineHeight", nullptr)(
+          "maxFontSizeMultiplier", nullptr)("fontSize", nullptr);
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {zero},
+      {dynamic::object("letterSpacing", 1.5)("lineHeight", 22)(
+          "maxFontSizeMultiplier", 2)("fontSize", 18)},
+      {cleared},
+      {dynamic::object("placeholder", "Hint")},
+  });
+  auto props = buildIteratorSetterParity<AndroidTextInputProps>(zero);
+  EXPECT_EQ(props.iterator.getDiffProps(nullptr), zero);
+  EXPECT_EQ(props.clearedIterator.getDiffProps(&props.iterator), cleared);
+  EXPECT_TRUE(props.clearedIterator.getDiffProps(nullptr).empty());
+}
+
 TEST(AndroidTextInputPropsDiffTest, sendsVariantArraysAndClearsStrings) {
   using folly::dynamic;
   expectPayloadsMatchRawProps<AndroidTextInputProps>({
