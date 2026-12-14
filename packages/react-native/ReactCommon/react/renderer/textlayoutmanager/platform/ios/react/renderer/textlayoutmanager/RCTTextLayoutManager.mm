@@ -581,6 +581,20 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
 
     block(highlightPath);
   }
+
+  if (ReactNativeFeatureFlags::enableIOSPreparedTextLayout()) {
+    // Tearing down a text storage is about a fifth of a draw, and nothing on the main thread needs it any more.
+    static dispatch_queue_t releaseQueue = dispatch_queue_create(
+        "com.facebook.react.TextLayoutRelease",
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL, QOS_CLASS_UTILITY, 0));
+    NSTextStorage *releasedTextStorage = textStorage;
+    textStorage = nil;
+    layoutManager = nil;
+    textContainer = nil;
+    dispatch_async(releaseQueue, ^{
+      (void)releasedTextStorage;
+    });
+  }
 }
 
 - (void)processTruncatedAttributedText:(NSTextStorage *)textStorage
