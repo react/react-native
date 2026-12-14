@@ -8,7 +8,10 @@
 package com.facebook.react.views.textinput
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
@@ -20,6 +23,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.NinePatchDrawable
 import android.graphics.drawable.StateListDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -49,17 +53,22 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.graphics.withTranslation
 import androidx.core.util.Predicate
+import androidx.core.view.ContentInfoCompat
+import androidx.core.view.OnReceiveContentListener
 import androidx.core.view.ViewCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReactSoftExceptionLogger.logSoftException
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlags
+import com.facebook.react.modules.blob.BlobModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBackgroundColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBackgroundColor
@@ -98,7 +107,11 @@ import com.facebook.react.views.text.internal.span.ReactSpan
 import com.facebook.react.views.text.internal.span.ReactStrikethroughSpan
 import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
+import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -134,6 +147,104 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   internal var stagedAutoCapitalize: Int = 0
   public var submitBehavior: String? = null
   public var dragAndDropFilter: List<String>? = null
+
+  /** Null when `onPaste` is not set. */
+  internal var acceptPasteTypes: List<String>? = null
+    set(value) {
+      val mimeTypes = value?.map(::baseMimeType)
+      if (field == mimeTypes) {
+        return
+      }
+      field = mimeTypes
+      if (mimeTypes != null) {
+        warmUpMimeTypeMap()
+      }
+      updateReceiveContentListener()
+    }
+
+  private var subclassReceiveContentMimeTypes: Array<String>? = null
+  private var subclassReceiveContentListener: OnReceiveContentListener? = null
+
+  /**
+   * A view has only one receive-content listener, and `onPaste` uses it. A subclass that handles
+   * received content, such as keyboard images, sets its listener here and not with
+   * [ViewCompat.setOnReceiveContentListener], so that `onPaste` does not replace or remove it.
+   *
+   * The listener gets the content that matches [mimeTypes] before `onPaste`. The content that it
+   * returns goes on to `onPaste` and then to the default handling. Pass null to remove the
+   * listener.
+   */
+  protected fun setReceiveContentListener(
+      mimeTypes: Array<String>?,
+      listener: OnReceiveContentListener?,
+  ) {
+    if (listener == null || mimeTypes.isNullOrEmpty()) {
+      subclassReceiveContentMimeTypes = null
+      subclassReceiveContentListener = null
+    } else {
+      subclassReceiveContentMimeTypes = mimeTypes.copyOf()
+      subclassReceiveContentListener = listener
+    }
+    updateReceiveContentListener()
+  }
+
+  private fun updateReceiveContentListener() {
+    val pasteTypes = acceptPasteTypes
+    val subclassTypes = subclassReceiveContentMimeTypes
+    if (pasteTypes == null && subclassTypes == null) {
+      ViewCompat.setOnReceiveContentListener(this, null, null)
+    } else {
+      val mimeTypes = linkedSetOf<String>()
+      pasteTypes?.let { mimeTypes.addAll(receiveContentMimeTypes(it)) }
+      subclassTypes?.let { mimeTypes.addAll(it) }
+      ViewCompat.setOnReceiveContentListener(
+          this,
+          mimeTypes.toTypedArray(),
+          receiveContentListener,
+      )
+    }
+    if (isFocused) {
+      inputMethodManager.restartInput(this)
+    }
+  }
+
+  private val receiveContentListener = OnReceiveContentListener { view, payload ->
+    val subclassListener = subclassReceiveContentListener
+    val subclassTypes = subclassReceiveContentMimeTypes
+    val remaining =
+        if (
+            subclassListener != null &&
+                subclassTypes != null &&
+                subclassTypes.any { payload.clip.description.hasMimeType(it) }
+        ) {
+          subclassListener.onReceiveContent(view, payload)
+        } else {
+          payload
+        }
+    remaining?.let(::onReceivePasteContent)
+  }
+
+  /** Pastes that wait for their files to be read, in paste order. Only used on the UI thread. */
+  private val pendingPastes = ArrayDeque<PendingPaste>()
+
+  /**
+   * A paste whose event is not sent yet. The view can become another input before the read
+   * finishes, so the event uses the values of the input that received the paste.
+   */
+  private class PendingPaste(
+      val surfaceId: Int,
+      val viewId: Int,
+      val dispatcher: EventDispatcher,
+      val text: String?,
+      // Not read: kept so that the read permission of keyboard content lasts until the read ends.
+      @Suppress("unused") val payload: ContentInfoCompat,
+  ) {
+    var isRead = false
+    var files: List<ReadPastedFile> = emptyList()
+    var blobModule: BlobModule? = null
+  }
+
+  private class ReadPastedFile(val bytes: ByteArray, val mimeType: String)
 
   private var disableFullscreen: Boolean
   private var selectionWatcher: SelectionWatcher? = null
@@ -1330,6 +1441,206 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     super.onDraw(canvas)
   }
 
+  private fun onReceivePasteContent(payload: ContentInfoCompat): ContentInfoCompat? {
+    val acceptedTypes = acceptPasteTypes
+    val source = payload.source
+    if (
+        acceptedTypes == null ||
+            (source != ContentInfoCompat.SOURCE_CLIPBOARD &&
+                source != ContentInfoCompat.SOURCE_INPUT_METHOD)
+    ) {
+      return payload
+    }
+
+    val clip = payload.clip
+    // Accepted files, as URI and MIME type. They are read off the UI thread.
+    val pendingFiles = mutableListOf<Pair<Uri, String>>()
+    // Items that have only a file. They are never inserted, also when they are not accepted, so
+    // their URI does not become text.
+    val fileItems = mutableSetOf<ClipData.Item>()
+    val blobModule by
+        lazy(LazyThreadSafetyMode.NONE) {
+          UIManagerHelper.getReactContext(this).getNativeModule(BlobModule::class.java)
+        }
+    var isBlobModuleMissing = false
+    for (index in 0 until clip.itemCount) {
+      val item = clip.getItemAt(index)
+      val uri = item.uri
+      if (uri == null || item.text != null || item.htmlText != null) {
+        continue
+      }
+      val itemMimeType =
+          try {
+            pastedItemMimeType(uri, clip)
+          } catch (e: RuntimeException) {
+            // `getType` throws SecurityException or IllegalArgumentException for a URI that
+            // this app cannot read. Skip the item, as a file that cannot be read.
+            FLog.w(TAG, "Could not get the type of pasted content", e)
+            fileItems.add(item)
+            continue
+          }
+      val mimeType = itemMimeType?.let(::baseMimeType) ?: continue
+      if (mimeType.startsWith("text/")) {
+        continue
+      }
+      fileItems.add(item)
+      if (mimeTypeMatches(mimeType, acceptedTypes)) {
+        val module = blobModule
+        if (module == null) {
+          isBlobModuleMissing = true
+        } else {
+          pendingFiles.add(uri to mimeType)
+        }
+      }
+    }
+    if (isBlobModuleMissing) {
+      FLog.w(TAG, "The Blob module is not available, so pasted files are not delivered to onPaste.")
+    }
+
+    val remaining =
+        if (fileItems.isEmpty()) payload
+        else payload.partition { item -> fileItems.contains(item) }.second
+
+    var text: String? = null
+    if (remaining != null) {
+      val remainingClip = remaining.clip
+      val builder = StringBuilder()
+      for (index in 0 until remainingClip.itemCount) {
+        val itemText = remainingClip.getItemAt(index).coerceToText(context)
+        if (itemText.isNullOrEmpty()) {
+          continue
+        }
+        if (builder.isNotEmpty()) {
+          builder.append('\n')
+        }
+        builder.append(itemText)
+      }
+      if (builder.isNotEmpty()) {
+        text = builder.toString()
+      }
+    }
+
+    val dispatcher = eventDispatcher ?: return remaining
+    val surfaceId = UIManagerHelper.getSurfaceId(this)
+    if (pendingFiles.isEmpty() && pendingPastes.isEmpty()) {
+      dispatcher.dispatchEvent(ReactTextInputPasteEvent(surfaceId, id, text, emptyList()))
+      return remaining
+    }
+
+    // Opening and reading a file calls the content provider in another process, which can block,
+    // so files are read off the UI thread, and the event is sent after the read. The read starts at
+    // once: the read permission of a clipboard URI ends when the clipboard changes. Pastes into
+    // this input are sent in paste order, so a paste with no files also waits for earlier reads.
+    // The paste keeps the payload until the read ends: the read permission of keyboard content is
+    // released when nothing refers to its `InputContentInfo`, which the payload holds.
+    val paste = PendingPaste(surfaceId, id, dispatcher, text, payload)
+    pendingPastes.addLast(paste)
+    if (pendingFiles.isEmpty()) {
+      paste.isRead = true
+      return remaining
+    }
+    // Files are only accepted when the Blob module exists.
+    val module = checkNotNull(blobModule)
+    pasteReadExecutor.execute {
+      var files = emptyList<ReadPastedFile>()
+      try {
+        files = readPastedFiles(pendingFiles)
+      } finally {
+        // Also after an unexpected error, so that later pastes into this input are not blocked.
+        UiThreadUtil.runOnUiThread {
+          paste.files = files
+          paste.blobModule = module
+          paste.isRead = true
+          sendReadPastes()
+        }
+      }
+    }
+    return remaining
+  }
+
+  /** Sends the pastes at the head of [pendingPastes] whose files are read, in paste order. */
+  private fun sendReadPastes() {
+    while (pendingPastes.firstOrNull()?.isRead == true) {
+      val paste = pendingPastes.removeFirst()
+      // The input can unmount, lose `onPaste` or become another input while the files are read.
+      // Then nothing would receive the event and free its blobs, so the files are not stored.
+      if (acceptPasteTypes == null || id != paste.viewId) {
+        continue
+      }
+      val module = paste.blobModule
+      val files =
+          if (module == null) emptyList()
+          else
+              paste.files.map { file ->
+                ReactTextInputPasteEvent.PastedFile(
+                    blobId = module.store(file.bytes),
+                    size = file.bytes.size,
+                    type = file.mimeType,
+                    name = pastedFileName(file.mimeType),
+                    lastModified = System.currentTimeMillis().toDouble(),
+                )
+              }
+      paste.dispatcher.dispatchEvent(
+          ReactTextInputPasteEvent(paste.surfaceId, paste.viewId, paste.text, files)
+      )
+    }
+  }
+
+  /**
+   * Opens all files first, so that a clipboard change during a long read does not end the read
+   * permission of a later file, and then reads them.
+   */
+  private fun readPastedFiles(files: List<Pair<Uri, String>>): List<ReadPastedFile> {
+    val descriptors =
+        files.mapNotNull { (uri, mimeType) ->
+          try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.let { it to mimeType }
+          } catch (e: Exception) {
+            FLog.w(TAG, "Could not read pasted content", e)
+            null
+          }
+        }
+    return descriptors.mapNotNull { (descriptor, mimeType) ->
+      descriptor.use { readPastedFile(it)?.let { bytes -> ReadPastedFile(bytes, mimeType) } }
+    }
+  }
+
+  private fun readPastedFile(descriptor: AssetFileDescriptor): ByteArray? =
+      try {
+        val length =
+            if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
+            else descriptor.parcelFileDescriptor.statSize
+        val bytes =
+            if (length > MAX_PASTED_FILE_BYTES) null
+            else
+                descriptor.createInputStream().use { stream ->
+                  readPastedBytes(stream, if (length > 0) length.toInt() else 0)
+                }
+        if (bytes == null) {
+          FLog.w(TAG, "Pasted content is too large to read")
+        }
+        bytes
+      } catch (e: Exception) {
+        FLog.w(TAG, "Could not read pasted content", e)
+        null
+      } catch (e: OutOfMemoryError) {
+        FLog.w(TAG, "Pasted content is too large to read", e)
+        null
+      }
+
+  /**
+   * The MIME type of a pasted item with a URI. For a clip with one item, the type that the source
+   * app declared is used, so the content provider is not called on the UI thread.
+   */
+  private fun pastedItemMimeType(uri: Uri, clip: ClipData): String? {
+    if (clip.itemCount == 1) {
+      declaredFileMimeType(clip.description)?.let {
+        return it
+      }
+    }
+    return context.contentResolver.getType(uri) ?: firstFileMimeType(clip.description)
+  }
+
   public override fun onDragEvent(event: DragEvent): Boolean {
     val dragFilter = dragAndDropFilter
     if (dragFilter != null && event.action == DragEvent.ACTION_DRAG_STARTED) {
@@ -1463,4 +1774,148 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       return true
     }
   }
+}
+
+/** The largest byte array that the VM can allocate. */
+private const val MAX_PASTED_FILE_BYTES = Int.MAX_VALUE - 8
+
+/**
+ * Reads [stream] to the end. [sizeHint] is the expected size, or 0 when it is not known. When the
+ * hint is the real size, the bytes are read into one array of that size. Otherwise the array grows
+ * during the read. Returns null when the free heap cannot hold the content.
+ */
+private fun readPastedBytes(stream: InputStream, sizeHint: Int): ByteArray? {
+  var bytes = allocatePastedBytes(if (sizeHint > 0) sizeHint else 64 * 1024) ?: return null
+  var size = 0
+  while (true) {
+    if (size == bytes.size) {
+      val next = stream.read()
+      if (next < 0) {
+        return bytes
+      }
+      if (size == MAX_PASTED_FILE_BYTES) {
+        return null
+      }
+      val grown =
+          allocatePastedBytes(min(size.toLong() * 2, MAX_PASTED_FILE_BYTES.toLong()).toInt())
+              ?: return null
+      bytes.copyInto(grown, endIndex = size)
+      bytes = grown
+      bytes[size++] = next.toByte()
+    }
+    val count = stream.read(bytes, size, bytes.size - size)
+    if (count < 0) {
+      val result = allocatePastedBytes(size) ?: return null
+      bytes.copyInto(result, endIndex = size)
+      return result
+    }
+    size += count
+  }
+}
+
+private val pastedBytesLock = Any()
+
+/**
+ * Allocates [size] bytes, or returns null when the free heap cannot hold them. Pastes are read in
+ * parallel, so the check and the allocation are one step: then two reads cannot both count the same
+ * free bytes.
+ */
+private fun allocatePastedBytes(size: Int): ByteArray? =
+    synchronized(pastedBytesLock) { if (size > freeHeapBytes()) null else ByteArray(size) }
+
+private var didWarmUpMimeTypeMap = false
+
+/**
+ * The first [MimeTypeMap] call loads the MIME table. On a low-end phone this took 120 ms, so it is
+ * done off the UI thread before the first paste. Only called on the UI thread.
+ */
+private fun warmUpMimeTypeMap() {
+  if (!didWarmUpMimeTypeMap) {
+    didWarmUpMimeTypeMap = true
+    Thread(
+            { MimeTypeMap.getSingleton().getExtensionFromMimeType("image/png") },
+            "ReactTextInputMimeTypes",
+        )
+        .start()
+  }
+}
+
+/**
+ * Reads pasted files. Pastes are read in parallel, so that a large read does not delay later
+ * pastes, whose clipboard read permission can end while they wait.
+ */
+private val pasteReadExecutor by lazy {
+  ThreadPoolExecutor(4, 4, 10, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
+        Thread(runnable, "ReactTextInputPaste")
+      }
+      .apply { allowCoreThreadTimeOut(true) }
+}
+
+/** The bytes that the heap can still grow by. */
+private fun freeHeapBytes(): Long {
+  val runtime = Runtime.getRuntime()
+  return runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+}
+
+/** Lowercase MIME type without parameters, such as `;charset=utf-8`. */
+private fun baseMimeType(mimeType: String): String =
+    mimeType.substringBefore(';').trim().lowercase()
+
+/** [mimeType] and [patterns] must be base MIME types. */
+private fun mimeTypeMatches(mimeType: String, patterns: List<String>): Boolean =
+    patterns.any { pattern ->
+      pattern == "*/*" ||
+          pattern == mimeType ||
+          (pattern.endsWith("/*") && mimeType.startsWith(pattern.dropLast(1)))
+    }
+
+/** The platform rejects MIME types that start with `*`. */
+private fun receiveContentMimeTypes(acceptPasteTypes: List<String>): Array<String> {
+  val mimeTypes = linkedSetOf("text/*")
+  for (type in acceptPasteTypes) {
+    if (type == "*/*") {
+      mimeTypes.addAll(listOf("image/*", "video/*", "audio/*", "application/*"))
+    } else if (!type.startsWith("*")) {
+      mimeTypes.add(type)
+    }
+  }
+  return mimeTypes.toTypedArray()
+}
+
+private const val GENERIC_MIME_TYPE = "application/octet-stream"
+
+/**
+ * The only file MIME type that the clip declares, when it is specific: not a pattern with `*` and
+ * not [GENERIC_MIME_TYPE].
+ */
+private fun declaredFileMimeType(description: ClipDescription): String? {
+  var fileType: String? = null
+  for (index in 0 until description.mimeTypeCount) {
+    val mimeType = description.getMimeType(index)
+    if (mimeType.startsWith("text/")) {
+      continue
+    }
+    if (fileType != null) {
+      return null
+    }
+    fileType = mimeType
+  }
+  return fileType?.takeIf { !it.contains('*') && baseMimeType(it) != GENERIC_MIME_TYPE }
+}
+
+private fun firstFileMimeType(description: ClipDescription): String? {
+  for (index in 0 until description.mimeTypeCount) {
+    val mimeType = description.getMimeType(index)
+    if (!mimeType.startsWith("text/")) {
+      return mimeType
+    }
+  }
+  return null
+}
+
+private fun pastedFileName(mimeType: String): String {
+  val baseName =
+      listOf("image", "video", "audio").firstOrNull { mimeType.startsWith("$it/") } ?: "file"
+  val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+  return if (extension != null) "$baseName.$extension" else baseName
 }

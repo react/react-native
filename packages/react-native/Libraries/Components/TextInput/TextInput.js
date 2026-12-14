@@ -39,6 +39,7 @@ import type {
   TextInputChangeEvent,
   TextInputContentSizeChangeEvent,
   TextInputConversationContext,
+  TextInputDataTransfer,
   TextInputEditingEvent,
   TextInputEndEditingEvent,
   TextInputEvent,
@@ -47,11 +48,13 @@ import type {
   TextInputInstance,
   TextInputIOSProps,
   TextInputKeyPressEvent,
+  TextInputPasteEvent,
   TextInputProps,
   TextInputSelectionChangeEvent,
   TextInputSubmitEditingEvent,
   TextInputType,
 } from './TextInput.flow';
+import type {NativeTextInputClipboardData} from './TextInputDataTransfer';
 
 import usePressability from '../../Pressability/usePressability';
 import flattenStyle from '../../StyleSheet/flattenStyle';
@@ -60,7 +63,9 @@ import Text from '../../Text/Text';
 import TextAncestorContext from '../../Text/TextAncestorContext';
 import Platform from '../../Utilities/Platform';
 import useMergeRefs from '../../Utilities/useMergeRefs';
+import TextInputDataTransferImpl from './TextInputDataTransfer';
 import TextInputState from './TextInputState';
+import warnThatPreventDefaultCannotCancelPaste from './warnThatPreventDefaultCannotCancelPaste';
 import invariant from 'invariant';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
@@ -118,7 +123,9 @@ export type {
   TextInputConversationContext,
   TextInputInsertInputSuggestionEvent,
   TextInputIOSProps,
+  TextInputDataTransfer,
   TextInputKeyPressEvent,
+  TextInputPasteEvent,
   TextInputProps,
   TextInputSelectionChangeEvent,
   TextInputInstance,
@@ -446,6 +453,25 @@ function InternalTextInput(props: TextInputProps): React.Node {
     props.onScroll && props.onScroll(event);
   };
 
+  const onPaste = props.onPaste;
+  const _onPaste =
+    onPaste == null
+      ? undefined
+      : (event: TextInputPasteEvent) => {
+          const nativeClipboardData: NativeTextInputClipboardData = event
+            .nativeEvent.clipboardData as $FlowFixMe;
+          // $FlowFixMe[cannot-write] The event is created for this handler.
+          event.nativeEvent.clipboardData = new TextInputDataTransferImpl(
+            nativeClipboardData,
+          );
+          if (__DEV__) {
+            warnThatPreventDefaultCannotCancelPaste(event);
+          }
+          onPaste(event);
+        };
+  const acceptPasteTypes =
+    onPaste == null ? null : (props.acceptPasteTypes ?? EMPTY_PASTE_TYPES);
+
   let textInput = null;
 
   const multiline = props.multiline ?? false;
@@ -582,6 +608,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
         {...otherProps}
         {...eventHandlers}
         acceptDragAndDropTypes={props.experimental_acceptDragAndDropTypes}
+        acceptPasteTypes={acceptPasteTypes}
         accessibilityLabel={_accessibilityLabel}
         accessibilityState={_accessibilityState}
         accessibilityElementsHidden={_accessibilityElementsHidden}
@@ -597,6 +624,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
         onChange={_onChange}
         onContentSizeChange={props.onContentSizeChange}
         onFocus={_onFocus}
+        onPaste={_onPaste}
         onScroll={_onScroll}
         onSelectionChange={_onSelectionChange}
         onSelectionChangeShouldSetResponder={emptyFunctionThatReturnsTrue}
@@ -652,6 +680,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
           accessibilityState={_accessibilityState}
           accessible={accessible}
           acceptDragAndDropTypes={props.experimental_acceptDragAndDropTypes}
+          acceptPasteTypes={acceptPasteTypes}
           autoCapitalize={autoCapitalize}
           submitBehavior={submitBehavior}
           caretHidden={caretHidden}
@@ -665,6 +694,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
           onBlur={_onBlur}
           onChange={_onChange}
           onFocus={_onFocus}
+          onPaste={_onPaste}
           /* $FlowFixMe[incompatible-type] the types for AndroidTextInput
            * don't match up exactly with the props for TextInput. This will need
            * to get fixed */
@@ -679,6 +709,8 @@ function InternalTextInput(props: TextInputProps): React.Node {
   }
   return <TextAncestorContext value={true}>{textInput}</TextAncestorContext>;
 }
+
+const EMPTY_PASTE_TYPES: ReadonlyArray<string> = [];
 
 const enterKeyHintToReturnTypeMap = {
   done: 'done',

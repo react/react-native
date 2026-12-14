@@ -82,6 +82,9 @@ class BaseTextInputProps : public ViewProps, public BaseTextProps {
   bool disableKeyboardShortcuts{false};
 
   std::optional<std::vector<std::string>> acceptDragAndDropTypes{};
+
+  // `std::nullopt` when `onPaste` is not set.
+  std::optional<std::vector<std::string>> acceptPasteTypes{};
 };
 
 } // namespace facebook::react

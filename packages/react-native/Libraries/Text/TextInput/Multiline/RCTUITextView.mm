@@ -271,6 +271,11 @@ static UIColor *defaultPlaceholderColor(void)
 
 - (void)paste:(id)sender
 {
+  if ([self.textInputDelegate respondsToSelector:@selector(textInputShouldPaste)] &&
+      ![self.textInputDelegate textInputShouldPaste]) {
+    return;
+  }
+
   _textWasPasted = YES;
   [super paste:sender];
 }
@@ -364,16 +369,23 @@ static UIColor *defaultPlaceholderColor(void)
     return NO;
   }
 
-  return [super canPerformAction:action withSender:sender];
+  if ([super canPerformAction:action withSender:sender]) {
+    return YES;
+  }
+
+  return action == @selector(paste:) && self.isEditable &&
+      [self.textInputDelegate respondsToSelector:@selector(textInputCanPasteAcceptedContent)] &&
+      [self.textInputDelegate textInputCanPasteAcceptedContent];
 }
 
 // UIKit queries this when the keyboard becomes active, including when the app returns to the
 // foreground. The default implementation calls `canPerformAction:` with `paste:`, which
-// synchronously queries the system pasteboard on the main thread and can hang the app. TextInput
-// only accepts text, so opt out of image paste; text paste is unaffected.
+// synchronously queries the system pasteboard on the main thread and can hang the app. Opt in
+// only when `acceptPasteTypes` accepts images; text paste is unaffected.
 - (BOOL)supportsImagePaste
 {
-  return NO;
+  return [self.textInputDelegate respondsToSelector:@selector(textInputSupportsImagePaste)] &&
+      [self.textInputDelegate textInputSupportsImagePaste];
 }
 
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder

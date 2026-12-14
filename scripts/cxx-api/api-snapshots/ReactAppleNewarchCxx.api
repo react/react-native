@@ -2492,10 +2492,13 @@ protocol RCTAutoInsetsProtocol {
 }
 
 protocol RCTBackedTextInputDelegate : public NSObject {
+  public virtual BOOL textInputCanPasteAcceptedContent();
   public virtual BOOL textInputShouldBeginEditing();
   public virtual BOOL textInputShouldEndEditing();
+  public virtual BOOL textInputShouldPaste();
   public virtual BOOL textInputShouldReturn();
   public virtual BOOL textInputShouldSubmitOnReturn();
+  public virtual BOOL textInputSupportsImagePaste();
   public virtual NSString* textInputShouldChangeText:inRange:(NSString* text, NSRange range);
   public virtual void scrollViewDidScroll:(UIScrollView* scrollView);
   public virtual void textInputDidBeginEditing();

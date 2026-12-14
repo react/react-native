@@ -577,6 +577,12 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
         : nullptr;
   }
 
+  if (acceptPasteTypes != oldProps->acceptPasteTypes) {
+    result["acceptPasteTypes"] = acceptPasteTypes.has_value()
+        ? toDynamic(acceptPasteTypes.value())
+        : nullptr;
+  }
+
   // Android text input props
   if (autoComplete != oldProps->autoComplete) {
     result["autoComplete"] = autoComplete;

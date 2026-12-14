@@ -9,6 +9,8 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <memory>
+
 #include <react/renderer/attributedstring/AttributedStringBox.h>
 #include <react/renderer/attributedstring/ParagraphAttributes.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManager.h>
@@ -55,6 +57,16 @@ class TextInputState final {
   ParagraphAttributes paragraphAttributes;
 
   int64_t mostRecentEventCount{0};
+
+#ifdef __APPLE__
+  /*
+   * The `RCTBridgeModuleDecorator` of the React Native instance, so a paste
+   * can store files in its Blob module. The component view has no other route
+   * to native modules. The component descriptor reads it from the context
+   * container, as `LegacyViewManagerInteropState::coordinator` does.
+   */
+  std::shared_ptr<void> bridgeModuleDecorator;
+#endif
 };
 
 } // namespace facebook::react
