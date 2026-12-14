@@ -87,6 +87,11 @@ static AndroidTextInputEvents convertRawProp(
   return result;
 }
 
+// A null color restores the Android default. Zero is transparent.
+static folly::dynamic colorOrNull(const SharedColor& color) {
+  return color ? folly::dynamic(*color) : folly::dynamic(nullptr);
+}
+
 static void updateEventProp(
     folly::dynamic& result,
     const AndroidTextInputEvents& newEvents,
@@ -461,9 +466,7 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   if (textAttributes.foregroundColor !=
       oldProps->textAttributes.foregroundColor) {
-    result["color"] = textAttributes.foregroundColor
-        ? folly::dynamic(*textAttributes.foregroundColor)
-        : folly::dynamic(nullptr);
+    result["color"] = colorOrNull(textAttributes.foregroundColor);
   }
 
   // Base text input paragraph props
@@ -525,23 +528,23 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   }
 
   if (placeholderTextColor != oldProps->placeholderTextColor) {
-    result["placeholderTextColor"] = *placeholderTextColor;
+    result["placeholderTextColor"] = colorOrNull(placeholderTextColor);
   }
 
   if (cursorColor != oldProps->cursorColor) {
-    result["cursorColor"] = *cursorColor;
+    result["cursorColor"] = colorOrNull(cursorColor);
   }
 
   if (selectionColor != oldProps->selectionColor) {
-    result["selectionColor"] = *selectionColor;
+    result["selectionColor"] = colorOrNull(selectionColor);
   }
 
   if (selectionHandleColor != oldProps->selectionHandleColor) {
-    result["selectionHandleColor"] = *selectionHandleColor;
+    result["selectionHandleColor"] = colorOrNull(selectionHandleColor);
   }
 
   if (underlineColorAndroid != oldProps->underlineColorAndroid) {
-    result["underlineColorAndroid"] = *underlineColorAndroid;
+    result["underlineColorAndroid"] = colorOrNull(underlineColorAndroid);
   }
 
   if (maxLength != oldProps->maxLength) {
