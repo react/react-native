@@ -451,10 +451,45 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).toContain('class Animal');
     });
 
-    it('handles named capturing groups in regex', () => {
+    it('preserves named capturing groups with Hermes V1 profiles', () => {
+      const code = `
+        const match = str.match(/(?<year>\\d{4})-(?<month>\\d{2})/);
+        const repeated = /(?<word>[a-z]+) \\k<word>/;
+        const date = str.replace(/(?<y>\\d{4})/u, '$<y>');
+      `;
+      for (const unstable_transformProfile of [
+        'hermes-stable',
+        'hermes-canary',
+      ]) {
+        for (const dev of [false, true]) {
+          const result = transformCode(code, {dev, unstable_transformProfile});
+          expect(result).toContain('/(?<year>\\d{4})-(?<month>\\d{2})/');
+          expect(result).toContain('/(?<word>[a-z]+) \\k<word>/');
+          expect(result).toContain('/(?<y>\\d{4})/u');
+          expect(result).not.toContain('_wrapRegExp');
+        }
+      }
+    });
+
+    it('preserves named capturing groups while lowering property escapes with Hermes V1 profiles', () => {
+      const code = `const re = /(?<letter>\\p{Lu})/u;`;
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-stable',
+      });
+      expect(result).toContain('(?<letter>');
+      expect(result).not.toContain('\\p{Lu}');
+      expect(result).not.toContain('_wrapRegExp');
+    });
+
+    it('transforms named capturing groups with the hermes-legacy profile', () => {
       const code = `const match = str.match(/(?<year>\\d{4})-(?<month>\\d{2})/);`;
-      const result = transformCode(code, {dev: false});
+      const result = transformCode(code, {
+        dev: false,
+        unstable_transformProfile: 'hermes-legacy',
+      });
       expect(result).toContain('_wrapRegExp');
+      expect(result).not.toContain('(?<year>');
     });
 
     it('handles destructuring with defaults', () => {

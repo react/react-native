@@ -268,8 +268,22 @@ static void computeFlexBasisForChild(
       node->getConfig()->isExperimentalFeatureEnabled(
           ExperimentalFeature::FixFlexBasisFitContent);
 
-  const bool useResolvedFlexBasis =
-      resolvedFlexBasis.isDefined() && yoga::isDefined(mainAxisSize);
+  const bool hasExactMainSize =
+      (isMainAxisRow ? widthMode : heightMode) == SizingMode::StretchFit;
+
+  // A percentage flex basis resolves against the container's main size, which
+  // is indefinite while the container is sized by its content; the available
+  // size is only an upper bound. The item is then sized as if its flex basis
+  // were `auto`. The spec says `content` (css-flexbox-1 §7.2.3); `auto` keeps
+  // an item's `width` in a row's size, as its max-content contribution does in
+  // a browser.
+  const bool isPercentageOfIndefiniteMainSize =
+      child->processFlexBasis().isPercent() && !hasExactMainSize &&
+      child->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::WebFlexBasis);
+
+  const bool useResolvedFlexBasis = resolvedFlexBasis.isDefined() &&
+      yoga::isDefined(mainAxisSize) && !isPercentageOfIndefiniteMainSize;
 
   if (useResolvedFlexBasis) {
     // A basis computed earlier in this layout may come from the item's
@@ -277,8 +291,6 @@ static void computeFlexBasisForChild(
     // it once the container has an exact main size, where the items flex from
     // their flex bases. A container sized by its content within an available
     // size keeps it, as the item's contribution to that size.
-    const bool hasExactMainSize =
-        (isMainAxisRow ? widthMode : heightMode) == SizingMode::StretchFit;
     if (child->getLayout().computedFlexBasis.isUndefined() ||
         (child->getConfig()->isExperimentalFeatureEnabled(
              ExperimentalFeature::WebFlexBasis) &&
@@ -1069,30 +1081,22 @@ static MinContentSize measureOrWalkMinContentMainSize(
     // 2. Dynamic min-content callback if set (for Primitives whose
     // min-content depends on state). Otherwise fall back to the regular
     // measure function. A width is probed with `AtMost 0`, which text
-    // measurers naturally answer with longest-word width. A height is probed
-    // the same way unless `MinContentHeightAtGivenWidth` is on: a text
-    // measurer answers `AtMost 0` with no height at all, where a min-content
+    // measurers naturally answer with longest-word width. A min-content
     // height is the height the content takes at the box's width (css-sizing-3
     // §2.1), so the leaf is measured at its width with no limit on its height.
-    const bool heightAtGivenWidth = !wantRow &&
-        node->getConfig()->isExperimentalFeatureEnabled(
-            ExperimentalFeature::MinContentHeightAtGivenWidth);
-    float width = wantRow ? 0.0f : YGUndefined;
-    if (heightAtGivenWidth) {
-      width = contentWidthUnderOwner(node, ownerDirection, ownerWidth);
-    }
+    const float width = wantRow
+        ? 0.0f
+        : contentWidthUnderOwner(node, ownerDirection, ownerWidth);
     const MeasureMode widthMode =
         yoga::isDefined(width) ? MeasureMode::AtMost : MeasureMode::Undefined;
-    const float height = wantRow || heightAtGivenWidth ? YGUndefined : 0.0f;
-    const MeasureMode heightMode =
-        yoga::isDefined(height) ? MeasureMode::AtMost : MeasureMode::Undefined;
     const YGSize size = node->hasMinContentMeasureFunc()
-        ? node->measureMinContent(width, widthMode, height, heightMode)
-        : node->measure(width, widthMode, height, heightMode);
+        ? node->measureMinContent(
+              width, widthMode, YGUndefined, MeasureMode::Undefined)
+        : node->measure(width, widthMode, YGUndefined, MeasureMode::Undefined);
     layout.minContent[axisIndex] = wantRow ? size.width : size.height;
     layout.minContentOwnerWidth[axisIndex] = ownerWidth;
     layout.setMinContentResolvesAgainstOwnerWidth(
-        dimension(requestedAxis), heightAtGivenWidth);
+        dimension(requestedAxis), !wantRow);
     layout.minContentGeneration[axisIndex] = generationCount;
     return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
   }
@@ -1112,9 +1116,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
   // which the walk does not know, so they are walked against no width and
   // their text is as tall as it is unwrapped, the least it can be.
   float childOwnerWidth = ownerWidth;
-  if (!wantRow &&
-      node->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::MinContentHeightAtGivenWidth)) {
+  if (!wantRow) {
     childOwnerWidth = childrenAddUp
         ? contentWidthUnderOwner(node, ownerDirection, ownerWidth)
         : YGUndefined;
@@ -1272,10 +1274,12 @@ static MinContentSize computeChildMinContentContribution(
 // directly into containers rather than going through a measure callback.
 //
 // Algorithm:
-//   * Leaf with measure function: invoke it with `AtMost 0` on the
-//     requested axis and `Undefined` on the other. Text measure-funcs
-//     respond with longest-word width; image/collection-like measures
-//     respond with 0 along their scroll axis.
+//   * Leaf with measure function: invoke it with no limit on its height,
+//     and with an `AtMost 0` width when probing a width or the leaf's
+//     content width when probing a height. Text measure-funcs respond with
+//     longest-word width and with the height of their wrapped lines;
+//     image/collection-like measures respond with 0 along their scroll
+//     axis.
 //   * Empty leaf: return 0.
 //   * Container: iterate in-flow children. For each, take its
 //     min-content contribution along `requestedAxis` plus its margins:
@@ -1295,9 +1299,10 @@ static MinContentSize computeChildMinContentContribution(
 // Results are memoized per node and axis (see `LayoutResults::minContent`) for
 // as long as the node's cached measurements hold, so a later layout walks only
 // the subtrees that changed: a leaf's measure callback runs again only once the
-// leaf is marked dirty, and a container is walked again for a new `ownerWidth`
-// only when its own percentage padding, or a percentage padding or margin
-// below it, resolves against it.
+// leaf is marked dirty or, for its height, given a new `ownerWidth`, and a
+// container is walked again for a new `ownerWidth` only when a percentage
+// padding or margin in it or below it resolves against it or, for its height,
+// when a measured leaf below it is measured at it.
 static MinContentSize computeMinContentMainSize(
     yoga::Node* const node,
     const FlexDirection requestedAxis,
@@ -3544,6 +3549,21 @@ static uint32_t nextGenerationCount() {
   return next;
 }
 
+// Whether an in-flow child of `node` has a size, margin, padding or horizontal
+// offset that is a percentage of the node's width.
+static bool hasChildWithPercentageOfWidth(const yoga::Node* const node) {
+  for (const auto child : node->getLayoutChildren()) {
+    const auto& style = child->style();
+    if (style.display() != Display::None &&
+        style.positionType() != PositionType::Absolute &&
+        (style.resolvesAgainstOwnerWidth() ||
+         style.hasPercentHorizontalPosition())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void calculateLayout(
     yoga::Node* const node,
     const float ownerWidth,
@@ -3617,6 +3637,33 @@ void calculateLayout(
           ExperimentalFeature::FixFlexBasisFitContent)
       ? currentGenerationCount
       : gCurrentGenerationCount.load(std::memory_order_relaxed);
+  // A root with no width to fill takes its width from its content, to which
+  // the children's percentages contribute as `auto`. The percentages then
+  // resolve against that width (css-sizing-3 §5.2.1). So measure the root at
+  // its max-content width first, which its own minimum and maximum bound, and
+  // lay it out at the width the measurement finds, as a node inside a tree is.
+  // Measuring within a maximum width would resolve the percentages against it.
+  if (widthSizingMode != SizingMode::StretchFit &&
+      !node->hasErrata(Errata::ContentSizedPercentWidthUnresolved) &&
+      hasChildWithPercentageOfWidth(node)) {
+    calculateLayoutInternal(
+        node,
+        YGUndefined,
+        height,
+        ownerDirection,
+        SizingMode::MaxContent,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        false,
+        LayoutPassReason::kInitial,
+        markerData,
+        0, // tree root
+        generationCount);
+    width = node->getLayout().measuredDimension(Dimension::Width) +
+        node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
+    widthSizingMode = SizingMode::StretchFit;
+  }
   const bool didLayout = calculateLayoutInternal(
       node,
       width,

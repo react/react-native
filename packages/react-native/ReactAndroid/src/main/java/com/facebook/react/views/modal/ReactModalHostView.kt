@@ -15,6 +15,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
 import android.os.Build
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -409,14 +410,12 @@ public class ReactModalHostView(context: ThemedReactContext) :
         dialogWindow.setStatusBarTranslucency(statusBarTranslucent)
       }
 
+      // Transparent modals are never dimmed.
       if (transparent) {
         dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       } else {
-        dialogWindow.setDimAmount(0.5f)
-        dialogWindow.setFlags(
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-        )
+        dialogWindow.setDimAmount(resolveThemeDimAmount(dialog.context))
+        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
       }
     } catch (e: IllegalArgumentException) {
       // This is to prevent a crash from the following error, without a clear repro steps:
@@ -424,6 +423,21 @@ public class ReactModalHostView(context: ThemedReactContext) :
       // window manager
       FLog.e(TAG, "ReactModalHostView: error while setting window flags: ", e.message)
     }
+  }
+
+  private fun resolveThemeDimAmount(context: Context): Float {
+    val value = TypedValue()
+    if (!context.theme.resolveAttribute(android.R.attr.backgroundDimAmount, value, true)) {
+      return DEFAULT_DIM_AMOUNT
+    }
+    val amount =
+        when (value.type) {
+          TypedValue.TYPE_FLOAT -> value.float
+          TypedValue.TYPE_INT_DEC,
+          TypedValue.TYPE_INT_HEX -> value.data.toFloat()
+          else -> return DEFAULT_DIM_AMOUNT
+        }
+    return amount.takeIf { it in 0f..1f } ?: DEFAULT_DIM_AMOUNT
   }
 
   /**
@@ -500,6 +514,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   private companion object {
     private const val TAG = "ReactModalHost"
+    private const val DEFAULT_DIM_AMOUNT = 0.5f
   }
 
   /**

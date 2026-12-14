@@ -2204,6 +2204,7 @@ class facebook::react::ScrollViewState {
   public facebook::react::Point contentOffset;
   public facebook::react::Rect contentBoundingRect;
   public facebook::react::Size getContentSize() const;
+  public int scrollAwayPaddingBottom;
   public int scrollAwayPaddingTop;
 }
 
@@ -6908,7 +6909,8 @@ class facebook::react::jsinspector_modern::tracing::PerformanceTracer {
   public void reportMark(const std::string& name, facebook::react::HighResTimeStamp start, folly::dynamic&& detail = nullptr);
   public void reportMeasure(const std::string& name, facebook::react::HighResTimeStamp start, facebook::react::HighResDuration duration, folly::dynamic&& detail = nullptr, std::optional<folly::dynamic> stackTrace = nullptr);
   public void reportResourceFinish(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int encodedDataLength, int decodedBodyLength);
-  public void reportResourceReceiveResponse(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int statusCode, const facebook::react::jsinspector_modern::tracing::Headers& headers, int encodedDataLength, folly::dynamic timingData);
+  public void reportResourceMarkAsCached(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start);
+  public void reportResourceReceiveResponse(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int statusCode, const facebook::react::jsinspector_modern::tracing::Headers& headers, int encodedDataLength, folly::dynamic timingData, bool fromCache);
   public void reportResourceReceivedData(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int encodedDataLength);
   public void reportResourceSendRequest(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, const std::string& url, const std::string& requestMethod, const facebook::react::jsinspector_modern::tracing::Headers& headers);
   public void reportResourceWillSendRequest(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start);
@@ -8430,6 +8432,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;
   public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
@@ -8675,6 +8678,7 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,

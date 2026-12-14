@@ -390,6 +390,9 @@ describe('inspector-proxy device socket handoff', () => {
           4,
         ]).toContain(device1.socket.readyState);
 
+        // Terminated debugger connections must not be handed off to device2.
+        expect(device2.connect).not.toBeCalled();
+
         debugger_ = await createDebuggerMock(
           webSocketDebuggerUrl,
           autoCleanup.signal,
@@ -472,6 +475,9 @@ describe('inspector-proxy device socket handoff', () => {
           // CLOSED
           4,
         ]).toContain(device1.socket.readyState);
+
+        // Terminated debugger connections must not be handed off to device2.
+        expect(device2.connect).not.toBeCalled();
 
         debugger_ = await createDebuggerMock(
           webSocketDebuggerUrl,

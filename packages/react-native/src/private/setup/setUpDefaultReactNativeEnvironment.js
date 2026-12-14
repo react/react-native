@@ -20,6 +20,7 @@ export default function setUpDefaultReactNativeEnvironment(
   initialized = true;
 
   require('../../../Libraries/Core/setUpGlobals');
+  require('./setUpWindowAsEventTarget').default();
   require('./setUpDOM').default();
   require('./setUpPerformance').default();
   require('../../../Libraries/Core/polyfillPromise');

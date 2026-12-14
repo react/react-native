@@ -30,12 +30,16 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.LengthPercentage
+import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.events.BatchEventDispatchedListener
+import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.soloader.SoLoader
@@ -442,6 +446,52 @@ class FabricMountingManagerInstrumentationTest {
     val fallbackView = smm.getView(44)
     assertThat(fallbackView.alpha).isEqualTo(0.5f)
     assertThat(fallbackView.tag).isEqualTo("animated-view")
+  }
+
+  /**
+   * Exercises typed C++ `AnimatedProps::props`, mixed `rawProps` + overriding typed `props`, and
+   * unsupported typed-prop fallback end-to-end across C++ encoding, JNI, and Kotlin decoding.
+   */
+  @Test
+  fun native_synchronouslyUpdateAnimatedProps_appliesTypedAnimatedPropsToViews() {
+    val fabricUIManager = createFabricUIManager()
+    val helper = FabricMountingManagerTestHelper.create(fabricUIManager)
+    val uiMountingManager =
+        FabricUIManager::class
+            .java
+            .getDeclaredField("mMountingManager")
+            .apply { isAccessible = true }
+            .get(fabricUIManager) as MountingManager
+    uiMountingManager.startSurface(surfaceId, themedReactContext, ReactRootView(themedReactContext))
+    for ((index, tag) in intArrayOf(52, 53, 54).withIndex()) {
+      createAndInsertMountItem(tag, surfaceId, index).execute(uiMountingManager)
+    }
+
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+      helper.synchronouslyUpdateTypedAnimatedProps(52, 53, 54)
+    }
+
+    val smm = uiMountingManager.getSurfaceManagerEnforced(surfaceId, "test")
+    val typedView = smm.getView(52)
+    assertThat(typedView.alpha).isEqualTo(0.25f)
+    assertThat(BackgroundStyleApplicator.getBackgroundColor(typedView))
+        .isEqualTo(0xff112233.toInt())
+    val borderRadius =
+        BackgroundStyleApplicator.getBorderRadius(typedView, BorderRadiusProp.BORDER_RADIUS)
+    assertThat(borderRadius).isEqualTo(LengthPercentage(12f, LengthPercentageType.POINT))
+    assertThat(typedView.translationX).isCloseTo(PixelUtil.toPixelFromDIP(10.0), within(0.01f))
+    assertThat(typedView.translationY).isCloseTo(PixelUtil.toPixelFromDIP(-5.0), within(0.01f))
+    assertThat(typedView.rotation).isCloseTo(90f, within(0.01f))
+    assertThat(typedView.scaleX).isCloseTo(2f, within(0.001f))
+    assertThat(typedView.scaleY).isCloseTo(2f, within(0.001f))
+
+    val mixedView = smm.getView(53)
+    assertThat(mixedView.alpha).isEqualTo(0.75f)
+    assertThat(mixedView.elevation).isCloseTo(PixelUtil.toPixelFromDIP(6.0), within(0.01f))
+
+    val fallbackView = smm.getView(54)
+    assertThat(fallbackView.alpha).isEqualTo(0.5f)
+    assertThat(fallbackView.tag).isEqualTo("typed-fallback")
   }
 
   /**

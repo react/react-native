@@ -12,15 +12,15 @@
 
 import type {ExtendedError} from './ExtendedError';
 
+import {reportExceptionData} from '../../src/private/errorreporting/ErrorReporter';
 import {
   decoratedExtraDataKey,
   getExceptionData,
   unstable_setExceptionDecorator,
 } from '../../src/private/errorreporting/ExceptionData';
+import SyntheticError from '../../src/private/errorreporting/SyntheticError';
 
-export class SyntheticError extends Error {
-  name: string = '';
-}
+export {SyntheticError};
 
 /**
  * Handles the developer-visible aspect of errors and exceptions
@@ -60,7 +60,7 @@ function reportException(
         }
         global.RN$notifyOfFatalException?.();
       }
-      NativeExceptionsManager.reportException(data);
+      reportExceptionData(data);
     }
   }
 }
@@ -97,101 +97,117 @@ function handleException(e: unknown, isFatal: boolean) {
       // $FlowFixMe[incompatible-type]
       error = new SyntheticError(e);
     }
+    const wasInExceptionHandler = inExceptionHandler;
     try {
       inExceptionHandler = true;
       // $FlowFixMe[incompatible-type]
       reportException(error, isFatal, reportToConsole);
     } finally {
-      inExceptionHandler = false;
+      inExceptionHandler = wasInExceptionHandler;
     }
   }
 }
+
+let inConsoleError = false;
 
 /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
  * LTI update could not be added via codemod */
 function reactConsoleErrorHandler(...args) {
   // bubble up to any original handlers
   console._errorOriginal(...args);
-  if (console.reportErrorsAsExceptions === false) {
+  // Forward nested calls without re-entering exception reporting in this wrapper.
+  if (inConsoleError) {
     return;
   }
-  if (inExceptionHandler || global.RN$inExceptionHandler?.()) {
-    // The fundamental trick here is that are multiple entry point to logging errors:
-    // (see D19743075 for more background)
-    //
-    // 1. An uncaught exception being caught by the global handler
-    // 2. An error being logged throw console.error
-    //
-    // However, console.error is monkey patched multiple times: by this module, and by the
-    // DevTools setup that sends messages to Metro.
-    // The patching order cannot be relied upon.
-    //
-    // So, some scenarios that are handled by this flag:
-    //
-    // Logging an error:
-    // 1. console.error called from user code
-    // 2. (possibly) arrives _first_ at DevTool handler, send to Metro
-    // 3. Bubbles to here
-    // 4. goes into report Exception.
-    // 5. should not trigger console.error again, to avoid looping / logging twice
-    // 6. should still bubble up to original console
-    //    (which might either be console.log, or the DevTools handler in case it patched _earlier_ and (2) didn't happen)
-    //
-    // Throwing an uncaught exception:
-    // 1. exception thrown
-    // 2. picked up by handleException
-    // 3. should be sent to console.error (not console._errorOriginal, as DevTools might have patched _later_ and it needs to send it to Metro)
-    // 4. that _might_ bubble again to the `reactConsoleErrorHandle` defined here
-    //    -> should not handle exception _again_, to avoid looping / showing twice (this code branch)
-    // 5. should still bubble up to original console (which might either be console.log, or the DevTools handler in case that one patched _earlier_)
-    return;
-  }
-
-  let error;
-
-  const firstArg = args[0];
-  if (firstArg?.stack) {
-    // reportException will console.error this with high enough fidelity.
-    error = firstArg;
-  } else {
-    const stringifySafe = require('../Utilities/stringifySafe').default;
-    const message = args
-      .map(arg => (typeof arg === 'string' ? arg : stringifySafe(arg)))
-      .join(' ');
-
-    error = new SyntheticError(message);
-    error.name = 'console.error';
-  }
-
-  const isFatal = false;
-  const reportToConsole = false;
-  if (
-    !global.RN$handleException ||
-    !global.RN$handleException(error, isFatal, reportToConsole)
-  ) {
-    if (__DEV__) {
-      // If we're not reporting to the console in reportException,
-      // we need to report it as a console.error here.
-      /* $FlowFixMe[constant-condition] Error discovered during Constant
-       * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-      if (!reportToConsole) {
-        require('../LogBox/LogBox').default.addConsoleLog('error', ...args);
-      }
-    }
-    if (error.message.startsWith('Warning: ')) {
-      // React warnings use console.error so that a stack trace is shown, but
-      // we don't (currently) want these to report to native.
-      // Note: We can probably remove this, but would be a breaking change
-      // if the warning module is still used somewhere.
-      // Logic duplicated in polyfills/console.js
+  inConsoleError = true;
+  try {
+    if (console.reportErrorsAsExceptions === false) {
       return;
     }
-    reportException(
-      // $FlowFixMe[incompatible-type]
-      error,
-      isFatal,
-      reportToConsole,
-    );
+    if (inExceptionHandler || global.RN$inExceptionHandler?.()) {
+      // The fundamental trick here is that are multiple entry point to logging errors:
+      // (see D19743075 for more background)
+      //
+      // 1. An uncaught exception being caught by the global handler
+      // 2. An error being logged throw console.error
+      //
+      // However, console.error is monkey patched multiple times: by this module, and by the
+      // DevTools setup that sends messages to Metro.
+      // The patching order cannot be relied upon.
+      //
+      // So, some scenarios that are handled by this flag:
+      //
+      // Logging an error:
+      // 1. console.error called from user code
+      // 2. (possibly) arrives _first_ at DevTool handler, send to Metro
+      // 3. Bubbles to here
+      // 4. goes into report Exception.
+      // 5. should not trigger console.error again, to avoid looping / logging twice
+      // 6. should still bubble up to original console
+      //    (which might either be console.log, or the DevTools handler in case it patched _earlier_ and (2) didn't happen)
+      //
+      // Throwing an uncaught exception:
+      // 1. exception thrown
+      // 2. picked up by handleException
+      // 3. should be sent to console.error (not console._errorOriginal, as DevTools might have patched _later_ and it needs to send it to Metro)
+      // 4. that _might_ bubble again to the `reactConsoleErrorHandle` defined here
+      //    -> should not handle exception _again_, to avoid looping / showing twice (this code branch)
+      // 5. should still bubble up to original console (which might either be console.log, or the DevTools handler in case that one patched _earlier_)
+      return;
+    }
+
+    let error;
+
+    const firstArg = args[0];
+    if (firstArg?.stack) {
+      // reportException will console.error this with high enough fidelity.
+      error = firstArg;
+    } else {
+      const stringifySafe = require('../Utilities/stringifySafe').default;
+      const message = args
+        .map(arg => (typeof arg === 'string' ? arg : stringifySafe(arg)))
+        .join(' ');
+
+      error = new SyntheticError(message);
+      error.name = 'console.error';
+    }
+
+    const isFatal = false;
+    const reportToConsole = false;
+    if (
+      !global.RN$handleException ||
+      !global.RN$handleException(error, isFatal, reportToConsole)
+    ) {
+      if (__DEV__) {
+        // If we're not reporting to the console in reportException,
+        // we need to report it as a console.error here.
+        /* $FlowFixMe[constant-condition] Error discovered during Constant
+         * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
+        if (!reportToConsole) {
+          require('../LogBox/LogBox').default.addConsoleLog('error', ...args);
+        }
+      }
+      if (error.message.startsWith('Warning: ')) {
+        // React warnings use console.error so that a stack trace is shown, but
+        // we don't (currently) want these to report to native.
+        // Note: We can probably remove this, but would be a breaking change
+        // if the warning module is still used somewhere.
+        // Logic duplicated in polyfills/console.js
+        return;
+      }
+      reportException(
+        // $FlowFixMe[incompatible-type]
+        error,
+        isFatal,
+        reportToConsole,
+      );
+    }
+  } catch (error: unknown) {
+    const reportConsoleWrapperError =
+      require('../../src/private/errorreporting/reportConsoleWrapperError').default;
+    reportConsoleWrapperError(error);
+  } finally {
+    inConsoleError = false;
   }
 }
 

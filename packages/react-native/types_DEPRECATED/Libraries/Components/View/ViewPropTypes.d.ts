@@ -101,6 +101,14 @@ export interface ViewPropsAndroid {
   renderToHardwareTextureAndroid?: boolean | undefined;
 
   /**
+   * With `removeClippedSubviews`, how far outside the visible area, in dp, a
+   * subview may be and still stay attached.
+   *
+   * @platform android
+   */
+  removeClippedSubviewsMargin?: number | undefined;
+
+  /**
    * Whether this `View` should be focusable with a non-touch input device, eg. receive focus with a hardware keyboard.
    */
   focusable?: boolean | undefined;

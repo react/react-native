@@ -6574,6 +6574,7 @@ public class com/facebook/react/views/view/ReactViewManager : com/facebook/react
 	public fun setOpacity (Lcom/facebook/react/views/view/ReactViewGroup;F)V
 	public fun setOverflow (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
 	public fun setPointerEvents (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
+	public fun setRemoveClippedSubviewsMargin (Lcom/facebook/react/views/view/ReactViewGroup;F)V
 	public fun setTVPreferredFocus (Lcom/facebook/react/views/view/ReactViewGroup;Z)V
 	public synthetic fun setTransformProperty (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableArray;)V
 	protected fun setTransformProperty (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableArray;)V

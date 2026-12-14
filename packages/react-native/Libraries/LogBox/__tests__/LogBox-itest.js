@@ -139,6 +139,48 @@ describe('LogBox', () => {
       expect(logBox.getNotificationUI()).toBe(null);
     });
 
+    it('shows a console wrapper failure in the inspector and still forwards later diagnostics', () => {
+      const print = installForwardingConsoleError();
+      const logBox = renderLogBox(null);
+      const failure = new Error('app stack getter failed');
+      const value = Object.defineProperty({}, 'stack', {
+        get() {
+          throw failure;
+        },
+      });
+
+      Fantom.runTask(() => {
+        console.error(value);
+        console.error('diagnostic after the failed report');
+      });
+
+      expect(print.mock.calls).toEqual([
+        [value],
+        [failure],
+        ['diagnostic after the failed report'],
+      ]);
+      expect(logBox.isOpen()).toBe(true);
+      expect(logBox.getInspectorUI()?.message).toContain(failure.message);
+    });
+
+    it('reports a throwing warning filter without trying to capture the warning again', () => {
+      const logBox = renderLogBox(null);
+      const failure = new Error('warning conversion failed');
+      const toJSON = jest.fn(() => 'warning should not be captured');
+      const warning = {
+        toString() {
+          throw failure;
+        },
+        toJSON,
+      };
+
+      Fantom.runTask(() => console.warn(warning));
+
+      expect(toJSON).not.toHaveBeenCalled();
+      expect(logBox.getInspectorUI()?.message).toContain(failure.message);
+      expect(logBox.getInspectorUI()?.header).toBe('Log 1 of 1');
+    });
+
     it('dedupes soft errors', () => {
       function TestComponent() {
         // Important! There should be two idential logs.

@@ -194,6 +194,24 @@ class BatchedAnimatedPropsMountItemTest {
   }
 
   @Test
+  fun laterCommandForSamePropOverridesEarlierValue() {
+    val props =
+        decode(
+                intArrayOf(
+                    CMD_START_OF_VIEW,
+                    7,
+                    CMD_OPACITY,
+                    CMD_OPACITY,
+                    CMD_END_OF_VIEW,
+                ),
+                doubleArrayOf(0.25, 0.75),
+            )
+            .single()
+            .second
+    assertThat(props.getDouble("opacity")).isEqualTo(0.75)
+  }
+
+  @Test
   fun rejectsUnknownEntries() {
     org.junit.Assert.assertThrows(IllegalStateException::class.java) {
       decode(intArrayOf(CMD_START_OF_VIEW, 7, UNKNOWN_COMMAND, CMD_END_OF_VIEW), doubleArrayOf())
