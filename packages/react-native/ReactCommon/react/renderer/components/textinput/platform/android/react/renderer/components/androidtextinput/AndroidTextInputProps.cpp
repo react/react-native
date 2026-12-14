@@ -140,7 +140,7 @@ AndroidTextInputProps::AndroidTextInputProps(
       showSoftInputOnFocus(convertRawProp(context, rawProps,
           "showSoftInputOnFocus",
           sourceProps.showSoftInputOnFocus,
-          {false})),
+          {true})),
       autoCorrect(convertRawProp(context, rawProps,
           "autoCorrect",
           sourceProps.autoCorrect,
@@ -245,7 +245,8 @@ AndroidTextInputProps::AndroidTextInputProps(
           rawProps,
           sourceProps.hasPaddingStart,
           "paddingStart")),
-      hasPaddingEnd(hasValue(rawProps, sourceProps.hasPaddingEnd, "paddingEnd")) {
+      hasPaddingEnd(hasValue(rawProps, sourceProps.hasPaddingEnd, "paddingEnd")),
+      hasAutoCorrect_(hasValue(rawProps, sourceProps.hasAutoCorrect_, "autoCorrect")) {
 }
 
 #define TEXT_INPUT_EVENT_CASE(eventType)                                 \
@@ -280,7 +281,11 @@ void AndroidTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(inlineImagePadding);
     RAW_SET_PROP_SWITCH_CASE_BASIC(importantForAutofill);
     RAW_SET_PROP_SWITCH_CASE_BASIC(showSoftInputOnFocus);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(autoCorrect);
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("autoCorrect"): {
+      hasAutoCorrect_ = value.hasValue();
+      fromRawValue(context, value, autoCorrect, defaults.autoCorrect);
+      return;
+    }
     RAW_SET_PROP_SWITCH_CASE_BASIC(allowFontScaling);
     RAW_SET_PROP_SWITCH_CASE_BASIC(maxFontSizeMultiplier);
     RAW_SET_PROP_SWITCH_CASE_BASIC(keyboardType);
@@ -622,12 +627,17 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
     result["showSoftInputOnFocus"] = showSoftInputOnFocus;
   }
 
-  if (autoCorrect != oldProps->autoCorrect) {
-    result["autoCorrect"] = autoCorrect;
+  if (hasAutoCorrect_ != oldProps->hasAutoCorrect_ ||
+      autoCorrect != oldProps->autoCorrect) {
+    result["autoCorrect"] = hasAutoCorrect_ ? folly::dynamic(autoCorrect)
+                                           : folly::dynamic(nullptr);
   }
 
-  if (allowFontScaling != oldProps->allowFontScaling) {
-    result["allowFontScaling"] = allowFontScaling;
+  if (textAttributes.allowFontScaling !=
+      oldProps->textAttributes.allowFontScaling) {
+    result["allowFontScaling"] = textAttributes.allowFontScaling.has_value()
+        ? folly::dynamic(*textAttributes.allowFontScaling)
+        : folly::dynamic(nullptr);
   }
 
   if (maxFontSizeMultiplier != oldProps->maxFontSizeMultiplier) {
@@ -700,10 +710,6 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   if (textAlign != oldProps->textAlign) {
     result["textAlign"] = textAlign;
-  }
-
-  if (includeFontPadding != oldProps->includeFontPadding) {
-    result["includeFontPadding"] = includeFontPadding;
   }
 
   if (fontWeight != oldProps->fontWeight) {

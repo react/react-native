@@ -113,7 +113,7 @@ class AndroidTextInputProps final : public BaseTextInputProps {
   std::string inlineImageLeft{};
   int inlineImagePadding{0};
   std::string importantForAutofill{};
-  bool showSoftInputOnFocus{false};
+  bool showSoftInputOnFocus{true};
   bool autoCorrect{false};
   bool allowFontScaling{false};
   Float maxFontSizeMultiplier{0.0};
@@ -163,6 +163,10 @@ class AndroidTextInputProps final : public BaseTextInputProps {
 
   ComponentName getDiffPropsImplementationTarget() const override;
   folly::dynamic getDiffProps(const Props *prevProps) const override;
+
+ private:
+  // Android distinguishes an unspecified autoCorrect from explicit false.
+  bool hasAutoCorrect_{};
 };
 
 } // namespace facebook::react
