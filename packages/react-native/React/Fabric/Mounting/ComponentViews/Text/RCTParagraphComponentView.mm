@@ -9,6 +9,8 @@
 #import "RCTParagraphComponentAccessibilityProvider.h"
 
 #import <MobileCoreServices/UTCoreTypes.h>
+#import <React/RCTSurfaceTouchHandler+Internal.h>
+#import <React/RCTUtils.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/components/text/ParagraphComponentDescriptor.h>
 #import <react/renderer/components/text/ParagraphProps.h>
@@ -44,19 +46,47 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   return NO;
 }
 
+static RCTTextDataDetectorTypes RCTTextDataDetectorTypesFromProp(DataDetectorType dataDetectorType)
+{
+#if TARGET_OS_TV
+  // tvOS has no touch to open detected data with.
+  (void)dataDetectorType;
+  return RCTTextDataDetectorTypeNone;
+#else
+  // An app extension can't open URLs through the shared application.
+  static const BOOL runningInAppExtension = RCTRunningInAppExtension();
+  if (dataDetectorType == DataDetectorType::None || runningInAppExtension) {
+    return RCTTextDataDetectorTypeNone;
+  }
+  switch (dataDetectorType) {
+    case DataDetectorType::All:
+      return RCTTextDataDetectorTypePhoneNumber | RCTTextDataDetectorTypeLink | RCTTextDataDetectorTypeEmail;
+    case DataDetectorType::Email:
+      return RCTTextDataDetectorTypeEmail;
+    case DataDetectorType::Link:
+      return RCTTextDataDetectorTypeLink;
+    case DataDetectorType::None:
+      return RCTTextDataDetectorTypeNone;
+    case DataDetectorType::PhoneNumber:
+      return RCTTextDataDetectorTypePhoneNumber;
+  }
+#endif
+}
+
 // ParagraphTextView is an auxiliary view we set as contentView so the drawing
 // can happen on top of the layers manipulated by RCTViewComponentView (the parent view)
 @interface RCTParagraphTextView : UIView
 
 @property (nonatomic) ParagraphShadowNode::ConcreteState::Shared state;
 @property (nonatomic) ParagraphAttributes paragraphAttributes;
+@property (nonatomic) RCTTextDataDetectorTypes dataDetectorTypes;
 @property (nonatomic) LayoutMetrics layoutMetrics;
 @property (nonatomic) CGRect drawingFrame;
 
 @end
 
 #if !TARGET_OS_TV
-@interface RCTParagraphComponentView () <UIEditMenuInteractionDelegate>
+@interface RCTParagraphComponentView () <UIEditMenuInteractionDelegate, UIGestureRecognizerDelegate>
 
 @property (nonatomic, nullable) UIEditMenuInteraction *editMenuInteraction API_AVAILABLE(ios(16.0));
 
@@ -68,8 +98,13 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 @implementation RCTParagraphComponentView {
   ParagraphAttributes _paragraphAttributes;
+  RCTTextDataDetectorTypes _dataDetectorTypes;
   RCTParagraphComponentAccessibilityProvider *_accessibilityProvider;
   UILongPressGestureRecognizer *_longPressGestureRecognizer;
+#if !TARGET_OS_TV
+  UITapGestureRecognizer *_detectedURLTapGestureRecognizer;
+  NSURL *_pressedDetectedURL;
+#endif
   RCTParagraphTextView *_textView;
   CGRect _textLayoutFrame;
 }
@@ -129,8 +164,21 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   const auto &oldParagraphProps = static_cast<const ParagraphProps &>(*_props);
   const auto &newParagraphProps = static_cast<const ParagraphProps &>(*props);
 
+  if (!(newParagraphProps.paragraphAttributes == _paragraphAttributes)) {
+    // For example, `numberOfLines` decides which links are visible.
+    _accessibilityProvider = nil;
+  }
   _paragraphAttributes = newParagraphProps.paragraphAttributes;
   _textView.paragraphAttributes = _paragraphAttributes;
+
+  RCTTextDataDetectorTypes dataDetectorTypes = RCTTextDataDetectorTypesFromProp(newParagraphProps.dataDetectorType);
+  if (dataDetectorTypes != _dataDetectorTypes) {
+    _dataDetectorTypes = dataDetectorTypes;
+    _textView.dataDetectorTypes = dataDetectorTypes;
+    _accessibilityProvider = nil;
+    [_textView setNeedsDisplay];
+    [self _updateDetectedURLTapGestureRecognizer];
+  }
 
   if (newParagraphProps.isSelectable != oldParagraphProps.isSelectable) {
     if (newParagraphProps.isSelectable) {
@@ -243,6 +291,10 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     }
   }
 
+  if (!CGRectEqualToRect(_textLayoutFrame, drawingFrame)) {
+    // Which links fit, and where, depends on the frame.
+    _accessibilityProvider = nil;
+  }
   _textLayoutFrame = drawingFrame;
   _textView.frame = textViewFrame;
   _textView.drawingFrame = CGRectOffset(drawingFrame, -textViewFrame.origin.x, -textViewFrame.origin.y);
@@ -297,6 +349,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
                                                          paragraphAttributes:data.paragraphAttributes
                                                                        frame:frame
                                                                         view:self];
+      _accessibilityProvider.dataDetectorTypes = _dataDetectorTypes;
     }
   }
 
@@ -378,6 +431,109 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   assert(std::dynamic_pointer_cast<const TouchEventEmitter>(eventEmitter));
   return std::static_pointer_cast<const TouchEventEmitter>(eventEmitter);
 }
+
+#pragma mark - Detected URLs
+
+#if !TARGET_OS_TV
+- (void)_updateDetectedURLTapGestureRecognizer
+{
+  BOOL needsRecognizer = _dataDetectorTypes != RCTTextDataDetectorTypeNone;
+  if (needsRecognizer && _detectedURLTapGestureRecognizer == nil) {
+    _detectedURLTapGestureRecognizer =
+        [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(_handleDetectedURLTap:)];
+    _detectedURLTapGestureRecognizer.cancelsTouchesInView = NO;
+    _detectedURLTapGestureRecognizer.delegate = self;
+    [self addGestureRecognizer:_detectedURLTapGestureRecognizer];
+  } else if (!needsRecognizer && _detectedURLTapGestureRecognizer != nil) {
+    [self removeGestureRecognizer:_detectedURLTapGestureRecognizer];
+    _detectedURLTapGestureRecognizer = nil;
+    _pressedDetectedURL = nil;
+  }
+}
+
+- (nullable NSURL *)_detectedURLAtPoint:(CGPoint)point
+{
+  if (!_textView.state) {
+    return nil;
+  }
+  const auto &stateData = _textView.state->getData();
+  auto textLayoutManager = stateData.layoutManager.lock();
+  if (!textLayoutManager) {
+    return nil;
+  }
+  RCTTextLayoutManager *nativeTextLayoutManager =
+      (RCTTextLayoutManager *)unwrapManagedObject(textLayoutManager->getNativeTextLayoutManager());
+  return [nativeTextLayoutManager detectedURLWithAttributedString:stateData.attributedString
+                                              paragraphAttributes:_paragraphAttributes
+                                                dataDetectorTypes:_dataDetectorTypes
+                                                            frame:_textLayoutFrame
+                                                          atPoint:point];
+}
+
+- (void)_handleDetectedURLTap:(UITapGestureRecognizer *)gesture
+{
+  NSURL *url = _pressedDetectedURL;
+  _pressedDetectedURL = nil;
+  if (url != nil) {
+    [RCTSharedApplication() openURL:url options:@{} completionHandler:nil];
+  }
+}
+
+// Called when a touch starts, before JavaScript sees it, so it is the only hit test per touch.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch
+{
+  if (gestureRecognizer != _detectedURLTapGestureRecognizer) {
+    return YES;
+  }
+  _pressedDetectedURL = [self _detectedURLAtPoint:[touch locationInView:self]];
+  if (_pressedDetectedURL == nil) {
+    return NO;
+  }
+  return YES;
+}
+
+// The window gives a touch to gesture recognizers before the view, so the touch handler has registered it by now.
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{
+  if (_pressedDetectedURL != nil) {
+    // The link takes the touch, so `onPress` of this Text or of a Pressable around it doesn't fire too.
+    [self _cancelJSTouches];
+  }
+  [super touchesBegan:touches withEvent:event];
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer
+{
+  if (gestureRecognizer != _detectedURLTapGestureRecognizer) {
+    return [super gestureRecognizerShouldBegin:gestureRecognizer];
+  }
+  return _pressedDetectedURL != nil;
+}
+
+- (void)_cancelJSTouches
+{
+  // The nearest touch handler above this view is the one that sends it touches.
+  for (UIView *view = self; view != nil; view = view.superview) {
+    for (UIGestureRecognizer *gestureRecognizer in view.gestureRecognizers) {
+      if ([gestureRecognizer isKindOfClass:[RCTSurfaceTouchHandler class]]) {
+        [(RCTSurfaceTouchHandler *)gestureRecognizer cancelTouchesInView:self];
+        return;
+      }
+    }
+  }
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+    shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer
+{
+  // A long press on selectable text shows the context menu instead of opening the URL.
+  return otherGestureRecognizer == _longPressGestureRecognizer;
+}
+#else
+- (void)_updateDetectedURLTapGestureRecognizer
+{
+}
+#endif
 
 #pragma mark - Context Menu
 
@@ -485,6 +641,14 @@ Class<RCTComponentViewProtocol> RCTParagraphCls(void)
   return nil;
 }
 
+- (void)tintColorDidChange
+{
+  [super tintColorDidChange];
+  if (_dataDetectorTypes != RCTTextDataDetectorTypeNone) {
+    [self setNeedsDisplay];
+  }
+}
+
 - (void)drawRect:(CGRect)rect
 {
   if (!_state) {
@@ -504,6 +668,8 @@ Class<RCTComponentViewProtocol> RCTParagraphCls(void)
 
   [nativeTextLayoutManager drawAttributedString:stateData.attributedString
                             paragraphAttributes:_paragraphAttributes
+                              dataDetectorTypes:_dataDetectorTypes
+                                      linkColor:_dataDetectorTypes != RCTTextDataDetectorTypeNone ? self.tintColor : nil
                                           frame:frame
                               drawHighlightPath:^(UIBezierPath *highlightPath) {
                                 if (highlightPath) {

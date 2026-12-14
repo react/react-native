@@ -18,6 +18,13 @@ NS_ASSUME_NONNULL_BEGIN
  * Default value: `CGRectZero`.
  */
 @property (nonatomic, assign) CGRect frameInContainerSpace;
+
+/*
+ * A URL that activating the element opens, such as one that `dataDetectorType` found.
+ *
+ * Default value: `nil`.
+ */
+@property (nonatomic, copy, nullable) NSURL *activationURL;
 @end
 
 NS_ASSUME_NONNULL_END
