@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5cf3704b79070fe09a54fb25e37b2876>>
+ * @generated SignedSource<<7f167900dc5ec7423d613d868ef1f2a5>>
  */
 
 /**
@@ -94,6 +94,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableImageTransparentTintColor(): Boolean = false
 
   override fun enableImmediateUpdateModeForContentOffsetChanges(): Boolean = false
+
+  override fun enableImmediateUpdateModeForScrollContentView(): Boolean = false
 
   override fun enableImperativeEvents(): Boolean = false
 
