@@ -10,11 +10,8 @@
 
 'use strict';
 
-const {polyfillGlobal} = require('../Utilities/PolyfillFunctions');
-
 /**
- * Set up Promise. The native Promise implementation throws the following error:
- * ERROR: Event loop not supported.
+ * Set up Promise.
  *
  * If you don't need these polyfills, don't use InitializeCore; just directly
  * require the modules you need from InitializeCore for setup.
@@ -33,6 +30,4 @@ if (global?.HermesInternal?.hasPromise?.()) {
       require('../promiseRejectionTrackingOptions').default,
     );
   }
-} else {
-  polyfillGlobal('Promise', () => require('../Promise').default);
 }

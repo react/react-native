@@ -8,11 +8,13 @@
  * @format
  */
 
-import typeof {enable} from 'promise/setimmediate/rejection-tracking';
-
 import ExceptionsManager from './Core/ExceptionsManager';
 
-const rejectionTrackingOptions: NonNullable<Parameters<enable>[0]> = {
+const rejectionTrackingOptions: NonNullable<
+  Parameters<
+    NonNullable<$HermesInternalType['enablePromiseRejectionTracker']>,
+  >[0],
+> = {
   allRejections: true,
   onHandled: id => {
     const warning =
