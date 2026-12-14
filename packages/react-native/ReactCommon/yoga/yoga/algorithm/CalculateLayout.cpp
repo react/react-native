@@ -110,6 +110,23 @@ static bool isIndefiniteMainSizeOfColumnItem(
       node->style().aspectRatio().isUndefined();
 }
 
+// Whether `align-self: stretch` may size `child` in the cross axis, which it
+// does only for a cross size of `auto`. A percentage height that cannot
+// resolve behaves as `auto`, but the item is not stretched (css-flexbox-1
+// §9.4, step 11).
+static bool hasStretchableCrossSize(
+    const yoga::Node* const node,
+    yoga::Node* const child,
+    const FlexDirection crossAxis,
+    const float availableInnerCrossDim) {
+  if (child->hasDefiniteLength(dimension(crossAxis), availableInnerCrossDim)) {
+    return false;
+  }
+  return isRow(crossAxis) ||
+      node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
+      !child->style().dimension(Dimension::Height).isPercent();
+}
+
 static bool isNonZeroLength(const Style::Length& length) {
   return length.isAuto() ||
       (length.value().isDefined() && length.value().unwrap() != 0.0f);
@@ -460,8 +477,9 @@ static void computeFlexBasisForChild(
     const bool childHeightStretch =
         resolveChildAlignment(node, child) == Align::Stretch &&
         childHeightSizingMode != SizingMode::StretchFit;
-    if (isMainAxisRow && !isColumnStyleDimDefined && hasExactHeight &&
-        childHeightStretch) {
+    if (isMainAxisRow && hasExactHeight && childHeightStretch &&
+        hasStretchableCrossSize(
+            node, child, FlexDirection::Column, ownerHeight)) {
       childHeight = height;
       childHeightSizingMode = SizingMode::StretchFit;
 
@@ -1738,8 +1756,8 @@ static float distributeFreeSpaceSecondPass(
         &childCrossSize);
 
     const bool requiresStretchLayout =
-        !currentLineChild->hasDefiniteLength(
-            dimension(crossAxis), availableInnerCrossDim) &&
+        hasStretchableCrossSize(
+            node, currentLineChild, crossAxis, availableInnerCrossDim) &&
         resolveChildAlignment(node, currentLineChild) == Align::Stretch &&
         !currentLineChild->style().flexStartMarginIsAuto(
             crossAxis, direction) &&
@@ -2870,8 +2888,8 @@ static void calculateLayoutImpl(
             !child->style().flexEndMarginIsAuto(crossAxis, direction)) {
           // If the child defines a definite size for its cross axis, there's
           // no need to stretch.
-          if (!child->hasDefiniteLength(
-                  dimension(crossAxis), availableInnerCrossDim)) {
+          if (hasStretchableCrossSize(
+                  node, child, crossAxis, availableInnerCrossDim)) {
             float childMainSize =
                 child->getLayout().measuredDimension(dimension(mainAxis));
             const auto& childStyle = child->style();
@@ -3137,8 +3155,8 @@ static void calculateLayoutImpl(
 
               // Remeasure child with the line height as it as been only
               // measured with the owners height yet.
-              if (!child->hasDefiniteLength(
-                      dimension(crossAxis), availableInnerCrossDim)) {
+              if (hasStretchableCrossSize(
+                      node, child, crossAxis, availableInnerCrossDim)) {
                 const float childWidth = isMainAxisRow
                     ? (child->getLayout().measuredDimension(Dimension::Width) +
                        child->style().computeMarginForAxis(
