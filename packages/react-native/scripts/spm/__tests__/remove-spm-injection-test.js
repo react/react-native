@@ -2002,3 +2002,64 @@ describe('gitignore marker field', () => {
     expect(readMarker(xcodeprojPath)).not.toHaveProperty('gitignore');
   });
 });
+
+describe('a project whose object IDs changed after add', () => {
+  const ROOT_UUID = 'AA0000000000000000000501';
+  const REGENERATED_ROOT_UUID = 'BB0000000000000000000501';
+
+  // What converting to project.xcproj and back leaves: the same objects under
+  // UUIDs the marker does not list.
+  function injectedThenRegenerated() {
+    const app = scaffoldApp();
+    injectSpmIntoExistingXcodeproj({
+      appRoot: app.appRoot,
+      reactNativeRoot: app.rnRoot,
+      xcodeprojPath: app.xcodeprojPath,
+    });
+    fs.writeFileSync(
+      path.join(app.xcodeprojPath, 'project.pbxproj'),
+      pbxprojOf(app.xcodeprojPath).replaceAll(ROOT_UUID, REGENERATED_ROOT_UUID),
+    );
+    return app;
+  }
+
+  function expectRefusedAndUntouched(app, run) {
+    const before = {
+      pbxproj: pbxprojOf(app.xcodeprojPath),
+      marker: markerTextOf(app.xcodeprojPath),
+      generated: generatedFileContents(app.appRoot),
+    };
+
+    const result = run();
+
+    expect(result.status).toBe('refused');
+    expect(result.reason).toContain('MyApp.xcodeproj has new object IDs');
+    expect(result.reason).toContain('Restore project.pbxproj');
+    expect(pbxprojOf(app.xcodeprojPath)).toBe(before.pbxproj);
+    expect(markerTextOf(app.xcodeprojPath)).toBe(before.marker);
+    expect(generatedFileContents(app.appRoot)).toEqual(before.generated);
+  }
+
+  it('refuses update, which otherwise injects everything a second time', () => {
+    const app = injectedThenRegenerated();
+
+    expectRefusedAndUntouched(app, () =>
+      injectSpmIntoExistingXcodeproj({
+        appRoot: app.appRoot,
+        reactNativeRoot: app.rnRoot,
+        xcodeprojPath: app.xcodeprojPath,
+      }),
+    );
+  });
+
+  it('refuses deinit, which otherwise drops the marker and removes nothing', () => {
+    const app = injectedThenRegenerated();
+
+    expectRefusedAndUntouched(app, () =>
+      removeSpmInjection({
+        appRoot: app.appRoot,
+        xcodeprojPath: app.xcodeprojPath,
+      }),
+    );
+  });
+});
