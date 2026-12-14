@@ -72,8 +72,7 @@ export default function createAnimatedPropsHook(
     );
 
     useEffect(() => {
-      // Animated queue flush is handled deterministically in setImmediate for the following feature flags:
-      // cxxNativeAnimatedEnabled
+      // With the C++ animated backend, the queue is flushed in a microtask.
       if (!NativeAnimatedHelper.shouldSignalBatch) {
         // If multiple components call `flushQueue`, the first one will flush the
         // queue and subsequent ones will do nothing.
