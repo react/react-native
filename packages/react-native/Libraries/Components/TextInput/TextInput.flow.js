@@ -992,7 +992,9 @@ type TextInputBaseProps = Readonly<{
    * Callback that is called when the user pastes. For a paste without files,
    * it is called before `onChange`. Files are read off the main thread, so for
    * a paste with files, it is called after the files are read. That can be
-   * after `onChange` for text in the same paste.
+   * after `onChange` for text in the same paste. The events of one input are
+   * sent in paste order, so a file that does not finish loading delays later
+   * `onPaste` events for that input.
    * `preventDefault()` cannot cancel the paste.
    * The event can have no text and no files, for example when the pasted
    * content is a file that `acceptPasteTypes` does not accept, as on the web.
