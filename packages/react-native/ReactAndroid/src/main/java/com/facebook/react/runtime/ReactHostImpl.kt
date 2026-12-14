@@ -1364,7 +1364,7 @@ public class ReactHostImpl(
         )
         .continueWithTask(
             { task: Task<ReactInstance> ->
-              taskUnwrapper(task, "3: Destroying ReactContext")
+              taskUnwrapper(task, "3: Destroying ReactContext").let {}
               for (destroyListener in beforeDestroyListeners) {
                 destroyListener.invoke()
               }
@@ -1527,7 +1527,7 @@ public class ReactHostImpl(
         )
         .continueWithTask(
             { task: Task<ReactInstance> ->
-              taskUnwrapper(task, "3: Destroying ReactContext")
+              taskUnwrapper(task, "3: Destroying ReactContext").let {}
               for (destroyListener in beforeDestroyListeners) {
                 destroyListener.invoke()
               }
