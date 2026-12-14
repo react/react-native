@@ -369,4 +369,40 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
       });
     });
   });
+
+  describe('window as EventTarget', () => {
+    const onEvent = jest.fn((event: Event) => {
+      event.preventDefault();
+    });
+
+    afterEach(() => {
+      window.removeEventListener('window-test', onEvent);
+    });
+
+    it('makes window an instance of EventTarget', () => {
+      class DerivedEventTarget extends EventTarget {}
+
+      expect(window instanceof EventTarget).toBe(true);
+      expect(globalThis instanceof EventTarget).toBe(true);
+      expect(window instanceof DerivedEventTarget).toBe(false);
+      expect(new DerivedEventTarget() instanceof EventTarget).toBe(true);
+      expect(new EventTarget() instanceof DerivedEventTarget).toBe(false);
+      expect({} instanceof EventTarget).toBe(false);
+      expect(typeof window.addEventListener).toBe('function');
+      expect(typeof window.removeEventListener).toBe('function');
+      expect(typeof window.dispatchEvent).toBe('function');
+    });
+
+    it('dispatches events to window listeners and honors cancellation', () => {
+      window.addEventListener('window-test', onEvent);
+      const event = new Event('window-test', {cancelable: true});
+      expect(window.dispatchEvent(event)).toBe(false);
+      expect(onEvent.mock.calls).toEqual([[event]]);
+      expect(event.defaultPrevented).toBe(true);
+
+      window.removeEventListener('window-test', onEvent);
+      expect(window.dispatchEvent(new Event('window-test'))).toBe(true);
+      expect(onEvent).toHaveBeenCalledTimes(1);
+    });
+  });
 });
