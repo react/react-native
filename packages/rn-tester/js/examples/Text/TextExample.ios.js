@@ -26,10 +26,66 @@ const {
   Image,
   LayoutAnimation,
   Platform,
+  Pressable,
   Text,
   TextInput,
   View,
 } = require('react-native');
+
+function DataDetectorHarderCasesExample(): React.Node {
+  const [presses, setPresses] = React.useState(0);
+  const [textPresses, setTextPresses] = React.useState(0);
+  return (
+    <View testID="text-data-detector-harder">
+      <Pressable
+        onPress={() => setPresses(count => count + 1)}
+        style={{backgroundColor: '#eee', padding: 8}}>
+        <Text dataDetectorType="link">
+          Inside a Pressable: https://reactnative.dev opens the link, the rest
+          presses the Pressable ({presses}).
+        </Text>
+      </Pressable>
+      <Text dataDetectorType="link" ellipsizeMode="middle" numberOfLines={1}>
+        https://first.example.com middle ellipsis hides this long run of words
+        https://last.example.com
+      </Text>
+      <Text
+        dataDetectorType="link"
+        ellipsizeMode="head"
+        numberOfLines={1}
+        style={{fontSize: 14, height: 20, width: 300}}>
+        https://first.example.com and a long run of words that will not fit
+        https://last.example.com
+      </Text>
+      <Text
+        dataDetectorType="link"
+        ellipsizeMode="head"
+        numberOfLines={1}
+        style={{fontSize: 14, height: 20, width: 300}}>
+        {'\u{1F600}'} https://first.example.com and a long run of words that
+        will not fit https://last.example.com
+      </Text>
+      <Text
+        dataDetectorType="link"
+        onPress={() => setTextPresses(count => count + 1)}>
+        Text with onPress: https://reactnative.dev opens the link, the rest
+        presses the Text ({textPresses}).
+      </Text>
+      <Text dataDetectorType="link" style={{height: 20}}>
+        Fixed height: https://reactnative.dev and https://example.com on a line
+        that is cut off
+      </Text>
+      <Text dataDetectorType="link">
+        Nested with its own role:{' '}
+        <Text accessibilityRole="link" style={{color: 'green'}}>
+          https://example.com
+        </Text>{' '}
+        stays green, https://reactnative.dev is detected.
+      </Text>
+      <Text dataDetectorType="all">Plain text with no data, then a@b.co.</Text>
+    </View>
+  );
+}
 
 type TextAlignExampleRTLState = {
   isRTL: boolean,
@@ -897,6 +953,34 @@ const examples = [
           </RNTesterText>
         </View>
       );
+    },
+  },
+  {
+    title: 'Data detectors',
+    name: 'dataDetectorType',
+    render: function (): React.Node {
+      return (
+        <View testID="text-data-detector">
+          <Text dataDetectorType="phoneNumber">Phone number: 123-123-1234</Text>
+          <Text dataDetectorType="link">Link: https://www.facebook.com</Text>
+          <Text dataDetectorType="email">Email: employee@facebook.com</Text>
+          <Text dataDetectorType="none">
+            Phone number: 123-123-1234 Link: https://www.facebook.com Email:
+            employee@facebook.com
+          </Text>
+          <Text dataDetectorType="all">
+            Phone number: 123-123-1234 Link: https://www.facebook.com Email:
+            employee@facebook.com
+          </Text>
+        </View>
+      );
+    },
+  },
+  {
+    title: 'Data detectors: harder cases',
+    name: 'dataDetectorTypeHarderCases',
+    render: function (): React.Node {
+      return <DataDetectorHarderCasesExample />;
     },
   },
   {

@@ -7,6 +7,8 @@
 
 #import "RCTTextLayoutManager.h"
 
+#import <CoreText/CoreText.h>
+
 #import <array>
 #import <cmath>
 
@@ -24,8 +26,272 @@ using namespace facebook::react;
 @interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
 @end
 
+static NSString *const RCTDetectedURLAttributeName = @"RCTDetectedURL";
+
+static NSURL *_Nullable RCTPhoneURLFromNumber(NSString *number)
+{
+  // NSDataDetector appends an extension after `;` or `,`. Dial the number itself.
+  NSRange extension = [number rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@";,"]];
+  if (extension.location != NSNotFound) {
+    number = [number substringToIndex:extension.location];
+  }
+  NSCharacterSet *removed = [[NSCharacterSet characterSetWithCharactersInString:@"+0123456789"] invertedSet];
+  number = [[number componentsSeparatedByCharactersInSet:removed] componentsJoinedByString:@""];
+  return number.length > 0 ? [NSURL URLWithString:[@"tel:" stringByAppendingString:number]] : nil;
+}
+
+static NSURL *_Nullable RCTURLFromTextCheckingResult(NSTextCheckingResult *result, RCTTextDataDetectorTypes types)
+{
+  if (result.resultType == NSTextCheckingTypePhoneNumber) {
+    return (types & RCTTextDataDetectorTypePhoneNumber) != 0 ? RCTPhoneURLFromNumber(result.phoneNumber) : nil;
+  }
+  // NSDataDetector reports email addresses as mailto: links. It also matches any other scheme, which must not make
+  // text in the app open arbitrary deep links.
+  NSString *scheme = result.URL.scheme.lowercaseString;
+  if ([scheme isEqualToString:@"mailto"]) {
+    return (types & RCTTextDataDetectorTypeEmail) != 0 ? result.URL : nil;
+  }
+  if ([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
+    return (types & RCTTextDataDetectorTypeLink) != 0 ? result.URL : nil;
+  }
+  return nil;
+}
+
+// A cheap check that skips NSDataDetector for text that can't contain what it looks for. A phone number needs a few
+// digits, and a link or an email address needs a dot, a colon or an at sign.
+static NSTextCheckingTypes RCTCheckingTypesForString(NSString *string, RCTTextDataDetectorTypes types)
+{
+  NSTextCheckingTypes checkingTypes = 0;
+  if ((types & RCTTextDataDetectorTypePhoneNumber) != 0) {
+    NSCharacterSet *digits = NSCharacterSet.decimalDigitCharacterSet;
+    NSUInteger numberOfDigits = 0;
+    NSRange searchRange = NSMakeRange(0, string.length);
+    while (numberOfDigits < 3) {
+      NSRange found = [string rangeOfCharacterFromSet:digits options:0 range:searchRange];
+      if (found.location == NSNotFound) {
+        break;
+      }
+      numberOfDigits++;
+      searchRange = NSMakeRange(NSMaxRange(found), string.length - NSMaxRange(found));
+    }
+    if (numberOfDigits >= 3) {
+      checkingTypes |= NSTextCheckingTypePhoneNumber;
+    }
+  }
+  if ((types & (RCTTextDataDetectorTypeLink | RCTTextDataDetectorTypeEmail)) != 0) {
+    static NSCharacterSet *linkCharacters;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+      // Includes the full-width and ideographic full stops, which NSDataDetector accepts in domain names.
+      linkCharacters = [NSCharacterSet characterSetWithCharactersInString:@".:@。．｡"];
+    });
+    if ([string rangeOfCharacterFromSet:linkCharacters].location != NSNotFound) {
+      checkingTypes |= NSTextCheckingTypeLink;
+    }
+  }
+  return checkingTypes;
+}
+
+static NSDataDetector *RCTDataDetectorForCheckingTypes(NSTextCheckingTypes checkingTypes)
+{
+  static NSDataDetector *linkDetector;
+  static NSDataDetector *phoneNumberDetector;
+  static NSDataDetector *linkAndPhoneNumberDetector;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    linkDetector = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink error:NULL];
+    phoneNumberDetector = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypePhoneNumber error:NULL];
+    linkAndPhoneNumberDetector =
+        [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink | NSTextCheckingTypePhoneNumber error:NULL];
+  });
+  if (checkingTypes == NSTextCheckingTypeLink) {
+    return linkDetector;
+  }
+  if (checkingTypes == NSTextCheckingTypePhoneNumber) {
+    return phoneNumberDetector;
+  }
+  return linkAndPhoneNumberDetector;
+}
+
+// Whether nested Text in the range has a role of its own. Nested Text inherits the role of the Text around it, and
+// pressable Text gets the `link` role, so only a role that differs from the root's counts.
+static BOOL
+RCTRangeHasOwnAccessibilityRole(NSAttributedString *attributedString, NSRange range, NSString *_Nullable rootRole)
+{
+  __block BOOL hasOwnRole = NO;
+  [attributedString enumerateAttribute:RCTTextAttributesAccessibilityRoleAttributeName
+                               inRange:range
+                               options:NSAttributedStringEnumerationLongestEffectiveRangeNotRequired
+                            usingBlock:^(NSString *role, __unused NSRange roleRange, BOOL *stop) {
+                              if (role != nil && ![role isEqualToString:rootRole]) {
+                                hasOwnRole = YES;
+                                *stop = YES;
+                              }
+                            }];
+  return hasOwnRole;
+}
+
+// Returns the string with the detected data marked by `RCTDetectedURLAttributeName` and underlined, or the string
+// itself when nothing is found. Runs on the text that is displayed, after `textTransform`. The attributes don't change
+// the layout, so measuring doesn't need them. The link color is added when drawing, since it follows the view's tint.
+static NSAttributedString *RCTAttributedStringWithDetectedData(
+    NSAttributedString *attributedString,
+    RCTTextDataDetectorTypes types,
+    NSString *_Nullable rootRole)
+{
+  NSString *string = attributedString.string;
+  NSTextCheckingTypes checkingTypes = RCTCheckingTypesForString(string, types);
+  if (checkingTypes == 0) {
+    return attributedString;
+  }
+
+  __block NSMutableAttributedString *result = nil;
+  [RCTDataDetectorForCheckingTypes(checkingTypes)
+      enumerateMatchesInString:string
+                       options:0
+                         range:NSMakeRange(0, string.length)
+                    usingBlock:^(NSTextCheckingResult *match, __unused NSMatchingFlags flags, __unused BOOL *stop) {
+                      NSURL *url = RCTURLFromTextCheckingResult(match, types);
+                      // Nested Text with its own role, such as a button, keeps its behavior.
+                      if (url == nil || RCTRangeHasOwnAccessibilityRole(attributedString, match.range, rootRole)) {
+                        return;
+                      }
+                      if (result == nil) {
+                        result = [attributedString mutableCopy];
+                      }
+                      [result addAttributes:@{
+                        RCTDetectedURLAttributeName : url,
+                        NSUnderlineStyleAttributeName : @(NSUnderlineStyleSingle),
+                      }
+                                      range:match.range];
+                    }];
+  return result ?: attributedString;
+}
+
+static NSAttributedString *RCTAttributedStringWithLinkColor(NSAttributedString *attributedString, UIColor *linkColor)
+{
+  __block NSMutableAttributedString *result = nil;
+  [attributedString enumerateAttribute:RCTDetectedURLAttributeName
+                               inRange:NSMakeRange(0, attributedString.length)
+                               options:0
+                            usingBlock:^(id value, NSRange range, __unused BOOL *stop) {
+                              if (value == nil) {
+                                return;
+                              }
+                              if (result == nil) {
+                                result = [attributedString mutableCopy];
+                              }
+                              [result addAttribute:NSForegroundColorAttributeName value:linkColor range:range];
+                            }];
+  return result ?: attributedString;
+}
+
+// Glyphs that an ellipsis replaces are still laid out. Returns them, or `NSNotFound` when the text isn't truncated.
+// TextKit only truncates the last line, at its start, middle or end depending on `ellipsizeMode`.
+static NSRange RCTTruncatedGlyphRange(NSLayoutManager *layoutManager, NSTextContainer *textContainer)
+{
+  NSRange glyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
+  if (glyphRange.length == 0) {
+    return NSMakeRange(NSNotFound, 0);
+  }
+  NSUInteger lastGlyphIndex = NSMaxRange(glyphRange) - 1;
+  NSRange truncatedGlyphRange = [layoutManager truncatedGlyphRangeInLineFragmentForGlyphAtIndex:lastGlyphIndex];
+  if (truncatedGlyphRange.location != NSNotFound ||
+      (textContainer.lineBreakMode != NSLineBreakByTruncatingHead &&
+       textContainer.lineBreakMode != NSLineBreakByTruncatingMiddle)) {
+    return truncatedGlyphRange;
+  }
+
+  // TextKit only reports truncation at the end. At the start or in the middle, it draws the ellipsis glyph in place of
+  // the first hidden glyph and makes the others null glyphs, so look for that on the last line. When the first hidden
+  // character's font has no ellipsis, such as an emoji's, the glyph is an invalid one instead.
+  NSRange lineGlyphRange;
+  [layoutManager lineFragmentRectForGlyphAtIndex:lastGlyphIndex effectiveRange:&lineGlyphRange];
+  NSTextStorage *textStorage = layoutManager.textStorage;
+  NSString *string = textStorage.string;
+  const unichar ellipsis = 0x2026;
+  UIFont *lastFont = nil;
+  CGGlyph ellipsisGlyph = 0;
+  for (NSUInteger glyphIndex = lineGlyphRange.location; glyphIndex < NSMaxRange(lineGlyphRange); glyphIndex++) {
+    if ([layoutManager propertyForGlyphAtIndex:glyphIndex] == NSGlyphPropertyNull) {
+      continue;
+    }
+    BOOL nextGlyphIsNull = glyphIndex + 1 < NSMaxRange(lineGlyphRange) &&
+        [layoutManager propertyForGlyphAtIndex:glyphIndex + 1] == NSGlyphPropertyNull;
+    CGGlyph glyph = [layoutManager CGGlyphAtIndex:glyphIndex];
+    BOOL isEllipsis;
+    if (glyph == kCGFontIndexInvalid) {
+      isEllipsis = nextGlyphIsNull;
+    } else {
+      NSUInteger characterIndex = [layoutManager characterIndexForGlyphAtIndex:glyphIndex];
+      UIFont *font = [textStorage attribute:NSFontAttributeName atIndex:characterIndex effectiveRange:NULL];
+      if (font != lastFont) {
+        lastFont = font;
+        ellipsisGlyph = 0;
+        if (font != nil) {
+          CTFontGetGlyphsForCharacters((__bridge CTFontRef)font, &ellipsis, &ellipsisGlyph, 1);
+        }
+      }
+      // An ellipsis in the text itself isn't followed by hidden glyphs.
+      isEllipsis = ellipsisGlyph != 0 && glyph == ellipsisGlyph &&
+          ([string characterAtIndex:characterIndex] != ellipsis || nextGlyphIsNull);
+    }
+    if (!isEllipsis) {
+      continue;
+    }
+    NSUInteger end = glyphIndex + 1;
+    while (end < NSMaxRange(lineGlyphRange) && [layoutManager propertyForGlyphAtIndex:end] == NSGlyphPropertyNull) {
+      end++;
+    }
+    return NSMakeRange(glyphIndex, end - glyphIndex);
+  }
+  return NSMakeRange(NSNotFound, 0);
+}
+
+// At the start or in the middle, the ellipsis takes the attributes of the first hidden character, which can be part of
+// a link. Give it the text's own color and underline instead, so it doesn't look like a link it can't open.
+static void RCTRemoveDetectedDataStyleFromEllipsis(
+    NSTextStorage *textStorage,
+    NSLayoutManager *layoutManager,
+    NSTextContainer *textContainer,
+    NSAttributedString *attributedStringWithoutDetectedData)
+{
+  if (textContainer.lineBreakMode != NSLineBreakByTruncatingHead &&
+      textContainer.lineBreakMode != NSLineBreakByTruncatingMiddle) {
+    return;
+  }
+  NSRange truncatedGlyphRange = RCTTruncatedGlyphRange(layoutManager, textContainer);
+  if (truncatedGlyphRange.location == NSNotFound) {
+    return;
+  }
+  NSRange characterRange = [layoutManager characterRangeForGlyphRange:truncatedGlyphRange actualGlyphRange:NULL];
+  if ([textStorage attribute:RCTDetectedURLAttributeName atIndex:characterRange.location effectiveRange:NULL] == nil) {
+    return;
+  }
+  [textStorage beginEditing];
+  for (NSAttributedStringKey key in @[ NSForegroundColorAttributeName, NSUnderlineStyleAttributeName ]) {
+    [textStorage removeAttribute:key range:characterRange];
+    [attributedStringWithoutDetectedData enumerateAttribute:key
+                                                    inRange:characterRange
+                                                    options:0
+                                                 usingBlock:^(id value, NSRange range, __unused BOOL *stop) {
+                                                   if (value != nil) {
+                                                     [textStorage addAttribute:key value:value range:range];
+                                                   }
+                                                 }];
+  }
+  [textStorage endEditing];
+}
+
+static BOOL RCTGlyphIsVisible(NSUInteger glyphIndex, NSRange glyphRange, NSRange truncatedGlyphRange)
+{
+  return NSLocationInRange(glyphIndex, glyphRange) &&
+      (truncatedGlyphRange.location == NSNotFound || !NSLocationInRange(glyphIndex, truncatedGlyphRange));
+}
+
 @implementation RCTTextLayoutManager {
   SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _cache;
+  SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _detectedDataCache;
 }
 
 static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsizeMode)
@@ -150,8 +416,28 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                        frame:(CGRect)frame
            drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
 {
+  [self drawAttributedString:attributedString
+         paragraphAttributes:paragraphAttributes
+           dataDetectorTypes:RCTTextDataDetectorTypeNone
+                   linkColor:nil
+                       frame:frame
+           drawHighlightPath:block];
+}
+
+- (void)drawAttributedString:(const AttributedString &)attributedString
+         paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+           dataDetectorTypes:(RCTTextDataDetectorTypes)dataDetectorTypes
+                   linkColor:(UIColor *)linkColor
+                       frame:(CGRect)frame
+           drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
+{
+  NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString
+                                                                       dataDetectorTypes:dataDetectorTypes];
+  if (dataDetectorTypes != RCTTextDataDetectorTypeNone) {
+    nsAttributedString = RCTAttributedStringWithLinkColor(nsAttributedString, linkColor ?: UIColor.linkColor);
+  }
   NSTextStorage *textStorage = [self
-      _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+      _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
                                    paragraphAttributes:paragraphAttributes
                                                   size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
@@ -166,6 +452,10 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
   NSRange glyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
 
   [self processTruncatedAttributedText:textStorage textContainer:textContainer layoutManager:layoutManager];
+  if (dataDetectorTypes != RCTTextDataDetectorTypeNone) {
+    RCTRemoveDetectedDataStyleFromEllipsis(
+        textStorage, layoutManager, textContainer, [self _nsAttributedStringFromAttributedString:attributedString]);
+  }
 
   [layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:frame.origin];
   [layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:frame.origin];
@@ -559,6 +849,107 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
   return nil;
 }
 
+- (NSURL *)detectedURLWithAttributedString:(const AttributedString &)attributedString
+                       paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+                         dataDetectorTypes:(RCTTextDataDetectorTypes)dataDetectorTypes
+                                     frame:(CGRect)frame
+                                   atPoint:(CGPoint)point
+{
+  NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString
+                                                                       dataDetectorTypes:dataDetectorTypes];
+  if (![self _attributedStringHasDetectedData:nsAttributedString]) {
+    return nil;
+  }
+  NSTextStorage *textStorage = [self
+      _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
+                                   paragraphAttributes:paragraphAttributes
+                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  CGPoint pointInContainer = CGPointMake(point.x - frame.origin.x, point.y - frame.origin.y);
+
+  // The glyph index is that of the nearest glyph, so check that the point is really on it.
+  NSUInteger glyphIndex = [layoutManager glyphIndexForPoint:pointInContainer inTextContainer:textContainer];
+  CGRect glyphRect = [layoutManager boundingRectForGlyphRange:NSMakeRange(glyphIndex, 1) inTextContainer:textContainer];
+  if (!CGRectContainsPoint(glyphRect, pointInContainer) ||
+      !RCTGlyphIsVisible(
+          glyphIndex,
+          [layoutManager glyphRangeForTextContainer:textContainer],
+          RCTTruncatedGlyphRange(layoutManager, textContainer))) {
+    return nil;
+  }
+  return [textStorage attribute:RCTDetectedURLAttributeName
+                        atIndex:[layoutManager characterIndexForGlyphAtIndex:glyphIndex]
+                 effectiveRange:NULL];
+}
+
+- (void)enumerateDetectedURLsWithAttributedString:(const AttributedString &)attributedString
+                              paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+                                dataDetectorTypes:(RCTTextDataDetectorTypes)dataDetectorTypes
+                                            frame:(CGRect)frame
+                                       usingBlock:(RCTTextDetectedURLEnumerationBlock)block
+{
+  NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString
+                                                                       dataDetectorTypes:dataDetectorTypes];
+  if (![self _attributedStringHasDetectedData:nsAttributedString]) {
+    return;
+  }
+  NSTextStorage *textStorage = [self
+      _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
+                                   paragraphAttributes:paragraphAttributes
+                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
+  [layoutManager ensureLayoutForTextContainer:textContainer];
+
+  NSRange glyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
+  NSRange truncatedGlyphRange = RCTTruncatedGlyphRange(layoutManager, textContainer);
+  NSRange characterRange = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
+
+  [textStorage
+      enumerateAttribute:RCTDetectedURLAttributeName
+                 inRange:characterRange
+                 options:0
+              usingBlock:^(NSURL *url, NSRange range, __unused BOOL *stop) {
+                if (url == nil) {
+                  return;
+                }
+                NSRange linkGlyphRange = NSIntersectionRange(
+                    [layoutManager glyphRangeForCharacterRange:range actualCharacterRange:NULL], glyphRange);
+                // An ellipsis can hide the start, the end or the middle of the link. Report the visible parts.
+                NSRange visibleParts[2] = {linkGlyphRange, NSMakeRange(NSNotFound, 0)};
+                if (truncatedGlyphRange.location != NSNotFound &&
+                    NSIntersectionRange(linkGlyphRange, truncatedGlyphRange).length > 0) {
+                  visibleParts[0] = NSMakeRange(
+                      linkGlyphRange.location,
+                      MAX(linkGlyphRange.location, truncatedGlyphRange.location) - linkGlyphRange.location);
+                  NSUInteger afterTruncation = MAX(NSMaxRange(truncatedGlyphRange), linkGlyphRange.location);
+                  visibleParts[1] =
+                      NSMakeRange(afterTruncation, MAX(NSMaxRange(linkGlyphRange), afterTruncation) - afterTruncation);
+                }
+                for (NSRange part : visibleParts) {
+                  if (part.location == NSNotFound || part.length == 0) {
+                    continue;
+                  }
+                  // A link that wraps reports its first line, like the rects of nested Text with a role.
+                  __block CGRect rect = CGRectNull;
+                  [layoutManager
+                      enumerateEnclosingRectsForGlyphRange:part
+                                  withinSelectedGlyphRange:part
+                                           inTextContainer:textContainer
+                                                usingBlock:^(CGRect enclosingRect, BOOL *_Nonnull stopRects) {
+                                                  rect = enclosingRect;
+                                                  *stopRects = YES;
+                                                }];
+                  if (CGRectIsNull(rect)) {
+                    continue;
+                  }
+                  NSRange partCharacterRange = [layoutManager characterRangeForGlyphRange:part actualGlyphRange:NULL];
+                  block(rect, [textStorage.string substringWithRange:partCharacterRange], url);
+                }
+              }];
+}
+
 - (void)getRectWithAttributedString:(const AttributedString &)attributedString
                 paragraphAttributes:(ParagraphAttributes)paragraphAttributes
                  enumerateAttribute:(NSString *)enumerateAttribute
@@ -600,6 +991,46 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
 }
 
 #pragma mark - Private
+
+- (NSAttributedString *)_nsAttributedStringFromAttributedString:(const AttributedString &)attributedString
+                                              dataDetectorTypes:(RCTTextDataDetectorTypes)dataDetectorTypes
+{
+  NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString];
+  if (dataDetectorTypes == RCTTextDataDetectorTypeNone || nsAttributedString.length == 0) {
+    return nsAttributedString;
+  }
+
+  // Drawing, hit testing and accessibility all need the detected data, so it is found once per string and type.
+  NSMutableDictionary<NSNumber *, NSAttributedString *> *stringsByTypes =
+      unwrapManagedObject(_detectedDataCache.get(attributedString, []() {
+        return wrapManagedObject([NSMutableDictionary<NSNumber *, NSAttributedString *> new]);
+      }));
+  @synchronized(stringsByTypes) {
+    NSAttributedString *result = stringsByTypes[@(dataDetectorTypes)];
+    if (result == nil) {
+      NSString *rootRole = RCTNSTextAttributesFromTextAttributes(
+          attributedString.getBaseTextAttributes())[RCTTextAttributesAccessibilityRoleAttributeName];
+      result = RCTAttributedStringWithDetectedData(nsAttributedString, dataDetectorTypes, rootRole);
+      stringsByTypes[@(dataDetectorTypes)] = result;
+    }
+    return result;
+  }
+}
+
+- (BOOL)_attributedStringHasDetectedData:(NSAttributedString *)attributedString
+{
+  __block BOOL hasDetectedData = NO;
+  [attributedString enumerateAttribute:RCTDetectedURLAttributeName
+                               inRange:NSMakeRange(0, attributedString.length)
+                               options:NSAttributedStringEnumerationLongestEffectiveRangeNotRequired
+                            usingBlock:^(id value, __unused NSRange range, BOOL *stop) {
+                              if (value != nil) {
+                                hasDetectedData = YES;
+                                *stop = YES;
+                              }
+                            }];
+  return hasDetectedData;
+}
 
 - (NSAttributedString *)_nsAttributedStringFromAttributedString:(const AttributedString &)attributedString
 {

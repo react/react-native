@@ -7,6 +7,8 @@
 
 #import "RCTAccessibilityElement.h"
 
+#import <React/RCTUtils.h>
+
 @implementation RCTAccessibilityElement
 
 - (CGRect)accessibilityFrame
@@ -17,6 +19,15 @@
   } else {
     return UIAccessibilityConvertFrameToScreenCoordinates(_frameInContainerSpace, container);
   }
+}
+
+- (BOOL)accessibilityActivate
+{
+  if (_activationURL == nil) {
+    return [super accessibilityActivate];
+  }
+  [RCTSharedApplication() openURL:_activationURL options:@{} completionHandler:nil];
+  return YES;
 }
 
 @end
