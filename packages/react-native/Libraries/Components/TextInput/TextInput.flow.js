@@ -1000,6 +1000,9 @@ type TextInputBaseProps = Readonly<{
    * and not `files.item(0)`.
    * On iOS, "Paste and Match Style" and `UIPasteControl` do not call
    * `onPaste` yet.
+   * Pasted files are kept in memory, so very large files can use a lot of
+   * memory, also when JavaScript reads them. On Android, a file that is larger
+   * than the free Java heap is skipped, and a warning is logged.
    */
   onPaste?: ?(e: TextInputPasteEvent) => unknown,
 
