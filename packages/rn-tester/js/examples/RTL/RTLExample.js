@@ -124,7 +124,7 @@ const IconsExample = withRTLState(({isRTL, setRTL}) => {
             Without directional meaning
           </RNTexterText>
         </View>
-        <View style={styles.rightAlignStyle}>
+        <View style={styles.endAlignStyle}>
           <Image
             source={require('../../assets/poke.png')}
             style={[styles.image, styles.withRTLStyle]}
@@ -231,7 +231,7 @@ class RTLToggleExample extends React.Component<any, RTLToggleState> {
           <View style={styles.switchRowSwitchView}>
             <Switch
               onValueChange={this._onDirectionChange}
-              style={styles.rightAlignStyle}
+              style={styles.endAlignStyle}
               value={this.state.isRTL}
             />
           </View>
@@ -349,8 +349,8 @@ const PaddingExample = withRTLState(({isRTL, setRTL}) => {
             backgroundColor: 'white',
             paddingTop: 5,
             paddingBottom: 5,
-            borderLeftWidth: 1,
-            borderRightWidth: 1,
+            borderStartWidth: 1,
+            borderEndWidth: 1,
             borderColor: 'gray',
           }}>
           <RTLToggler setRTL={setRTL} isRTL={isRTL} />
@@ -383,8 +383,8 @@ const MarginExample = withRTLState(({isRTL, setRTL}) => {
             paddingBottom: 5,
             marginStart: 50,
             marginEnd: 10,
-            borderLeftWidth: 1,
-            borderRightWidth: 1,
+            borderStartWidth: 1,
+            borderEndWidth: 1,
             borderColor: 'gray',
           }}>
           <RTLToggler setRTL={setRTL} isRTL={isRTL} />
@@ -484,8 +484,8 @@ const BorderColorExample = withRTLState(({isRTL, setRTL}) => {
           style={{
             borderStartColor: 'red',
             borderEndColor: 'green',
-            borderLeftWidth: 20,
-            borderRightWidth: 20,
+            borderStartWidth: 20,
+            borderEndWidth: 20,
             padding: 10,
           }}>
           <View>
@@ -681,16 +681,16 @@ const styles = StyleSheet.create({
   switchRowSwitchView: {
     flex: 3,
   },
-  rightAlignStyle: {
-    right: 10,
+  endAlignStyle: {
+    end: 10,
     position: 'absolute',
   },
   list: {
     height: 120,
     marginBottom: 5,
     borderTopWidth: 0.5,
-    borderLeftWidth: 0.5,
-    borderRightWidth: 0.5,
+    borderStartWidth: 0.5,
+    borderEndWidth: 0.5,
     borderColor: '#e5e5e5',
   },
   row: {
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
     transform: [{scaleX: IS_RTL ? -1 : 1}],
   },
   image: {
-    left: 30,
+    start: 30,
     width: 48,
     height: 48,
   },
@@ -750,11 +750,11 @@ const styles = StyleSheet.create({
   fontSizeExtraSmall: {
     fontSize: 8,
   },
-  textAlignLeft: {
-    textAlign: 'left',
+  textAlignStart: {
+    textAlign: 'start',
   },
-  textAlignRight: {
-    textAlign: 'right',
+  textAlignEnd: {
+    textAlign: 'end',
   },
   textBox: {
     width: 28,
@@ -805,34 +805,34 @@ exports.examples = [
     },
   },
   {
-    title: "Using textAlign: 'left'",
+    title: "Using textAlign: 'start'",
     description: ('In iOS/Android, text alignment flips regardless of ' +
       'languages or text content.') as string,
     render: function (): React.MixedElement {
       return (
         <TextAlignmentExample
-          style={[styles.fontSizeSmall, styles.textAlignLeft]}
+          style={[styles.fontSizeSmall, styles.textAlignStart]}
         />
       );
     },
   },
   {
-    title: "Using textAlign: 'right'",
+    title: "Using textAlign: 'end'",
     description: ('In iOS/Android, text alignment flips regardless of ' +
       'languages or text content.') as string,
     render: function (): React.MixedElement {
       return (
         <TextAlignmentExample
-          style={[styles.fontSizeSmall, styles.textAlignRight]}
+          style={[styles.fontSizeSmall, styles.textAlignEnd]}
         />
       );
     },
   },
   {
-    title: "Using textAlign: 'right' for TextInput",
+    title: "Using textAlign: 'end' for TextInput",
     description: 'Flip TextInput direction to RTL' as string,
     render: function (): React.MixedElement {
-      return <TextInputExample style={[styles.textAlignRight]} />;
+      return <TextInputExample style={[styles.textAlignEnd]} />;
     },
   },
   {
