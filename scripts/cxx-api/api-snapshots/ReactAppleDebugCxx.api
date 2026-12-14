@@ -636,9 +636,13 @@ interface RCTBackedTextViewDelegateAdapter : public NSObject {
 }
 
 interface RCTBackgroundImageURLLoader : public NSObject {
+  public @property (weak) id<RCTBackgroundImageURLLoaderDelegate> delegate;
   public virtual _Nullable UIImage* imageForURI:(const std::string& uri);
+  public virtual _Nullable UIImage* loadedImageForUri:(NSString* uri);
   public virtual instancetype initWithImageManager:onLoad:(std::shared_ptr<facebook::react::ImageManager> imageManager, void(^)(void) onLoad);
   public virtual void loadBackgroundImages:surfaceId:(const std::vector<facebook::react::BackgroundImage>& backgroundImages, facebook::react::SurfaceId surfaceId);
+  public virtual void reset();
+  public virtual void updateStateWithNewState:oldState:(facebook::react::ViewShadowNode::ConcreteState::Shared state, facebook::react::ViewShadowNode::ConcreteState::Shared oldState);
 }
 
 interface RCTBackgroundImageUtils : public NSObject {
@@ -776,7 +780,7 @@ interface RCTColorSpaceUtils : public NSObject {
 
 interface RCTComponentData : public NSObject {
   public @property (assign, readonly) Class managerClass;
-  public @property (copy) void(^eventInterceptor)(NSString* eventName, NSDictionary* event, NSNumber* reactTag);
+  public @property (copy) void(^) eventInterceptor;
   public @property (copy, readonly) NSString* name;
   public @property (strong, readonly) RCTViewManager* manager;
   public virtual NSDictionary<NSString*, id>* viewConfig();
@@ -1117,7 +1121,7 @@ interface RCTGIFImageDecoder : public NSObject <RCTImageDataDecoder> {
 }
 
 interface RCTGenericDelegateSplitter<DelegateT> : public NSObject {
-  public @property (copy) void(^delegateUpdateBlock)(DelegateT _Nullable delegate);
+  public @property (copy) void(^) delegateUpdateBlock;
   public virtual instancetype initWithDelegateUpdateBlock:(void(^)(DelegateT _Nullable delegate) block);
   public virtual void addDelegate:(DelegateT delegate);
   public virtual void removeAllDelegates();
@@ -1288,7 +1292,7 @@ interface RCTLegacyViewManagerInteropComponentView : public RCTViewComponentView
 }
 
 interface RCTLegacyViewManagerInteropCoordinatorAdapter : public NSObject {
-  public @property (copy) void(^eventInterceptor)(std::string eventName, folly::dynamic&& event);
+  public @property (copy) void(^) eventInterceptor;
   public @property (strong) UIView* paperView;
   public virtual instancetype initWithCoordinator:reactTag:(RCTLegacyViewManagerInteropCoordinator* coordinator, NSInteger tag);
   public virtual void handleCommand:args:(NSString* commandName, NSArray* args);
@@ -1314,7 +1318,7 @@ interface RCTLoadingProgress : public NSObject {
   public @property (strong) NSNumber* total;
 }
 
-interface RCTLocalAssetImageLoader {
+interface RCTLocalAssetImageLoader : public NSObject <RCTImageURLLoader> {
 }
 
 interface RCTLocalizationProvider : public NSObject {
@@ -1644,8 +1648,7 @@ interface RCTScrollEvent : public NSObject <RCTEvent> {
   public virtual instancetype initWithEventName:reactTag:scrollViewContentOffset:scrollViewContentInset:scrollViewContentSize:scrollViewFrame:scrollViewZoomScale:userData:coalescingKey:(NSString* eventName, NSNumber* reactTag, CGPoint scrollViewContentOffset, UIEdgeInsets scrollViewContentInset, CGSize scrollViewContentSize, CGRect scrollViewFrame, CGFloat scrollViewZoomScale, NSDictionary* userData, uint16_t coalescingKey);
 }
 
-interface RCTScrollViewComponentView {
-  protected  __pad0__;
+interface RCTScrollViewComponentView : public RCTViewComponentView <RCTMountingTransactionObserving, RCTVirtualViewContainerProtocol> {
   public @property (assign) CGRect firstResponderFocus;
   public @property (strong) UIScrollView* scrollView;
   public @property (strong, readonly) RCTGenericDelegateSplitter<id<UIScrollViewDelegate>>* scrollViewDelegateSplitter;
@@ -1772,11 +1775,11 @@ interface RCTStyleAnimatedNode : public RCTAnimatedNode {
 interface RCTSubtractionAnimatedNode : public RCTValueAnimatedNode {
 }
 
-interface RCTSurface {
-  protected  __pad0__;
+interface RCTSurface : public NSObject <RCTSurfaceProtocol> {
   public @property (assign, readonly) CGSize maximumSize;
   public @property (assign, readonly) CGSize minimumSize;
   public virtual BOOL synchronouslyWaitForStage:timeout:(RCTSurfaceStage stage, NSTimeInterval timeout);
+  public virtual instancetype initWithBridge:moduleName:initialProperties:(RCTBridge* bridge, NSString* moduleName, NSDictionary* initialProperties);
   public virtual void mountReactComponentWithBridge:moduleName:params:(RCTBridge* bridge, NSString* moduleName, NSDictionary* params);
   public virtual void setSize:(CGSize size);
   public virtual void unmountReactComponentWithBridge:rootViewTag:(RCTBridge* bridge, NSNumber* rootViewTag);
@@ -1835,13 +1838,11 @@ interface RCTSurfaceRegistry : public NSObject {
   public virtual void unregisterSurface:(RCTFabricSurface* surface);
 }
 
-interface RCTSurfaceRootShadowView {
-  protected  __pad0__;
-  protected  assign;
-  protected readonly CGSize minimumSize;
+interface RCTSurfaceRootShadowView : public RCTShadowView {
   public @property (assign) YGDirection baseDirection;
   public @property (assign, readonly) CGSize intrinsicSize;
   public @property (assign, readonly) CGSize maximumSize;
+  public @property (assign, readonly) CGSize minimumSize;
   public @property (weak) id<RCTSurfaceRootShadowViewDelegate> delegate;
   public virtual void layoutWithAffectedShadowViews:(NSPointerArray* affectedShadowViews);
   public virtual void setMinimumSize:maximumSize:(CGSize size, CGSize maximumSize);
@@ -2068,7 +2069,7 @@ interface RCTView : public UIView {
   public virtual void updateClippedSubviews();
 }
 
-interface RCTViewComponentView : public UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol> {
+interface RCTViewComponentView : public UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol, RCTBackgroundImageURLLoaderDelegate> {
   protected facebook::react::LayoutMetrics _layoutMetrics;
   protected facebook::react::SharedViewEventEmitter _eventEmitter;
   protected facebook::react::SharedViewProps _props;
@@ -2142,7 +2143,7 @@ protocol NativeAccessibilityInfoSpec : public RCTBridgeModule, public RCTTurboMo
   public virtual void setAccessibilityFocus:(double reactTag);
 }
 
-protocol NativeAccessibilityManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAccessibilityManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void announceForAccessibility:(NSString* announcement);
   public virtual void announceForAccessibilityWithOptions:options:(NSString* announcement, JS::NativeAccessibilityManager::SpecAnnounceForAccessibilityWithOptionsOptions& options);
   public virtual void getCurrentBoldTextState:onError:(RCTResponseSenderBlock onSuccess, RCTResponseSenderBlock onError);
@@ -2158,17 +2159,17 @@ protocol NativeAccessibilityManagerSpec : public NSObjectRCTBridgeModule, public
   public virtual void setAccessibilityFocus:(double reactTag);
 }
 
-protocol NativeActionSheetManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeActionSheetManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void dismissActionSheet();
   public virtual void showActionSheetWithOptions:callback:(JS::NativeActionSheetManager::SpecShowActionSheetWithOptionsOptions& options, RCTResponseSenderBlock callback);
   public virtual void showShareActionSheetWithOptions:failureCallback:successCallback:(JS::NativeActionSheetManager::SpecShowShareActionSheetWithOptionsOptions& options, RCTResponseSenderBlock failureCallback, RCTResponseSenderBlock successCallback);
 }
 
-protocol NativeAlertManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAlertManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void alertWithArgs:callback:(JS::NativeAlertManager::Args& args, RCTResponseSenderBlock callback);
 }
 
-protocol NativeAnimatedModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAnimatedModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, JS::NativeAnimatedModule::EventMapping& eventMapping);
   public virtual void addListener:(NSString* eventName);
   public virtual void connectAnimatedNodeToShadowNodeFamily:shadowNode:(double nodeTag, NSDictionary* shadowNode);
@@ -2196,7 +2197,7 @@ protocol NativeAnimatedModuleSpec : public NSObjectRCTBridgeModule, public RCTTu
   public virtual void updateAnimatedNodeConfig:config:(double tag, NSDictionary* config);
 }
 
-protocol NativeAnimatedTurboModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAnimatedTurboModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, JS::NativeAnimatedTurboModule::EventMapping& eventMapping);
   public virtual void addListener:(NSString* eventName);
   public virtual void connectAnimatedNodeToView:viewTag:(double nodeTag, double viewTag);
@@ -2223,7 +2224,7 @@ protocol NativeAnimatedTurboModuleSpec : public NSObjectRCTBridgeModule, public 
   public virtual void updateAnimatedNodeConfig:config:(double tag, NSDictionary* config);
 }
 
-protocol NativeAppStateSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAppStateSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeAppState::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeAppState::Constants> getConstants();
   public virtual void addListener:(NSString* eventName);
@@ -2231,14 +2232,14 @@ protocol NativeAppStateSpec : public NSObjectRCTBridgeModule, public RCTTurboMod
   public virtual void removeListeners:(double count);
 }
 
-protocol NativeAppearanceSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeAppearanceSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual NSString* getColorScheme();
   public virtual void addListener:(NSString* eventName);
   public virtual void removeListeners:(double count);
   public virtual void setColorScheme:(NSString* colorScheme);
 }
 
-protocol NativeBlobModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeBlobModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeBlobModule::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeBlobModule::Constants> getConstants();
   public virtual void addNetworkingHandler();
@@ -2249,24 +2250,24 @@ protocol NativeBlobModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboM
   public virtual void sendOverSocket:socketID:(NSDictionary* blob, double socketID);
 }
 
-protocol NativeClipboardSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeClipboardSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void getString:reject:(RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
   public virtual void setString:(NSString* content);
 }
 
-protocol NativeDevLoadingViewSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeDevLoadingViewSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void hide();
   public virtual void showMessage:withColor:withBackgroundColor:withDismissButton:(NSString* message, NSNumber* withColor, NSNumber* withBackgroundColor, NSNumber* withDismissButton);
 }
 
-protocol NativeDevMenuSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeDevMenuSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void reload();
   public virtual void setHotLoadingEnabled:(BOOL enabled);
   public virtual void setProfilingEnabled:(BOOL enabled);
   public virtual void show();
 }
 
-protocol NativeDevSettingsSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeDevSettingsSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addListener:(NSString* eventName);
   public virtual void addMenuItem:(NSString* title);
   public virtual void onFastRefresh();
@@ -2280,40 +2281,40 @@ protocol NativeDevSettingsSpec : public NSObjectRCTBridgeModule, public RCTTurbo
   public virtual void toggleElementInspector();
 }
 
-protocol NativeDeviceEventManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeDeviceEventManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void invokeDefaultBackPressHandler();
 }
 
-protocol NativeDeviceInfoSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeDeviceInfoSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeDeviceInfo::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeDeviceInfo::Constants> getConstants();
 }
 
-protocol NativeExceptionsManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeExceptionsManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void dismissRedbox();
   public virtual void reportException:(JS::NativeExceptionsManager::ExceptionData& data);
   public virtual void reportFatalException:stack:exceptionId:(NSString* message, NSArray* stack, double exceptionId);
   public virtual void reportSoftException:stack:exceptionId:(NSString* message, NSArray* stack, double exceptionId);
 }
 
-protocol NativeFileReaderModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeFileReaderModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void readAsDataURL:resolve:reject:(NSDictionary* data, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
   public virtual void readAsText:encoding:resolve:reject:(NSDictionary* data, NSString* encoding, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
 }
 
-protocol NativeFrameRateLoggerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeFrameRateLoggerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void beginScroll();
   public virtual void endScroll();
   public virtual void setContext:(NSString* context);
   public virtual void setGlobalOptions:(JS::NativeFrameRateLogger::SpecSetGlobalOptionsOptions& options);
 }
 
-protocol NativeHeadlessJsTaskSupportSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeHeadlessJsTaskSupportSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void notifyTaskFinished:(double taskId);
   public virtual void notifyTaskRetry:resolve:reject:(double taskId, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
 }
 
-protocol NativeI18nManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeI18nManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeI18nManager::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeI18nManager::Constants> getConstants();
   public virtual void allowRTL:(BOOL allowRTL);
@@ -2321,11 +2322,11 @@ protocol NativeI18nManagerSpec : public NSObjectRCTBridgeModule, public RCTTurbo
   public virtual void swapLeftAndRightInRTL:(BOOL flipStyles);
 }
 
-protocol NativeImageEditorSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeImageEditorSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void cropImage:cropData:successCallback:errorCallback:(NSString* uri, JS::NativeImageEditor::Options& cropData, RCTResponseSenderBlock successCallback, RCTResponseSenderBlock errorCallback);
 }
 
-protocol NativeImageLoaderIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeImageLoaderIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void getSize:resolve:reject:(NSString* uri, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
   public virtual void getSizeWithHeaders:headers:resolve:reject:(NSString* uri, NSDictionary* headers, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
   public virtual void prefetchImage:resolve:reject:(NSString* uri, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
@@ -2333,23 +2334,23 @@ protocol NativeImageLoaderIOSSpec : public NSObjectRCTBridgeModule, public RCTTu
   public virtual void queryCache:resolve:reject:(NSArray* uris, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
 }
 
-protocol NativeImageStoreIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeImageStoreIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addImageFromBase64:successCallback:errorCallback:(NSString* base64ImageData, RCTResponseSenderBlock successCallback, RCTResponseSenderBlock errorCallback);
   public virtual void getBase64ForTag:successCallback:errorCallback:(NSString* uri, RCTResponseSenderBlock successCallback, RCTResponseSenderBlock errorCallback);
   public virtual void hasImageForTag:callback:(NSString* uri, RCTResponseSenderBlock callback);
   public virtual void removeImageForTag:(NSString* uri);
 }
 
-protocol NativeJSCHeapCaptureSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeJSCHeapCaptureSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void captureComplete:error:(NSString* path, NSString* _Nullable error);
 }
 
-protocol NativeKeyboardObserverSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeKeyboardObserverSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addListener:(NSString* eventName);
   public virtual void removeListeners:(double count);
 }
 
-protocol NativeLinkingManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeLinkingManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addListener:(NSString* eventName);
   public virtual void canOpenURL:resolve:reject:(NSString* url, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
   public virtual void getInitialURL:reject:(RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
@@ -2358,12 +2359,12 @@ protocol NativeLinkingManagerSpec : public NSObjectRCTBridgeModule, public RCTTu
   public virtual void removeListeners:(double count);
 }
 
-protocol NativeLogBoxSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeLogBoxSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void hide();
   public virtual void show();
 }
 
-protocol NativeNetworkingIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeNetworkingIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void abortRequest:(double requestId);
   public virtual void addListener:(NSString* eventName);
   public virtual void clearCookies:(RCTResponseSenderBlock callback);
@@ -2371,12 +2372,12 @@ protocol NativeNetworkingIOSSpec : public NSObjectRCTBridgeModule, public RCTTur
   public virtual void sendRequest:callback:(JS::NativeNetworkingIOS::SpecSendRequestQuery& query, RCTResponseSenderBlock callback);
 }
 
-protocol NativePlatformConstantsIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativePlatformConstantsIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativePlatformConstantsIOS::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativePlatformConstantsIOS::Constants> getConstants();
 }
 
-protocol NativePushNotificationManagerIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativePushNotificationManagerIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void abandonPermissions();
   public virtual void addListener:(NSString* eventType);
   public virtual void cancelAllLocalNotifications();
@@ -2397,47 +2398,47 @@ protocol NativePushNotificationManagerIOSSpec : public NSObjectRCTBridgeModule, 
   public virtual void setApplicationIconBadgeNumber:(double num);
 }
 
-protocol NativeReactDevToolsRuntimeSettingsModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeReactDevToolsRuntimeSettingsModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual NSDictionary* getReloadAndProfileConfig();
   public virtual void setReloadAndProfileConfig:(JS::NativeReactDevToolsRuntimeSettingsModule::PartialReloadAndProfileConfig& config);
 }
 
-protocol NativeReactDevToolsSettingsManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeReactDevToolsSettingsManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual NSString* _Nullable getGlobalHookSettings();
   public virtual void setGlobalHookSettings:(NSString* settings);
 }
 
-protocol NativeRedBoxSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeRedBoxSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void dismiss();
   public virtual void setExtraData:forIdentifier:(NSDictionary* extraData, NSString* forIdentifier);
 }
 
-protocol NativeSegmentFetcherSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeSegmentFetcherSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void fetchSegment:options:callback:(double segmentId, NSDictionary* options, RCTResponseSenderBlock callback);
   public virtual void getSegment:options:callback:(double segmentId, NSDictionary* options, RCTResponseSenderBlock callback);
 }
 
-protocol NativeSettingsManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeSettingsManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeSettingsManager::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeSettingsManager::Constants> getConstants();
   public virtual void deleteValues:(NSArray* values);
   public virtual void setValues:(NSDictionary* values);
 }
 
-protocol NativeShareModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeShareModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void share:dialogTitle:resolve:reject:(JS::NativeShareModule::SpecShareContent& content, NSString* dialogTitle, RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject);
 }
 
-protocol NativeSoundManagerSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeSoundManagerSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void playTouchSound();
 }
 
-protocol NativeSourceCodeSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeSourceCodeSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual facebook::react::ModuleConstants<JS::NativeSourceCode::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeSourceCode::Constants> getConstants();
 }
 
-protocol NativeStatusBarManagerIOSSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeStatusBarManagerIOSSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual NSString* _Nullable getVerticalBarEdge();
   public virtual facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeStatusBarManagerIOS::Constants> getConstants();
@@ -2448,19 +2449,19 @@ protocol NativeStatusBarManagerIOSSpec : public NSObjectRCTBridgeModule, public 
   public virtual void setStyle:animated:(NSString* _Nullable statusBarStyle, BOOL animated);
 }
 
-protocol NativeTimingSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeTimingSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void createTimer:duration:jsSchedulingTime:repeats:(double callbackID, double duration, double jsSchedulingTime, BOOL repeats);
   public virtual void deleteTimer:(double timerID);
   public virtual void setSendIdleEvents:(BOOL sendIdleEvents);
 }
 
-protocol NativeVibrationSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeVibrationSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void cancel();
   public virtual void vibrate:(double pattern);
   public virtual void vibrateByPattern:repeat:(NSArray* pattern, double repeat);
 }
 
-protocol NativeWebSocketModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+protocol NativeWebSocketModuleSpec : public RCTBridgeModule, public RCTTurboModule {
   public virtual void addListener:(NSString* eventName);
   public virtual void close:reason:socketID:(double code, NSString* reason, double socketID);
   public virtual void connect:protocols:options:socketID:(NSString* url, NSArray* _Nullable protocols, JS::NativeWebSocketModule::SpecConnectOptions& options, double socketID);
@@ -2541,6 +2542,10 @@ protocol RCTBackedTextInputViewProtocol : public UITextInput {
   public @property (weak) id<RCTBackedTextInputDelegate> textInputDelegate;
   public virtual void scrollRangeToVisible:(NSRange selectedTextRange);
   public virtual void setSelectedTextRange:notifyDelegate:(_Nullable UITextRange* selectedTextRange, BOOL notifyDelegate);
+}
+
+protocol RCTBackgroundImageURLLoaderDelegate : public RCTImageResponseDelegate {
+  public virtual void backgroundImagesDidLoad();
 }
 
 protocol RCTBridgeDelegate : public NSObject {
@@ -2693,7 +2698,7 @@ protocol RCTFabricModalHostViewControllerDelegate : public NSObject {
   public virtual void boundsDidChange:(CGRect newBounds);
 }
 
-protocol RCTFrameUpdateObserver : public NSObjectNSObject {
+protocol RCTFrameUpdateObserver : public NSObject {
   public @property (assign, readonly) BOOL paused;
   public @property (copy) dispatch_block_t pauseCallback;
   public virtual void didUpdateFrame:(RCTFrameUpdate* update);
@@ -2757,7 +2762,7 @@ protocol RCTImageURLLoader : public RCTBridgeModule {
   public virtual float loaderPriority();
 }
 
-protocol RCTImageURLLoaderWithAttribution : public NSObjectRCTImageURLLoader, public RCTImageLoaderLoggable {
+protocol RCTImageURLLoaderWithAttribution : public RCTImageURLLoader, public RCTImageLoaderLoggable {
   public virtual RCTImageURLLoaderRequest* loadImageForURL:size:scale:resizeMode:requestId:priority:attribution:progressHandler:partialLoadHandler:completionHandler:(NSURL* imageURL, CGSize size, CGFloat scale, RCTResizeMode resizeMode, NSString* requestId, RCTImageLoaderPriority priority, const facebook::react::ImageURLLoaderAttribution& attribution, RCTImageLoaderProgressBlock progressHandler, RCTImageLoaderPartialLoadBlock partialLoadHandler, RCTImageLoaderCompletionBlockWithMetadata completionHandler);
   public virtual void trackURLImageDidDestroy:(RCTImageURLLoaderRequest* loaderRequest);
   public virtual void trackURLImageRequestDidDestroy:(RCTImageURLLoaderRequest* loaderRequest);
@@ -2776,7 +2781,7 @@ protocol RCTInvalidating : public NSObject {
 }
 
 protocol RCTJSDispatcherModule {
-  public @property (copy) void(^dispatchToJSThread)(dispatch_block_t block);
+  public @property (copy) void(^) dispatchToJSThread;
 }
 
 protocol RCTJSRuntimeConfiguratorProtocol {
@@ -2790,7 +2795,7 @@ protocol RCTLocalizationProtocol : public NSObject {
 protocol RCTModalHostViewViewProtocol : public NSObject {
 }
 
-protocol RCTModuleProvider : public NSObjectNSObject {
+protocol RCTModuleProvider : public NSObject {
   public virtual std::shared_ptr<facebook::react::TurboModule> getTurboModule:(const facebook::react::ObjCTurboModule::InitParams& params);
 }
 
@@ -3208,6 +3213,7 @@ using facebook::react::TelemetryDuration = std::chrono::nanoseconds;
 using facebook::react::TelemetryTimePoint = facebook::react::TelemetryClock::time_point;
 using facebook::react::Touch = facebook::react::HostPlatformTouch;
 using facebook::react::Touches = std::unordered_set<facebook::react::Touch, facebook::react::Touch::Hasher, facebook::react::Touch::Comparator>;
+using facebook::react::TurboModuleProviderFunctionType = std::function<std::shared_ptr<facebook::react::TurboModule>(const std::string& name)>;
 using facebook::react::TurboModuleProviderFunctionTypeWithRuntime = std::function<std::shared_ptr<facebook::react::TurboModule>(facebook::jsi::Runtime& runtime, const std::string& name)>;
 using facebook::react::UnimplementedNativeViewComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::UnimplementedNativeViewShadowNode>;
 using facebook::react::UnimplementedNativeViewShadowNode = facebook::react::ConcreteViewShadowNode<facebook::react::UnimplementedNativeViewComponentName, facebook::react::UnimplementedNativeViewProps, facebook::react::UnimplementedNativeViewEventEmitter, facebook::react::UnimplementedNativeViewState>;
@@ -3534,9 +3540,13 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public static facebook::react::Transform resolveTransform(const facebook::react::Size& frameSize, const facebook::react::Transform& transform, const facebook::react::TransformOrigin& transformOrigin);
   public std::optional<int> zIndex;
   public std::vector<facebook::react::BackgroundImage> backgroundImage;
+  public std::vector<facebook::react::BackgroundImage> maskImage;
   public std::vector<facebook::react::BackgroundPosition> backgroundPosition;
+  public std::vector<facebook::react::BackgroundPosition> maskPosition;
   public std::vector<facebook::react::BackgroundRepeat> backgroundRepeat;
+  public std::vector<facebook::react::BackgroundRepeat> maskRepeat;
   public std::vector<facebook::react::BackgroundSize> backgroundSize;
+  public std::vector<facebook::react::BackgroundSize> maskSize;
   public std::vector<facebook::react::BoxShadow> boxShadow;
   public std::vector<facebook::react::FilterFunction> filter;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
@@ -4505,6 +4515,9 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
   public std::shared_ptr<facebook::react::ShadowNode> cloneMultiple(const std::unordered_set<std::shared_ptr<const facebook::react::ShadowNodeFamily>>& familiesToUpdate, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode, const facebook::react::ShadowNodeFragment& fragment)>& callback) const;
   public std::shared_ptr<facebook::react::ShadowNode> cloneTree(const facebook::react::ShadowNodeFamily& shadowNodeFamily, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode)>& callback) const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
+  public using SharedListOfShared = std::shared_ptr<const std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>;
+  public using UnsharedListOfShared = std::shared_ptr<std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>;
+  public using UnsharedListOfWeak = std::shared_ptr<std::vector<std::weak_ptr<const facebook::react::ShadowNode>>>;
   public virtual const facebook::react::LayoutableShadowNode* asLayoutable() const;
   public virtual void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& child);
   public virtual void completeClone(const facebook::react::ShadowNode&, const facebook::react::ShadowNodeFragment&);
@@ -4664,7 +4677,7 @@ class facebook::react::TurboModule : public facebook::jsi::HostObject {
 }
 
 struct facebook::react::TurboModule::MethodMetadata {
-  public facebook::jsi::Value(*invoker)(facebook::jsi::Runtime &rt, facebook::react::TurboModule &turboModule, const facebook::jsi::Value *args, size_t count);
+  public facebook::jsi::Value(*) invoker(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value *args, size_t count);
   public size_t argCount;
 }
 
@@ -4690,11 +4703,19 @@ class facebook::react::ValueFactoryEventPayload : public facebook::react::EventP
 
 class facebook::react::ViewComponentDescriptor : public facebook::react::ConcreteComponentDescriptor<facebook::react::ViewShadowNode> {
   public ViewComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters);
+  public virtual void adopt(facebook::react::ShadowNode& shadowNode) const override;
 }
 
-class facebook::react::ViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ViewComponentName, facebook::react::ViewProps, facebook::react::ViewEventEmitter> {
+class facebook::react::ViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ViewComponentName, facebook::react::ViewProps, facebook::react::ViewEventEmitter, facebook::react::ViewState> {
   public ViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
+  public void setImageManager(const std::shared_ptr<facebook::react::ImageManager>& imageManager);
+}
+
+class facebook::react::ViewState {
+  public ViewState() = default;
+  public ViewState(std::vector<facebook::react::BackgroundImageURLRequest> backgroundImageRequests);
+  public const std::vector<facebook::react::BackgroundImageURLRequest>& getBackgroundImageRequests() const;
 }
 
 class facebook::react::VirtualViewEventEmitter : public facebook::react::BaseViewEventEmitter {
@@ -5221,6 +5242,12 @@ struct facebook::react::AccessibilityValue {
   public std::optional<int> min;
   public std::optional<int> now;
   public std::optional<std::string> text;
+}
+
+struct facebook::react::BackgroundImageURLRequest {
+  public bool operator==(const facebook::react::BackgroundImageURLRequest& rhs) const;
+  public facebook::react::ImageSource imageSource;
+  public std::shared_ptr<facebook::react::ImageRequest> imageRequest;
 }
 
 struct facebook::react::BackgroundPosition {
