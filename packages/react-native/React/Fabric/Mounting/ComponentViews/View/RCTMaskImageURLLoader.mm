@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import "RCTBackgroundImageURLLoader.h"
+#import "RCTMaskImageURLLoader.h"
 
 #import <React/RCTImageResponseObserverProxy.h>
 #import <React/RCTLog.h>
@@ -17,7 +17,7 @@
 
 using namespace facebook::react;
 
-@implementation RCTBackgroundImageURLLoader {
+@implementation RCTMaskImageURLLoader {
   ViewShadowNode::ConcreteState::Shared _state;
   std::map<std::string, std::shared_ptr<RCTImageResponseObserverProxy>> _uriToObserver;
   NSMutableDictionary<NSString *, UIImage *> *_loadedImages;
@@ -121,7 +121,7 @@ using namespace facebook::react;
                      total:(int64_t)total
               fromObserver:(const void *)observer
 {
-  // Progress tracking not needed for background images
+  // Progress tracking not needed for mask images
 }
 
 - (void)didReceiveFailure:(NSError *)error fromObserver:(const void *)observer
@@ -129,7 +129,7 @@ using namespace facebook::react;
   for (const auto &[uri, observerProxy] : _uriToObserver) {
     if (observerProxy.get() == observer) {
       NSString *nsUri = [NSString stringWithUTF8String:uri.c_str()];
-      RCTLogWarn(@"Failed to load background image: %@ - %@", nsUri, error);
+      RCTLogWarn(@"Failed to load mask image: %@ - %@", nsUri, error);
       [_completedUris addObject:nsUri];
       break;
     }
@@ -141,7 +141,7 @@ using namespace facebook::react;
 - (void)notifyDelegateIfAllImagesLoaded
 {
   if (_completedUris.count == _uriToObserver.size()) {
-    [_delegate backgroundImagesDidLoad];
+    [_delegate maskImagesDidLoad];
   }
 }
 

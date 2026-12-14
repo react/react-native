@@ -140,6 +140,7 @@ static CALayer *RCTIntersectMaskLayers(CALayer *maskImageLayer, CALayer *clippin
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
+  RCTMaskImageURLLoader *_maskImageLoader;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -728,7 +729,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   auto newViewState = std::static_pointer_cast<const ViewShadowNode::ConcreteState>(state);
   auto oldViewState = oldState ? std::static_pointer_cast<const ViewShadowNode::ConcreteState>(oldState) : nullptr;
-  [_backgroundImageLoader updateStateWithNewState:newViewState oldState:oldViewState];
+  [_maskImageLoader updateStateWithNewState:newViewState oldState:oldViewState];
 }
 
 - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
@@ -935,7 +936,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   [self currentContainerView];
 
   // Clean up background image observers
-  [_backgroundImageLoader reset];
+  [_maskImageLoader reset];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1516,6 +1517,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         CGSize backgroundImageSize =
             [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
                                                 itemIntrinsicSize:backgroundPositioningArea.size
+                                            itemHasIntrinsicRatio:NO
                                                    backgroundSize:backgroundSize
                                                  backgroundRepeat:backgroundRepeat];
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
@@ -1717,24 +1719,27 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     if (std::holds_alternative<LinearGradient>(maskImage)) {
       CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                             itemIntrinsicSize:positioningArea.size
+                                                        itemHasIntrinsicRatio:NO
                                                                backgroundSize:maskSize
                                                              backgroundRepeat:maskRepeat];
       itemLayer = [RCTLinearGradient gradientLayerWithSize:itemSize gradient:std::get<LinearGradient>(maskImage)];
     } else if (std::holds_alternative<RadialGradient>(maskImage)) {
       CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                             itemIntrinsicSize:positioningArea.size
+                                                        itemHasIntrinsicRatio:NO
                                                                backgroundSize:maskSize
                                                              backgroundRepeat:maskRepeat];
       itemLayer = [RCTRadialGradient gradientLayerWithSize:itemSize gradient:std::get<RadialGradient>(maskImage)];
     } else if (std::holds_alternative<URLBackgroundImage>(maskImage)) {
       const auto &urlMaskImage = std::get<URLBackgroundImage>(maskImage);
       NSString *uri = RCTNSStringFromString(urlMaskImage.uri);
-      // Loaded asynchronously by `RCTBackgroundImageURLLoader`, which triggers
+      // Loaded asynchronously by `RCTMaskImageURLLoader`, which triggers
       // another `invalidateLayer` once the image is available.
-      UIImage *loadedImage = [_backgroundImageLoader loadedImageForUri:uri];
+      UIImage *loadedImage = [_maskImageLoader loadedImageForUri:uri];
       if (loadedImage != nil) {
         CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                               itemIntrinsicSize:loadedImage.size
+                                                          itemHasIntrinsicRatio:YES
                                                                  backgroundSize:maskSize
                                                                backgroundRepeat:maskRepeat];
         CALayer *imageLayer = [CALayer layer];
@@ -1779,9 +1784,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [_backgroundImageLayers removeAllObjects];
 }
 
-#pragma mark - RCTBackgroundImageURLLoaderDelegate
+#pragma mark - RCTMaskImageURLLoaderDelegate
 
-- (void)backgroundImagesDidLoad
+- (void)maskImagesDidLoad
 {
   [self invalidateLayer];
 }

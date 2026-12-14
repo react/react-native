@@ -11,15 +11,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@protocol RCTBackgroundImageURLLoaderDelegate <RCTImageResponseDelegate>
+@protocol RCTMaskImageURLLoaderDelegate <RCTImageResponseDelegate>
 
-- (void)backgroundImagesDidLoad;
+- (void)maskImagesDidLoad;
 
 @end
 
-@interface RCTBackgroundImageURLLoader : NSObject
+@interface RCTMaskImageURLLoader : NSObject
 
-@property (nonatomic, weak) id<RCTBackgroundImageURLLoaderDelegate> delegate;
+@property (nonatomic, weak) id<RCTMaskImageURLLoaderDelegate> delegate;
 
 - (void)updateStateWithNewState:(facebook::react::ViewShadowNode::ConcreteState::Shared)state
                        oldState:(facebook::react::ViewShadowNode::ConcreteState::Shared)oldState;
