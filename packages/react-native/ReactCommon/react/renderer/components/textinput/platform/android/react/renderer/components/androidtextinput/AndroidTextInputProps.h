@@ -167,6 +167,7 @@ class AndroidTextInputProps final : public BaseTextInputProps {
  private:
   // Android distinguishes an unspecified autoCorrect from explicit false.
   bool hasAutoCorrect_{};
+  bool hasNumberOfLines_{};
 };
 
 } // namespace facebook::react

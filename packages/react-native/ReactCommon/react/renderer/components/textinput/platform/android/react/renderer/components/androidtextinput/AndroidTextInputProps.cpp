@@ -251,7 +251,8 @@ AndroidTextInputProps::AndroidTextInputProps(
           sourceProps.hasPaddingStart,
           "paddingStart")),
       hasPaddingEnd(hasValue(rawProps, sourceProps.hasPaddingEnd, "paddingEnd")),
-      hasAutoCorrect_(hasValue(rawProps, sourceProps.hasAutoCorrect_, "autoCorrect")) {
+      hasAutoCorrect_(hasValue(rawProps, sourceProps.hasAutoCorrect_, "autoCorrect")),
+      hasNumberOfLines_(hasValue(rawProps, sourceProps.hasNumberOfLines_, "numberOfLines")) {
 }
 
 #define TEXT_INPUT_EVENT_CASE(eventType)                                 \
@@ -279,7 +280,11 @@ void AndroidTextInputProps::setProp(
   switch (hash) {
     RAW_SET_PROP_SWITCH_CASE_BASIC(autoComplete);
     RAW_SET_PROP_SWITCH_CASE_BASIC(returnKeyLabel);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(numberOfLines);
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("numberOfLines"): {
+      hasNumberOfLines_ = value.hasValue();
+      fromRawValue(context, value, numberOfLines, defaults.numberOfLines);
+      return;
+    }
     RAW_SET_PROP_SWITCH_CASE_BASIC(disableFullscreenUI);
     RAW_SET_PROP_SWITCH_CASE_BASIC(textBreakStrategy);
     RAW_SET_PROP_SWITCH_CASE_BASIC(inlineImageLeft);
@@ -470,11 +475,6 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   }
 
   // Base text input paragraph props
-  if (paragraphAttributes.maximumNumberOfLines !=
-      oldProps->paragraphAttributes.maximumNumberOfLines) {
-    result["numberOfLines"] = paragraphAttributes.maximumNumberOfLines;
-  }
-
   if (paragraphAttributes.ellipsizeMode !=
       oldProps->paragraphAttributes.ellipsizeMode) {
     result["ellipsizeMode"] = toString(paragraphAttributes.ellipsizeMode);
@@ -548,7 +548,9 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   }
 
   if (maxLength != oldProps->maxLength) {
-    result["maxLength"] = maxLength;
+    result["maxLength"] = maxLength == defaultProps.maxLength
+        ? folly::dynamic(nullptr)
+        : folly::dynamic(maxLength);
   }
 
   if (text != oldProps->text) {
@@ -602,8 +604,10 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
     result["returnKeyLabel"] = returnKeyLabel;
   }
 
-  if (numberOfLines != oldProps->numberOfLines) {
-    result["numberOfLines"] = numberOfLines;
+  if (hasNumberOfLines_ != oldProps->hasNumberOfLines_ ||
+      numberOfLines != oldProps->numberOfLines) {
+    result["numberOfLines"] = hasNumberOfLines_ ? folly::dynamic(numberOfLines)
+                                               : folly::dynamic(nullptr);
   }
 
   if (disableFullscreenUI != oldProps->disableFullscreenUI) {
@@ -707,8 +711,11 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
     result["letterSpacing"] = letterSpacing;
   }
 
-  if (fontSize != oldProps->fontSize) {
-    result["fontSize"] = fontSize;
+  if (!floatEquality(
+          textAttributes.fontSize, oldProps->textAttributes.fontSize)) {
+    result["fontSize"] = std::isnan(textAttributes.fontSize)
+        ? folly::dynamic(nullptr)
+        : folly::dynamic(textAttributes.fontSize);
   }
 
   if (textAlign != oldProps->textAlign) {
