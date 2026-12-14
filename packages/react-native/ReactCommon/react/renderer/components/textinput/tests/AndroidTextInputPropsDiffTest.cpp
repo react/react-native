@@ -11,6 +11,7 @@
 
 #include <react/renderer/components/androidtextinput/AndroidTextInputProps.h>
 #include <react/renderer/components/androidtextinput/AndroidTextInputShadowNode.h>
+#include <react/test_utils/PropsIteratorSetterParity.h>
 #include <react/test_utils/PropsPayloads.h>
 
 namespace facebook::react {
@@ -28,6 +29,84 @@ TEST(AndroidTextInputPropsDiffTest, sendsAndClearsTextColor) {
       {dynamic::object("color", 0)},
       {dynamic::object("color", nullptr)},
   });
+}
+
+TEST(AndroidTextInputPropsDiffTest, distinguishesFalseFromUnset) {
+  using folly::dynamic;
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {dynamic::object("showSoftInputOnFocus", false)(
+          "allowFontScaling", false)("autoCorrect", false)(
+          "includeFontPadding", false)},
+      {dynamic::object("autoCorrect", true)},
+      {dynamic::object("showSoftInputOnFocus", nullptr)(
+           "allowFontScaling", nullptr)("autoCorrect", nullptr)(
+           "includeFontPadding", nullptr),
+       dynamic::object("showSoftInputOnFocus", true)(
+           "includeFontPadding", true)},
+  });
+}
+
+TEST(
+    AndroidTextInputPropsDiffTest,
+    clearingExplicitFontPaddingKeepsAndroidDefault) {
+  auto props = buildIteratorSetterParity<AndroidTextInputProps>(
+      folly::dynamic::object("includeFontPadding", true));
+  EXPECT_TRUE(props.clearedClassic.getDiffProps(&props.classic).empty());
+  EXPECT_TRUE(props.clearedIterator.getDiffProps(&props.iterator).empty());
+}
+
+TEST(AndroidTextInputPropsDiffTest, transparentColorsAreDistinctFromRemoval) {
+  using folly::dynamic;
+  for (const auto* name :
+       {"placeholderTextColor",
+        "selectionColor",
+        "selectionHandleColor",
+        "cursorColor",
+        "underlineColorAndroid"}) {
+    SCOPED_TRACE(name);
+    expectPayloadsMatchRawProps<AndroidTextInputProps>({
+        {dynamic::object(name, -65536)},
+        {dynamic::object(name, 0)},
+        {dynamic::object(name, nullptr)},
+    });
+  }
+}
+
+TEST(AndroidTextInputPropsDiffTest, clearsNumericProps) {
+  using folly::dynamic;
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {dynamic::object("fontSize", 20)("maxLength", 5)("numberOfLines", 2)},
+      {dynamic::object("fontSize", nullptr)("maxLength", nullptr)(
+          "numberOfLines", nullptr)},
+  });
+}
+
+TEST(AndroidTextInputPropsDiffTest, sendsVariantArraysAndClearsStrings) {
+  using folly::dynamic;
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {dynamic::object(
+          "fontVariant", dynamic::array("small-caps", "tabular-nums"))(
+          "fontFamily", "monospace")("returnKeyLabel", "Go")(
+          "autoComplete", "email")("textAlign", "right")},
+      {dynamic::object("fontVariant", dynamic::array("lining-nums"))},
+      {dynamic::object("fontVariant", nullptr)("fontFamily", nullptr)(
+          "returnKeyLabel", nullptr)("autoComplete", nullptr)(
+          "textAlign", nullptr)},
+  });
+}
+
+TEST(AndroidTextInputPropsDiffTest, iteratorPreservesPresenceAndResets) {
+  using folly::dynamic;
+  const dynamic values = dynamic::object("autoCorrect", false)(
+      "numberOfLines", 0)("allowFontScaling", false)("fontSize", 0);
+  auto props = buildIteratorSetterParity<AndroidTextInputProps>(values);
+  EXPECT_EQ(props.iterator.getDiffProps(nullptr), values);
+  EXPECT_EQ(props.classic.getDiffProps(nullptr), values);
+  const dynamic cleared =
+      dynamic::object("autoCorrect", nullptr)("numberOfLines", nullptr)(
+          "allowFontScaling", nullptr)("fontSize", nullptr);
+  EXPECT_EQ(props.clearedIterator.getDiffProps(&props.iterator), cleared);
+  EXPECT_EQ(props.clearedClassic.getDiffProps(&props.classic), cleared);
 }
 
 // ReactTextInputManager only sets up the event watchers when these props are
