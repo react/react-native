@@ -148,6 +148,28 @@ TEST(AndroidTextInputPropsDiffTest, parsesNativeFontVariantStrings) {
   ReactNativeFeatureFlags::dangerouslyReset();
 }
 
+TEST(AndroidTextInputPropsDiffTest, normalizesLegacyAutoCapitalizeFlags) {
+  using folly::dynamic;
+  for (const auto& [flag, name] :
+       {std::pair{0, "none"},
+        {0x1000, "characters"},
+        {0x2000, "words"},
+        {0x4000, "sentences"}}) {
+    SCOPED_TRACE(name);
+    auto props = buildIteratorSetterParity<AndroidTextInputProps>(
+        dynamic::object("autoCapitalize", flag));
+    const dynamic expected = dynamic::object("autoCapitalize", name);
+    EXPECT_EQ(props.classic.getDiffProps(nullptr), expected);
+    EXPECT_EQ(props.iterator.getDiffProps(nullptr), expected);
+    EXPECT_TRUE(props.clearedClassic.autoCapitalize.empty());
+    EXPECT_TRUE(props.clearedIterator.autoCapitalize.empty());
+    const auto [classic, iterator] =
+        buildClassicAndIteratorProps(props.classic, expected);
+    EXPECT_TRUE(classic.getDiffProps(&props.classic).empty());
+    EXPECT_TRUE(iterator.getDiffProps(&props.iterator).empty());
+  }
+}
+
 TEST(AndroidTextInputPropsDiffTest, iteratorPreservesPresenceAndResets) {
   using folly::dynamic;
   const dynamic values = dynamic::object("autoCorrect", false)(

@@ -21,6 +21,34 @@
 
 namespace facebook::react {
 
+static std::string parseAutoCapitalize(const RawValue& value) {
+#ifdef ANDROID
+  // Legacy AutoCapitalizationType values are Android InputType flags.
+  if (value.hasType<double>()) {
+    const auto flag = (double)value;
+    if (flag == 0) {
+      return "none";
+    }
+    if (flag == 0x1000) {
+      return "characters";
+    }
+    if (flag == 0x2000) {
+      return "words";
+    }
+    // TYPE_TEXT_FLAG_CAP_SENTENCES (0x4000) is the Android default.
+    return "sentences";
+  }
+#endif
+  return value.hasType<std::string>() ? (std::string)value : std::string{};
+}
+
+static std::string convertAutoCapitalize(
+    const RawProps& rawProps,
+    const std::string& sourceValue) {
+  const auto* value = rawProps.at("autoCapitalize");
+  return value ? parseAutoCapitalize(*value) : sourceValue;
+}
+
 BaseTextInputProps::BaseTextInputProps(
     const PropsParserContext& context,
     const BaseTextInputProps& sourceProps,
@@ -93,12 +121,8 @@ BaseTextInputProps::BaseTextInputProps(
           "autoFocus",
           sourceProps.autoFocus,
           {})),
-      autoCapitalize(convertRawProp(
-          context,
-          rawProps,
-          "autoCapitalize",
-          sourceProps.autoCapitalize,
-          {})),
+      autoCapitalize(
+          convertAutoCapitalize(rawProps, sourceProps.autoCapitalize)),
       editable(convertRawProp(
           context,
           rawProps,
@@ -227,13 +251,15 @@ void BaseTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(cursorColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(text);
     RAW_SET_PROP_SWITCH_CASE_BASIC(mostRecentEventCount);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(autoCapitalize);
     RAW_SET_PROP_SWITCH_CASE_BASIC(editable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(readOnly);
     RAW_SET_PROP_SWITCH_CASE_BASIC(submitBehavior);
     RAW_SET_PROP_SWITCH_CASE_BASIC(multiline);
     RAW_SET_PROP_SWITCH_CASE_BASIC(disableKeyboardShortcuts);
     RAW_SET_PROP_SWITCH_CASE_BASIC(acceptDragAndDropTypes);
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("autoCapitalize"):
+      autoCapitalize = parseAutoCapitalize(value);
+      return;
   }
 }
 

@@ -610,7 +610,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
       />
     );
   } else if (Platform.OS === 'android') {
-    const autoCapitalize = props.autoCapitalize || 'sentences';
+    const autoCapitalize = props.autoCapitalize ?? 'sentences';
     const _accessibilityLabelledBy =
       props?.['aria-labelledby'] ?? props?.accessibilityLabelledBy;
     const _importantForAccessibility =
