@@ -54,6 +54,58 @@ TEST_F(
   EXPECT_EQ(ReactNativeFeatureFlags::virtualViewPrerenderRatio(), 2.5);
 }
 
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, fallsBackToBaseProvider) {
+  class BaseFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+   public:
+    bool commonTestFlag() override {
+      return true;
+    }
+
+    bool cdpInteractionMetricsEnabled() override {
+      return true;
+    }
+  };
+
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = false;
+
+  ReactNativeFeatureFlags::override(
+      std::make_unique<ReactNativeFeatureFlagsDynamicProvider>(
+          values, std::make_unique<BaseFeatureFlags>()));
+
+  EXPECT_EQ(ReactNativeFeatureFlags::commonTestFlag(), false);
+  EXPECT_EQ(ReactNativeFeatureFlags::cdpInteractionMetricsEnabled(), true);
+}
+
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, reportsUnknownFlagNames) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = true;
+  values["removedFlag"] = true;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(values);
+
+  EXPECT_EQ(
+      provider.getUnknownFlagNames(), std::vector<std::string>{"removedFlag"});
+}
+
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, reportsMistypedFlagNames) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = "true";
+  values["cdpInteractionMetricsEnabled"] = true;
+  values["preparedTextCacheSize"] = 2000;
+  values["virtualViewPrerenderRatio"] = nullptr;
+  values["removedFlag"] = 12;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(values);
+
+  EXPECT_EQ(
+      provider.getMistypedFlagNames(),
+      std::vector<std::string>{"commonTestFlag"});
+}
+
 TEST_F(
     ReactNativeFeatureFlagsDynamicProviderTest,
     throwsWithIncorrectFlagTypes) {

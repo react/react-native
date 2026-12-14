@@ -145,6 +145,32 @@ ReactNativeFeatureFlags.override({
 });
 ```
 
+#### Framework overrides
+
+Frameworks that start React Native through `RCTReactNativeFactory` (iOS) or
+`DefaultNewArchitectureEntryPoint` (Android) can override individual common
+flags by name, on top of the flags for the configured release level. These APIs
+are for frameworks only and are excluded from the public API.
+
+An unknown flag name logs a warning and is ignored. A value of the wrong type
+throws when the overrides are applied. Number flags accept whole numbers.
+
+```objc
+#import <React-RCTAppDelegate/RCTReactNativeFactory+Internal.h>
+
+RCTReactNativeFactory *factory =
+    [[RCTReactNativeFactory alloc] initWithDelegate:delegate
+                                       releaseLevel:Stable
+                               featureFlagOverrides:@{@"enableNativeBehavior" : @YES}];
+```
+
+```kotlin
+@OptIn(FrameworkAPI::class)
+DefaultNewArchitectureEntryPoint.featureFlagOverrides =
+    mapOf("enableNativeBehavior" to true)
+loadReactNative(this)
+```
+
 ### Reviewing feature flags
 
 You can find the list of feature flags with their configuration in
