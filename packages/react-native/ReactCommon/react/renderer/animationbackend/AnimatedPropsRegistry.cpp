@@ -210,10 +210,16 @@ struct AnimatedTransform {
 
 // A null raw value resets the prop to its default, like on commit.
 template <typename T>
-T parseRawValue(const PropsParserContext& context, const folly::dynamic& raw) {
+T parseRawValue(
+    const ShadowNode& shadowNode,
+    const ContextContainer& contextContainer,
+    const folly::dynamic& raw) {
   auto result = T{};
   if (!raw.isNull()) {
-    fromRawValue(context, RawValue(raw), result);
+    fromRawValue(
+        PropsParserContext{shadowNode.getSurfaceId(), contextContainer},
+        RawValue(raw),
+        result);
   }
   return result;
 }
@@ -243,6 +249,14 @@ std::optional<Transform> AnimatedPropsRegistry::getTransformOverride(
     }
   }
 
+  // Raw values can only be parsed with a ContextContainer, which a node may
+  // lack (e.g. in tests). Without one, the committed values are used instead.
+  const auto contextContainer = shadowNode.getContextContainer();
+  if (contextContainer == nullptr) {
+    animated.rawTransform.reset();
+    animated.rawTransformOrigin.reset();
+  }
+
   if (!animated.transform && !animated.rawTransform &&
       !animated.transformOrigin && !animated.rawTransformOrigin) {
     return std::nullopt;
@@ -252,18 +266,17 @@ std::optional<Transform> AnimatedPropsRegistry::getTransformOverride(
   // them, so a typed value wins.
   const auto* viewProps =
       dynamic_cast<const BaseViewProps*>(shadowNode.getProps().get());
-  PropsParserContext propsParserContext{
-      shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
 
   auto transform = animated.transform ? std::move(*animated.transform)
       : animated.rawTransform
-      ? parseRawValue<Transform>(propsParserContext, *animated.rawTransform)
+      ? parseRawValue<Transform>(
+            shadowNode, *contextContainer, *animated.rawTransform)
       : viewProps != nullptr ? viewProps->transform
                              : Transform{};
   auto transformOrigin = animated.transformOrigin ? *animated.transformOrigin
       : animated.rawTransformOrigin
       ? parseRawValue<TransformOrigin>(
-            propsParserContext, *animated.rawTransformOrigin)
+            shadowNode, *contextContainer, *animated.rawTransformOrigin)
       : viewProps != nullptr ? viewProps->transformOrigin
                              : TransformOrigin{};
 
