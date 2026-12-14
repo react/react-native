@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<df6b063139f69a8d46f8dc3d0bcd5229>>
+ * @generated SignedSource<<8ca6cea9705495b511065b7602761cf9>>
  */
 
 /**
@@ -170,6 +170,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImmediateUpdateModeForContentOffsetChanges() override {
+    return false;
+  }
+
+  bool enableImmediateUpdateModeForScrollContentView() override {
     return false;
   }
 
