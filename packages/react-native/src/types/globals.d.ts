@@ -215,6 +215,104 @@ declare global {
     fetch(input: RequestInfo, init?: RequestInit): Promise<Response>;
   }
 
+  interface EventInit {
+    bubbles?: boolean | undefined;
+    cancelable?: boolean | undefined;
+    composed?: boolean | undefined;
+  }
+
+  interface Event {
+    readonly bubbles: boolean;
+    readonly cancelable: boolean;
+    readonly composed: boolean;
+    readonly currentTarget: EventTarget | null;
+    readonly defaultPrevented: boolean;
+    readonly eventPhase: number;
+    readonly isTrusted: boolean;
+    readonly target: EventTarget | null;
+    readonly timeStamp: number;
+    readonly type: string;
+    composedPath(): EventTarget[];
+    preventDefault(): void;
+    stopImmediatePropagation(): void;
+    stopPropagation(): void;
+  }
+
+  var Event: {
+    prototype: Event;
+    new (type: string, eventInitDict?: EventInit): Event;
+  };
+
+  interface EventListenerOptions {
+    capture?: boolean | undefined;
+  }
+
+  interface AddEventListenerOptions extends EventListenerOptions {
+    once?: boolean | undefined;
+    passive?: boolean | undefined;
+    signal?: AbortSignal | undefined;
+  }
+
+  interface EventListener {
+    (event: Event): void;
+  }
+
+  interface EventListenerObject {
+    handleEvent(event: Event): void;
+  }
+
+  interface EventTarget {
+    addEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    removeEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+    dispatchEvent(event: Event): boolean;
+  }
+
+  var EventTarget: {
+    prototype: EventTarget;
+    new (): EventTarget;
+  };
+
+  interface WindowEventMap {}
+
+  interface Window extends EventTarget {
+    addEventListener<K extends keyof WindowEventMap>(
+      type: K,
+      listener:
+        | ((this: Window, event: WindowEventMap[K]) => void)
+        | {handleEvent(event: WindowEventMap[K]): void}
+        | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    addEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    removeEventListener<K extends keyof WindowEventMap>(
+      type: K,
+      listener:
+        | ((this: Window, event: WindowEventMap[K]) => void)
+        | {handleEvent(event: WindowEventMap[K]): void}
+        | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+    removeEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+  }
+
+  var window: Window & typeof globalThis;
+
   type EndingType = 'native' | 'transparent';
   type BlobPart = BufferSource | Blob | string;
   type BufferSource = ArrayBufferView | ArrayBuffer;

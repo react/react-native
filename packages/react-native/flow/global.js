@@ -18,7 +18,7 @@
 // $FlowFixMe[libdef-override]
 declare var global: {
   // setUpGlobals
-  readonly window: typeof global,
+  readonly window: typeof global & EventTarget,
   readonly self: typeof global,
   readonly process: {
     readonly env: {
@@ -80,6 +80,8 @@ declare var global: {
   readonly RN$Bridgeless?: boolean,
 
   // setupDOM
+  readonly Event: typeof Event,
+  readonly EventTarget: typeof EventTarget,
   readonly DOMException: typeof DOMException,
   readonly DOMRect: typeof DOMRect,
   readonly DOMRectReadOnly: typeof DOMRectReadOnly,
