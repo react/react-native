@@ -107,7 +107,6 @@ import com.facebook.react.views.text.internal.span.ReactSpan
 import com.facebook.react.views.text.internal.span.ReactStrikethroughSpan
 import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -1543,12 +1542,17 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     // Files are only accepted when the Blob module exists.
     val module = checkNotNull(blobModule)
     pasteReadExecutor.execute {
-      val files = readPastedFiles(pendingFiles)
-      UiThreadUtil.runOnUiThread {
-        paste.files = files
-        paste.blobModule = module
-        paste.isRead = true
-        sendReadPastes()
+      var files = emptyList<ReadPastedFile>()
+      try {
+        files = readPastedFiles(pendingFiles)
+      } finally {
+        // Also after an unexpected error, so that later pastes into this input are not blocked.
+        UiThreadUtil.runOnUiThread {
+          paste.files = files
+          paste.blobModule = module
+          paste.isRead = true
+          sendReadPastes()
+        }
       }
     }
     return remaining
@@ -1606,15 +1610,11 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         val length =
             if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
             else descriptor.parcelFileDescriptor.statSize
-        // Content larger than the free heap is skipped, also when its length is not known before
-        // the read, because the allocation would fail with OutOfMemoryError after a long wait.
-        // A byte array cannot hold more than Int.MAX_VALUE bytes.
-        val limit = min(freeHeapBytes(), Int.MAX_VALUE.toLong()).toInt()
         val bytes =
-            if (length > limit) null
+            if (length > MAX_PASTED_FILE_BYTES) null
             else
                 descriptor.createInputStream().use { stream ->
-                  readWithLimit(stream, if (length > 0) length.toInt() else 0, limit)
+                  readPastedBytes(stream, if (length > 0) length.toInt() else 0)
                 }
         if (bytes == null) {
           FLog.w(TAG, "Pasted content is too large to read")
@@ -1776,44 +1776,52 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   }
 }
 
+/** The largest byte array that the VM can allocate. */
+private const val MAX_PASTED_FILE_BYTES = Int.MAX_VALUE - 8
+
 /**
- * Reads the whole stream. When [sizeHint] is the real size, the bytes are read into one array of
- * that size, which is faster than a growing buffer for large files. A wrong hint still gives all
- * the bytes.
+ * Reads [stream] to the end. [sizeHint] is the expected size, or 0 when it is not known. When the
+ * hint is the real size, the bytes are read into one array of that size. Otherwise the array grows
+ * during the read. Returns null when the free heap cannot hold the content.
  */
-/**
- * Reads [stream] to the end. [sizeHint] is the expected size, or 0 when it is not known. Returns
- * null when the content is larger than [limit] bytes.
- */
-private fun readWithLimit(stream: InputStream, sizeHint: Int, limit: Int): ByteArray? {
-  val bytes = ByteArray(sizeHint)
-  var offset = 0
-  while (offset < sizeHint) {
-    val count = stream.read(bytes, offset, sizeHint - offset)
-    if (count < 0) {
-      return bytes.copyOf(offset)
-    }
-    offset += count
-  }
-  val next = stream.read()
-  if (next < 0) {
-    return bytes
-  }
-  val output = ByteArrayOutputStream()
-  output.write(bytes)
-  output.write(next)
-  val buffer = ByteArray(64 * 1024)
+private fun readPastedBytes(stream: InputStream, sizeHint: Int): ByteArray? {
+  var bytes = allocatePastedBytes(if (sizeHint > 0) sizeHint else 64 * 1024) ?: return null
+  var size = 0
   while (true) {
-    val count = stream.read(buffer)
+    if (size == bytes.size) {
+      val next = stream.read()
+      if (next < 0) {
+        return bytes
+      }
+      if (size == MAX_PASTED_FILE_BYTES) {
+        return null
+      }
+      val grown =
+          allocatePastedBytes(min(size.toLong() * 2, MAX_PASTED_FILE_BYTES.toLong()).toInt())
+              ?: return null
+      bytes.copyInto(grown, endIndex = size)
+      bytes = grown
+      bytes[size++] = next.toByte()
+    }
+    val count = stream.read(bytes, size, bytes.size - size)
     if (count < 0) {
-      return output.toByteArray()
+      val result = allocatePastedBytes(size) ?: return null
+      bytes.copyInto(result, endIndex = size)
+      return result
     }
-    if (output.size() + count > limit) {
-      return null
-    }
-    output.write(buffer, 0, count)
+    size += count
   }
 }
+
+private val pastedBytesLock = Any()
+
+/**
+ * Allocates [size] bytes, or returns null when the free heap cannot hold them. Pastes are read in
+ * parallel, so the check and the allocation are one step: then two reads cannot both count the same
+ * free bytes.
+ */
+private fun allocatePastedBytes(size: Int): ByteArray? =
+    synchronized(pastedBytesLock) { if (size > freeHeapBytes()) null else ByteArray(size) }
 
 private var didWarmUpMimeTypeMap = false
 
