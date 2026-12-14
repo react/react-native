@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
+ * @generated SignedSource<<5ee39c2a4471858ea84829268f808373>>
  */
 
 /**
@@ -220,6 +220,10 @@ bool ReactNativeFeatureFlags::enableNativeCSSParsing() {
 
 bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
   return getAccessor().enablePreallocatedPropsDiffOnInsertAndroid();
+}
+
+bool ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations() {
+  return getAccessor().enablePreparedTextAccessibilityCharacterLocations();
 }
 
 bool ReactNativeFeatureFlags::enablePreparedTextLayout() {

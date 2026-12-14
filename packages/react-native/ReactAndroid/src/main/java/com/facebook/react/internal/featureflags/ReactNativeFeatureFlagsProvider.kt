@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<39435989a7b708ece7f2bd31c9c9d113>>
+ * @generated SignedSource<<ee7516cf14b092d5896db8900ba0abfe>>
  */
 
 /**
@@ -120,6 +120,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableNativeCSSParsing(): Boolean
 
   @DoNotStrip public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean
+
+  @DoNotStrip public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean
 
   @DoNotStrip public fun enablePreparedTextLayout(): Boolean
 

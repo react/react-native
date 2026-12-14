@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextUtils
@@ -22,12 +23,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.ColorInt
 import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.ReactCompoundView
 import com.facebook.react.uimanager.RootView
@@ -102,6 +105,26 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     // `Ellipsizer` exposing only the on-screen (truncated) string to accessibility and the view
     // hierarchy; internal rendering/hit-testing continues to use `layout.text` directly.
     @DoNotStrip get() = preparedLayout?.sourceText
+
+  override fun addExtraDataToAccessibilityNodeInfo(
+      info: AccessibilityNodeInfo,
+      extraDataKey: String,
+      arguments: Bundle?,
+  ) {
+    when {
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.O -> return
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+          extraDataKey == AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY &&
+          ReactNativeFeatureFlags.enablePreparedTextAccessibilityCharacterLocations() ->
+          PreparedTextAccessibilityGeometry.addCharacterLocations(
+              this,
+              preparedLayout,
+              info,
+              arguments,
+          )
+      else -> super.addExtraDataToAccessibilityNodeInfo(info, extraDataKey, arguments)
+    }
+  }
 
   init {
     // ViewGroup by default says only its children will draw
