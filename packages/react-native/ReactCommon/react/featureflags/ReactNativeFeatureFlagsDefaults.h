@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e4e9e60627bba67a534f08561619366b>>
+ * @generated SignedSource<<62f54b5a1fb2b1033415a4f703a9e0f0>>
  */
 
 /**
@@ -222,6 +222,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
+    return false;
+  }
+
+  bool enablePredictiveBackAndroid() override {
     return false;
   }
 
