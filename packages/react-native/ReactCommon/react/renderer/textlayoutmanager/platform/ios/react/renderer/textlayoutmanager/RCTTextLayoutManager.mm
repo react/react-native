@@ -42,6 +42,21 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   }
 }
 
+// Whether `value` (nil for none) is the value of `key` across the whole of `range`.
+static BOOL RCTAttributedStringHasAttributeThroughoutRange(
+    NSAttributedString *attributedString,
+    NSAttributedStringKey key,
+    id _Nullable value,
+    NSRange range)
+{
+  NSRange effectiveRange;
+  id current = [attributedString attribute:key
+                                   atIndex:range.location
+                     longestEffectiveRange:&effectiveRange
+                                   inRange:range];
+  return NSEqualRanges(effectiveRange, range) && (current == value || [current isEqual:value]);
+}
+
 // Text is laid out with an unbounded height, as during measurement, so that lines and attachments end up where
 // measurement placed them. A container clamped to the frame height makes TextKit squeeze the remaining content into
 // the last line that fits. The paragraph view clips the drawing to its bounds.
@@ -361,13 +376,18 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                                            [layoutManager characterRangeForGlyphRange:truncatedRange
                                                                      actualGlyphRange:nil];
                                        if (characterRange.location > 0 && characterRange.length > 0) {
-                                         // Remove color attributes for truncated range
+                                         // Give the truncated range the colors of the text before it. Editing the
+                                         // text storage throws its layout away, so skip colors that already match.
                                          for (NSAttributedStringKey key in
                                               @[ NSForegroundColorAttributeName, NSBackgroundColorAttributeName ]) {
-                                           [textStorage removeAttribute:key range:characterRange];
                                            id attribute = [textStorage attribute:key
                                                                          atIndex:characterRange.location - 1
                                                                   effectiveRange:nil];
+                                           if (RCTAttributedStringHasAttributeThroughoutRange(
+                                                   textStorage, key, attribute, characterRange)) {
+                                             continue;
+                                           }
+                                           [textStorage removeAttribute:key range:characterRange];
                                            if (attribute != nullptr) {
                                              [textStorage addAttribute:key value:attribute range:characterRange];
                                            }
