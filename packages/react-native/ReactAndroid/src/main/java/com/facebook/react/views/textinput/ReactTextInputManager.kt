@@ -154,13 +154,13 @@ public open class ReactTextInputManager public constructor() :
   override fun getCommandsMap(): Map<String, Int> =
       mapOf("focusTextInput" to FOCUS_TEXT_INPUT, "blurTextInput" to BLUR_TEXT_INPUT)
 
-  @Deprecated("Deprecated in Java")
   override fun onDropViewInstance(view: ReactEditText) {
     super.onDropViewInstance(view)
     // Pastes whose files are still read are then not delivered, and their files are not stored.
     view.acceptPasteTypes = null
   }
 
+  @Deprecated("Deprecated in Java")
   override fun receiveCommand(reactEditText: ReactEditText, commandId: Int, args: ReadableArray?) {
     when (commandId) {
       FOCUS_TEXT_INPUT -> receiveCommand(reactEditText, "focus", args)
