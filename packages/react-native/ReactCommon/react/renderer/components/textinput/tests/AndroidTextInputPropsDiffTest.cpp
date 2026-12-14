@@ -9,6 +9,8 @@
 
 #if defined(ANDROID) && defined(RN_SERIALIZABLE_STATE)
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/components/androidtextinput/AndroidTextInputProps.h>
 #include <react/renderer/components/androidtextinput/AndroidTextInputShadowNode.h>
 #include <react/test_utils/PropsIteratorSetterParity.h>
@@ -93,6 +95,57 @@ TEST(AndroidTextInputPropsDiffTest, sendsVariantArraysAndClearsStrings) {
           "returnKeyLabel", nullptr)("autoComplete", nullptr)(
           "textAlign", nullptr)},
   });
+}
+
+TEST(AndroidTextInputPropsDiffTest, preservesAndroidFontVariants) {
+  using folly::dynamic;
+  const dynamic values = dynamic::object(
+      "fontVariant",
+      dynamic::array(
+          "tabular-nums",
+          "no-common-ligatures",
+          "discretionary-ligatures",
+          "no-historical-ligatures",
+          "contextual",
+          "small-caps"));
+  const dynamic updated = dynamic::object(
+      "fontVariant",
+      dynamic::array(
+          "tabular-nums",
+          "common-ligatures",
+          "no-discretionary-ligatures",
+          "historical-ligatures",
+          "no-contextual",
+          "small-caps"));
+  expectPayloadsMatchRawProps<AndroidTextInputProps>({
+      {values},
+      {dynamic::object("placeholder", "Hint")},
+      {updated},
+      {dynamic::object("fontVariant", nullptr)},
+  });
+  auto props = buildIteratorSetterParity<AndroidTextInputProps>(values);
+  EXPECT_EQ(props.iterator.getDiffProps(nullptr), values);
+  EXPECT_TRUE(props.clearedIterator.getDiffProps(&props.iterator)["fontVariant"]
+                  .isNull());
+}
+
+TEST(AndroidTextInputPropsDiffTest, parsesNativeFontVariantStrings) {
+  struct Flags : ReactNativeFeatureFlagsDefaults {
+    bool enableNativeCSSParsing() override {
+      return true;
+    }
+  };
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<Flags>());
+  using folly::dynamic;
+  auto props = buildIteratorSetterParity<AndroidTextInputProps>(dynamic::object(
+      "fontVariant", "Small-Caps  no-common-ligatures\tcontextual"));
+  const dynamic expected = dynamic::object(
+      "fontVariant",
+      dynamic::array("small-caps", "no-common-ligatures", "contextual"));
+  EXPECT_EQ(props.classic.getDiffProps(nullptr), expected);
+  EXPECT_EQ(props.iterator.getDiffProps(nullptr), expected);
+  ReactNativeFeatureFlags::dangerouslyReset();
 }
 
 TEST(AndroidTextInputPropsDiffTest, iteratorPreservesPresenceAndResets) {

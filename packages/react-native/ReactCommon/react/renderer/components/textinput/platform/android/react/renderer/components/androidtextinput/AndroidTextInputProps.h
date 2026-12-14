@@ -17,7 +17,10 @@
 #include <react/renderer/components/textinput/BaseTextInputProps.h>
 #include <react/renderer/components/textinput/basePrimitives.h>
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace facebook::react {
 
@@ -168,6 +171,9 @@ class AndroidTextInputProps final : public BaseTextInputProps {
   // Android distinguishes an unspecified autoCorrect from explicit false.
   bool hasAutoCorrect_{};
   bool hasNumberOfLines_{};
+  // Android also supports ligatures and contextual alternates, which the
+  // shared layout FontVariant bitmask cannot represent.
+  std::optional<std::vector<std::string>> fontVariants_;
 };
 
 } // namespace facebook::react

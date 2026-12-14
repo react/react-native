@@ -10,7 +10,10 @@
 #include <react/renderer/components/textinput/baseConversions.h>
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
+#include <react/renderer/css/CSSFontVariant.h>
+#include <react/renderer/css/CSSValueParser.h>
 #include <react/utils/FloatComparison.h>
+#include <algorithm>
 #include <cmath>
 #include "AndroidTextInputShadowNode.h"
 
@@ -97,17 +100,41 @@ static folly::dynamic stringOrNull(const std::string& value) {
   return value.empty() ? folly::dynamic(nullptr) : folly::dynamic(value);
 }
 
-static folly::dynamic fontVariantArray(
-    const std::optional<FontVariant>& value) {
-  if (!value) {
-    return nullptr;
-  }
+// Use the CSS keyword parser but retain each name for ReactTypefaceUtils.
+struct AndroidFontVariantName {
+  std::string_view name;
+  bool operator==(const AndroidFontVariantName&) const = default;
+};
 
-  // Reuse the Android font variant names and ordering used for text layout.
-  auto variants = toMapBuffer(*value);
-  auto result = folly::dynamic::array();
-  for (MapBuffer::Key i = 0; i < variants.count(); ++i) {
-    result.push_back(variants.getString(i));
+template <>
+struct CSSDataTypeParser<AndroidFontVariantName> {
+  static std::optional<AndroidFontVariantName> consumePreservedToken(
+      const CSSPreservedToken& token) {
+    if (!CSSDataTypeParser<CSSFontVariant>::consumePreservedToken(token)) {
+      return std::nullopt;
+    }
+    return AndroidFontVariantName{token.stringValue()};
+  }
+};
+
+static std::optional<std::vector<std::string>> parseFontVariants(
+    const RawValue& value) {
+  if (value.hasType<std::vector<std::string>>()) {
+    return (std::vector<std::string>)value;
+  }
+  if (!value.hasType<std::string>()) {
+    return std::nullopt;
+  }
+  using Names = CSSWhitespaceSeparatedList<AndroidFontVariantName>;
+  auto input = (std::string)value;
+  auto parsed = parseCSSProperty<Names>(input);
+  std::vector<std::string> result;
+  if (auto* names = std::get_if<Names>(&parsed)) {
+    result.reserve(names->size());
+    for (auto variant : *names) {
+      auto& name = result.emplace_back(variant.name);
+      std::transform(name.begin(), name.end(), name.begin(), toLower);
+    }
   }
   return result;
 }
@@ -273,6 +300,9 @@ AndroidTextInputProps::AndroidTextInputProps(
       hasPaddingEnd(hasValue(rawProps, sourceProps.hasPaddingEnd, "paddingEnd")),
       hasAutoCorrect_(hasValue(rawProps, sourceProps.hasAutoCorrect_, "autoCorrect")),
       hasNumberOfLines_(hasValue(rawProps, sourceProps.hasNumberOfLines_, "numberOfLines")) {
+  const auto* variants = rawProps.at("fontVariant");
+  fontVariants_ =
+      variants ? parseFontVariants(*variants) : sourceProps.fontVariants_;
 }
 
 #define TEXT_INPUT_EVENT_CASE(eventType)                                 \
@@ -332,6 +362,9 @@ void AndroidTextInputProps::setProp(
     TEXT_INPUT_EVENT_CASE(ContentSizeChange);
     TEXT_INPUT_EVENT_CASE(Scroll);
 
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("fontVariant"):
+      fontVariants_ = parseFontVariants(value);
+      return;
     case CONSTEXPR_RAW_PROPS_KEY_HASH("numberOfLines"): {
       hasNumberOfLines_ = value.hasValue();
       fromRawValue(context, value, numberOfLines, defaults.numberOfLines);
@@ -750,8 +783,8 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
     result["fontFamily"] = stringOrNull(fontFamily);
   }
 
-  if (textAttributes.fontVariant != oldProps->textAttributes.fontVariant) {
-    result["fontVariant"] = fontVariantArray(textAttributes.fontVariant);
+  if (fontVariants_ != oldProps->fontVariants_) {
+    result["fontVariant"] = fontVariants_ ? toDynamic(*fontVariants_) : nullptr;
   }
 
   if (textAttributes.fontVariationSettings !=

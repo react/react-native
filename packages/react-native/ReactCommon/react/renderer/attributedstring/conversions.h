@@ -474,7 +474,9 @@ parseProcessedFontVariant(const PropsParserContext & /*context*/, const RawValue
         result = (FontVariant)((int)result | (int)FontVariant::StylisticNineteen);
       } else if (item == "stylistic-twenty") {
         result = (FontVariant)((int)result | (int)FontVariant::StylisticTwenty);
-      } else {
+      } else if (!parseCSSKeyword<CSSFontVariant>(item)) {
+        // Valid CSS features such as ligatures can be handled by the platform
+        // even when they have no corresponding layout bit.
         LOG(ERROR) << "Unsupported FontVariant value: " << item;
       }
     }
