@@ -15,6 +15,11 @@ namespace facebook::react {
 
 class ReactNativeFeatureFlagsOverridesOSSStable : public ReactNativeFeatureFlagsDefaults {
  public:
+  bool enableImmediateUpdateModeForScrollContentView() override
+  {
+    return true;
+  }
+
   bool optimizedAnimatedPropUpdates() override
   {
     return true;
