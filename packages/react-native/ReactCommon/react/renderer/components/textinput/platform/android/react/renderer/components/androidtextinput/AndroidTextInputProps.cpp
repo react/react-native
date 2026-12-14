@@ -6,13 +6,13 @@
  */
 
 #include "AndroidTextInputProps.h"
-#include "AndroidTextInputShadowNode.h"
 #include <react/renderer/components/image/conversions.h>
 #include <react/renderer/components/textinput/baseConversions.h>
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
 #include <react/utils/FloatComparison.h>
 #include <cmath>
+#include "AndroidTextInputShadowNode.h"
 
 namespace facebook::react {
 
@@ -97,7 +97,8 @@ static folly::dynamic stringOrNull(const std::string& value) {
   return value.empty() ? folly::dynamic(nullptr) : folly::dynamic(value);
 }
 
-static folly::dynamic fontVariantArray(const std::optional<FontVariant>& value) {
+static folly::dynamic fontVariantArray(
+    const std::optional<FontVariant>& value) {
   if (!value) {
     return nullptr;
   }
@@ -299,22 +300,12 @@ void AndroidTextInputProps::setProp(
   switch (hash) {
     RAW_SET_PROP_SWITCH_CASE_BASIC(autoComplete);
     RAW_SET_PROP_SWITCH_CASE_BASIC(returnKeyLabel);
-    case CONSTEXPR_RAW_PROPS_KEY_HASH("numberOfLines"): {
-      hasNumberOfLines_ = value.hasValue();
-      fromRawValue(context, value, numberOfLines, defaults.numberOfLines);
-      return;
-    }
     RAW_SET_PROP_SWITCH_CASE_BASIC(disableFullscreenUI);
     RAW_SET_PROP_SWITCH_CASE_BASIC(textBreakStrategy);
     RAW_SET_PROP_SWITCH_CASE_BASIC(inlineImageLeft);
     RAW_SET_PROP_SWITCH_CASE_BASIC(inlineImagePadding);
     RAW_SET_PROP_SWITCH_CASE_BASIC(importantForAutofill);
     RAW_SET_PROP_SWITCH_CASE_BASIC(showSoftInputOnFocus);
-    case CONSTEXPR_RAW_PROPS_KEY_HASH("autoCorrect"): {
-      hasAutoCorrect_ = value.hasValue();
-      fromRawValue(context, value, autoCorrect, defaults.autoCorrect);
-      return;
-    }
     RAW_SET_PROP_SWITCH_CASE_BASIC(allowFontScaling);
     RAW_SET_PROP_SWITCH_CASE_BASIC(maxFontSizeMultiplier);
     RAW_SET_PROP_SWITCH_CASE_BASIC(keyboardType);
@@ -341,6 +332,16 @@ void AndroidTextInputProps::setProp(
     TEXT_INPUT_EVENT_CASE(ContentSizeChange);
     TEXT_INPUT_EVENT_CASE(Scroll);
 
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("numberOfLines"): {
+      hasNumberOfLines_ = value.hasValue();
+      fromRawValue(context, value, numberOfLines, defaults.numberOfLines);
+      return;
+    }
+    case CONSTEXPR_RAW_PROPS_KEY_HASH("autoCorrect"): {
+      hasAutoCorrect_ = value.hasValue();
+      fromRawValue(context, value, autoCorrect, defaults.autoCorrect);
+      return;
+    }
     case CONSTEXPR_RAW_PROPS_KEY_HASH("value"): {
       fromRawValue(context, value, this->value, {});
       return;
@@ -626,7 +627,7 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
   if (hasNumberOfLines_ != oldProps->hasNumberOfLines_ ||
       numberOfLines != oldProps->numberOfLines) {
     result["numberOfLines"] = hasNumberOfLines_ ? folly::dynamic(numberOfLines)
-                                               : folly::dynamic(nullptr);
+                                                : folly::dynamic(nullptr);
   }
 
   if (disableFullscreenUI != oldProps->disableFullscreenUI) {
@@ -655,8 +656,8 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   if (hasAutoCorrect_ != oldProps->hasAutoCorrect_ ||
       autoCorrect != oldProps->autoCorrect) {
-    result["autoCorrect"] = hasAutoCorrect_ ? folly::dynamic(autoCorrect)
-                                           : folly::dynamic(nullptr);
+    result["autoCorrect"] =
+        hasAutoCorrect_ ? folly::dynamic(autoCorrect) : folly::dynamic(nullptr);
   }
 
   if (textAttributes.allowFontScaling !=
