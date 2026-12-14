@@ -140,6 +140,7 @@ const {
   remotePackageConfig,
   runCodegenAndInstallTemplate,
 } = require('./spm/spm-utils');
+const {usesXcprojFormat} = require('./spm/xcode-project-file');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -758,6 +759,35 @@ function cocoaPodsIntegratedMessage(xcodeprojPath /*: string */) /*: string */ {
   );
 }
 
+/** Why `spm <action>` cannot edit the project, or null when it can. */
+function unsupportedProjectFileMessage(
+  xcodeprojPath /*: string */,
+  action /*: string */,
+) /*: ?string */ {
+  try {
+    if (!usesXcprojFormat(xcodeprojPath)) {
+      return null;
+    }
+  } catch (error) {
+    return error.message;
+  }
+  const name = path.basename(xcodeprojPath);
+  const unsupported =
+    `${name} is stored as project.xcproj, which \`spm ${action}\` cannot ` +
+    'edit. ';
+  return readMarker(xcodeprojPath) != null
+    ? unsupported +
+        'The app still builds, and the Sync build phase still picks up ' +
+        `dependency changes. To run \`spm ${action}\`, restore the ` +
+        'project.pbxproj version of the project from version control. ' +
+        'Converting it back in Xcode assigns new object IDs, which ' +
+        `${SPM_INJECTED_MARKER} does not list.`
+    : unsupported +
+        `Convert it with \`xcodebuild -project ${name} -convert-project ` +
+        `pbxproj\`, run \`spm ${action}\`, then convert it back with ` +
+        '`-convert-project xcproj`.';
+}
+
 // A `:path` or `:podspec` value, in either Ruby hash syntax, that points into
 // the react-native package itself.
 const REACT_NATIVE_POD_SOURCE =
@@ -872,12 +902,13 @@ function resolveAppIosDeploymentTarget(
       xcodeprojPath != null ? readMarker(xcodeprojPath)?.targetUuid : null,
     targetName: args.productName,
   });
-  const value = read ?? MIN_IOS_VERSION_SUPPORTED;
+  const value = read.version ?? MIN_IOS_VERSION_SUPPORTED;
+  const reason = read.error ?? target.error;
   const origin =
-    read != null && xcodeprojPath != null
+    read.version != null && xcodeprojPath != null
       ? `from ${path.basename(xcodeprojPath)}`
       : // `sync` and `scaffold` don't otherwise surface why no project was picked.
-        `react-native default${target.error != null ? `; ${target.error}` : ''}`;
+        `react-native default${reason != null ? `; ${reason}` : ''}`;
   log(`iOS deployment target: ${value} (${origin})`);
   return value;
 }
@@ -903,6 +934,12 @@ async function setupXcodeproj(
     throw new Error(target.error);
   }
   const xcodeprojPath = target.path;
+  const unsupported = unsupportedProjectFileMessage(xcodeprojPath, action);
+  if (unsupported != null) {
+    logError(unsupported);
+    process.exitCode = 1;
+    throw new Error(unsupported);
+  }
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
 
   // No backup is made — git is the safety net. Refuse on a dirty/untracked
@@ -1148,12 +1185,28 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
       args.xcodeprojPath != null
         ? path.resolve(appRoot, args.xcodeprojPath)
         : findInjectedXcodeproj(appRoot);
+    const unsupported =
+      xcodeprojPath != null
+        ? unsupportedProjectFileMessage(xcodeprojPath, action)
+        : null;
+    if (unsupported != null) {
+      logError(unsupported);
+      process.exitCode = 1;
+      return;
+    }
     // removeSpmInjection drops the marker, and the record with it.
     const gitignoreRecord =
       xcodeprojPath != null ? readMarker(xcodeprojPath)?.gitignore : null;
-    const removed =
-      xcodeprojPath != null &&
-      removeSpmInjection({appRoot, xcodeprojPath}).status === 'removed';
+    const removal =
+      xcodeprojPath != null
+        ? removeSpmInjection({appRoot, xcodeprojPath})
+        : null;
+    if (removal?.status === 'refused') {
+      logError(`Cannot remove SPM: ${removal.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    const removed = removal?.status === 'removed';
     if (removed && xcodeprojPath != null) {
       log(`Removed SPM packages from ${path.basename(xcodeprojPath)}.`);
     } else {
@@ -1175,6 +1228,19 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
       log(`To go back to CocoaPods, run \`${podInstall}\`.`);
     }
     return;
+  }
+
+  if (action === 'add' || action === 'update') {
+    const target = resolveInjectionTarget(args, appRoot);
+    const unsupported =
+      target.path != null
+        ? unsupportedProjectFileMessage(target.path, action)
+        : null;
+    if (unsupported != null) {
+      logError(unsupported);
+      process.exitCode = 1;
+      return;
+    }
   }
 
   if (args.deintegrate) {

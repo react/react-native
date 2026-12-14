@@ -213,24 +213,30 @@ describe('resolveIosDeploymentTarget', () => {
   }
 
   it('reads the app value, clamped to the React Native minimum', () => {
-    expect(resolveIosDeploymentTarget({xcodeprojPath: write(RAISED)})).toBe(
-      '16.4',
-    );
+    expect(
+      resolveIosDeploymentTarget({xcodeprojPath: write(RAISED)}).version,
+    ).toBe('16.4');
     expect(
       resolveIosDeploymentTarget({
         xcodeprojPath: write(withProjectSetting(PLAIN_APP, '14.0')),
-      }),
+      }).version,
     ).toBe(MIN_IOS_VERSION_SUPPORTED);
   });
 
-  it('returns null when there is nothing usable to read', () => {
+  it('returns no version when there is nothing usable to read', () => {
     expect(
       resolveIosDeploymentTarget({xcodeprojPath: write(NOTHING_DECLARED)}),
-    ).toBeNull();
-    expect(resolveIosDeploymentTarget({xcodeprojPath: null})).toBeNull();
+    ).toEqual({version: null, error: null});
+    expect(resolveIosDeploymentTarget({xcodeprojPath: null})).toEqual({
+      version: null,
+      error: null,
+    });
+  });
+
+  it('returns why the project could not be read', () => {
     expect(
       resolveIosDeploymentTarget({xcodeprojPath: '/no/such/App.xcodeproj'}),
-    ).toBeNull();
+    ).toEqual({version: null, error: expect.stringContaining('ENOENT')});
   });
 
   it('reads a floor that only an xcconfig on disk declares', () => {
@@ -247,7 +253,7 @@ describe('resolveIosDeploymentTarget', () => {
       'IPHONEOS_DEPLOYMENT_TARGET = 16.4\n',
       'utf8',
     );
-    expect(resolveIosDeploymentTarget({xcodeprojPath})).toBe('16.4');
+    expect(resolveIosDeploymentTarget({xcodeprojPath}).version).toBe('16.4');
   });
 
   it('matches min_ios_version_supported in helpers.rb', () => {

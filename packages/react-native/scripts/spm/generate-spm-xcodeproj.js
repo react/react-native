@@ -68,6 +68,7 @@ const {
   xcconfigIncludes,
   xcconfigReferencePaths,
 } = require('./xcconfig-files');
+const {usesXcprojFormat} = require('./xcode-project-file');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -2480,13 +2481,40 @@ function readScriptPhasesManifest(
 }
 
 /**
+ * Why the marker's record no longer applies to the project, or null when it
+ * does: the UUIDs it lists are valid only while the project keeps the root
+ * object they were derived from.
+ */
+function regeneratedIdsReason(
+  text /*: string */,
+  recordedRootUuid /*: ?string */,
+  xcodeprojPath /*: string */,
+) /*: ?string */ {
+  const rootUuid = findProjectObject(text)?.uuid;
+  if (
+    recordedRootUuid == null ||
+    rootUuid == null ||
+    recordedRootUuid === rootUuid
+  ) {
+    return null;
+  }
+  return (
+    `${path.basename(xcodeprojPath)} has new object IDs since \`spm add\`, so ` +
+    `the edits recorded in ${SPM_INJECTED_MARKER} cannot be found. Xcode ` +
+    'assigns new IDs when it converts a project to project.xcproj and back. ' +
+    'Restore project.pbxproj from version control, to a version from before ' +
+    'the IDs changed.'
+  );
+}
+
+/**
  * Read the `.spm-injected.json` marker of a previously-injected project, or
  * null when absent/unreadable. Used to reconcile generated sources on `update`
  * and to read back a pinned `artifactsVersionOverride` (see below).
  */
 function readMarker(
   xcodeprojPath /*: string */,
-) /*: ?{targetUuid?: ?string, generatedSources?: {[key: string]: Array<string>}, scriptPhases?: {[key: string]: string}, linkedFrameworks?: Array<{id: string, frameworkName: string}>, artifactsVersionOverride?: ?string, configCommand?: ?Array<string>, cxxApiDefines?: unknown, buildSettingChanges?: Array<BuildSettingChange>, xcconfig?: XcconfigRecord, createdArrayFields?: Array<CreatedArrayField>, scheme?: {file?: ?string, created?: ?boolean}, gitignore?: GitignoreRecord, ...} */ {
+) /*: ?{rootUuid?: ?string, targetUuid?: ?string, generatedSources?: {[key: string]: Array<string>}, scriptPhases?: {[key: string]: string}, linkedFrameworks?: Array<{id: string, frameworkName: string}>, artifactsVersionOverride?: ?string, configCommand?: ?Array<string>, cxxApiDefines?: unknown, buildSettingChanges?: Array<BuildSettingChange>, xcconfig?: XcconfigRecord, createdArrayFields?: Array<CreatedArrayField>, scheme?: {file?: ?string, created?: ?boolean}, gitignore?: GitignoreRecord, ...} */ {
   const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
   try {
     return JSON.parse(fs.readFileSync(markerPath, 'utf8'));
@@ -2539,6 +2567,8 @@ class PluginFrameworkMismatchError extends Error {
  * framework's id with its name. For an older marker they come from the embed
  * phase, which cannot pair them: null without one, and null names when the
  * frameworks manifest that tells plugin names from built-in ones is missing.
+ * Null for an older marker on a `project.xcproj` project, where the embed phase
+ * gets a new UUID on each conversion.
  */
 function readLinkedFrameworks(
   appRoot /*: string */,
@@ -2566,6 +2596,9 @@ function readLinkedFrameworks(
   }
 
   // Markers written before `linkedFrameworks` existed: read the embed phase.
+  if (usesXcprojFormat(xcodeprojPath)) {
+    return null;
+  }
   const text = fs.readFileSync(
     path.join(xcodeprojPath, 'project.pbxproj'),
     'utf8',
@@ -2833,6 +2866,14 @@ function injectSpmIntoExistingXcodeproj(
   }
   const original = fs.readFileSync(pbxprojPath, 'utf8');
   const prevMarker = readMarker(xcodeprojPath);
+  const regeneratedIds = regeneratedIdsReason(
+    original,
+    prevMarker?.rootUuid,
+    xcodeprojPath,
+  );
+  if (regeneratedIds != null) {
+    return {status: 'refused', reason: regeneratedIds};
+  }
   // A project injected before the React build settings moved to the generated
   // xcconfig carries them in project.pbxproj. Reversing that record first moves
   // it over, and has to precede planning: a setting the user had without
@@ -3219,11 +3260,15 @@ function configsThatMayInclude(
  * `.spm-injected.json` marker's precise record of every edit, remove only what
  * injection added — leaving any other (user) edits made afterwards intact. No
  * `git checkout`, no prompt. Returns {status:'absent'} when the project was
- * never injected.
+ * never injected, and {status:'refused', reason} when its objects no longer
+ * carry the recorded UUIDs.
  */
 function removeSpmInjection(
   opts /*: {appRoot: string, xcodeprojPath: string} */,
-) /*: {status: 'removed', target: string} | {status: 'absent'} */ {
+) /*:
+  | {status: 'removed', target: string}
+  | {status: 'absent'}
+  | {status: 'refused', reason: string} */ {
   const {appRoot, xcodeprojPath} = opts;
   const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
   if (!fs.existsSync(markerPath)) {
@@ -3232,6 +3277,14 @@ function removeSpmInjection(
   const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   let text = fs.readFileSync(pbxprojPath, 'utf8');
+  const regeneratedIds = regeneratedIdsReason(
+    text,
+    marker.rootUuid,
+    xcodeprojPath,
+  );
+  if (regeneratedIds != null) {
+    return {status: 'refused', reason: regeneratedIds};
+  }
 
   const injectedUuids /*: Array<string> */ = marker.injectedUuids ?? [];
 
