@@ -587,12 +587,12 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
     static dispatch_queue_t releaseQueue = dispatch_queue_create(
         "com.facebook.react.TextLayoutRelease",
         dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL, QOS_CLASS_UTILITY, 0));
-    NSTextStorage *releasedTextStorage = textStorage;
+    __block NSTextStorage *releasedTextStorage = textStorage;
     textStorage = nil;
     layoutManager = nil;
     textContainer = nil;
     dispatch_async(releaseQueue, ^{
-      (void)releasedTextStorage;
+      releasedTextStorage = nil;
     });
   }
 }
