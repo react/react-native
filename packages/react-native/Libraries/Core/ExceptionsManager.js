@@ -12,6 +12,7 @@
 
 import type {ExtendedError} from './ExtendedError';
 
+import {reportExceptionData} from '../../src/private/errorreporting/ErrorReporter';
 import {
   decoratedExtraDataKey,
   getExceptionData,
@@ -59,7 +60,7 @@ function reportException(
         }
         global.RN$notifyOfFatalException?.();
       }
-      NativeExceptionsManager.reportException(data);
+      reportExceptionData(data);
     }
   }
 }
