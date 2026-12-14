@@ -746,6 +746,19 @@ function ContainerBackgroundColorExample(props: {}): React.Node {
 function TextDecorationExample(props: {}): React.Node {
   return (
     <View testID="text-text-decoration">
+      <RNTesterText style={{fontSize: 14}}>
+        By continuing you agree to our{' '}
+        <RNTesterText style={{textDecorationLine: 'underline'}}>
+          Privacy policy
+        </RNTesterText>{' '}
+        and{' '}
+        <RNTesterText style={{textDecorationLine: 'underline'}}>
+          App terms
+        </RNTesterText>
+      </RNTesterText>
+      <RNTesterText style={{fontSize: 28, textDecorationLine: 'underline'}}>
+        Typography gjpqy
+      </RNTesterText>
       <RNTesterText
         style={{textDecorationLine: 'underline', textDecorationStyle: 'solid'}}>
         Solid underline
