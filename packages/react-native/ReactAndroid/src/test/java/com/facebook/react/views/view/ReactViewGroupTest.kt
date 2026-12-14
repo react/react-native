@@ -17,11 +17,16 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
 import com.facebook.react.R
+import com.facebook.react.bridge.JavaOnlyArray
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.HasElevatedDescendantCache
 import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactAccessibilityDelegate
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -440,6 +445,94 @@ class ReactViewGroupTest {
     // cached result must be unaffected.
     HasElevatedDescendantCache.invalidateAncestors(inner)
     assertThat(outer.hasOverlappingRendering()).isTrue()
+  }
+
+  @Test
+  fun `accessibilityOrder - keeps actionable named view without initializing node info`() {
+    val container = ReactViewGroup(context).apply { axOrderList = mutableListOf("actionable-row") }
+    var initNodeInfoCalls = 0
+    val row =
+        object : ReactViewGroup(context) {
+          override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            initNodeInfoCalls++
+            super.onInitializeAccessibilityNodeInfo(info)
+          }
+        }
+    row.isFocusable = false
+    row.setTag(R.id.view_tag_native_id, "actionable-row")
+    row.setTag(
+        R.id.accessibility_actions,
+        JavaOnlyArray.of(JavaOnlyMap.of("name", "activate")),
+    )
+    val child = View(context).apply { isFocusable = true }
+    row.addView(child)
+    container.addView(row)
+
+    val outChildren = ArrayList<View>()
+    container.addChildrenForAccessibility(outChildren)
+
+    assertThat(outChildren).containsExactly(row)
+    assertThat(initNodeInfoCalls).isZero()
+  }
+
+  @Test
+  fun `accessibilityOrder - includes button role, clickable, and screenReaderFocusable`() {
+    val buttonRoleView =
+        ReactViewGroup(context).apply {
+          isFocusable = false
+          setTag(R.id.view_tag_native_id, "role-button")
+          setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.BUTTON)
+        }
+    val clickableView =
+        ReactViewGroup(context).apply {
+          isFocusable = false
+          isClickable = true
+          setTag(R.id.view_tag_native_id, "clickable")
+        }
+    val screenReaderFocusableView =
+        ReactViewGroup(context).apply {
+          isFocusable = false
+          ViewCompat.setScreenReaderFocusable(this, true)
+          setTag(R.id.view_tag_native_id, "sr-focusable")
+        }
+    val container =
+        ReactViewGroup(context).apply {
+          axOrderList = mutableListOf("role-button", "clickable", "sr-focusable")
+          addView(buttonRoleView)
+          addView(clickableView)
+          addView(screenReaderFocusableView)
+        }
+
+    val outChildren = ArrayList<View>()
+    container.addChildrenForAccessibility(outChildren)
+
+    assertThat(outChildren)
+        .containsExactly(buttonRoleView, clickableView, screenReaderFocusableView)
+  }
+
+  @Test
+  fun `accessibilityOrder - flattens plain non-focusable grouping container`() {
+    val group =
+        ReactViewGroup(context).apply {
+          isFocusable = false
+          setTag(R.id.view_tag_native_id, "group")
+        }
+    val child =
+        View(context).apply {
+          isFocusable = true
+          importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+    group.addView(child)
+    val container =
+        ReactViewGroup(context).apply {
+          axOrderList = mutableListOf("group")
+          addView(group)
+        }
+
+    val outChildren = ArrayList<View>()
+    container.addChildrenForAccessibility(outChildren)
+
+    assertThat(outChildren).containsExactly(child)
   }
 
   // Mirrors the ViewManager mount/unmount hooks: attach/detach the child, then refresh the cache.
