@@ -27,12 +27,16 @@ struct PropsSnapshot {
   std::optional<std::string> text;
 };
 
-struct SurfaceContext {
-  std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>> pendingMap, map;
-  std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> pendingFamilies, families;
-};
+using FamilySet = std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>;
+using PendingSnapshotMap = std::unordered_map<Tag, std::shared_ptr<PropsSnapshot>>;
+using SnapshotMap = std::unordered_map<Tag, std::shared_ptr<const PropsSnapshot>>;
 
-using SnapshotMap = std::unordered_map<Tag, std::unique_ptr<PropsSnapshot>>;
+struct SurfaceContext {
+  PendingSnapshotMap pendingMap;
+  std::shared_ptr<const SnapshotMap> map;
+  FamilySet pendingFamilies;
+  std::shared_ptr<const FamilySet> families;
+};
 
 /*
  * Merges raw animated props per key, like the props merged by the animation
@@ -53,7 +57,7 @@ class AnimatedPropsRegistry {
   void initializeSurface(SurfaceId surfaceId);
   void clear(SurfaceId surfaceId);
   void clearOnSurfaceStop(SurfaceId surfaceId);
-  std::pair<std::unordered_set<std::shared_ptr<const ShadowNodeFamily>> &, SnapshotMap &> getMap(SurfaceId surfaceId);
+  std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>> getMap(SurfaceId surfaceId);
 
  private:
   std::unordered_map<SurfaceId, SurfaceContext> surfaceContexts_;

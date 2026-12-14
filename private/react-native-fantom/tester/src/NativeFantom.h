@@ -78,6 +78,8 @@ class NativeFantom : public NativeFantomCxxSpec<NativeFantom> {
  public:
   NativeFantom(TesterAppDelegate &appDelegate, std::shared_ptr<CallInvoker> jsInvoker);
 
+  jsi::Array captureNativeErrors(jsi::Runtime &runtime, const jsi::Function &callback);
+
   SurfaceId startSurface(
       jsi::Runtime &runtime,
       double viewportWidth,
@@ -88,6 +90,13 @@ class NativeFantom : public NativeFantomCxxSpec<NativeFantom> {
       double viewportOffsetY);
 
   void stopSurface(jsi::Runtime &runtime, SurfaceId surfaceId);
+
+  void updateSurfaceConstraints(
+      jsi::Runtime &runtime,
+      SurfaceId surfaceId,
+      double viewportWidth,
+      double viewportHeight,
+      double devicePixelRatio);
 
   void produceFramesForDuration(jsi::Runtime &runtime, double milliseconds);
 

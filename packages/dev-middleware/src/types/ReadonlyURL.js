@@ -11,7 +11,7 @@
 /**
  * A readonly view of URLSearchParams that only exposes read operations.
  */
-export interface ReadonlyURLSearchParams {
+export interface ReadonlyURLSearchParams extends Iterable<[string, string]> {
   get(name: string): string | null;
   getAll(name: string): Array<string>;
   has(name: string, value?: string): boolean;
@@ -25,7 +25,6 @@ export interface ReadonlyURLSearchParams {
     thisArg?: any,
   ): void;
   toString(): string;
-  @@iterator(): Iterator<[string, string]>;
 }
 
 /**

@@ -1514,7 +1514,7 @@ inline MapBuffer toMapBuffer(const AttributedString &attributedString)
   auto fragmentsBuilder = MapBufferBuilder();
 
   int index = 0;
-  for (auto fragment : attributedString.getFragments()) {
+  for (const auto &fragment : attributedString.getFragments()) {
     fragmentsBuilder.putMapBuffer(index++, toMapBuffer(fragment));
   }
 

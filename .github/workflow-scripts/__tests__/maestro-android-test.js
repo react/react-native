@@ -97,8 +97,36 @@ describe('Maestro Android runner', () => {
     const finalState = loadState(statePath);
     expect(Object.values(finalState.flows)).toEqual([
       {status: 'passed', attempts: 1},
-      {status: 'passed', attempts: 2},
+      {
+        status: 'passed',
+        attempts: 2,
+        failures: [{attempt: 1, error: 'failed assertion'}],
+      },
       {status: 'passed', attempts: 1},
+    ]);
+  });
+
+  it('caps the length of recorded failures but keeps the full latest error', () => {
+    const flow = path.join(temporaryDirectory, 'flow.yml');
+    const statePath = path.join(temporaryDirectory, 'state', 'results.json');
+    const message = 'x'.repeat(1500);
+
+    expect(() =>
+      executeFlowSuite({
+        flows: [flow],
+        appId: 'com.example',
+        state: loadState(statePath),
+        statePath,
+        executeFlow: () => {
+          throw new Error(message);
+        },
+      }),
+    ).toThrow('1 Maestro flow(s) failed');
+
+    const [result] = Object.values(loadState(statePath).flows);
+    expect(result.error).toBe(message);
+    expect(result.failures).toEqual([
+      {attempt: 1, error: message.slice(0, 1000)},
     ]);
   });
 });

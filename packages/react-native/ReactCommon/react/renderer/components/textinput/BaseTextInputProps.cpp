@@ -171,8 +171,20 @@ void BaseTextInputProps::setProp(
         paDefaults,
         value,
         paragraphAttributes,
+        textWidthMode,
+        "experimental_textWidthMode");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults,
+        value,
+        paragraphAttributes,
         adjustsFontSizeToFit,
         "adjustsFontSizeToFit");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults,
+        value,
+        paragraphAttributes,
+        minimumFontScale,
+        "minimumFontScale");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,
@@ -191,6 +203,10 @@ void BaseTextInputProps::setProp(
         paragraphAttributes,
         android_hyphenationFrequency,
         "android_hyphenationFrequency");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults, value, paragraphAttributes, lineBreak, "lineBreak");
+    REBUILD_FIELD_SWITCH_CASE(
+        paDefaults, value, paragraphAttributes, wordBreak, "wordBreak");
     REBUILD_FIELD_SWITCH_CASE(
         paDefaults,
         value,

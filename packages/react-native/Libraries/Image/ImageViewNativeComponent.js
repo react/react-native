@@ -97,6 +97,12 @@ export const __INTERNAL_VIEW_CONFIG: PartialViewConfig =
           borderRadius: true,
           headers: true,
           shouldNotifyLoadEvents: true,
+          // Native sends only the load events that have a handler.
+          onLoadStart: true,
+          onProgress: true,
+          onLoad: true,
+          onLoadEnd: true,
+          onError: true,
           overlayColor: colorAttribute,
           borderColor: colorAttribute,
           accessible: true,

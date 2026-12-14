@@ -22,6 +22,11 @@ import flattenStyle from '../../StyleSheet/flattenStyle';
 import Platform from '../../Utilities/Platform';
 import * as React from 'react';
 
+/**
+ * TouchableOpacity is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @deprecated
+ */
 export type TouchableOpacityInstance = HostInstance;
 
 export type TouchableOpacityTVProps = Readonly<{
@@ -74,6 +79,12 @@ type TouchableOpacityBaseProps = Readonly<{
   hostRef?: ?React.RefSetter<TouchableOpacityInstance>,
 }>;
 
+/**
+ * TouchableOpacity is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ */
 export type TouchableOpacityProps = Readonly<{
   ...TouchableWithoutFeedbackProps,
   ...TouchableOpacityTVProps,
@@ -90,9 +101,11 @@ type TouchableOpacityState = Readonly<{
  *
  * Opacity is controlled by wrapping the children in an `Animated.View`, which is added to the view hierarchy. Be aware that this can affect layout.
  *
- * If you need more extensive and future-proof touch handling, use `Pressable`.
+ * TouchableOpacity is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
  *
- * @see https://reactnative.dev/docs/touchableopacity
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
  */
 class TouchableOpacity extends React.Component<
   TouchableOpacityProps,
@@ -292,6 +305,15 @@ class TouchableOpacity extends React.Component<
   }
 }
 
+/**
+ * A wrapper for making views respond properly to touches. On press down, the opacity of the wrapped view is decreased, dimming it.
+ *
+ * TouchableOpacity is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ *
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ */
 const Touchable: component(
   ref?: React.RefSetter<TouchableOpacityInstance>,
   ...props: TouchableOpacityProps

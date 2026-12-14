@@ -75,7 +75,7 @@ void AnimatedPropsRegistry::update(
       const auto& animatedProps = mutation.props;
       auto it = pendingMap.find(tag);
       if (it == pendingMap.end()) {
-        it = pendingMap.insert_or_assign(tag, std::make_unique<PropsSnapshot>())
+        it = pendingMap.insert_or_assign(tag, std::make_shared<PropsSnapshot>())
                  .first;
       }
       auto& snapshot = it->second;
@@ -113,47 +113,63 @@ void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
   surfaceContexts_.try_emplace(surfaceId);
 }
 
-std::pair<
-    std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>&,
-    SnapshotMap&>
+std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>>
 AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
   auto& [pendingMap, map, pendingFamilies, families] =
       surfaceContexts_[surfaceId];
 
-  for (auto& family : pendingFamilies) {
-    families.insert(family);
+  if (!pendingFamilies.empty()) {
+    auto nextFamilies = families ? std::make_shared<FamilySet>(*families)
+                                 : std::make_shared<FamilySet>();
+    nextFamilies->merge(pendingFamilies);
+    pendingFamilies.clear();
+    families = std::move(nextFamilies);
   }
-  for (auto& [tag, propsSnapshot] : pendingMap) {
-    auto currentIt = map.find(tag);
-    if (currentIt == map.end()) {
-      map.insert_or_assign(tag, std::move(propsSnapshot));
-    } else {
-      auto& currentSnapshot = currentIt->second;
-      if (propsSnapshot->rawProps) {
-        if (currentSnapshot->rawProps) {
-          mergeAnimatedRawProps(
-              *currentSnapshot->rawProps, *propsSnapshot->rawProps);
-        } else {
-          currentSnapshot->rawProps = std::move(propsSnapshot->rawProps);
-        }
-      }
-      if (propsSnapshot->text) {
-        currentSnapshot->text = std::move(propsSnapshot->text);
-      }
-      if (!currentSnapshot->props) {
-        currentSnapshot->props = std::move(propsSnapshot->props);
-        currentSnapshot->propNames = std::move(propsSnapshot->propNames);
+  if (!pendingMap.empty()) {
+    auto nextMap = map ? std::make_shared<SnapshotMap>(*map)
+                       : std::make_shared<SnapshotMap>();
+    for (auto& [tag, propsSnapshot] : pendingMap) {
+      auto currentIt = nextMap->find(tag);
+      if (currentIt == nextMap->end()) {
+        nextMap->insert_or_assign(tag, std::move(propsSnapshot));
       } else {
-        for (auto& propName : propsSnapshot->propNames) {
-          currentSnapshot->propNames.insert(propName);
-          updateProp(propName, *currentSnapshot->props, *propsSnapshot);
+        const auto& currentSnapshot = currentIt->second;
+        auto merged = std::make_shared<PropsSnapshot>();
+        if (currentSnapshot->rawProps) {
+          merged->rawProps =
+              std::make_unique<folly::dynamic>(*currentSnapshot->rawProps);
         }
+        if (propsSnapshot->rawProps) {
+          if (merged->rawProps) {
+            mergeAnimatedRawProps(*merged->rawProps, *propsSnapshot->rawProps);
+          } else {
+            merged->rawProps = std::move(propsSnapshot->rawProps);
+          }
+        }
+        if (propsSnapshot->text) {
+          merged->text = std::move(propsSnapshot->text);
+        } else {
+          merged->text = currentSnapshot->text;
+        }
+        if (!currentSnapshot->props) {
+          merged->props = std::move(propsSnapshot->props);
+          merged->propNames = std::move(propsSnapshot->propNames);
+        } else {
+          merged->props =
+              std::make_unique<BaseViewProps>(*currentSnapshot->props);
+          merged->propNames = currentSnapshot->propNames;
+          for (auto& propName : propsSnapshot->propNames) {
+            merged->propNames.insert(propName);
+            updateProp(propName, *merged->props, *propsSnapshot);
+          }
+        }
+        currentIt->second = std::move(merged);
       }
     }
+    pendingMap.clear();
+    map = std::move(nextMap);
   }
-  pendingMap.clear();
-  pendingFamilies.clear();
 
   return {families, map};
 }
@@ -163,8 +179,8 @@ void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {
   if (auto it = surfaceContexts_.find(surfaceId);
       it != surfaceContexts_.end()) {
     auto& surfaceContext = it->second;
-    surfaceContext.families.clear();
-    surfaceContext.map.clear();
+    surfaceContext.families.reset();
+    surfaceContext.map.reset();
   }
 }
 

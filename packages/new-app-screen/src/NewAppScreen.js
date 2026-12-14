@@ -14,11 +14,11 @@ import {ThemedText, useTheme} from './Theme';
 import * as React from 'react';
 import {
   Image,
+  Pressable,
   ReactNativeVersion,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableHighlight,
   View,
   useColorScheme,
   useWindowDimensions,
@@ -92,27 +92,29 @@ export default function NewAppScreen({
           <View style={styles.linksContainer}>
             <ThemedText style={styles.linksTitle}>Learn & Explore</ThemedText>
             {Links.map(({title, description, url}, i) => (
-              <TouchableHighlight
+              <Pressable
                 key={i}
-                activeOpacity={0.6}
-                underlayColor={colors.background}
                 onPress={() => openURLInBrowser(url)}
-                style={[
+                style={({pressed}) => [
                   styles.link,
-                  // eslint-disable-next-line react-native/no-inline-styles
                   {
                     maxWidth: isLargeScreen ? 240 : 360,
                     borderColor: colors.cardOutline,
-                    backgroundColor: colors.cardBackground,
+                    backgroundColor: pressed
+                      ? colors.background
+                      : colors.cardBackground,
                   },
                 ]}>
-                <View>
-                  <ThemedText style={styles.linkText}>{title}</ThemedText>
-                  <ThemedText style={{color: colors.textSecondary}}>
-                    {description}
-                  </ThemedText>
-                </View>
-              </TouchableHighlight>
+                {({pressed}) => (
+                  // eslint-disable-next-line react-native/no-inline-styles
+                  <View style={{opacity: pressed ? 0.6 : 1}}>
+                    <ThemedText style={styles.linkText}>{title}</ThemedText>
+                    <ThemedText style={{color: colors.textSecondary}}>
+                      {description}
+                    </ThemedText>
+                  </View>
+                )}
+              </Pressable>
             ))}
           </View>
         </View>
@@ -135,6 +137,7 @@ function getHermesLabel(): React.Node {
   }
 
   return (
+    // $FlowFixMe[incompatible-type]
     <ThemedText color="secondary" style={styles.label}>
       JS Engine: Hermes ({RuntimeVersion.hermes})
     </ThemedText>

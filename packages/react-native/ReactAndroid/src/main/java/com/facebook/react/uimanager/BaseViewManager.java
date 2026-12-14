@@ -157,6 +157,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#4493
     view.setNextFocusDownId(View.NO_ID);
     view.setNextFocusForwardId(View.NO_ID);
+    view.setNextFocusLeftId(View.NO_ID);
     view.setNextFocusRightId(View.NO_ID);
     view.setNextFocusUpId(View.NO_ID);
 
@@ -401,12 +402,29 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.ACCESSIBILITY_STATE)
   public void setViewState(@NonNull T view, @Nullable ReadableMap accessibilityState) {
+    if (accessibilityState != null
+        && accessibilityState.hasKey("disabled")
+        && !accessibilityState.isNull("disabled")) {
+      boolean disabled = accessibilityState.getBoolean("disabled");
+      view.setEnabled(!disabled);
+      view.setTag(R.id.accessibility_state_disabled, disabled);
+    } else {
+      if (Boolean.TRUE.equals(view.getTag(R.id.accessibility_state_disabled))) {
+        resetDisabledFromAccessibilityState(view);
+      }
+      view.setTag(R.id.accessibility_state_disabled, null);
+    }
     if (accessibilityState == null) {
-      resetDisabledFromAccessibilityState(view);
+      view.setTag(R.id.accessibility_state, null);
+      view.setTag(R.id.accessibility_state_expanded, null);
+      view.setSelected(false);
+      updateViewContentDescription(view);
       return;
     }
     if (accessibilityState.hasKey("expanded")) {
       view.setTag(R.id.accessibility_state_expanded, accessibilityState.getBoolean("expanded"));
+    } else {
+      view.setTag(R.id.accessibility_state_expanded, null);
     }
     if (accessibilityState.hasKey("selected")) {
       boolean prevSelected = view.isSelected();
@@ -424,17 +442,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       view.setSelected(false);
     }
     view.setTag(R.id.accessibility_state, accessibilityState);
-    if (accessibilityState.hasKey("disabled") && !accessibilityState.isNull("disabled")) {
-      boolean disabled = accessibilityState.getBoolean("disabled");
-      view.setEnabled(!disabled);
-      view.setTag(R.id.accessibility_state_disabled, disabled);
-    } else {
-      resetDisabledFromAccessibilityState(view);
-    }
 
     // For states which don't have corresponding methods in
     // AccessibilityNodeInfo, update the view's content description
     // here
+    updateViewContentDescription(view);
 
     final ReadableMapKeySetIterator i = accessibilityState.keySetIterator();
     while (i.hasNextKey()) {
@@ -443,7 +455,6 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
           || state.equals(STATE_EXPANDED)
           || (state.equals(STATE_CHECKED)
               && accessibilityState.getType(STATE_CHECKED) == ReadableType.String)) {
-        updateViewContentDescription(view);
         break;
       } else if (view.isAccessibilityFocused()) {
         // Internally Talkback ONLY uses TYPE_VIEW_CLICKED for "checked" and
@@ -456,12 +467,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     }
   }
 
-  private static void resetDisabledFromAccessibilityState(@NonNull View view) {
-    if (Boolean.TRUE.equals(view.getTag(R.id.accessibility_state_disabled))) {
-      view.setEnabled(true);
-    }
-    view.setTag(R.id.accessibility_state_disabled, null);
-  }
+  protected void resetDisabledFromAccessibilityState(@NonNull T view) {}
 
   private void updateViewContentDescription(@NonNull T view) {
     final String accessibilityLabel = (String) view.getTag(R.id.accessibility_label);

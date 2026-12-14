@@ -10,9 +10,8 @@
 
 import type {ExtendedError} from '../../../../Libraries/Core/ExtendedError';
 
-import ExceptionsManager, {
-  SyntheticError,
-} from '../../../../Libraries/Core/ExceptionsManager';
+import ExceptionsManager from '../../../../Libraries/Core/ExceptionsManager';
+import SyntheticError from '../../errorreporting/SyntheticError';
 import * as React from 'react';
 
 type ErrorInfo = {
@@ -40,7 +39,6 @@ function getExtendedError(
     error = new SyntheticError('Unspecified error') as ExtendedError;
   }
   try {
-    // $FlowFixMe[incompatible-use] this is in try/catch.
     error.componentStack = errorInfo.componentStack;
     error.isComponentError = true;
   } catch {

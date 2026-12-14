@@ -537,12 +537,6 @@ void ReactInstance::initializeRuntime(
 
     defineReadOnlyGlobal(
         runtime,
-        "RN$useAlwaysAvailableJSErrorHandling",
-        jsi::Value(
-            ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling()));
-
-    defineReadOnlyGlobal(
-        runtime,
         "RN$isRuntimeReady",
         jsi::Function::createFromHostFunction(
             runtime,
@@ -623,11 +617,8 @@ void ReactInstance::initializeRuntime(
 
               auto isFatal = isTruthy(runtime, args[1]);
 
-              if (!ReactNativeFeatureFlags::
-                      useAlwaysAvailableJSErrorHandling()) {
-                if (jsErrorHandler->isRuntimeReady()) {
-                  return jsi::Value(false);
-                }
+              if (jsErrorHandler->isRuntimeReady()) {
+                return jsi::Value(false);
               }
 
               auto jsError =

@@ -19,6 +19,7 @@ import type {BabelCoreOptions, Plugins, TransformResult} from '@babel/core';
 import type {File as BabelNodeFile} from '@babel/types';
 import type {
   BabelTransformer,
+  BabelTransformerArgs,
   MetroBabelFileMetadata,
 } from 'metro-babel-transformer';
 */
@@ -139,9 +140,7 @@ const getBabelRC = (function () {
  */
 function buildBabelConfig(
   filename /*: string */,
-  /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
-   * LTI update could not be added via codemod */
-  options,
+  options /*: BabelTransformerArgs['options'] */,
   plugins /*:: ?: Plugins*/ = [],
 ) /*: BabelCoreOptions*/ {
   const babelRC = getBabelRC(options);
@@ -170,7 +169,10 @@ function buildBabelConfig(
     ...plugins,
   ]);
 
-  if (options.dev && options.hot) {
+  // Callers that don't define `$RefreshReg$` and `$RefreshSig$` (e.g. Jest)
+  // opt out with `hot: false`. Metro doesn't pass `hot`.
+  // $FlowFixMe[prop-missing] `hot` is our own option, not one of Metro's.
+  if (options.dev && options.hot !== false) {
     // Note: this intentionally doesn't include the path separator because
     // I'm not sure which one it should use on Windows, and false positives
     // are unlikely anyway. If you later decide to include the separator,

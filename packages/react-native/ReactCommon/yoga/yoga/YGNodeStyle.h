@@ -69,6 +69,9 @@ YG_EXPORT float YGNodeStyleGetFlexGrow(YGNodeConstRef node);
 YG_EXPORT void YGNodeStyleSetFlexShrink(YGNodeRef node, float flexShrink);
 YG_EXPORT float YGNodeStyleGetFlexShrink(YGNodeConstRef node);
 
+YG_EXPORT void YGNodeStyleSetOrder(YGNodeRef node, int order);
+YG_EXPORT int YGNodeStyleGetOrder(YGNodeConstRef node);
+
 YG_EXPORT void YGNodeStyleSetFlexBasis(YGNodeRef node, float flexBasis);
 YG_EXPORT void YGNodeStyleSetFlexBasisPercent(YGNodeRef node, float flexBasis);
 YG_EXPORT void YGNodeStyleSetFlexBasisAuto(YGNodeRef node);

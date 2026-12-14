@@ -1255,6 +1255,7 @@ declare module '@babel/generator' {
     code?: string | {[filename: string]: string, ...},
   ) => GeneratorResult;
 
+  // $FlowFixMe[name-already-bound]
   declare export default (
     ast: BabelNode,
     options?: Options,

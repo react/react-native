@@ -28,7 +28,6 @@ jest.useRealTimers();
 
 jest.setTimeout(10000);
 
-const fetchOriginal = fetch;
 const fetchSpy: JestMockFn<
   Parameters<typeof fetch>,
   ReturnType<typeof fetch>,
@@ -39,7 +38,7 @@ describe.each(['HTTP', 'HTTPS'])(
   protocol => {
     // Inspector proxy tests are using a self-signed certificate for HTTPS tests.
     if (protocol === 'HTTPS') {
-      withFetchSelfSignedCertsForAllTests(fetchSpy, fetchOriginal);
+      withFetchSelfSignedCertsForAllTests(fetchSpy);
     }
 
     const serverRef = withServerForEachTest({
@@ -68,7 +67,6 @@ describe.each(['HTTP', 'HTTPS'])(
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         },
       );
       try {
@@ -108,7 +106,6 @@ describe.each(['HTTP', 'HTTPS'])(
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         },
       );
       try {
@@ -147,7 +144,6 @@ describe.each(['HTTP', 'HTTPS'])(
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         },
         {
           deviceHostHeader: '192.168.0.123:' + serverRef.port,
@@ -189,7 +185,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
             {
               deviceHostHeader: sourceHost,
@@ -224,7 +219,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
             {
               deviceHostHeader: sourceHost,
@@ -271,7 +265,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
             {
               debuggerHeaders: {
@@ -356,7 +349,6 @@ describe.each(['HTTP', 'HTTPS'])(
                 app: 'bar-app',
                 id: 'page1',
                 title: 'bar-title',
-                vm: 'bar-vm',
               },
               {
                 deviceHostHeader: sourceHost,
@@ -396,7 +388,6 @@ describe.each(['HTTP', 'HTTPS'])(
           app: 'bar-app',
           id: 'page1',
           title: 'bar-title',
-          vm: 'bar-vm',
         },
         {
           deviceHostHeader: '127.0.0.1:' + serverRef.port,
@@ -431,7 +422,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         );
         try {
@@ -479,7 +469,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         );
 
@@ -528,7 +517,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         );
 
@@ -581,7 +569,6 @@ describe.each(['HTTP', 'HTTPS'])(
         capabilities: {
           nativeSourceCodeFetching: true,
         },
-        vm: 'bar-vm',
       };
 
       describe('Debugger.scriptParsed', () => {

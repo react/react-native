@@ -10,6 +10,10 @@ appId: ${APP_ID}
     timeout: 15000
 - tapOn:
     id: 'scroll_to_bottom_button'
+- extendedWaitUntil:
+    visible:
+      id: 'scroll_position_bottom'
+    timeout: 5000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot:
@@ -18,6 +22,10 @@ appId: ${APP_ID}
       id: 'scroll_vertical'
 - tapOn:
     id: 'scroll_to_top_button'
+- extendedWaitUntil:
+    visible:
+      id: 'scroll_position_top'
+    timeout: 5000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot:

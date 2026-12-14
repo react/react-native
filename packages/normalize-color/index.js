@@ -26,12 +26,9 @@ function normalizeColor(color) {
     return null;
   }
 
-  if (cachedColors.has(color)) {
-    // Map iteration order follows insertion order, so re-inserting on every
-    // hit keeps the least-recently-used entry first.
-    const cachedColor = cachedColors.get(color);
-    cachedColors.delete(color);
-    cachedColors.set(color, cachedColor);
+  // A single get() is faster than LRU and most apps don't fill the color cache
+  const cachedColor = cachedColors.get(color);
+  if (cachedColor !== undefined) {
     return cachedColor;
   }
   const normalizedColor = parseColorString(color);

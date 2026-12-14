@@ -177,3 +177,18 @@ it('returns the same color when it is already normalized', () => {
   const normalizedColor = normalizeColor('red') || 0;
   expect(normalizeColor(normalizedColor)).toBe(normalizedColor);
 });
+
+it('returns a cached 0 or null without parsing again', () => {
+  for (const [color, expected] of [
+    ['#0000', 0x00000000],
+    ['not a color', null],
+  ]) {
+    expect(normalizeColor(color)).toBe(expected);
+    const exec = jest.spyOn(RegExp.prototype, 'exec');
+    const cached = normalizeColor(color);
+    const execCalls = exec.mock.calls.length;
+    exec.mockRestore();
+    expect(cached).toBe(expected);
+    expect(execCalls).toBe(0);
+  }
+});

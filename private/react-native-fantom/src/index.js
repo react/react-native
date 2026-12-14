@@ -9,6 +9,7 @@
  */
 
 import type {DisplayMetrics} from '../../../packages/react-native/Libraries/Utilities/Dimensions';
+import type {NativeErrorReport} from '../../../packages/react-native/src/private/testing/fantom/specs/NativeFantom';
 import type {HostPlatform} from './Constants';
 import type {
   FantomRenderedOutput,
@@ -184,6 +185,22 @@ class Root {
     return NativeFantom.takeMountingManagerLogs(this.#surfaceId);
   }
 
+  /**
+   * Changes the root's native surface constraints without rendering React,
+   * updating Dimensions, or flushing pending work.
+   */
+  updateSurfaceConstraints(width: number, height: number): void {
+    if (this.#destroyed) {
+      throw new Error('Cannot resize a destroyed root.');
+    }
+    NativeFantom.updateSurfaceConstraints(
+      this.#surfaceId,
+      width,
+      height,
+      this.#devicePixelRatio,
+    );
+  }
+
   destroy() {
     // TODO: check for leaks.
     NativeFantom.stopSurface(this.#surfaceId);
@@ -265,6 +282,16 @@ ErrorUtils.setGlobalHandler((error: unknown, _isFatal: boolean) => {
     pendingError = error;
   }
 });
+
+/**
+ * Captures reports received by the native JS error handler during `callback`.
+ * The callback is synchronous, and normal error reporting is not suppressed.
+ */
+export function captureNativeErrors(
+  callback: () => void,
+): ReadonlyArray<NativeErrorReport> {
+  return NativeFantom.captureNativeErrors(callback);
+}
 
 /**
  * Runs a task on the event loop.
@@ -356,9 +383,11 @@ export function getDefinedEventHandlers(
     return [];
   }
   // WARNING: This uses React private API (fiber internals).
-  const memoizedProps = (
-    instanceHandle as {memoizedProps?: {[key: string]: unknown}}
-  ).memoizedProps;
+  const memoizedProps = // $FlowFixMe[incompatible-indexer]
+    // $FlowFixMe[incompatible-variance]
+    // $FlowFixMe[incompatible-type]
+    (instanceHandle as {memoizedProps?: {[key: string]: unknown}})
+      .memoizedProps;
   if (memoizedProps == null) {
     return [];
   }

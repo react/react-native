@@ -10,6 +10,7 @@
 #import <XCTest/XCTest.h>
 
 @interface TestHandler<RCTURLRequestHandler> : NSObject
+@property (nonatomic, strong) id token;
 @end
 
 @implementation TestHandler
@@ -19,7 +20,8 @@
 }
 - (id)sendRequest:(NSURLRequest *)request withDelegate:(id<RCTURLRequestDelegate>)delegate
 {
-  return [[NSUUID UUID] UUIDString];
+  self.token = [[NSUUID UUID] UUIDString];
+  return self.token;
 }
 @end
 
@@ -44,6 +46,24 @@
   XCTAssertEqual(task.status, RCTNetworkTaskInProgress);
   [task cancel];
   XCTAssertEqual(task.status, RCTNetworkTaskFinished);
+}
+
+- (void)testTracksResponseServedFromCache
+{
+  NSURL *url = [[NSURL alloc] initWithString:@"https://developers.facebook.com"];
+  NSURLRequest *request = [[NSURLRequest alloc] initWithURL:url];
+  dispatch_queue_t callbackQueue =
+      dispatch_queue_create("RCTNetworkTaskTests-testTracksResponseServedFromCache", DISPATCH_QUEUE_SERIAL);
+  TestHandler *testHandler = [[TestHandler alloc] init];
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:request
+                                                         handler:(id<RCTURLRequestHandler>)testHandler
+                                                   callbackQueue:callbackQueue];
+  [task start];
+  XCTAssertFalse(task.servedFromCache);
+
+  [task URLRequestWasServedFromCache:testHandler.token];
+
+  XCTAssertTrue(task.servedFromCache);
 }
 
 @end

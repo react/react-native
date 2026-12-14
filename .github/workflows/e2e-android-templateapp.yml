@@ -20,7 +20,7 @@ on:
 
 jobs:
   test:
-    runs-on: 4-core-ubuntu
+    runs-on: ubuntu-latest
     outputs:
       status: ${{ steps.report-status.outputs.status }}
       failure-debug: ${{ steps.report-status.outputs.failure-debug }}
@@ -42,7 +42,7 @@ jobs:
         if: matrix.flavor == 'debug'
         uses: ./.github/actions/download-artifact
         with:
-          name: react-native-package
+          name: react-native-package-android
           path: /tmp/react-native-tmp
       - name: Prepare Metro workspace
         if: matrix.flavor == 'debug'
@@ -51,7 +51,7 @@ jobs:
 
           # For stable branches, we want to use the stable branch of the template
           # In all the other cases, we want to use "main"
-          BRANCH=${{ github.ref_name }}
+          BRANCH=${{ github.base_ref || github.ref_name }}
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi

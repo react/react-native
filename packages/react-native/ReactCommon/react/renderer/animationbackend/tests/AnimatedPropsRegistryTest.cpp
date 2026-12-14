@@ -17,6 +17,8 @@
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
 #include <react/utils/ContextContainer.h>
+#include <atomic>
+#include <thread>
 
 namespace facebook::react {
 
@@ -52,8 +54,13 @@ class AnimatedPropsRegistryTest : public ::testing::Test {
     EXPECT_EQ(*snapshot().rawProps, expected);
   }
 
-  PropsSnapshot& snapshot() {
-    return *registry.getMap(1).second.at(10);
+  std::shared_ptr<const PropsSnapshot> lastSnapshot;
+
+  const PropsSnapshot& snapshot() {
+    auto map = registry.getMap(1).second;
+    EXPECT_NE(map, nullptr);
+    lastSnapshot = map->at(10);
+    return *lastSnapshot;
   }
 };
 
@@ -216,7 +223,8 @@ TEST_F(AnimatedPropsRegistryTest, stoppedSurfacesIgnoreUpdates) {
   registry.clearOnSurfaceStop(1);
   updateRaw(folly::dynamic::object("opacity", 0.5));
   registry.initializeSurface(1);
-  EXPECT_TRUE(registry.getMap(1).second.empty());
+  auto map = registry.getMap(1).second;
+  EXPECT_TRUE(!map || map->empty());
 }
 
 TEST_F(AnimatedPropsRegistryTest, keepsLatestText) {
@@ -267,6 +275,89 @@ TEST_F(AnimatedPropsRegistryTest, childrenWithTextWritesFirstRawText) {
 TEST_F(AnimatedPropsRegistryTest, childrenWithTextKeepsNodeWithoutRawText) {
   auto textNode = builder.build(Element<TextShadowNode>().surfaceId(1).tag(20));
   EXPECT_EQ(childrenWithText(*textNode, {}, "new"), nullptr);
+}
+
+TEST_F(AnimatedPropsRegistryTest, concurrentGetMapClearAndSurfaceStop) {
+  constexpr int kNumViews = 16;
+  constexpr int kIterations = 200;
+
+  std::vector<std::shared_ptr<ViewShadowNode>> views;
+  views.reserve(kNumViews);
+  for (int i = 0; i < kNumViews; ++i) {
+    views.push_back(
+        builder.build(Element<ViewShadowNode>().surfaceId(1).tag(100 + i)));
+  }
+
+  std::atomic<bool> start{false};
+  std::atomic<bool> done{false};
+
+  std::thread writer([&]() {
+    while (!start.load(std::memory_order_acquire)) {
+    }
+    for (int iter = 0; iter < kIterations; ++iter) {
+      std::vector<AnimationMutations> batches(1);
+      for (int i = 0; i < kNumViews; ++i) {
+        AnimatedPropsBuilder propsBuilder;
+        propsBuilder.setOpacity(static_cast<Float>((iter + i) % 100) / 100.0f);
+        propsBuilder.setText(std::to_string(iter + i));
+        folly::dynamic raw = folly::dynamic::object("zIndex", iter + i);
+        propsBuilder.storeDynamic(raw);
+        batches[0].batch.push_back(
+            AnimationMutation{
+                .tag = views[i]->getTag(),
+                .family = views[i]->getFamilyShared(),
+                .props = propsBuilder.get()});
+      }
+      registry.update(batches);
+    }
+    done.store(true, std::memory_order_release);
+  });
+
+  std::thread reader([&]() {
+    while (!start.load(std::memory_order_acquire)) {
+    }
+    while (!done.load(std::memory_order_acquire)) {
+      const auto [families, map] = registry.getMap(1);
+      if (!families || !map) {
+        continue;
+      }
+      for (const auto& family : *families) {
+        if (auto it = map->find(family->getTag()); it != map->end()) {
+          const auto& snapshot = it->second;
+          BaseViewProps viewProps;
+          for (const auto& propName : snapshot->propNames) {
+            updateProp(propName, viewProps, *snapshot);
+          }
+          if (snapshot->rawProps) {
+            EXPECT_TRUE(snapshot->rawProps->isObject());
+          }
+          if (snapshot->text) {
+            EXPECT_FALSE(snapshot->text->empty());
+          }
+        }
+      }
+    }
+  });
+
+  std::thread clearer([&]() {
+    while (!start.load(std::memory_order_acquire)) {
+    }
+    int iter = 0;
+    while (!done.load(std::memory_order_acquire)) {
+      if (iter % 10 == 0) {
+        registry.clearOnSurfaceStop(1);
+        registry.initializeSurface(1);
+      } else {
+        registry.clear(1);
+      }
+      ++iter;
+    }
+  });
+
+  start.store(true, std::memory_order_release);
+  writer.join();
+  reader.join();
+  clearer.join();
 }
 
 } // namespace facebook::react

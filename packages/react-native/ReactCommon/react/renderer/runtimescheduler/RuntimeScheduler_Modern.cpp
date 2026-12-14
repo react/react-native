@@ -30,6 +30,12 @@ int64_t durationToMilliseconds(HighResDuration duration) {
   return duration.toNanoseconds() / static_cast<int64_t>(1e6);
 }
 
+[[noreturn]] void rethrowMicrotaskError(
+    jsi::Runtime& /*unused*/,
+    jsi::JSError& error) {
+  throw error;
+}
+
 } // namespace
 
 #pragma mark - Public
@@ -334,7 +340,10 @@ void RuntimeScheduler_Modern::runEventLoopTick(
   executeTask(runtime, task, didUserCallbackTimeout);
 
   // "Perform a microtask checkpoint" step.
-  performMicrotaskCheckpoint(runtime);
+  performMicrotaskCheckpoint(
+      runtime, [this](jsi::Runtime& runtime, jsi::JSError& error) {
+        handleTaskError(runtime, error);
+      });
 
   auto taskEndTime = now_();
   markYieldingOpportunity(taskEndTime);
@@ -369,20 +378,22 @@ void RuntimeScheduler_Modern::updateRendering(
   // The delegate runs the spec's depth-bounded gather/broadcast loop
   // internally; this call site stays a single invocation per tick.
   if (resizeObserverDelegate_ != nullptr) {
-    // This delivers the observations to JS synchronously, so it is outside the
-    // error boundary of `executeTask`. Report the error without going through
-    // `handleTaskError`: we are already inside the "update the rendering" step,
-    // so clearing the queues here would drop the pending rendering updates this
-    // step is about to drain, and a throwing observer callback would abort the
-    // remaining steps below.
+    // Uncaught errors must unwind the observer pass before fatal handling can
+    // tear down delegates referenced by pending rendering callbacks.
     try {
-      resizeObserverDelegate_->runResizeObservations(runtime);
+      resizeObserverDelegate_->runResizeObservations(
+          runtime, [&](const std::function<void()>& callback) {
+            callback();
+            performMicrotaskCheckpoint(runtime, rethrowMicrotaskError);
+          });
     } catch (jsi::JSError& error) {
-      onTaskError_(runtime, error);
+      handleTaskError(runtime, error);
+      return;
     } catch (std::exception& ex) {
       jsi::JSError error(
           runtime, std::string("Non-JS exception: ") + ex.what());
-      onTaskError_(runtime, error);
+      handleTaskError(runtime, error);
+      return;
     }
   }
 
@@ -441,7 +452,8 @@ void RuntimeScheduler_Modern::executeTask(
  * Iterates on \c drainMicrotasks until it completes or hits the retries bound.
  */
 void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
-    jsi::Runtime& runtime) {
+    jsi::Runtime& runtime,
+    const RuntimeSchedulerTaskErrorHandler& onMicrotaskError) {
   if (performingMicrotaskCheckpoint_) {
     return;
   }
@@ -465,11 +477,11 @@ void RuntimeScheduler_Modern::performMicrotaskCheckpoint(
         break;
       }
     } catch (jsi::JSError& error) {
-      handleTaskError(runtime, error);
+      onMicrotaskError(runtime, error);
     } catch (std::exception& ex) {
       jsi::JSError error(
           runtime, std::string("Non-JS exception: ") + ex.what());
-      handleTaskError(runtime, error);
+      onMicrotaskError(runtime, error);
     }
     retries++;
   }

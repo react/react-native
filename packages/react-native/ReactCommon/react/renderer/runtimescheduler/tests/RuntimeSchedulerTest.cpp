@@ -19,9 +19,11 @@
 #include <functional>
 #include <memory>
 #include <semaphore>
+#include <string>
 #include <thread>
 #include <unordered_set>
 #include <variant>
+#include <vector>
 
 #include "StubClock.h"
 #include "StubErrorUtils.h"
@@ -109,6 +111,20 @@ class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
           auto didUserCallbackTimeout = arguments[0].getBool();
           return callback(didUserCallbackTimeout);
         });
+  }
+
+  void enqueueMicrotask(std::function<void(jsi::Runtime&)> callback) {
+    auto microtask = jsi::Function::createFromHostFunction(
+        *runtime_,
+        jsi::PropNameID::forAscii(*runtime_, "testMicrotask"),
+        0,
+        [callback = std::move(callback)](
+            jsi::Runtime& runtime, const jsi::Value&, const jsi::Value*, size_t)
+            -> jsi::Value {
+          callback(runtime);
+          return jsi::Value::undefined();
+        });
+    runtime_->queueMicrotask(microtask);
   }
 
   uint hostFunctionCallCount_{};
@@ -1499,7 +1515,9 @@ TEST_P(RuntimeSchedulerTest, reportsLongTasksWithYielding) {
 class StubResizeObserverDelegate
     : public RuntimeSchedulerResizeObserverDelegate {
  public:
-  void runResizeObservations(jsi::Runtime& runtime) override {
+  void runResizeObservations(
+      jsi::Runtime& runtime,
+      const CallbackInvoker& invokeCallback) override {
     callCount++;
     lastRuntime = &runtime;
 
@@ -1511,7 +1529,7 @@ class StubResizeObserverDelegate
     OnScopeExit onExit([this]() { concurrentInvocationCount--; });
 
     if (onRunResizeObservations != nullptr) {
-      onRunResizeObservations(runtime);
+      invokeCallback([&]() { onRunResizeObservations(runtime); });
     }
   }
 
@@ -1849,7 +1867,78 @@ TEST_P(RuntimeSchedulerTest, resizeObservationsSchedulingWorkDoesNotReenter) {
   EXPECT_EQ(secondResizeObservationsPosition, 4);
 }
 
-TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
+TEST_P(
+    RuntimeSchedulerTest,
+    resizeObserverMicrotasksRunBeforeRenderingUpdates) {
+  if (!GetParam()) {
+    return;
+  }
+
+  std::vector<std::string> events;
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations = [&](jsi::Runtime&) {
+    events.emplace_back("callback:start");
+    enqueueMicrotask([&](jsi::Runtime&) { events.emplace_back("microtask"); });
+    events.emplace_back("callback:end");
+  };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime&) {
+        events.emplace_back("task");
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { events.emplace_back("rendering update"); });
+      });
+
+  stubQueue_->tick();
+
+  const std::vector<std::string> expected{
+      "task",
+      "callback:start",
+      "callback:end",
+      "microtask",
+      "rendering update"};
+  EXPECT_EQ(events, expected);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, fatalResizeObserverMicrotasksDiscardPendingWork) {
+  if (!GetParam()) {
+    return;
+  }
+
+  std::vector<std::string> events;
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations = [&](jsi::Runtime&) {
+    if (resizeObserverDelegate.callCount > 1) {
+      return;
+    }
+    events.emplace_back("callback");
+    enqueueMicrotask([&](jsi::Runtime& runtime) {
+      events.emplace_back("throwing microtask");
+      throw jsi::JSError(runtime, "ResizeObserver microtask error");
+    });
+    enqueueMicrotask(
+        [&](jsi::Runtime&) { events.emplace_back("later microtask"); });
+    runtimeScheduler_->scheduleTask(
+        SchedulerPriority::NormalPriority,
+        [&](jsi::Runtime&) { events.emplace_back("later task"); });
+  };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime&) {
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { events.emplace_back("rendering update"); });
+      });
+
+  stubQueue_->tick();
+
+  const std::vector<std::string> expected{"callback", "throwing microtask"};
+  EXPECT_EQ(events, expected);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, fatalErrorInResizeObservationsStopsRendering) {
   // Only for event loop
   if (!GetParam()) {
     return;
@@ -1875,15 +1964,11 @@ TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
 
   stubQueue_->tick();
 
-  // Delivering observations to JS synchronously happens outside the error
-  // boundary of the task, so the step handles the error itself and carries on.
-  // In particular the error must not be routed through `handleTaskError`:
-  // that clears the pending rendering updates this same step is about to
-  // drain, and `didRunRenderingUpdate` below would be false.
+  // Fatal handling can destroy delegates; no later rendering phase may run.
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
   EXPECT_EQ(resizeObserverDelegate.callCount, 1);
-  EXPECT_EQ(intersectionObserverDelegate.callCount, 1);
-  EXPECT_TRUE(didRunRenderingUpdate);
+  EXPECT_EQ(intersectionObserverDelegate.callCount, 0);
+  EXPECT_FALSE(didRunRenderingUpdate);
   EXPECT_EQ(stubQueue_->size(), 0);
 }
 

@@ -76,6 +76,8 @@ class NativeDOM : public NativeDOMCxxSpec<NativeDOM> {
 
   std::string getTextContent(jsi::Runtime &rt, std::shared_ptr<const ShadowNode> shadowNode);
 
+  jsi::Value getTextLayout(jsi::Runtime &rt, std::shared_ptr<const ShadowNode> shadowNode);
+
   bool hasPointerCapture(jsi::Runtime &rt, std::shared_ptr<const ShadowNode> shadowNode, double pointerId);
 
   void releasePointerCapture(jsi::Runtime &rt, std::shared_ptr<const ShadowNode> shadowNode, double pointerId);

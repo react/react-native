@@ -116,6 +116,13 @@ internal class DeviceInfoModule(reactContext: ReactApplicationContext) :
   }
 
   override fun onHostResume() {
+    updateFontScale()
+  }
+
+  /**
+   * Re-reads the font scale from the configuration and emits `didUpdateDimensions` if it changed.
+   */
+  fun updateFontScale() {
     val newFontScale = reactApplicationContext.resources?.configuration?.fontScale
     if (newFontScale != null && newFontScale != fontScale) {
       fontScale = newFontScale

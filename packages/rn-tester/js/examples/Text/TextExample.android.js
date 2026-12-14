@@ -228,6 +228,26 @@ class AdjustingFontSize extends React.Component<
   }
 }
 
+function AdjustsFontSizeToFitHeightExample(props: {}): React.Node {
+  // Each label fits its container's width at its full font size but is too
+  // tall for it, so adjustsFontSizeToFit shrinks it to fit the height. Every
+  // label should be fully visible and vertically centered in its box.
+  return (
+    <View testID="text-adjusts-font-size-to-fit-height">
+      {[40, 48, 64].map(fontSize => (
+        <View key={fontSize} style={styles.adjustsFontSizeToFitHeightBox}>
+          <Text
+            adjustsFontSizeToFit={true}
+            numberOfLines={1}
+            style={{fontSize}}>
+            Done
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function TextLinkifyExample(props: {}): React.Node {
   return (
     <>
@@ -1448,6 +1468,39 @@ function AdjustsFontSizeToFitWholePixelHeightExample(props: {}): React.Node {
   );
 }
 
+function AdjustsFontSizeToFitLineHeightExample(props: {}): React.Node {
+  // Each label's lines exactly fill its container. Android lays lines out a
+  // whole number of pixels tall, so it rounds up a line height that isn't one.
+  // Each row's line height is half a pixel taller than the last, so it
+  // alternates between whole and fractional pixels, and some of the whole ones
+  // convert to a hair over a whole number of pixels. No label should shrink.
+  const pixelRatio = PixelRatio.get();
+  const rows = [];
+  for (const numberOfLines of [1, 2]) {
+    for (let i = 0; i < 9; i++) {
+      const lineHeight = (Math.round(16 * pixelRatio) + i / 2) / pixelRatio;
+      rows.push(
+        <View
+          key={`${numberOfLines}-${i}`}
+          style={[
+            styles.adjustsFontSizeToFitLineHeightRow,
+            numberOfLines > 1 &&
+              styles.adjustsFontSizeToFitLineHeightWrappingRow,
+            {height: numberOfLines * lineHeight},
+          ]}>
+          <Text
+            adjustsFontSizeToFit={true}
+            numberOfLines={numberOfLines}
+            style={[styles.adjustsFontSizeToFitLineHeightLabel, {lineHeight}]}>
+            Add payment method
+          </Text>
+        </View>,
+      );
+    }
+  }
+  return <View testID="text-adjusts-font-size-to-fit-line-height">{rows}</View>;
+}
+
 const examples = [
   {
     title: 'Wrapped text width mode',
@@ -1533,6 +1586,11 @@ const examples = [
     },
   },
   {
+    title: 'adjustsFontSizeToFit shrinking to fit a height',
+    name: 'adjustsFontSizeToFitHeight',
+    render: AdjustsFontSizeToFitHeightExample,
+  },
+  {
     title: 'Wrap',
     name: 'wrap',
     render(): React.Node {
@@ -1553,6 +1611,11 @@ const examples = [
     title: 'adjustsFontSizeToFit at whole pixel heights',
     name: 'adjustsFontSizeToFitWholePixelHeight',
     render: AdjustsFontSizeToFitWholePixelHeightExample,
+  },
+  {
+    title: 'adjustsFontSizeToFit with lineHeight',
+    name: 'adjustsFontSizeToFitLineHeight',
+    render: AdjustsFontSizeToFitLineHeightExample,
   },
   {
     title: 'Hyphenation',
@@ -2081,10 +2144,26 @@ const styles = StyleSheet.create({
   adjustsFontSizeToFitLabel: {
     fontSize: 16,
   },
+  adjustsFontSizeToFitLineHeightRow: {
+    backgroundColor: '#E4E6EB',
+    marginBottom: 2,
+  },
+  adjustsFontSizeToFitLineHeightWrappingRow: {
+    width: 90,
+  },
+  adjustsFontSizeToFitLineHeightLabel: {
+    fontSize: 12,
+  },
   lineBreakSample: {
     backgroundColor: '#eee',
     fontSize: 16,
     width: 150,
+  },
+  adjustsFontSizeToFitHeightBox: {
+    backgroundColor: '#E4E6EB',
+    height: 40,
+    justifyContent: 'center',
+    marginBottom: 2,
   },
 });
 

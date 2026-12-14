@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5d7adbc00208fc9995b1c3e69c677a38>>
+ * @generated SignedSource<<02801cd0d1f273d8e09e59eda92f4a5e>>
  */
 
 /**
@@ -149,7 +149,6 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   override var removeClippedSubviews: Boolean
     get() = _removeClippedSubviews
     set(value) {
-      if (ReactNativeFeatureFlags.disableSubviewClippingAndroid()) return
       if (value && clippingRect == null) clippingRect = Rect()
       _removeClippedSubviews = value
       updateClippingRect()
@@ -196,6 +195,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private var dragging = false
   private var pagingEnabled = false
   private var postTouchRunnable: Runnable? = null
+  private var momentumEndPending = false
   private var sendMomentumEvents = false
   private var scrollPerfTag: String? = null
   private var endBackground: Drawable? = null
@@ -243,6 +243,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     dragging = false
     pagingEnabled = false
     postTouchRunnable = null
+    momentumEndPending = false
     _removeClippedSubviews = false
     scrollEnabled = true
     sendMomentumEvents = false
@@ -797,10 +798,35 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   }
 
   override fun onDraw(canvas: Canvas) {
-    if (_overflow != Overflow.VISIBLE) {
-      BackgroundStyleApplicator.clipToPaddingBox(this, canvas)
-    }
+    BackgroundStyleApplicator.updatePaddingBoxClip(this, canvas, _overflow != Overflow.VISIBLE)
     super.onDraw(canvas)
+  }
+
+  /**
+   * Returns the padding box when overflow is not visible, so that systems querying
+   * [View.getClipBounds] can determine this view's clipping region. The rect is not offset by the
+   * scroll position: scrolling only translates children, not this view's own clip.
+   */
+  override fun getClipBounds(): Rect? {
+    if (
+        ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow() && _overflow != Overflow.VISIBLE
+    ) {
+      val rect = Rect()
+      BackgroundStyleApplicator.getPaddingBoxRect(this, rect)
+      return rect
+    }
+    return super.getClipBounds()
+  }
+
+  /** See [getClipBounds]. */
+  override fun getClipBounds(outRect: Rect): Boolean {
+    if (
+        ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow() && _overflow != Overflow.VISIBLE
+    ) {
+      BackgroundStyleApplicator.getPaddingBoxRect(this, outRect)
+      return true
+    }
+    return super.getClipBounds(outRect)
   }
 
   /**
@@ -815,6 +841,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (sendMomentumEvents) {
       enableFpsListener()
       ReactScrollViewHelper.emitScrollMomentumBeginEvent(this, velocityX, velocityY)
+      momentumEndPending = true
     }
 
     activelyScrolling = false
@@ -837,7 +864,8 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
 
               if (stableFrames >= 3) {
                 postTouchRunnable = null
-                if (sendMomentumEvents) {
+                if (momentumEndPending) {
+                  momentumEndPending = false
                   ReactScrollViewHelper.emitScrollMomentumEndEvent(this@ReactNestedScrollView)
                 }
                 // Kotlin name is notifyUserDrivenScrollEnded; the _internal suffix is
@@ -865,6 +893,15 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
       removeCallbacks(postTouchRunnable)
       postTouchRunnable = null
       getFlingAnimator().cancel()
+    }
+    if (momentumEndPending) {
+      momentumEndPending = false
+      // A drag emits its own begin/end pair. Any other touch won't, so finish this fling now.
+      if (!dragging) {
+        ReactScrollViewHelper.emitScrollMomentumEndEvent(this)
+        ReactScrollViewHelper.notifyUserDrivenScrollEnded(this)
+        disableFpsListener()
+      }
     }
   }
 

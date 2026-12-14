@@ -23,7 +23,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
@@ -45,7 +44,7 @@ class BorderDrawableTest {
   }
 
   @Test
-  fun removingBorderStyleClearsDashedPathEffect() {
+  fun dashedBorderChangesItsPathEffectOnlyWithItsStyleOrWidth() {
     val borderInsets = BorderInsets().apply { setBorderWidth(LogicalEdge.ALL, 8f) }
     val drawable =
         BorderDrawable(
@@ -59,7 +58,18 @@ class BorderDrawableTest {
     drawable.setBorderWidth(Spacing.ALL, 8f)
     drawable.setBorderColor(LogicalEdge.ALL, Color.RED)
 
-    assertThat(drawBorderPaint(drawable).pathEffect).isInstanceOf(DashPathEffect::class.java)
+    val (firstPath, firstPaint) = drawBorder(drawable)
+    val dashedPathEffect = firstPaint.pathEffect
+    assertThat(dashedPathEffect).isInstanceOf(DashPathEffect::class.java)
+    val (secondPath, secondPaint) = drawBorder(drawable)
+    assertThat(secondPath).isSameAs(firstPath)
+    assertThat(secondPaint.pathEffect).isSameAs(dashedPathEffect)
+
+    borderInsets.setBorderWidth(LogicalEdge.ALL, 12f)
+
+    assertThat(drawBorderPaint(drawable).pathEffect)
+        .isInstanceOf(DashPathEffect::class.java)
+        .isNotSameAs(dashedPathEffect)
 
     drawable.borderStyle = null
 
@@ -94,11 +104,14 @@ class BorderDrawableTest {
         }
   }
 
-  private fun drawBorderPaint(drawable: BorderDrawable): Paint {
+  private fun drawBorderPaint(drawable: BorderDrawable): Paint = drawBorder(drawable).second
+
+  private fun drawBorder(drawable: BorderDrawable): Pair<Path, Paint> {
     val canvas = mock<Canvas>()
     drawable.draw(canvas)
+    val path = argumentCaptor<Path>()
     val paint = argumentCaptor<Paint>()
-    verify(canvas, atLeastOnce()).drawPath(any<Path>(), paint.capture())
-    return paint.lastValue
+    verify(canvas, atLeastOnce()).drawPath(path.capture(), paint.capture())
+    return path.lastValue to paint.lastValue
   }
 }

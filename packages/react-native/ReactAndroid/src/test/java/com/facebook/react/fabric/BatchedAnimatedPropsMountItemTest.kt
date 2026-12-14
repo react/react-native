@@ -11,6 +11,7 @@ import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.mounting.MountItemDispatcher
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.fabric.mounting.mountitems.BatchedAnimatedPropsMountItem
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -193,6 +194,24 @@ class BatchedAnimatedPropsMountItemTest {
   }
 
   @Test
+  fun laterCommandForSamePropOverridesEarlierValue() {
+    val props =
+        decode(
+                intArrayOf(
+                    CMD_START_OF_VIEW,
+                    7,
+                    CMD_OPACITY,
+                    CMD_OPACITY,
+                    CMD_END_OF_VIEW,
+                ),
+                doubleArrayOf(0.25, 0.75),
+            )
+            .single()
+            .second
+    assertThat(props.getDouble("opacity")).isEqualTo(0.75)
+  }
+
+  @Test
   fun rejectsUnknownEntries() {
     org.junit.Assert.assertThrows(IllegalStateException::class.java) {
       decode(intArrayOf(CMD_START_OF_VIEW, 7, UNKNOWN_COMMAND, CMD_END_OF_VIEW), doubleArrayOf())
@@ -287,11 +306,12 @@ class BatchedAnimatedPropsMountItemTest {
             ),
             doubleArrayOf(0.25, 0.75),
             emptyArray(),
-            dispatcher,
+            PendingSynchronousProps(dispatcher),
         )
         .execute(manager)
     verify(dispatcher).addMountItem(org.mockito.kotlin.any())
     verify(manager).updateAnimatedPropsSynchronously(12, second)
+    verify(manager, org.mockito.kotlin.never()).getViewExists(org.mockito.kotlin.any())
   }
 
   @Test
@@ -313,7 +333,7 @@ class BatchedAnimatedPropsMountItemTest {
             ),
             doubleArrayOf(0.25, 0.75),
             emptyArray(),
-            dispatcher,
+            PendingSynchronousProps(dispatcher),
         )
         .execute(manager)
     verify(manager).updateAnimatedPropsSynchronously(12, JavaOnlyMap.of("opacity", 0.75))

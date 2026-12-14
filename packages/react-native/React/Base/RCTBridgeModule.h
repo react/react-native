@@ -76,10 +76,25 @@ RCT_EXTERN_C_END
 
 // With both legacy interop layers removed, RCTRegisterModule is compiled out, so
 // static module registration is a no-op: only the JS module name is emitted.
-#define RCT_EXPORT_MODULE(js_name) \
-  +(NSString *)moduleName          \
-  {                                \
-    return @ #js_name;             \
+#ifdef __cplusplus
+#define _RCT_ASSERT_EXPORTED_MODULE_IS_TURBO_MODULE()                                                    \
+  static_assert(                                                                                         \
+      __is_convertible_to(__typeof__([self alloc]), id<RCTTurboModule>),                                 \
+      "Without the legacy module interop, only RCTTurboModule classes are created: conform this module " \
+      "to RCTTurboModule (or its codegen spec) and implement getTurboModule:")
+#else
+#define _RCT_ASSERT_EXPORTED_MODULE_IS_TURBO_MODULE()                                                           \
+  _Static_assert(                                                                                               \
+      0,                                                                                                        \
+      "Without the legacy module interop, only RCTTurboModule classes are created, which needs Objective-C++: " \
+      "rename this file to .mm and conform the module to RCTTurboModule")
+#endif
+
+#define RCT_EXPORT_MODULE(js_name)                 \
+  +(NSString *)moduleName                          \
+  {                                                \
+    _RCT_ASSERT_EXPORTED_MODULE_IS_TURBO_MODULE(); \
+    return @ #js_name;                             \
   }
 
 #else
@@ -219,6 +234,8 @@ RCT_EXTERN_C_END
  * Example: dispatch_async(dispatch_get_main_queue, ^{ ... });
  */
 @property (nonatomic, strong, readonly) dispatch_queue_t methodQueue RCT_DEPRECATED;
+
+#if !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 
 /**
  * Wrap the parameter line of your method implementation with this macro to
@@ -370,6 +387,8 @@ RCT_EXTERN_C_END
     static RCTMethodInfo config = {#js_name, #method, is_blocking_synchronous_method};                       \
     return &config;                                                                                          \
   }
+
+#endif // !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
 
 /**
  * Most modules can be used from any thread. All of the modules exported non-sync method will be called on its

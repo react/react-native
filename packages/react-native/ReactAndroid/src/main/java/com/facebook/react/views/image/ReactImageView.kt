@@ -93,7 +93,7 @@ public class ReactImageView(
     private val draweeControllerBuilder: AbstractDraweeControllerBuilder<*, *, *, *>,
     private val globalImageLoadListener: GlobalImageLoadListener?,
     private var callerContext: Any?,
-) : GenericDraweeView(context, buildHierarchy(context)) {
+) : GenericDraweeView(context, GenericDraweeHierarchyBuilder(context.resources).build()) {
 
   private val sources: MutableList<ImageSource> = mutableListOf()
   internal var imageSource: ImageSource? = null
@@ -108,6 +108,10 @@ public class ReactImageView(
   private var tilePostprocessor: TilePostprocessor? = null
   private var iterativeBoxBlurPostProcessor: IterativeBoxBlurPostProcessor? = null
   private var downloadListener: ReactImageDownloadListener<ImageInfo>? = null
+  // Bits (1 shl event type) of the load events that JS has handlers for, valid once JS has set any
+  // load event handler prop. Until then, every load event is sent.
+  private var loadEventHandlers = 0
+  private var hasLoadEventHandlerProps = false
   private var controllerForTesting: ControllerListener<ImageInfo>? = null
   private var fadeDurationMs = -1
   private var progressiveRenderingEnabled = false
@@ -128,6 +132,25 @@ public class ReactImageView(
     }
   }
 
+  internal fun setHasLoadEventHandler(
+      @ImageLoadEvent.ImageEventType eventType: Int,
+      hasHandler: Boolean,
+  ) {
+    hasLoadEventHandlerProps = true
+    loadEventHandlers =
+        if (hasHandler) {
+          loadEventHandlers or (1 shl eventType)
+        } else {
+          loadEventHandlers and (1 shl eventType).inv()
+        }
+  }
+
+  // Each event that JS gets runs React's event dispatch, even when nothing listens to it.
+  private fun shouldDispatchLoadEvent(@ImageLoadEvent.ImageEventType eventType: Int): Boolean =
+      !ReactNativeFeatureFlags.skipUnhandledImageLoadEventsAndroid() ||
+          !hasLoadEventHandlerProps ||
+          (loadEventHandlers and (1 shl eventType)) != 0
+
   public fun setShouldNotifyLoadEvents(shouldNotify: Boolean) {
     // Skip update if shouldNotify is already in sync with the download listener
     if (shouldNotify == (downloadListener != null)) {
@@ -142,7 +165,11 @@ public class ReactImageView(
           object : ReactImageDownloadListener<ImageInfo>() {
             override fun onProgressChange(loaded: Int, total: Int) {
               // TODO: Somehow get image size and convert `loaded` and `total` to image bytes.
-              if (eventDispatcher == null || imageSource == null) {
+              if (
+                  eventDispatcher == null ||
+                      imageSource == null ||
+                      !shouldDispatchLoadEvent(ImageLoadEvent.ON_PROGRESS)
+              ) {
                 return
               }
               // TODO: Somehow get image size and convert `loaded` and `total` to image bytes.
@@ -158,7 +185,9 @@ public class ReactImageView(
             }
 
             override fun onSubmit(id: String, callerContext: Any?) {
-              if (eventDispatcher == null) {
+              if (
+                  eventDispatcher == null || !shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD_START)
+              ) {
                 return
               }
               eventDispatcher.dispatchEvent(
@@ -172,23 +201,30 @@ public class ReactImageView(
                 animatable: Animatable?,
             ) {
               if (imageInfo != null && imageSource != null && eventDispatcher != null) {
-                eventDispatcher.dispatchEvent(
-                    createLoadEvent(
-                        UIManagerHelper.getSurfaceId(this@ReactImageView),
-                        getId(),
-                        imageSource?.source,
-                        imageInfo.width,
-                        imageInfo.height,
-                    ),
-                )
-                eventDispatcher.dispatchEvent(
-                    createLoadEndEvent(UIManagerHelper.getSurfaceId(this@ReactImageView), getId()),
-                )
+                if (shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD)) {
+                  eventDispatcher.dispatchEvent(
+                      createLoadEvent(
+                          UIManagerHelper.getSurfaceId(this@ReactImageView),
+                          getId(),
+                          imageSource?.source,
+                          imageInfo.width,
+                          imageInfo.height,
+                      ),
+                  )
+                }
+                if (shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD_END)) {
+                  eventDispatcher.dispatchEvent(
+                      createLoadEndEvent(
+                          UIManagerHelper.getSurfaceId(this@ReactImageView),
+                          getId(),
+                      ),
+                  )
+                }
               }
             }
 
             override fun onFailure(id: String, throwable: Throwable) {
-              if (eventDispatcher == null) {
+              if (eventDispatcher == null || !shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
                 return
               }
               eventDispatcher.dispatchEvent(
@@ -382,18 +418,25 @@ public class ReactImageView(
   public override fun hasOverlappingRendering(): Boolean = false
 
   public override fun onDraw(canvas: Canvas) {
-    BackgroundStyleApplicator.clipToPaddingBoxWithAntiAliasing(this, canvas) {
+    val drawImage = {
       try {
         super.onDraw(canvas)
       } catch (e: RuntimeException) {
         // Only provide updates if downloadListener is set (shouldNotify is true)
-        if (downloadListener != null) {
+        if (downloadListener != null && shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
           val eventDispatcher = UIManagerHelper.getEventDispatcher(context as ReactContext)
           eventDispatcher?.dispatchEvent(
               createErrorEvent(UIManagerHelper.getSurfaceId(this), id, e),
           )
         }
       }
+    }
+    // On Android 9 and 10 an avatar-like padding box takes the outline clip, which needs no layer;
+    // anything else is clipped as before.
+    if (BackgroundStyleApplicator.updatePaddingBoxOutlineClip(this, canvas, true)) {
+      drawImage()
+    } else {
+      BackgroundStyleApplicator.clipToPaddingBoxWithAntiAliasing(this, canvas, drawImage)
     }
   }
 
@@ -439,15 +482,18 @@ public class ReactImageView(
       hierarchy.setPlaceholderImage(loadingDrawable, ScalingUtils.ScaleType.CENTER)
     }
 
-    val roundingParams = hierarchy.roundingParams
-    if (roundingParams != null) {
-      if (overlayColor != Color.TRANSPARENT) {
-        roundingParams.setOverlayColor(overlayColor)
-      } else {
-        // make sure the default rounding method is used.
-        roundingParams.setRoundingMethod(RoundingParams.RoundingMethod.BITMAP_ONLY)
+    // Border radius is clipped by BackgroundStyleApplicator, so the Fresco corner radius is
+    // always 0 and rounding params are only kept for overlayColor. Without them, Fresco doesn't
+    // wrap each layer of the hierarchy in a rounded drawable.
+    if (overlayColor != Color.TRANSPARENT) {
+      if (hierarchy.roundingParams?.overlayColor != overlayColor) {
+        hierarchy.roundingParams =
+            RoundingParams.fromCornersRadius(0f)
+                .setPaintFilterBitmap(true)
+                .setOverlayColor(overlayColor)
       }
-      hierarchy.roundingParams = roundingParams
+    } else if (hierarchy.roundingParams != null) {
+      hierarchy.roundingParams = null
     }
     hierarchy.fadeDuration =
         when {
@@ -743,13 +789,5 @@ public class ReactImageView(
     // Fresco lacks support for repeating images, see https://github.com/facebook/fresco/issues/1575
     // We implement it here as a postprocessing step.
     private val tileMatrix = Matrix()
-
-    // We can't specify rounding in XML, so have to do so here
-    private fun buildHierarchy(context: Context) =
-        GenericDraweeHierarchyBuilder(context.resources)
-            .setRoundingParams(
-                RoundingParams.fromCornersRadius(0f).apply { setPaintFilterBitmap(true) },
-            )
-            .build()
   }
 }

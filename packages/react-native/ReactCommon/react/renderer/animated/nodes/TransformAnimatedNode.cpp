@@ -34,7 +34,7 @@ TransformAnimatedNode::TransformAnimatedNode(
 
 void TransformAnimatedNode::collectViewUpdates(folly::dynamic& props) {
   folly::dynamic transforms = folly::dynamic::array();
-  auto transformsArray = getConfig()[sTransformsName];
+  const auto& transformsArray = getConfig()[sTransformsName];
   react_native_assert(transformsArray.type() == folly::dynamic::ARRAY);
   for (const auto& transform : transformsArray) {
     std::optional<double> value;

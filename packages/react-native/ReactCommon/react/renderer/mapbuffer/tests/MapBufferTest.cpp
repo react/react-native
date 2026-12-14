@@ -236,6 +236,28 @@ TEST(MapBufferTest, testMapListEntriesAtNonZeroOffset) {
   EXPECT_EQ(readList[0].getInt(1), 42);
 }
 
+TEST(MapBufferTest, testMapListEntriesWithDifferentPayloadSizes) {
+  auto child = MapBufferBuilder();
+  child.putString(3, "a child with dynamic data");
+
+  std::vector<MapBuffer> children;
+  children.push_back(MapBufferBuilder::EMPTY());
+  children.push_back(child.build());
+
+  auto builder = MapBufferBuilder();
+  builder.putString(0, "before");
+  builder.putMapBufferList(1, children);
+  builder.putString(2, "after");
+  auto map = builder.build();
+
+  EXPECT_EQ(map.getString(0), "before");
+  auto decoded = map.getMapBufferList(1);
+  ASSERT_EQ(decoded.size(), 2);
+  EXPECT_EQ(decoded[0].count(), 0);
+  EXPECT_EQ(decoded[1].getString(3), "a child with dynamic data");
+  EXPECT_EQ(map.getString(2), "after");
+}
+
 TEST(MapBufferTest, testIntBufferEntries) {
   auto builder = MapBufferBuilder();
 

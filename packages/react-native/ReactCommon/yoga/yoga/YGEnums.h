@@ -69,6 +69,8 @@ YG_ENUM_DECL(
     YGErrataAbsolutePercentAgainstInnerSize = 4,
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
     YGErrataFlexFirstPassUsesRunningTotals = 16,
+    YGErrataFitContentRowKeepsMaxContentWidth = 32,
+    YGErrataFlexFromClampedFlexBasis = 256,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
@@ -136,7 +138,8 @@ YG_ENUM_DECL(
     YGOverflow,
     YGOverflowVisible,
     YGOverflowHidden,
-    YGOverflowScroll)
+    YGOverflowScroll,
+    YGOverflowClip)
 
 YG_ENUM_DECL(
     YGPositionType,

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @fantom_flags enableImperativeEvents:*
+ * @fantom_flags enableImperativeEvents:* enableStableFabricTextIdentity:*
  * @flow strict-local
  * @format
  */
@@ -109,70 +109,65 @@ describe('ReadOnlyText', () => {
     });
 
     describe('traversal', () => {
-      it('only preserves text nodes when their contents do not change', () => {
-        const parentElementRef = createRef<HostInstance>();
-        const childElementARef = createRef<HostInstance>();
+      function updateSecondText(root: Fantom.Root) {
+        const parentRef = createRef<HostInstance>();
+        const nestedRef = createRef<HostInstance>();
+        const render = (text: string) => {
+          Fantom.runTask(() => {
+            root.render(
+              <NativeText ref={parentRef}>
+                {'Text A'}
+                <NativeText ref={nestedRef} />
+                {text}
+              </NativeText>,
+            );
+          });
+        };
 
-        const root = Fantom.createRoot();
+        render('Text B');
+        const parent = nullthrows(parentRef.current);
+        const nested = nullthrows(nestedRef.current);
+        const first = ensureReadOnlyText(parent.childNodes[0]);
+        const original = ensureReadOnlyText(parent.childNodes[2]);
+        expect(first.data).toBe('Text A');
+        expect(original.data).toBe('Text B');
 
-        Fantom.runTask(() => {
-          root.render(
-            <NativeText key="parent" ref={parentElementRef}>
-              Text A
-              <NativeText key="childA" ref={childElementARef} />
-              Text B
-            </NativeText>,
-          );
+        render('Text B modified');
+        expect(parent.childNodes.length).toBe(3);
+        expect(parent.childNodes[0]).toBe(first);
+        expect(parent.childNodes[1]).toBe(nested);
+        const modified = ensureReadOnlyText(parent.childNodes[2]);
+        expect(modified.data).toBe('Text B modified');
+        return {original, modified};
+      }
+
+      // The open-source renderer is synced separately from the internal build.
+      if (
+        !Fantom.getConstants().isOSS &&
+        ReactNativeFeatureFlags.enableStableFabricTextIdentity()
+      ) {
+        it('preserves the text node when its contents change', () => {
+          const root = Fantom.createRoot();
+          try {
+            const {original, modified} = updateSecondText(root);
+            expect(modified).toBe(original);
+            expect(original.isConnected).toBe(true);
+          } finally {
+            root.destroy();
+          }
         });
-
-        const parentElement: HostInstance = nullthrows(
-          parentElementRef.current,
-        );
-        const childElementA: HostInstance = nullthrows(
-          childElementARef.current,
-        );
-
-        // Get text nodes and refine them as text nodes for Flow
-        const childTextA = parentElement.childNodes[0];
-        invariant(
-          childTextA instanceof ReadOnlyText,
-          'expected instance of ReadOnlyText',
-        );
-        expect(childTextA.textContent).toBe('Text A');
-        const childTextB = parentElement.childNodes[2];
-        invariant(
-          childTextB instanceof ReadOnlyText,
-          'expected instance of ReadOnlyText',
-        );
-        expect(childTextB.textContent).toBe('Text B');
-
-        // Validate structure
-        expect(parentElement.childNodes.length).toBe(3);
-        expect(parentElement.childNodes[0]).toBe(childTextA);
-        expect(parentElement.childNodes[1]).toBe(childElementA);
-        expect(parentElement.childNodes[2]).toBe(childTextB);
-
-        // Change contents of the second text only
-        Fantom.runTask(() => {
-          root.render(
-            <NativeText key="parent" ref={parentElementRef}>
-              Text A
-              <NativeText key="childA" ref={childElementARef} />
-              Text B modified
-            </NativeText>,
-          );
+      } else {
+        it('replaces the text node when its contents change', () => {
+          const root = Fantom.createRoot();
+          try {
+            const {original, modified} = updateSecondText(root);
+            expect(modified).not.toBe(original);
+            expect(original.isConnected).toBe(false);
+          } finally {
+            root.destroy();
+          }
         });
-
-        expect(parentElement.childNodes.length).toBe(3);
-        expect(parentElement.childNodes[0]).toBe(childTextA);
-        expect(parentElement.childNodes[1]).toBe(childElementA);
-        expect(parentElement.childNodes[2]).not.toBe(childTextB);
-        expect(parentElement.childNodes[2]).toBeInstanceOf(ReadOnlyText);
-        expect(ensureReadOnlyText(parentElement.childNodes[2]).data).toBe(
-          'Text B modified',
-        );
-        expect(childTextB.isConnected).toBe(false);
-      });
+      }
     });
   });
 

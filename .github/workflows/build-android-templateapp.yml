@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: 4-core-ubuntu
+    runs-on: ubuntu-latest
     container:
       image: reactnativecommunity/react-native-android:latest
       env:
@@ -37,7 +37,7 @@ jobs:
       - name: Download React Native Package
         uses: ./.github/actions/download-artifact
         with:
-          name: react-native-package
+          name: react-native-package-android
           path: /tmp/react-native-tmp
       - name: Build template app
         shell: bash
@@ -47,7 +47,7 @@ jobs:
 
           # Stable branches use their matching template branch. All other
           # builds use the template's main branch.
-          BRANCH=${{ github.ref_name }}
+          BRANCH=${{ github.base_ref || github.ref_name }}
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi

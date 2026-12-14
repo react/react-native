@@ -12,22 +12,28 @@ import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.FabricUIManager.IS_DEVELOPMENT_ENVIRONMENT
-import com.facebook.react.fabric.mounting.MountItemDispatcher
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.PendingSynchronousProps
 import com.facebook.react.uimanager.ViewProps
 
 internal class BatchedAnimatedPropsMountItem(
     private val intBuffer: IntArray,
     private val doubleBuffer: DoubleArray,
     private val rawPropsBuffer: Array<Any?>,
-    private val mountItemDispatcher: MountItemDispatcher,
+    private val pendingProps: PendingSynchronousProps,
 ) : MountItem {
 
   override fun execute(mountingManager: MountingManager) {
     decode { viewTag, props ->
       try {
-        if (!mountingManager.updateAnimatedPropsSynchronously(viewTag, props)) {
-          mountItemDispatcher.addMountItem(SynchronousMountItem(viewTag, props))
+        val effectiveProps =
+            if (pendingProps.hasPending(viewTag) && mountingManager.getViewExists(viewTag)) {
+              pendingProps.takeMergedWith(viewTag, props)
+            } else {
+              props
+            }
+        if (!mountingManager.updateAnimatedPropsSynchronously(viewTag, effectiveProps)) {
+          pendingProps.add(viewTag, props)
         }
       } catch (ex: Exception) {
         // Match SynchronousMountItem's handling of view-manager failures.
