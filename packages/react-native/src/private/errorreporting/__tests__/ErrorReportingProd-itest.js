@@ -187,10 +187,7 @@ it('does not re-enter a decorator that logs to the console', () => {
         Fantom.runTask(() => console.error(error));
       });
       expect(reports.map(({message, isFatal}) => ({message, isFatal}))).toEqual(
-        [
-          {message: 'console.error: diagnostic from decorator', isFatal: false},
-          {message: 'Decorated: Error: outer diagnostic', isFatal: false},
-        ],
+        [{message: 'Decorated: Error: outer diagnostic', isFatal: false}],
       );
     });
     expect(decorate).toHaveBeenCalledTimes(1);

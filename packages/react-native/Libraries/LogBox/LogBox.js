@@ -175,7 +175,10 @@ if (__DEV__) {
     },
 
     addConsoleLog(level: 'warn' | 'error', ...args: Array<unknown>) {
-      if (isLogBoxInstalled) {
+      if (!isLogBoxInstalled) {
+        return;
+      }
+      captureConsoleLog(() => {
         let filteredLevel: 'warn' | 'error' | 'fatal' = level;
         try {
           let format = args[0];
@@ -221,7 +224,7 @@ if (__DEV__) {
         } catch (err: unknown) {
           LogBoxData.reportLogBoxError(toExtendedError(err));
         }
-      }
+      });
     },
 
     addException,
@@ -233,6 +236,25 @@ if (__DEV__) {
     }
   }
 
+  let capturingConsoleLog = false;
+
+  function captureConsoleLog(callback: () => void): void {
+    // A capture failure can itself log. Don't re-enter LogBox's capture logic.
+    if (capturingConsoleLog) {
+      return;
+    }
+    capturingConsoleLog = true;
+    try {
+      callback();
+    } catch (error: unknown) {
+      const reportConsoleWrapperError =
+        require('../../src/private/errorreporting/reportConsoleWrapperError').default;
+      reportConsoleWrapperError(error);
+    } finally {
+      capturingConsoleLog = false;
+    }
+  }
+
   const isRCTLogAdviceWarning = (...args: Array<unknown>) => {
     // RCTLogAdvice is a native logging function designed to show users
     // a message in the console, but not show it to them in Logbox.
@@ -240,30 +262,46 @@ if (__DEV__) {
   };
 
   const registerWarning = (...args: Array<unknown>): void => {
-    // Let warnings within LogBox itself fall through.
-    if (LogBoxData.isLogBoxErrorMessage(String(args[0]))) {
-      return;
-    } else {
-      // Be sure to pass LogBox warnings through.
-      originalConsoleWarn(...args);
-    }
-
-    try {
-      if (!isRCTLogAdviceWarning(...args)) {
-        const {category, message, componentStack} = parseLogBoxLog(args);
-
-        if (!LogBoxData.isMessageIgnored(message.content)) {
-          LogBoxData.addLog({
-            level: 'warn',
-            category,
-            message,
-            componentStack,
-          });
-        }
+    let shouldForward = false;
+    const firstArg = args[0];
+    if (capturingConsoleLog) {
+      // Still filter LogBox's own warnings, without coercing app objects or
+      // re-entering capture while handling a warning.
+      try {
+        shouldForward =
+          typeof firstArg !== 'string' ||
+          !LogBoxData.isLogBoxErrorMessage(firstArg);
+      } catch {
+        // Do not forward a warning whose origin could not be checked.
       }
-    } catch (err: unknown) {
-      LogBoxData.reportLogBoxError(toExtendedError(err));
+    } else {
+      captureConsoleLog(() => {
+        shouldForward = !LogBoxData.isLogBoxErrorMessage(String(firstArg));
+      });
     }
+    if (!shouldForward) {
+      return;
+    }
+    originalConsoleWarn(...args);
+
+    captureConsoleLog(() => {
+      try {
+        if (!isRCTLogAdviceWarning(...args)) {
+          const {category, message, componentStack} = parseLogBoxLog(args);
+
+          if (!LogBoxData.isMessageIgnored(message.content)) {
+            LogBoxData.addLog({
+              level: 'warn',
+              category,
+              message,
+              componentStack,
+            });
+          }
+        }
+      } catch (err: unknown) {
+        LogBoxData.reportLogBoxError(toExtendedError(err));
+      }
+    });
   };
 } else {
   LogBox = {
