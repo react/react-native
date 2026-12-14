@@ -3549,6 +3549,21 @@ static uint32_t nextGenerationCount() {
   return next;
 }
 
+// Whether an in-flow child of `node` has a size, margin, padding or horizontal
+// offset that is a percentage of the node's width.
+static bool hasChildWithPercentageOfWidth(const yoga::Node* const node) {
+  for (const auto child : node->getLayoutChildren()) {
+    const auto& style = child->style();
+    if (style.display() != Display::None &&
+        style.positionType() != PositionType::Absolute &&
+        (style.resolvesAgainstOwnerWidth() ||
+         style.hasPercentHorizontalPosition())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void calculateLayout(
     yoga::Node* const node,
     const float ownerWidth,
@@ -3622,6 +3637,33 @@ void calculateLayout(
           ExperimentalFeature::FixFlexBasisFitContent)
       ? currentGenerationCount
       : gCurrentGenerationCount.load(std::memory_order_relaxed);
+  // A root with no width to fill takes its width from its content, to which
+  // the children's percentages contribute as `auto`. The percentages then
+  // resolve against that width (css-sizing-3 §5.2.1). So measure the root at
+  // its max-content width first, which its own minimum and maximum bound, and
+  // lay it out at the width the measurement finds, as a node inside a tree is.
+  // Measuring within a maximum width would resolve the percentages against it.
+  if (widthSizingMode != SizingMode::StretchFit &&
+      !node->hasErrata(Errata::ContentSizedPercentWidthUnresolved) &&
+      hasChildWithPercentageOfWidth(node)) {
+    calculateLayoutInternal(
+        node,
+        YGUndefined,
+        height,
+        ownerDirection,
+        SizingMode::MaxContent,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        false,
+        LayoutPassReason::kInitial,
+        markerData,
+        0, // tree root
+        generationCount);
+    width = node->getLayout().measuredDimension(Dimension::Width) +
+        node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
+    widthSizingMode = SizingMode::StretchFit;
+  }
   const bool didLayout = calculateLayoutInternal(
       node,
       width,

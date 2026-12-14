@@ -3972,6 +3972,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;
   public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
@@ -4217,6 +4218,7 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,
