@@ -1,0 +1,113 @@
+/**
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ *
+ * @noflow
+ * @format
+ */
+
+const {spawnSync} = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const {runInNewContext} = require('node:vm');
+const YAML = require('yaml');
+
+const workflow = YAML.parse(
+  fs.readFileSync(path.join(__dirname, '../../workflows/test-all.yml'), 'utf8'),
+);
+
+describe('complete native release inputs', () => {
+  it.each(['android', 'ios'])(
+    'builds both native platforms for an isolated %s change',
+    platform => {
+      const needs = {
+        check_code_changes: {
+          result: 'success',
+          outputs: {
+            any_code_change: 'true',
+            should_test_android: String(platform === 'android'),
+            should_test_ios: String(platform === 'ios'),
+          },
+        },
+      };
+      for (const job of ['build_android', 'prebuild_apple_dependencies']) {
+        expect(runInNewContext(workflow.jobs[job].if, {needs})).toBe(true);
+      }
+    },
+  );
+
+  it('requires Android artifacts and both Apple prebuilds before packaging once', () => {
+    expect(workflow.jobs.build_npm_package.needs.slice().sort()).toEqual(
+      [
+        'build_android',
+        'prebuild_apple_dependencies',
+        'prebuild_react_native_core',
+      ].sort(),
+    );
+    const packageJobs = Object.entries(workflow.jobs).filter(([, job]) =>
+      job.steps?.some(
+        step => step.uses === './.github/actions/build-npm-package',
+      ),
+    );
+    expect(packageJobs.map(([name]) => name)).toEqual(['build_npm_package']);
+    expect(workflow.jobs.prebuild_react_native_core.needs).toEqual([
+      'prebuild_apple_dependencies',
+    ]);
+  });
+});
+
+describe('release build gate', () => {
+  const script = workflow.jobs.native_builds_gate.steps[0].run;
+  const resultVariables = [
+    'ANDROID_RESULT',
+    'APPLE_DEPENDENCIES_RESULT',
+    'APPLE_CORE_RESULT',
+    'PACKAGE_RESULT',
+    'IOS_RESULT',
+  ];
+
+  function gate(overrides = {}) {
+    return spawnSync('/bin/bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        CODE_CHANGES_RESULT: 'success',
+        ANY_CODE_CHANGE: 'true',
+        ...Object.fromEntries(resultVariables.map(name => [name, 'success'])),
+        ...overrides,
+      },
+    });
+  }
+
+  it('passes only after all release inputs succeed', () => {
+    expect(gate().status).toBe(0);
+  });
+
+  it.each(
+    resultVariables.flatMap(name =>
+      ['failure', 'cancelled', 'skipped'].map(result => [name, result]),
+    ),
+  )('rejects %s=%s for a code PR', (name, result) => {
+    const actual = gate({[name]: result});
+    expect(actual.status).toBe(1);
+    expect(actual.stdout).toContain(`required but finished with ${result}`);
+  });
+
+  it('allows a documentation-only PR with no native builds', () => {
+    expect(
+      gate({
+        ANY_CODE_CHANGE: 'false',
+        ...Object.fromEntries(resultVariables.map(name => [name, 'skipped'])),
+      }).status,
+    ).toBe(0);
+  });
+
+  it.each(['failure', 'cancelled', 'skipped'])(
+    'rejects a %s change-detection job',
+    result => {
+      expect(gate({CODE_CHANGES_RESULT: result}).status).toBe(1);
+    },
+  );
+});
