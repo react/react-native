@@ -15,18 +15,15 @@ using namespace facebook::react;
 
 namespace {
 
-// Mimics the shape the React Native codegen emits for
-// `codegenNativeComponent<NativeProps>(...)` (see
-// `react-native-codegen/src/generators/components/GeneratePropsH.js`
-// `ClassTemplate`): default ctor, the 3-arg classic ctor with
-// `convertRawProp` in its initializer list, public prop fields, and
-// NO `setProp` override.
-class CodegenStyleProps : public Props {
+// Props built only by the 3-arg classic ctor, with `convertRawProp` in its
+// initializer list and NO `setProp` override: hand-written Props that never
+// opted in, or code from a codegen that predates generated `setProp`.
+class ConstructorOnlyProps : public Props {
  public:
-  CodegenStyleProps() = default;
-  CodegenStyleProps(
+  ConstructorOnlyProps() = default;
+  ConstructorOnlyProps(
       const PropsParserContext& context,
-      const CodegenStyleProps& sourceProps,
+      const ConstructorOnlyProps& sourceProps,
       const RawProps& rawProps)
       : Props(context, sourceProps, rawProps),
         customField(convertRawProp(
@@ -95,15 +92,15 @@ class UsingDeclSetPropProps : public HandWrittenSetPropProps {
 // Concept axioms — fail the build if the iterator-setter dispatch ever
 // regresses to silently accepting classes that inherit `setProp`.
 static_assert(
-    !DeclaresOwnSetProp<CodegenStyleProps>,
-    "Codegen'd Props classes don't declare setProp — concept must reject them.");
+    !DeclaresOwnSetProp<ConstructorOnlyProps>,
+    "Props without their own setProp must be rejected by the concept.");
 static_assert(
-    !HasSetProp<CodegenStyleProps>,
+    !HasSetProp<ConstructorOnlyProps>,
     "HasSetProp requires DeclaresOwnSetProp.");
 static_assert(
-    !HasIteratorSetterCtor<CodegenStyleProps>,
-    "Codegen'd Props must fall through to the classic cloneProps path. "
-    "If this fires, the iterator-setter would skip every field the codegen'd "
+    !HasIteratorSetterCtor<ConstructorOnlyProps>,
+    "Props without their own setProp must fall through to the classic cloneProps path. "
+    "If this fires, the iterator-setter would skip every field the classic "
     "ctor populates via convertRawProp, leaving the component unrendered.");
 
 static_assert(DeclaresOwnSetProp<HandWrittenSetPropProps>);

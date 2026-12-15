@@ -3311,6 +3311,8 @@ template <typename T, typename P>
 RCTManagedPointer* facebook::react::managedPointer(P initializer);
 template <typename T, typename U = T>
 T facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const char* name, const T& sourceValue, const U& defaultValue);
+template <typename T, typename U = T>
+T facebook::react::convertRawPropValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& rawValue, const char* name, const U& defaultValue);
 template <typename T>
 facebook::react::ModuleConstants<T> facebook::react::typedConstants(typename T::Builder::Input&& value);
 template <typename T>

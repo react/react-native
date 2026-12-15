@@ -340,6 +340,10 @@ class AllPropProps final : public ViewProps {
   AllPropProps() = default;
   AllPropProps(const PropsParserContext& context, const AllPropProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::string stringPropNoDefault{};
@@ -713,6 +717,10 @@ class AllPropWithOptionalGenProps final : public ViewProps {
  public:
   AllPropWithOptionalGenProps() = default;
   AllPropWithOptionalGenProps(const PropsParserContext& context, const AllPropWithOptionalGenProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -1102,6 +1110,10 @@ class AllPropWithOptionalObjectGenProps final : public ViewProps {
   AllPropWithOptionalObjectGenProps() = default;
   AllPropWithOptionalObjectGenProps(const PropsParserContext& context, const AllPropWithOptionalObjectGenProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::optional<std::string> stringPropNoDefault{};
@@ -1162,7 +1174,7 @@ namespace facebook::react {
 using ArrayPropsNativeComponentSizesMask = uint32_t;
 
 struct ArrayPropsNativeComponentSizesMaskWrapped {
-  ArrayPropsNativeComponentSizesMask value;
+  ArrayPropsNativeComponentSizesMask value{};
 };
 
 enum class ArrayPropsNativeComponentSizes: ArrayPropsNativeComponentSizesMask {
@@ -1402,6 +1414,10 @@ class ArrayPropsNativeComponentProps final : public ViewProps {
   ArrayPropsNativeComponentProps() = default;
   ArrayPropsNativeComponentProps(const PropsParserContext& context, const ArrayPropsNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::vector<std::string> names{};
@@ -1514,6 +1530,10 @@ class ArrayPropsNativeComponentProps final : public ViewProps {
   ArrayPropsNativeComponentProps() = default;
   ArrayPropsNativeComponentProps(const PropsParserContext& context, const ArrayPropsNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::vector<ArrayPropsNativeComponentNativePrimitivesStruct> nativePrimitives{};
@@ -1613,6 +1633,10 @@ class ArrayPropsOptionalGenNativeComponentProps final : public ViewProps {
  public:
   ArrayPropsOptionalGenNativeComponentProps() = default;
   ArrayPropsOptionalGenNativeComponentProps(const PropsParserContext& context, const ArrayPropsOptionalGenNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -1720,6 +1744,10 @@ class ArrayPropsOptionalObjectGenNativeComponentProps final : public ViewProps {
   ArrayPropsOptionalObjectGenNativeComponentProps() = default;
   ArrayPropsOptionalObjectGenNativeComponentProps(const PropsParserContext& context, const ArrayPropsOptionalObjectGenNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::optional<std::vector<ArrayPropsOptionalObjectGenNativeComponentNativePrimitivesStruct>> nativePrimitives{};
@@ -1764,7 +1792,7 @@ namespace facebook::react {
 using ArrayPropsWithOptionalGenNativeComponentSizesMask = uint32_t;
 
 struct ArrayPropsWithOptionalGenNativeComponentSizesMaskWrapped {
-  ArrayPropsWithOptionalGenNativeComponentSizesMask value;
+  ArrayPropsWithOptionalGenNativeComponentSizesMask value{};
 };
 
 enum class ArrayPropsWithOptionalGenNativeComponentSizes: ArrayPropsWithOptionalGenNativeComponentSizesMask {
@@ -2004,6 +2032,10 @@ class ArrayPropsWithOptionalGenNativeComponentProps final : public ViewProps {
   ArrayPropsWithOptionalGenNativeComponentProps() = default;
   ArrayPropsWithOptionalGenNativeComponentProps(const PropsParserContext& context, const ArrayPropsWithOptionalGenNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::optional<std::vector<std::string>> names{};
@@ -2060,7 +2092,7 @@ namespace facebook::react {
 using ArrayPropsWithOptionalObjectGenNativeComponentSizesMask = uint32_t;
 
 struct ArrayPropsWithOptionalObjectGenNativeComponentSizesMaskWrapped {
-  ArrayPropsWithOptionalObjectGenNativeComponentSizesMask value;
+  ArrayPropsWithOptionalObjectGenNativeComponentSizesMask value{};
 };
 
 enum class ArrayPropsWithOptionalObjectGenNativeComponentSizes: ArrayPropsWithOptionalObjectGenNativeComponentSizesMask {
@@ -2302,6 +2334,10 @@ class ArrayPropsWithOptionalObjectGenNativeComponentProps final : public ViewPro
   ArrayPropsWithOptionalObjectGenNativeComponentProps() = default;
   ArrayPropsWithOptionalObjectGenNativeComponentProps(const PropsParserContext& context, const ArrayPropsWithOptionalObjectGenNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::optional<std::vector<std::string>> names{};
@@ -2355,6 +2391,10 @@ class BooleanPropNativeComponentProps final : public ViewProps {
   BooleanPropNativeComponentProps() = default;
   BooleanPropNativeComponentProps(const PropsParserContext& context, const BooleanPropNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   bool disabled{false};
@@ -2397,6 +2437,10 @@ class ColorPropNativeComponentProps final : public ViewProps {
   ColorPropNativeComponentProps() = default;
   ColorPropNativeComponentProps(const PropsParserContext& context, const ColorPropNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   SharedColor tintColor{};
@@ -2438,6 +2482,10 @@ class CommandNativeComponentProps final : public ViewProps {
   CommandNativeComponentProps() = default;
   CommandNativeComponentProps(const PropsParserContext& context, const CommandNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   
@@ -2478,6 +2526,10 @@ class CommandNativeComponentProps final : public ViewProps {
  public:
   CommandNativeComponentProps() = default;
   CommandNativeComponentProps(const PropsParserContext& context, const CommandNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2521,6 +2573,10 @@ class DimensionPropNativeComponentProps final : public ViewProps {
   DimensionPropNativeComponentProps() = default;
   DimensionPropNativeComponentProps(const PropsParserContext& context, const DimensionPropNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   YGValue marginBack{};
@@ -2561,6 +2617,10 @@ class DoublePropNativeComponentProps final : public ViewProps {
  public:
   DoublePropNativeComponentProps() = default;
   DoublePropNativeComponentProps(const PropsParserContext& context, const DoublePropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2608,6 +2668,10 @@ class EventsNestedObjectNativeComponentProps final : public ViewProps {
   EventsNestedObjectNativeComponentProps() = default;
   EventsNestedObjectNativeComponentProps(const PropsParserContext& context, const EventsNestedObjectNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   bool disabled{false};
@@ -2648,6 +2712,10 @@ class EventsNativeComponentProps final : public ViewProps {
  public:
   EventsNativeComponentProps() = default;
   EventsNativeComponentProps(const PropsParserContext& context, const EventsNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2690,6 +2758,10 @@ class InterfaceOnlyComponentProps final : public ViewProps {
   InterfaceOnlyComponentProps() = default;
   InterfaceOnlyComponentProps(const PropsParserContext& context, const InterfaceOnlyComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   
@@ -2730,6 +2802,10 @@ class ExcludedAndroidComponentProps final : public ViewProps {
  public:
   ExcludedAndroidComponentProps() = default;
   ExcludedAndroidComponentProps(const PropsParserContext& context, const ExcludedAndroidComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2772,6 +2848,10 @@ class ExcludedAndroidIosComponentProps final : public ViewProps {
   ExcludedAndroidIosComponentProps() = default;
   ExcludedAndroidIosComponentProps(const PropsParserContext& context, const ExcludedAndroidIosComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   
@@ -2813,6 +2893,10 @@ class ExcludedIosComponentProps final : public ViewProps {
   ExcludedIosComponentProps() = default;
   ExcludedIosComponentProps(const PropsParserContext& context, const ExcludedIosComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   
@@ -2830,6 +2914,10 @@ class MultiFileIncludedNativeComponentProps final : public ViewProps {
  public:
   MultiFileIncludedNativeComponentProps() = default;
   MultiFileIncludedNativeComponentProps(const PropsParserContext& context, const MultiFileIncludedNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2871,6 +2959,10 @@ class FloatPropNativeComponentProps final : public ViewProps {
  public:
   FloatPropNativeComponentProps() = default;
   FloatPropNativeComponentProps(const PropsParserContext& context, const FloatPropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -2919,6 +3011,10 @@ class ImagePropNativeComponentProps final : public ViewProps {
   ImagePropNativeComponentProps() = default;
   ImagePropNativeComponentProps(const PropsParserContext& context, const ImagePropNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   ImageSource thumbImage{};
@@ -2960,6 +3056,10 @@ class InsetsPropNativeComponentProps final : public ViewProps {
  public:
   InsetsPropNativeComponentProps() = default;
   InsetsPropNativeComponentProps(const PropsParserContext& context, const InsetsPropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -3044,6 +3144,10 @@ class Int32EnumPropsNativeComponentProps final : public ViewProps {
   Int32EnumPropsNativeComponentProps() = default;
   Int32EnumPropsNativeComponentProps(const PropsParserContext& context, const Int32EnumPropsNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   Int32EnumPropsNativeComponentMaxInterval maxInterval{Int32EnumPropsNativeComponentMaxInterval::MaxInterval0};
@@ -3084,6 +3188,10 @@ class IntegerPropNativeComponentProps final : public ViewProps {
  public:
   IntegerPropNativeComponentProps() = default;
   IntegerPropNativeComponentProps(const PropsParserContext& context, const IntegerPropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -3128,6 +3236,10 @@ class InterfaceOnlyComponentProps final : public ViewProps {
   InterfaceOnlyComponentProps() = default;
   InterfaceOnlyComponentProps(const PropsParserContext& context, const InterfaceOnlyComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::string accessibilityHint{std::string{\\"\\"}};
@@ -3168,6 +3280,10 @@ class MixedPropNativeComponentProps final : public ViewProps {
  public:
   MixedPropNativeComponentProps() = default;
   MixedPropNativeComponentProps(const PropsParserContext& context, const MixedPropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -3212,6 +3328,10 @@ class ImageColorPropNativeComponentProps final : public ViewProps {
   ImageColorPropNativeComponentProps() = default;
   ImageColorPropNativeComponentProps(const PropsParserContext& context, const ImageColorPropNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   ImageSource thumbImage{};
@@ -3255,6 +3375,10 @@ class NoPropsNoEventsComponentProps final : public ViewProps {
  public:
   NoPropsNoEventsComponentProps() = default;
   NoPropsNoEventsComponentProps(const PropsParserContext& context, const NoPropsNoEventsComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -3690,6 +3814,10 @@ class ObjectPropsProps final : public ViewProps {
   ObjectPropsProps() = default;
   ObjectPropsProps(const PropsParserContext& context, const ObjectPropsProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   ObjectPropsObjectPropStruct objectProp{};
@@ -4123,6 +4251,10 @@ class ObjectPropsWithOptionalGenProps final : public ViewProps {
  public:
   ObjectPropsWithOptionalGenProps() = default;
   ObjectPropsWithOptionalGenProps(const PropsParserContext& context, const ObjectPropsWithOptionalGenProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -4566,6 +4698,10 @@ class ObjectPropsWithOptionalObjectGenProps final : public ViewProps {
   ObjectPropsWithOptionalObjectGenProps() = default;
   ObjectPropsWithOptionalObjectGenProps(const PropsParserContext& context, const ObjectPropsWithOptionalObjectGenProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   std::optional<ObjectPropsWithOptionalObjectGenObjectPropStruct> objectProp{};
@@ -4607,6 +4743,10 @@ class PointPropNativeComponentProps final : public ViewProps {
  public:
   PointPropNativeComponentProps() = default;
   PointPropNativeComponentProps(const PropsParserContext& context, const PointPropNativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -4675,6 +4815,10 @@ class StringEnumPropsNativeComponentProps final : public ViewProps {
   StringEnumPropsNativeComponentProps() = default;
   StringEnumPropsNativeComponentProps(const PropsParserContext& context, const StringEnumPropsNativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   StringEnumPropsNativeComponentAlignment alignment{StringEnumPropsNativeComponentAlignment::Center};
@@ -4715,6 +4859,10 @@ class StringPropComponentProps final : public ViewProps {
  public:
   StringPropComponentProps() = default;
   StringPropComponentProps(const PropsParserContext& context, const StringPropComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -4758,6 +4906,10 @@ class MultiFile1NativeComponentProps final : public ViewProps {
   MultiFile1NativeComponentProps() = default;
   MultiFile1NativeComponentProps(const PropsParserContext& context, const MultiFile1NativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   bool disabled{false};
@@ -4775,6 +4927,10 @@ class MultiFile2NativeComponentProps final : public ViewProps {
  public:
   MultiFile2NativeComponentProps() = default;
   MultiFile2NativeComponentProps(const PropsParserContext& context, const MultiFile2NativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
@@ -4817,6 +4973,10 @@ class MultiComponent1NativeComponentProps final : public ViewProps {
   MultiComponent1NativeComponentProps() = default;
   MultiComponent1NativeComponentProps(const PropsParserContext& context, const MultiComponent1NativeComponentProps &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   bool disabled{false};
@@ -4834,6 +4994,10 @@ class MultiComponent2NativeComponentProps final : public ViewProps {
  public:
   MultiComponent2NativeComponentProps() = default;
   MultiComponent2NativeComponentProps(const PropsParserContext& context, const MultiComponent2NativeComponentProps &sourceProps, const RawProps &rawProps);
+
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
 
 #pragma mark - Props
 
