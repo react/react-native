@@ -360,6 +360,11 @@ void AnimationBackend::clearRegistryOnSurfaceStop(SurfaceId surfaceId) {
   animatedPropsRegistry_->clearOnSurfaceStop(surfaceId);
 }
 
+const LayoutableShadowNode::TransformOverrideProvider*
+AnimationBackend::getTransformOverrideProvider() const {
+  return animatedPropsRegistry_.get();
+}
+
 void AnimationBackend::registerJSInvoker(
     std::shared_ptr<CallInvoker> jsInvoker) {
   if (!jsInvoker_) {

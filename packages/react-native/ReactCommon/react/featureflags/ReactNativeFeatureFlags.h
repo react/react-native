@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f284a52a1c58d2e89878dda96dbe65a8>>
+ * @generated SignedSource<<4e3828675ce725b9a5eca9a413c57c81>>
  */
 
 /**
@@ -100,6 +100,11 @@ class ReactNativeFeatureFlags {
    * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   RN_EXPORT static bool enableAliasedTextRoleInheritance();
+
+  /**
+   * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+   */
+  RN_EXPORT static bool enableAnimatedTransformsInLayoutQueries();
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.

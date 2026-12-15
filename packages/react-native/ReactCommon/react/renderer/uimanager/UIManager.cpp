@@ -368,7 +368,7 @@ std::shared_ptr<const ShadowNode> UIManager::findNodeAtPoint(
     const std::shared_ptr<const ShadowNode>& node,
     Point point) const {
   return LayoutableShadowNode::findNodeAtPoint(
-      getNewestCloneOfShadowNode(*node), point);
+      getNewestCloneOfShadowNode(*node), point, getTransformOverrideProvider());
 }
 
 LayoutMetrics UIManager::getRelativeLayoutMetrics(
@@ -401,6 +401,10 @@ LayoutMetrics UIManager::getRelativeLayoutMetrics(
 
   if (layoutableAncestorShadowNode == nullptr) {
     return EmptyLayoutMetrics;
+  }
+
+  if (policy.transformOverrideProvider == nullptr) {
+    policy.transformOverrideProvider = getTransformOverrideProvider();
   }
 
   return LayoutableShadowNode::computeRelativeLayoutMetrics(
@@ -746,6 +750,15 @@ void UIManager::unstable_setAnimationBackend(
 std::weak_ptr<UIManagerAnimationBackend>
 UIManager::unstable_getAnimationBackend() {
   return animationBackend_;
+}
+
+const LayoutableShadowNode::TransformOverrideProvider*
+UIManager::getTransformOverrideProvider() const {
+  if (!ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() ||
+      !animationBackend_) {
+    return nullptr;
+  }
+  return animationBackend_->getTransformOverrideProvider();
 }
 
 void UIManager::animationTick() const {
