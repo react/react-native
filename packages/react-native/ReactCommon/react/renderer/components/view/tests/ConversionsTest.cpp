@@ -612,6 +612,33 @@ TEST(ConversionsTest, unprocessed_font_variant_string_invalid) {
   EXPECT_EQ((int)result, (int)FontVariant::Default);
 }
 
+TEST(ConversionsTest, unprocessed_font_variant_string_ligatures) {
+  FontVariant result{};
+  parseUnprocessedFontVariantString(
+      "no-common-ligatures discretionary-ligatures no-contextual", result);
+
+  EXPECT_EQ(
+      (int64_t)result,
+      (int64_t)FontVariant::NoCommonLigatures |
+          (int64_t)FontVariant::DiscretionaryLigatures |
+          (int64_t)FontVariant::NoContextual);
+  EXPECT_EQ(
+      toString(result),
+      "no-common-ligatures, discretionary-ligatures, no-contextual");
+}
+
+TEST(ConversionsTest, processed_font_variant_ligatures) {
+  RawValue value{folly::dynamic::array(
+      "small-caps", "historical-ligatures", "no-historical-ligatures")};
+  FontVariant result{};
+  parseProcessedFontVariant(
+      PropsParserContext{-1, ContextContainer{}}, value, result);
+
+  EXPECT_EQ(
+      toString(result),
+      "small-caps, historical-ligatures, no-historical-ligatures");
+}
+
 TEST(ConversionsTest, convert_aspect_ratio_float) {
   RawValue value{folly::dynamic(1.5)};
   auto result =
