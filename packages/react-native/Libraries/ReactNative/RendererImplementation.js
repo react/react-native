@@ -34,6 +34,7 @@ export function renderElement({
     /* callback */ null,
     /* useConcurrentRoot */ true,
     {
+      identifierPrefix: renderRootOptions?.identifierPrefix,
       onCaughtError: renderRootOptions?.onCaughtError ?? onCaughtError,
       onUncaughtError: renderRootOptions?.onUncaughtError ?? onUncaughtError,
       onRecoverableError:

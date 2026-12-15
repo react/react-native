@@ -21,6 +21,7 @@ export type ComponentProvider = () => React.ComponentType<any>;
 export type Runnable = (appParameters: any) => void;
 
 type RootConfig = {
+  readonly identifierPrefix?: string | undefined;
   readonly onUncaughtError?:
     | ((
         error: unknown,
