@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2c592bc5d890e8795e11cbab76e83235>>
+ * @generated SignedSource<<3fedc6e73773e82229c392c3955ebd33>>
  * @flow strict
  * @noformat
  */
@@ -69,6 +69,7 @@ export interface Spec extends TurboModule {
   readonly enableKeyEvents?: () => boolean;
   readonly enableLayoutAnimationsOnAndroid?: () => boolean;
   readonly enableLayoutAnimationsOnIOS?: () => boolean;
+  readonly enableLazyViewManagerConstantsAndroid?: () => boolean;
   readonly enableModuleArgumentNSNullConversionIOS?: () => boolean;
   readonly enableMountingCoordinatorPullModelAndroid?: () => boolean;
   readonly enableMutationObserverByDefault?: () => boolean;
