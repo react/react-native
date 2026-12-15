@@ -1,6 +1,6 @@
 # Trusted half of RNTester visual regression testing. Runs from the default
 # branch after Test All completes, including for pull requests from forks, and
-# compares whatever visual-capture-rntester.yml captured in that run. The
+# compares whatever the Test All visual jobs captured in that run. The
 # capture artifacts are treated as inert data: they are validated before any
 # image is decoded, and nothing in them is executed.
 #
