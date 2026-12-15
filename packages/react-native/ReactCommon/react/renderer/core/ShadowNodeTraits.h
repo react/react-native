@@ -99,6 +99,11 @@ class ShadowNodeTraits {
 
     // Scroll container for descendant views, independent of user scrolling.
     FormsScrollContainer = 1 << 16,
+
+    // Indicates that the `ShadowNode` needs to store computed box model
+    // information (margin and padding) for proper calculation of the clipPath
+    // geometry box.
+    NeedsComputedBoxModel = 1 << 17,
   };
 
   /*
