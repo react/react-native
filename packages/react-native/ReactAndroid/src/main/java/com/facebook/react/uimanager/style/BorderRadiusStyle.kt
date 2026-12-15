@@ -59,6 +59,8 @@ internal data class BorderRadiusStyle(
     var endStart: LengthPercentage? = null,
     var endEnd: LengthPercentage? = null,
 ) {
+  internal var cornerShape: CornerShape? = null
+
   constructor(properties: List<Pair<BorderRadiusProp, LengthPercentage>>) : this() {
     properties.forEach { (k, v) -> set(k, v) }
   }
@@ -156,6 +158,7 @@ internal data class BorderRadiusStyle(
     return when (layoutDirection) {
       LayoutDirection.LTR ->
           ensureNoOverlap(
+              layoutDirection,
               topLeft =
                   (startStart ?: topStart ?: topLeft ?: uniform)?.let {
                     CornerRadii(it, width, height)
@@ -178,6 +181,7 @@ internal data class BorderRadiusStyle(
       LayoutDirection.RTL ->
           if (I18nUtil.instance.doLeftAndRightSwapInRTL(context)) {
             ensureNoOverlap(
+                layoutDirection,
                 topLeft =
                     (startEnd ?: topEnd ?: topRight ?: uniform)?.let {
                       CornerRadii(it, width, height)
@@ -199,6 +203,7 @@ internal data class BorderRadiusStyle(
             )
           } else {
             ensureNoOverlap(
+                layoutDirection,
                 topLeft =
                     (startEnd ?: topEnd ?: topLeft ?: uniform)?.let {
                       CornerRadii(it, width, height)
@@ -229,6 +234,7 @@ internal data class BorderRadiusStyle(
    * none of them overlap." Source: https://www.w3.org/TR/css-backgrounds-3/#corner-overlap
    */
   private fun ensureNoOverlap(
+      layoutDirection: Int,
       topLeft: CornerRadii,
       topRight: CornerRadii,
       bottomLeft: CornerRadii,
@@ -236,6 +242,27 @@ internal data class BorderRadiusStyle(
       width: Float,
       height: Float,
   ): ComputedBorderRadius {
+    cornerShape?.resolve(layoutDirection)?.let { parameters ->
+      val radii =
+          floatArrayOf(
+              topLeft.horizontal,
+              topLeft.vertical,
+              topRight.horizontal,
+              topRight.vertical,
+              bottomRight.horizontal,
+              bottomRight.vertical,
+              bottomLeft.horizontal,
+              bottomLeft.vertical,
+          )
+      val scale = CornerShapeBinding.scale(width, height, radii, parameters)
+      fun scaled(r: CornerRadii) = CornerRadii(r.horizontal * scale, r.vertical * scale)
+      return ComputedBorderRadius(
+          topLeft = scaled(topLeft),
+          topRight = scaled(topRight),
+          bottomLeft = scaled(bottomLeft),
+          bottomRight = scaled(bottomRight),
+      )
+    }
     val leftEdgeRadii = topLeft.vertical + bottomLeft.vertical
     val topEdgeRadii = topLeft.horizontal + topRight.horizontal
     val rightEdgeRadii = topRight.vertical + bottomRight.vertical

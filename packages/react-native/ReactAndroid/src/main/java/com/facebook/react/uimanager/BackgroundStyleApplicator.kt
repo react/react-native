@@ -25,6 +25,7 @@ import androidx.annotation.ColorInt
 import com.facebook.react.R
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.modules.i18nmanager.I18nUtil
 import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.drawable.BackgroundDrawable
@@ -46,8 +47,10 @@ import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderRadiusStyle
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.BoxShadow
+import com.facebook.react.uimanager.style.CornerShape
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.uimanager.style.OutlineStyle
+import com.facebook.react.uimanager.style.addBorderContour
 
 /**
  * Utility object responsible for applying backgrounds, borders, and related visual effects to
@@ -219,6 +222,24 @@ public object BackgroundStyleApplicator {
     compositeBackgroundDrawable.borderRadius =
         compositeBackgroundDrawable.borderRadius ?: BorderRadiusStyle()
     compositeBackgroundDrawable.borderRadius?.set(corner, radius)
+    updateBorderRadius(view, compositeBackgroundDrawable)
+  }
+
+  @JvmStatic
+  @JvmName("setCornerShape")
+  internal fun setCornerShape(view: View, index: Int, value: Any?) {
+    val composite = ensureCompositeBackgroundDrawable(view)
+    val radius = composite.borderRadius ?: BorderRadiusStyle().also { composite.borderRadius = it }
+    val shape =
+        radius.cornerShape ?: CornerShape(I18nUtil.instance.doLeftAndRightSwapInRTL(view.context))
+    radius.cornerShape = if (shape.set(index, value)) shape else null
+    updateBorderRadius(view, composite)
+  }
+
+  private fun updateBorderRadius(
+      view: View,
+      compositeBackgroundDrawable: CompositeBackgroundDrawable,
+  ) {
 
     if (view is ImageView) {
       ensureBackgroundDrawable(view)
@@ -928,7 +949,9 @@ public object BackgroundStyleApplicator {
             computedBorderInsets?.bottom?.dpToPx(),
         )
 
-    paddingBoxPath.addRoundRect(
+    paddingBoxPath.addBorderContour(
+        composite.borderRadius,
+        composite.layoutDirection,
         paddingBoxRect,
         floatArrayOf(
             innerTopLeftRadiusX,
@@ -941,6 +964,12 @@ public object BackgroundStyleApplicator {
             innerBottomLeftRadiusY,
         ),
         Path.Direction.CW,
+        computedBorderRadius,
+        if (composite.borderRadius?.cornerShape?.resolve(composite.layoutDirection) != null)
+            computedBorderInsets?.let {
+              RectF(it.left.dpToPx(), it.top.dpToPx(), it.right.dpToPx(), it.bottom.dpToPx())
+            }
+        else null,
     )
     return paddingBoxPath
   }

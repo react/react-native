@@ -14,6 +14,7 @@
 #include <react/renderer/components/view/propsConversions.h>
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
+#include <react/renderer/css/CSSCornerShape.h>
 #include <react/renderer/graphics/TransformUtils.h>
 
 namespace facebook::react {
@@ -904,6 +905,35 @@ folly::dynamic HostPlatformViewProps::getDiffProps(
     updateBorderColorsProps(result, borderColors, oldProps->borderColors);
   }
 
+  if (cornerShapes != oldProps->cornerShapes) {
+    const auto& names = CornerShapeDeclarations::names;
+    const CornerShapeDeclarations::Value empty;
+    for (size_t i = 0; i < names.size(); ++i) {
+      const auto& value = cornerShapes ? cornerShapes->values[i] : empty;
+      const auto& oldValue =
+          oldProps->cornerShapes ? oldProps->cornerShapes->values[i] : empty;
+      if (value != oldValue) {
+        if (const auto* text = std::get_if<std::string>(&value)) {
+          result[names[i]] = *text;
+        } else if (
+            const auto* parameters =
+                std::get_if<CornerShapeParameters>(&value)) {
+          const auto& k = *parameters;
+          if (k[0] == k[1] && k[0] == k[2] && k[0] == k[3]) {
+            result[names[i]] = folly::dynamic::object("superellipse", k[0]);
+          } else {
+            auto entries = folly::dynamic::array();
+            for (size_t j = 0; j < CornerShapeDeclarations::limit(i); ++j) {
+              entries.push_back(folly::dynamic::object("superellipse", k[j]));
+            }
+            result[names[i]] = std::move(entries);
+          }
+        } else {
+          result[names[i]] = nullptr;
+        }
+      }
+    }
+  }
   if (borderRadii != oldProps->borderRadii) {
     updateBorderRadiusProps(result, borderRadii, oldProps->borderRadii);
   }
