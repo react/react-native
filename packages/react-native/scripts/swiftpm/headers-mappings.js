@@ -38,6 +38,11 @@ function reactCommonMappings(
     excludeFolders: [],
     preserveStructure: false,
   };
+  mappings[`${reactCommonPath}/react/renderer/graphics/platform/apple`] = {
+    destination: path.join(headersOutput, 'react/renderer/graphics'),
+    excludeFolders: [],
+    preserveStructure: false,
+  };
   mappings[`${reactCommonPath}/react/runtime/platform/ios/ReactCommon`] = {
     destination: path.join(headersOutput, 'ReactCommon'),
     excludeFolders: [],

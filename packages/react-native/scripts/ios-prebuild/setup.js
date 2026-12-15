@@ -125,6 +125,10 @@ async function setup(
     'ReactCommon/react/renderer/graphics/platform/ios',
     'ReactCommon/react/renderer/graphics',
   );
+  link(
+    'ReactCommon/react/renderer/graphics/platform/apple',
+    'ReactCommon/react/renderer/graphics',
+  );
   link('ReactCommon/react/nativemodule/core', 'ReactCommon');
   link('ReactCommon/react/nativemodule/core/React', 'React');
   link('ReactCommon/react/nativemodule/core/platform/ios', 'ReactCommon');
