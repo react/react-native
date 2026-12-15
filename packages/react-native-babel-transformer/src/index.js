@@ -238,6 +238,7 @@ const transform /*: BabelTransformer['transform'] */ = ({
       : // $FlowFixMe[incompatible-exact]
         require('flow-parser').parse(src, {
           babel: true,
+          flow: 'detect',
           reactRuntimeTarget: '19',
           sourceType: babelConfig.sourceType,
         });
