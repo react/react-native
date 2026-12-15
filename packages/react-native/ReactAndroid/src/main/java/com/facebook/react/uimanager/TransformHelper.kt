@@ -232,6 +232,111 @@ public object TransformHelper {
     }
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
+  @JvmStatic
+  @JvmName("tryProcessSimpleTransformRecord")
+  internal fun tryProcessSimpleTransformRecord(
+      transforms: ReadableArray,
+      origin: ReadableArray?,
+      matrix: DoubleArray,
+      context: MatrixMathHelper.MatrixDecompositionContext,
+  ): Boolean {
+    if (!BinaryProps.isTransformRecord(transforms) || !isDefaultOrigin(origin)) return false
+    val record = transforms as BinaryReadableArray
+    val buffer = record.buffer
+    val end = BinaryProps.next(buffer, record.start)
+    var operation = record.start + 3
+    MatrixMathHelper.resetIdentityMatrix(matrix)
+    while (operation < end) {
+      if (BinaryProps.tag(buffer, operation) != BinaryProps.INT) return false
+      val value = BinaryProps.next(buffer, operation)
+      if (value >= end) return false
+      val type = BinaryProps.tag(buffer, value)
+      if (type != BinaryProps.INT && type != BinaryProps.FLOAT && type != BinaryProps.DOUBLE)
+          return false
+      val amount = BinaryProps.readDouble(buffer, value)
+      if (!amount.isFinite()) return false
+      when (buffer[operation + 1]) {
+        Operation.TRANSLATE_X ->
+            multiplyAffine(matrix, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, amount, 0.0)
+        Operation.TRANSLATE_Y ->
+            multiplyAffine(matrix, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, amount)
+        Operation.SCALE ->
+            multiplyAffine(matrix, amount, 0.0, 0.0, 0.0, amount, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        Operation.SCALE_X ->
+            multiplyAffine(matrix, amount, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        Operation.SCALE_Y ->
+            multiplyAffine(matrix, 1.0, 0.0, 0.0, 0.0, amount, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        Operation.ROTATE_X -> {
+          val c = kotlin.math.cos(amount)
+          val s = kotlin.math.sin(amount)
+          multiplyAffine(matrix, 1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c, 0.0, 0.0)
+        }
+        Operation.ROTATE_Y -> {
+          val c = kotlin.math.cos(amount)
+          val s = kotlin.math.sin(amount)
+          multiplyAffine(matrix, c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c, 0.0, 0.0)
+        }
+        Operation.ROTATE_Z -> {
+          val c = kotlin.math.cos(amount)
+          val s = kotlin.math.sin(amount)
+          multiplyAffine(matrix, c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        }
+        else -> return false
+      }
+      operation = BinaryProps.next(buffer, value)
+    }
+    return MatrixMathHelper.tryDecomposeAffine(matrix, context)
+  }
+
+  private fun isDefaultOrigin(origin: ReadableArray?): Boolean =
+      origin == null ||
+          (origin.size() == 3 &&
+              origin.isNull(0) &&
+              origin.isNull(1) &&
+              origin.getType(2) == ReadableType.Number &&
+              origin.getDouble(2) == 0.0)
+
+  private fun multiplyAffine(
+      a: DoubleArray,
+      b00: Double,
+      b01: Double,
+      b02: Double,
+      b10: Double,
+      b11: Double,
+      b12: Double,
+      b20: Double,
+      b21: Double,
+      b22: Double,
+      tx: Double,
+      ty: Double,
+  ) {
+    val a00 = a[0]
+    val a01 = a[1]
+    val a02 = a[2]
+    val a10 = a[4]
+    val a11 = a[5]
+    val a12 = a[6]
+    val a20 = a[8]
+    val a21 = a[9]
+    val a22 = a[10]
+    val a30 = a[12]
+    val a31 = a[13]
+    val a32 = a[14]
+    a[0] = b00 * a00 + b01 * a10 + b02 * a20 + 0.0 * a30
+    a[1] = b00 * a01 + b01 * a11 + b02 * a21 + 0.0 * a31
+    a[2] = b00 * a02 + b01 * a12 + b02 * a22 + 0.0 * a32
+    a[4] = b10 * a00 + b11 * a10 + b12 * a20 + 0.0 * a30
+    a[5] = b10 * a01 + b11 * a11 + b12 * a21 + 0.0 * a31
+    a[6] = b10 * a02 + b11 * a12 + b12 * a22 + 0.0 * a32
+    a[8] = b20 * a00 + b21 * a10 + b22 * a20 + 0.0 * a30
+    a[9] = b20 * a01 + b21 * a11 + b22 * a21 + 0.0 * a31
+    a[10] = b20 * a02 + b21 * a12 + b22 * a22 + 0.0 * a32
+    a[12] = tx * a00 + ty * a10 + 0.0 * a20 + 1.0 * a30
+    a[13] = tx * a01 + ty * a11 + 0.0 * a21 + 1.0 * a31
+    a[14] = tx * a02 + ty * a12 + 0.0 * a22 + 1.0 * a32
+  }
+
   /** Applies the binary transform [operation], whose value is the token at [value]. */
   @OptIn(UnstableReactNativeAPI::class)
   private fun processBinaryTransform(

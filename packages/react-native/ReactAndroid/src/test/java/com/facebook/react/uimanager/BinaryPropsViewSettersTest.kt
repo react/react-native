@@ -89,6 +89,134 @@ class BinaryPropsViewSettersTest {
       listOf(Component({ ReactViewManager() as ViewManager<View, *> }, emptyArray()))
 
   @Test
+  fun binaryTransformTransitionsMatchMapPropertiesAndRetainSource() {
+    val manager = ReactViewManager()
+    val actual = manager.createView(1, context, null, null, JSResponderHandler())
+    val expected = manager.createView(2, context, null, null, JSResponderHandler())
+    actual.layout(0, 0, 320, 240)
+    expected.layout(0, 0, 320, 240)
+    fun compare() {
+      assertThat(
+              listOf(
+                  actual.translationX,
+                  actual.translationY,
+                  actual.rotation,
+                  actual.rotationX,
+                  actual.rotationY,
+                  actual.scaleX,
+                  actual.scaleY,
+                  actual.cameraDistance,
+                  actual.alpha,
+              )
+          )
+          .isEqualTo(
+              listOf(
+                  expected.translationX,
+                  expected.translationY,
+                  expected.rotation,
+                  expected.rotationX,
+                  expected.rotationY,
+                  expected.scaleX,
+                  expected.scaleY,
+                  expected.cameraDistance,
+                  expected.alpha,
+              )
+          )
+      val actualMatrix = FloatArray(9)
+      val expectedMatrix = FloatArray(9)
+      actual.matrix.getValues(actualMatrix)
+      expected.matrix.getValues(expectedMatrix)
+      assertThat(actualMatrix).containsExactly(*expectedMatrix)
+      val actualSkew =
+          actual.getTag(com.facebook.react.R.id.skew_animation_matrix) as? android.graphics.Matrix
+      val expectedSkew =
+          expected.getTag(com.facebook.react.R.id.skew_animation_matrix) as? android.graphics.Matrix
+      assertThat(actualSkew == null).isEqualTo(expectedSkew == null)
+      if (actualSkew != null && expectedSkew != null) {
+        actualSkew.getValues(actualMatrix)
+        expectedSkew.getValues(expectedMatrix)
+        assertThat(actualMatrix).containsExactly(*expectedMatrix)
+      }
+    }
+    fun mapUpdate(map: JavaOnlyMap) = manager.updateProperties(expected, ReactStylesDiffMap(map))
+    fun binaryUpdate(words: IntArray) =
+        manager.experimental_updatePropertiesFromBinary(actual, words, 0, words.size)
+    fun transform(vararg ops: Pair<Int, Double>) {
+      val record = binaryTransform(*ops) as BinaryReadableArray
+      val maps = JavaOnlyArray()
+      for ((op, amount) in ops) maps.pushMap(
+          JavaOnlyMap.of(BinaryPropIds.TransformOperation.NAMES[op], amount)
+      )
+      binaryUpdate(record.buffer)
+      mapUpdate(JavaOnlyMap.of("transform", maps))
+      assertThat(actual.getTag(com.facebook.react.R.id.transform))
+          .isInstanceOf(BinaryReadableArray::class.java)
+      compare()
+    }
+    val op = BinaryPropIds.TransformOperation
+    transform(op.ROTATE_Z to .4, op.SCALE_X to -2.0, op.TRANSLATE_X to 7.0)
+    transform(op.PERSPECTIVE to 500.0, op.ROTATE_Y to .7)
+    transform(op.SKEW_X to .2, op.SCALE_Y to 2.0)
+    transform(op.ROTATE_X to .3, op.ROTATE_Y to -.2)
+    manager.updateProperties(
+        actual,
+        ReactStylesDiffMap(JavaOnlyMap.of("opacity", .4, "backfaceVisibility", "hidden")),
+    )
+    mapUpdate(JavaOnlyMap.of("opacity", .4, "backfaceVisibility", "hidden"))
+    transform(op.ROTATE_Y to Math.PI)
+    transform(op.ROTATE_Y to .3)
+    val sourceMap = JavaOnlyMap.of("transform", JavaOnlyArray.of(JavaOnlyMap.of("translateX", 9.0)))
+    manager.updateProperties(actual, ReactStylesDiffMap(sourceMap))
+    mapUpdate(sourceMap)
+    compare()
+    transform(op.ROTATE_Z to .2)
+    val origin =
+        intArrayOf(
+            BinaryPropIds.View.TRANSFORM_ORIGIN shl 8 or 7,
+            3,
+            5,
+            3,
+            10f.toBits(),
+            3,
+            20f.toBits(),
+            0,
+        )
+    binaryUpdate(origin)
+    mapUpdate(JavaOnlyMap.of("transformOrigin", JavaOnlyArray.of(10.0, 20.0, null)))
+    compare()
+    val simple = (binaryTransform(op.ROTATE_Z to .5) as BinaryReadableArray).buffer
+    binaryUpdate(origin + simple)
+    mapUpdate(
+        JavaOnlyMap.of(
+            "transformOrigin",
+            JavaOnlyArray.of(10.0, 20.0, null),
+            "transform",
+            JavaOnlyArray.of(JavaOnlyMap.of("rotateZ", .5)),
+        )
+    )
+    compare()
+    val clearedOrigin = intArrayOf(BinaryPropIds.View.TRANSFORM_ORIGIN shl 8 or 7, 3, 4, 0, 0, 2, 0)
+    binaryUpdate(simple + clearedOrigin)
+    mapUpdate(
+        JavaOnlyMap.of(
+            "transformOrigin",
+            JavaOnlyArray.of(null, null, 0),
+            "transform",
+            JavaOnlyArray.of(JavaOnlyMap.of("rotateZ", .5)),
+        )
+    )
+    compare()
+    actual.layout(0, 0, 640, 480)
+    expected.layout(0, 0, 640, 480)
+    compare()
+    binaryUpdate(intArrayOf(BinaryPropIds.View.TRANSFORM shl 8))
+    mapUpdate(JavaOnlyMap.of("transform", null))
+    compare()
+    assertThat(actual.cameraDistance).isEqualTo(0f)
+    assertThat(actual.getTag(com.facebook.react.R.id.transform)).isNull()
+  }
+
+  @Test
   fun everyIdCallsTheSettersReflectionCalls() {
     for (component in components) {
       for ((id, name) in ids(component)) {

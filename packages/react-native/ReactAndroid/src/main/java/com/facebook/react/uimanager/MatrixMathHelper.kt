@@ -82,10 +82,6 @@ public object MatrixMathHelper {
 
     // output values
     val perspective = ctx.perspective
-    val scale = ctx.scale
-    val skew = ctx.skew
-    val translation = ctx.translation
-    val rotationDegrees = ctx.rotationDegrees
 
     if (isZero(transformMatrix[15])) {
       return
@@ -136,17 +132,36 @@ public object MatrixMathHelper {
       perspective[3] = 1.0
     }
 
-    translation[0] = normalizedMatrix[12]
-    translation[1] = normalizedMatrix[13]
-    translation[2] = normalizedMatrix[14]
+    extractAffine(normalizedMatrix, ctx)
+  }
+
+  internal fun tryDecomposeAffine(matrix: DoubleArray, ctx: MatrixDecompositionContext): Boolean {
+    if (matrix.any { !it.isFinite() } || isZero(determinant(matrix))) return false
+    ctx.reset()
+    ctx.perspective[3] = 1.0
+    extractAffine(matrix, ctx)
+    return ctx.scale.all { it.isFinite() } &&
+        ctx.skew.all { it.isFinite() } &&
+        ctx.translation.all { it.isFinite() } &&
+        ctx.rotationDegrees.all { it.isFinite() }
+  }
+
+  private fun extractAffine(matrix: DoubleArray, ctx: MatrixDecompositionContext) {
+    val scale = ctx.scale
+    val skew = ctx.skew
+    val translation = ctx.translation
+    val rotationDegrees = ctx.rotationDegrees
+    translation[0] = matrix[12]
+    translation[1] = matrix[13]
+    translation[2] = matrix[14]
 
     // Now get scale and shear.
     // 'row' is a 3 element array of 3 component vectors
-    val row = Array(3) { DoubleArray(3) }
+    val row = ctx.affineRows
     for (i in 0..2) {
-      row[i][0] = normalizedMatrix[i * 4]
-      row[i][1] = normalizedMatrix[i * 4 + 1]
-      row[i][2] = normalizedMatrix[i * 4 + 2]
+      row[i][0] = matrix[i * 4]
+      row[i][1] = matrix[i * 4 + 1]
+      row[i][2] = matrix[i * 4 + 2]
     }
 
     // Compute X scale factor and normalize first row.
@@ -179,8 +194,10 @@ public object MatrixMathHelper {
     // At this point, the matrix (in rows) is orthonormal.
     // Check for a coordinate system flip.  If the determinant
     // is -1, then negate the matrix and the scaling factors.
-    val pdum3 = v3Cross(row[1], row[2])
-    if (v3Dot(row[0], pdum3) < 0) {
+    val cross0 = row[1][1] * row[2][2] - row[1][2] * row[2][1]
+    val cross1 = row[1][2] * row[2][0] - row[1][0] * row[2][2]
+    val cross2 = row[1][0] * row[2][1] - row[1][1] * row[2][0]
+    if (row[0][0] * cross0 + row[0][1] * cross1 + row[0][2] * cross2 < 0) {
       for (i in 0..2) {
         scale[i] *= -1.0
         row[i][0] *= -1.0
@@ -508,6 +525,7 @@ public object MatrixMathHelper {
   }
 
   public open class MatrixDecompositionContext {
+    internal val affineRows: Array<DoubleArray> = Array(3) { DoubleArray(3) }
     @JvmField public var perspective: DoubleArray = DoubleArray(4)
     @JvmField public var scale: DoubleArray = DoubleArray(3)
     @JvmField public var skew: DoubleArray = DoubleArray(3)

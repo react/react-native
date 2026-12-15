@@ -636,6 +636,12 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       return;
     }
 
+    if (TransformHelper.tryProcessSimpleTransformRecord(
+        transforms, transformOrigin, sTransformDecompositionArray, sMatrixDecompositionContext)) {
+      applyTransformDecomposition(view);
+      return;
+    }
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         && SkewMatrixHelper.isAffine2DTransformWithSkew(transforms)) {
       Matrix affine =
@@ -677,6 +683,10 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
           transformOrigin);
     }
     MatrixMathHelper.decomposeMatrix(sTransformDecompositionArray, sMatrixDecompositionContext);
+    applyTransformDecomposition(view);
+  }
+
+  private void applyTransformDecomposition(@NonNull T view) {
     view.setTranslationX(
         PixelUtil.toPixelFromDIP(
             sanitizeFloatPropertyValue((float) sMatrixDecompositionContext.translation[0])));

@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+@file:OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
+
 package com.facebook.react.uimanager
 
 import android.graphics.Matrix
@@ -12,6 +14,7 @@ import com.facebook.react.bridge.NativeArray
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
+import com.facebook.react.uimanager.BinaryPropIds.TransformOperation as Operation
 
 /**
  * Builds a 2D-affine [Matrix] from a `transform` array for the subset of operations Android `View`
@@ -29,6 +32,8 @@ internal object SkewMatrixHelper {
    */
   @JvmStatic
   fun isAffine2DTransformWithSkew(transforms: ReadableArray): Boolean {
+    if (BinaryProps.isTransformRecord(transforms))
+        return isAffineRecordWithSkew(transforms as BinaryReadableArray)
     // Read Fabric's arrays in C++ rather than crossing JNI for every element and key.
     if (transforms is NativeArray) {
       return TransformHelper.isAffine2DTransformWithSkew(transforms)
@@ -102,6 +107,17 @@ internal object SkewMatrixHelper {
     }
 
     val matrix = Matrix()
+    if (BinaryProps.isTransformRecord(transforms)) {
+      buildRecordMatrix(
+          transforms as BinaryReadableArray,
+          matrix,
+          pivotXPx,
+          pivotYPx,
+          viewWidthDip,
+          viewHeightDip,
+      )
+      return matrix
+    }
     for (i in 0 until transforms.size()) {
       if (transforms.getType(i) != ReadableType.Map) continue
       val map = transforms.getMap(i) ?: continue
@@ -160,6 +176,75 @@ internal object SkewMatrixHelper {
       }
     }
     return matrix
+  }
+
+  private fun isAffineRecordWithSkew(record: BinaryReadableArray): Boolean {
+    val buffer = record.buffer
+    val end = BinaryProps.next(buffer, record.start)
+    var position = record.start + 3
+    var skew = false
+    while (position < end) {
+      if (BinaryProps.tag(buffer, position) != BinaryProps.INT) return false
+      val value = BinaryProps.next(buffer, position)
+      if (value >= end) return false
+      val operation = buffer[position + 1]
+      when (operation) {
+        Operation.SKEW_X,
+        Operation.SKEW_Y -> skew = true
+        Operation.ROTATE_Z,
+        Operation.SCALE,
+        Operation.SCALE_X,
+        Operation.SCALE_Y,
+        Operation.TRANSLATE_X,
+        Operation.TRANSLATE_Y -> Unit
+        Operation.TRANSLATE_Z -> if (BinaryProps.readDouble(buffer, value) != 0.0) return false
+        else -> return false
+      }
+      val tag = BinaryProps.tag(buffer, value)
+      if (
+          tag != BinaryProps.INT &&
+              tag != BinaryProps.FLOAT &&
+              tag != BinaryProps.DOUBLE &&
+              !(tag == BinaryProps.PERCENT &&
+                  (operation == Operation.TRANSLATE_X || operation == Operation.TRANSLATE_Y))
+      )
+          return false
+      position = BinaryProps.next(buffer, value)
+    }
+    return skew
+  }
+
+  private fun buildRecordMatrix(
+      record: BinaryReadableArray,
+      matrix: Matrix,
+      pivotX: Float,
+      pivotY: Float,
+      width: Float,
+      height: Float,
+  ) {
+    val buffer = record.buffer
+    val end = BinaryProps.next(buffer, record.start)
+    var position = record.start + 3
+    while (position < end) {
+      val value = BinaryProps.next(buffer, position)
+      val operation = buffer[position + 1]
+      val amount =
+          if (BinaryProps.tag(buffer, value) == BinaryProps.PERCENT)
+              Float.fromBits(buffer[value + 1]).toDouble() *
+                  (if (operation == Operation.TRANSLATE_X) width else height) / 100.0
+          else BinaryProps.readDouble(buffer, value)
+      when (operation) {
+        Operation.ROTATE_Z -> matrix.preRotate(Math.toDegrees(amount).toFloat(), pivotX, pivotY)
+        Operation.SCALE -> matrix.preScale(amount.toFloat(), amount.toFloat(), pivotX, pivotY)
+        Operation.SCALE_X -> matrix.preScale(amount.toFloat(), 1f, pivotX, pivotY)
+        Operation.SCALE_Y -> matrix.preScale(1f, amount.toFloat(), pivotX, pivotY)
+        Operation.SKEW_X -> matrix.preSkew(Math.tan(amount).toFloat(), 0f, pivotX, pivotY)
+        Operation.SKEW_Y -> matrix.preSkew(0f, Math.tan(amount).toFloat(), pivotX, pivotY)
+        Operation.TRANSLATE_X -> matrix.preTranslate(PixelUtil.toPixelFromDIP(amount), 0f)
+        Operation.TRANSLATE_Y -> matrix.preTranslate(0f, PixelUtil.toPixelFromDIP(amount))
+      }
+      position = BinaryProps.next(buffer, value)
+    }
   }
 
   private fun isRawMatrixShorthand(transforms: ReadableArray): Boolean =
