@@ -16,12 +16,159 @@ import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
 import {useState} from 'react';
 import {
+  Animated,
+  Easing,
   Platform,
   PlatformColor,
   Pressable,
   StyleSheet,
   View,
+  useAnimatedValue,
 } from 'react-native';
+
+function CornerShapeAnimationExample(): React.Node {
+  const js = useAnimatedValue(-2);
+  const native = useAnimatedValue(-2);
+
+  function animate(toValue: number) {
+    const config = {toValue, duration: 1500, easing: Easing.linear};
+    Animated.parallel([
+      Animated.timing(js, {...config, useNativeDriver: false}),
+      Animated.timing(native, {...config, useNativeDriver: true}),
+    ]).start();
+  }
+
+  return (
+    <View style={{padding: 16, gap: 24}}>
+      <RNTesterText>
+        Animate the superellipse parameter from −2 to 2. At 0 the corners are
+        beveled.
+      </RNTesterText>
+      <View style={{flexDirection: 'row', justifyContent: 'space-around'}}>
+        {[js, native].map((progress, index) => (
+          <View key={index} style={{gap: 12, alignItems: 'center'}}>
+            <RNTesterText>
+              {index === 0 ? 'JS driver' : 'Native driver'}
+            </RNTesterText>
+            <Animated.View
+              style={{
+                width: 136,
+                height: 136,
+                borderRadius: 48,
+                borderWidth: 3,
+                borderColor: '#163864',
+                backgroundColor: '#3976d3',
+                cornerShape: {superellipse: progress},
+              }}
+            />
+            <Animated.View
+              style={{
+                width: 136,
+                height: 92,
+                borderRadius: 36,
+                backgroundColor: '#18786c',
+                cornerShape: [
+                  {superellipse: progress},
+                  {
+                    superellipse: progress.interpolate({
+                      inputRange: [-2, 2],
+                      outputRange: [2, -2],
+                    }),
+                  },
+                ],
+              }}
+            />
+          </View>
+        ))}
+      </View>
+      <View style={{flexDirection: 'row', justifyContent: 'space-around'}}>
+        {['K = −2', 'K = 0', 'K = 2'].map((label, i) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            onPress={() => animate(i * 2 - 2)}
+            style={{backgroundColor: '#163864', borderRadius: 8, padding: 12}}>
+            <RNTesterText style={{color: 'white'}}>{label}</RNTesterText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function CornerShapeExample(): React.Node {
+  const [enabled, setEnabled] = useState(true);
+  return (
+    <View style={{gap: 16, padding: 12}}>
+      <View style={{flexDirection: 'row', flexWrap: 'wrap', rowGap: 16}}>
+        {['round', 'squircle', 'square', 'bevel', 'scoop', 'notch'].map(
+          shape => (
+            <View
+              key={shape}
+              style={{width: '33%', alignItems: 'center', gap: 6}}>
+              <View
+                testID={`corner-shape-${shape}`}
+                style={{
+                  width: 84,
+                  height: 84,
+                  backgroundColor: '#3976d3',
+                  borderColor: '#163864',
+                  borderWidth: 3,
+                  borderRadius: 28,
+                  cornerShape: enabled ? shape : undefined,
+                }}
+              />
+              <RNTesterText>{shape}</RNTesterText>
+            </View>
+          ),
+        )}
+      </View>
+      {['superellipse(1.5)', 'squircle bevel scoop notch'].map(shape => (
+        <View key={shape} style={{gap: 6}}>
+          <View
+            style={{
+              height: 84,
+              borderRadius: 32,
+              overflow: 'hidden',
+              cornerShape: enabled ? shape : undefined,
+              backgroundColor: '#18786c',
+            }}>
+            <View
+              style={{width: '50%', height: '100%', backgroundColor: '#2351a0'}}
+            />
+          </View>
+          <RNTesterText>{shape}</RNTesterText>
+        </View>
+      ))}
+      <View style={{flexDirection: 'row', justifyContent: 'space-around'}}>
+        {(['ltr', 'rtl'] as const).map(direction => (
+          <View key={direction} style={{gap: 6, alignItems: 'center'}}>
+            <View
+              style={{
+                direction,
+                width: 132,
+                height: 64,
+                backgroundColor: '#18786c',
+                borderRadius: '40%',
+                cornerShape: enabled ? 'square' : undefined,
+                cornerBlockStartShape: enabled ? 'notch bevel' : undefined,
+                cornerEndStartShape: enabled ? {superellipse: -1} : undefined,
+              }}
+            />
+            <RNTesterText>{direction.toUpperCase()}</RNTesterText>
+          </View>
+        ))}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setEnabled(!enabled)}>
+        <RNTesterText style={{fontWeight: '600'}}>
+          {enabled ? 'Remove corner shapes' : 'Restore corner shapes'}
+        </RNTesterText>
+      </Pressable>
+    </View>
+  );
+}
 
 class ViewBorderStyleExample extends React.Component<
   Readonly<{}>,
@@ -926,6 +1073,16 @@ export default {
           </View>
         );
       },
+    },
+    {
+      title: 'Corner Shape',
+      name: 'corner-shape',
+      render: () => <CornerShapeExample />,
+    },
+    {
+      title: 'Corner Shape Animation',
+      name: 'corner-shape-animation',
+      render: () => <CornerShapeAnimationExample />,
     },
     {
       title: 'Border Style',

@@ -863,6 +863,9 @@ export type BackgroundRepeatValue = {
   y: BackgroundRepeatKeyword,
 };
 
+/** The CSS superellipse parameter K. For example, 0 is bevel and 1 is round. */
+export type CornerShapeValue = Readonly<{superellipse: number}>;
+
 export type BoxShadowValue = {
   offsetX: number | string,
   offsetY: number | string,
@@ -900,6 +903,34 @@ export type ____ViewStyle_InternalBase = Readonly<{
    * @platform ios
    */
   borderCurve?: 'circular' | 'continuous',
+  /**
+   * Shapes the area defined by borderRadius. Defaults to round.
+   * Use a CSS string, {superellipse: k}, or up to four objects clockwise
+   * from the top left. Animate the numeric superellipse field directly.
+   */
+  cornerShape?: string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerTopShape?: string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerRightShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerBottomShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerLeftShape?: string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerBlockStartShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerInlineEndShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerBlockEndShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerInlineStartShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue>,
+  cornerTopLeftShape?: string | CornerShapeValue,
+  cornerTopRightShape?: string | CornerShapeValue,
+  cornerBottomRightShape?: string | CornerShapeValue,
+  cornerBottomLeftShape?: string | CornerShapeValue,
+  cornerStartStartShape?: string | CornerShapeValue,
+  cornerStartEndShape?: string | CornerShapeValue,
+  cornerEndEndShape?: string | CornerShapeValue,
+  cornerEndStartShape?: string | CornerShapeValue,
   borderBottomColor?: ____ColorValue_Internal,
   borderEndColor?: ____ColorValue_Internal,
   borderLeftColor?: ____ColorValue_Internal,

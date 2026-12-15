@@ -251,6 +251,7 @@ struct BorderMetrics {
   BorderRadii borderRadii{};
   BorderCurves borderCurves{};
   BorderStyles borderStyles{};
+  std::optional<std::array<float, 4>> cornerShapes{};
 
   bool operator==(const BorderMetrics &rhs) const = default;
 };

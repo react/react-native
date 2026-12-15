@@ -8,6 +8,8 @@
 #include "BaseViewProps.h"
 
 #include <algorithm>
+#include <cmath>
+#include <unordered_map>
 
 #include <react/renderer/components/view/BackgroundImagePropsConversions.h>
 #include <react/renderer/components/view/BoxShadowPropsConversions.h>
@@ -17,12 +19,90 @@
 #include <react/renderer/components/view/propsConversions.h>
 #include <react/renderer/core/graphicsConversions.h>
 #include <react/renderer/core/propsConversions.h>
+#include <react/renderer/css/CSSCornerShape.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
+#include <react/renderer/graphics/CornerShape.h>
 #include <react/renderer/graphics/ValueUnit.h>
 
 namespace facebook::react {
 
 namespace {
+
+using SharedCornerShapes = std::shared_ptr<const CornerShapeDeclarations>;
+
+std::optional<float> readSuperellipse(const RawValue& value) {
+  using Object = std::unordered_map<std::string, RawValue>;
+  if (!value.hasType<Object>()) {
+    return {};
+  }
+  const auto object = static_cast<Object>(value);
+  auto it = object.find("superellipse");
+  if (it == object.end() || !it->second.hasType<float>()) {
+    return {};
+  }
+  const auto k = static_cast<float>(it->second);
+  return std::isnan(k) ? std::nullopt : std::optional{k};
+}
+
+CornerShapeDeclarations::Value readCornerShape(
+    const RawValue& value,
+    size_t index) {
+  if (value.hasType<std::string>()) {
+    return static_cast<std::string>(value);
+  }
+  if (value.hasType<std::vector<RawValue>>()) {
+    const auto entries = static_cast<std::vector<RawValue>>(value);
+    if (entries.empty() ||
+        entries.size() > CornerShapeDeclarations::limit(index)) {
+      return {};
+    }
+    CornerShapeParameters parameters{};
+    for (size_t i = 0; i < entries.size(); ++i) {
+      auto k = readSuperellipse(entries[i]);
+      if (!k) {
+        return {};
+      }
+      parameters[i] = *k;
+    }
+    return expandCornerShape(parameters, entries.size());
+  }
+  if (auto k = readSuperellipse(value)) {
+    return CornerShapeParameters{*k, *k, *k, *k};
+  }
+  return {};
+}
+
+SharedCornerShapes updateCornerShape(
+    const SharedCornerShapes& source,
+    size_t index,
+    const RawValue& value) {
+  auto declaration = readCornerShape(value, index);
+  if (source ? source->values[index] == declaration
+             : std::holds_alternative<std::monostate>(declaration)) {
+    return source;
+  }
+  auto next = source ? std::make_shared<CornerShapeDeclarations>(*source)
+                     : std::make_shared<CornerShapeDeclarations>();
+  next->values[index] = std::move(declaration);
+  if (std::all_of(next->values.begin(), next->values.end(), [](const auto& s) {
+        return std::holds_alternative<std::monostate>(s);
+      })) {
+    return {};
+  }
+  return next;
+}
+
+SharedCornerShapes readCornerShapes(
+    const RawProps& rawProps,
+    SharedCornerShapes source) {
+  const auto& names = CornerShapeDeclarations::names;
+  for (size_t i = 0; i < names.size(); ++i) {
+    if (const auto* value = rawProps.at(names[i])) {
+      source = updateCornerShape(source, i, *value);
+    }
+  }
+  return source;
+}
 
 std::array<float, 3> getTranslateForTransformOrigin(
     float viewWidth,
@@ -90,6 +170,7 @@ BaseViewProps::BaseViewProps(
               .all = "borderRadius"},
           sourceProps.borderRadii,
           {})),
+      cornerShapes(readCornerShapes(rawProps, sourceProps.cornerShapes)),
       borderColors(convertRawProp(
           context,
           rawProps,
@@ -360,6 +441,15 @@ void BaseViewProps::setProp(
 
   static auto defaults = BaseViewProps{};
 
+  if (propName != nullptr && std::string_view(propName).starts_with("corner")) {
+    const auto& names = CornerShapeDeclarations::names;
+    for (size_t i = 0; i < names.size(); ++i) {
+      if (std::string_view(propName) == names[i]) {
+        cornerShapes = updateCornerShape(cornerShapes, i, value);
+        return;
+      }
+    }
+  }
   switch (hash) {
     RAW_SET_PROP_SWITCH_CASE_BASIC(opacity);
     RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundColor);
@@ -551,12 +641,40 @@ BorderMetrics BaseViewProps::resolveBorderMetrics(
       borderRadii.resolve(isRTL, ValueUnit{0.0f, UnitType::Point}),
       layoutMetrics.frame.size);
 
+  auto shapes = cornerShapes
+      ? cornerShapes->resolve(isRTL, layoutMetrics.wasLeftAndRightSwapped)
+      : std::nullopt;
+  const auto& size = layoutMetrics.frame.size;
+  if (shapes) {
+    const auto scale = cornerShape::radiusScale(
+        {size.width, size.height},
+        {radii.topLeft.horizontal,
+         radii.topLeft.vertical,
+         radii.topRight.horizontal,
+         radii.topRight.vertical,
+         radii.bottomRight.horizontal,
+         radii.bottomRight.vertical,
+         radii.bottomLeft.horizontal,
+         radii.bottomLeft.vertical},
+        *shapes);
+    for (auto* radius :
+         {&radii.topLeft,
+          &radii.topRight,
+          &radii.bottomRight,
+          &radii.bottomLeft}) {
+      radius->horizontal *= scale;
+      radius->vertical *= scale;
+    }
+  } else {
+    radii = ensureNoOverlap(radii, size);
+  }
   return {
       .borderColors = borderColors.resolve(isRTL, {}),
       .borderWidths = borderWidths.resolve(isRTL, 0),
-      .borderRadii = ensureNoOverlap(radii, layoutMetrics.frame.size),
+      .borderRadii = radii,
       .borderCurves = borderCurves.resolve(isRTL, BorderCurve::Circular),
       .borderStyles = borderStyles.resolve(isRTL, BorderStyle::Solid),
+      .cornerShapes = shapes,
   };
 }
 

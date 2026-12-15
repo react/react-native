@@ -14,6 +14,7 @@
 import * as React from 'react';
 // @ts-ignore
 import {
+  Animated,
   Image,
   View,
   type ImageStyle,
@@ -62,6 +63,9 @@ const imageStyle: ImageStyle = {
   borderTopEndRadius: 4,
   borderTopStartRadius: 4,
   borderCurve: 'continuous',
+  cornerShape: [{superellipse: 2}, {superellipse: -1}],
+  cornerTopRightShape: 'bevel',
+  cornerEndStartShape: {superellipse: 0},
   borderStyle: 'dashed',
   outlineColor: 'blue',
   outlineOffset: 2,
@@ -105,3 +109,8 @@ export function App() {
     </View>
   );
 }
+
+const exponent = new Animated.Value(-1);
+<Animated.View
+  style={{borderRadius: 24, cornerShape: {superellipse: exponent}}}
+/>;
