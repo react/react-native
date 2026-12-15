@@ -8,11 +8,12 @@
  * @format
  */
 
-import type {RenderRootOptions} from '../Renderer/shims/ReactNativeTypes';
 import type {ViewStyleProp} from '../StyleSheet/StyleSheet';
 import type {RootTag} from '../Types/RootTagTypes';
 import type {DisplayModeType} from './DisplayMode';
 import type {IPerformanceLogger} from './IPerformanceLogger.flow';
+
+import * as React from 'react';
 
 // $FlowFixMe[unclear-type]
 type HeadlessTask = (taskData: any) => Promise<void>;
@@ -25,12 +26,23 @@ export type ComponentProviderInstrumentationHook = (
   scopedPerformanceLogger: IPerformanceLogger,
   // $FlowFixMe[unclear-type]
 ) => React.ComponentType<any>;
-export type RootConfig = Readonly<
-  Pick<
-    RenderRootOptions,
-    'onCaughtError' | 'onRecoverableError' | 'onUncaughtError',
-  >,
->;
+export type RootConfig = Readonly<{
+  onCaughtError?: (
+    error: unknown,
+    errorInfo: {
+      readonly componentStack?: ?string,
+      readonly errorBoundary?: ?React.Component<unknown, unknown>,
+    },
+  ) => void,
+  onRecoverableError?: (
+    error: unknown,
+    errorInfo: {readonly componentStack?: ?string},
+  ) => void,
+  onUncaughtError?: (
+    error: unknown,
+    errorInfo: {readonly componentStack?: ?string},
+  ) => void,
+}>;
 
 export type AppConfig = {
   appKey: string,
