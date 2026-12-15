@@ -8,39 +8,16 @@ on:
         type: string
         required: false
         default: ''
-      use-hermes-prebuilt:
-        description: 'Whether to resolve Hermes from the latest-v1 npm dist-tag (true) or from the version pinned in version.properties (false)'
-        type: boolean
-        required: false
-        default: false
+      hermes-version:
+        description: 'The Hermes compiler version resolved before starting the prebuild'
+        type: string
+        required: true
 
 jobs:
-  resolve-hermes-version:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.hermes-version.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set Hermes version
-        id: hermes-version
-        shell: bash
-        env:
-          USE_HERMES_PREBUILT: ${{ inputs.use-hermes-prebuilt }}
-        run: |
-          if [ "$USE_HERMES_PREBUILT" == "true" ]; then
-            HERMES_VERSION=$(curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/hermes-compiler/latest-v1 | jq -er '.version')
-          else
-            HERMES_VERSION=$(sed -n 's/^HERMES_VERSION_NAME=//p' packages/react-native/sdks/hermes-engine/version.properties)
-          fi
-          test -n "$HERMES_VERSION"
-          echo "version=$HERMES_VERSION" >> "$GITHUB_OUTPUT"
-
   build-rn-slice:
     runs-on: xcode-27
-    needs: resolve-hermes-version
     env:
-      HERMES_VERSION: ${{ needs.resolve-hermes-version.outputs.version }}
+      HERMES_VERSION: ${{ inputs.hermes-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -137,13 +114,13 @@ jobs:
 
   compose-xcframework:
     runs-on: xcode-27
-    needs: [resolve-hermes-version, build-rn-slice]
+    needs: build-rn-slice
     strategy:
       fail-fast: false
       matrix:
         flavor: ['Debug', 'Release']
     env:
-      HERMES_VERSION: ${{ needs.resolve-hermes-version.outputs.version }}
+      HERMES_VERSION: ${{ inputs.hermes-version }}
       REACT_ORG_CODE_SIGNING_P12_CERT: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT }}
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
     steps:

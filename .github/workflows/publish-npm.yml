@@ -75,6 +75,21 @@ jobs:
           echo "HERMES_VERSION=$hermes_version"
 
   # ─── Apple prebuilds (release + nightly) ─────────────────────────
+  resolve_hermes_version:
+    needs: determine_mode
+    if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Resolve Hermes version
+        id: hermes-version
+        uses: ./.github/actions/resolve-hermes-version
+        with:
+          use-hermes-prebuilt: ${{ needs.determine_mode.outputs.mode == 'nightly' }}
+
   prebuild_apple_dependencies:
     needs: [determine_mode]
     if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
@@ -82,12 +97,12 @@ jobs:
     secrets: inherit
 
   prebuild_react_native_core:
-    needs: [determine_mode, prebuild_apple_dependencies]
+    needs: [determine_mode, prebuild_apple_dependencies, resolve_hermes_version]
     if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
     uses: ./.github/workflows/prebuild-ios-core.yml
     secrets: inherit
     with:
-      use-hermes-prebuilt: ${{ needs.determine_mode.outputs.mode == 'nightly' }}
+      hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
       version-type: ${{ needs.determine_mode.outputs.mode == 'nightly' && 'nightly' || '' }}
 
   # ─── Android build (release + nightly) ───────────────────────────

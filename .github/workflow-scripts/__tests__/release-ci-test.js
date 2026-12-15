@@ -52,9 +52,51 @@ describe('complete native release inputs', () => {
           },
         },
       };
-      for (const job of ['build_android', 'prebuild_apple_dependencies']) {
+      for (const job of [
+        'build_android',
+        'prebuild_apple_dependencies',
+        'resolve_hermes_version',
+      ]) {
         expect(runInNewContext(workflow.jobs[job].if, {needs})).toBe(true);
       }
+    },
+  );
+
+  it('builds the iOS template once and gates E2E on its success', () => {
+    expect(
+      Object.keys(workflow.jobs).filter(name => /^build_.*_retry_/.test(name)),
+    ).toEqual([]);
+    expect(workflow.jobs.test_e2e_ios_templateapp.needs).toBe(
+      'build_ios_templateapp',
+    );
+    expect(workflow.jobs.test_e2e_ios_templateapp.if).toBe(
+      "needs.build_ios_templateapp.outputs.status == 'success'",
+    );
+    expect(workflow.jobs.test_e2e_ios_templateapp_retry_1).toBeDefined();
+    expect(workflow.jobs.test_e2e_ios_templateapp_retry_2).toBeDefined();
+  });
+
+  it.each(['test-all.yml', 'publish-npm.yml'])(
+    '%s resolves Hermes independently of Apple prebuilds',
+    filename => {
+      const definition = YAML.parse(
+        fs.readFileSync(
+          path.join(__dirname, '../../workflows', filename),
+          'utf8',
+        ),
+      );
+      expect(definition.jobs.resolve_hermes_version.needs).not.toContain(
+        'prebuild_apple_dependencies',
+      );
+      expect(definition.jobs.prebuild_react_native_core.needs).toContain(
+        'resolve_hermes_version',
+      );
+      expect(definition.jobs.prebuild_react_native_core.needs).toContain(
+        'prebuild_apple_dependencies',
+      );
+      expect(
+        definition.jobs.prebuild_react_native_core.with['hermes-version'],
+      ).toBe('${{ needs.resolve_hermes_version.outputs.version }}');
     },
   );
 
@@ -74,6 +116,7 @@ describe('complete native release inputs', () => {
     expect(packageJobs.map(([name]) => name)).toEqual(['build_npm_package']);
     expect(workflow.jobs.prebuild_react_native_core.needs).toEqual([
       'prebuild_apple_dependencies',
+      'resolve_hermes_version',
     ]);
   });
 });
@@ -81,6 +124,7 @@ describe('complete native release inputs', () => {
 describe('release build gate', () => {
   const script = workflow.jobs.native_builds_gate.steps[0].run;
   const resultVariables = [
+    'HERMES_RESULT',
     'ANDROID_RESULT',
     'APPLE_DEPENDENCIES_RESULT',
     'APPLE_CORE_RESULT',

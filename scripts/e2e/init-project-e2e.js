@@ -146,7 +146,7 @@ async function initNewProjectFromSource(
       _prepareHelloWorld(version, pathToLocalReactNative, localPackages);
       directory = path.join(PRIVATE_DIR, 'helloworld');
     } else {
-      const pathToTemplate = _prepareTemplate(
+      const pathToTemplate = await _prepareTemplate(
         version,
         pathToLocalReactNative,
         currentBranch,
@@ -166,6 +166,12 @@ async function initNewProjectFromSource(
           // Avoid loading packages/react-native/react-native.config.js
           cwd: REPO_ROOT,
           stdio: 'inherit',
+          env: {
+            ...process.env,
+            npm_config_fetch_retries: '3',
+            npm_config_fetch_retry_mintimeout: '1000',
+            npm_config_fetch_retry_maxtimeout: '10000',
+          },
         },
       );
     }
@@ -254,7 +260,7 @@ function _prepareHelloWorld(
   fs.writeFileSync(helloworldPackageJson, JSON.stringify(packageJson, null, 2));
 }
 
-function _prepareTemplate(
+async function _prepareTemplate(
   version /*: string */,
   pathToLocalReactNative /*: ?string*/,
   currentBranch /*: string*/,
@@ -262,11 +268,24 @@ function _prepareTemplate(
   console.log('Prepare template locally');
 
   const templateCloneBaseFolder = '/tmp/react-native-tmp/template';
-  execSync(`rm -rf ${templateCloneBaseFolder}`);
-
-  execSync(
-    `git clone https://github.com/react-native-community/template ${templateCloneBaseFolder}`,
+  const removePartialClone = () =>
+    fs.rmSync(templateCloneBaseFolder, {recursive: true, force: true});
+  removePartialClone();
+  const cloned = await retry(
+    'git',
+    {stdio: 'inherit'},
+    3,
+    1000,
+    [
+      'clone',
+      'https://github.com/react-native-community/template',
+      templateCloneBaseFolder,
+    ],
+    removePartialClone,
   );
+  if (!cloned) {
+    throw new Error('Failed to download the React Native template');
+  }
 
   pushd(templateCloneBaseFolder);
 

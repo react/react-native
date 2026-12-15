@@ -52,7 +52,7 @@ function workflowOutputs(filename, outputs, flavors, previousResults) {
 
 const bothFlavors = ['Debug', 'Release'];
 
-describe.each(['build-ios-templateapp.yml', 'e2e-ios-templateapp.yml'])(
+describe.each(['e2e-ios-templateapp.yml'])(
   '%s configuration retries without a report job',
   filename => {
     function results(outputs, flavors = bothFlavors, previousResults = {}) {
