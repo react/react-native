@@ -35,8 +35,26 @@ const {
 function DataDetectorHarderCasesExample(): React.Node {
   const [presses, setPresses] = React.useState(0);
   const [textPresses, setTextPresses] = React.useState(0);
+  const [ellipsizeMode, setEllipsizeMode] = React.useState<'head' | 'tail'>(
+    'tail',
+  );
   return (
     <View testID="text-data-detector-harder">
+      <Pressable
+        onPress={() =>
+          setEllipsizeMode(mode => (mode === 'tail' ? 'head' : 'tail'))
+        }
+        style={{backgroundColor: '#eee', padding: 8}}>
+        <Text>Toggle ellipsizeMode ({ellipsizeMode})</Text>
+      </Pressable>
+      <Text
+        dataDetectorType="link"
+        ellipsizeMode={ellipsizeMode}
+        numberOfLines={1}
+        style={{fontSize: 14, height: 22, width: 184}}>
+        https://reactnative.dev and a long run of words that will not fit
+        https://example.com
+      </Text>
       <Pressable
         onPress={() => setPresses(count => count + 1)}
         style={{backgroundColor: '#eee', padding: 8}}>
