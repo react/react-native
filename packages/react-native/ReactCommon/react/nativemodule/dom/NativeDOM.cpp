@@ -40,11 +40,17 @@ UIManager& getUIManagerFromRuntime(facebook::jsi::Runtime& runtime) {
 }
 
 RootShadowNode::Shared getCurrentShadowTreeRevision(
+    UIManager& uiManager,
+    SurfaceId surfaceId) {
+  return uiManager.getShadowTreeRevisionProvider()->getCurrentRevision(
+      surfaceId);
+}
+
+RootShadowNode::Shared getCurrentShadowTreeRevision(
     facebook::jsi::Runtime& runtime,
     SurfaceId surfaceId) {
-  auto shadowTreeRevisionProvider =
-      getUIManagerFromRuntime(runtime).getShadowTreeRevisionProvider();
-  return shadowTreeRevisionProvider->getCurrentRevision(surfaceId);
+  return getCurrentShadowTreeRevision(
+      getUIManagerFromRuntime(runtime), surfaceId);
 }
 
 RootShadowNode::Shared getCurrentShadowTreeRevision(
@@ -295,8 +301,9 @@ NativeDOM::getBoundingClientRect(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
     bool includeTransform) {
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     return {0, 0, 0, 0};
   }
@@ -305,7 +312,7 @@ NativeDOM::getBoundingClientRect(
       currentRevision,
       *shadowNode,
       includeTransform,
-      getUIManagerFromRuntime(rt).getTransformOverrideProvider());
+      uiManager.getTransformOverrideProvider());
 
   return std::tuple{domRect.x, domRect.y, domRect.width, domRect.height};
 }
@@ -460,17 +467,16 @@ void NativeDOM::measure(
     std::shared_ptr<const ShadowNode> shadowNode,
     MeasureOnSuccessCallback callback) {
   OnScopeExit releaseCallback([&] { callback.reset(rt); });
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     callback(0, 0, 0, 0, 0, 0);
     return;
   }
 
   auto measureRect = dom::measure(
-      currentRevision,
-      *shadowNode,
-      getUIManagerFromRuntime(rt).getTransformOverrideProvider());
+      currentRevision, *shadowNode, uiManager.getTransformOverrideProvider());
 
   callback(
       measureRect.x,
@@ -486,17 +492,16 @@ void NativeDOM::measureInWindow(
     std::shared_ptr<const ShadowNode> shadowNode,
     MeasureInWindowOnSuccessCallback callback) {
   OnScopeExit releaseCallback([&] { callback.reset(rt); });
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     callback(0, 0, 0, 0);
     return;
   }
 
   auto rect = dom::measureInWindow(
-      currentRevision,
-      *shadowNode,
-      getUIManagerFromRuntime(rt).getTransformOverrideProvider());
+      currentRevision, *shadowNode, uiManager.getTransformOverrideProvider());
   callback(rect.x, rect.y, rect.width, rect.height);
 }
 
