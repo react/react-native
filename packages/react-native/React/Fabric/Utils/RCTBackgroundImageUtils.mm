@@ -240,7 +240,18 @@
   // An `auto` dimension keeps the image's aspect ratio. Without a ratio (gradients), it stays at its intrinsic size.
   bool keepsRatio = itemHasIntrinsicRatio && itemIntrinsicSize.width > 0 && itemIntrinsicSize.height > 0;
   CGFloat ratio = keepsRatio ? itemIntrinsicSize.width / itemIntrinsicSize.height : 0;
-  if (keepsRatio && !xAuto && yAuto) {
+  if (keepsRatio && std::holds_alternative<facebook::react::BackgroundSizeKeyword>(backgroundSize)) {
+    // https://www.w3.org/TR/css-images-3/#cover-contain
+    // Neither axis is auto when background-repeat: round adjusts the tile.
+    xAuto = false;
+    yAuto = false;
+    CGFloat widthScale = positioningAreaSize.width / itemIntrinsicSize.width;
+    CGFloat heightScale = positioningAreaSize.height / itemIntrinsicSize.height;
+    auto keyword = std::get<facebook::react::BackgroundSizeKeyword>(backgroundSize);
+    CGFloat scale = keyword == facebook::react::BackgroundSizeKeyword::Cover ? std::max(widthScale, heightScale)
+                                                                             : std::min(widthScale, heightScale);
+    itemFinalSize = CGSizeMake(itemIntrinsicSize.width * scale, itemIntrinsicSize.height * scale);
+  } else if (keepsRatio && !xAuto && yAuto) {
     itemFinalSize.height = itemFinalSize.width / ratio;
   } else if (keepsRatio && xAuto && !yAuto) {
     itemFinalSize.width = itemFinalSize.height * ratio;
