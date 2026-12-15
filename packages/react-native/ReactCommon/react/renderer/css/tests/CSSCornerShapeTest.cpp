@@ -50,6 +50,18 @@ TEST(CSSCornerShape, physicalCornersFollowRadiusSwapping) {
   EXPECT_EQ(declarations.resolve(true), (CornerShapeParameters{2, 0, 2, 0}));
 }
 
+TEST(CSSCornerShape, ltrSubtreeInSwappedRtlRoot) {
+  CornerShapeDeclarations declarations;
+  declarations.values[9] = "notch"; // top left
+  // The root swaps physical radii to start/end, but start is left here.
+  EXPECT_EQ(
+      declarations.resolve(false, true),
+      (CornerShapeParameters{-INFINITY, 1, 1, 1}));
+  EXPECT_EQ(
+      declarations.resolve(true, true),
+      (CornerShapeParameters{1, -INFINITY, 1, 1}));
+}
+
 TEST(CSSCornerShape, expandsClockwise) {
   EXPECT_EQ(parseCornerShape("bevel"), (CornerShapeParameters{0, 0, 0, 0}));
   EXPECT_EQ(

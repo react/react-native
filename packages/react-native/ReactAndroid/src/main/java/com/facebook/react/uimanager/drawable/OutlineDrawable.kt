@@ -201,14 +201,17 @@ internal class OutlineDrawable(
       canvas.clipPath(pathForOutline)
       pathForOutline.reset()
       pathForOutline.fillType = Path.FillType.WINDING
-      // Offset the stroke center from the original border contour, including the pixel adjustment.
-      val inset = tempRectForOutline.left - bounds.left
+      // Center the stroke in the clip band. The usual gap adjustment would
+      // move part of the stroke behind the inner clip edge.
+      val centerInset = innerInset - outlineWidth * 0.5f
+      tempRectForOutline.set(bounds)
+      tempRectForOutline.inset(centerInset, centerInset)
       shape.addContours(
           pathForOutline,
           tempRectForOutline,
           parameters,
           checkNotNull(computedBorderRadius),
-          RectF(inset, inset, inset, inset),
+          RectF(centerInset, centerInset, centerInset, centerInset),
       )
       canvas.drawPath(pathForOutline, outlinePaint)
       canvas.restoreToCount(saveCount)
