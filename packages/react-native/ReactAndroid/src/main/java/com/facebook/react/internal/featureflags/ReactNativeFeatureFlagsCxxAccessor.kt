@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1ef2768edd3c4fcd02262ca70747fd8b>>
+ * @generated SignedSource<<3c7e32e9a7d2b4a605216781405aef64>>
  */
 
 /**
@@ -68,6 +68,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
+  private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
@@ -551,6 +552,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableNativeCSSParsing()
       enableNativeCSSParsingCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean {
+    var cached = enablePercentHeightAgainstDefiniteOwnerInStrictModeCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
+      enablePercentHeightAgainstDefiniteOwnerInStrictModeCache = cached
     }
     return cached
   }

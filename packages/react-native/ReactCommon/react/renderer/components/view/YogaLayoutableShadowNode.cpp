@@ -628,20 +628,21 @@ YGErrata YogaLayoutableShadowNode::resolveErrata(YGErrata defaultErrata) const {
     const auto& layoutConformanceNode =
         static_cast<const LayoutConformanceShadowNode&>(*this);
     switch (layoutConformanceNode.getConcreteProps().mode) {
-      case LayoutConformance::Strict:
-        // CSS Flexbox §4.5 automatic minimum sizing is the spec-compliant
-        // behaviour, so strict conformance should adopt it — but its probe
-        // walks measure callbacks with `AtMost 0`, which can surface latent
-        // bugs in platform measure overrides. Gate the rollout behind a
-        // feature flag so the behaviour can be ramped independently of strict
-        // conformance: when enabled, clear every errata bit (fully
-        // spec-compliant); when disabled (default), keep
-        // `MinSizeUndefinedInsteadOfAuto` set so strict subtrees preserve
-        // today's behaviour and the auto-min probe stays explicitly opt-in
-        // via `YogaConfig` setup.
-        return ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode()
-            ? YGErrataNone
-            : YGErrataMinSizeUndefinedInsteadOfAuto;
+      case LayoutConformance::Strict: {
+        auto errata = YGErrataNone;
+        // Automatic minimum sizing follows CSS Flexbox §4.5, but its probe
+        // invokes measure callbacks with `AtMost 0`, which can expose bugs in
+        // platform measurement overrides. Keep it opt-in independently of
+        // strict conformance and percentage-height resolution.
+        if (!ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode()) {
+          errata |= YGErrataMinSizeUndefinedInsteadOfAuto;
+        }
+        if (!ReactNativeFeatureFlags::
+                enablePercentHeightAgainstDefiniteOwnerInStrictMode()) {
+          errata |= YGErrataPercentHeightAgainstIndefiniteOwner;
+        }
+        return errata;
+      }
       case LayoutConformance::Compatibility:
         return YGErrataAll;
     }
