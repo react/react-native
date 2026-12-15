@@ -91,6 +91,7 @@ class YG_EXPORT Config : public ::YGConfig {
       Errata::FlexFirstPassUsesRunningTotals |
       Errata::FitContentRowKeepsMaxContentWidth |
       Errata::FlexFromClampedFlexBasis |
+      Errata::PercentHeightAgainstIndefiniteOwner |
       Errata::ContentSizedPercentWidthUnresolved;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;

@@ -86,6 +86,30 @@ static bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
   return false;
 }
 
+// Whether the exact height `node` is laid out at is the main size of an item
+// that is not definite: the container is a column whose own height is
+// indefinite, and the item has no definite height, no definite flex basis
+// (css-flexbox-1 §9.8) and no aspect ratio to take a height from its width.
+// Yoga's `flex: <number>` is not a definite flex basis here: it stands for the
+// web's, whose basis is `0%`, which an indefinite container cannot resolve.
+static bool isIndefiniteMainSizeOfColumnItem(
+    const yoga::Node* const node,
+    const float ownerHeight) {
+  if (yoga::isDefined(ownerHeight)) {
+    return false;
+  }
+  auto owner = node->getOwner();
+  while (owner != nullptr && owner->style().display() == Display::Contents) {
+    owner = owner->getOwner();
+  }
+  return owner != nullptr && isColumn(owner->style().flexDirection()) &&
+      node->getProcessedDimension(Dimension::Height)
+          .resolve(ownerHeight)
+          .isUndefined() &&
+      node->style().flexBasis().resolve(ownerHeight).isUndefined() &&
+      node->style().aspectRatio().isUndefined();
+}
+
 static bool isNonZeroLength(const Style::Length& length) {
   return length.isAuto() ||
       (length.value().isDefined() && length.value().unwrap() != 0.0f);
@@ -1537,10 +1561,10 @@ static float distributeFreeSpaceSecondPass(
     const Direction direction,
     const float ownerWidth,
     const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
     const float availableInnerCrossDim,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const bool mainAxisOverflows,
     const SizingMode sizingModeCrossDim,
     const bool performLayout,
@@ -1553,6 +1577,8 @@ static float distributeFreeSpaceSecondPass(
   float deltaFreeSpace = 0;
   const bool isMainAxisRow = isRow(mainAxis);
   const bool isNodeFlexWrap = node->style().flexWrap() != Wrap::NoWrap;
+  const float ownerCrossDimForChildren =
+      isMainAxisRow ? ownerHeightForChildren : availableInnerCrossDim;
 
   for (auto currentLineChild : flexLine.itemsInFlow) {
     childFlexBasis = flexStartSize(
@@ -1565,7 +1591,17 @@ static float distributeFreeSpaceSecondPass(
         ownerWidth);
     float updatedMainSize = childFlexBasis;
 
-    if (yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
+    // An initially frozen item has already left the totals. Its percentage
+    // bound may resolve differently here than during line collection.
+    const bool startsFrozen = startsFrozenWithFlexFactor(
+        node,
+        currentLineChild,
+        mainAxis,
+        direction,
+        flexLine.layout.flexFactorInUse,
+        mainAxisOwnerSize,
+        ownerWidth);
+    if (!startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace < 0) {
       flexShrinkScaledFactor =
           -currentLineChild->resolveFlexShrink() * childFlexBasis;
@@ -1599,14 +1635,14 @@ static float distributeFreeSpaceSecondPass(
             mainAxis,
             direction,
             childSize,
-            availableInnerMainDim,
+            ownerMainDimForChildren,
             mainAxisOwnerSize,
             availableInnerWidth,
-            availableInnerHeight,
+            ownerHeightForChildren,
             generationCount);
       }
     } else if (
-        yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
+        !startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace > 0) {
       flexGrowFactor = currentLineChild->resolveFlexGrow();
 
@@ -1619,10 +1655,10 @@ static float distributeFreeSpaceSecondPass(
             childFlexBasis +
                 flexLine.layout.remainingFreeSpace /
                     flexLine.layout.totalFlexGrowFactors * flexGrowFactor,
-            availableInnerMainDim,
+            ownerMainDimForChildren,
             mainAxisOwnerSize,
             availableInnerWidth,
-            availableInnerHeight,
+            ownerHeightForChildren,
             generationCount);
       }
     }
@@ -1670,7 +1706,7 @@ static float distributeFreeSpaceSecondPass(
                            ->getResolvedDimension(
                                direction,
                                dimension(crossAxis),
-                               availableInnerCrossDim,
+                               ownerCrossDimForChildren,
                                availableInnerWidth)
                            .unwrap() +
           marginCross;
@@ -1688,7 +1724,7 @@ static float distributeFreeSpaceSecondPass(
         currentLineChild,
         direction,
         mainAxis,
-        availableInnerMainDim,
+        ownerMainDimForChildren,
         availableInnerWidth,
         &childMainSizingMode,
         &childMainSize);
@@ -1696,7 +1732,7 @@ static float distributeFreeSpaceSecondPass(
         currentLineChild,
         direction,
         crossAxis,
-        availableInnerCrossDim,
+        ownerCrossDimForChildren,
         availableInnerWidth,
         &childCrossSizingMode,
         &childCrossSize);
@@ -1739,7 +1775,7 @@ static float distributeFreeSpaceSecondPass(
         childWidthSizingMode,
         childHeightSizingMode,
         availableInnerWidth,
-        availableInnerHeight,
+        ownerHeightForChildren,
         isLayoutPass,
         isLayoutPass ? LayoutPassReason::kFlexLayout
                      : LayoutPassReason::kFlexMeasure,
@@ -1763,9 +1799,9 @@ static void distributeFreeSpaceFirstPass(
     const FlexDirection mainAxis,
     const float ownerWidth,
     const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const uint32_t generationCount) {
   float deltaFreeSpace = 0;
 
@@ -1825,10 +1861,10 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               baseMainSize,
-              availableInnerMainDim,
+              ownerMainDimForChildren,
               mainAxisOwnerSize,
               availableInnerWidth,
-              availableInnerHeight,
+              ownerHeightForChildren,
               generationCount)};
     }
     if (grows) {
@@ -1845,7 +1881,7 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               baseMainSize,
-              availableInnerMainDim,
+              ownerMainDimForChildren,
               availableInnerWidth)};
     }
     return std::nullopt;
@@ -1961,10 +1997,10 @@ static void resolveFlexibleLength(
     const Direction direction,
     const float ownerWidth,
     const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
     const float availableInnerCrossDim,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const bool mainAxisOverflows,
     const SizingMode sizingModeCrossDim,
     const bool performLayout,
@@ -1972,6 +2008,8 @@ static void resolveFlexibleLength(
     const uint32_t depth,
     const uint32_t generationCount) {
   const float originalFreeSpace = flexLine.layout.remainingFreeSpace;
+  const float originalTotalFlexGrowFactors =
+      flexLine.layout.totalFlexGrowFactors;
 
   // CSS Flexbox §4.5: `boundAxisWithAutoMin` computes each item's automatic
   // minimum main size the first time the item flexes on this line. With the
@@ -1993,10 +2031,21 @@ static void resolveFlexibleLength(
       mainAxis,
       ownerWidth,
       mainAxisOwnerSize,
-      availableInnerMainDim,
+      ownerMainDimForChildren,
       availableInnerWidth,
-      availableInnerHeight,
+      ownerHeightForChildren,
       generationCount);
+
+  // If the single distribution of the first pass froze every growing item, no
+  // grow factor is left for the second pass to divide the free space by, and an
+  // item with no maximum would get an infinite size. Repeat the first pass's
+  // distribution instead, which gives each item the size it was frozen at.
+  if (originalTotalFlexGrowFactors != 0 &&
+      flexLine.layout.totalFlexGrowFactors == 0 &&
+      !node->hasErrata(Errata::FlexFirstPassUsesRunningTotals)) {
+    flexLine.layout.remainingFreeSpace = originalFreeSpace;
+    flexLine.layout.totalFlexGrowFactors = originalTotalFlexGrowFactors;
+  }
 
   // Second pass: resolve the sizes of the flexible items
   const float distributedFreeSpace = distributeFreeSpaceSecondPass(
@@ -2007,10 +2056,10 @@ static void resolveFlexibleLength(
       direction,
       ownerWidth,
       mainAxisOwnerSize,
-      availableInnerMainDim,
       availableInnerCrossDim,
+      ownerMainDimForChildren,
       availableInnerWidth,
-      availableInnerHeight,
+      ownerHeightForChildren,
       mainAxisOverflows,
       sizingModeCrossDim,
       performLayout,
@@ -2281,6 +2330,7 @@ static void calculateLayoutImpl(
     const SizingMode heightSizingMode,
     const float ownerWidth,
     const float ownerHeight,
+    const bool hasDefiniteHeight,
     const bool performLayout,
     const LayoutPassReason reason,
     LayoutData& layoutMarkerData,
@@ -2486,6 +2536,13 @@ static void calculateLayoutImpl(
   const float availableInnerCrossDim =
       isMainAxisRow ? availableInnerHeight : availableInnerWidth;
 
+  // The height the children's percentages resolve against. Against an
+  // indefinite height, a percentage height behaves as `auto` (CSS 2.1 §10.5).
+  const float ownerHeightForChildren =
+      hasDefiniteHeight ? availableInnerHeight : YGUndefined;
+  const float ownerCrossDimForChildren =
+      isMainAxisRow ? ownerHeightForChildren : availableInnerWidth;
+
   // STEP 3: DETERMINE FLEX BASIS FOR EACH ITEM
 
   // Computed basis + margins + gap
@@ -2495,7 +2552,7 @@ static void calculateLayoutImpl(
       availableInnerWidth,
       availableInnerHeight,
       availableInnerWidth,
-      availableInnerHeight,
+      ownerHeightForChildren,
       widthSizingMode,
       heightSizingMode,
       direction,
@@ -2704,6 +2761,12 @@ static void calculateLayoutImpl(
       }
     }
 
+    // The main size the items' percentages resolve against: none in a column
+    // whose height is indefinite.
+    const float ownerMainDimForChildren = isMainAxisRow || hasDefiniteHeight
+        ? availableInnerMainDim
+        : YGUndefined;
+
     if (!canSkipFlex) {
       resolveFlexibleLength(
           node,
@@ -2713,10 +2776,10 @@ static void calculateLayoutImpl(
           direction,
           ownerWidth,
           mainAxisOwnerSize,
-          availableInnerMainDim,
           availableInnerCrossDim,
+          ownerMainDimForChildren,
           availableInnerWidth,
-          availableInnerHeight,
+          ownerHeightForChildren,
           mainAxisOverflows,
           sizingModeCrossDim,
           performLayout,
@@ -2829,7 +2892,7 @@ static void calculateLayoutImpl(
                 child,
                 direction,
                 mainAxis,
-                availableInnerMainDim,
+                ownerMainDimForChildren,
                 availableInnerWidth,
                 &childMainSizingMode,
                 &childMainSize);
@@ -2837,7 +2900,7 @@ static void calculateLayoutImpl(
                 child,
                 direction,
                 crossAxis,
-                availableInnerCrossDim,
+                ownerCrossDimForChildren,
                 availableInnerWidth,
                 &childCrossSizingMode,
                 &childCrossSize);
@@ -2869,7 +2932,7 @@ static void calculateLayoutImpl(
                 childWidthSizingMode,
                 childHeightSizingMode,
                 availableInnerWidth,
-                availableInnerHeight,
+                ownerHeightForChildren,
                 true,
                 LayoutPassReason::kStretch,
                 layoutMarkerData,
@@ -3104,7 +3167,7 @@ static void calculateLayoutImpl(
                       SizingMode::StretchFit,
                       SizingMode::StretchFit,
                       availableInnerWidth,
-                      availableInnerHeight,
+                      ownerHeightForChildren,
                       true,
                       LayoutPassReason::kMultilineStretch,
                       layoutMarkerData,
@@ -3310,16 +3373,21 @@ static void calculateLayoutImpl(
 //  Return parameter is true if layout was performed, false if skipped
 //
 // A cached result holds only for the owner size it was computed against when
-// the node's style resolves a percentage against that size.
+// the node's style resolves a percentage against that size. If the node has
+// children, it also holds only while the node's height is as definite as it
+// was, which their percentage heights depend on.
 static bool isCachedForOwnerSize(
     const yoga::Node* const node,
     const CachedMeasurement& cachedMeasurement,
     const float ownerWidth,
-    const float ownerHeight) {
+    const float ownerHeight,
+    const bool hasDefiniteHeight) {
   return (!node->style().resolvesAgainstOwnerWidth() ||
           yoga::inexactEquals(cachedMeasurement.ownerWidth, ownerWidth)) &&
       (!node->style().resolvesAgainstOwnerHeight() ||
-       yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight));
+       yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight)) &&
+      (node->getChildCount() == 0 ||
+       cachedMeasurement.hasDefiniteHeight == hasDefiniteHeight);
 }
 
 bool calculateLayoutInternal(
@@ -3363,6 +3431,15 @@ bool calculateLayoutInternal(
     }
   }
 
+  // Whether the node's height is definite, so that its children's percentage
+  // heights resolve against it: the node is laid out at an exact height, which
+  // is its own definite height, its stretched cross size, or its flexed main
+  // size if that is definite (css-flexbox-1 §9.8).
+  const bool hasDefiniteHeight =
+      node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
+      (heightSizingMode == SizingMode::StretchFit &&
+       !isIndefiniteMainSizeOfColumnItem(node, ownerHeight));
+
   CachedMeasurement* cachedResults = nullptr;
 
   // Determine whether the results are already cached. We maintain a separate
@@ -3395,7 +3472,11 @@ bool calculateLayoutInternal(
             marginAxisColumn,
             node->getConfig()) &&
         isCachedForOwnerSize(
-            node, layout->cachedLayout, ownerWidth, ownerHeight)) {
+            node,
+            layout->cachedLayout,
+            ownerWidth,
+            ownerHeight,
+            hasDefiniteHeight)) {
       cachedResults = &layout->cachedLayout;
     } else {
       // Try to use the measurement cache.
@@ -3415,7 +3496,11 @@ bool calculateLayoutInternal(
                 marginAxisColumn,
                 node->getConfig()) &&
             isCachedForOwnerSize(
-                node, layout->cachedMeasurements[i], ownerWidth, ownerHeight)) {
+                node,
+                layout->cachedMeasurements[i],
+                ownerWidth,
+                ownerHeight,
+                hasDefiniteHeight)) {
           cachedResults = &layout->cachedMeasurements[i];
           break;
         }
@@ -3429,7 +3514,11 @@ bool calculateLayoutInternal(
         layout->cachedLayout.widthSizingMode == widthSizingMode &&
         layout->cachedLayout.heightSizingMode == heightSizingMode &&
         isCachedForOwnerSize(
-            node, layout->cachedLayout, ownerWidth, ownerHeight)) {
+            node,
+            layout->cachedLayout,
+            ownerWidth,
+            ownerHeight,
+            hasDefiniteHeight)) {
       cachedResults = &layout->cachedLayout;
     }
   } else {
@@ -3441,7 +3530,11 @@ bool calculateLayoutInternal(
           layout->cachedMeasurements[i].widthSizingMode == widthSizingMode &&
           layout->cachedMeasurements[i].heightSizingMode == heightSizingMode &&
           isCachedForOwnerSize(
-              node, layout->cachedMeasurements[i], ownerWidth, ownerHeight)) {
+              node,
+              layout->cachedMeasurements[i],
+              ownerWidth,
+              ownerHeight,
+              hasDefiniteHeight)) {
         cachedResults = &layout->cachedMeasurements[i];
         break;
       }
@@ -3466,6 +3559,7 @@ bool calculateLayoutInternal(
         heightSizingMode,
         ownerWidth,
         ownerHeight,
+        hasDefiniteHeight,
         performLayout,
         reason,
         layoutMarkerData,
@@ -3506,6 +3600,7 @@ bool calculateLayoutInternal(
           layout->measuredDimension(Dimension::Height);
       newCacheEntry->ownerWidth = ownerWidth;
       newCacheEntry->ownerHeight = ownerHeight;
+      newCacheEntry->hasDefiniteHeight = hasDefiniteHeight;
     }
   }
 
