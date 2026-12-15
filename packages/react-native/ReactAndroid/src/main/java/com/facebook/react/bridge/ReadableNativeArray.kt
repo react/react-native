@@ -87,9 +87,14 @@ public open class ReadableNativeArray protected constructor() : NativeArray(), R
 
   override fun getDynamic(index: Int): Dynamic = DynamicFromArray.create(this, index)
 
-  override fun hashCode(): Int = localArray.hashCode()
+  @JvmName("valueForEquality") internal fun valueForEquality(index: Int): Any? = localArray[index]
 
-  override fun equals(other: Any?): Boolean = (other is ReadableNativeArray) && nativeEquals(other)
+  override fun hashCode(): Int = ReadableValueEquality.arrayHash(this)
+
+  override fun equals(other: Any?): Boolean =
+      this === other ||
+          if (other is ReadableNativeArray) nativeEquals(other)
+          else ReadableValueEquality.arraysEqual(this, other)
 
   private external fun nativeEquals(other: ReadableNativeArray): Boolean
 

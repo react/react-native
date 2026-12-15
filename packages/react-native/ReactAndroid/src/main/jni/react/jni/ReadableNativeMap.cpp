@@ -6,6 +6,7 @@
  */
 
 #include "ReadableNativeMap.h"
+#include "ReadableValueEquality.h"
 
 #include "ReadableNativeArray.h"
 
@@ -122,8 +123,14 @@ ReadableNativeMap::createWithContents(folly::dynamic&& map) {
   return newObjectCxxArgs(std::move(map));
 }
 
+bool ReadableNativeMap::equals(
+    jni::alias_ref<ReadableNativeMap::javaobject> other) {
+  return readableValuesEqual(map_, other->cthis()->map_);
+}
+
 void ReadableNativeMap::registerNatives() {
   registerHybrid({
+      makeNativeMethod("nativeEquals", ReadableNativeMap::equals),
       makeNativeMethod("importKeys", ReadableNativeMap::importKeys),
       makeNativeMethod("importValues", ReadableNativeMap::importValues),
       makeNativeMethod("importTypes", ReadableNativeMap::importTypes),

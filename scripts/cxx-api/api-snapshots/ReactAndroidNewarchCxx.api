@@ -515,6 +515,7 @@ bool facebook::react::binaryPropsMatch(std::span<const int32_t> ints, size_t sta
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
 bool facebook::react::isZero(facebook::react::Float n);
+bool facebook::react::readableValuesEqual(const folly::dynamic& left, const folly::dynamic& right);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
 constexpr const facebook::react::BinaryStructDescriptor& facebook::react::binaryStructDescriptor(std::type_identity<facebook::react::EdgeInsets>);

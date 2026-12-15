@@ -167,17 +167,9 @@ public class JavaOnlyMap() : ReadableMap, WritableMap {
 
   override fun toString(): String = backingMap.toString()
 
-  override fun equals(other: Any?): Boolean {
-    if (this === other) {
-      return true
-    }
-    if (other !is JavaOnlyMap) {
-      return false
-    }
-    val thisBackingMap = backingMap
-    val otherBackingMap = other.backingMap
-    return thisBackingMap == otherBackingMap
-  }
+  override fun equals(other: Any?): Boolean = ReadableValueEquality.mapsEqual(this, other)
 
-  override fun hashCode(): Int = backingMap.hashCode()
+  internal fun valueForEquality(key: String): Any? = backingMap[key]
+
+  override fun hashCode(): Int = ReadableValueEquality.mapHash(this)
 }

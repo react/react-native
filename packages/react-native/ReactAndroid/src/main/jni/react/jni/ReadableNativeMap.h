@@ -41,6 +41,7 @@ struct ReadableNativeMap : jni::HybridClass<ReadableNativeMap, NativeMap> {
   friend struct WritableNativeMap;
 
  private:
+  bool equals(jni::alias_ref<ReadableNativeMap::javaobject> other);
   void throwIfKeysNotImported() const;
 
   // folly::dynamic stores object entries in an F14NodeMap, so these pointers

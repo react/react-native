@@ -134,14 +134,9 @@ public class JavaOnlyArray : ReadableArray, WritableArray {
 
   override fun toString(): String = backingList.toString()
 
-  override fun equals(other: Any?): Boolean =
-      if (this === other) {
-        true
-      } else if (other == null || javaClass != other.javaClass) {
-        false
-      } else {
-        backingList == (other as JavaOnlyArray).backingList
-      }
+  override fun equals(other: Any?): Boolean = ReadableValueEquality.arraysEqual(this, other)
 
-  override fun hashCode(): Int = backingList.hashCode()
+  internal fun valueForEquality(index: Int): Any? = backingList[index]
+
+  override fun hashCode(): Int = ReadableValueEquality.arrayHash(this)
 }

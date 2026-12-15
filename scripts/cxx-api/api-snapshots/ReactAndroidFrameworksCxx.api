@@ -730,6 +730,7 @@ bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color 
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
 bool facebook::react::isHermesBytecodeBundle(const facebook::react::BundleHeader& header);
 bool facebook::react::isZero(facebook::react::Float n);
+bool facebook::react::readableValuesEqual(const folly::dynamic& left, const folly::dynamic& right);
 const char* facebook::react::stringForScriptTag(const facebook::react::ScriptTag& tag);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr bool facebook::react::iequals(std::string_view a, std::string_view b);

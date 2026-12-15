@@ -12,6 +12,7 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableNativeArray
 import com.facebook.react.bridge.ReadableType
+import com.facebook.react.bridge.ReadableValueEquality
 import java.util.ArrayList
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -42,4 +43,10 @@ open class ShadowReadableNativeArray : ShadowNativeArray(), ReadableArray {
   @Implementation override fun getType(index: Int): ReadableType = backingArray.getType(index)
 
   @Implementation override fun toArrayList(): ArrayList<Any?> = backingArray.toArrayList()
+
+  @Implementation fun valueForEquality(index: Int): Any? = backingArray.valueForEquality(index)
+
+  @Implementation
+  fun nativeEquals(other: ReadableNativeArray): Boolean =
+      ReadableValueEquality.arraysEqual(backingArray, other)
 }

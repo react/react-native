@@ -8,6 +8,7 @@
 #include "ReadableNativeArray.h"
 
 #include "ReadableNativeMap.h"
+#include "ReadableValueEquality.h"
 
 using namespace facebook::jni;
 
@@ -42,7 +43,7 @@ local_ref<JArrayClass<jobject>> ReadableNativeArray::importTypeArray() {
 
 bool ReadableNativeArray::equals(
     jni::alias_ref<ReadableNativeArray::javaobject> other) {
-  return array_ == other->cthis()->array_;
+  return readableValuesEqual(array_, other->cthis()->array_);
 }
 
 void ReadableNativeArray::registerNatives() {

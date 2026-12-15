@@ -13,6 +13,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableMapKeySetIterator
 import com.facebook.react.bridge.ReadableNativeMap
 import com.facebook.react.bridge.ReadableType
+import com.facebook.react.bridge.ReadableValueEquality
 import java.util.HashMap
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -50,4 +51,10 @@ open class ShadowReadableNativeMap : ShadowNativeMap(), ReadableMap {
   override fun keySetIterator(): ReadableMapKeySetIterator = backingMap.keySetIterator()
 
   @Implementation override fun toHashMap(): HashMap<String, Any?> = backingMap.toHashMap()
+
+  @Implementation fun valueForEquality(key: String): Any? = backingMap.valueForEquality(key)
+
+  @Implementation
+  fun nativeEquals(other: ReadableNativeMap): Boolean =
+      ReadableValueEquality.mapsEqual(backingMap, other)
 }

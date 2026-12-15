@@ -189,12 +189,16 @@ public open class ReadableNativeMap protected constructor() : NativeMap(), Reada
     }
   }
 
-  override fun hashCode(): Int = localMap.hashCode()
+  @JvmName("valueForEquality") internal fun valueForEquality(key: String): Any? = localMap[key]
+
+  override fun hashCode(): Int = ReadableValueEquality.mapHash(this)
+
+  private external fun nativeEquals(other: ReadableNativeMap): Boolean
 
   override fun equals(other: Any?): Boolean =
-      if (other !is ReadableNativeMap) {
-        false
-      } else localMap == other.localMap
+      this === other ||
+          if (other is ReadableNativeMap) nativeEquals(other)
+          else ReadableValueEquality.mapsEqual(this, other)
 
   override fun toHashMap(): HashMap<String, Any?> {
     // we can almost just return getLocalMap(), but we need to convert nested arrays and maps to the
