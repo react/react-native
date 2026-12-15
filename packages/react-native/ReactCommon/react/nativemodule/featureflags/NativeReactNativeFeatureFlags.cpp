@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<42eca98d078f0b19637d701a6a15c87d>>
+ * @generated SignedSource<<0c461ff5f777cabefd0d4151530b4cb5>>
  */
 
 /**
@@ -282,6 +282,11 @@ bool NativeReactNativeFeatureFlags::enableMutationObserverByDefault(
 bool NativeReactNativeFeatureFlags::enableNativeCSSParsing(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableNativeCSSParsing();
+}
+
+bool NativeReactNativeFeatureFlags::enableObjCTurboModuleDirectSyncCallsIOS(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableObjCTurboModuleDirectSyncCallsIOS();
 }
 
 bool NativeReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode(

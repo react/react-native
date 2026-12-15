@@ -17,6 +17,7 @@
 #import <functional>
 #import <memory>
 #import <mutex>
+#import <optional>
 #import <string>
 #import <string_view>
 #import <unordered_map>
@@ -128,6 +129,16 @@ class JSI_EXPORT ObjCTurboModule : public TurboModule {
       bool mustCopyBytes);
 
  private:
+  friend class ObjCInteropTurboModule;
+  friend class ObjCTurboModuleTestFixtureInternal;
+
+  /**
+   * Whether synchronous methods may be called directly, without an NSInvocation (see
+   * enableObjCTurboModuleDirectSyncCallsIOS). ObjCInteropTurboModule turns this off: it converts arguments in its
+   * own setInvocationArg, which a direct call doesn't use.
+   */
+  bool allowsDirectSyncCalls_;
+
   // Does the NativeModule dispatch async methods to the JS thread?
   const bool isSyncModule_;
 
@@ -150,6 +161,40 @@ class JSI_EXPORT ObjCTurboModule : public TurboModule {
   std::unordered_map<std::string, MethodInfo, MethodNameHash, std::equal_to<>> methodInfos_;
   bool argumentTypeNamesLoaded_{false};
   std::mutex methodInfosMutex_;
+
+  /**
+   * How to call a synchronous method directly, worked out from its method signature on its first call.
+   */
+  struct DirectCallArg {
+    enum class Kind : uint8_t { Bool, Double, Integer, Object, Block, Pointer };
+    Kind kind;
+    // The index of the general-purpose or floating-point argument register that holds the argument.
+    uint8_t registerIndex;
+    // Converts an object argument with RCTConvert, for arguments declared with RCT_EXPORT_METHOD.
+    SEL rctConvertSelector;
+    // Converts a dictionary argument to a C++ struct with RCTCxxConvert, as setMethodArgConversionSelector sets.
+    SEL cxxConvertSelector;
+  };
+  struct DirectCallPlan {
+    // False when the method has to go through an NSInvocation.
+    bool callable;
+    std::vector<DirectCallArg> args;
+    // Calls the method with as many general-purpose and floating-point arguments as it takes.
+    id (*function)(id target, SEL selector, const uint64_t *gp, const double *fp);
+  };
+  struct DirectCallArgs;
+  // Keyed by selector. Guarded by methodInfosMutex_; entries are never removed.
+  std::unordered_map<SEL, DirectCallPlan> directCallPlans_;
+
+  const DirectCallPlan &getDirectCallPlan(jsi::Runtime &runtime, const char *methodName, SEL selector);
+  DirectCallPlan createDirectCallPlan(jsi::Runtime &runtime, const char *methodName, SEL selector);
+  std::optional<jsi::Value> invokeSyncMethodDirectly(
+      jsi::Runtime &runtime,
+      TurboModuleMethodValueKind returnType,
+      const std::string &methodName,
+      SEL selector,
+      const jsi::Value *args,
+      size_t count);
   MethodInfo &findOrCreateMethodInfo(std::string_view methodName);
   NSMethodSignature *getMethodSignature(const char *methodName, SEL selector);
 

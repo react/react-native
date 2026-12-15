@@ -565,6 +565,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableObjCTurboModuleDirectSyncCallsIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          'Call synchronous methods of Objective-C TurboModules directly through objc_msgSend, without building an NSInvocation, when all of their arguments fit in argument registers.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePercentHeightAgainstDefiniteOwnerInStrictMode: {
       defaultValue: false,
       metadata: {

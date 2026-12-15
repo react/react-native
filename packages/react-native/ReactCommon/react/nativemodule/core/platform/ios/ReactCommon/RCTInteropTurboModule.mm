@@ -195,6 +195,8 @@ T RCTConvertTo(SEL selector, id json)
 ObjCInteropTurboModule::ObjCInteropTurboModule(const ObjCTurboModule::InitParams &params)
     : ObjCTurboModule(params), constantsCache_(jsi::Value::undefined())
 {
+  // Arguments are converted by setInvocationArg below, which a direct call would bypass.
+  allowsDirectSyncCalls_ = false;
   std::vector<ExportedMethod> methods = parseExportedMethods(name_, [params.instance class]);
   methodDescriptors_.reserve(methods.size());
 

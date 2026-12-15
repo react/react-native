@@ -25,13 +25,16 @@
 
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <array>
 #import <atomic>
+#import <cstring>
 #import <iostream>
 #import <mutex>
 
 #import <sstream>
 #import <string>
 #import <type_traits>
+#import <utility>
 #import <vector>
 
 using namespace facebook;
@@ -1017,6 +1020,332 @@ NSInvocation *ObjCTurboModule::createMethodInvocation(
   return inv;
 }
 
+/**
+ * Direct calls to synchronous methods.
+ *
+ * An NSInvocation costs about as much as the rest of a synchronous call: it is allocated, its frame is laid out
+ * from the method signature, and every argument is copied in and retained through an array. When every argument
+ * of a method fits in an argument register, the method can be called through objc_msgSend instead, cast to a
+ * prototype with exactly as many general-purpose and floating-point arguments as the method has. The arm64 ABI
+ * assigns the two kinds of registers independently, in argument order, so passing the general-purpose arguments
+ * first and the floating-point ones after puts each argument in the register the method reads it from. Other
+ * architectures (such as the x86_64 simulator) keep using an NSInvocation.
+ *
+ * Methods whose arguments or return value don't fit this, and calls whose JS arguments don't match the declared
+ * argument types, keep going through an NSInvocation, which handles them as before.
+ */
+#if defined(__LP64__) && defined(__arm64__)
+// x2-x7 follow self and _cmd; d0-d7.
+static constexpr size_t kDirectCallMaxGPArgs = 6;
+static constexpr size_t kDirectCallMaxFPArgs = 8;
+#else
+static constexpr size_t kDirectCallMaxGPArgs = 0;
+static constexpr size_t kDirectCallMaxFPArgs = 0;
+#endif
+
+#if defined(__LP64__)
+static_assert(sizeof(id) == sizeof(uint64_t), "Objects are passed in general-purpose registers");
+static_assert(sizeof(NSInteger) == sizeof(uint64_t), "NSInteger is passed in a general-purpose register");
+#endif
+
+template <size_t>
+using GPArg = uint64_t;
+template <size_t>
+using FPArg = double;
+
+// Calls a method that takes sizeof...(GP) general-purpose and sizeof...(FP) floating-point arguments.
+template <size_t... GP, size_t... FP>
+static id callWithRegisters(
+    id target,
+    SEL selector,
+    const uint64_t *gp,
+    const double *fp,
+    std::index_sequence<GP...> /*unused*/,
+    std::index_sequence<FP...> /*unused*/)
+{
+  using Function = id (*)(id, SEL, GPArg<GP>..., FPArg<FP>...);
+  return ((Function)objc_msgSend)(target, selector, gp[GP]..., fp[FP]...);
+}
+
+template <size_t GPCount, size_t FPCount>
+static id callDirectly(id target, SEL selector, const uint64_t *gp, const double *fp)
+{
+  return callWithRegisters(
+      target, selector, gp, fp, std::make_index_sequence<GPCount>{}, std::make_index_sequence<FPCount>{});
+}
+
+// One function per number of general-purpose and floating-point arguments, at index gp * (max fp + 1) + fp.
+template <size_t... Index>
+static constexpr auto makeDirectCallFunctions(std::index_sequence<Index...> /*unused*/)
+{
+  return std::array<id (*)(id, SEL, const uint64_t *, const double *), sizeof...(Index)>{
+      &callDirectly<Index / (kDirectCallMaxFPArgs + 1), Index % (kDirectCallMaxFPArgs + 1)>...};
+}
+
+static constexpr auto kDirectCallFunctions =
+    makeDirectCallFunctions(std::make_index_sequence<(kDirectCallMaxGPArgs + 1) * (kDirectCallMaxFPArgs + 1)>{});
+
+// The register values of one call, and the objects they point to, which it keeps alive until the call returns.
+// The arrays have room for the most arguments a direct call takes on any architecture.
+static constexpr size_t kDirectCallArgsGPCapacity = 6;
+static constexpr size_t kDirectCallArgsFPCapacity = 8;
+static_assert(kDirectCallMaxGPArgs <= kDirectCallArgsGPCapacity, "DirectCallArgs::gp is too small");
+static_assert(kDirectCallMaxFPArgs <= kDirectCallArgsFPCapacity, "DirectCallArgs::fp is too small");
+
+struct ObjCTurboModule::DirectCallArgs {
+  uint64_t gp[kDirectCallArgsGPCapacity]{};
+  double fp[kDirectCallArgsFPCapacity]{};
+  void *retainedObjects[kDirectCallArgsGPCapacity];
+  size_t retainedObjectCount{0};
+
+  DirectCallArgs() = default;
+  DirectCallArgs(const DirectCallArgs &) = delete;
+  DirectCallArgs &operator=(const DirectCallArgs &) = delete;
+
+  ~DirectCallArgs()
+  {
+    for (size_t i = 0; i < retainedObjectCount; i++) {
+      CFRelease(retainedObjects[i]);
+    }
+  }
+
+  void setObject(uint8_t registerIndex, id object)
+  {
+    gp[registerIndex] = reinterpret_cast<uint64_t>((__bridge void *)object);
+    if (object != nil) {
+      retainedObjects[retainedObjectCount++] = (void *)CFBridgingRetain(object);
+    }
+  }
+};
+
+static const char *skipTypeQualifiers(const char *type)
+{
+  while (*type != '\0' && strchr("rnNoORV", *type) != nullptr) {
+    type++;
+  }
+  return type;
+}
+
+static bool isSyncValueKind(TurboModuleMethodValueKind kind)
+{
+  switch (kind) {
+    case BooleanKind:
+    case NumberKind:
+    case StringKind:
+    case ObjectKind:
+    case ArrayKind:
+    case ArrayBufferKind:
+      return true;
+    case VoidKind:
+    case FunctionKind:
+    case PromiseKind:
+      return false;
+  }
+  return false;
+}
+
+ObjCTurboModule::DirectCallPlan
+ObjCTurboModule::createDirectCallPlan(jsi::Runtime &runtime, const char *methodName, SEL selector)
+{
+  NSMethodSignature *signature = getMethodSignature(methodName, selector);
+  if (signature == nil || kDirectCallMaxGPArgs == 0 || skipTypeQualifiers(signature.methodReturnType)[0] != '@') {
+    return {.callable = false};
+  }
+
+  NSString *methodNameNSString = @(methodName);
+  DirectCallPlan plan{.callable = true};
+  size_t gpCount = 0;
+  size_t fpCount = 0;
+  NSUInteger argCount = signature.numberOfArguments - 2;
+  for (NSUInteger i = 0; i < argCount; i++) {
+    const char *argType = [signature getArgumentTypeAtIndex:i + 2];
+    const char *unqualifiedArgType = skipTypeQualifiers(argType);
+    DirectCallArg arg{};
+    switch (unqualifiedArgType[0]) {
+      case 'B':
+      case 'c':
+        arg.kind = DirectCallArg::Kind::Bool;
+        break;
+      case 'd':
+        arg.kind = DirectCallArg::Kind::Double;
+        break;
+      case 'q':
+        arg.kind = DirectCallArg::Kind::Integer;
+        break;
+      case '@':
+        // A block ("@?") takes a JS function; NSInvocation copies a number or boolean into it unboxed.
+        arg.kind = unqualifiedArgType[1] == '?' ? DirectCallArg::Kind::Block : DirectCallArg::Kind::Object;
+        break;
+      case '^':
+        arg.kind = DirectCallArg::Kind::Pointer;
+        break;
+      default:
+        // float, unsigned and smaller integers, structs, ...
+        return {.callable = false};
+    }
+
+    if (arg.kind == DirectCallArg::Kind::Double) {
+      if (fpCount == kDirectCallMaxFPArgs) {
+        return {.callable = false};
+      }
+      arg.registerIndex = static_cast<uint8_t>(fpCount++);
+    } else {
+      if (gpCount == kDirectCallMaxGPArgs) {
+        return {.callable = false};
+      }
+      arg.registerIndex = static_cast<uint8_t>(gpCount++);
+    }
+
+    // The same lookups setInvocationArg makes on every call.
+    if (strcmp(argType, @encode(id)) == 0) {
+      NSString *argumentType = getArgumentTypeName(runtime, methodNameNSString, static_cast<int>(i));
+      if (argumentType != nil) {
+        SEL rctConvertSelector = NSSelectorFromString([NSString stringWithFormat:@"%@:", argumentType]);
+        if ([RCTConvert respondsToSelector:rctConvertSelector]) {
+          arg.rctConvertSelector = rctConvertSelector;
+        }
+      }
+    }
+    arg.cxxConvertSelector = getMethodArgConversionSelector(methodNameNSString, i);
+    plan.args.push_back(arg);
+  }
+  plan.function = kDirectCallFunctions[gpCount * (kDirectCallMaxFPArgs + 1) + fpCount];
+  return plan;
+}
+
+const ObjCTurboModule::DirectCallPlan &
+ObjCTurboModule::getDirectCallPlan(jsi::Runtime &runtime, const char *methodName, SEL selector)
+{
+  {
+    std::lock_guard<std::mutex> lock(methodInfosMutex_);
+    if (auto it = directCallPlans_.find(selector); it != directCallPlans_.end()) {
+      return it->second;
+    }
+  }
+
+  // Built outside the lock, which getMethodSignature and getArgumentTypeName take.
+  DirectCallPlan plan = createDirectCallPlan(runtime, methodName, selector);
+  std::lock_guard<std::mutex> lock(methodInfosMutex_);
+  return directCallPlans_.emplace(selector, std::move(plan)).first->second;
+}
+
+std::optional<jsi::Value> ObjCTurboModule::invokeSyncMethodDirectly(
+    jsi::Runtime &runtime,
+    TurboModuleMethodValueKind returnType,
+    const std::string &methodNameStr,
+    SEL selector,
+    const jsi::Value *args,
+    size_t count)
+{
+  const char *moduleName = name_.c_str();
+  const char *methodName = methodNameStr.c_str();
+  const DirectCallPlan &plan = getDirectCallPlan(runtime, methodName, selector);
+  if (!plan.callable || count > plan.args.size()) {
+    return std::nullopt;
+  }
+
+  // Check every argument before converting any, so that a call that falls back to an NSInvocation converts its
+  // arguments (and creates their callbacks) only once.
+  for (size_t i = 0; i < count; i++) {
+    const jsi::Value &arg = args[i];
+    switch (plan.args[i].kind) {
+      case DirectCallArg::Kind::Bool:
+        if (!arg.isBool()) {
+          return std::nullopt;
+        }
+        break;
+      case DirectCallArg::Kind::Double:
+      case DirectCallArg::Kind::Integer:
+        if (!arg.isNumber()) {
+          return std::nullopt;
+        }
+        break;
+      case DirectCallArg::Kind::Pointer:
+      case DirectCallArg::Kind::Block:
+        if (arg.isBool() || arg.isNumber()) {
+          return std::nullopt;
+        }
+        break;
+      case DirectCallArg::Kind::Object:
+        break;
+    }
+  }
+
+  TurboModulePerfLogger::syncMethodCallArgConversionStart(moduleName, methodName);
+  // Arguments JS leaves out stay zero, as in an NSInvocation.
+  DirectCallArgs callArgs;
+  BOOL enableModuleArgumentNSNullConversionIOS = ReactNativeFeatureFlags::enableModuleArgumentNSNullConversionIOS();
+  for (size_t i = 0; i < count; i++) {
+    const jsi::Value &arg = args[i];
+    const DirectCallArg &argPlan = plan.args[i];
+    switch (argPlan.kind) {
+      case DirectCallArg::Kind::Bool:
+        callArgs.gp[argPlan.registerIndex] = arg.getBool() ? 1 : 0;
+        continue;
+      case DirectCallArg::Kind::Double:
+        callArgs.fp[argPlan.registerIndex] = arg.getNumber();
+        continue;
+      case DirectCallArg::Kind::Integer:
+        callArgs.gp[argPlan.registerIndex] = static_cast<uint64_t>(static_cast<NSInteger>(arg.getNumber()));
+        continue;
+      case DirectCallArg::Kind::Object:
+      case DirectCallArg::Kind::Pointer:
+      case DirectCallArg::Kind::Block:
+        break;
+    }
+
+    // The same conversions setInvocationArg makes.
+    if (arg.isBool()) {
+      callArgs.setObject(argPlan.registerIndex, @(arg.getBool()));
+      continue;
+    }
+    if (arg.isNumber()) {
+      callArgs.setObject(argPlan.registerIndex, @(arg.getNumber()));
+      continue;
+    }
+    id objCArg = convertJSIValueToObjCObject(
+        runtime, arg, jsInvoker_, enableModuleArgumentNSNullConversionIOS, /* mustCopyBytes */ false);
+    if (enableModuleArgumentNSNullConversionIOS && objCArg == (id)kCFNull) {
+      continue;
+    }
+    if (objCArg != nil && argPlan.rctConvertSelector != nullptr) {
+      id (*convert)(id, SEL, id) = (__typeof__(convert))objc_msgSend;
+      id convertedObjCArg = convert([RCTConvert class], argPlan.rctConvertSelector, objCArg);
+      if (!(enableModuleArgumentNSNullConversionIOS && convertedObjCArg == (id)kCFNull)) {
+        callArgs.setObject(argPlan.registerIndex, convertedObjCArg);
+      }
+      continue;
+    }
+    if (objCArg != nil && argPlan.cxxConvertSelector != nullptr && [objCArg isKindOfClass:[NSDictionary class]]) {
+      RCTManagedPointer *(*convert)(id, SEL, id) = (__typeof__(convert))objc_msgSend;
+      RCTManagedPointer *box = convert([RCTCxxConvert class], argPlan.cxxConvertSelector, objCArg);
+      callArgs.setObject(argPlan.registerIndex, box);
+      callArgs.gp[argPlan.registerIndex] = reinterpret_cast<uint64_t>(box.voidPointer);
+      continue;
+    }
+    callArgs.setObject(argPlan.registerIndex, objCArg);
+  }
+  TurboModulePerfLogger::syncMethodCallArgConversionEnd(moduleName, methodName);
+
+  id result = nil;
+  // invokeSync takes a std::function: wrapping a reference to this lambda keeps it small enough not to allocate.
+  auto invoke = [&]() {
+    TurboModulePerfLogger::syncMethodCallExecutionStart(moduleName, methodName);
+    @try {
+      result = plan.function(instance_, selector, callArgs.gp, callArgs.fp);
+    } @catch (NSException *exception) {
+      throw convertNSExceptionToJSError(runtime, exception, name_, methodNameStr);
+    }
+    TurboModulePerfLogger::syncMethodCallExecutionEnd(moduleName, methodName);
+  };
+  nativeMethodCallInvoker_->invokeSync(methodNameStr, [&invoke]() -> void { invoke(); });
+
+  TurboModulePerfLogger::syncMethodCallReturnConversionStart(moduleName, methodName);
+  jsi::Value returnValue = convertReturnIdToJSIValue(runtime, methodName, returnType, result);
+  TurboModulePerfLogger::syncMethodCallReturnConversionEnd(moduleName, methodName);
+  return std::optional<jsi::Value>(std::move(returnValue));
+}
+
 bool ObjCTurboModule::isMethodSync(TurboModuleMethodValueKind returnType)
 {
   if (isSyncModule_) {
@@ -1036,6 +1365,7 @@ ObjCTurboModule::ObjCTurboModule(const InitParams &params)
     : TurboModule(params.moduleName, params.jsInvoker),
       instance_(params.instance),
       nativeMethodCallInvoker_(params.nativeMethodCallInvoker),
+      allowsDirectSyncCalls_(ReactNativeFeatureFlags::enableObjCTurboModuleDirectSyncCallsIOS()),
       isSyncModule_(params.isSyncModule)
 {
 }
@@ -1058,6 +1388,13 @@ jsi::Value ObjCTurboModule::invokeObjCMethod(
     TurboModulePerfLogger::syncMethodCallStart(moduleName, methodName);
   } else {
     TurboModulePerfLogger::asyncMethodCallStart(moduleName, methodName);
+  }
+
+  if (allowsDirectSyncCalls_ && isSyncValueKind(returnType)) {
+    if (auto returnValue = invokeSyncMethodDirectly(runtime, returnType, methodNameStr, selector, args, count)) {
+      TurboModulePerfLogger::syncMethodCallEnd(moduleName, methodName);
+      return std::move(*returnValue);
+    }
   }
 
   NSMutableArray *retainedObjectsForInvocation = [NSMutableArray arrayWithCapacity:count + 2];
