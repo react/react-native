@@ -177,6 +177,7 @@ export type {
   SubmitBehavior,
 } from './Libraries/Components/TextInput/TextInput';
 export {default as TextInput} from './Libraries/Components/TextInput/TextInput';
+export {default as unstable_useTextInputFocusTracking} from './src/private/components/textinput/useTextInputFocusTracking';
 
 export type {
   TouchableHighlightInstance,
