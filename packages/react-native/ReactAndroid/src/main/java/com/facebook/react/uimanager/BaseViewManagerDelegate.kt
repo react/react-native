@@ -51,24 +51,25 @@ public abstract class BaseViewManagerDelegate<
       ViewProps.BACKGROUND_COLOR ->
           mViewManager.setBackgroundColor(view, ColorPropConverter.getColor(value, view.context, 0))
 
-      // Codegen delegates bypass the annotated setters in BaseViewManager.
-      "cornerShape" -> BackgroundStyleApplicator.setCornerShape(view, 0, value)
-      "cornerTopShape" -> BackgroundStyleApplicator.setCornerShape(view, 1, value)
-      "cornerRightShape" -> BackgroundStyleApplicator.setCornerShape(view, 2, value)
-      "cornerBottomShape" -> BackgroundStyleApplicator.setCornerShape(view, 3, value)
-      "cornerLeftShape" -> BackgroundStyleApplicator.setCornerShape(view, 4, value)
-      "cornerBlockStartShape" -> BackgroundStyleApplicator.setCornerShape(view, 5, value)
-      "cornerInlineEndShape" -> BackgroundStyleApplicator.setCornerShape(view, 6, value)
-      "cornerBlockEndShape" -> BackgroundStyleApplicator.setCornerShape(view, 7, value)
-      "cornerInlineStartShape" -> BackgroundStyleApplicator.setCornerShape(view, 8, value)
-      "cornerTopLeftShape" -> BackgroundStyleApplicator.setCornerShape(view, 9, value)
-      "cornerTopRightShape" -> BackgroundStyleApplicator.setCornerShape(view, 10, value)
-      "cornerBottomRightShape" -> BackgroundStyleApplicator.setCornerShape(view, 11, value)
-      "cornerBottomLeftShape" -> BackgroundStyleApplicator.setCornerShape(view, 12, value)
-      "cornerStartStartShape" -> BackgroundStyleApplicator.setCornerShape(view, 13, value)
-      "cornerStartEndShape" -> BackgroundStyleApplicator.setCornerShape(view, 14, value)
-      "cornerEndEndShape" -> BackgroundStyleApplicator.setCornerShape(view, 15, value)
-      "cornerEndStartShape" -> BackgroundStyleApplicator.setCornerShape(view, 16, value)
+      // Keep indices in sync with BaseViewManager.setCornerShape and
+      // CornerShapeDeclarations::names.
+      "cornerShape" -> setCornerShape(view, 0, value)
+      "cornerTopShape" -> setCornerShape(view, 1, value)
+      "cornerRightShape" -> setCornerShape(view, 2, value)
+      "cornerBottomShape" -> setCornerShape(view, 3, value)
+      "cornerLeftShape" -> setCornerShape(view, 4, value)
+      "cornerBlockStartShape" -> setCornerShape(view, 5, value)
+      "cornerInlineEndShape" -> setCornerShape(view, 6, value)
+      "cornerBlockEndShape" -> setCornerShape(view, 7, value)
+      "cornerInlineStartShape" -> setCornerShape(view, 8, value)
+      "cornerTopLeftShape" -> setCornerShape(view, 9, value)
+      "cornerTopRightShape" -> setCornerShape(view, 10, value)
+      "cornerBottomRightShape" -> setCornerShape(view, 11, value)
+      "cornerBottomLeftShape" -> setCornerShape(view, 12, value)
+      "cornerStartStartShape" -> setCornerShape(view, 13, value)
+      "cornerStartEndShape" -> setCornerShape(view, 14, value)
+      "cornerEndEndShape" -> setCornerShape(view, 15, value)
+      "cornerEndStartShape" -> setCornerShape(view, 16, value)
 
       ViewProps.BORDER_RADIUS ->
           mViewManager.setBorderRadius(
@@ -188,4 +189,12 @@ public abstract class BaseViewManagerDelegate<
 
   @Suppress("ACCIDENTAL_OVERRIDE")
   public override fun receiveCommand(view: T, commandName: String, args: ReadableArray): Unit = Unit
+
+  private fun setCornerShape(view: T, index: Int, value: Any?) {
+    mViewManager.setCornerShape(
+        view,
+        index,
+        if (value is Dynamic) value else DynamicFromObject(value),
+    )
+  }
 }
