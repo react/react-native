@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a5908fbe26e96088678d29721b714b1d>>
+ * @generated SignedSource<<62c0108085f77791bf1c4432a1f04573>>
  */
 
 /**
@@ -218,6 +218,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableNativeCSSParsing() override {
+    return false;
+  }
+
+  bool enableObjCTurboModuleDirectSyncCallsIOS() override {
     return false;
   }
 

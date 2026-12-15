@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0c185264dce328c60bcb59e50dd73364>>
+ * @generated SignedSource<<656877889eb19853ed4d9ba2b87b8226>>
  * @flow strict
  * @noformat
  */
@@ -73,6 +73,7 @@ export interface Spec extends TurboModule {
   readonly enableMountingCoordinatorPullModelAndroid?: () => boolean;
   readonly enableMutationObserverByDefault?: () => boolean;
   readonly enableNativeCSSParsing?: () => boolean;
+  readonly enableObjCTurboModuleDirectSyncCallsIOS?: () => boolean;
   readonly enablePercentHeightAgainstDefiniteOwnerInStrictMode?: () => boolean;
   readonly enablePreallocatedPropsDiffOnInsertAndroid?: () => boolean;
   readonly enablePreparedTextLayout?: () => boolean;

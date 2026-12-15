@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<850b8f966761580e75b49c80fc70eb17>>
+ * @generated SignedSource<<87cec2b0c87a9be078fcefd1c06848b7>>
  */
 
 /**
@@ -317,6 +317,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableNativeCSSParsing(): Boolean = accessor.enableNativeCSSParsing()
+
+  /**
+   * Call synchronous methods of Objective-C TurboModules directly through objc_msgSend, without building an NSInvocation, when all of their arguments fit in argument registers.
+   */
+  @JvmStatic
+  public fun enableObjCTurboModuleDirectSyncCallsIOS(): Boolean = accessor.enableObjCTurboModuleDirectSyncCallsIOS()
 
   /**
    * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.

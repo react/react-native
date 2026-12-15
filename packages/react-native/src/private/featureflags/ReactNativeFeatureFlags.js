@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba5bd0f93e92f23c797d4a633a9f673f>>
+ * @generated SignedSource<<30a62494ac68680691aa2ed06cf6db2b>>
  * @flow strict
  * @noformat
  */
@@ -98,6 +98,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableMountingCoordinatorPullModelAndroid: Getter<boolean>,
   enableMutationObserverByDefault: Getter<boolean>,
   enableNativeCSSParsing: Getter<boolean>,
+  enableObjCTurboModuleDirectSyncCallsIOS: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
   enablePreparedTextLayout: Getter<boolean>,
@@ -426,6 +427,10 @@ export const enableMutationObserverByDefault: Getter<boolean> = createNativeFlag
  * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
  */
 export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('enableNativeCSSParsing', false);
+/**
+ * Call synchronous methods of Objective-C TurboModules directly through objc_msgSend, without building an NSInvocation, when all of their arguments fit in argument registers.
+ */
+export const enableObjCTurboModuleDirectSyncCallsIOS: Getter<boolean> = createNativeFlagGetter('enableObjCTurboModuleDirectSyncCallsIOS', false);
 /**
  * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
  */
