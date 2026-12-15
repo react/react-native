@@ -99,17 +99,21 @@ jobs:
 
   test_e2e_rntester_retry_1:
     needs: test_e2e_rntester
-    if: ${{ always() && needs.test_e2e_rntester.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester.outputs.status == 'failure' || needs.test_e2e_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_rntester.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_rntester.outputs.results || '{}' }}
       retry-attempt: 1
     secrets: inherit
 
   test_e2e_rntester_retry_2:
     needs: test_e2e_rntester_retry_1
-    if: ${{ always() && needs.test_e2e_rntester_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_rntester_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
     secrets: inherit

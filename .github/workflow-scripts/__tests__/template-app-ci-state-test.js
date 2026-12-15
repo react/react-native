@@ -109,6 +109,81 @@ describe('template app configuration retries', () => {
   });
 });
 
+describe.each([
+  ['iOS', ['Debug', 'Release']],
+  ['Android', ['debug', 'release']],
+])('%s RNTester configuration retries', (platform, allFlavors) => {
+  function attempt(outputs, flavors = allFlavors, previousResults = {}) {
+    return configurationResults({
+      outputs,
+      flavors,
+      previousResults,
+      allFlavors,
+    });
+  }
+
+  it.each([0, 1])(
+    'only retries the unsuccessful configuration at index %s',
+    index => {
+      const failed = allFlavors[index];
+      const passed = allFlavors[1 - index];
+      const first = attempt({
+        [`${failed.toLowerCase()}-result`]: 'failed',
+        [`${passed.toLowerCase()}-result`]: 'passed',
+      });
+      expect(first.failedFlavors).toEqual([failed]);
+
+      const second = attempt(
+        {[`${failed.toLowerCase()}-result`]: 'failed'},
+        first.failedFlavors,
+        first.results,
+      );
+      expect(second.failedFlavors).toEqual([failed]);
+      expect(second.results[passed]).toBe('passed');
+
+      const third = attempt(
+        {[`${failed.toLowerCase()}-result`]: 'passed'},
+        second.failedFlavors,
+        second.results,
+      );
+      expect(third.status).toBe('success');
+      expect(third.failedFlavors).toEqual([]);
+      expect(third.results).toEqual({[failed]: 'passed', [passed]: 'passed'});
+    },
+  );
+
+  it('retries both configurations when both fail', () => {
+    expect(
+      attempt({'debug-result': 'failed', 'release-result': 'failed'})
+        .failedFlavors,
+    ).toEqual(allFlavors);
+  });
+
+  it('retries only the configuration whose runner did not report a result', () => {
+    const first = attempt({'release-result': 'passed'});
+    expect(first.failedFlavors).toEqual([allFlavors[0]]);
+    expect(
+      attempt({}, first.failedFlavors, first.results).failedFlavors,
+    ).toEqual([allFlavors[0]]);
+  });
+
+  it('records each configuration independently', () => {
+    const core = {setOutput: jest.fn()};
+    for (const flavor of allFlavors) {
+      recordConfigurationResult({
+        core,
+        flavor,
+        passed: flavor === allFlavors[1],
+        allFlavors,
+      });
+    }
+    expect(core.setOutput.mock.calls).toEqual([
+      ['debug-result', 'failed'],
+      ['release-result', 'passed'],
+    ]);
+  });
+});
+
 describe('template app final reporting', () => {
   function core() {
     const result = {
@@ -139,6 +214,34 @@ describe('template app final reporting', () => {
     });
     return result;
   }
+
+  it.each([
+    ['Debug', 'Release'],
+    ['debug', 'release'],
+  ])(
+    'reports RNTester recovery for %s/%s without rerunning Release',
+    async (debug, release) => {
+      const result = core();
+      await reportConfigurationResults({
+        context: {
+          serverUrl: 'https://github.com',
+          repo: {owner: 'react', repo: 'react-native'},
+          runId: 1,
+        },
+        core: result,
+        needs: {test: {result: 'success', outputs: {'debug-result': 'passed'}}},
+        job: 'test',
+        flavors: [debug],
+        allFlavors: [debug, release],
+        previousResults: {[debug]: 'failed', [release]: 'passed'},
+        failOnError: true,
+        attempt: 1,
+      });
+      expect(result.setOutput).toHaveBeenCalledWith('status', 'success');
+      expect(result.setOutput).toHaveBeenCalledWith('failed-flavors', '[]');
+      expect(result.setFailed).not.toHaveBeenCalled();
+    },
+  );
 
   it('reports success after the previously unsuccessful lane passes', async () => {
     const result = await report('success', {'release-result': 'passed'}, true);
