@@ -1061,6 +1061,31 @@ static CAShapeLayer *RCTCornerMask(CGRect rect, const BorderMetrics &metrics, UI
   return mask;
 }
 
+// A uniform solid border or outline can use the two contours directly,
+// without creating a view-sized border image.
+static void RCTSetSolidContour(
+    CAShapeLayer *layer,
+    RCTBorderPathFactory pathFactory,
+    RCTCornerRadii radii,
+    CGFloat width,
+    UIColor *color)
+{
+  CGFloat inset = RCTRoundPixelValue(width);
+  CGRect bounds = layer.bounds;
+  CGPathRef outer = pathFactory(bounds, radii, UIEdgeInsetsZero, NO);
+  CGPathRef inner =
+      pathFactory(CGRectInset(bounds, inset, inset), radii, UIEdgeInsetsMake(inset, inset, inset, inset), NO);
+  CGMutablePathRef path = CGPathCreateMutableCopy(outer);
+  CGPathAddPath(path, nullptr, inner);
+  layer.fillRule = kCAFillRuleEvenOdd;
+  layer.fillColor = color.CGColor;
+  layer.path = path;
+  CGPathRelease(path);
+  CGPathRelease(inner);
+  CGPathRelease(outer);
+  [layer removeAllAnimations];
+}
+
 static void RCTAddContourEffectToLayer(
     CALayer *layer,
     const RCTCornerRadii &cornerRadii,
@@ -1371,8 +1396,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = nil;
     layer.cornerRadius = 0;
   } else {
-    if (!_borderLayer) {
-      CALayer *borderLayer = [CALayer new];
+    const bool solidShape = pathFactory && borderMetrics.borderColors.isUniform() &&
+        borderMetrics.borderWidths.isUniform() && borderMetrics.borderStyles.isUniform() &&
+        borderMetrics.borderStyles.left == BorderStyle::Solid;
+    if (!_borderLayer || [_borderLayer isKindOfClass:[CAShapeLayer class]] != solidShape) {
+      [_borderLayer removeFromSuperlayer];
+      CALayer *borderLayer = solidShape ? [CAShapeLayer layer] : [CALayer layer];
       borderLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 1;
       borderLayer.frame = layer.bounds;
       borderLayer.magnificationFilter = kCAFilterNearest;
@@ -1384,23 +1413,31 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = nil;
     layer.cornerRadius = 0;
 
-    RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
-
-    RCTAddContourEffectToLayer(
-        _borderLayer,
-        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-        borderColors,
-        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-        RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left),
-        pathFactory);
+    if (solidShape) {
+      RCTSetSolidContour(
+          (CAShapeLayer *)_borderLayer,
+          pathFactory,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          borderMetrics.borderWidths.left,
+          RCTUIColorFromSharedColor(borderMetrics.borderColors.left));
+    } else {
+      RCTAddContourEffectToLayer(
+          _borderLayer,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors),
+          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+          RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left),
+          pathFactory);
+    }
   }
 
   // outline
   [_outlineLayer removeFromSuperlayer];
   _outlineLayer = nil;
   if (_props->outlineWidth != 0) {
+    const bool solidShape = pathFactory && _props->outlineStyle == OutlineStyle::Solid;
     if (!_outlineLayer) {
-      CALayer *outlineLayer = [CALayer new];
+      CALayer *outlineLayer = solidShape ? [CAShapeLayer layer] : [CALayer layer];
       outlineLayer.magnificationFilter = kCAFilterNearest;
       outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
 
@@ -1410,16 +1447,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     _outlineLayer.frame = CGRectInset(
         layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-    // Core Animation can only draw solid contours, so dotted and dashed outlines
-    // have to be drawn with Core Graphics, the same way non-solid borders are.
-    if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
+    UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+    if (solidShape) {
+      RCTSetSolidContour(
+          (CAShapeLayer *)_outlineLayer,
+          RCTPathFactory(borderMetrics, _props->outlineWidth + _props->outlineOffset),
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          _props->outlineWidth,
+          outlineColor);
+    } else if (
+        _props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
         borderMetrics.borderRadii.topLeft.horizontal == 0) {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
       _outlineLayer.borderWidth = _props->outlineWidth;
       _outlineLayer.borderColor = outlineColor.CGColor;
     } else {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
-
       RCTAddContourEffectToLayer(
           _outlineLayer,
           pathFactory ? RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii)
