@@ -132,7 +132,7 @@ jobs:
 
   test_e2e_templateapp_retry_1:
     needs: test_e2e_templateapp
-    if: ${{ always() && needs.test_e2e_templateapp.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_templateapp.outputs.status == 'failure' || needs.test_e2e_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
       retry-attempt: 1
@@ -140,7 +140,7 @@ jobs:
 
   test_e2e_templateapp_retry_2:
     needs: test_e2e_templateapp_retry_1
-    if: ${{ always() && needs.test_e2e_templateapp_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
       fail-on-error: true

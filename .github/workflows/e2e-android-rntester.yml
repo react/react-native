@@ -16,13 +16,14 @@ on:
     outputs:
       status:
         description: 'The result of the E2E tests (success or failure)'
-        value: ${{ jobs.report.outputs.status }}
+        value: ${{ jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed' && 'success' || 'failure' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     outputs:
-      status: ${{ steps.report-status.outputs.status }}
+      debug-result: ${{ steps.report-status.outputs.debug-result }}
+      release-result: ${{ steps.report-status.outputs.release-result }}
       failure-debug: ${{ steps.report-status.outputs.failure-debug }}
       failure-release: ${{ steps.report-status.outputs.failure-release }}
     strategy:
@@ -91,38 +92,20 @@ jobs:
         if: always()
         uses: actions/github-script@v8
         env:
+          SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
+          TEST_OUTCOME: ${{ steps.run-tests.outcome }}
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           JOB_STATUS: ${{ job.status }}
           TEST_FLAVOR: ${{ matrix.flavor }}
         with:
           script: |
-            const {recordJobFailure} = require('./.github/workflow-scripts/report-test-results');
-            await recordJobFailure({github, context, core,
+            const {reportJobResult} = require('./.github/workflow-scripts/report-test-results');
+            await reportJobResult({github, context, core,
+              passed: process.env.SHOULD_RUN === 'false' || process.env.TEST_OUTCOME === 'success',
+              failOnError: process.env.FAIL_ON_ERROR === 'true',
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,
               jobStatus: process.env.JOB_STATUS,
-              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
-
-  report:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-    outputs:
-      status: ${{ steps.check.outputs.status }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Report failed jobs
-        id: check
-        uses: actions/github-script@v8
-        env:
-          JOB_RESULTS: ${{ toJSON(needs) }}
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-        with:
-          script: |
-            const {reportTestResults} = require('./.github/workflow-scripts/report-test-results');
-            await reportTestResults({context, core,
-              needs: JSON.parse(process.env.JOB_RESULTS),
-              failOnError: process.env.FAIL_ON_ERROR === 'true',
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
