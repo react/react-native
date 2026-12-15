@@ -48,6 +48,7 @@ import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.BoxShadow
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.uimanager.style.OutlineStyle
+import com.facebook.react.views.view.ReactViewGroup
 
 /**
  * Utility object responsible for applying backgrounds, borders, and related visual effects to
@@ -91,6 +92,26 @@ public object BackgroundStyleApplicator {
       backgroundImageLayers: List<BackgroundImageLayer>?,
   ) {
     ensureBackgroundImageDrawable(view).backgroundImageLayers = backgroundImageLayers
+    if (view is ReactViewGroup && view.backgroundClips != null) {
+      updateBackgroundClip(view)
+    }
+  }
+
+  internal fun updateBackgroundClip(view: ReactViewGroup) {
+    val clips = view.backgroundClips
+    val images = getBackgroundImage(view)
+    images?.apply {
+      backgroundClips = clips
+      contentInsets = view.backgroundContentInsets
+      invalidateSelf()
+    }
+    getBackground(view)?.apply {
+      // CSS paints the color through the bottom layer's clip.
+      val index = images?.backgroundImageLayers?.lastIndex?.coerceAtLeast(0) ?: 0
+      backgroundClip = clips?.get(index % clips.size)
+      contentInsets = view.backgroundContentInsets
+      invalidateSelf()
+    }
   }
 
   @JvmStatic
@@ -790,6 +811,9 @@ public object BackgroundStyleApplicator {
               compositeBackgroundDrawable.borderInsets,
           )
       view.background = compositeBackgroundDrawable.withNewBackground(background)
+      if (view is ReactViewGroup && view.backgroundClips != null) {
+        updateBackgroundClip(view)
+      }
       background
     }
   }

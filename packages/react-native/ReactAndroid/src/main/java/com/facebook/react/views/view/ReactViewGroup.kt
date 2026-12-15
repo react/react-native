@@ -180,6 +180,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
   // Receives the HOVER_EXIT that pairs with the last accessibility HOVER_ENTER.
   private var accessibilityHoverSource: View? = null
 
+  internal var backgroundClips: List<String>? = null
+  internal var backgroundContentInsets: Rect? = null
+
   internal var nativeBackgroundMap: ReadableMap? = null
   internal var nativeForegroundMap: ReadableMap? = null
 
@@ -201,6 +204,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
    * ReactViewGroup is recycled.
    */
   private fun initView() {
+    backgroundClips = null
+    backgroundContentInsets = null
     clipChildren = false
 
     _removeClippedSubviews = false

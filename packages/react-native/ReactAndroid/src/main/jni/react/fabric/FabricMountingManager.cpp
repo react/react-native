@@ -18,6 +18,7 @@
 #include <react/jni/ReadableNativeArray.h>
 #include <react/jni/ReadableNativeMap.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
+#include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/core/DynamicPropsUtilities.h>
 #include <react/renderer/core/conversions.h>
 #include <react/renderer/mounting/MountingTransaction.h>
@@ -535,6 +536,22 @@ inline void writeUpdatePaddingMountItem(
   int insetTop = floor(scale(contentInsets.top, pointScaleFactor));
   int insetRight = floor(scale(contentInsets.right, pointScaleFactor));
   int insetBottom = floor(scale(contentInsets.bottom, pointScaleFactor));
+
+  // Plain Views use these insets for background painting. Rounding both
+  // edges down independently can turn an empty content box into a pixel.
+  if (mountItem.newChildShadowView.componentHandle ==
+      ViewShadowNode::Handle()) {
+    insetLeft = round(scale(contentInsets.left, pointScaleFactor));
+    insetTop = round(scale(contentInsets.top, pointScaleFactor));
+    insetRight =
+        round(
+            scale(contentInsets.left + contentInsets.right, pointScaleFactor)) -
+        insetLeft;
+    insetBottom =
+        round(
+            scale(contentInsets.top + contentInsets.bottom, pointScaleFactor)) -
+        insetTop;
+  }
 
   buffer.writeIntArray(
       std::array<int, 5>{

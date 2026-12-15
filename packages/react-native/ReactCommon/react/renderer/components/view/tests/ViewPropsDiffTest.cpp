@@ -42,6 +42,15 @@ TEST(ViewPropsDiffTest, emitsBackgroundSizePositionAndRepeat) {
       dynamic::array(dynamic::object("x", "no-repeat")("y", "space")))}});
 }
 
+TEST(ViewPropsDiffTest, updatesAndClearsBackgroundClip) {
+  expectPayloads({
+      {dynamic::object(
+          "backgroundClip", dynamic::array("padding-box", "content-box"))},
+      {dynamic::object("backgroundClip", dynamic::array("border-box"))},
+      {dynamic::object("backgroundClip", nullptr)},
+  });
+}
+
 // The Android transform parser knows `perspective`, not `perspectiveX`.
 TEST(ViewPropsDiffTest, emitsPerspectiveUnderItsOwnName) {
   expectPayloads({{dynamic::object(
