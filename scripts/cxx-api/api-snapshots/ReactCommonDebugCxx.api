@@ -4231,6 +4231,7 @@ enum facebook::yoga::Errata : uint32_t {
   FlexFromClampedFlexBasis,
   MinSizeUndefinedInsteadOfAuto,
   None,
+  PercentHeightAgainstIndefiniteOwner,
   StretchFlexBasis,
 }
 
@@ -4340,7 +4341,7 @@ enum facebook::yoga::PositionType : uint8_t {
   Static,
 }
 
-enum facebook::yoga::SizingMode {
+enum facebook::yoga::SizingMode : uint8_t {
   FitContent,
   MaxContent,
   StretchFit,
@@ -4363,6 +4364,7 @@ enum facebook::yoga::Wrap : uint8_t {
 }
 
 struct facebook::yoga::CachedMeasurement {
+  public bool hasDefiniteHeight;
   public bool operator==(facebook::yoga::CachedMeasurement measurement) const;
   public facebook::yoga::SizingMode heightSizingMode;
   public facebook::yoga::SizingMode widthSizingMode;

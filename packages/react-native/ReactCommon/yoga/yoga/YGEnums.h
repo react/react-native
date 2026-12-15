@@ -70,6 +70,7 @@ YG_ENUM_DECL(
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
     YGErrataFlexFirstPassUsesRunningTotals = 16,
     YGErrataFitContentRowKeepsMaxContentWidth = 32,
+    YGErrataPercentHeightAgainstIndefiniteOwner = 64,
     YGErrataFlexFromClampedFlexBasis = 256,
     YGErrataContentSizedPercentWidthUnresolved = 512,
     YGErrataAll = 2147483647,
