@@ -3644,8 +3644,8 @@ declare class Path2D {
     x2: number,
     y2: number,
     radius: number,
-    _: void,
-    _: void,
+    radiusY: void,
+    rotation: void,
   ): void;
   arcTo(
     x1: number,

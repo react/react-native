@@ -70,7 +70,9 @@ YG_ENUM_DECL(
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
     YGErrataFlexFirstPassUsesRunningTotals = 16,
     YGErrataFitContentRowKeepsMaxContentWidth = 32,
+    YGErrataPercentHeightAgainstIndefiniteOwner = 64,
     YGErrataFlexFromClampedFlexBasis = 256,
+    YGErrataContentSizedPercentWidthUnresolved = 512,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
@@ -78,8 +80,7 @@ YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
 YG_ENUM_DECL(
     YGExperimentalFeature,
     YGExperimentalFeatureWebFlexBasis,
-    YGExperimentalFeatureFixFlexBasisFitContent,
-    YGExperimentalFeatureMinContentHeightAtGivenWidth)
+    YGExperimentalFeatureFixFlexBasisFitContent)
 
 YG_ENUM_DECL(
     YGFlexDirection,

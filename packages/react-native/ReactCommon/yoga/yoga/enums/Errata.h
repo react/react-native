@@ -23,7 +23,9 @@ enum class Errata : uint32_t {
   MinSizeUndefinedInsteadOfAuto = YGErrataMinSizeUndefinedInsteadOfAuto,
   FlexFirstPassUsesRunningTotals = YGErrataFlexFirstPassUsesRunningTotals,
   FitContentRowKeepsMaxContentWidth = YGErrataFitContentRowKeepsMaxContentWidth,
+  PercentHeightAgainstIndefiniteOwner = YGErrataPercentHeightAgainstIndefiniteOwner,
   FlexFromClampedFlexBasis = YGErrataFlexFromClampedFlexBasis,
+  ContentSizedPercentWidthUnresolved = YGErrataContentSizedPercentWidthUnresolved,
   All = YGErrataAll,
   Classic = YGErrataClassic,
 };

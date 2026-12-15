@@ -10,9 +10,11 @@
 
 import type {RootTag} from '../../../../../Libraries/ReactNative/RootTag';
 import type {ViewConfig} from '../../../../../Libraries/Renderer/shims/ReactNativeTypes';
+import type EventTarget from '../events/EventTarget';
 import type HTMLCollection from '../oldstylecollections/HTMLCollection';
 import type {ReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
 
+import {EVENT_TARGET_GET_THE_PARENT_KEY} from '../events/internals/EventTargetInternals';
 import {createHTMLCollection} from '../oldstylecollections/HTMLCollection';
 import {getPublicInstanceFromInstanceHandle} from './internals/NodeInternals';
 import {
@@ -25,6 +27,8 @@ import ReactNativeElement from './ReactNativeElement';
 import ReadOnlyElement from './ReadOnlyElement';
 import ReadOnlyNode from './ReadOnlyNode';
 import NativeDOM from './specs/NativeDOM';
+
+declare var window: EventTarget;
 
 export default class ReactNativeDocument extends ReadOnlyNode {
   _rootTag: RootTag;
@@ -84,6 +88,14 @@ export default class ReactNativeDocument extends ReadOnlyNode {
   // $FlowFixMe[unsafe-getters-setters]
   get textContent(): null {
     return null;
+  }
+
+  // Make `window` (the global object) the document's parent in the
+  // EventTarget tree, so that events dispatched on any descendant node
+  // bubble all the way up to `window`.
+  // $FlowExpectedError[unsupported-syntax]
+  [EVENT_TARGET_GET_THE_PARENT_KEY](): EventTarget {
+    return window;
   }
 
   getElementById(id: string): ReadOnlyElement | null {

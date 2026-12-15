@@ -10,7 +10,7 @@
 
 /* BOM */
 
-declare var window: typeof globalThis;
+declare var window: typeof globalThis & EventTarget;
 
 type DevToolsColor =
   | 'primary'

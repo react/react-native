@@ -57,7 +57,7 @@ const isSingleOpBatching =
   Platform.OS === 'android' &&
   NativeAnimatedModule?.queueAndExecuteBatchedOperations != null &&
   !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
-let flushQueueImmediate = null;
+let flushQueueVersion = 0;
 
 const eventListenerGetValueCallbacks: {
   [key: number]: (value: number) => void,
@@ -71,18 +71,19 @@ let globalEventEmitterAnimationFinishedListener: ?EventSubscription = null;
 const shouldSignalBatch: boolean =
   ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
 
-// Schedules `API.flushQueue` after the current batch, replacing any pending
-// flush. On device `setImmediate` is a microtask; under jest's fake timers it's
-// a fake-timer entry that only `runAllTimers` drains — not `await` or
-// `advanceTimersByTime` — so the deferred flush wouldn't run before a test's
-// assertions. Flush synchronously in tests instead.
+// Schedules a flush after the current batch, replacing any pending flush.
 function scheduleQueueFlush(): void {
-  clearImmediate(flushQueueImmediate);
   if (process.env.NODE_ENV === 'test') {
-    // TODO: T275950736 - remove this path
+    // TODO: T275950736 - remove this path once Jest tests no longer depend on
+    // flushing synchronously.
     API.flushQueue();
   } else {
-    flushQueueImmediate = setImmediate(API.flushQueue);
+    const flushVersion = ++flushQueueVersion;
+    queueMicrotask(() => {
+      if (flushVersion === flushQueueVersion) {
+        API.flushQueue();
+      }
+    });
   }
 }
 
@@ -224,7 +225,7 @@ const API = {
           NativeAnimatedModule,
           'Native animated module is not available',
         );
-        flushQueueImmediate = null;
+        flushQueueVersion++;
 
         if (singleOpQueue.length === 0) {
           return;
@@ -245,7 +246,7 @@ const API = {
           NativeAnimatedModule,
           'Native animated module is not available',
         );
-        flushQueueImmediate = null;
+        flushQueueVersion++;
 
         if (queue.length === 0) {
           return;
@@ -305,9 +306,7 @@ const API = {
 
     waitingForQueuedOperations.add(id);
     queueOperations = true;
-    if (flushQueueImmediate) {
-      clearImmediate(flushQueueImmediate);
-    }
+    flushQueueVersion++;
   },
   startAnimatingNode: (isSingleOpBatching
     ? (animationId, nodeTag, config, endCallback) => {
