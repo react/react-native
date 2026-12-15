@@ -477,6 +477,69 @@ class ReactViewGroupTest {
     assertThat(outer.hasOverlappingRendering()).isTrue()
   }
 
+  @Test
+  fun `removing a child from a zero-width view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing a child from a zero-height view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 91, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing all children from an empty-bounds view invalidates its ancestors once per child`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 2)
+
+    group.removeAllViews()
+
+    assertThat(root.invalidatedTargets).containsExactly(group, group)
+  }
+
+  @Test
+  fun `removing a child from a laid-out view adds no ancestor invalidation of its own`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).isEmpty()
+  }
+
+  private fun attachedInvalidationRecordingRoot(): DescendantInvalidationRecordingLayout {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val root = DescendantInvalidationRecordingLayout(activity)
+    activity.setContentView(root)
+    return root
+  }
+
+  private fun laidOutGroupWithChildren(
+      root: DescendantInvalidationRecordingLayout,
+      left: Int,
+      top: Int,
+      right: Int,
+      bottom: Int,
+      childCount: Int,
+  ): ReactViewGroup {
+    val group = ReactViewGroup(root.context)
+    root.addView(group)
+    group.layout(left, top, right, bottom)
+    repeat(childCount) { group.addView(ReactViewGroup(root.context)) }
+    root.invalidatedTargets.clear()
+    return group
+  }
+
   // Mirrors the ViewManager mount/unmount hooks: attach/detach the child, then refresh the cache.
   private fun mount(parent: ReactViewGroup, child: View) {
     parent.addView(child)
@@ -543,6 +606,15 @@ private class AccessibilityEventRecordingViewGroup(context: Context) : ReactView
   override fun sendAccessibilityEvent(eventType: Int) {
     sentAccessibilityEvents.add(eventType)
     super.sendAccessibilityEvent(eventType)
+  }
+}
+
+private class DescendantInvalidationRecordingLayout(context: Context) : FrameLayout(context) {
+  val invalidatedTargets = mutableListOf<View>()
+
+  override fun onDescendantInvalidated(child: View, target: View) {
+    invalidatedTargets.add(target)
+    super.onDescendantInvalidated(child, target)
   }
 }
 

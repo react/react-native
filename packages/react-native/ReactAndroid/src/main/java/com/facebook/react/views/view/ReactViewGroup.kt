@@ -824,6 +824,16 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
 
     super.onViewRemoved(child)
+    redrawIfBoundsEmpty()
+  }
+
+  private fun redrawIfBoundsEmpty() {
+    if ((width > 0 && height > 0) || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
+    // Android drops invalidates of empty-bounds views; a stale display list draws reused children.
+    invalidate()
+    parent?.onDescendantInvalidated(this, this)
   }
 
   private fun checkViewClippingTag(child: View, expectedTag: Boolean) {
