@@ -219,7 +219,8 @@ static UIImage *RCTGetSolidBorderImage(
     UIEdgeInsets borderInsets,
     RCTBorderColors borderColors,
     UIColor *backgroundColor,
-    BOOL drawToEdge)
+    BOOL drawToEdge,
+    RCTBorderPathFactory pathFactory)
 {
   const BOOL hasCornerRadii = RCTCornerRadiiAreAboveThreshold(cornerRadii);
   const RCTCornerInsets cornerInsets = RCTGetCornerInsets(cornerRadii, borderInsets);
@@ -229,7 +230,7 @@ static UIImage *RCTGetSolidBorderImage(
   // Rdar: http://www.openradar.me/15959788
   borderInsets = RCTRoundInsetsToPixel(borderInsets);
 
-  const BOOL makeStretchable =
+  const BOOL makeStretchable = !pathFactory &&
       (borderInsets.left + cornerInsets.topLeft.width + borderInsets.right + cornerInsets.bottomRight.width <=
        viewSize.width) &&
       (borderInsets.left + cornerInsets.bottomLeft.width + borderInsets.right + cornerInsets.topRight.width <=
@@ -261,7 +262,8 @@ static UIImage *RCTGetSolidBorderImage(
   UIImage *image = [imageRenderer imageWithActions:^(UIGraphicsImageRendererContext *_Nonnull rendererContext) {
     const CGContextRef context = rendererContext.CGContext;
     const CGRect rect = {.size = size};
-    CGPathRef path = RCTPathCreateOuterOutline(drawToEdge, rect, cornerRadii);
+    CGPathRef path = pathFactory ? pathFactory(rect, cornerRadii, UIEdgeInsetsZero, NO)
+                                 : RCTPathCreateOuterOutline(drawToEdge, rect, cornerRadii);
 
     if (backgroundColor) {
       CGContextSetFillColorWithColor(context, backgroundColor.CGColor);
@@ -272,14 +274,19 @@ static UIImage *RCTGetSolidBorderImage(
     CGContextAddPath(context, path);
     CGPathRelease(path);
 
-    CGPathRef insetPath =
-        RCTPathCreateWithRoundedRect(UIEdgeInsetsInsetRect(rect, borderInsets), cornerInsets, NULL, NO);
+    CGPathRef insetPath = pathFactory
+        ? pathFactory(UIEdgeInsetsInsetRect(rect, borderInsets), cornerRadii, borderInsets, NO)
+        : RCTPathCreateWithRoundedRect(UIEdgeInsetsInsetRect(rect, borderInsets), cornerInsets, NULL, NO);
 
     CGContextAddPath(context, insetPath);
     CGContextEOClip(context);
 
     BOOL hasEqualColors = RCTBorderColorsAreEqual(borderColors);
-    if ((drawToEdge || !hasCornerRadii) && hasEqualColors) {
+    if (pathFactory && hasEqualColors) {
+      // The even-odd clip already describes the entire shaped border.
+      CGContextSetFillColorWithColor(context, borderColors.left.CGColor);
+      CGContextFillRect(context, rect);
+    } else if ((drawToEdge || !hasCornerRadii) && hasEqualColors) {
       CGContextSetFillColorWithColor(context, borderColors.left.CGColor);
       CGContextAddRect(context, rect);
       CGContextAddPath(context, insetPath);
@@ -287,7 +294,7 @@ static UIImage *RCTGetSolidBorderImage(
 
     } else {
       CGPoint topLeft = (CGPoint){borderInsets.left, borderInsets.top};
-      if (cornerInsets.topLeft.width > 0 && cornerInsets.topLeft.height > 0) {
+      if (!pathFactory && cornerInsets.topLeft.width > 0 && cornerInsets.topLeft.height > 0) {
         CGPoint points[2];
         RCTEllipseGetIntersectionsWithLine(
             (CGRect){topLeft, {2 * cornerInsets.topLeft.width, 2 * cornerInsets.topLeft.height}},
@@ -300,7 +307,7 @@ static UIImage *RCTGetSolidBorderImage(
       }
 
       CGPoint bottomLeft = (CGPoint){borderInsets.left, size.height - borderInsets.bottom};
-      if (cornerInsets.bottomLeft.width > 0 && cornerInsets.bottomLeft.height > 0) {
+      if (!pathFactory && cornerInsets.bottomLeft.width > 0 && cornerInsets.bottomLeft.height > 0) {
         CGPoint points[2];
         RCTEllipseGetIntersectionsWithLine(
             (CGRect){{bottomLeft.x, bottomLeft.y - 2 * cornerInsets.bottomLeft.height},
@@ -314,7 +321,7 @@ static UIImage *RCTGetSolidBorderImage(
       }
 
       CGPoint topRight = (CGPoint){size.width - borderInsets.right, borderInsets.top};
-      if (cornerInsets.topRight.width > 0 && cornerInsets.topRight.height > 0) {
+      if (!pathFactory && cornerInsets.topRight.width > 0 && cornerInsets.topRight.height > 0) {
         CGPoint points[2];
         RCTEllipseGetIntersectionsWithLine(
             (CGRect){{topRight.x - 2 * cornerInsets.topRight.width, topRight.y},
@@ -328,7 +335,7 @@ static UIImage *RCTGetSolidBorderImage(
       }
 
       CGPoint bottomRight = (CGPoint){size.width - borderInsets.right, size.height - borderInsets.bottom};
-      if (cornerInsets.bottomRight.width > 0 && cornerInsets.bottomRight.height > 0) {
+      if (!pathFactory && cornerInsets.bottomRight.width > 0 && cornerInsets.bottomRight.height > 0) {
         CGPoint points[2];
         RCTEllipseGetIntersectionsWithLine(
             (CGRect){{bottomRight.x - 2 * cornerInsets.bottomRight.width,
@@ -340,6 +347,20 @@ static UIImage *RCTGetSolidBorderImage(
         if (!isnan(points[0].x) && !isnan(points[0].y)) {
           bottomRight = points[0];
         }
+      }
+
+      if (pathFactory) {
+        // Extend the four join lines until opposite sides meet. The contour
+        // clip trims each color to its edge, including concave corners.
+        CGFloat horizontal = borderInsets.left + borderInsets.right;
+        CGFloat vertical = borderInsets.top + borderInsets.bottom;
+        CGFloat scale =
+            MIN(horizontal > 0 ? size.width / horizontal : CGFLOAT_MAX,
+                vertical > 0 ? size.height / vertical : CGFLOAT_MAX);
+        topLeft = CGPointMake(scale * borderInsets.left, scale * borderInsets.top);
+        topRight = CGPointMake(size.width - scale * borderInsets.right, topLeft.y);
+        bottomLeft = CGPointMake(topLeft.x, size.height - scale * borderInsets.bottom);
+        bottomRight = CGPointMake(topRight.x, bottomLeft.y);
       }
 
       UIColor *currentColor = nil;
@@ -489,7 +510,8 @@ static UIImage *RCTGetDashedOrDottedBorderImage(
     UIEdgeInsets borderInsets,
     RCTBorderColors borderColors,
     UIColor *backgroundColor,
-    BOOL drawToEdge)
+    BOOL drawToEdge,
+    RCTBorderPathFactory pathFactory)
 {
   NSCParameterAssert(borderStyle == RCTBorderStyleDashed || borderStyle == RCTBorderStyleDotted);
 
@@ -511,7 +533,8 @@ static UIImage *RCTGetDashedOrDottedBorderImage(
     const CGRect rect = {.size = viewSize};
 
     if (backgroundColor) {
-      CGPathRef outerPath = RCTPathCreateOuterOutline(drawToEdge, rect, cornerRadii);
+      CGPathRef outerPath = pathFactory ? pathFactory(rect, cornerRadii, UIEdgeInsetsZero, NO)
+                                        : RCTPathCreateOuterOutline(drawToEdge, rect, cornerRadii);
       CGContextAddPath(context, outerPath);
       CGPathRelease(outerPath);
 
@@ -523,15 +546,23 @@ static UIImage *RCTGetDashedOrDottedBorderImage(
     // perpendicular to the path, that's why we inset by half the width, so that it
     // reaches the edge of the rect.
     CGRect pathRect = CGRectInset(rect, lineWidth / 2.0, lineWidth / 2.0);
-    CGPathRef path =
-        RCTPathCreateWithRoundedRect(pathRect, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), NULL, NO);
+    CGPathRef path = pathFactory
+        ? pathFactory(
+              pathRect, cornerRadii, UIEdgeInsetsMake(lineWidth / 2, lineWidth / 2, lineWidth / 2, lineWidth / 2), NO)
+        : RCTPathCreateWithRoundedRect(pathRect, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), NULL, NO);
 
-    if (!RCTBorderInsetsAreEqual(borderInsets)) {
+    // A stroke join can extend outside a shaped border even with equal widths.
+    if (pathFactory || !RCTBorderInsetsAreEqual(borderInsets)) {
       CGContextSaveGState(context);
       {
-        // Create a path representing the full rect
         CGMutablePathRef outerPath = CGPathCreateMutable();
-        CGPathAddRect(outerPath, NULL, rect);
+        if (pathFactory) {
+          CGPathRef contour = pathFactory(rect, cornerRadii, UIEdgeInsetsZero, NO);
+          CGPathAddPath(outerPath, NULL, contour);
+          CGPathRelease(contour);
+        } else {
+          CGPathAddRect(outerPath, NULL, rect);
+        }
 
         CGRect insetRect = CGRectMake(
             rect.origin.x + borderInsets.left,
@@ -540,8 +571,9 @@ static UIImage *RCTGetDashedOrDottedBorderImage(
             rect.size.height - borderInsets.top - borderInsets.bottom);
 
         // The padding edge (inner border) radius is the outer border radius minus the corresponding border thickness
-        CGPathRef innerRoundedRect =
-            RCTPathCreateWithRoundedRect(insetRect, RCTGetCornerInsets(cornerRadii, borderInsets), NULL, NO);
+        CGPathRef innerRoundedRect = pathFactory
+            ? pathFactory(insetRect, cornerRadii, borderInsets, NO)
+            : RCTPathCreateWithRoundedRect(insetRect, RCTGetCornerInsets(cornerRadii, borderInsets), NULL, NO);
 
         // Add both paths to outerPath
         CGPathAddPath(outerPath, NULL, innerRoundedRect);
@@ -579,13 +611,28 @@ UIImage *RCTGetBorderImage(
     UIColor *backgroundColor,
     BOOL drawToEdge)
 {
+  return RCTGetBorderImageWithPath(
+      borderStyle, viewSize, cornerRadii, borderInsets, borderColors, backgroundColor, drawToEdge, nil);
+}
+
+UIImage *RCTGetBorderImageWithPath(
+    RCTBorderStyle borderStyle,
+    CGSize viewSize,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets borderInsets,
+    RCTBorderColors borderColors,
+    UIColor *backgroundColor,
+    BOOL drawToEdge,
+    RCTBorderPathFactory pathFactory)
+{
   switch (borderStyle) {
     case RCTBorderStyleSolid:
-      return RCTGetSolidBorderImage(cornerRadii, viewSize, borderInsets, borderColors, backgroundColor, drawToEdge);
+      return RCTGetSolidBorderImage(
+          cornerRadii, viewSize, borderInsets, borderColors, backgroundColor, drawToEdge, pathFactory);
     case RCTBorderStyleDashed:
     case RCTBorderStyleDotted:
       return RCTGetDashedOrDottedBorderImage(
-          borderStyle, cornerRadii, viewSize, borderInsets, borderColors, backgroundColor, drawToEdge);
+          borderStyle, cornerRadii, viewSize, borderInsets, borderColors, backgroundColor, drawToEdge, pathFactory);
     case RCTBorderStyleUnset:
       break;
   }

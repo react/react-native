@@ -77,3 +77,16 @@ RCT_EXTERN UIImage *RCTGetBorderImage(
     RCTBorderColors borderColors,
     UIColor *backgroundColor,
     BOOL drawToEdge);
+
+// Returns a retained path for the target rect and its insets from the border box.
+typedef CGPathRef (^RCTBorderPathFactory)(CGRect, RCTCornerRadii, UIEdgeInsets, BOOL);
+
+RCT_EXTERN UIImage *RCTGetBorderImageWithPath(
+    RCTBorderStyle borderStyle,
+    CGSize viewSize,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets borderInsets,
+    RCTBorderColors borderColors,
+    UIColor *backgroundColor,
+    BOOL drawToEdge,
+    RCTBorderPathFactory pathFactory);

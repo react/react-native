@@ -35,6 +35,7 @@
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/components/view/accessibilityPropsConversions.h>
 #import <react/renderer/graphics/BlendMode.h>
+#import <react/renderer/graphics/CornerShape.h>
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
 #import <React/RCTComponentViewFactory.h>
@@ -470,6 +471,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   // `border`
   if (oldViewProps.borderStyles != newViewProps.borderStyles || oldViewProps.borderRadii != newViewProps.borderRadii ||
       oldViewProps.borderColors != newViewProps.borderColors ||
+      oldViewProps.cornerShapes != newViewProps.cornerShapes ||
       oldViewProps.borderCurves != newViewProps.borderCurves) {
     needsInvalidateLayer = YES;
   }
@@ -1003,15 +1005,104 @@ RCTCreateOutlineCornerRadiiFromBorderRadii(const BorderRadii &borderRadii, CGFlo
 }
 
 // To be used for CSS properties like `border` and `outline`.
+static RCTBorderPathFactory RCTPathFactory(const BorderMetrics &metrics, CGFloat outset = 0)
+{
+  if (!metrics.cornerShapes) {
+    return nil;
+  }
+  auto shapes = *metrics.cornerShapes;
+  return ^CGPathRef(CGRect rect, RCTCornerRadii r, UIEdgeInsets insets, BOOL inverted) {
+    auto points = cornerShape::contour(
+        {rect.size.width, rect.size.height},
+        {float(r.topLeftHorizontal),
+         float(r.topLeftVertical),
+         float(r.topRightHorizontal),
+         float(r.topRightVertical),
+         float(r.bottomRightHorizontal),
+         float(r.bottomRightVertical),
+         float(r.bottomLeftHorizontal),
+         float(r.bottomLeftVertical)},
+        shapes,
+        {float(insets.left - outset),
+         float(insets.top - outset),
+         float(insets.right - outset),
+         float(insets.bottom - outset)});
+    if (inverted) {
+      std::reverse(points.begin(), points.end());
+    }
+    CGMutablePathRef path = CGPathCreateMutable();
+    bool move = true;
+    for (const auto &p : points) {
+      if (p.x < 0) {
+        CGPathCloseSubpath(path);
+        move = true;
+        continue;
+      }
+      CGFloat x = rect.origin.x + p.x;
+      CGFloat y = rect.origin.y + p.y;
+      if (move) {
+        move = false;
+        CGPathMoveToPoint(path, nullptr, x, y);
+      } else {
+        CGPathAddLineToPoint(path, nullptr, x, y);
+      }
+    }
+    CGPathCloseSubpath(path);
+    return path;
+  };
+}
+
+static CAShapeLayer *RCTCornerMask(CGRect rect, const BorderMetrics &metrics, UIEdgeInsets insets)
+{
+  CAShapeLayer *mask = [CAShapeLayer layer];
+  CGPathRef path = RCTPathFactory(metrics)(rect, RCTCornerRadiiFromBorderRadii(metrics.borderRadii), insets, NO);
+  mask.path = path;
+  CGPathRelease(path);
+  return mask;
+}
+
+// A uniform solid border or outline can use the two contours directly,
+// without creating a view-sized border image.
+static void RCTSetSolidContour(
+    CAShapeLayer *layer,
+    RCTBorderPathFactory pathFactory,
+    RCTCornerRadii radii,
+    CGFloat width,
+    UIColor *color)
+{
+  CGFloat inset = RCTRoundPixelValue(width);
+  CGRect bounds = layer.bounds;
+  CGPathRef outer = pathFactory(bounds, radii, UIEdgeInsetsZero, NO);
+  CGPathRef inner =
+      pathFactory(CGRectInset(bounds, inset, inset), radii, UIEdgeInsetsMake(inset, inset, inset, inset), NO);
+  CGMutablePathRef path = CGPathCreateMutableCopy(outer);
+  CGPathAddPath(path, nullptr, inner);
+  layer.fillRule = kCAFillRuleEvenOdd;
+  layer.fillColor = color.CGColor;
+  layer.path = path;
+  CGPathRelease(path);
+  CGPathRelease(inner);
+  CGPathRelease(outer);
+  [layer removeAllAnimations];
+}
+
 static void RCTAddContourEffectToLayer(
     CALayer *layer,
     const RCTCornerRadii &cornerRadii,
     const RCTBorderColors &contourColors,
     const UIEdgeInsets &contourInsets,
-    const RCTBorderStyle &contourStyle)
+    const RCTBorderStyle &contourStyle,
+    RCTBorderPathFactory pathFactory)
 {
-  UIImage *image = RCTGetBorderImage(
-      contourStyle, layer.bounds.size, cornerRadii, contourInsets, contourColors, [UIColor clearColor], NO);
+  UIImage *image = RCTGetBorderImageWithPath(
+      contourStyle,
+      layer.bounds.size,
+      cornerRadii,
+      contourInsets,
+      contourColors,
+      [UIColor clearColor],
+      NO,
+      pathFactory);
 
   if (image == nil) {
     layer.contents = nil;
@@ -1086,7 +1177,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 {
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
   BOOL nonZeroBorderWidth = !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
-  BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+  BOOL clipToPaddingBox =
+      borderMetrics.cornerShapes.has_value() || ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
   return _props->getClipsContentToBounds() &&
       ((!_props->boxShadow.empty() || (clipToPaddingBox && nonZeroBorderWidth)) || _props->outlineWidth != 0);
 }
@@ -1192,6 +1284,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
 
+  RCTBorderPathFactory pathFactory = RCTPathFactory(borderMetrics);
   // Stage 1. Shadow Path
   BOOL const layerHasShadow = layer.shadowOpacity > 0 && CGColorGetAlpha(layer.shadowColor) > 0;
   if (layerHasShadow) {
@@ -1199,7 +1292,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       // If view has a solid background color, calculate shadow path from border.
       const RCTCornerInsets cornerInsets =
           RCTGetCornerInsets(RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero);
-      CGPathRef shadowPath = RCTPathCreateWithRoundedRect(self.bounds, cornerInsets, nil, NO);
+      CGPathRef shadowPath = pathFactory
+          ? pathFactory(self.bounds, RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero, NO)
+          : RCTPathCreateWithRoundedRect(self.bounds, cornerInsets, nil, NO);
       layer.shadowPath = shadowPath;
       CGPathRelease(shadowPath);
     } else {
@@ -1231,9 +1326,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       // rendering incorrectly on iOS, iOS apps in compatibility mode on visionOS, but not on visionOS.
       // To work around this, for iOS, we can calculate the border path based on `view.frame` (the
       // superview's coordinate space) instead of view.bounds.
-      CGPathRef borderPath = RCTPathCreateWithRoundedRect(self.frame, cornerInsets, NULL, NO);
+      CGPathRef borderPath = pathFactory
+          ? pathFactory(self.frame, RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero, NO)
+          : RCTPathCreateWithRoundedRect(self.frame, cornerInsets, NULL, NO);
 #else // TARGET_OS_VISION
-      CGPathRef borderPath = RCTPathCreateWithRoundedRect(self.bounds, cornerInsets, NULL, NO);
+      CGPathRef borderPath = pathFactory
+          ? pathFactory(self.bounds, RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero, NO)
+          : RCTPathCreateWithRoundedRect(self.bounds, cornerInsets, NULL, NO);
 #endif
       UIBezierPath *bezierPath = [UIBezierPath bezierPathWithCGPath:borderPath];
       CGPathRelease(borderPath);
@@ -1244,10 +1343,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [self setHoverStyle:hoverStyle];
   }
 #endif
-  const bool useCoreAnimationBorderRendering =
-      borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
-      borderMetrics.borderStyles.isUniform() && borderMetrics.borderStyles.left == BorderStyle::Solid &&
-      areBorderRadiiCircular(borderMetrics.borderRadii) &&
+  const bool useCoreAnimationBorderRendering = !pathFactory && borderMetrics.borderColors.isUniform() &&
+      borderMetrics.borderWidths.isUniform() && borderMetrics.borderStyles.isUniform() &&
+      borderMetrics.borderStyles.left == BorderStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
       (
           // iOS draws borders in front of the content whereas CSS draws them behind
           // the content. For this reason, only use iOS border drawing when clipping
@@ -1290,9 +1388,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = borderColor.CGColor;
     layer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+  } else if (pathFactory && borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0) {
+    // A shaped background has its own mask. Avoid rasterizing an empty border.
+    [_borderLayer removeFromSuperlayer];
+    _borderLayer = nil;
+    layer.borderWidth = 0;
+    layer.borderColor = nil;
+    layer.cornerRadius = 0;
   } else {
-    if (!_borderLayer) {
-      CALayer *borderLayer = [CALayer new];
+    const bool solidShape = pathFactory && borderMetrics.borderColors.isUniform() &&
+        borderMetrics.borderWidths.isUniform() && borderMetrics.borderStyles.isUniform() &&
+        borderMetrics.borderStyles.left == BorderStyle::Solid;
+    if (!_borderLayer || [_borderLayer isKindOfClass:[CAShapeLayer class]] != solidShape) {
+      [_borderLayer removeFromSuperlayer];
+      CALayer *borderLayer = solidShape ? [CAShapeLayer layer] : [CALayer layer];
       borderLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 1;
       borderLayer.frame = layer.bounds;
       borderLayer.magnificationFilter = kCAFilterNearest;
@@ -1304,22 +1413,31 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = nil;
     layer.cornerRadius = 0;
 
-    RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
-
-    RCTAddContourEffectToLayer(
-        _borderLayer,
-        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-        borderColors,
-        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-        RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+    if (solidShape) {
+      RCTSetSolidContour(
+          (CAShapeLayer *)_borderLayer,
+          pathFactory,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          borderMetrics.borderWidths.left,
+          RCTUIColorFromSharedColor(borderMetrics.borderColors.left));
+    } else {
+      RCTAddContourEffectToLayer(
+          _borderLayer,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors),
+          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+          RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left),
+          pathFactory);
+    }
   }
 
   // outline
   [_outlineLayer removeFromSuperlayer];
   _outlineLayer = nil;
   if (_props->outlineWidth != 0) {
+    const bool solidShape = pathFactory && _props->outlineStyle == OutlineStyle::Solid;
     if (!_outlineLayer) {
-      CALayer *outlineLayer = [CALayer new];
+      CALayer *outlineLayer = solidShape ? [CAShapeLayer layer] : [CALayer layer];
       outlineLayer.magnificationFilter = kCAFilterNearest;
       outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
 
@@ -1329,23 +1447,29 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     _outlineLayer.frame = CGRectInset(
         layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-    // Core Animation can only draw solid contours, so dotted and dashed outlines
-    // have to be drawn with Core Graphics, the same way non-solid borders are.
-    if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
+    UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+    if (solidShape) {
+      RCTSetSolidContour(
+          (CAShapeLayer *)_outlineLayer,
+          RCTPathFactory(borderMetrics, _props->outlineWidth + _props->outlineOffset),
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          _props->outlineWidth,
+          outlineColor);
+    } else if (
+        _props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
         borderMetrics.borderRadii.topLeft.horizontal == 0) {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
       _outlineLayer.borderWidth = _props->outlineWidth;
       _outlineLayer.borderColor = outlineColor.CGColor;
     } else {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
-
       RCTAddContourEffectToLayer(
           _outlineLayer,
-          RCTCreateOutlineCornerRadiiFromBorderRadii(
-              borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
+          pathFactory ? RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii)
+                      : RCTCreateOutlineCornerRadiiFromBorderRadii(
+                            borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
           RCTBorderColors{outlineColor, outlineColor, outlineColor, outlineColor},
           UIEdgeInsets{_props->outlineWidth, _props->outlineWidth, _props->outlineWidth, _props->outlineWidth},
-          RCTBorderStyleFromOutlineStyle(_props->outlineStyle));
+          RCTBorderStyleFromOutlineStyle(_props->outlineStyle),
+          RCTPathFactory(borderMetrics, _props->outlineWidth + _props->outlineOffset));
     }
   }
 
@@ -1524,13 +1648,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
     const CALayerCornerCurve shadowCornerCurve =
         hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+    const auto shadowRadii = RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii);
+    const auto shadowInsets = RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths);
     for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-      CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
-          *it,
-          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-          self.layer.bounds.size,
-          shadowCornerCurve);
+      CALayer *shadowLayer = pathFactory
+          ? RCTGetBoxShadowLayerWithPath(*it, shadowRadii, shadowInsets, self.layer.bounds.size, pathFactory)
+          : RCTGetBoxShadowLayerWithCornerCurve(
+                *it, shadowRadii, shadowInsets, self.layer.bounds.size, shadowCornerCurve);
       // Below the border and the children, as CSS paints box shadows
       // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
       // background, unlike CSS, but are masked to outside the border box.
@@ -1545,6 +1669,24 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     if (!clipToPaddingBox) {
+      // Shaped corners clip the container to the padding box. Clear the old image mask on transition.
+      UIEdgeInsets insets = RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths);
+      for (UIView *subview in self.currentContainerView.subviews) {
+        if ([subview isKindOfClass:[UIImageView class]]) {
+          subview.layer.mask = pathFactory
+              ? nil
+              : [self createMaskLayer:subview.bounds
+                         cornerInsets:RCTGetCornerInsets(
+                                          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), insets)];
+        }
+      }
+    }
+    if (pathFactory) {
+      self.currentContainerView.layer.cornerRadius = 0;
+      UIEdgeInsets insets = RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths);
+      self.currentContainerView.layer.mask =
+          RCTCornerMask(UIEdgeInsetsInsetRect(self.bounds, insets), borderMetrics, insets);
+    } else if (!clipToPaddingBox) {
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
         self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
       } else {
@@ -1553,18 +1695,6 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                      cornerInsets:RCTGetCornerInsets(
                                       RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero)];
         self.currentContainerView.layer.mask = maskLayer;
-      }
-
-      for (UIView *subview in self.currentContainerView.subviews) {
-        if ([subview isKindOfClass:[UIImageView class]]) {
-          RCTCornerInsets cornerInsets = RCTGetCornerInsets(
-              RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-              RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths));
-
-          // If the subview is an image view, we have to apply the mask directly to the image view's layer,
-          // otherwise the image might overflow with the border radius.
-          subview.layer.mask = [self createMaskLayer:subview.bounds cornerInsets:cornerInsets];
-        }
       }
     } else if (
         !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0 ||
@@ -1587,7 +1717,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   // Bounds is needed here to account for scaling transforms properly and ensure
   // we do not scale twice
   layer.frame = CGRectMake(0, 0, self.layer.bounds.size.width, self.layer.bounds.size.height);
-  if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
+  if (borderMetrics.cornerShapes) {
+    layer.cornerRadius = 0;
+    layer.mask = RCTCornerMask(self.bounds, borderMetrics, UIEdgeInsetsZero);
+  } else if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
     layer.mask = nil;
     layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
