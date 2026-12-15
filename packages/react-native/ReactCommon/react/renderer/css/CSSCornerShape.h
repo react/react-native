@@ -141,10 +141,11 @@ struct CornerShapeDeclarations {
     return index == 0 ? 4 : index <= 8 ? 2 : 1;
   }
 
-  std::optional<CornerShapeParameters> resolve(bool rtl, bool swapPhysical = false) const
+  std::optional<CornerShapeParameters> resolve(bool rtl, bool swapLeftAndRightInRTL = false) const
   {
-    // Logical corners follow the writing direction. Mirror physical corners
-    // only when RN also swaps the physical border radii.
+    // The root can swap physical radii to start/end even in an LTR subtree.
+    // Only mirror their shapes when start resolves to the right on this view.
+    const bool swapPhysical = rtl && swapLeftAndRightInRTL;
     // https://drafts.csswg.org/css-borders-4/#corner-shaping-side-shorthands
     constexpr int sides[][2] = {{0, 1}, {1, 2}, {3, 2}, {0, 3}};
     CornerShapeParameters result{1, 1, 1, 1};
