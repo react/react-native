@@ -12,6 +12,7 @@ import type {AnyAttributeType} from '../../Renderer/shims/ReactNativeTypes';
 
 import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
 import processAspectRatio from '../../StyleSheet/processAspectRatio';
+import processBackgroundClip from '../../StyleSheet/processBackgroundClip';
 import processBackgroundImage, {
   processBackgroundImageAssets,
 } from '../../StyleSheet/processBackgroundImage';
@@ -26,6 +27,10 @@ import processFontVariationSettings from '../../StyleSheet/processFontVariationS
 import processTransform from '../../StyleSheet/processTransform';
 import processTransformOrigin from '../../StyleSheet/processTransformOrigin';
 import sizesDiffer from '../../Utilities/differ/sizesDiffer';
+
+export const backgroundClipAttribute: AnyAttributeType = {
+  process: processBackgroundClip,
+};
 
 const nativeCSSParsing = ReactNativeFeatureFlags.enableNativeCSSParsing();
 
@@ -207,6 +212,7 @@ const ReactNativeStyleAttributes: {[key: string]: AnyAttributeType, ...} = {
   /**
    * BackgroundImage
    */
+  backgroundClip: backgroundClipAttribute,
   backgroundImage: backgroundImageAttribute,
   experimental_backgroundImage: backgroundImageAttribute,
 

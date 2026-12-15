@@ -968,6 +968,9 @@ export type ____ViewStyle_InternalBase = Readonly<{
   backgroundPosition?: ReadonlyArray<BackgroundPositionValue> | string,
   experimental_backgroundPosition?:
     ReadonlyArray<BackgroundPositionValue> | string,
+  /** Background painting boxes in image order. Defaults to border-box. */
+  backgroundClip?:
+    string | ReadonlyArray<'border-box' | 'padding-box' | 'content-box'>,
   backgroundRepeat?: ReadonlyArray<BackgroundRepeatValue> | string,
   experimental_backgroundRepeat?: ReadonlyArray<BackgroundRepeatValue> | string,
   isolation?: 'auto' | 'isolate',

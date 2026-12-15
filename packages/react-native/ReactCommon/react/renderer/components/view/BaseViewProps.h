@@ -83,6 +83,8 @@ class BaseViewProps : public YogaStylableProps, public AccessibilityProps {
   // Background Position
   std::vector<BackgroundPosition> backgroundPosition{};
 
+  std::vector<std::string> backgroundClip{};
+
   // Background Repeat
   std::vector<BackgroundRepeat> backgroundRepeat{};
 

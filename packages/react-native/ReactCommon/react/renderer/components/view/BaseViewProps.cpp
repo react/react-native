@@ -242,6 +242,12 @@ BaseViewProps::BaseViewProps(
               sourceProps.backgroundPosition,
               {}),
           {})),
+      backgroundClip(convertRawProp(
+          context,
+          rawProps,
+          "backgroundClip",
+          sourceProps.backgroundClip,
+          {})),
       backgroundRepeat(convertRawProp(
           context,
           rawProps,
@@ -370,6 +376,7 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundPosition);
     RAW_SET_PROP_SWITCH_CASE(
         backgroundPosition, "experimental_backgroundPosition");
+    RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundClip);
     RAW_SET_PROP_SWITCH_CASE_BASIC(backgroundRepeat);
     RAW_SET_PROP_SWITCH_CASE(backgroundRepeat, "experimental_backgroundRepeat");
     RAW_SET_PROP_SWITCH_CASE_BASIC(shadowColor);

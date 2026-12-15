@@ -14,7 +14,8 @@ import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
 
 import RNTesterText from '../../components/RNTesterText';
 import ConicGradientCornerCases from './ConicGradientCornerCases';
-import {StyleSheet, Text, View} from 'react-native';
+import * as React from 'react';
+import {Button, StyleSheet, Text, View} from 'react-native';
 
 type ViewStyleProp = NonNullable<React.PropOf<View, 'style'>>;
 
@@ -35,6 +36,15 @@ function BackgroundImageBox({
 }
 
 const styles = StyleSheet.create({
+  clip: {
+    width: 108,
+    height: 66,
+    margin: 8,
+    backgroundColor: '#4568dc',
+    borderRadius: 24,
+    borderWidth: 8,
+    borderColor: 'rgba(130, 90, 120, 0.35)',
+  },
   box: {
     width: 200,
     height: 100,
@@ -58,10 +68,71 @@ const styles = StyleSheet.create({
   },
 });
 
+function BackgroundClipExample() {
+  const [enabled, setEnabled] = React.useState(true);
+  const [padding, setPadding] = React.useState(10);
+  return (
+    <View>
+      {['border-box', 'padding-box', 'content-box'].map(box => (
+        <View key={box} style={styles.col}>
+          <RNTesterText>{box}</RNTesterText>
+          <View style={styles.row}>
+            {[false, true].map(gradient => (
+              <View
+                key={String(gradient)}
+                style={[
+                  styles.clip,
+                  {
+                    padding,
+                    backgroundClip: enabled ? box : undefined,
+                    backgroundImage: gradient
+                      ? 'linear-gradient(to right, #038080, #81e6c5)'
+                      : undefined,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
+      <View style={styles.col}>
+        <RNTesterText>Two images and a background color</RNTesterText>
+        <View
+          style={[
+            styles.clip,
+            {
+              width: 232,
+              padding,
+              backgroundClip: enabled ? 'content-box, padding-box' : undefined,
+              backgroundImage:
+                'linear-gradient(to right, #038080, #81e6c5), linear-gradient(to right, #ffb340, transparent)',
+            },
+          ]}
+        />
+      </View>
+      <Button
+        title={enabled ? 'Clear clips' : 'Apply clips'}
+        onPress={() => setEnabled(!enabled)}
+      />
+      <Button
+        title="Change padding"
+        onPress={() => setPadding(padding === 10 ? 18 : 10)}
+      />
+    </View>
+  );
+}
+
 exports.title = 'BackgroundImage';
 exports.category = 'UI';
 exports.description = 'Examples of background gradients applied to views.';
 exports.examples = [
+  {
+    title: 'Background clip',
+    name: 'background-clip',
+    description:
+      'Compare the painting area of a color and a gradient under a translucent border.',
+    render: () => <BackgroundClipExample />,
+  },
   {
     title: 'Conic Gradient Corner Cases',
     name: 'conic-corner-cases',

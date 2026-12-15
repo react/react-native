@@ -12,6 +12,7 @@ import type {PartialViewConfigWithoutName} from './PlatformBaseViewConfig';
 
 import ReactNativeStyleAttributes from '../Components/View/ReactNativeStyleAttributes';
 import {
+  backgroundClipAttribute,
   backgroundImageAttribute,
   backgroundPositionAttribute,
   backgroundRepeatAttribute,
@@ -214,6 +215,7 @@ const validAttributesForNonEventProps = {
   backgroundColor: colorAttribute,
   transform: true,
   transformOrigin: true,
+  backgroundClip: backgroundClipAttribute,
   backgroundImage: backgroundImageAttribute,
   experimental_backgroundImage: backgroundImageAttribute,
   backgroundSize: backgroundSizeAttribute,
