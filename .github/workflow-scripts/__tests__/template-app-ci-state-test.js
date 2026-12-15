@@ -8,185 +8,131 @@
  * @format
  */
 
-const {
-  configurationResults,
-  prepareTestState,
-  recordConfigurationResult,
-  reportConfigurationResults,
-} = require('../template-app-ci-state');
+const {prepareTestState} = require('../template-app-ci-state');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {runInNewContext} = require('node:vm');
+
+// Evaluate the expressions declared by the workflows, including their JSON
+// outputs consumed by the next retry. The expressions use these two builtins.
+function workflowOutputs(filename, outputs, flavors, previousResults) {
+  const job = filename.startsWith('build-') ? 'build' : 'test';
+  const header = fs
+    .readFileSync(path.join(__dirname, '../../workflows', filename), 'utf8')
+    .split('\njobs:\n')[0];
+  return Object.fromEntries(
+    ['status', 'results', 'failed-flavors'].map(name => {
+      const expression = header
+        .split(`      ${name}:\n`)[1]
+        .split(/\n {6}[a-z-]+:\n/)[0]
+        .match(/\$\{\{([\s\S]*)\}\}/)[1]
+        .replace(
+          /jobs\.(build|test)\.outputs\.([a-z-]+)/g,
+          'jobs.$1.outputs["$2"]',
+        )
+        .replace(/inputs\.previous-results/g, 'inputs["previous-results"]');
+      const value = runInNewContext(expression, {
+        jobs: {[job]: {outputs}},
+        inputs: {
+          flavors: JSON.stringify(flavors),
+          'previous-results': JSON.stringify(previousResults),
+        },
+        contains: (array, item) => array.includes(item),
+        fromJSON: JSON.parse,
+        format: (pattern, ...args) =>
+          pattern.replace(/\{\{|\}\}|\{(\d+)\}/g, (match, index) =>
+            index == null ? match[0] : args[Number(index)],
+          ),
+      });
+      return [name, name === 'status' ? value : JSON.parse(value)];
+    }),
+  );
+}
 
 const bothFlavors = ['Debug', 'Release'];
 
-function results(outputs, flavors = bothFlavors, previousResults = {}) {
-  return configurationResults({outputs, flavors, previousResults});
-}
+describe.each(['build-ios-templateapp.yml', 'e2e-ios-templateapp.yml'])(
+  '%s configuration retries without a report job',
+  filename => {
+    function results(outputs, flavors = bothFlavors, previousResults = {}) {
+      return workflowOutputs(filename, outputs, flavors, previousResults);
+    }
 
-describe('template app configuration retries', () => {
-  it('does not retry when both configurations pass', () => {
-    expect(
-      results({'debug-result': 'passed', 'release-result': 'passed'}),
-    ).toEqual({
-      results: {Debug: 'passed', Release: 'passed'},
-      failedFlavors: [],
-      status: 'success',
+    it('does not retry when both configurations pass', () => {
+      expect(
+        results({'debug-result': 'passed', 'release-result': 'passed'}),
+      ).toEqual({
+        results: {Debug: 'passed', Release: 'passed'},
+        'failed-flavors': [],
+        status: 'success',
+      });
     });
-  });
 
-  it.each(bothFlavors)('retries only the failed %s configuration', flavor => {
-    const outputs = {'debug-result': 'passed', 'release-result': 'passed'};
-    outputs[`${flavor.toLowerCase()}-result`] = 'failed';
-    expect(results(outputs).failedFlavors).toEqual([flavor]);
-  });
-
-  it('retains a successful build while retrying the other configuration', () => {
-    const first = results({
-      'debug-result': 'passed',
-      'release-result': 'failed',
+    it.each(bothFlavors)('retries only the failed %s configuration', flavor => {
+      const outputs = {'debug-result': 'passed', 'release-result': 'passed'};
+      outputs[`${flavor.toLowerCase()}-result`] = 'failed';
+      expect(results(outputs)['failed-flavors']).toEqual([flavor]);
     });
-    const second = results(
-      {'release-result': 'passed'},
-      first.failedFlavors,
-      first.results,
-    );
-    expect(second.status).toBe('success');
-    expect(second.results).toEqual({Debug: 'passed', Release: 'passed'});
-  });
 
-  it('keeps a configuration retryable after its result step is lost', () => {
-    const first = results({'debug-result': 'passed'});
-    const second = results({}, first.failedFlavors, first.results);
-    expect(second).toEqual({
-      results: {Debug: 'passed', Release: 'failed'},
-      failedFlavors: ['Release'],
-      status: 'failure',
-    });
-  });
-
-  it('does not reuse an old pass for a configuration attempted again', () => {
-    expect(
-      results({}, ['Debug'], {Debug: 'passed', Release: 'passed'}),
-    ).toEqual({
-      results: {Debug: 'failed', Release: 'passed'},
-      failedFlavors: ['Debug'],
-      status: 'failure',
-    });
-  });
-
-  it('never treats an omitted configuration without an earlier pass as passed', () => {
-    expect(
-      results({'release-result': 'passed'}, ['Release']).failedFlavors,
-    ).toEqual(['Debug']);
-  });
-
-  it.each([[], ['Debug', 'Debug'], ['Profile'], 'Debug'])(
-    'rejects an invalid retry matrix %p',
-    flavors => {
-      expect(() => results({}, flavors)).toThrow('unique Debug/Release');
-    },
-  );
-
-  it('writes independent outputs for both matrix legs', () => {
-    const core = {setOutput: jest.fn()};
-    recordConfigurationResult({core, flavor: 'Release', passed: false});
-    recordConfigurationResult({core, flavor: 'Debug', passed: true});
-    expect(core.setOutput.mock.calls).toEqual([
-      ['release-result', 'failed'],
-      ['debug-result', 'passed'],
-    ]);
-  });
-
-  it('rejects an unknown configuration when recording results', () => {
-    expect(() =>
-      recordConfigurationResult({
-        core: {setOutput: jest.fn()},
-        flavor: 'Profile',
-        passed: true,
-      }),
-    ).toThrow('Unknown template app configuration');
-  });
-});
-
-describe('template app final reporting', () => {
-  function core() {
-    const result = {
-      setOutput: jest.fn(),
-      setFailed: jest.fn(),
-      warning: jest.fn(),
-      summary: {addRaw: jest.fn(), write: jest.fn().mockResolvedValue()},
-    };
-    result.summary.addRaw.mockReturnValue(result.summary);
-    return result;
-  }
-
-  async function report(jobResult, outputs, failOnError = false) {
-    const result = core();
-    await reportConfigurationResults({
-      context: {
-        serverUrl: 'https://github.com',
-        repo: {owner: 'react', repo: 'react-native'},
-        runId: 1,
-      },
-      core: result,
-      needs: {test: {result: jobResult, outputs}},
-      job: 'test',
-      flavors: ['Release'],
-      previousResults: {Debug: 'passed', Release: 'failed'},
-      failOnError,
-      attempt: 1,
-    });
-    return result;
-  }
-
-  it('reports success after the previously unsuccessful lane passes', async () => {
-    const result = await report('success', {'release-result': 'passed'}, true);
-    expect(result.setOutput).toHaveBeenCalledWith('status', 'success');
-    expect(result.setOutput).toHaveBeenCalledWith('failed-flavors', '[]');
-    expect(result.setFailed).not.toHaveBeenCalled();
-  });
-
-  it('reports intermediate failures without failing the report job', async () => {
-    const result = await report('success', {'release-result': 'failed'});
-    expect(result.setOutput).toHaveBeenCalledWith('status', 'failure');
-    expect(result.setOutput).toHaveBeenCalledWith(
-      'failed-flavors',
-      '["Release"]',
-    );
-    expect(result.setFailed).not.toHaveBeenCalled();
-    expect(result.warning).toHaveBeenCalled();
-  });
-
-  it('fails the final attempt when a configuration still has not passed', async () => {
-    const result = await report('success', {'release-result': 'failed'}, true);
-    expect(result.setFailed).toHaveBeenCalled();
-  });
-
-  it.each(['failure', 'cancelled', 'skipped'])(
-    'does not hide a %s matrix job behind a passed result output',
-    async jobResult => {
-      const result = await report(
-        jobResult,
+    it('retains a successful configuration across multiple retries', () => {
+      const first = results({
+        'debug-result': 'passed',
+        'release-result': 'failed',
+      });
+      const second = results(
+        {'release-result': 'failed'},
+        first['failed-flavors'],
+        first.results,
+      );
+      const third = results(
         {'release-result': 'passed'},
-        true,
+        second['failed-flavors'],
+        second.results,
       );
-      expect(result.setOutput).toHaveBeenCalledWith('status', 'failure');
-      expect(result.setOutput).toHaveBeenCalledWith(
-        'failed-flavors',
-        '["Release"]',
-      );
-      expect(result.setFailed).toHaveBeenCalled();
-    },
-  );
+      expect(second['failed-flavors']).toEqual(['Release']);
+      expect(third.status).toBe('success');
+      expect(third.results).toEqual({Debug: 'passed', Release: 'passed'});
+    });
 
-  it('treats missing app/setup results as failure on the final attempt', async () => {
-    const result = await report('failure', {}, true);
-    expect(result.setFailed).toHaveBeenCalledWith(
-      expect.stringContaining('job failure'),
+    it.each(bothFlavors)(
+      'keeps %s retryable if setup or reporting loses its result',
+      flavor => {
+        const other = flavor === 'Debug' ? 'Release' : 'Debug';
+        const result = results({}, [flavor], {
+          Debug: 'passed',
+          Release: 'passed',
+        });
+        expect(result.status).toBe('failure');
+        expect(result.results).toEqual({[flavor]: 'failed', [other]: 'passed'});
+        expect(result['failed-flavors']).toEqual([flavor]);
+      },
     );
-  });
-});
+
+    it('retries both configurations when neither result is available', () => {
+      expect(results({})['failed-flavors']).toEqual(bothFlavors);
+    });
+
+    it('does not treat an omitted configuration without a prior pass as passed', () => {
+      expect(
+        results({'release-result': 'passed'}, ['Release'])['failed-flavors'],
+      ).toEqual(['Debug']);
+    });
+
+    it.each(['incomplete', 'unknown', ''])(
+      'normalizes a %s current result to failure',
+      result => {
+        expect(
+          results(
+            {'debug-result': result, 'release-result': 'passed'},
+            ['Debug'],
+            {Release: 'passed'},
+          )['failed-flavors'],
+        ).toEqual(['Debug']);
+      },
+    );
+  },
+);
 
 describe('template app per-flow state', () => {
   let directory;

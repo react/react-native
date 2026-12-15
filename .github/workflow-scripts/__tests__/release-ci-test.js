@@ -18,7 +18,27 @@ const workflow = YAML.parse(
   fs.readFileSync(path.join(__dirname, '../../workflows/test-all.yml'), 'utf8'),
 );
 
+function reportJobs(filename, prefix = '') {
+  const definition = YAML.parse(
+    fs.readFileSync(path.join(__dirname, '../../workflows', filename), 'utf8'),
+  );
+  return Object.entries(definition.jobs).flatMap(([name, job]) => {
+    const fullName = `${prefix}${name}`;
+    if (name === 'report') {
+      return [fullName];
+    }
+    if (job.uses?.startsWith('./.github/workflows/')) {
+      return reportJobs(path.basename(job.uses), `${fullName}/`);
+    }
+    return [];
+  });
+}
+
 describe('complete native release inputs', () => {
+  it('has no reporting jobs in the complete expanded Test All graph', () => {
+    expect(reportJobs('test-all.yml')).toEqual([]);
+  });
+
   it.each(['android', 'ios'])(
     'builds both native platforms for an isolated %s change',
     platform => {

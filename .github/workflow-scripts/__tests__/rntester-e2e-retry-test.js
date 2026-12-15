@@ -8,22 +8,31 @@
  * @format
  */
 
-const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const {runInNewContext} = require('node:vm');
+
+// These workflow outputs only compare strings and combine booleans. Evaluate
+// their actual expressions here; GitHub property names containing hyphens need
+// bracket notation in JavaScript.
+function output(name, jobs) {
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '../../workflows/e2e-ios-rntester.yml'),
+    'utf8',
+  );
+  const declaration = workflow
+    .split('\njobs:\n')[0]
+    .split(`      ${name}:\n`)[1];
+  const value = declaration
+    .split('\n')
+    .find(line => line.startsWith('        value:'));
+  const expression = value
+    .match(/\$\{\{ (.+) \}\}/)[1]
+    .replace(/jobs\.test\.outputs\.([a-z-]+)/g, 'jobs.test.outputs["$1"]');
+  return String(runInNewContext(expression, {jobs}));
+}
 
 describe('RNTester iOS E2E retry policy', () => {
-  let directory;
-
-  beforeEach(() => {
-    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rntester-e2e-retry-'));
-  });
-
-  afterEach(() => {
-    fs.rmSync(directory, {recursive: true, force: true});
-  });
-
   it.each([
     ['passed', 'passed', 'success', 'false'],
     ['failed', 'passed', 'failure', 'true'],
@@ -37,30 +46,33 @@ describe('RNTester iOS E2E retry policy', () => {
   ])(
     'reports Debug=%s and Release=%s as %s with retryable=%s',
     (debugResult, releaseResult, status, retryable) => {
-      const workflow = fs.readFileSync(
-        path.join(__dirname, '../../workflows/e2e-ios-rntester.yml'),
-        'utf8',
-      );
-      const report = workflow.slice(workflow.indexOf('\n  report:\n'));
-      const script = report
-        .match(/^ {8}run: \|\n((?: {10}[^\n]*\n)+)/m)[1]
-        .replace(/^ {10}/gm, '');
-      const outputPath = path.join(directory, 'output');
-
-      // Execute the workflow's actual result check so completed test failures
-      // cannot accidentally become non-retryable again.
-      execFileSync('/bin/bash', ['-e', '-c', script], {
-        env: {
-          ...process.env,
-          DEBUG_RESULT: debugResult,
-          RELEASE_RESULT: releaseResult,
-          GITHUB_OUTPUT: outputPath,
+      const jobs = {
+        test: {
+          result: 'success',
+          outputs: {
+            'debug-result': debugResult,
+            'release-result': releaseResult,
+          },
         },
-      });
+      };
+      expect(output('status', jobs)).toBe(status);
+      expect(output('retryable', jobs)).toBe(retryable);
+    },
+  );
 
-      expect(fs.readFileSync(outputPath, 'utf8')).toBe(
-        `status=${status}\nretryable=${retryable}\n`,
-      );
+  it.each(['failure', 'cancelled', 'skipped'])(
+    'keeps a %s matrix job retryable when a configuration result is missing',
+    result => {
+      const jobs = {
+        test: {
+          result,
+          outputs: {
+            'release-result': 'passed',
+          },
+        },
+      };
+      expect(output('status', jobs)).toBe('failure');
+      expect(output('retryable', jobs)).toBe('true');
     },
   );
 });
