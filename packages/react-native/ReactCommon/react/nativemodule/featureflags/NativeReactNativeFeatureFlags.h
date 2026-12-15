@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e814eae1ba03e45d65e81d8c550e3f2a>>
+ * @generated SignedSource<<926ffe1d63a91380565a59bfe1523bf4>>
  */
 
 /**
@@ -85,6 +85,8 @@ class NativeReactNativeFeatureFlags
   bool enableFabricCommitBranchingMergeOnMainThread(jsi::Runtime& runtime);
 
   bool enableFabricLogs(jsi::Runtime& runtime);
+
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode(jsi::Runtime& runtime);
 
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
 

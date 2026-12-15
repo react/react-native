@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<42eca98d078f0b19637d701a6a15c87d>>
+ * @generated SignedSource<<af6f573f09edc9f64e69154005a9dc84>>
  */
 
 /**
@@ -162,6 +162,11 @@ bool NativeReactNativeFeatureFlags::enableFabricCommitBranchingMergeOnMainThread
 bool NativeReactNativeFeatureFlags::enableFabricLogs(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableFabricLogs();
+}
+
+bool NativeReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
 }
 
 bool NativeReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode(

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3c7e32e9a7d2b4a605216781405aef64>>
+ * @generated SignedSource<<16c45d71af4696e7658bcc2872e3038e>>
  */
 
 /**
@@ -44,6 +44,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
@@ -336,6 +337,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableFabricLogs()
       enableFabricLogsCache = cached
+    }
+    return cached
+  }
+
+  override fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean {
+    var cached = enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableFlexItemPercentMinMaxAgainstContainerInStrictMode()
+      enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache = cached
     }
     return cached
   }

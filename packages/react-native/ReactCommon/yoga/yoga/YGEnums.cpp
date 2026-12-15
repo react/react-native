@@ -129,6 +129,8 @@ const char* YGErrataToString(const YGErrata value) {
       return "flex-from-clamped-flex-basis";
     case YGErrataContentSizedPercentWidthUnresolved:
       return "content-sized-percent-width-unresolved";
+    case YGErrataFlexItemPercentMinMaxAgainstContainerOwner:
+      return "flex-item-percent-min-max-against-container-owner";
     case YGErrataAll:
       return "all";
     case YGErrataClassic:

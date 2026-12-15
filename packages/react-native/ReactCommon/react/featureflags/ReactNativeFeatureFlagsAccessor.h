@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4bedb22e177fac019bb366ee70eb07bb>>
+ * @generated SignedSource<<80c7cab5ec53d2d8e3bac1017c098db2>>
  */
 
 /**
@@ -58,6 +58,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableFabricCommitBranching();
   bool enableFabricCommitBranchingMergeOnMainThread();
   bool enableFabricLogs();
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
   bool enableFlexboxAutoMinSizeInStrictMode();
   bool enableFlushSync();
   bool enableFollowUpMountItemDispatchAndroid();
@@ -148,7 +149,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 103> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 104> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -174,6 +175,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableFabricCommitBranching_;
   std::atomic<std::optional<bool>> enableFabricCommitBranchingMergeOnMainThread_;
   std::atomic<std::optional<bool>> enableFabricLogs_;
+  std::atomic<std::optional<bool>> enableFlexItemPercentMinMaxAgainstContainerInStrictMode_;
   std::atomic<std::optional<bool>> enableFlexboxAutoMinSizeInStrictMode_;
   std::atomic<std::optional<bool>> enableFlushSync_;
   std::atomic<std::optional<bool>> enableFollowUpMountItemDispatchAndroid_;

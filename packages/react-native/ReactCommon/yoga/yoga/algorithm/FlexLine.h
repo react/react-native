@@ -74,8 +74,8 @@ struct FlexLine {
 FlexLine calculateFlexLine(
     yoga::Node* node,
     Direction ownerDirection,
-    float ownerWidth,
-    float mainAxisOwnerSize,
+    float itemOwnerWidth,
+    float itemOwnerMainSize,
     float availableInnerWidth,
     float availableInnerMainDim,
     OrderedChildren::Iterator& iterator,

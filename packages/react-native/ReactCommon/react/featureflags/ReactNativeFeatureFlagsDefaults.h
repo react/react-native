@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<48612e6eca7cd394bd095d3cc09b68ce>>
+ * @generated SignedSource<<8078bd27665d3f9622c2d0d464811715>>
  */
 
 /**
@@ -122,6 +122,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableFabricLogs() override {
+    return false;
+  }
+
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
     return false;
   }
 
