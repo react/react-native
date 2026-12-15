@@ -127,6 +127,43 @@ it('exposes registered sections through the public registry queries', () => {
   expect(registry.runnables[appKey]).toBe(AppRegistry.getRunnable(appKey));
 });
 
+it('warns about the deprecated boolean without changing how sections are registered', () => {
+  component Empty() {
+    return null;
+  }
+
+  const mockWarn = jest.fn();
+  const originalWarn = console.warn;
+  Object.defineProperty(console, 'warn', {value: mockWarn});
+  try {
+    AppRegistry.registerSection('ExplicitSection', () => Empty);
+    AppRegistry.registerConfig([
+      {appKey: 'ConfiguredSection', component: () => Empty, section: true},
+    ]);
+    expect(mockWarn).not.toHaveBeenCalled();
+
+    expect(
+      AppRegistry.registerComponent('LegacySection', () => Empty, true),
+    ).toBe('LegacySection');
+    expect(
+      AppRegistry.registerComponent('LegacyComponent', () => Empty, false),
+    ).toBe('LegacyComponent');
+    expect(mockWarn).toHaveBeenCalledTimes(2);
+    for (const [message] of mockWarn.mock.calls) {
+      expect(message).toContain('Use AppRegistry.registerSection');
+    }
+  } finally {
+    Object.defineProperty(console, 'warn', {value: originalWarn});
+  }
+
+  const sectionKeys = AppRegistry.getSectionKeys();
+  expect(sectionKeys).toContain('ExplicitSection');
+  expect(sectionKeys).toContain('ConfiguredSection');
+  expect(sectionKeys).toContain('LegacySection');
+  expect(sectionKeys).not.toContain('LegacyComponent');
+  expect(AppRegistry.getAppKeys()).toContain('LegacyComponent');
+});
+
 it('updates surface props without remounting the registered app', () => {
   const onMount = jest.fn();
   const viewRef = createRef<React.ElementRef<typeof View>>();
@@ -284,7 +321,7 @@ it('reports that the legacy unmount API is unsupported in Fabric', () => {
   }
 });
 
-it('reports a caught render error as nonfatal by default', () => {
+it('reports a caught render error as nonfatal when the handler is undefined', () => {
   const error = new Error('caught render error');
   component BrokenChild() {
     throw error;
@@ -298,7 +335,9 @@ it('reports a caught render error as nonfatal by default', () => {
   }
 
   const appKey = 'AppWithErrorBoundary';
-  AppRegistry.registerComponent(appKey, () => App);
+  AppRegistry.registerComponent(appKey, () => App, {
+    onCaughtError: undefined,
+  });
   const root = Fantom.createRoot();
   try {
     const errors = captureConsoleErrors(() => {
@@ -326,3 +365,59 @@ it('reports a caught render error as nonfatal by default', () => {
     root.destroy();
   }
 });
+
+for (const registrationMethod of [
+  'registerComponent',
+  'registerConfig',
+  'registerSection',
+]) {
+  it(`uses the Fabric root error handler supplied to ${registrationMethod}`, () => {
+    const error = new Error('uncaught render error');
+    const onUncaughtError = jest.fn();
+    component BrokenApp() {
+      throw error;
+    }
+
+    const appKey = `AppWithRootOptions-${registrationMethod}`;
+    const componentProvider = () => BrokenApp;
+    const renderRootOptions = {onUncaughtError};
+    const getExperimentalOption = jest.fn();
+    Object.defineProperty(renderRootOptions, 'onDefaultTransitionIndicator', {
+      enumerable: true,
+      get: getExperimentalOption,
+    });
+    if (registrationMethod === 'registerComponent') {
+      AppRegistry.registerComponent(
+        appKey,
+        componentProvider,
+        renderRootOptions,
+      );
+    } else if (registrationMethod === 'registerSection') {
+      AppRegistry.registerSection(appKey, componentProvider, renderRootOptions);
+      expect(AppRegistry.getSectionKeys()).toContain(appKey);
+    } else {
+      AppRegistry.registerConfig([
+        {appKey, component: componentProvider, renderRootOptions},
+      ]);
+    }
+
+    const root = Fantom.createRoot();
+    try {
+      const reports = Fantom.captureNativeErrors(() => {
+        Fantom.runTask(() => {
+          AppRegistry.runApplication(appKey, {
+            initialProps: {},
+            rootTag: root.getRootTag(),
+          });
+        });
+      });
+
+      expect(onUncaughtError).toHaveBeenCalledTimes(1);
+      expect(onUncaughtError.mock.calls[0][0]).toBe(error);
+      expect(reports).toEqual([]);
+      expect(getExperimentalOption).not.toHaveBeenCalled();
+    } finally {
+      root.destroy();
+    }
+  });
+}
