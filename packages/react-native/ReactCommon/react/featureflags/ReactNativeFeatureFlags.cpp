@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
+ * @generated SignedSource<<22a0ceb0993a3f9742e9c715f9f8f07e>>
  */
 
 /**
@@ -136,6 +136,10 @@ bool ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid() {
 
 bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {
   return getAccessor().enableIOSCompressedTextFrameAdjustment();
+}
+
+bool ReactNativeFeatureFlags::enableIOSPartialTextSelection() {
+  return getAccessor().enableIOSPartialTextSelection();
 }
 
 bool ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine() {
