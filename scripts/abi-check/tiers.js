@@ -57,6 +57,7 @@ const PLATFORM_EXCLUDE_PATTERNS: {
     '*/platform/windows/*',
     '*/platform/macos/*',
     '*/platform/ios/*',
+    '*/platform/tvos/*',
   ],
 };
 

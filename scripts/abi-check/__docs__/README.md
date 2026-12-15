@@ -116,7 +116,10 @@ Native's own builds for the platform and build type. Clang dumps:
 
 - the record layout of each type: size, alignment, and field offsets,
 - the vtable of each polymorphic class. Clang lays out a vtable only when the
-  translation unit uses it, so a second run adds code that uses each one,
+  translation unit uses it, so a second run adds code that uses each one. That
+  code cannot name a template specialization, so the virtual methods of a
+  template are checked only through the non-template classes that derive from
+  it,
 - the enumerator values of each enum.
 
 Only types in `facebook::react`, `facebook::yoga` and `facebook::jsi` are kept.
@@ -149,6 +152,11 @@ compares with, then delete it.
 
 - The check does not run in CI yet.
 - It does not check exported symbols, or the Java and Kotlin API.
+- It does not report changes to code that is compiled into the caller: inline
+  function bodies, default member initializers and `constexpr` values. A library
+  built against the earlier headers keeps the old code and values. The C++ API
+  snapshot does not report them either, because it drops the values.
+- A template that no non-template class derives from gets no vtable check.
 - Some published iOS headers do not compile alone, because the prebuilt package
   flattens their subfolders. These headers are on the skip list. PR
   [#60295](https://github.com/react/react-native/pull/60295) fixes the cause.
