@@ -9,9 +9,9 @@
 
 namespace facebook::react {
 
-static jsi::Value textInputMetricsPayload(
+/* static */ jsi::Value TextInputEventEmitter::textInputMetricsPayload(
     jsi::Runtime& runtime,
-    const TextInputEventEmitter::Metrics& textInputMetrics,
+    const Metrics& textInputMetrics,
     bool includeSelectionState) {
   auto payload = jsi::Object(runtime);
 
@@ -37,7 +37,7 @@ static jsi::Value textInputMetricsPayload(
   }
 
   return payload;
-};
+}
 
 static jsi::Value textInputMetricsScrollPayload(
     jsi::Runtime& runtime,
