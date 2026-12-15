@@ -26,7 +26,7 @@ TEST(ViewPropsIteratorSetterParityTest, setsAndClearsViewProps) {
       "outlineColor", 0xFFFF0000)("outlineWidth", 2)("borderTopLeftRadius", 6)(
       "borderColor", 0xFF00FFFF)("padding", 10)("width", 100)("height", 50)(
       "nativeID", "native")("testID", "test")("accessible", true)(
-      "accessibilityLabel", "label")("onPointerUp", true));
+      "accessibilityLabel", "label")("onPointerUp", true)("focusable", true));
 
   EXPECT_ITERATOR_SETTER_PARITY(parity, opacity);
   EXPECT_ITERATOR_SETTER_PARITY(parity, backgroundColor);
@@ -51,6 +51,7 @@ TEST(ViewPropsIteratorSetterParityTest, setsAndClearsViewProps) {
   EXPECT_ITERATOR_SETTER_PARITY(parity, accessible);
   EXPECT_ITERATOR_SETTER_PARITY(parity, accessibilityLabel);
   EXPECT_ITERATOR_SETTER_PARITY(parity, events);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, focusable);
 }
 
 TEST(ViewPropsIteratorSetterParityTest, keepsPropsAnUpdateOmits) {

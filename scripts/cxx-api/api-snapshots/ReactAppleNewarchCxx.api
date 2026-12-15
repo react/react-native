@@ -3172,6 +3172,7 @@ using facebook::react::Float = CGFloat;
 using facebook::react::GradientDirection = std::variant<facebook::react::Float, facebook::react::GradientKeyword>;
 using facebook::react::HostPlatformTouch = facebook::react::BaseTouch;
 using facebook::react::HostPlatformViewEventEmitter = facebook::react::BaseViewEventEmitter;
+using facebook::react::HostPlatformViewProps = facebook::react::BaseViewProps;
 using facebook::react::ImageSources = std::vector<facebook::react::ImageSource>;
 using facebook::react::ModalHostViewSupportedOrientationsMask = uint32_t;
 using facebook::react::NativeMethodCallFunc = std::function<void()>;
@@ -3435,7 +3436,7 @@ class facebook::react::AccessibilityProps {
 class facebook::react::ActivityIndicatorViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::ActivityIndicatorViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::ActivityIndicatorViewProps : public facebook::react::BaseViewProps {
   public ActivityIndicatorViewProps() = default;
   public ActivityIndicatorViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ActivityIndicatorViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool animating;
@@ -3491,6 +3492,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public BaseViewProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseViewProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public bool collapsable;
   public bool collapsableChildren;
+  public bool focusable;
   public bool getClipsContentToBounds() const;
   public bool onLayout;
   public bool onSafeAreaInsetsChange;
@@ -3622,7 +3624,7 @@ class facebook::react::DebugStringConvertible {
 class facebook::react::DebuggingOverlayEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::DebuggingOverlayProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::DebuggingOverlayProps : public facebook::react::BaseViewProps {
   public DebuggingOverlayProps() = default;
   public DebuggingOverlayProps(const facebook::react::PropsParserContext& context, const facebook::react::DebuggingOverlayProps& sourceProps, const facebook::react::RawProps& rawProps);
 }
@@ -3803,13 +3805,6 @@ class facebook::react::HighResTimeStamp {
   public static facebook::react::HighResTimeStamp now() noexcept;
 }
 
-class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewProps {
-  public HostPlatformViewProps() = default;
-  public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps);
-  public bool focusable;
-  public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
-}
-
 class facebook::react::IAsyncEventEmitter {
   public IAsyncEventEmitter() noexcept = default;
   public IAsyncEventEmitter(const facebook::react::IAsyncEventEmitter&) = delete;
@@ -3922,7 +3917,7 @@ class facebook::react::ImageTelemetry {
 class facebook::react::InputAccessoryEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::InputAccessoryProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::InputAccessoryProps : public facebook::react::BaseViewProps {
   public InputAccessoryProps() = default;
   public InputAccessoryProps(const facebook::react::PropsParserContext& context, const facebook::react::InputAccessoryProps& sourceProps, const facebook::react::RawProps& rawProps);
   public facebook::react::SharedColor backgroundColor;
@@ -4116,7 +4111,7 @@ struct facebook::react::ModalHostViewEventEmitter::OnRequestClose {
 struct facebook::react::ModalHostViewEventEmitter::OnShow {
 }
 
-class facebook::react::ModalHostViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::ModalHostViewProps : public facebook::react::BaseViewProps {
   public ModalHostViewProps() = default;
   public ModalHostViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ModalHostViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool allowSwipeDismissal;
@@ -4357,7 +4352,7 @@ class facebook::react::PullToRefreshViewEventEmitter : public facebook::react::B
 struct facebook::react::PullToRefreshViewEventEmitter::OnRefresh {
 }
 
-class facebook::react::PullToRefreshViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::PullToRefreshViewProps : public facebook::react::BaseViewProps {
   public PullToRefreshViewProps() = default;
   public PullToRefreshViewProps(const facebook::react::PropsParserContext& context, const facebook::react::PullToRefreshViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool refreshing;
@@ -4446,7 +4441,7 @@ class facebook::react::RawValue {
 class facebook::react::SafeAreaViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::SafeAreaViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::SafeAreaViewProps : public facebook::react::BaseViewProps {
   public SafeAreaViewProps() = default;
   public SafeAreaViewProps(const facebook::react::PropsParserContext& context, const facebook::react::SafeAreaViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public facebook::react::SafeAreaViewPointerEvents pointerEvents;
@@ -4606,7 +4601,7 @@ struct facebook::react::SwitchEventEmitter::OnChange {
   public int target;
 }
 
-class facebook::react::SwitchProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::SwitchProps : public facebook::react::BaseViewProps {
   public SwitchProps() = default;
   public SwitchProps(const facebook::react::PropsParserContext& context, const facebook::react::SwitchProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool disabled;
@@ -4665,7 +4660,7 @@ class facebook::react::TurboModuleWithJSIBindings {
 class facebook::react::UnimplementedNativeViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::UnimplementedNativeViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::UnimplementedNativeViewProps : public facebook::react::BaseViewProps {
   public UnimplementedNativeViewProps() = default;
   public UnimplementedNativeViewProps(const facebook::react::PropsParserContext& context, const facebook::react::UnimplementedNativeViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public std::string name;
@@ -4710,7 +4705,7 @@ struct facebook::react::VirtualViewEventEmitter::OnModeChangeThresholdRect {
   public double y;
 }
 
-class facebook::react::VirtualViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::VirtualViewProps : public facebook::react::BaseViewProps {
   public VirtualViewProps() = default;
   public VirtualViewProps(const facebook::react::PropsParserContext& context, const facebook::react::VirtualViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool removeClippedSubviews;
