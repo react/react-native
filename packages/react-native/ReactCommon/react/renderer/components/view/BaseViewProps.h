@@ -30,6 +30,8 @@
 
 namespace facebook::react {
 
+struct CornerShapeDeclarations;
+
 class BaseViewProps : public YogaStylableProps, public AccessibilityProps {
  public:
   BaseViewProps() = default;
@@ -50,6 +52,7 @@ class BaseViewProps : public YogaStylableProps, public AccessibilityProps {
 
   // Borders
   CascadedBorderRadii borderRadii{};
+  std::shared_ptr<const CornerShapeDeclarations> cornerShapes{};
   CascadedBorderColors borderColors{};
   CascadedBorderCurves borderCurves{}; // iOS only?
   CascadedBorderStyles borderStyles{};

@@ -334,6 +334,9 @@ export type DropShadowValue = {
   color?: ColorValue | number | undefined;
 };
 
+/** The CSS superellipse parameter K. For example, 0 is bevel and 1 is round. */
+export type CornerShapeValue = Readonly<{superellipse: AnimatableNumericValue}>;
+
 export type BoxShadowValue = {
   offsetX: number | string;
   offsetY: number | string;
@@ -491,6 +494,37 @@ export interface ViewStyle extends FlexStyle, ShadowStyleIOS, TransformsStyle {
    * @platform ios
    */
   borderCurve?: 'circular' | 'continuous' | undefined;
+  /**
+   * Shapes the area defined by borderRadius. Defaults to round.
+   * Use a CSS string, {superellipse: k}, or up to four objects clockwise
+   * from the top left. Animate the numeric superellipse field directly.
+   */
+  cornerShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerTopShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerRightShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerBottomShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerLeftShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerBlockStartShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerInlineEndShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerBlockEndShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerInlineStartShape?:
+    string | CornerShapeValue | ReadonlyArray<CornerShapeValue> | undefined;
+  cornerTopLeftShape?: string | CornerShapeValue | undefined;
+  cornerTopRightShape?: string | CornerShapeValue | undefined;
+  cornerBottomRightShape?: string | CornerShapeValue | undefined;
+  cornerBottomLeftShape?: string | CornerShapeValue | undefined;
+  cornerStartStartShape?: string | CornerShapeValue | undefined;
+  cornerStartEndShape?: string | CornerShapeValue | undefined;
+  cornerEndEndShape?: string | CornerShapeValue | undefined;
+  cornerEndStartShape?: string | CornerShapeValue | undefined;
   borderEndColor?: ColorValue | undefined;
   borderEndEndRadius?: AnimatableNumericValue | string | undefined;
   borderEndStartRadius?: AnimatableNumericValue | string | undefined;

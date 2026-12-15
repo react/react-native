@@ -916,6 +916,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public facebook::react::ViewEvents events;
   public static facebook::react::Transform resolveTransform(const facebook::react::Size& frameSize, const facebook::react::Transform& transform, const facebook::react::TransformOrigin& transformOrigin);
   public std::optional<int> zIndex;
+  public std::shared_ptr<const facebook::react::CornerShapeDeclarations> cornerShapes;
   public std::vector<facebook::react::BackgroundImage> backgroundImage;
   public std::vector<facebook::react::BackgroundPosition> backgroundPosition;
   public std::vector<facebook::react::BackgroundRepeat> backgroundRepeat;
@@ -3146,6 +3147,7 @@ struct facebook::react::BorderMetrics {
   public facebook::react::BorderRadii borderRadii;
   public facebook::react::BorderStyles borderStyles;
   public facebook::react::BorderWidths borderWidths;
+  public std::optional<std::array<float, 4>> cornerShapes;
 }
 
 struct facebook::react::BoxShadow {

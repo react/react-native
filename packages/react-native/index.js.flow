@@ -438,6 +438,7 @@ export type {
 } from './Libraries/StyleSheet/StyleSheet';
 export type {
   BoxShadowValue,
+  CornerShapeValue,
   CursorValue,
   DimensionValue,
   DropShadowValue,
