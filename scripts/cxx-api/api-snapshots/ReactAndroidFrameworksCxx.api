@@ -1513,6 +1513,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public BaseViewProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseViewProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public bool collapsable;
   public bool collapsableChildren;
+  public bool focusable;
   public bool getClipsContentToBounds() const;
   public bool onLayout;
   public bool onSafeAreaInsetsChange;
@@ -2069,7 +2070,6 @@ class facebook::react::HostPlatformScrollViewProps : public facebook::react::Bas
 class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewProps {
   public HostPlatformViewProps() = default;
   public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
-  public bool focusable;
   public bool needsOffscreenAlphaCompositing;
   public bool renderToHardwareTextureAndroid;
   public bool screenReaderFocusable;
