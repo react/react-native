@@ -18,7 +18,6 @@
 
 #import <RCTSwiftUIWrapper/RCTSwiftUIContainerViewWrapper.h>
 #import <React/RCTAssert.h>
-#import "RCTMaskImageURLLoader.h"
 #import <React/RCTBackgroundImageURLLoader.h>
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
@@ -36,6 +35,7 @@
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/components/view/accessibilityPropsConversions.h>
 #import <react/renderer/graphics/BlendMode.h>
+#import "RCTMaskImageURLLoader.h"
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
 #import <React/RCTComponentViewFactory.h>
@@ -1515,10 +1515,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
         itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
       } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
-        CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                         itemIntrinsicSize:backgroundPositioningArea.size
-                                                                            backgroundSize:backgroundSize
-                                                                          backgroundRepeat:backgroundRepeat];
+        CGSize backgroundImageSize =
+            [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
+                                                itemIntrinsicSize:backgroundPositioningArea.size
+                                                   backgroundSize:backgroundSize
+                                                 backgroundRepeat:backgroundRepeat];
         const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
         itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
       } else if (urlImage != nil) {
@@ -1718,14 +1719,14 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     if (std::holds_alternative<LinearGradient>(maskImage)) {
       CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                             itemIntrinsicSize:positioningArea.size
-                                                            itemHasIntrinsicRatio:NO
+                                                        itemHasIntrinsicRatio:NO
                                                                backgroundSize:maskSize
                                                              backgroundRepeat:maskRepeat];
       itemLayer = [RCTLinearGradient gradientLayerWithSize:itemSize gradient:std::get<LinearGradient>(maskImage)];
     } else if (std::holds_alternative<RadialGradient>(maskImage)) {
       CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                             itemIntrinsicSize:positioningArea.size
-                                                            itemHasIntrinsicRatio:NO
+                                                        itemHasIntrinsicRatio:NO
                                                                backgroundSize:maskSize
                                                              backgroundRepeat:maskRepeat];
       itemLayer = [RCTRadialGradient gradientLayerWithSize:itemSize gradient:std::get<RadialGradient>(maskImage)];
@@ -1738,7 +1739,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       if (loadedImage != nil) {
         CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                               itemIntrinsicSize:loadedImage.size
-                                                              itemHasIntrinsicRatio:YES
+                                                          itemHasIntrinsicRatio:YES
                                                                  backgroundSize:maskSize
                                                                backgroundRepeat:maskRepeat];
         CALayer *imageLayer = [CALayer layer];

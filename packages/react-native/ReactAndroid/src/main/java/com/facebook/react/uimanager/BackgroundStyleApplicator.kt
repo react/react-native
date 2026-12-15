@@ -967,8 +967,7 @@ public object BackgroundStyleApplicator {
       return it
     }
 
-    val mask =
-        BackgroundImageDrawable(view.context, composite.borderRadius, composite.borderInsets)
+    val mask = BackgroundImageDrawable(view.context, composite.borderRadius, composite.borderInsets)
     view.background = composite.withNewMask(mask)
     return mask
   }

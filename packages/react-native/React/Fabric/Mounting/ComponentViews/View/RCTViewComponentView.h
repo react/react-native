@@ -27,7 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * UIView class for <View> component.
  */
-@interface RCTViewComponentView : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol, RCTMaskImageURLLoaderDelegate> {
+@interface RCTViewComponentView
+    : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol, RCTMaskImageURLLoaderDelegate> {
  @protected
   facebook::react::LayoutMetrics _layoutMetrics;
   facebook::react::SharedViewProps _props;
