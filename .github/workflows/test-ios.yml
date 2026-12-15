@@ -52,12 +52,11 @@ jobs:
     uses: ./.github/workflows/e2e-ios-rntester.yml
     secrets: inherit
 
-  # Each flow already gets a retry inside the job, so a flow that failed is
-  # reported straight away. These retries only re-run jobs that stopped before
-  # running every flow, and they skip flows that already passed.
+  # Retry failed or unfinished flows on fresh runners, preserving the flows
+  # that already passed in each configuration.
   test_e2e_rntester_retry_1:
     needs: test_e2e_rntester
-    if: ${{ always() && needs.test_e2e_rntester.outputs.retryable == 'true' }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester.outputs.retryable == 'true' || needs.test_e2e_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
       retry-attempt: 1
@@ -65,7 +64,7 @@ jobs:
 
   test_e2e_rntester_retry_2:
     needs: test_e2e_rntester_retry_1
-    if: ${{ always() && needs.test_e2e_rntester_retry_1.outputs.retryable == 'true' }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester_retry_1.outputs.retryable == 'true' || needs.test_e2e_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
       fail-on-error: true
