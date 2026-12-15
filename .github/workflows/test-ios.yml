@@ -52,25 +52,21 @@ jobs:
     uses: ./.github/workflows/e2e-ios-rntester.yml
     secrets: inherit
 
-  # Retry failed configurations on fresh runners, skipping flows that passed
-  # in an earlier attempt.
+  # Retry failed or unfinished flows on fresh runners, preserving the flows
+  # that already passed in each configuration.
   test_e2e_rntester_retry_1:
     needs: test_e2e_rntester
-    if: ${{ !cancelled() && (needs.test_e2e_rntester.outputs.status == 'failure' || needs.test_e2e_rntester.result == 'failure') }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester.outputs.retryable == 'true' || needs.test_e2e_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_rntester.outputs.failed-flavors || '["Debug", "Release"]' }}
-      previous-results: ${{ needs.test_e2e_rntester.outputs.results || '{}' }}
       retry-attempt: 1
     secrets: inherit
 
   test_e2e_rntester_retry_2:
     needs: test_e2e_rntester_retry_1
-    if: ${{ !cancelled() && (needs.test_e2e_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_rntester_retry_1.result == 'failure') }}
+    if: ${{ !cancelled() && (needs.test_e2e_rntester_retry_1.outputs.retryable == 'true' || needs.test_e2e_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_rntester_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
-      previous-results: ${{ needs.test_e2e_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
     secrets: inherit

@@ -15,13 +15,8 @@ const path = require('node:path');
 
 const FLAVORS = ['Debug', 'Release'];
 
-function recordConfigurationResult({
-  core,
-  flavor,
-  passed,
-  allFlavors = FLAVORS,
-}) {
-  if (!allFlavors.includes(flavor)) {
+function recordConfigurationResult({core, flavor, passed}) {
+  if (!FLAVORS.includes(flavor)) {
     throw new Error(`Unknown template app configuration: ${flavor}`);
   }
   // Each matrix leg writes only its own result, so a passing leg cannot
@@ -32,16 +27,11 @@ function recordConfigurationResult({
   );
 }
 
-function configurationResults({
-  flavors,
-  previousResults,
-  outputs,
-  allFlavors = FLAVORS,
-}) {
+function configurationResults({flavors, previousResults, outputs}) {
   if (
     !Array.isArray(flavors) ||
     flavors.length === 0 ||
-    flavors.some(flavor => !allFlavors.includes(flavor)) ||
+    flavors.some(flavor => !FLAVORS.includes(flavor)) ||
     new Set(flavors).size !== flavors.length
   ) {
     throw new Error(
@@ -50,7 +40,7 @@ function configurationResults({
   }
 
   const results = Object.fromEntries(
-    allFlavors.map(flavor => {
+    FLAVORS.map(flavor => {
       const result = flavors.includes(flavor)
         ? outputs[`${flavor.toLowerCase()}-result`]
         : previousResults[flavor];
@@ -59,9 +49,7 @@ function configurationResults({
       return [flavor, result === 'passed' ? 'passed' : 'failed'];
     }),
   );
-  const failedFlavors = allFlavors.filter(
-    flavor => results[flavor] !== 'passed',
-  );
+  const failedFlavors = FLAVORS.filter(flavor => results[flavor] !== 'passed');
   return {
     results,
     failedFlavors,
@@ -78,14 +66,12 @@ async function reportConfigurationResults({
   previousResults,
   failOnError,
   attempt,
-  allFlavors = FLAVORS,
 }) {
   const current = needs[job];
   const result = configurationResults({
     flavors,
     previousResults,
     outputs: current.outputs ?? {},
-    allFlavors,
   });
   // A failed matrix job also needs a retry if its final result step was lost.
   // Configuration results remain authoritative for omitted successful legs.
@@ -93,7 +79,7 @@ async function reportConfigurationResults({
     for (const flavor of flavors) {
       result.results[flavor] = 'failed';
     }
-    result.failedFlavors = allFlavors.filter(
+    result.failedFlavors = FLAVORS.filter(
       flavor => result.results[flavor] !== 'passed',
     );
     result.status = 'failure';

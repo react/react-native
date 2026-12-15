@@ -7,14 +7,6 @@ permissions:
 on:
   workflow_call:
     inputs:
-      flavors:
-        description: 'JSON array of configurations to test'
-        type: string
-        default: '["debug", "release"]'
-      previous-results:
-        description: 'Results retained from an earlier test attempt in this run'
-        type: string
-        default: '{}'
       fail-on-error:
         type: boolean
         default: false
@@ -25,26 +17,18 @@ on:
       status:
         description: 'The result of the E2E tests (success or failure)'
         value: ${{ jobs.report.outputs.status }}
-      results:
-        description: 'Test results for both configurations, including earlier attempts'
-        value: ${{ jobs.report.outputs.results }}
-      failed-flavors:
-        description: 'JSON array of configurations that still have failed or unfinished flows'
-        value: ${{ jobs.report.outputs.failed-flavors }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     outputs:
-      debug-result: ${{ steps.report-status.outputs.debug-result }}
-      release-result: ${{ steps.report-status.outputs.release-result }}
       status: ${{ steps.report-status.outputs.status }}
       failure-debug: ${{ steps.report-status.outputs.failure-debug }}
       failure-release: ${{ steps.report-status.outputs.failure-release }}
     strategy:
       fail-fast: false
       matrix:
-        flavor: ${{ fromJSON(inputs.flavors) }}
+        flavor: [debug, release]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -107,19 +91,12 @@ jobs:
         if: always()
         uses: actions/github-script@v8
         env:
-          SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
-          TEST_OUTCOME: ${{ steps.run-tests.outcome }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           JOB_STATUS: ${{ job.status }}
           TEST_FLAVOR: ${{ matrix.flavor }}
         with:
           script: |
             const {recordJobFailure} = require('./.github/workflow-scripts/report-test-results');
-            const {recordConfigurationResult} = require('./.github/workflow-scripts/template-app-ci-state');
-            recordConfigurationResult({core, flavor: process.env.TEST_FLAVOR,
-              allFlavors: ["debug", "release"],
-              passed: process.env.JOB_STATUS === 'success' &&
-                (process.env.SHOULD_RUN === 'false' || process.env.TEST_OUTCOME === 'success')});
             await recordJobFailure({github, context, core,
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
@@ -129,30 +106,23 @@ jobs:
 
   report:
     needs: test
-    if: ${{ !cancelled() }}
+    if: always()
     runs-on: ubuntu-latest
     outputs:
       status: ${{ steps.check.outputs.status }}
-      results: ${{ steps.check.outputs.results }}
-      failed-flavors: ${{ steps.check.outputs.failed-flavors }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-      - name: Report configuration results
+      - name: Report failed jobs
         id: check
         uses: actions/github-script@v8
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
-          FLAVORS: ${{ inputs.flavors }}
-          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         with:
           script: |
-            const {reportConfigurationResults} = require('./.github/workflow-scripts/template-app-ci-state');
-            await reportConfigurationResults({context, core,
-              needs: JSON.parse(process.env.JOB_RESULTS), job: 'test',
-              flavors: JSON.parse(process.env.FLAVORS),
-              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
-              allFlavors: ["debug", "release"],
+            const {reportTestResults} = require('./.github/workflow-scripts/report-test-results');
+            await reportTestResults({context, core,
+              needs: JSON.parse(process.env.JOB_RESULTS),
               failOnError: process.env.FAIL_ON_ERROR === 'true',
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
