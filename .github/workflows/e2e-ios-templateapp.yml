@@ -3,6 +3,7 @@ name: E2E iOS Template App
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 on:
   workflow_call:
@@ -21,6 +22,18 @@ on:
       fail-on-error:
         type: boolean
         default: false
+      artifact-run-id:
+        description: Run to take the app and package artifacts from; defaults to this run
+        type: string
+        default: ''
+      flows-ref:
+        description: Ref to take the Maestro flows from; defaults to the checked-out tree
+        type: string
+        default: ''
+      argent-label:
+        description: Label the calling workflow is registered under on Argent Cloud
+        type: string
+        required: true
     outputs:
       status:
         description: 'Whether both configurations have passed E2E'
@@ -34,8 +47,11 @@ on:
 
 jobs:
   test:
-    # Standard arm64 runner: run the simulator natively, as RNTester does.
-    runs-on: macos-26
+    # A pull_request run has no id token to log into the remote simulators
+    # with; the suite runs on request from e2e-ios-on-demand.yml instead.
+    if: github.event_name != 'pull_request'
+    # The tests drive a simulator on a remote macOS host, as RNTester's do.
+    runs-on: ubuntu-latest
     outputs:
       debug-result: ${{ steps.report-status.outputs.debug-result }}
       release-result: ${{ steps.report-status.outputs.release-result }}
@@ -56,8 +72,22 @@ jobs:
         with:
           name: RNTestProject-${{ matrix.flavor }}
           path: /tmp/RNTestProjectBuild/RNTestProject.app
+          run-id: ${{ inputs.artifact-run-id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Check downloaded folder content
         run: ls -l /tmp/RNTestProjectBuild/RNTestProject.app
+      - name: Checkout the Maestro flows under test
+        if: ${{ inputs.flows-ref != '' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.flows-ref }}
+          path: .flows-under-test
+          sparse-checkout: scripts/e2e/.maestro
+      - name: Use the Maestro flows under test
+        if: ${{ inputs.flows-ref != '' }}
+        run: |
+          rm -rf scripts/e2e/.maestro
+          mv .flows-under-test/scripts/e2e/.maestro scripts/e2e/.maestro
       - name: Download previous per-flow test state
         if: inputs.retry-attempt > 0
         continue-on-error: true
@@ -81,6 +111,8 @@ jobs:
         with:
           name: react-native-package
           path: /tmp/react-native-tmp
+          run-id: ${{ inputs.artifact-run-id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Configure git
         if: ${{ steps.test-state.outputs.should-run == 'true' && matrix.flavor == 'Debug' }}
         shell: bash
@@ -108,6 +140,7 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/maestro-ios
         with:
+          argent-label: ${{ inputs.argent-label }}
           app-path: '/tmp/RNTestProjectBuild/RNTestProject.app'
           app-id: org.reactjs.native.example.RNTestProject
           maestro-flow: ./scripts/e2e/.maestro/
@@ -153,7 +186,9 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     outputs:
-      status: ${{ steps.check.outputs.status }}
+      # A skipped test job is not a failure: the tests do not run on a
+      # pull_request run.
+      status: ${{ needs.test.result == 'skipped' && 'success' || steps.check.outputs.status }}
       results: ${{ steps.check.outputs.results }}
       failed-flavors: ${{ steps.check.outputs.failed-flavors }}
     steps:
@@ -161,6 +196,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Report configuration results
         id: check
+        if: needs.test.result != 'skipped'
         uses: actions/github-script@v8
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
