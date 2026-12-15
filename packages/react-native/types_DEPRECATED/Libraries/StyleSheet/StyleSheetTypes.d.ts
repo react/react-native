@@ -543,6 +543,11 @@ export interface ViewStyle extends FlexStyle, ShadowStyleIOS, TransformsStyle {
     ReadonlyArray<BackgroundPositionValue> | string | undefined;
   experimental_backgroundPosition?:
     ReadonlyArray<BackgroundPositionValue> | string | undefined;
+  /** Background painting boxes in image order. Defaults to border-box. */
+  backgroundClip?:
+    | string
+    | ReadonlyArray<'border-box' | 'padding-box' | 'content-box'>
+    | undefined;
   backgroundRepeat?: ReadonlyArray<BackgroundRepeatValue> | string | undefined;
   experimental_backgroundRepeat?:
     ReadonlyArray<BackgroundRepeatValue> | string | undefined;

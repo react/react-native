@@ -17,6 +17,8 @@ import processBoxShadow from '../StyleSheet/processBoxShadow';
 const ReactNativeStyleAttributes =
   require('../Components/View/ReactNativeStyleAttributes').default;
 const resolveAssetSource = require('../Image/resolveAssetSource').default;
+const processBackgroundClip =
+  require('../StyleSheet/processBackgroundClip').default;
 const processBackgroundImage =
   require('../StyleSheet/processBackgroundImage').default;
 const processBackgroundPosition =
@@ -207,6 +209,7 @@ function getProcessorForAttribute(
   attributeName: string,
   typeName: string,
 ): ?(
+  | typeof processBackgroundClip
   | typeof processBackgroundImage
   | typeof processBackgroundPosition
   | typeof processBackgroundRepeat
@@ -245,6 +248,8 @@ function getProcessorForAttribute(
       return processColorArray;
     case 'Filter':
       return processFilter;
+    case 'BackgroundClip':
+      return processBackgroundClip;
     case 'BackgroundImage':
       return processBackgroundImage;
     case 'BackgroundPosition':
