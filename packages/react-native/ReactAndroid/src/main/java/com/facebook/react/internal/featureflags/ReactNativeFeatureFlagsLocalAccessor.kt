@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<63906dfc8e9a5b349af26d86da20f38c>>
+ * @generated SignedSource<<ddf76b1a58b553bf429f6106517524f3>>
  */
 
 /**
@@ -75,6 +75,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableNativeCSSParsingCache: Boolean? = null
   private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
+  private var enablePreparedTextAccessibilityCharacterLocationsCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
@@ -635,6 +636,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enablePreallocatedPropsDiffOnInsertAndroid()
       accessedFeatureFlags.add("enablePreallocatedPropsDiffOnInsertAndroid")
       enablePreallocatedPropsDiffOnInsertAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean {
+    var cached = enablePreparedTextAccessibilityCharacterLocationsCache
+    if (cached == null) {
+      cached = currentProvider.enablePreparedTextAccessibilityCharacterLocations()
+      accessedFeatureFlags.add("enablePreparedTextAccessibilityCharacterLocations")
+      enablePreparedTextAccessibilityCharacterLocationsCache = cached
     }
     return cached
   }

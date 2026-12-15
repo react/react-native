@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0cda9d2c070622979db30c6ef7b72041>>
+ * @generated SignedSource<<17200d8333121009f1d7d6f463eb310e>>
  */
 
 /**
@@ -342,6 +342,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePreallocatedPropsDiffOnInsertAndroid");
+    return method(javaProvider_);
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePreparedTextAccessibilityCharacterLocations");
     return method(javaProvider_);
   }
 
@@ -922,6 +928,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enablePreallocatedPropsDiffOnInsertAndr
   return ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enablePreparedTextAccessibilityCharacterLocations(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enablePreparedTextLayout(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enablePreparedTextLayout();
@@ -1371,6 +1382,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enablePreallocatedPropsDiffOnInsertAndroid",
         JReactNativeFeatureFlagsCxxInterop::enablePreallocatedPropsDiffOnInsertAndroid),
+      makeNativeMethod(
+        "enablePreparedTextAccessibilityCharacterLocations",
+        JReactNativeFeatureFlagsCxxInterop::enablePreparedTextAccessibilityCharacterLocations),
       makeNativeMethod(
         "enablePreparedTextLayout",
         JReactNativeFeatureFlagsCxxInterop::enablePreparedTextLayout),

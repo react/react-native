@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6bf19f16d67d8eb0fbe64c196f95d390>>
+ * @generated SignedSource<<8d0bb7a08f8f7846ce0463cd6e294aa6>>
  */
 
 /**
@@ -295,6 +295,11 @@ class ReactNativeFeatureFlags {
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
    */
   RN_EXPORT static bool enablePreallocatedPropsDiffOnInsertAndroid();
+
+  /**
+   * Expose accessibility character locations for prepared text on Android 14 and later.
+   */
+  RN_EXPORT static bool enablePreparedTextAccessibilityCharacterLocations();
 
   /**
    * Enables caching text layout artifacts for later reuse

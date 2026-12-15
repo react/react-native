@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<926ffe1d63a91380565a59bfe1523bf4>>
+ * @generated SignedSource<<1cc65a69b104bd3f1ea9fd6940756631>>
  */
 
 /**
@@ -139,6 +139,8 @@ class NativeReactNativeFeatureFlags
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
 
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
+
+  bool enablePreparedTextAccessibilityCharacterLocations(jsi::Runtime& runtime);
 
   bool enablePreparedTextLayout(jsi::Runtime& runtime);
 

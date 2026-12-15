@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<91499bc0081334407f5628674b3e0892>>
+ * @generated SignedSource<<08bb58f8995ba3633110bafb96ca151e>>
  * @flow strict
  * @noformat
  */
@@ -101,6 +101,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableNativeCSSParsing: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
+  enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
   enablePreparedTextLayout: Getter<boolean>,
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
@@ -439,6 +440,10 @@ export const enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean
  * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
  */
 export const enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean> = createNativeFlagGetter('enablePreallocatedPropsDiffOnInsertAndroid', false);
+/**
+ * Expose accessibility character locations for prepared text on Android 14 and later.
+ */
+export const enablePreparedTextAccessibilityCharacterLocations: Getter<boolean> = createNativeFlagGetter('enablePreparedTextAccessibilityCharacterLocations', false);
 /**
  * Enables caching text layout artifacts for later reuse
  */

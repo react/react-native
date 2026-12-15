@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e800134e489c3fffea5eef8b812e04a4>>
+ * @generated SignedSource<<7d6777bfde985cb637e37f14036675b1>>
  */
 
 /**
@@ -335,6 +335,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = accessor.enablePreallocatedPropsDiffOnInsertAndroid()
+
+  /**
+   * Expose accessibility character locations for prepared text on Android 14 and later.
+   */
+  @JvmStatic
+  public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = accessor.enablePreparedTextAccessibilityCharacterLocations()
 
   /**
    * Enables caching text layout artifacts for later reuse
