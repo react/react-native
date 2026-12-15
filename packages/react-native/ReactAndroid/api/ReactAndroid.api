@@ -6551,6 +6551,7 @@ public class com/facebook/react/views/view/ReactViewManager : com/facebook/react
 	public fun setAccessibilityOrder (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setAccessible (Lcom/facebook/react/views/view/ReactViewGroup;Z)V
 	public fun setBackfaceVisibility (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
+	public fun setBackgroundClip (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setBackgroundImage (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setBackgroundPosition (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;)V
 	public fun setBackgroundRepeat (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;)V
@@ -6574,6 +6575,8 @@ public class com/facebook/react/views/view/ReactViewManager : com/facebook/react
 	public synthetic fun setOpacity (Landroid/view/View;F)V
 	public fun setOpacity (Lcom/facebook/react/views/view/ReactViewGroup;F)V
 	public fun setOverflow (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
+	public synthetic fun setPadding (Landroid/view/View;IIII)V
+	public fun setPadding (Lcom/facebook/react/views/view/ReactViewGroup;IIII)V
 	public fun setPointerEvents (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
 	public fun setRemoveClippedSubviewsMargin (Lcom/facebook/react/views/view/ReactViewGroup;F)V
 	public fun setTVPreferredFocus (Lcom/facebook/react/views/view/ReactViewGroup;Z)V

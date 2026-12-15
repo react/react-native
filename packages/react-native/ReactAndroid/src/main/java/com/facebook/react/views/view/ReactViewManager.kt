@@ -145,6 +145,24 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
       hasTVPreferredFocus: Boolean,
   ): Unit = Unit
 
+  @ReactProp(name = "backgroundClip", customType = "BackgroundClip")
+  public open fun setBackgroundClip(view: ReactViewGroup, clips: ReadableArray?) {
+    view.backgroundClips =
+        clips?.let { List(it.size()) { i -> it.getString(i) ?: "border-box" } }?.ifEmpty { null }
+    BackgroundStyleApplicator.updateBackgroundClip(view)
+  }
+
+  // Fabric supplies border + padding in pixels. Keep these even if the clip is
+  // added later, without changing Android layout or the positions of children.
+  override fun setPadding(view: ReactViewGroup, left: Int, top: Int, right: Int, bottom: Int) {
+    view.backgroundContentInsets =
+        if (left == 0 && top == 0 && right == 0 && bottom == 0) null
+        else Rect(left, top, right, bottom)
+    if (view.backgroundClips?.contains("content-box") == true) {
+      BackgroundStyleApplicator.updateBackgroundClip(view)
+    }
+  }
+
   @ReactProp(name = ViewProps.BACKGROUND_IMAGE, customType = "BackgroundImage")
   public open fun setBackgroundImage(view: ReactViewGroup, backgroundImage: ReadableArray?) {
     if (backgroundImage != null && backgroundImage.size() > 0) {

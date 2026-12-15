@@ -43,6 +43,10 @@ internal class BackgroundDrawable(
   private var computedBorderRadius: ComputedBorderRadius? = null
   private var needUpdatePath = true
 
+  var backgroundClip: String? = null
+  var contentInsets: Rect? = null
+  private var insetPath: Path? = null
+
   var backgroundColor: Int = Color.TRANSPARENT
     set(value) {
       if (field != value) {
@@ -102,7 +106,12 @@ internal class BackgroundDrawable(
 
     // Draws the View without its border first (with background color fill)
     if (backgroundPaint.alpha != 0) {
-      if (computedBorderRadius?.isUniform() == true && borderRadius?.hasRoundedBorders() == true) {
+      val clip = insetPath
+      if (clip != null) {
+        canvas.drawPath(clip, backgroundPaint)
+      } else if (
+          computedBorderRadius?.isUniform() == true && borderRadius?.hasRoundedBorders() == true
+      ) {
         canvas.drawRoundRect(
             backgroundRect,
             computedBorderRadius?.topLeft?.horizontal?.dpToPx() ?: 0f,
@@ -145,6 +154,16 @@ internal class BackgroundDrawable(
             bounds.width().pxToDp(),
             bounds.height().pxToDp(),
         )
+    insetPath =
+        backgroundClipPath(
+            backgroundClip,
+            bounds,
+            computedBorderInsets,
+            contentInsets,
+            computedBorderRadius,
+        )
+    if (insetPath != null) return
+
     val hasBorder =
         (computedBorderInsets?.left != 0f ||
             computedBorderInsets?.top != 0f ||
@@ -189,4 +208,49 @@ internal class BackgroundDrawable(
       )
     }
   }
+}
+
+// Resolve the outer radii against the original bounds before subtracting
+// each adjacent inset. The content insets already include the border.
+internal fun backgroundClipPath(
+    box: String?,
+    bounds: Rect,
+    border: RectF?,
+    content: Rect?,
+    radii: ComputedBorderRadius?,
+): Path? {
+  val insets =
+      when (box) {
+        "padding-box" -> border ?: return null
+        "content-box" -> content?.let { RectF(it) } ?: return null
+        else -> return null
+      }
+  val area =
+      RectF(
+          bounds.left + insets.left,
+          bounds.top + insets.top,
+          bounds.right - insets.right,
+          bounds.bottom - insets.bottom,
+      )
+  val path = Path()
+  if (area.isEmpty) return path
+  if (radii == null || !radii.hasRoundedBorders()) {
+    path.addRect(area, Path.Direction.CW)
+  } else {
+    path.addRoundRect(
+        area,
+        floatArrayOf(
+            (radii.topLeft.horizontal.dpToPx() - insets.left).coerceAtLeast(0f),
+            (radii.topLeft.vertical.dpToPx() - insets.top).coerceAtLeast(0f),
+            (radii.topRight.horizontal.dpToPx() - insets.right).coerceAtLeast(0f),
+            (radii.topRight.vertical.dpToPx() - insets.top).coerceAtLeast(0f),
+            (radii.bottomRight.horizontal.dpToPx() - insets.right).coerceAtLeast(0f),
+            (radii.bottomRight.vertical.dpToPx() - insets.bottom).coerceAtLeast(0f),
+            (radii.bottomLeft.horizontal.dpToPx() - insets.left).coerceAtLeast(0f),
+            (radii.bottomLeft.vertical.dpToPx() - insets.bottom).coerceAtLeast(0f),
+        ),
+        Path.Direction.CW,
+    )
+  }
+  return path
 }

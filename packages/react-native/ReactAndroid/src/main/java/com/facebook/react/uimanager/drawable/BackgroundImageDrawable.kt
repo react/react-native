@@ -117,6 +117,9 @@ internal class BackgroundImageDrawable(
     var borderInsets: BorderInsets? = null,
 ) : Drawable() {
   private var needUpdatePath = true
+  var backgroundClips: List<String>? = null
+  var contentInsets: Rect? = null
+  private var layerClips: List<Path?>? = null
   private var backgroundImageClipPath: Path? = null
   private var backgroundPositioningArea: RectF? = null
   private var backgroundPaintingArea: RectF? = null
@@ -369,6 +372,11 @@ internal class BackgroundImageDrawable(
         var translateX = initialX
         var translateY: Float
         val saveCount = canvas.saveCount
+        val clip = layerClips?.let { it[index % it.size] }
+        if (clip != null) {
+          canvas.save()
+          canvas.clipPath(clip)
+        }
         try {
           repeat(xTilesCount) {
             translateY = initialY
@@ -387,8 +395,9 @@ internal class BackgroundImageDrawable(
           }
         } catch (e: RuntimeException) {
           // Like `ReactImageView`: the canvas throws for a bitmap that is too large to draw.
-          canvas.restoreToCount(saveCount)
           FLog.w(ReactConstants.TAG, e, "Could not draw background image: %s", uri)
+        } finally {
+          canvas.restoreToCount(saveCount)
         }
       }
     }
@@ -432,7 +441,7 @@ internal class BackgroundImageDrawable(
             bounds.bottom - computedBorderInsets.bottom,
         )
 
-    // background-clip: border-box
+    // Tile placement stays fixed when the painting clip changes.
     backgroundPaintingArea = RectF(bounds)
 
     val computedBorderRadius =
@@ -442,6 +451,11 @@ internal class BackgroundImageDrawable(
             bounds.width().pxToDp(),
             bounds.height().pxToDp(),
         )
+
+    layerClips =
+        backgroundClips?.map {
+          backgroundClipPath(it, bounds, computedBorderInsets, contentInsets, computedBorderRadius)
+        }
 
     if (borderRadius?.hasRoundedBorders() == true) {
       val paintingArea = backgroundPaintingArea ?: return

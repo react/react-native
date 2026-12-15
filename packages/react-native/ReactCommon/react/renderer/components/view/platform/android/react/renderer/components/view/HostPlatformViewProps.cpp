@@ -657,6 +657,11 @@ folly::dynamic HostPlatformViewProps::getDiffProps(
     result["backgroundPosition"] = toDynamic(backgroundPosition);
   }
 
+  if (backgroundClip != oldProps->backgroundClip) {
+    result["backgroundClip"] =
+        backgroundClip.empty() ? nullptr : toDynamic(backgroundClip);
+  }
+
   if (backgroundRepeat != oldProps->backgroundRepeat) {
     result["backgroundRepeat"] = toDynamic(backgroundRepeat);
   }
