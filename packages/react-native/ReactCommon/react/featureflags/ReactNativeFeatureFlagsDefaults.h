@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a5908fbe26e96088678d29721b714b1d>>
+ * @generated SignedSource<<48612e6eca7cd394bd095d3cc09b68ce>>
  */
 
 /**
@@ -170,7 +170,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImperativeEvents() override {
-    return false;
+    return true;
   }
 
   bool enableImperativeFocus() override {

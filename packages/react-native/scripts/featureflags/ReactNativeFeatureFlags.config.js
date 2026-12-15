@@ -428,14 +428,14 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'stable',
     },
     enableImperativeEvents: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         description:
           'When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.',
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     enableImperativeFocus: {
       defaultValue: false,

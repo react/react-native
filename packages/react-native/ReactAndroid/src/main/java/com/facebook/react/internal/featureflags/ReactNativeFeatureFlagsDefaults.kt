@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9d6297536f67c042602ea873d25604c5>>
+ * @generated SignedSource<<5d35ce7f6ec8fd5a30799082637bad3a>>
  */
 
 /**
@@ -93,7 +93,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableImmediateUpdateModeForScrollContentView(): Boolean = false
 
-  override fun enableImperativeEvents(): Boolean = false
+  override fun enableImperativeEvents(): Boolean = true
 
   override fun enableImperativeFocus(): Boolean = false
 
