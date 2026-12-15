@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1c45438c020b4fc5d02e6baae9bb2e96>>
+ * @generated SignedSource<<b69434865b2e21f18f3aa5db001b76f2>>
  * @flow strict
  * @noformat
  */
@@ -59,8 +59,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
   disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean>,
   disableMountItemReorderingAndroid: Getter<boolean>,
-  disableTextLayoutManagerCacheAndroid: Getter<boolean>,
-  disableViewPreallocationAndroid: Getter<boolean>,
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
@@ -144,7 +142,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean>,
-  useAlwaysAvailableJSErrorHandling: Getter<boolean>,
   useFabricInterop: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
@@ -273,14 +270,6 @@ export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = cr
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
 export const disableMountItemReorderingAndroid: Getter<boolean> = createNativeFlagGetter('disableMountItemReorderingAndroid', false);
-/**
- * Turns off the global measurement cache used by TextLayoutManager on Android.
- */
-export const disableTextLayoutManagerCacheAndroid: Getter<boolean> = createNativeFlagGetter('disableTextLayoutManagerCacheAndroid', false);
-/**
- * Force disable view preallocation triggered from createNode off the main thread on Android
- */
-export const disableViewPreallocationAndroid: Getter<boolean> = createNativeFlagGetter('disableViewPreallocationAndroid', false);
 /**
  * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
  */
@@ -460,7 +449,7 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
 /**
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
-export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', false);
+export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', true);
 /**
  * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
  */
@@ -613,10 +602,6 @@ export const updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean> = create
  * When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.
  */
 export const updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean> = createNativeFlagGetter('updateRuntimeShadowNodeReferencesOnCommitThread', false);
-/**
- * In Bridgeless mode, use the always available javascript error reporting pipeline.
- */
-export const useAlwaysAvailableJSErrorHandling: Getter<boolean> = createNativeFlagGetter('useAlwaysAvailableJSErrorHandling', false);
 /**
  * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
  */

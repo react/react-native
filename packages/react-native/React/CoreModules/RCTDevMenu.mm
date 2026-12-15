@@ -22,6 +22,9 @@
 #if RCT_ENABLE_INSPECTOR
 #import <React/RCTInspectorDevServerHelper.h>
 #endif
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+#import <reactperflogger/ReactPerfettoTraceRecorder.h>
+#endif
 
 @protocol RCTDevMenuItemProvider
 - (RCTDevMenuItem *)devMenuItem;
@@ -143,6 +146,58 @@ typedef void (^RCTDevMenuAlertActionHandler)(UIAlertAction *action);
 @interface RCTDevMenu () <RCTBridgeModule, RCTInvalidating, NativeDevMenuSpec>
 
 @end
+
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+static void RCTSharePerfettoTrace(NSString *filePath)
+{
+  UIViewController *presentingViewController = RCTPresentedViewController();
+  UIActivityViewController *activityViewController =
+      [[UIActivityViewController alloc] initWithActivityItems:@[ [NSURL fileURLWithPath:filePath] ]
+                                        applicationActivities:nil];
+  // iPad presents the share sheet as a popover, which needs an anchor.
+  UIPopoverPresentationController *popover = activityViewController.popoverPresentationController;
+  CGRect bounds = presentingViewController.view.bounds;
+  popover.sourceView = presentingViewController.view;
+  popover.sourceRect = CGRectMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds), 0, 0);
+  popover.permittedArrowDirections = 0;
+  [presentingViewController presentViewController:activityViewController animated:YES completion:nil];
+}
+
+static void RCTTogglePerfettoTrace(void)
+{
+  // Starting blocks until the tracing session has started, and stopping until the trace is written.
+  static dispatch_queue_t queue;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    queue = dispatch_queue_create("com.facebook.react.PerfettoTrace", DISPATCH_QUEUE_SERIAL);
+  });
+  BOOL shouldStop = facebook::react::ReactPerfettoTraceRecorder::getInstance().isRecording();
+  dispatch_async(queue, ^{
+    auto &recorder = facebook::react::ReactPerfettoTraceRecorder::getInstance();
+    if (!shouldStop) {
+      if (!recorder.isRecording() && !recorder.startRecording()) {
+        RCTLogWarn(@"Failed to start recording a Perfetto trace");
+      }
+      return;
+    }
+    if (!recorder.isRecording()) {
+      return;
+    }
+
+    NSString *fileName =
+        [NSString stringWithFormat:@"react-native-%lld.pftrace", (long long)[NSDate date].timeIntervalSince1970];
+    NSString *filePath = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
+    if (!recorder.stopRecording(filePath.UTF8String)) {
+      RCTLogWarn(@"Failed to write the Perfetto trace to %@", filePath);
+      return;
+    }
+    RCTLogInfo(@"Wrote the Perfetto trace to %@", filePath);
+    dispatch_async(dispatch_get_main_queue(), ^{
+      RCTSharePerfettoTrace(filePath);
+    });
+  });
+}
+#endif
 
 @implementation RCTDevMenu {
   UIAlertController *_actionSheet;
@@ -393,6 +448,18 @@ RCT_EXPORT_MODULE()
     RCTDevMenuItem *perfMonitorItem = [perfMonitorItemOpaque devMenuItem];
     [items addObject:perfMonitorItem];
   }
+
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+  [items addObject:[RCTDevMenuItem
+                       buttonItemWithTitleBlock:^NSString * {
+                         return facebook::react::ReactPerfettoTraceRecorder::getInstance().isRecording()
+                             ? @"Stop Perfetto Trace"
+                             : @"Start Perfetto Trace";
+                       }
+                       handler:^{
+                         RCTTogglePerfettoTrace();
+                       }]];
+#endif
 
   [items
       addObject:[RCTDevMenuItem

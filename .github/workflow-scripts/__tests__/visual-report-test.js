@@ -183,6 +183,7 @@ describe('visual reports and approval', () => {
           platform('ios', [
             {id: 'a/b/new', status: 'added', captured: {}},
             {id: 'a/b/flaky', status: 'added', captured: {unstable: true}},
+            {...changed('a/b/unconfirmed'), captured: {unstable: true}},
           ]),
         ],
         headSha: SHA_A,
@@ -190,7 +191,7 @@ describe('visual reports and approval', () => {
       });
       expect(body.startsWith(COMMENT_MARKER)).toBe(true);
       expect(body).toContain(
-        '**3 visual difference(s)** at `aaaaaaaaaaaa`. Needs approval.',
+        '**4 visual difference(s)** at `aaaaaaaaaaaa`. Needs approval.',
       );
       expect(body).toContain(
         '### android `a/b/changed`: Changed, 3 px (3.000%)',
@@ -204,6 +205,9 @@ describe('visual reports and approval', () => {
       expect(body).toContain('### ios `a/b/new`: New\n');
       expect(body).toContain(
         '### ios `a/b/flaky`: New, unstable: its two captures differed',
+      );
+      expect(body).toContain(
+        '### ios `a/b/unconfirmed`: Changed, 3 px (3.000%), unconfirmed: its retake failed',
       );
       expect(body).toContain('<details open><summary>Captured</summary>');
       expect(body).not.toContain('a/b/same');

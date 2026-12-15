@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5f4e4dce5b18f24ff67e56ba34898a46>>
+ * @generated SignedSource<<5ea797a6036f8dbc42c18cd4d9910983>>
  */
 
 /**
@@ -62,14 +62,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableMountItemReorderingAndroid() override {
-    return false;
-  }
-
-  bool disableTextLayoutManagerCacheAndroid() override {
-    return false;
-  }
-
-  bool disableViewPreallocationAndroid() override {
     return false;
   }
 
@@ -250,7 +242,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableSwiftUIBasedFilters() override {
-    return false;
+    return true;
   }
 
   bool enableViewCulling() override {
@@ -402,10 +394,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread() override {
-    return false;
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
     return false;
   }
 

@@ -82,6 +82,8 @@ type ModalBasePropsCore = {
   /**
    * The backdrop color of the modal's container. Defaults to `white` if
    * `transparent` is `false`. Ignored if `transparent` is `true`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color.
    */
   backdropColor?: ColorValue,
 
@@ -155,6 +157,16 @@ export type ModalPropsIOS = {
 };
 
 export type ModalPropsAndroid = {
+  /**
+   * Size the native window to its content instead of filling the parent.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   *
+   * @default `false`
+   * @platform android
+   */
+  contentSized?: ?boolean,
+
   /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
@@ -306,8 +318,23 @@ class Modal extends React.Component<ModalProps, ModalState> {
       }
     }
 
+    const isContentSized =
+      Platform.OS === 'android' && this.props.contentSized === true;
+    const contentHeight = isContentSized
+      ? StyleSheet.flatten(this.props.style)?.height
+      : null;
     const innerChildren = __DEV__ ? (
-      <AppContainer rootTag={this.context}>{this.props.children}</AppContainer>
+      <AppContainer
+        rootTag={this.context}
+        rootViewStyle={
+          isContentSized
+            ? contentHeight != null && contentHeight !== 'auto'
+              ? styles.contentSizedAppContainerFill
+              : styles.contentSizedContainer
+            : undefined
+        }>
+        {this.props.children}
+      </AppContainer>
     ) : (
       this.props.children
     );
@@ -330,6 +357,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         animationType={animationType}
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
+        contentSized={Platform.OS === 'android' && this.props.contentSized}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
@@ -351,7 +379,13 @@ class Modal extends React.Component<ModalProps, ModalState> {
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
-              style={[styles.container, this.props.style, containerStyles]}
+              style={[
+                isContentSized
+                  ? styles.contentSizedContainer
+                  : styles.container,
+                this.props.style,
+                containerStyles,
+              ]}
               collapsable={false}>
               {innerChildren}
             </View>
@@ -371,6 +405,16 @@ const side = I18nManager.getConstants().isRTL ? 'right' : 'left';
 const styles = StyleSheet.create({
   modal: {
     position: 'absolute',
+  },
+  // Let the debug wrappers fill explicit bounds without expanding an intrinsic modal.
+  contentSizedAppContainerFill: {
+    flexGrow: 1,
+  },
+  contentSizedContainer: {
+    alignSelf: 'flex-start',
+    flexShrink: 1,
+    maxWidth: '100%',
+    maxHeight: '100%',
   },
   /* $FlowFixMe[incompatible-type] Natural Inference rollout. See
    * https://fburl.com/workplace/6291gfvu */

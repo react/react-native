@@ -10,6 +10,7 @@
 #include <react/renderer/animationbackend/AnimationBackend.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/root/RootShadowNode.h>
+#include <react/renderer/components/text/TextShadowNode.h>
 #include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/element/ComponentBuilder.h>
 #include <react/renderer/element/Element.h>
@@ -291,6 +292,69 @@ TEST_F(AnimationBackendTest, destroyingBackendUnregistersCommitHook) {
   auto status = shadowTreePtr->commit(
       [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
         return initialRoot;
+      },
+      {.source = ShadowTreeCommitSource::React});
+  EXPECT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+
+  localUiManager->stopSurface(kSurfaceId);
+  localUiManager->setDelegate(nullptr);
+}
+
+TEST_F(AnimationBackendTest, skipsTypedViewPropsForNonViewShadowNodes) {
+  constexpr SurfaceId kSurfaceId = 3;
+  std::shared_ptr<TextShadowNode> textNode;
+  std::shared_ptr<RootShadowNode> initialRoot;
+  builder.build(
+      Element<RootShadowNode>()
+          .surfaceId(kSurfaceId)
+          .tag(1)
+          .reference(initialRoot)
+          .children({Element<TextShadowNode>()
+                         .surfaceId(kSurfaceId)
+                         .tag(20)
+                         .reference(textNode)}));
+
+  auto localUiManager = std::make_shared<UIManager>(
+      [](std::function<void(jsi::Runtime&)>&& /*callback*/) {},
+      contextContainer);
+  RecordingUIManagerDelegate localDelegate;
+  localUiManager->setDelegate(&localDelegate);
+
+  auto shadowTree = std::make_unique<ShadowTree>(
+      kSurfaceId,
+      LayoutConstraints{},
+      LayoutContext{},
+      *localUiManager,
+      *contextContainer);
+  auto* shadowTreePtr = shadowTree.get();
+
+  shadowTree->commit(
+      [&initialRoot](const RootShadowNode& /*oldRootShadowNode*/) {
+        return initialRoot;
+      },
+      {.mountSynchronously = true});
+
+  localUiManager->startEmptySurface(std::move(shadowTree));
+  auto localBackend = std::make_shared<AnimationBackend>(
+      std::make_shared<TestAnimationChoreographer>(), localUiManager);
+
+  localBackend->pushAnimationMutations([&textNode](AnimationTimestamp /*ts*/) {
+    AnimatedPropsBuilder propsBuilder;
+    propsBuilder.setOpacity(0.5);
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = textNode->getTag(),
+            .family = textNode->getFamilyShared(),
+            .props = propsBuilder.get(),
+            .hasLayoutUpdates = true});
+    return mutations;
+  });
+
+  auto status = shadowTreePtr->commit(
+      [](const RootShadowNode& oldRootShadowNode) {
+        return std::make_shared<RootShadowNode>(
+            oldRootShadowNode, ShadowNodeFragment{});
       },
       {.source = ShadowTreeCommitSource::React});
   EXPECT_EQ(status, ShadowTree::CommitStatus::Succeeded);

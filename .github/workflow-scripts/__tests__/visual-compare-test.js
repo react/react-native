@@ -388,6 +388,43 @@ describe('visual comparison', () => {
         fs.readdirSync(path.join(outDir, 'baseline-blobs', 'blobs')),
       ).toEqual([`${sha256(black)}.png`]);
     });
+
+    test('keeps the previous image for a changed screenshot its retake did not reproduce', async () => {
+      const captureDir = path.join(directory, 'capture');
+      const outDir = path.join(directory, 'out');
+      const white = makePng(4, 4);
+      const black = makePng(4, 4, () => [0, 0, 0, 255]);
+      const manifest = writeCapture(captureDir, {
+        'text/unconfirmed/default': black,
+      });
+      manifest.images[0].unstable = true;
+      const previous = {
+        ...manifest.images[0],
+        unstable: undefined,
+        sha256: sha256(white),
+        bytes: white.length,
+      };
+      await stageBaseline({
+        outDir,
+        captureDir,
+        manifest,
+        sha: SHA_A,
+        blobExists: async () => false,
+        previousImages: new Map([['text/unconfirmed/default', previous]]),
+      });
+      const staged = JSON.parse(
+        fs.readFileSync(
+          path.join(
+            outDir,
+            'baseline-manifests',
+            `baselines/${manifest.environmentKey}/${SHA_A}/manifest.json`,
+          ),
+          'utf8',
+        ),
+      );
+      expect(staged.images.map(image => image.sha256)).toEqual([sha256(white)]);
+      expect(fs.existsSync(path.join(outDir, 'baseline-blobs'))).toBe(false);
+    });
   });
 
   describe('platformConclusion', () => {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2660241a76ac883c04c787870cf10fd4>>
+ * @generated SignedSource<<e2d47155952cd84706548b98136adeac>>
  */
 
 /**
@@ -55,10 +55,6 @@ class NativeReactNativeFeatureFlags
   bool disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime& runtime);
 
   bool disableMountItemReorderingAndroid(jsi::Runtime& runtime);
-
-  bool disableTextLayoutManagerCacheAndroid(jsi::Runtime& runtime);
-
-  bool disableViewPreallocationAndroid(jsi::Runtime& runtime);
 
   bool enableAccessibilityOrder(jsi::Runtime& runtime);
 
@@ -225,8 +221,6 @@ class NativeReactNativeFeatureFlags
   bool updateRuntimeShadowNodeReferencesOnCommit(jsi::Runtime& runtime);
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread(jsi::Runtime& runtime);
-
-  bool useAlwaysAvailableJSErrorHandling(jsi::Runtime& runtime);
 
   bool useFabricInterop(jsi::Runtime& runtime);
 

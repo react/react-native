@@ -1070,7 +1070,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -1130,8 +1129,10 @@ class facebook::react::State {
   protected const facebook::react::StateData::Shared& getDataPointer() const;
   protected facebook::react::ShadowNodeFamily::Weak family_;
   protected facebook::react::StateData::Shared data_;
-  protected mutable bool isObsolete_;
+  protected mutable std::atomic<bool> isObsolete_;
   protected size_t revision_;
+  public State(const facebook::react::State& other);
+  public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
   public size_t getRevision() const;
@@ -3971,6 +3972,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;
   public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
@@ -4216,6 +4218,7 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,

@@ -1065,7 +1065,7 @@ describe('EventTarget-based Event Dispatching', () => {
       expect(documentHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('capture phase on document fires before capture phase on document element', () => {
+    it('dispatches through Window and document in capture and bubble order', () => {
       const root = Fantom.createRoot();
       const childRef = React.createRef<React.ElementRef<typeof View>>();
       const order: Array<string> = [];
@@ -1108,23 +1108,34 @@ describe('EventTarget-based Event Dispatching', () => {
         order.push('document-bubble');
       });
 
-      Fantom.dispatchNativeEvent(
-        childRef,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
+      const windowCapture = () => order.push('window-capture');
+      const windowBubble = () => order.push('window-bubble');
+      window.addEventListener('pointerup', windowCapture, {capture: true});
+      window.addEventListener('pointerup', windowBubble);
+      try {
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
 
-      expect(order).toEqual([
-        'document-capture',
-        'documentElement-capture',
-        'child-capture',
-        'child-bubble',
-        'documentElement-bubble',
-        'document-bubble',
-      ]);
+        expect(order).toEqual([
+          'window-capture',
+          'document-capture',
+          'documentElement-capture',
+          'child-capture',
+          'child-bubble',
+          'documentElement-bubble',
+          'document-bubble',
+          'window-bubble',
+        ]);
+      } finally {
+        window.removeEventListener('pointerup', windowCapture, true);
+        window.removeEventListener('pointerup', windowBubble);
+      }
     });
 
     it('event.target points to the original child and event.currentTarget transitions through document element and document', () => {

@@ -11,8 +11,7 @@ package com.facebook.yoga
 
 public enum class YogaExperimentalFeature(public val intValue: Int) {
   WEB_FLEX_BASIS(0),
-  FIX_FLEX_BASIS_FIT_CONTENT(1),
-  MIN_CONTENT_HEIGHT_AT_GIVEN_WIDTH(2);
+  FIX_FLEX_BASIS_FIT_CONTENT(1);
 
   public fun intValue(): Int = intValue
 
@@ -22,7 +21,6 @@ public enum class YogaExperimentalFeature(public val intValue: Int) {
         when (value) {
           0 -> WEB_FLEX_BASIS
           1 -> FIX_FLEX_BASIS_FIT_CONTENT
-          2 -> MIN_CONTENT_HEIGHT_AT_GIVEN_WIDTH
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }

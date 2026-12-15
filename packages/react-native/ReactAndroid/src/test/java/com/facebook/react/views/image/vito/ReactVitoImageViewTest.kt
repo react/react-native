@@ -92,12 +92,10 @@ class ReactVitoImageViewTest {
     val imagePipeline = mock<ImagePipeline>()
     whenever(imagePipeline.isInBitmapMemoryCache(any<android.net.Uri>())).thenReturn(false)
     whenever(imagePipeline.isInDiskCacheSync(any<android.net.Uri>())).thenReturn(false)
-    val imagePipelineFactory = mock<ImagePipelineFactory>()
-    whenever(imagePipelineFactory.imagePipeline).thenReturn(imagePipeline)
     imagePipelineFactoryMockedStatic = mockStatic(ImagePipelineFactory::class.java)
     imagePipelineFactoryMockedStatic
-        .`when`<ImagePipelineFactory> { ImagePipelineFactory.getInstance() }
-        .thenReturn(imagePipelineFactory)
+        .`when`<ImagePipeline?> { ImagePipelineFactory.getImagePipelineOrNull() }
+        .thenReturn(imagePipeline)
 
     vitoImagePipeline = mock()
     frescoVitoProviderMockedStatic = mockStatic(FrescoVitoProvider::class.java)
@@ -528,6 +526,20 @@ class ReactVitoImageViewTest {
     val failure = RuntimeException("ENOENT")
     checkNotNull(fetchListener.value).onFailure(1L, null, failure)
     verify(additionalListener).onFailure(1L, null, failure)
+  }
+
+  @Test
+  fun testReloadEvictsUsingGetImagePipelineOrNull() {
+    val overridePipeline = mock<ImagePipeline>()
+    imagePipelineFactoryMockedStatic
+        .`when`<ImagePipeline?> { ImagePipelineFactory.getImagePipelineOrNull() }
+        .thenReturn(overridePipeline)
+
+    val source = Arguments.createArray().apply { pushMap(buildNetworkImage(cache = "reload")) }
+    imageView.setSource(source)
+    imageView.maybeUpdateView()
+
+    verify(overridePipeline).evictFromCache(android.net.Uri.parse("http://test"))
   }
 
   @Test

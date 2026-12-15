@@ -25,10 +25,12 @@ class HermesPerfettoDataSource : public perfetto::DataSource<HermesPerfettoDataS
 
   void OnStop(const StopArgs &a) override;
 
+  constexpr static const char *kName = "com.facebook.hermes.profiler";
+
   static void RegisterDataSource()
   {
     perfetto::DataSourceDescriptor dsd;
-    dsd.set_name("com.facebook.hermes.profiler");
+    dsd.set_name(kName);
     HermesPerfettoDataSource::Register(dsd);
   }
 

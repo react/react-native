@@ -795,6 +795,8 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   // container frame after zoomScale reset (which may have mutated it in RTL).
   _contentSize = CGSizeZero;
   ((RCTEnhancedScrollView *)_scrollView).baseContentInset = RCTUIEdgeInsetsFromEdgeInsets(props.contentInset);
+  // The keyboard handler sets the vertical indicator inset directly, outside _props.
+  _scrollView.scrollIndicatorInsets = RCTUIEdgeInsetsFromEdgeInsets(props.scrollIndicatorInsets);
   // We set the default behavior to "never" so that iOS
   // doesn't do weird things to UIScrollView insets automatically
   // and keeps it as an opt-in behavior.

@@ -17,6 +17,18 @@
 
 using namespace facebook::react;
 
+namespace {
+
+// UTF8String returns NULL for nil strings and for strings that can't be
+// encoded as UTF-8, and constructing a std::string from NULL is undefined.
+std::string stringFromNSString(NSString *string)
+{
+  const char *utf8 = string.UTF8String;
+  return utf8 != nullptr ? std::string{utf8} : std::string{};
+}
+
+} // namespace
+
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
 namespace {
 
@@ -24,7 +36,7 @@ Headers convertNSDictionaryToHeaders(const NSDictionary<NSString *, NSString *> 
 {
   Headers responseHeaders;
   for (NSString *key in headers) {
-    responseHeaders[[key UTF8String]] = [headers[key] UTF8String];
+    responseHeaders[stringFromNSString(key)] = stringFromNSString(headers[key]);
   }
   return responseHeaders;
 }
@@ -57,7 +69,7 @@ std::string convertRequestBodyToStringTruncated(NSURLRequest *request)
     return "[Preview unavailable]";
   }
 
-  auto body = std::string([bodyString UTF8String]);
+  auto body = stringFromNSString(bodyString);
 
   if (bytesToRead < bodyLength) {
     body +=
@@ -95,8 +107,8 @@ static std::mutex responseBuffersMutex;
           redirectResponse:(NSHTTPURLResponse *)redirectResponse
 {
   RequestInfo requestInfo;
-  requestInfo.url = [request.URL absoluteString].UTF8String;
-  requestInfo.httpMethod = [request.HTTPMethod UTF8String];
+  requestInfo.url = stringFromNSString(request.URL.absoluteString);
+  requestInfo.httpMethod = stringFromNSString(request.HTTPMethod);
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Process additional request info for CDP reporting
   requestInfo.headers = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
@@ -106,7 +118,7 @@ static std::mutex responseBuffersMutex;
   std::optional<ResponseInfo> redirectResponseInfo;
   if (redirectResponse != nil) {
     ResponseInfo responseInfo;
-    responseInfo.url = redirectResponse.URL.absoluteString.UTF8String;
+    responseInfo.url = stringFromNSString(redirectResponse.URL.absoluteString);
     responseInfo.statusCode = static_cast<uint16_t>(redirectResponse.statusCode);
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
     responseInfo.headers =
@@ -116,7 +128,12 @@ static std::mutex responseBuffersMutex;
   }
 
   NetworkReporter::getInstance().reportRequestStart(
-      requestId.UTF8String, requestInfo, encodedDataLength, redirectResponseInfo);
+      stringFromNSString(requestId), requestInfo, encodedDataLength, redirectResponseInfo);
+}
+
++ (void)reportServedFromCache:(NSString *)requestId
+{
+  NetworkReporter::getInstance().reportServedFromCache(stringFromNSString(requestId));
 }
 
 + (void)reportConnectionTiming:(NSString *)requestId request:(NSURLRequest *)request
@@ -128,7 +145,7 @@ static std::mutex responseBuffersMutex;
   headersMap = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
 #endif
 
-  NetworkReporter::getInstance().reportConnectionTiming(requestId.UTF8String, headersMap);
+  NetworkReporter::getInstance().reportConnectionTiming(stringFromNSString(requestId), headersMap);
 }
 
 + (void)reportResponseStart:(NSString *)requestId
@@ -137,7 +154,7 @@ static std::mutex responseBuffersMutex;
                     headers:(NSDictionary<NSString *, NSString *> *)headers
 {
   ResponseInfo responseInfo;
-  responseInfo.url = response.URL.absoluteString.UTF8String;
+  responseInfo.url = stringFromNSString(response.URL.absoluteString);
   responseInfo.statusCode = statusCode;
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
@@ -146,17 +163,17 @@ static std::mutex responseBuffersMutex;
 #endif
 
   NetworkReporter::getInstance().reportResponseStart(
-      requestId.UTF8String, responseInfo, response.expectedContentLength);
+      stringFromNSString(requestId), responseInfo, response.expectedContentLength);
 }
 
 + (void)reportDataReceived:(NSString *)requestId data:(NSData *)data
 {
-  NetworkReporter::getInstance().reportDataReceived(requestId.UTF8String, (int)data.length, std::nullopt);
+  NetworkReporter::getInstance().reportDataReceived(stringFromNSString(requestId), (int)data.length, std::nullopt);
 }
 
 + (void)reportResponseEnd:(NSString *)requestId encodedDataLength:(int)encodedDataLength
 {
-  NetworkReporter::getInstance().reportResponseEnd(requestId.UTF8String, encodedDataLength);
+  NetworkReporter::getInstance().reportResponseEnd(stringFromNSString(requestId), encodedDataLength);
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Check for buffered response body and flush to NetworkReporter
@@ -169,14 +186,15 @@ static std::mutex responseBuffersMutex;
     }
   }
   if (buffer.length > 0) {
-    NetworkReporter::getInstance().storeResponseBody(requestId.UTF8String, RCTStringViewFromNSString(buffer), false);
+    NetworkReporter::getInstance().storeResponseBody(
+        stringFromNSString(requestId), RCTStringViewFromNSString(buffer), false);
   }
 #endif
 }
 
 + (void)reportRequestFailed:(NSString *)requestId cancelled:(BOOL)cancelled
 {
-  NetworkReporter::getInstance().reportRequestFailed(requestId.UTF8String, cancelled);
+  NetworkReporter::getInstance().reportRequestFailed(stringFromNSString(requestId), cancelled);
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Clear buffer for request
@@ -201,7 +219,7 @@ static std::mutex responseBuffersMutex;
       NSString *encodedString = [(NSData *)data base64EncodedStringWithOptions:0];
       if (encodedString != nullptr) {
         networkReporter.storeResponseBody(
-            requestId.UTF8String, RCTStringViewFromNSString(encodedString), base64Encoded);
+            stringFromNSString(requestId), RCTStringViewFromNSString(encodedString), base64Encoded);
       } else {
         RCTLogWarn(@"Failed to encode response data for request %@", requestId);
       }
@@ -209,7 +227,8 @@ static std::mutex responseBuffersMutex;
       RCTLogWarn(@"Exception while encoding response data: %@", exception.reason);
     }
   } else if ([data isKindOfClass:[NSString class]] && [(NSString *)data length] > 0) {
-    networkReporter.storeResponseBody(requestId.UTF8String, RCTStringViewFromNSString((NSString *)data), base64Encoded);
+    networkReporter.storeResponseBody(
+        stringFromNSString(requestId), RCTStringViewFromNSString((NSString *)data), base64Encoded);
   }
 #endif
 }
@@ -222,7 +241,7 @@ static std::mutex responseBuffersMutex;
     return;
   }
 
-  networkReporter.storeResponseBody(requestId.UTF8String, RCTStringViewFromNSString(body), false);
+  networkReporter.storeResponseBody(stringFromNSString(requestId), RCTStringViewFromNSString(body), false);
 #endif
 }
 

@@ -22,6 +22,7 @@ import java.net.SocketTimeoutException
 import okhttp3.Headers
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.Response
 import okio.Buffer
 
 /**
@@ -203,6 +204,7 @@ internal object NetworkEventUtil {
       statusCode: Int,
       headers: Map<String, String>,
       contentLength: Long,
+      fromDiskCache: Boolean = false,
   ) {
     val headersBundle = Bundle()
     for ((headerName, headerValue) in headers) {
@@ -215,6 +217,7 @@ internal object NetworkEventUtil {
         statusCode,
         headers,
         contentLength,
+        fromDiskCache,
     )
     reactContext?.emitDeviceEvent(
         "didReceiveNetworkResponse",
@@ -226,6 +229,11 @@ internal object NetworkEventUtil {
         },
     )
   }
+
+  /** Whether OkHttp served [response] from its cache, with no network load. */
+  @JvmStatic
+  fun isServedFromCache(response: Response): Boolean =
+      response.cacheResponse() != null && response.networkResponse() == null
 
   @JvmStatic
   fun okHttpHeadersToMap(headers: Headers): Map<String, String> {
@@ -251,17 +259,18 @@ internal object NetworkEventUtil {
     // Unwrap ProgressRequestBody
     val body = (requestBody as? ProgressRequestBody)?.innerBody() ?: requestBody
 
+    // Check each part of a MultipartBody before checking the whole body: OkHttp 5
+    // reports a multipart body as one-shot when any part is, and OkHttp 3 and 4
+    // never do. Reading a one-shot part here would drain the underlying stream and
+    // cause the real request to fail.
+    if (body is MultipartBody && body.parts().any { it.body().isOneShot() }) {
+      return previewMultipartWithBinaryParts(body)
+    }
+
     if (body.isOneShot()) {
       // Reading would drain the underlying stream and break the real upload,
       // so fall back to a placeholder that includes the byte count when known
       return binaryPartLabel(body)
-    }
-
-    // MultipartBody does not propagate isOneShot() from its parts, so check each
-    // part explicitly. Reading a one-shot part here would drain the underlying
-    // stream and cause the real request to fail.
-    if (body is MultipartBody && body.parts().any { it.body().isOneShot() }) {
-      return previewMultipartWithBinaryParts(body)
     }
 
     return try {

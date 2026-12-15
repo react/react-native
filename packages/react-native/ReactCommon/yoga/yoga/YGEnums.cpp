@@ -125,6 +125,8 @@ const char* YGErrataToString(const YGErrata value) {
       return "fit-content-row-keeps-max-content-width";
     case YGErrataFlexFromClampedFlexBasis:
       return "flex-from-clamped-flex-basis";
+    case YGErrataContentSizedPercentWidthUnresolved:
+      return "content-sized-percent-width-unresolved";
     case YGErrataAll:
       return "all";
     case YGErrataClassic:
@@ -139,8 +141,6 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
-    case YGExperimentalFeatureMinContentHeightAtGivenWidth:
-      return "min-content-height-at-given-width";
   }
   return "unknown";
 }

@@ -16,7 +16,10 @@
  *
  * - A screenshot that differs from the baseline is retaken, and the retake
  *   replaces it only if the retake matches the baseline. A real change
- *   differs both times and is kept.
+ *   differs both times and is kept. If the retake doesn't produce the
+ *   screenshot, for example because its flow failed earlier, the change is
+ *   unconfirmed and the screenshot is unstable. Compare publishes the
+ *   previous baseline image for it instead.
  * - A screenshot with no baseline is retaken, and is unstable unless both
  *   captures are identical. With no baseline for the environment at all,
  *   that's every screenshot. Compare doesn't publish unstable screenshots as
@@ -74,8 +77,9 @@ function retakeCandidates(images, baselineManifest) {
 /**
  * Decides what to do with each retake. `retakeSha` maps a test ID to its
  * retake's SHA-256, or null if the retake is missing. Returns the changed IDs
- * whose retake matches the baseline, so replaces the original, and the added
- * IDs whose retake doesn't match the original.
+ * whose retake matches the baseline, so replaces the original, and the
+ * unstable IDs: changed ones with no retake to confirm them, and added ones
+ * whose retake doesn't match the original.
  */
 function judgeRetakes({changed, added, images, baselineManifest, retakeSha}) {
   const expected = new Map(
@@ -87,7 +91,10 @@ function judgeRetakes({changed, added, images, baselineManifest, retakeSha}) {
       const sha = retakeSha(id);
       return sha != null && sha === expected.get(id);
     }),
-    unstable: added.filter(id => retakeSha(id) !== original.get(id)),
+    unstable: [
+      ...changed.filter(id => retakeSha(id) == null),
+      ...added.filter(id => retakeSha(id) !== original.get(id)),
+    ],
   };
 }
 
@@ -162,14 +169,19 @@ async function retakeScreenshots({
   }
   fs.rmSync(retakeDir, {recursive: true, force: true});
 
+  const describeChangedRetake = id => {
+    if (replaced.includes(id)) {
+      return 'matched the baseline on the retake, replaced';
+    }
+    return unstable.includes(id)
+      ? 'not retaken (its flow failed), unconfirmed'
+      : 'differed again, kept';
+  };
   const lines = [
     baseline == null
       ? `Retook ${added.length} screenshot(s), with no baseline for \`${environmentKey}\`:`
       : `Retook ${changed.length + added.length} screenshot(s) against the baseline at \`${baseline.sha.slice(0, 12)}\`:`,
-    ...changed.map(
-      id =>
-        `- \`${id}\`: ${replaced.includes(id) ? 'matched the baseline on the retake, replaced' : 'differed again, kept'}`,
-    ),
+    ...changed.map(id => `- \`${id}\`: ${describeChangedRetake(id)}`),
     ...added.map(
       id =>
         `- \`${id}\`: new, ${unstable.includes(id) ? 'unstable (the two captures differ)' : 'identical twice'}`,

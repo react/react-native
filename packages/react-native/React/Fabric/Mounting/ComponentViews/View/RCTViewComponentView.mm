@@ -1517,12 +1517,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     if (!_boxShadowLayers) {
       _boxShadowLayers = [NSMutableArray new];
     }
+    // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
+    // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
+    // where the background shows, and a continuous outset ring covers part of the border.
+    const bool hasBorderImage = !useCoreAnimationBorderRendering &&
+        !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
+    const CALayerCornerCurve shadowCornerCurve =
+        hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
     for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-      CALayer *shadowLayer = RCTGetBoxShadowLayer(
+      CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
           *it,
           RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
           RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-          self.layer.bounds.size);
+          self.layer.bounds.size,
+          shadowCornerCurve);
       // Below the border and the children, as CSS paints box shadows
       // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
       // background, unlike CSS, but are masked to outside the border box.

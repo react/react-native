@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<dc41642c7731a6537f661ef2eef24f9b>>
+ * @generated SignedSource<<65f6c742d243f6fb4be60f5ca55ab589>>
  */
 
 /**
@@ -126,24 +126,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableMountItemReorderingAndroid();
-  }
-
-  bool disableTextLayoutManagerCacheAndroid() override {
-    auto value = values_["disableTextLayoutManagerCacheAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableTextLayoutManagerCacheAndroid();
-  }
-
-  bool disableViewPreallocationAndroid() override {
-    auto value = values_["disableViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableViewPreallocationAndroid();
   }
 
   bool enableAccessibilityOrder() override {
@@ -891,15 +873,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::updateRuntimeShadowNodeReferencesOnCommitThread();
-  }
-
-  bool useAlwaysAvailableJSErrorHandling() override {
-    auto value = values_["useAlwaysAvailableJSErrorHandling"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::useAlwaysAvailableJSErrorHandling();
   }
 
   bool useFabricInterop() override {

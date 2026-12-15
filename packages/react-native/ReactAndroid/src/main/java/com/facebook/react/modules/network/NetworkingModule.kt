@@ -38,7 +38,6 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
 import okhttp3.Headers
-import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -183,7 +182,7 @@ public class NetworkingModule(
   public interface CustomClientBuilder : com.facebook.react.modules.network.CustomClientBuilder
 
   override fun initialize() {
-    cookieJarContainer?.setCookieJar(JavaNetCookieJar(cookieHandler))
+    cookieJarContainer?.setCookieJar(CookieHandlerCookieJar(cookieHandler))
   }
 
   override fun invalidate() {
@@ -653,6 +652,7 @@ public class NetworkingModule(
                   return
                 }
                 removeRequest(requestId)
+                var responseBody: ResponseBody? = response.body() // Nullable before OkHttp 5
                 // Before we touch the body send headers to JS
                 NetworkEventUtil.onResponseReceived(
                     reactApplicationContext,
@@ -661,7 +661,8 @@ public class NetworkingModule(
                     response.request().url().toString(),
                     response.code(),
                     NetworkEventUtil.okHttpHeadersToMap(response.headers()),
-                    response.body()?.contentLength() ?: 0L,
+                    responseBody?.contentLength() ?: 0L,
+                    NetworkEventUtil.isServedFromCache(response),
                 )
 
                 try {
@@ -679,7 +680,6 @@ public class NetworkingModule(
                   // it used transparent gzip.
                   // See
                   // https://github.com/square/okhttp/blob/5b37cda9e00626f43acf354df145fd452c3031f1/okhttp/src/main/java/okhttp3/internal/http/BridgeInterceptor.java#L76-L111
-                  var responseBody: ResponseBody? = response.body()
                   if (responseBody == null) {
                     NetworkEventUtil.onRequestError(
                         reactApplicationContext,
@@ -719,7 +719,7 @@ public class NetworkingModule(
                           reactApplicationContext,
                           requestId,
                           devToolsRequestId,
-                          responseBody.contentLength(),
+                          encodedDataLength(response, responseBody),
                       )
                       return
                     }
@@ -734,7 +734,7 @@ public class NetworkingModule(
                         reactApplicationContext,
                         requestId,
                         devToolsRequestId,
-                        responseBody.contentLength(),
+                        encodedDataLength(response, responseBody),
                     )
                     return
                   }
@@ -775,7 +775,7 @@ public class NetworkingModule(
                       reactApplicationContext,
                       requestId,
                       devToolsRequestId,
-                      responseBody.contentLength(),
+                      encodedDataLength(response, responseBody),
                   )
                 } catch (e: IOException) {
                   NetworkEventUtil.onRequestError(
@@ -827,6 +827,9 @@ public class NetworkingModule(
         },
     )
   }
+
+  private fun encodedDataLength(response: Response, responseBody: ResponseBody): Long =
+      if (NetworkEventUtil.isServedFromCache(response)) 0L else responseBody.contentLength()
 
   @Throws(IOException::class)
   private fun readWithProgress(

@@ -49,7 +49,6 @@
 /packages/react-native/Libraries/NativeModules/ @react/native-modules-codegen
 /packages/react-native/Libraries/TurboModule/ @react/native-modules-codegen
 /packages/react-native/scripts/codegen/ @react/native-modules-codegen
-/packages/react-native/scripts/featureflags/ @react/native-runtime
 
 /packages/react-native/ReactCommon/jsinspector-modern/ @react/native-devtools
 /packages/react-native/ReactCommon/jsitooling/ @react/native-devtools
@@ -64,5 +63,12 @@
 /packages/rn-tester/RNTester/ @react/native-apple
 /private/helloworld/android/ @react/native-android
 /private/helloworld/ios/ @react/native-apple
+
+/packages/react-native/scripts/featureflags/ @react/native-maintainers
+/packages/react-native/src/private/featureflags/ @react/native-maintainers
+/packages/react-native/ReactCommon/react/featureflags/ @react/native-maintainers
+/packages/react-native/ReactCommon/react/nativemodule/featureflags/ @react/native-maintainers
+/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ @react/native-maintainers
+/packages/react-native/ReactAndroid/src/main/jni/react/featureflags/ @react/native-maintainers
 
 /.github/CODEOWNERS @react/native-maintainers

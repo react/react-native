@@ -38,6 +38,13 @@ typedef NS_ENUM(NSInteger, RCTNetworkTaskStatus) {
 
 @property (atomic, readonly) RCTNetworkTaskStatus status;
 
+/**
+ * Whether the response was served from a local cache, with no network load.
+ * Known once the completion block is called. Debug only: always `NO` in builds
+ * without the debugger enabled.
+ */
+@property (atomic, readonly) BOOL servedFromCache;
+
 - (instancetype)initWithRequest:(NSURLRequest *)request
                         handler:(id<RCTURLRequestHandler>)handler
                   callbackQueue:(dispatch_queue_t)callbackQueue NS_DESIGNATED_INITIALIZER;

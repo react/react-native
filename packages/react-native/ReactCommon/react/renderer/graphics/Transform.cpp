@@ -8,12 +8,117 @@
 #include "Transform.h"
 
 #include <cmath>
+#include <type_traits>
+
+// MSVC declares its NEON intrinsics in <arm64_neon.h> and does not define
+// __aarch64__, so it uses the scalar code
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 #include <glog/logging.h>
 #include <react/debug/react_native_assert.h>
 #include <react/utils/FloatComparison.h>
 
 namespace facebook::react {
+
+namespace {
+
+template <typename T>
+inline bool matricesEqualImpl(
+    const std::array<T, 16>& a,
+    const std::array<T, 16>& b) noexcept {
+#if defined(__aarch64__)
+  if constexpr (std::is_same_v<T, float>) {
+    uint32x4_t c0 = vceqq_f32(vld1q_f32(a.data() + 0), vld1q_f32(b.data() + 0));
+    uint32x4_t c1 = vceqq_f32(vld1q_f32(a.data() + 4), vld1q_f32(b.data() + 4));
+    uint32x4_t c2 = vceqq_f32(vld1q_f32(a.data() + 8), vld1q_f32(b.data() + 8));
+    uint32x4_t c3 =
+        vceqq_f32(vld1q_f32(a.data() + 12), vld1q_f32(b.data() + 12));
+    uint32x4_t all = vandq_u32(vandq_u32(c0, c1), vandq_u32(c2, c3));
+    return vminvq_u32(all) != 0;
+  } else if constexpr (std::is_same_v<T, double>) {
+    uint64x2_t acc = vceqq_f64(vld1q_f64(a.data()), vld1q_f64(b.data()));
+    for (size_t i = 2; i < 16; i += 2) {
+      acc = vandq_u64(
+          acc, vceqq_f64(vld1q_f64(a.data() + i), vld1q_f64(b.data() + i)));
+    }
+    return vminvq_u32(vreinterpretq_u32_u64(acc)) != 0;
+  }
+#endif
+  for (size_t i = 0; i < 16; i++) {
+    if (a[i] != b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+template <typename T>
+inline void multiplyMatrix4x4(
+    const std::array<T, 16>& lhs,
+    const std::array<T, 16>& rhs,
+    std::array<T, 16>& out) noexcept {
+#if defined(__aarch64__)
+  if constexpr (std::is_same_v<T, float>) {
+    const float32x4_t c0 = vld1q_f32(lhs.data() + 0);
+    const float32x4_t c1 = vld1q_f32(lhs.data() + 4);
+    const float32x4_t c2 = vld1q_f32(lhs.data() + 8);
+    const float32x4_t c3 = vld1q_f32(lhs.data() + 12);
+
+    for (size_t col = 0; col < 16; col += 4) {
+      const float32x4_t r = vld1q_f32(rhs.data() + col);
+      float32x4_t res = vmulq_laneq_f32(c0, r, 0);
+      res = vfmaq_laneq_f32(res, c1, r, 1);
+      res = vfmaq_laneq_f32(res, c2, r, 2);
+      res = vfmaq_laneq_f32(res, c3, r, 3);
+      vst1q_f32(out.data() + col, res);
+    }
+    return;
+  } else if constexpr (std::is_same_v<T, double>) {
+    const float64x2_t c0Lo = vld1q_f64(lhs.data() + 0);
+    const float64x2_t c0Hi = vld1q_f64(lhs.data() + 2);
+    const float64x2_t c1Lo = vld1q_f64(lhs.data() + 4);
+    const float64x2_t c1Hi = vld1q_f64(lhs.data() + 6);
+    const float64x2_t c2Lo = vld1q_f64(lhs.data() + 8);
+    const float64x2_t c2Hi = vld1q_f64(lhs.data() + 10);
+    const float64x2_t c3Lo = vld1q_f64(lhs.data() + 12);
+    const float64x2_t c3Hi = vld1q_f64(lhs.data() + 14);
+
+    for (size_t col = 0; col < 16; col += 4) {
+      const float64x2_t rLo = vld1q_f64(rhs.data() + col);
+      const float64x2_t rHi = vld1q_f64(rhs.data() + col + 2);
+      float64x2_t resLo = vmulq_laneq_f64(c0Lo, rLo, 0);
+      resLo = vfmaq_laneq_f64(resLo, c1Lo, rLo, 1);
+      resLo = vfmaq_laneq_f64(resLo, c2Lo, rHi, 0);
+      resLo = vfmaq_laneq_f64(resLo, c3Lo, rHi, 1);
+      float64x2_t resHi = vmulq_laneq_f64(c0Hi, rLo, 0);
+      resHi = vfmaq_laneq_f64(resHi, c1Hi, rLo, 1);
+      resHi = vfmaq_laneq_f64(resHi, c2Hi, rHi, 0);
+      resHi = vfmaq_laneq_f64(resHi, c3Hi, rHi, 1);
+      vst1q_f64(out.data() + col, resLo);
+      vst1q_f64(out.data() + col + 2, resHi);
+    }
+    return;
+  }
+#endif
+  const auto lhs00 = lhs[0], lhs01 = lhs[1], lhs02 = lhs[2], lhs03 = lhs[3];
+  const auto lhs10 = lhs[4], lhs11 = lhs[5], lhs12 = lhs[6], lhs13 = lhs[7];
+  const auto lhs20 = lhs[8], lhs21 = lhs[9], lhs22 = lhs[10], lhs23 = lhs[11];
+  const auto lhs30 = lhs[12], lhs31 = lhs[13], lhs32 = lhs[14], lhs33 = lhs[15];
+  for (size_t col = 0; col < 16; col += 4) {
+    const auto r0 = rhs[col + 0];
+    const auto r1 = rhs[col + 1];
+    const auto r2 = rhs[col + 2];
+    const auto r3 = rhs[col + 3];
+    out[col + 0] = r0 * lhs00 + r1 * lhs10 + r2 * lhs20 + r3 * lhs30;
+    out[col + 1] = r0 * lhs01 + r1 * lhs11 + r2 * lhs21 + r3 * lhs31;
+    out[col + 2] = r0 * lhs02 + r1 * lhs12 + r2 * lhs22 + r3 * lhs32;
+    out[col + 3] = r0 * lhs03 + r1 * lhs13 + r2 * lhs23 + r3 * lhs33;
+  }
+}
+
+} // namespace
 
 /* static */ Transform Transform::Identity() noexcept {
   return {};
@@ -340,12 +445,10 @@ Transform::Translate(Float x, Float y, Float z) noexcept {
 }
 
 bool Transform::operator==(const Transform& rhs) const noexcept {
-  for (auto i = 0; i < 16; i++) {
-    if (matrix[i] != rhs.matrix[i]) {
-      return false;
-    }
-  }
   if (this->operations.size() != rhs.operations.size()) {
+    return false;
+  }
+  if (!matricesEqualImpl(matrix, rhs.matrix)) {
     return false;
   }
   for (size_t i = 0; i < this->operations.size(); i++) {
@@ -357,12 +460,17 @@ bool Transform::operator==(const Transform& rhs) const noexcept {
 }
 
 Transform Transform::operator*(const Transform& rhs) const {
+  // An identity operand returns the other one unchanged, including infinite
+  // entries that multiplying would turn into NaN (0 * infinity)
   if (*this == Transform::Identity()) {
     return rhs;
   }
+  if (rhs == Transform::Identity()) {
+    return *this;
+  }
 
-  const auto& lhs = *this;
   auto result = Transform{};
+  result.operations.reserve(this->operations.size() + rhs.operations.size());
   for (const auto& op : this->operations) {
     if (op.type == TransformOperationType::Identity &&
         !result.operations.empty()) {
@@ -378,59 +486,7 @@ Transform Transform::operator*(const Transform& rhs) const {
     result.operations.push_back(op);
   }
 
-  auto lhs00 = lhs.matrix[0];
-  auto lhs01 = lhs.matrix[1];
-  auto lhs02 = lhs.matrix[2];
-  auto lhs03 = lhs.matrix[3];
-  auto lhs10 = lhs.matrix[4];
-  auto lhs11 = lhs.matrix[5];
-  auto lhs12 = lhs.matrix[6];
-  auto lhs13 = lhs.matrix[7];
-  auto lhs20 = lhs.matrix[8];
-  auto lhs21 = lhs.matrix[9];
-  auto lhs22 = lhs.matrix[10];
-  auto lhs23 = lhs.matrix[11];
-  auto lhs30 = lhs.matrix[12];
-  auto lhs31 = lhs.matrix[13];
-  auto lhs32 = lhs.matrix[14];
-  auto lhs33 = lhs.matrix[15];
-
-  auto rhs0 = rhs.matrix[0];
-  auto rhs1 = rhs.matrix[1];
-  auto rhs2 = rhs.matrix[2];
-  auto rhs3 = rhs.matrix[3];
-  result.matrix[0] = rhs0 * lhs00 + rhs1 * lhs10 + rhs2 * lhs20 + rhs3 * lhs30;
-  result.matrix[1] = rhs0 * lhs01 + rhs1 * lhs11 + rhs2 * lhs21 + rhs3 * lhs31;
-  result.matrix[2] = rhs0 * lhs02 + rhs1 * lhs12 + rhs2 * lhs22 + rhs3 * lhs32;
-  result.matrix[3] = rhs0 * lhs03 + rhs1 * lhs13 + rhs2 * lhs23 + rhs3 * lhs33;
-
-  rhs0 = rhs.matrix[4];
-  rhs1 = rhs.matrix[5];
-  rhs2 = rhs.matrix[6];
-  rhs3 = rhs.matrix[7];
-  result.matrix[4] = rhs0 * lhs00 + rhs1 * lhs10 + rhs2 * lhs20 + rhs3 * lhs30;
-  result.matrix[5] = rhs0 * lhs01 + rhs1 * lhs11 + rhs2 * lhs21 + rhs3 * lhs31;
-  result.matrix[6] = rhs0 * lhs02 + rhs1 * lhs12 + rhs2 * lhs22 + rhs3 * lhs32;
-  result.matrix[7] = rhs0 * lhs03 + rhs1 * lhs13 + rhs2 * lhs23 + rhs3 * lhs33;
-
-  rhs0 = rhs.matrix[8];
-  rhs1 = rhs.matrix[9];
-  rhs2 = rhs.matrix[10];
-  rhs3 = rhs.matrix[11];
-  result.matrix[8] = rhs0 * lhs00 + rhs1 * lhs10 + rhs2 * lhs20 + rhs3 * lhs30;
-  result.matrix[9] = rhs0 * lhs01 + rhs1 * lhs11 + rhs2 * lhs21 + rhs3 * lhs31;
-  result.matrix[10] = rhs0 * lhs02 + rhs1 * lhs12 + rhs2 * lhs22 + rhs3 * lhs32;
-  result.matrix[11] = rhs0 * lhs03 + rhs1 * lhs13 + rhs2 * lhs23 + rhs3 * lhs33;
-
-  rhs0 = rhs.matrix[12];
-  rhs1 = rhs.matrix[13];
-  rhs2 = rhs.matrix[14];
-  rhs3 = rhs.matrix[15];
-  result.matrix[12] = rhs0 * lhs00 + rhs1 * lhs10 + rhs2 * lhs20 + rhs3 * lhs30;
-  result.matrix[13] = rhs0 * lhs01 + rhs1 * lhs11 + rhs2 * lhs21 + rhs3 * lhs31;
-  result.matrix[14] = rhs0 * lhs02 + rhs1 * lhs12 + rhs2 * lhs22 + rhs3 * lhs32;
-  result.matrix[15] = rhs0 * lhs03 + rhs1 * lhs13 + rhs2 * lhs23 + rhs3 * lhs33;
-
+  multiplyMatrix4x4(this->matrix, rhs.matrix, result.matrix);
   return result;
 }
 

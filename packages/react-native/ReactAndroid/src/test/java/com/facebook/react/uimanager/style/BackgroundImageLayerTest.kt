@@ -103,7 +103,7 @@ class BackgroundImageLayerTest {
 
   @Test
   fun testRejectsUnknownType() {
-    assertThat(BackgroundImageLayer.parse(JavaOnlyMap.of("type", "conic-gradient"), context))
+    assertThat(BackgroundImageLayer.parse(JavaOnlyMap.of("type", "unknown-gradient"), context))
         .isNull()
     assertThat(BackgroundImageLayer.parse(null, context)).isNull()
   }

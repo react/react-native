@@ -4208,7 +4208,7 @@ declare module "@babel/types" {
   declare export type TSBaseType = BabelNodeTSBaseType;
   declare export type ModuleDeclaration = BabelNodeModuleDeclaration;
   declare export var VISITOR_KEYS: { [type: string]: Array<string> };
-  declare export var ALIAS_KEYS: { [type: BabelNode['type']]: Array<string> };
+  declare export var ALIAS_KEYS: Record<BabelNode['type'], Array<string>>;
   declare export var FLIPPED_ALIAS_KEYS: { [alias: string]: Array<BabelNode['type']> };
   declare export var NODE_FIELDS: { [type: string]: { [field: string]: BabelNodeFieldOptions } };
   declare export var BUILDER_KEYS: { [type: string]: Array<string> };

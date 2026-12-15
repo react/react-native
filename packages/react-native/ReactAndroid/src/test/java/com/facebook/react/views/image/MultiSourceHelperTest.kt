@@ -7,12 +7,18 @@
 
 package com.facebook.react.views.image
 
+import android.net.Uri
+import com.facebook.imagepipeline.core.ImagePipeline
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.react.modules.fresco.ImageCacheControl
 import com.facebook.react.views.imagehelper.ImageSource
 import com.facebook.react.views.imagehelper.MultiSourceHelper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
@@ -91,6 +97,28 @@ class MultiSourceHelperTest {
         )
 
     assertThat(result).isEmpty()
+  }
+
+  @Test
+  fun getBestSourceForSizeUsesDirectImagePipelineOverride() {
+    val best = imageSource("best", 100.0)
+    val cached = imageSource("cached", 50.0)
+    val pipeline = mock<ImagePipeline>()
+    whenever(pipeline.isInBitmapMemoryCache(any<Uri>())).thenReturn(false)
+    whenever(pipeline.isInBitmapMemoryCache(cached.uri)).thenReturn(true)
+    whenever(pipeline.isInDiskCacheSync(any<Uri>())).thenReturn(false)
+
+    ImagePipelineFactory.initialize(pipeline)
+    try {
+      assertThat(ImagePipelineFactory.hasBeenInitialized()).isFalse()
+
+      val result = MultiSourceHelper.getBestSourceForSize(100, 100, listOf(cached, best))
+
+      assertThat(result.bestResult).isEqualTo(best)
+      assertThat(result.bestResultInCache).isEqualTo(cached)
+    } finally {
+      ImagePipelineFactory.shutDown()
+    }
   }
 
   private fun imageSource(

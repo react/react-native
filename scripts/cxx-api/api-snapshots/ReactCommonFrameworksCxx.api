@@ -2196,6 +2196,7 @@ class facebook::react::ScrollViewState {
   public facebook::react::Point contentOffset;
   public facebook::react::Rect contentBoundingRect;
   public facebook::react::Size getContentSize() const;
+  public int scrollAwayPaddingBottom;
   public int scrollAwayPaddingTop;
 }
 
@@ -2266,7 +2267,6 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
-  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -2372,8 +2372,10 @@ class facebook::react::State {
   protected const facebook::react::StateData::Shared& getDataPointer() const;
   protected facebook::react::ShadowNodeFamily::Weak family_;
   protected facebook::react::StateData::Shared data_;
-  protected mutable bool isObsolete_;
+  protected mutable std::atomic<bool> isObsolete_;
   protected size_t revision_;
+  public State(const facebook::react::State& other);
+  public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
   public size_t getRevision() const;
@@ -2510,10 +2512,26 @@ class facebook::react::TextInputEventEmitter : public facebook::react::ViewEvent
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onInsertInputSuggestion(const facebook::react::TextInputEventEmitter::InputSuggestionMetrics& inputSuggestionMetrics) const;
   public void onKeyPress(const facebook::react::TextInputEventEmitter::KeyPressMetrics& keyPressMetrics) const;
   public void onScroll(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSelectionChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onSubmitEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+}
+
+enum facebook::react::TextInputEventEmitter::InputSuggestionKind {
+  Base,
+  PhotoSearch,
+  SmartReply,
+}
+
+struct facebook::react::TextInputEventEmitter::InputSuggestionMetrics {
+  public facebook::react::TextInputEventEmitter::InputSuggestionKind kind;
+  public std::string smartReply;
+  public std::vector<std::string> whatValues;
+  public std::vector<std::string> whenValues;
+  public std::vector<std::string> whereValues;
+  public std::vector<std::string> whoValues;
 }
 
 struct facebook::react::TextInputEventEmitter::KeyPressMetrics {
@@ -6881,7 +6899,8 @@ class facebook::react::jsinspector_modern::tracing::PerformanceTracer {
   public void reportMark(const std::string& name, facebook::react::HighResTimeStamp start, folly::dynamic&& detail = nullptr);
   public void reportMeasure(const std::string& name, facebook::react::HighResTimeStamp start, facebook::react::HighResDuration duration, folly::dynamic&& detail = nullptr, std::optional<folly::dynamic> stackTrace = nullptr);
   public void reportResourceFinish(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int encodedDataLength, int decodedBodyLength);
-  public void reportResourceReceiveResponse(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int statusCode, const facebook::react::jsinspector_modern::tracing::Headers& headers, int encodedDataLength, folly::dynamic timingData);
+  public void reportResourceMarkAsCached(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start);
+  public void reportResourceReceiveResponse(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int statusCode, const facebook::react::jsinspector_modern::tracing::Headers& headers, int encodedDataLength, folly::dynamic timingData, bool fromCache);
   public void reportResourceReceivedData(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, int encodedDataLength);
   public void reportResourceSendRequest(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start, const std::string& url, const std::string& requestMethod, const facebook::react::jsinspector_modern::tracing::Headers& headers);
   public void reportResourceWillSendRequest(const std::string& devtoolsRequestId, facebook::react::HighResTimeStamp start);
@@ -8403,6 +8422,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;
   public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
@@ -8648,6 +8668,7 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,

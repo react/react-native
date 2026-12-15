@@ -34,6 +34,13 @@ NativeFantom::NativeFantom(
     : NativeFantomCxxSpec<NativeFantom>(std::move(jsInvoker)),
       appDelegate_(appDelegate) {}
 
+jsi::Array NativeFantom::captureNativeErrors(
+    jsi::Runtime& runtime,
+    const jsi::Function& callback) {
+  return appDelegate_.captureNativeErrors(
+      runtime, [&] { callback.call(runtime); });
+}
+
 SurfaceId NativeFantom::startSurface(
     jsi::Runtime& runtime,
     double viewportWidth,

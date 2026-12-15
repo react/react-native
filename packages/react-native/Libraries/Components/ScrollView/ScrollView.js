@@ -1880,6 +1880,7 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
             ? false
             : this.props.removeClippedSubviews
         }
+        removeClippedSubviewsMargin={this.props.removeClippedSubviewsMargin}
         collapsable={false}
         collapsableChildren={!preserveChildren}>
         {children}

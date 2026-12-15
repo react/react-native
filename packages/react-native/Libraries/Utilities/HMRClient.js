@@ -23,7 +23,6 @@ const prettyFormat = require('pretty-format');
 const pendingEntryPoints = [];
 let hmrClient = null;
 let hmrUnavailableReason: string | null = null;
-let hmrOrigin: string | null = null;
 let currentCompileErrorMessage: string | null = null;
 let didConnect: boolean = false;
 let pendingLogs: Array<[LogLevel, ReadonlyArray<unknown>]> = [];
@@ -101,12 +100,9 @@ const HMRClient: HMRClientNativeInterface = {
   },
 
   registerBundle(requestUrl: string) {
-    invariant(
-      hmrOrigin != null && hmrClient != null,
-      'Expected HMRClient.setup() call at startup.',
-    );
+    invariant(hmrClient, 'Expected HMRClient.setup() call at startup.');
     // only process registerBundle calls from the same origin
-    if (!requestUrl.startsWith(hmrOrigin)) {
+    if (!requestUrl.startsWith(getDevServer().url)) {
       return;
     }
     pendingEntryPoints.push(requestUrl);
@@ -183,10 +179,8 @@ const HMRClient: HMRClientNativeInterface = {
 
     const serverScheme = scheme;
 
-    const origin = `${serverScheme}://${serverHost}`;
-    const client = new MetroHMRClient(`${origin}/hot`);
+    const client = new MetroHMRClient(`${serverScheme}://${serverHost}/hot`);
 
-    hmrOrigin = origin;
     hmrClient = client;
 
     const {fullBundleUrl} = getDevServer();

@@ -47,6 +47,14 @@
           redirectResponse:(NSHTTPURLResponse *)redirectResponse;
 
 /**
+ * Report that a network request is served from a local cache, with no network
+ * load. Call between `reportRequestStart` and `reportResponseEnd`.
+ *
+ * - Corresponds to `Network.requestServedFromCache` in CDP.
+ */
++ (void)reportServedFromCache:(NSString *)requestId;
+
+/**
  * Report timestamp for sending the network request, and (in a debug build)
  * provide final headers to be reported via CDP.
  *

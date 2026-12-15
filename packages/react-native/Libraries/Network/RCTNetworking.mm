@@ -693,7 +693,11 @@ RCT_EXPORT_MODULE()
     if (error != nullptr) {
       [RCTInspectorNetworkReporter reportRequestFailed:task.devToolsRequestId cancelled:NO];
     } else {
-      [RCTInspectorNetworkReporter reportResponseEnd:task.devToolsRequestId encodedDataLength:data.length];
+      if (task.servedFromCache) {
+        [RCTInspectorNetworkReporter reportServedFromCache:task.devToolsRequestId];
+      }
+      [RCTInspectorNetworkReporter reportResponseEnd:task.devToolsRequestId
+                                   encodedDataLength:task.servedFromCache ? 0 : data.length];
     }
     [strongSelf sendEventWithName:@"didCompleteNetworkResponse" body:responseJSON];
     [strongSelf->_tasksByRequestID removeObjectForKey:task.requestID];

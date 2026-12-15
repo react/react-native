@@ -186,6 +186,71 @@ TEST_P(NetworkReporterTest, testRequestWillBeSentWithRedirect) {
                                 })");
 }
 
+TEST_P(NetworkReporterTest, testRequestServedFromCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "method": "Network.requestServedFromCache",
+                                          "params": {
+                                            "requestId": "test-request-1"
+                                          }
+                                        })"));
+
+  NetworkReporter::getInstance().reportServedFromCache("test-request-1");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
+TEST_P(NetworkReporterTest, testResponseReceivedFromDiskCache) {
+  InSequence s;
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.responseReceived"),
+      AtJsonPtr("/params/requestId", "test-request-1"),
+      AtJsonPtr("/params/response/status", 200),
+      AtJsonPtr("/params/response/fromDiskCache", true))));
+
+  ResponseInfo responseInfo;
+  responseInfo.url = "https://example.com/cached";
+  responseInfo.statusCode = 200;
+  responseInfo.fromDiskCache = true;
+
+  NetworkReporter::getInstance().reportResponseStart(
+      "test-request-1", responseInfo, 0);
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
 TEST_P(NetworkReporterTest, testRequestWillBeSentExtraInfoParameters) {
   InSequence s;
   this->expectMessageFromPage(JsonEq(R"({
@@ -341,6 +406,7 @@ TEST_P(NetworkReporterTest, testCompleteNetworkFlow) {
       AtJsonPtr("/params/response/headers/Content-Length", "1024"),
       AtJsonPtr("/params/response/mimeType", "application/json"),
       AtJsonPtr("/params/response/encodedDataLength", 1024),
+      AtJsonPtr("/params/response/fromDiskCache", false),
       AtJsonPtr("/params/hasExtraInfo", false))));
 
   ResponseInfo responseInfo;
@@ -711,6 +777,7 @@ TEST_P(NetworkReporterTest, testNetworkEventsWhenDisabled) {
   responseInfo.url = "https://example.com/disabled";
   responseInfo.statusCode = 200;
 
+  NetworkReporter::getInstance().reportServedFromCache("disabled-request");
   NetworkReporter::getInstance().reportConnectionTiming("disabled-request", {});
   NetworkReporter::getInstance().reportResponseStart(
       "disabled-request", responseInfo, 1024);
@@ -907,6 +974,71 @@ TEST_P(NetworkReporterTest, testReportsDecodedBodyLengthForImages) {
           AtJsonPtr("/name", "ResourceFinish"),
           AtJsonPtr("/args/data/requestId", "unknown-length"),
           AtJsonPtr("/args/data/decodedBodyLength", 0))));
+}
+
+TEST_P(NetworkReporterTest, testReportsCachedRequestsToTracingDomain) {
+  this->startTracing();
+
+  auto reportCachedResponse = [](const std::string& requestId,
+                                 bool fromDiskCache) {
+    NetworkReporter::getInstance().reportRequestStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/cached",
+            .httpMethod = "GET",
+        },
+        0,
+        std::nullopt);
+    if (!fromDiskCache) {
+      NetworkReporter::getInstance().reportServedFromCache(requestId);
+    }
+    NetworkReporter::getInstance().reportConnectionTiming(
+        requestId, std::nullopt);
+    NetworkReporter::getInstance().reportResponseStart(
+        requestId,
+        {
+            .url = "https://trace.example.com/cached",
+            .statusCode = 200,
+            .headers = Headers{{"Content-Type", "application/json"}},
+            .fromDiskCache = fromDiskCache,
+        },
+        1024);
+    NetworkReporter::getInstance().reportResponseEnd(requestId, 0);
+  };
+
+  reportCachedResponse("memory-cached", false);
+  reportCachedResponse("disk-cached", true);
+
+  auto allTraceEvents = endTracingAndCollectEvents();
+
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceMarkAsCached"),
+          AtJsonPtr("/cat", "devtools.timeline"),
+          AtJsonPtr("/ph", "I"),
+          AtJsonPtr("/s", "t"),
+          AtJsonPtr("/tid", oscompat::getCurrentThreadId()),
+          AtJsonPtr("/pid", oscompat::getCurrentProcessId()),
+          AtJsonPtr("/args/data/requestId", "memory-cached"))));
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceReceiveResponse"),
+          AtJsonPtr("/args/data/requestId", "memory-cached"),
+          AtJsonPtr("/args/data/fromCache", false))));
+
+  EXPECT_THAT(
+      allTraceEvents,
+      Not(Contains(AllOf(
+          AtJsonPtr("/name", "ResourceMarkAsCached"),
+          AtJsonPtr("/args/data/requestId", "disk-cached")))));
+  EXPECT_THAT(
+      allTraceEvents,
+      Contains(AllOf(
+          AtJsonPtr("/name", "ResourceReceiveResponse"),
+          AtJsonPtr("/args/data/requestId", "disk-cached"),
+          AtJsonPtr("/args/data/fromCache", true))));
 }
 
 struct NetworkReporterTracingTestParams {

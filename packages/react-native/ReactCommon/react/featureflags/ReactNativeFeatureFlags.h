@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93505c508f101cf141073161449ea1a6>>
+ * @generated SignedSource<<062407b5f3a51e9654c321916c806a5a>>
  */
 
 /**
@@ -85,16 +85,6 @@ class ReactNativeFeatureFlags {
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   RN_EXPORT static bool disableMountItemReorderingAndroid();
-
-  /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  RN_EXPORT static bool disableTextLayoutManagerCacheAndroid();
-
-  /**
-   * Force disable view preallocation triggered from createNode off the main thread on Android
-   */
-  RN_EXPORT static bool disableViewPreallocationAndroid();
 
   /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
@@ -510,11 +500,6 @@ class ReactNativeFeatureFlags {
    * When enabled, runtime shadow node references will be updated during the commit only on the allowed thread.
    */
   RN_EXPORT static bool updateRuntimeShadowNodeReferencesOnCommitThread();
-
-  /**
-   * In Bridgeless mode, use the always available javascript error reporting pipeline.
-   */
-  RN_EXPORT static bool useAlwaysAvailableJSErrorHandling();
 
   /**
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
