@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.89.1
+
+### Added
+
+#### Android specific
+- **React Native DevTools**: `InspectorNetworkReporter.reportRequestStart` overload to report redirects, for networking stacks that replace `NetworkingModule` ([9be100f5b7](https://github.com/react/react-native/commit/9be100f5b7ac34006271e6ba76487986f6085936) by [@huntie](https://github.com/huntie))
+
+#### iOS specific
+- **React Native DevTools**: `RCTInspectorNetworkReporter` `maybeStoreResponseBody:body:` method, to store text response previews from Swift ([b68c808fbf](https://github.com/react/react-native/commit/b68c808fbf838dd347d25ab91e51bc6961cca263) by [@huntie](https://github.com/huntie))
+- **React Native DevTools**: `RCTInspectorNetworkReporter` method to report redirects, for networking stacks that replace `RCTNetworking` ([3be900f8e2](https://github.com/react/react-native/commit/3be900f8e23e5310af8aee1da1abaa860cbd5951) by [@huntie](https://github.com/huntie))
+
+### Changed
+- **React Native DevTools**: Upgrade `react-devtools-core` to 8.0.0 ([9cced7ebfe](https://github.com/react/react-native/commit/9cced7ebfe52c2e494843a1d82ef03adc867c34f) by [@huntie](https://github.com/huntie))
+
+#### iOS specific
+- **ScrollView**: Apply safe area content padding in the first frame a scroll view draws, not one frame later ([4160416be3](https://github.com/react/react-native/commit/4160416be33d19b33485504938fc7413d8668202) by [@huntie](https://github.com/huntie))
+- Strip local symbols from the Release prebuilt React and ReactNativeDependencies frameworks ([608be421d4](https://github.com/react/react-native/commit/608be421d4b1f34df984bcee0e4d156f7e9e2485) by [@chrfalch](https://github.com/chrfalch))
+
+### Fixed
+- Fix Fast Refresh losing hook signatures and non-exported components with Metro 0.83.2 and later ([6f77250969](https://github.com/react/react-native/commit/6f772509697326cbaadbcaec49e2027e9d175225) by [@robhogan](https://github.com/robhogan))
+- **VirtualizedList**: `VirtualizedList` (and `FlatList`/`SectionList`) no longer calls `onLayout` with the layout of `ListEmptyComponent` ([df5c1a1233](https://github.com/react/react-native/commit/df5c1a123325e53ca2e4fb4a11b27b958803b234) by [@kagantemizkan](https://github.com/kagantemizkan))
+
+#### Android specific
+- Close stale packager connections when the dev server changes ([1df562ccad](https://github.com/react/react-native/commit/1df562ccadd26f5f23dec8755659f7ea054b879c) by [@vonovak](https://github.com/vonovak))
+- Fix a crash loading cookies in apps that depend on OkHttp 5 ([b0c9abbe12](https://github.com/react/react-native/commit/b0c9abbe12cbfff5ef778e04472a1bf2434f4c24) by [@ide](https://github.com/ide))
+- Fix the debugger staying connected through the previous Metro server after switching to another one ([2146c04998](https://github.com/react/react-native/commit/2146c049982e6cc3fc32e38eba02bf83f2e72bf1) by [@vonovak](https://github.com/vonovak))
+
+#### iOS specific
+- Link `React-FabricImage` in `install_modules_dependencies`, so libraries that ship generated component code link with dynamic frameworks ([b5db8ba993](https://github.com/react/react-native/commit/b5db8ba993ffb322d918a5830d33cbf7f8c35ec7) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Prebuilt headers package: keep the `animated/` and `mounting/stubs/` subfolders so their includes resolve, drop the private observer module headers and the Android-only textinput headers, and fix 6 headers that did not compile alone ([f445888e54](https://github.com/react/react-native/commit/f445888e54bc695461133cea8f1dec71e726816c) by [@chrfalch](https://github.com/chrfalch))
+
 ## v0.89.0
 
 ### Breaking
