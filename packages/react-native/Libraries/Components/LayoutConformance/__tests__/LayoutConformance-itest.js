@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @flow strict-local
- * @fantom_flags enableFlexboxAutoMinSizeInStrictMode:* enablePercentHeightAgainstDefiniteOwnerInStrictMode:*
+ * @fantom_flags enableFlexboxAutoMinSizeInStrictMode:* enablePercentHeightAgainstDefiniteOwnerInStrictMode:* enableFlexItemPercentMinMaxAgainstContainerInStrictMode:*
  * @format
  */
 
@@ -114,4 +114,43 @@ if (
 
 test('compatibility mode still resolves percentages against the available height', () => {
   expect(renderPercentHeight('compatibility')).toBe(150);
+});
+
+function renderPercentFlexItemBounds(mode: Mode): number {
+  const root = Fantom.createRoot();
+  const growerRef = createRef<HostInstance>();
+
+  Fantom.runTask(() => {
+    root.render(
+      <LayoutConformance mode={mode}>
+        <View style={{height: 300}}>
+          <View style={{height: 200}}>
+            <View collapsable={false} style={{minHeight: '25%'}} />
+            <View collapsable={false} style={{height: 120, maxHeight: '25%'}} />
+            <View
+              collapsable={false}
+              ref={growerRef}
+              style={{flexBasis: 0, flexGrow: 1, minHeight: 0}}
+            />
+          </View>
+        </View>
+      </LayoutConformance>,
+    );
+  });
+
+  const height = nullthrows(growerRef.current).getBoundingClientRect().height;
+  root.destroy();
+  return height;
+}
+
+test('strict mode gates which height is used for percentage flex item bounds', () => {
+  const enabled =
+    ReactNativeFeatureFlags.enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+  // The two bounds each take 25% of either the 200-point container or its
+  // 300-point owner during flex sizing. The grower gets the remainder.
+  expect(renderPercentFlexItemBounds('strict')).toBe(enabled ? 100 : 50);
+});
+
+test('compatibility mode keeps owner-based percentage flex item bounds', () => {
+  expect(renderPercentFlexItemBounds('compatibility')).toBe(50);
 });

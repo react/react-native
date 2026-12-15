@@ -641,6 +641,10 @@ YGErrata YogaLayoutableShadowNode::resolveErrata(YGErrata defaultErrata) const {
                 enablePercentHeightAgainstDefiniteOwnerInStrictMode()) {
           errata |= YGErrataPercentHeightAgainstIndefiniteOwner;
         }
+        if (!ReactNativeFeatureFlags::
+                enableFlexItemPercentMinMaxAgainstContainerInStrictMode()) {
+          errata |= YGErrataFlexItemPercentMinMaxAgainstContainerOwner;
+        }
         return errata;
       }
       case LayoutConformance::Compatibility:

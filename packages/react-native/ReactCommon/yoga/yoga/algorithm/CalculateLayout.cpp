@@ -1577,8 +1577,8 @@ static float distributeFreeSpaceSecondPass(
     const FlexDirection mainAxis,
     const FlexDirection crossAxis,
     const Direction direction,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerCrossDim,
     const float ownerMainDimForChildren,
     const float availableInnerWidth,
@@ -1605,8 +1605,8 @@ static float distributeFreeSpaceSecondPass(
         mainAxis,
         direction,
         flexLine.layout.flexFactorInUse,
-        mainAxisOwnerSize,
-        ownerWidth);
+        itemOwnerMainSize,
+        itemOwnerWidth);
     float updatedMainSize = childFlexBasis;
 
     // An initially frozen item has already left the totals. Its percentage
@@ -1617,8 +1617,8 @@ static float distributeFreeSpaceSecondPass(
         mainAxis,
         direction,
         flexLine.layout.flexFactorInUse,
-        mainAxisOwnerSize,
-        ownerWidth);
+        itemOwnerMainSize,
+        itemOwnerWidth);
     if (!startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace < 0) {
       flexShrinkScaledFactor =
@@ -1654,7 +1654,7 @@ static float distributeFreeSpaceSecondPass(
             direction,
             childSize,
             ownerMainDimForChildren,
-            mainAxisOwnerSize,
+            itemOwnerMainSize,
             availableInnerWidth,
             ownerHeightForChildren,
             generationCount);
@@ -1674,7 +1674,7 @@ static float distributeFreeSpaceSecondPass(
                 flexLine.layout.remainingFreeSpace /
                     flexLine.layout.totalFlexGrowFactors * flexGrowFactor,
             ownerMainDimForChildren,
-            mainAxisOwnerSize,
+            itemOwnerMainSize,
             availableInnerWidth,
             ownerHeightForChildren,
             generationCount);
@@ -1815,8 +1815,8 @@ static void distributeFreeSpaceFirstPass(
     FlexLine& flexLine,
     const Direction direction,
     const FlexDirection mainAxis,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float ownerMainDimForChildren,
     const float availableInnerWidth,
     const float ownerHeightForChildren,
@@ -1859,8 +1859,8 @@ static void distributeFreeSpaceFirstPass(
             mainAxis,
             direction,
             flexLine.layout.flexFactorInUse,
-            mainAxisOwnerSize,
-            ownerWidth)) {
+            itemOwnerMainSize,
+            itemOwnerWidth)) {
       return std::nullopt;
     }
     if (shrinks) {
@@ -1880,7 +1880,7 @@ static void distributeFreeSpaceFirstPass(
               direction,
               baseMainSize,
               ownerMainDimForChildren,
-              mainAxisOwnerSize,
+              itemOwnerMainSize,
               availableInnerWidth,
               ownerHeightForChildren,
               generationCount)};
@@ -1922,8 +1922,8 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               flexLine.layout.flexFactorInUse,
-              mainAxisOwnerSize,
-              ownerWidth),
+              itemOwnerMainSize,
+              itemOwnerWidth),
           originalTotalFlexGrowFactors,
           originalTotalFlexShrinkScaledFactors);
       // Two infinite sizes are equal, and their difference is NaN
@@ -1948,8 +1948,8 @@ static void distributeFreeSpaceFirstPass(
         mainAxis,
         direction,
         flexLine.layout.flexFactorInUse,
-        mainAxisOwnerSize,
-        ownerWidth);
+        itemOwnerMainSize,
+        itemOwnerWidth);
     const auto sizes = flexedSizes(
         currentLineChild,
         childFlexBasis,
@@ -2013,8 +2013,8 @@ static void resolveFlexibleLength(
     const FlexDirection mainAxis,
     const FlexDirection crossAxis,
     const Direction direction,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerCrossDim,
     const float ownerMainDimForChildren,
     const float availableInnerWidth,
@@ -2047,8 +2047,8 @@ static void resolveFlexibleLength(
       flexLine,
       direction,
       mainAxis,
-      ownerWidth,
-      mainAxisOwnerSize,
+      itemOwnerWidth,
+      itemOwnerMainSize,
       ownerMainDimForChildren,
       availableInnerWidth,
       ownerHeightForChildren,
@@ -2072,8 +2072,8 @@ static void resolveFlexibleLength(
       mainAxis,
       crossAxis,
       direction,
-      ownerWidth,
-      mainAxisOwnerSize,
+      itemOwnerWidth,
+      itemOwnerMainSize,
       availableInnerCrossDim,
       ownerMainDimForChildren,
       availableInnerWidth,
@@ -2101,6 +2101,8 @@ static void justifyMainAxis(
     const float availableInnerMainDim,
     const float availableInnerCrossDim,
     const float availableInnerWidth,
+    const float itemOwnerMainSize,
+    const float itemOwnerWidth,
     const bool performLayout,
     const bool isNodeBaselineLayout) {
   const auto& style = node->style();
@@ -2235,8 +2237,8 @@ static void justifyMainAxis(
               direction,
               mainAxis,
               childLayout.computedFlexBasis,
-              mainAxisOwnerSize,
-              ownerWidth)
+              itemOwnerMainSize,
+              itemOwnerWidth)
               .unwrap();
       flexLine.layout.crossDim = availableInnerCrossDim;
     } else {
@@ -2561,6 +2563,20 @@ static void calculateLayoutImpl(
   const float ownerCrossDimForChildren =
       isMainAxisRow ? ownerHeightForChildren : availableInnerWidth;
 
+  // The sizes that the percentages in an item's minimum and maximum main sizes
+  // resolve against: the ones its own layout resolves them against. These are
+  // not availableInnerMainDim, which becomes the size to fill with the items
+  // when the node is sized by its content.
+  float itemOwnerMainSize =
+      isMainAxisRow ? availableInnerWidth : ownerHeightForChildren;
+  float itemOwnerWidth = availableInnerWidth;
+  const bool useLegacyItemOwnerSize =
+      node->hasErrata(Errata::FlexItemPercentMinMaxAgainstContainerOwner);
+  if (useLegacyItemOwnerSize) {
+    itemOwnerMainSize = mainAxisOwnerSize;
+    itemOwnerWidth = ownerWidth;
+  }
+
   // STEP 3: DETERMINE FLEX BASIS FOR EACH ITEM
 
   // Computed basis + margins + gap
@@ -2617,8 +2633,8 @@ static void calculateLayoutImpl(
     auto flexLine = calculateFlexLine(
         node,
         ownerDirection,
-        ownerWidth,
-        mainAxisOwnerSize,
+        itemOwnerWidth,
+        itemOwnerMainSize,
         availableInnerWidth,
         availableInnerMainDim,
         startOfLineIterator,
@@ -2744,8 +2760,8 @@ static void calculateLayoutImpl(
                 mainAxis,
                 direction,
                 flexLine.layout.flexFactorInUse,
-                mainAxisOwnerSize,
-                ownerWidth)) {
+                itemOwnerMainSize,
+                itemOwnerWidth)) {
           if (flexLine.layout.flexFactorInUse == FlexFactorInUse::Grow) {
             flexLine.layout.totalFlexGrowFactors -= child->resolveFlexGrow();
           } else {
@@ -2760,16 +2776,16 @@ static void calculateLayoutImpl(
             mainAxis,
             direction,
             FlexFactorInUse::None,
-            mainAxisOwnerSize,
-            ownerWidth);
+            itemOwnerMainSize,
+            itemOwnerWidth);
         const float startSize = flexStartSize(
             node,
             child,
             mainAxis,
             direction,
             flexLine.layout.flexFactorInUse,
-            mainAxisOwnerSize,
-            ownerWidth);
+            itemOwnerMainSize,
+            itemOwnerWidth);
         // Compare the sizes, not their difference to zero: two infinite sizes
         // are equal, and their difference is NaN
         if (startSize != hypotheticalMainSize) {
@@ -2779,11 +2795,12 @@ static void calculateLayoutImpl(
       }
     }
 
-    // The main size the items' percentages resolve against: none in a column
-    // whose height is indefinite.
-    const float ownerMainDimForChildren = isMainAxisRow || hasDefiniteHeight
-        ? availableInnerMainDim
-        : YGUndefined;
+    // Keep percentage bounds on the container's original inner size, even
+    // when the line's size has since been derived from its items
+    const float ownerMainDimForChildren = useLegacyItemOwnerSize
+        ? (isMainAxisRow || hasDefiniteHeight ? availableInnerMainDim
+                                              : YGUndefined)
+        : itemOwnerMainSize;
 
     if (!canSkipFlex) {
       resolveFlexibleLength(
@@ -2792,8 +2809,8 @@ static void calculateLayoutImpl(
           mainAxis,
           crossAxis,
           direction,
-          ownerWidth,
-          mainAxisOwnerSize,
+          itemOwnerWidth,
+          itemOwnerMainSize,
           availableInnerCrossDim,
           ownerMainDimForChildren,
           availableInnerWidth,
@@ -2830,6 +2847,8 @@ static void calculateLayoutImpl(
         availableInnerMainDim,
         availableInnerCrossDim,
         availableInnerWidth,
+        itemOwnerMainSize,
+        itemOwnerWidth,
         performLayout,
         isNodeBaselineLayout);
 
