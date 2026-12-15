@@ -8,6 +8,7 @@
  * @format
  */
 
+import type {RenderRootOptions} from '../Renderer/shims/ReactNativeTypes';
 import type {ViewStyleProp} from '../StyleSheet/StyleSheet';
 import type {RootTag} from '../Types/RootTagTypes';
 import type {DisplayModeType} from './DisplayMode';
@@ -24,11 +25,19 @@ export type ComponentProviderInstrumentationHook = (
   scopedPerformanceLogger: IPerformanceLogger,
   // $FlowFixMe[unclear-type]
 ) => React.ComponentType<any>;
+export type RootConfig = Readonly<
+  Pick<
+    RenderRootOptions,
+    'onCaughtError' | 'onRecoverableError' | 'onUncaughtError',
+  >,
+>;
+
 export type AppConfig = {
   appKey: string,
   component?: ComponentProvider,
   run?: Runnable,
   section?: boolean,
+  renderRootOptions?: RootConfig,
   ...
 };
 export type AppParameters = {
