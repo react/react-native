@@ -32,10 +32,10 @@ class TextLayoutManagerTextDirectionTest {
   }
 
   @Test
-  fun `text without strong characters in an rtl layout is laid out right to left`() {
-    val layout = createLayout("1 \u2013 2", "rtl")
+  fun `text without strong characters in an rtl layout is laid out left to right`() {
+    val layout = createLayout("-123.456", "rtl")
 
-    assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_RIGHT_TO_LEFT)
+    assertThat(layout.getParagraphDirection(0)).isEqualTo(Layout.DIR_LEFT_TO_RIGHT)
   }
 
   @Test

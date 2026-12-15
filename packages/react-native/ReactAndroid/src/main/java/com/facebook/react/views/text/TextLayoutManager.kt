@@ -254,8 +254,16 @@ internal object TextLayoutManager {
     ) == LayoutDirection.RTL
   }
 
-  private fun getTextDirectionHeuristic(isParagraphRTL: Boolean): TextDirectionHeuristic =
-      if (isParagraphRTL) TextDirectionHeuristics.FIRSTSTRONG_RTL
+  private fun getTextDirectionHeuristic(
+      isParagraphRTL: Boolean,
+      text: CharSequence,
+  ): TextDirectionHeuristic =
+      if (
+          isParagraphRTL &&
+              text.any { it in '\u2066'..'\u2069' } &&
+              TextDirectionHeuristics.FIRSTSTRONG_RTL.isRtl(text, 0, text.length)
+      )
+          TextDirectionHeuristics.FIRSTSTRONG_RTL
       else TextDirectionHeuristics.FIRSTSTRONG_LTR
 
   private fun getTextAlignmentAttr(attributedString: MapBuffer): String? {
@@ -289,7 +297,7 @@ internal object TextLayoutManager {
     // swapped when the directions of paragraph and script don't match.
     // I.e. paragraph is LTR but script is RTL, text needs to be aligned to the left, which means
     // ALIGN_OPPOSITE needs to be used to align RTL script to the left
-    val isScriptRTL = getTextDirectionHeuristic(isParagraphRTL).isRtl(spanned, 0, spanned.length)
+    val isScriptRTL = getTextDirectionHeuristic(isParagraphRTL, spanned).isRtl(spanned, 0, spanned.length)
     val swapNormalAndOpposite = isParagraphRTL != isScriptRTL
 
     var alignment =
@@ -319,7 +327,7 @@ internal object TextLayoutManager {
     // depending on whether the script is LTR or RTL, ALIGN_NORMAL and ALIGN_OPPOSITE may mean
     // different things
     val swapLeftAndRight =
-        getTextDirectionHeuristic(isRTL(attributedString)).isRtl(spanned, 0, spanned.length)
+        getTextDirectionHeuristic(isRTL(attributedString), spanned).isRtl(spanned, 0, spanned.length)
 
     return when (alignment) {
       Layout.Alignment.ALIGN_NORMAL -> if (swapLeftAndRight) Gravity.RIGHT else Gravity.LEFT
@@ -1316,11 +1324,7 @@ internal object TextLayoutManager {
       height: Float,
       heightYogaMeasureMode: YogaMeasureMode,
   ): CreateLayoutResult {
-    // Paragraphs without a strong character follow the direction of the whole text
-    val textDirection =
-        if (getTextDirectionHeuristic(isRTL(attributedString)).isRtl(text, 0, text.length))
-            TextDirectionHeuristics.FIRSTSTRONG_RTL
-        else TextDirectionHeuristics.FIRSTSTRONG_LTR
+    val textDirection = getTextDirectionHeuristic(isRTL(attributedString), text)
     var boring = isBoring(text, paint, textDirection)
 
     val textBreakStrategy =
