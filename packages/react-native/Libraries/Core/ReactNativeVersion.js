@@ -28,7 +28,7 @@
 export default class ReactNativeVersion {
   static major: number = 0;
   static minor: number = 89;
-  static patch: number = 0;
+  static patch: number = 1;
   static prerelease: string | null = null;
 
   static getVersionString(): string {

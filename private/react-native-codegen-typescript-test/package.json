@@ -13,7 +13,7 @@
     "prepare": "yarn run build"
   },
   "dependencies": {
-    "@react-native/codegen": "0.89.0"
+    "@react-native/codegen": "0.89.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
