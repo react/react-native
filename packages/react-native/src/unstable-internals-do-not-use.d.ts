@@ -144,6 +144,40 @@ export class HMRClient {
 }
 
 // #endregion
+// #region LogBoxData
+
+interface LogBoxLog {
+  readonly message: unknown;
+  readonly type: string | null | undefined;
+  readonly category: string;
+  readonly componentStack: unknown;
+  readonly stack: unknown;
+  readonly count: number;
+  readonly level: 'warn' | 'error' | 'fatal' | 'syntax';
+  readonly codeFrame: unknown;
+  readonly componentCodeFrame: unknown;
+  readonly isComponentError: boolean;
+  readonly extraData: unknown;
+  readonly symbolicated: unknown;
+  readonly symbolicatedComponentStack: unknown;
+}
+
+/** State store and subscription helpers backing React Native's LogBox overlay. */
+export const LogBoxData: {
+  dismiss(log: LogBoxLog): void;
+  setSelectedLog(proposedNewIndex: number): void;
+  withSubscription(
+    WrappedComponent: React.ComponentType<
+      Readonly<{
+        logs: ReadonlyArray<LogBoxLog>;
+        isDisabled: boolean;
+        selectedLogIndex: number;
+      }>
+    >,
+  ): React.ComponentType<{}>;
+};
+
+// #endregion
 // #region NativeExceptionsManager
 
 interface StackFrame {

@@ -44,6 +44,7 @@ import typeof {colorAttribute} from '../Libraries/Components/View/ReactNativeSty
 import typeof getDevServer from '../Libraries/Core/Devtools/getDevServer';
 import typeof NativeExceptionsManager from '../Libraries/Core/NativeExceptionsManager';
 import typeof AssetSourceResolver from '../Libraries/Image/AssetSourceResolver';
+import typeof * as LogBoxData from '../Libraries/LogBox/Data/LogBoxData';
 import typeof {ConditionallyIgnoredEventHandlers} from '../Libraries/NativeComponent/ViewConfigIgnore';
 import typeof NativeRedBox from '../Libraries/NativeModules/specs/NativeRedBox';
 import typeof NativeSourceCode from '../Libraries/NativeModules/specs/NativeSourceCode';
@@ -98,6 +99,10 @@ module.exports = {
       return require('../Libraries/Utilities/HMRClient').default;
     }
     return require('../Libraries/Utilities/HMRClientProdShim').default;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get LogBoxData(): LogBoxData {
+    return require('../Libraries/LogBox/Data/LogBoxData');
   },
   // $FlowFixMe[unsafe-getters-setters]
   get NativeExceptionsManager(): NativeExceptionsManager {

@@ -23,6 +23,7 @@ export {default as DevLoadingView} from '../Libraries/Utilities/DevLoadingView';
 export {dispatchCommand} from '../Libraries/ReactNative/RendererProxy';
 export {default as getDevServer} from '../Libraries/Core/Devtools/getDevServer';
 export {default as HMRClient} from '../Libraries/Utilities/HMRClient';
+export * as LogBoxData from '../Libraries/LogBox/Data/LogBoxData';
 export {default as NativeExceptionsManager} from '../Libraries/Core/NativeExceptionsManager';
 export {default as NativeRedBox} from '../Libraries/NativeModules/specs/NativeRedBox';
 export {default as NativeSourceCode} from '../Libraries/NativeModules/specs/NativeSourceCode';
