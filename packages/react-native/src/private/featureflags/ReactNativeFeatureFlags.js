@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba5bd0f93e92f23c797d4a633a9f673f>>
+ * @generated SignedSource<<54854c2b0b8411d20550736565a11116>>
  * @flow strict
  * @noformat
  */
@@ -377,7 +377,7 @@ export const enableImmediateUpdateModeForScrollContentView: Getter<boolean> = cr
 /**
  * When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.
  */
-export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', false);
+export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', true);
 /**
  * Enable ref.focus() and ref.blur() for all views, not just TextInput.
  */

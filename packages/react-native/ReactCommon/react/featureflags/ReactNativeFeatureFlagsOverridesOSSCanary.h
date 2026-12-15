@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a3cc5f84658b092e29d6ef700bccc7e2>>
+ * @generated SignedSource<<4cfdfec36e755c84cbf0f60b4d2deaca>>
  */
 
 /**
@@ -34,10 +34,6 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
   }
 
   bool enableFlushSync() override {
-    return true;
-  }
-
-  bool enableImperativeEvents() override {
     return true;
   }
 
