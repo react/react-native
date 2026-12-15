@@ -683,6 +683,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   // `backgroundImage`
   if (oldViewProps.backgroundImage != newViewProps.backgroundImage ||
       oldViewProps.backgroundPosition != newViewProps.backgroundPosition ||
+      oldViewProps.backgroundClip != newViewProps.backgroundClip ||
       oldViewProps.backgroundRepeat != newViewProps.backgroundRepeat ||
       oldViewProps.backgroundSize != newViewProps.backgroundSize) {
     needsInvalidateLayer = YES;
@@ -1256,6 +1257,36 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           (colorComponentsFromColor(borderMetrics.borderColors.left).alpha == 0 &&
            (*borderMetrics.borderColors.left).getUIColor() != nullptr));
 
+  // Clip only the paint. Background positioning and child clipping are independent.
+  auto backgroundInsets = [&](size_t index) {
+    const auto &clips = _props->backgroundClip;
+    if (!clips.empty()) {
+      const auto &clip = clips[index % clips.size()];
+      if (clip == "padding-box") {
+        return RCTUIEdgeInsetsFromEdgeInsets(_layoutMetrics.borderWidth);
+      }
+      if (clip == "content-box") {
+        return RCTUIEdgeInsetsFromEdgeInsets(_layoutMetrics.contentInsets);
+      }
+    }
+    return UIEdgeInsetsZero;
+  };
+  auto clipBackground = [&](CALayer *background, UIEdgeInsets insets) {
+    if (UIEdgeInsetsEqualToEdgeInsets(insets, UIEdgeInsetsZero)) {
+      [self shapeLayerToMatchView:background borderMetrics:borderMetrics];
+      return;
+    }
+    background.frame = layer.bounds;
+    background.cornerRadius = 0;
+    CGRect rect = UIEdgeInsetsInsetRect(background.bounds, insets);
+    background.mask = CGRectIsEmpty(rect)
+        ? [CAShapeLayer layer]
+        : [self createMaskLayer:rect
+                   cornerInsets:RCTGetCornerInsets(RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), insets)];
+  };
+
+  // The bottom image's clip also applies to the color, or the first clip without images.
+  const auto colorInsets = backgroundInsets(_props->backgroundImage.empty() ? 0 : _props->backgroundImage.size() - 1);
   // background color
   UIColor *backgroundColor = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
   // The reason we sometimes do not set self.layer's backgroundColor is because
@@ -1264,7 +1295,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   // we want. If we mask self.layer to this path, we would be clipping subviews
   // which we may not want to do. The generalized solution in this case is just
   // create a new layer
-  if (useCoreAnimationBorderRendering) {
+  if (useCoreAnimationBorderRendering && UIEdgeInsetsEqualToEdgeInsets(colorInsets, UIEdgeInsetsZero)) {
     [_backgroundColorLayer removeFromSuperlayer];
     _backgroundColorLayer = nil;
     layer.backgroundColor = backgroundColor.CGColor;
@@ -1275,7 +1306,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
       [layer addSublayer:_backgroundColorLayer];
     }
-    [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
+    clipBackground(_backgroundColorLayer, colorInsets);
     _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
     [_backgroundColorLayer removeAllAnimations];
   }
@@ -1427,11 +1458,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   // background image
   [self clearExistingBackgroundImageLayers];
   if (!_props->backgroundImage.empty()) {
-    const auto borderMetricsBI = _props->resolveBorderMetrics(_layoutMetrics);
-
     // background-origin: padding-box
     CGRect backgroundPositioningArea = RCTCGRectFromRect(_layoutMetrics.getPaddingFrame());
-    // background-clip: border-box
+    // Keep tile positions stable when the painting clip changes.
     CGRect backgroundPaintingArea = self.layer.bounds;
 
     size_t imageIndex = _props->backgroundImage.size() - 1;
@@ -1497,7 +1526,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                                                      backgroundPosition:backgroundPosition
                                                        backgroundRepeat:backgroundRepeat
                                                               itemLayer:itemLayer];
-        [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
+        clipBackground(backgroundImageLayer, backgroundInsets(imageIndex));
         backgroundImageLayer.masksToBounds = YES;
         backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
         [layer addSublayer:backgroundImageLayer];
