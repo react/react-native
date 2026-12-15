@@ -98,4 +98,6 @@ public class BackgroundImageLayer() {
           null
         }
   }
+
+  public fun getShader(width: Float, height: Float): Shader = gradient.getShader(width, height)
 }
