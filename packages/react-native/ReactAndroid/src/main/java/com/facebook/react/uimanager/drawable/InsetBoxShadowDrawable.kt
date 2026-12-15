@@ -25,6 +25,7 @@ import com.facebook.react.uimanager.style.BorderInsets
 import com.facebook.react.uimanager.style.BorderRadiusStyle
 import com.facebook.react.uimanager.style.ComputedBorderRadius
 import com.facebook.react.uimanager.style.CornerRadii
+import com.facebook.react.uimanager.style.addBorderContour
 import kotlin.math.roundToInt
 
 internal const val MIN_INSET_BOX_SHADOW_SDK_VERSION = 29
@@ -92,17 +93,20 @@ internal class InsetBoxShadowDrawable(
             bounds.right - (computedBorderInsets?.right ?: 0f),
             bounds.bottom - (computedBorderInsets?.bottom ?: 0f),
         )
+    val customShape = borderRadius?.cornerShape?.resolve(layoutDirection) != null
+    fun clipRadius(radius: Float, inset: Float?) =
+        if (customShape) radius else innerRadius(radius, inset)
     val paddingBoxRadii =
         computedBorderRadii?.let {
           floatArrayOf(
-              innerRadius(it.topLeft.horizontal, computedBorderInsets?.left),
-              innerRadius(it.topLeft.vertical, computedBorderInsets?.top),
-              innerRadius(it.topRight.horizontal, computedBorderInsets?.right),
-              innerRadius(it.topRight.vertical, computedBorderInsets?.top),
-              innerRadius(it.bottomRight.horizontal, computedBorderInsets?.right),
-              innerRadius(it.bottomRight.vertical, computedBorderInsets?.bottom),
-              innerRadius(it.bottomLeft.horizontal, computedBorderInsets?.left),
-              innerRadius(it.bottomLeft.vertical, computedBorderInsets?.bottom),
+              clipRadius(it.topLeft.horizontal, computedBorderInsets?.left),
+              clipRadius(it.topLeft.vertical, computedBorderInsets?.top),
+              clipRadius(it.topRight.horizontal, computedBorderInsets?.right),
+              clipRadius(it.topRight.vertical, computedBorderInsets?.top),
+              clipRadius(it.bottomRight.horizontal, computedBorderInsets?.right),
+              clipRadius(it.bottomRight.vertical, computedBorderInsets?.bottom),
+              clipRadius(it.bottomLeft.horizontal, computedBorderInsets?.left),
+              clipRadius(it.bottomLeft.vertical, computedBorderInsets?.bottom),
           )
         }
 
@@ -132,13 +136,44 @@ internal class InsetBoxShadowDrawable(
     canvas.save().let { saveCount ->
       if (paddingBoxRadii != null) {
         canvas.clipPath(
-            Path().apply { addRoundRect(paddingBoxRect, paddingBoxRadii, Path.Direction.CW) },
+            Path().apply {
+              addBorderContour(
+                  borderRadius,
+                  layoutDirection,
+                  paddingBoxRect,
+                  paddingBoxRadii,
+                  Path.Direction.CW,
+                  insets = computedBorderInsets,
+              )
+            },
         )
 
-        val innerRadii =
-            paddingBoxRadii.map { adjustRadiusForSpread(it, -spreadExtent) }.toFloatArray()
-
-        canvas.drawDoubleRoundRect(outerRect, ZERO_RADII, innerRect, innerRadii, shadowPaint)
+        if (!customShape) {
+          val innerRadii =
+              paddingBoxRadii.map { adjustRadiusForSpread(it, -spreadExtent) }.toFloatArray()
+          canvas.drawDoubleRoundRect(outerRect, ZERO_RADII, innerRect, innerRadii, shadowPaint)
+        } else {
+          val shadow =
+              Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addRect(outerRect, Path.Direction.CW)
+                addBorderContour(
+                    borderRadius,
+                    layoutDirection,
+                    innerRect,
+                    paddingBoxRadii,
+                    Path.Direction.CW,
+                    insets =
+                        RectF(
+                            (computedBorderInsets?.left ?: 0f) + spreadExtent,
+                            (computedBorderInsets?.top ?: 0f) + spreadExtent,
+                            (computedBorderInsets?.right ?: 0f) + spreadExtent,
+                            (computedBorderInsets?.bottom ?: 0f) + spreadExtent,
+                        ),
+                )
+              }
+          canvas.drawPath(shadow, shadowPaint)
+        }
       } else {
         canvas.clipRect(paddingBoxRect)
         canvas.drawDoubleRoundRect(outerRect, ZERO_RADII, innerRect, ZERO_RADII, shadowPaint)

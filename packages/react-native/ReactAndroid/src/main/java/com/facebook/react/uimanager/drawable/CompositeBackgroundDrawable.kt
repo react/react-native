@@ -22,6 +22,7 @@ import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.style.BorderInsets
 import com.facebook.react.uimanager.style.BorderRadiusStyle
+import com.facebook.react.uimanager.style.addBorderContour
 
 /**
  * CompositeBackgroundDrawable can overlay multiple different layers, shadows, and native effects
@@ -218,7 +219,10 @@ internal class CompositeBackgroundDrawable(
               bounds.height().pxToDp(),
           )
 
-      val computedBorderInsets = borderInsets?.resolve(layoutDirection, context)
+      // Custom contours already use the constrained outer radii of the border box.
+      val hasCornerShape = borderRadius?.cornerShape?.resolve(layoutDirection) != null
+      val computedBorderInsets =
+          if (hasCornerShape) null else borderInsets?.resolve(layoutDirection, context)
 
       val radii =
           computedBorderRadius?.let {
@@ -237,18 +241,29 @@ internal class CompositeBackgroundDrawable(
       // Four equal circular corners describe the same shape as the rounded path below, without
       // building a path. Like the path, a radius larger than half the shorter side is reduced to
       // it.
-      if (radii != null && radii.all { it == radii[0] }) {
+      if (!hasCornerShape && radii != null && radii.all { it == radii[0] }) {
         outline.setRoundRect(bounds, minOf(radii[0], minOf(bounds.width(), bounds.height()) / 2f))
         return
       }
 
       val pathForOutline = Path()
-      radii?.let { pathForOutline.addRoundRect(RectF(bounds), it, Path.Direction.CW) }
+      radii?.let {
+        pathForOutline.addBorderContour(
+            borderRadius,
+            layoutDirection,
+            RectF(bounds),
+            it,
+            Path.Direction.CW,
+        )
+      }
 
+      @Suppress("DEPRECATION")
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         outline.setPath(pathForOutline)
+      } else if (Build.VERSION.SDK_INT >= 29 || pathForOutline.isConvex) {
+        outline.setConvexPath(pathForOutline)
       } else {
-        @Suppress("DEPRECATION") outline.setConvexPath(pathForOutline)
+        outline.setEmpty()
       }
     } else {
       outline.setRect(bounds)
@@ -261,6 +276,8 @@ internal class CompositeBackgroundDrawable(
    * round rect [getOutline] describes. Returns null otherwise.
    */
   fun getUniformBorderRadiusWithoutBorder(): Float? {
+    // API 28–29 can clip round rect outlines but cannot clip arbitrary paths.
+    if (borderRadius?.cornerShape?.resolve(layoutDirection) != null) return null
     val computedBorderInsets = borderInsets?.resolve(layoutDirection, context)
     if (
         computedBorderInsets != null &&

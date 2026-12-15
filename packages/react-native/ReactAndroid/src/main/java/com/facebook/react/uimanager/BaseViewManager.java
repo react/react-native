@@ -37,6 +37,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags;
 import com.facebook.react.uimanager.ReactAccessibilityDelegate.AccessibilityRole;
 import com.facebook.react.uimanager.ReactAccessibilityDelegate.Role;
 import com.facebook.react.uimanager.annotations.ReactProp;
+import com.facebook.react.uimanager.annotations.ReactPropGroup;
 import com.facebook.react.uimanager.events.BlurEvent;
 import com.facebook.react.uimanager.events.EventDispatcher;
 import com.facebook.react.uimanager.events.FocusEvent;
@@ -262,6 +263,38 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       customType = "Color")
   public void setBackgroundColor(@NonNull T view, @ColorInt int backgroundColor) {
     BackgroundStyleApplicator.setBackgroundColor(view, backgroundColor);
+  }
+
+  // Keep the indices in sync with CornerShapeDeclarations::names.
+  @ReactPropGroup(
+      names = {
+        "cornerShape",
+        "cornerTopShape",
+        "cornerRightShape",
+        "cornerBottomShape",
+        "cornerLeftShape",
+        "cornerBlockStartShape",
+        "cornerInlineEndShape",
+        "cornerBlockEndShape",
+        "cornerInlineStartShape",
+        "cornerTopLeftShape",
+        "cornerTopRightShape",
+        "cornerBottomRightShape",
+        "cornerBottomLeftShape",
+        "cornerStartStartShape",
+        "cornerStartEndShape",
+        "cornerEndEndShape",
+        "cornerEndStartShape",
+      })
+  public void setCornerShape(@NonNull T view, int index, Dynamic value) {
+    Object declaration =
+        switch (value.getType()) {
+          case String -> value.asString();
+          case Map -> value.asMap();
+          case Array -> value.asArray();
+          default -> null;
+        };
+    BackgroundStyleApplicator.setCornerShape(view, index, declaration);
   }
 
   @ReactProp(name = ViewProps.FILTER, customType = "Filter")

@@ -30,6 +30,7 @@ import com.facebook.react.uimanager.style.BackgroundRepeatKeyword
 import com.facebook.react.uimanager.style.BackgroundSize
 import com.facebook.react.uimanager.style.BorderInsets
 import com.facebook.react.uimanager.style.BorderRadiusStyle
+import com.facebook.react.uimanager.style.addBorderContour
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
@@ -446,7 +447,9 @@ internal class BackgroundImageDrawable(
     if (borderRadius?.hasRoundedBorders() == true) {
       val paintingArea = backgroundPaintingArea ?: return
       backgroundImageClipPath = Path()
-      backgroundImageClipPath?.addRoundRect(
+      backgroundImageClipPath?.addBorderContour(
+          borderRadius,
+          layoutDirection,
           paintingArea,
           floatArrayOf(
               computedBorderRadius?.topLeft?.horizontal?.dpToPx() ?: 0f,

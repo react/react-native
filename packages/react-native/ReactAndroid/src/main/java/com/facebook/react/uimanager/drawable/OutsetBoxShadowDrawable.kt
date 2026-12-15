@@ -24,6 +24,7 @@ import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.style.BorderRadiusStyle
 import com.facebook.react.uimanager.style.ComputedBorderRadius
 import com.facebook.react.uimanager.style.CornerRadii
+import com.facebook.react.uimanager.style.addBorderContour
 import kotlin.math.roundToInt
 
 internal const val MIN_OUTSET_BOX_SHADOW_SDK_VERSION = 28
@@ -122,7 +123,9 @@ internal class OutsetBoxShadowDrawable(
     val subpixelInsetBounds = RectF(bounds).apply { inset(0.4f, 0.4f) }
     canvas.clipOutPath(
         Path().apply {
-          addRoundRect(
+          addBorderContour(
+              borderRadius,
+              layoutDirection,
               subpixelInsetBounds,
               floatArrayOf(
                   computedBorderRadii.topLeft.horizontal,
@@ -139,21 +142,29 @@ internal class OutsetBoxShadowDrawable(
         },
     )
 
+    val shape = borderRadius?.cornerShape?.resolve(layoutDirection)
+    fun shadowRadius(radius: Float) =
+        if (shape == null) adjustRadiusForSpread(radius, spreadExtent) else radius
     canvas.drawPath(
         Path().apply {
-          addRoundRect(
+          addBorderContour(
+              borderRadius,
+              layoutDirection,
               shadowRect,
               floatArrayOf(
-                  adjustRadiusForSpread(computedBorderRadii.topLeft.horizontal, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.topLeft.vertical, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.topRight.horizontal, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.topRight.vertical, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.bottomRight.horizontal, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.bottomRight.vertical, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.bottomLeft.horizontal, spreadExtent),
-                  adjustRadiusForSpread(computedBorderRadii.bottomLeft.vertical, spreadExtent),
+                  shadowRadius(computedBorderRadii.topLeft.horizontal),
+                  shadowRadius(computedBorderRadii.topLeft.vertical),
+                  shadowRadius(computedBorderRadii.topRight.horizontal),
+                  shadowRadius(computedBorderRadii.topRight.vertical),
+                  shadowRadius(computedBorderRadii.bottomRight.horizontal),
+                  shadowRadius(computedBorderRadii.bottomRight.vertical),
+                  shadowRadius(computedBorderRadii.bottomLeft.horizontal),
+                  shadowRadius(computedBorderRadii.bottomLeft.vertical),
               ),
               Path.Direction.CW,
+              insets =
+                  if (shape == null) null
+                  else RectF(-spreadExtent, -spreadExtent, -spreadExtent, -spreadExtent),
           )
         },
         shadowPaint,

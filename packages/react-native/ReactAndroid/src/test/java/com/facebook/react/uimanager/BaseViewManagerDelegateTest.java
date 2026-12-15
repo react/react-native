@@ -7,14 +7,19 @@
 
 package com.facebook.react.uimanager;
 
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.graphics.Color;
+import android.view.View;
+import com.facebook.react.bridge.Dynamic;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactTestHelper;
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags;
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests;
+import com.facebook.react.uimanager.annotations.ReactPropGroup;
 import com.facebook.react.views.view.ReactViewGroup;
 import com.facebook.react.views.view.ReactViewManager;
 import com.facebook.testutils.shadows.ShadowSoLoader;
@@ -47,6 +52,27 @@ public class BaseViewManagerDelegateTest {
   @After
   public void tearDown() {
     ReactNativeFeatureFlags.dangerouslyReset();
+  }
+
+  @Test
+  public void cornerShapePropsUseManagerIndices() throws NoSuchMethodException {
+    String[] names =
+        BaseViewManager.class
+            .getMethod("setCornerShape", View.class, int.class, Dynamic.class)
+            .getAnnotation(ReactPropGroup.class)
+            .names();
+
+    for (int i = 0; i < names.length; i++) {
+      delegate.setProperty(view, names[i], "bevel");
+      verify(viewManager)
+          .setCornerShape(eq(view), eq(i), argThat(v -> "bevel".equals(v.asString())));
+    }
+  }
+
+  @Test
+  public void cornerShapeRemovalReachesManager() {
+    delegate.setProperty(view, "cornerShape", null);
+    verify(viewManager).setCornerShape(eq(view), eq(0), argThat(Dynamic::isNull));
   }
 
   @Test

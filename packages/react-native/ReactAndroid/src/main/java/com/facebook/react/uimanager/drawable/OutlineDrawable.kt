@@ -169,6 +169,54 @@ internal class OutlineDrawable(
   }
 
   private fun drawRoundedOutline(canvas: Canvas) {
+    val shape = borderRadius?.cornerShape
+    val parameters = shape?.resolve(layoutDirection)
+    if (shape != null && parameters != null) {
+      // Both edges are offsets of the original border box. A centered stroke
+      // alone can flatten the inner corner or protrude beyond the outer edge.
+      val innerInset = -outlineOffset
+      val outerInset = innerInset - outlineWidth
+      val innerRect = RectF(bounds).apply { inset(innerInset, innerInset) }
+      val outerRect = RectF(bounds).apply { inset(outerInset, outerInset) }
+      shape.addContours(
+          pathForOutline,
+          innerRect,
+          parameters,
+          checkNotNull(computedBorderRadius),
+          RectF(innerInset, innerInset, innerInset, innerInset),
+          outerPath = pathForOutline,
+          outerRect = outerRect,
+          outerInset = outerInset,
+      )
+      pathForOutline.fillType = Path.FillType.EVEN_ODD
+      if (outlineStyle == OutlineStyle.SOLID) {
+        outlinePaint.style = Paint.Style.FILL
+        canvas.drawPath(pathForOutline, outlinePaint)
+        outlinePaint.style = Paint.Style.STROKE
+        pathForOutline.fillType = Path.FillType.WINDING
+        return
+      }
+
+      val saveCount = canvas.save()
+      canvas.clipPath(pathForOutline)
+      pathForOutline.reset()
+      pathForOutline.fillType = Path.FillType.WINDING
+      // Center the stroke in the clip band. The usual gap adjustment would
+      // move part of the stroke behind the inner clip edge.
+      val centerInset = innerInset - outlineWidth * 0.5f
+      tempRectForOutline.set(bounds)
+      tempRectForOutline.inset(centerInset, centerInset)
+      shape.addContours(
+          pathForOutline,
+          tempRectForOutline,
+          parameters,
+          checkNotNull(computedBorderRadius),
+          RectF(centerInset, centerInset, centerInset, centerInset),
+      )
+      canvas.drawPath(pathForOutline, outlinePaint)
+      canvas.restoreToCount(saveCount)
+      return
+    }
     val topLeftRadius = computedBorderRadius?.topLeft?.toPixelFromDIP() ?: CornerRadii(0f, 0f)
     val topRightRadius = computedBorderRadius?.topRight?.toPixelFromDIP() ?: CornerRadii(0f, 0f)
     val bottomLeftRadius = computedBorderRadius?.bottomLeft?.toPixelFromDIP() ?: CornerRadii(0f, 0f)
