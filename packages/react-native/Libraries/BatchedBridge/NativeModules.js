@@ -12,7 +12,6 @@
 
 import type {ExtendedError} from '../Core/ExtendedError';
 
-const BatchedBridge = require('./BatchedBridge').default;
 const invariant = require('invariant');
 
 export type ModuleConfig = [
@@ -77,14 +76,17 @@ function genModule(
   }
 
   if (__DEV__) {
+    const BatchedBridge = require('./BatchedBridge').default;
     BatchedBridge.createDebugLookup(moduleID, moduleName, methods);
   }
 
   return {name: moduleName, module};
 }
 
-// export this method as a global so we can call it from native
-global.__fbGenNativeModule = genModule;
+if (global.RN$Bridgeless !== true) {
+  const {polyfillGlobal} = require('../Utilities/PolyfillFunctions');
+  polyfillGlobal('__fbGenNativeModule', () => genModule);
+}
 
 function loadModule(name: string, moduleID: number): ?{...} {
   invariant(
@@ -100,6 +102,7 @@ function genMethod(moduleID: number, methodID: number, type: MethodType) {
   let fn = null;
   if (type === 'promise') {
     fn = function promiseMethodWrapper(...args: Array<unknown>) {
+      const BatchedBridge = require('./BatchedBridge').default;
       // In case we reject, capture a useful stack trace here.
       // $FlowFixMe[incompatible-type]
       const enqueueingFrameError: ExtendedError = new Error();
@@ -141,6 +144,7 @@ function genMethod(moduleID: number, methodID: number, type: MethodType) {
       // $FlowFixMe[unsafe-addition]
       const callbackCount = hasSuccessCallback + hasErrorCallback;
       const newArgs = args.slice(0, args.length - callbackCount);
+      const BatchedBridge = require('./BatchedBridge').default;
       if (type === 'sync') {
         return BatchedBridge.callNativeSyncHook(
           moduleID,
