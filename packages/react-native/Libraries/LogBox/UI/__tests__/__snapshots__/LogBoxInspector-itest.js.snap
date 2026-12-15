@@ -12,7 +12,6 @@ exports[`LogBoxInspector should render fatal with selectedIndex 2 1`] = `
     experimental_onSafeAreaInsetsChange="true"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       alignItems="center"
       aspectRatio="1"
@@ -50,7 +49,6 @@ exports[`LogBoxInspector should render fatal with selectedIndex 2 1`] = `
       Log 3 of 3
     </rn-paragraph>
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       alignItems="center"
       aspectRatio="1"
@@ -137,7 +135,6 @@ exports[`LogBoxInspector should render fatal with selectedIndex 2 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_dismiss"
       >
@@ -160,7 +157,6 @@ exports[`LogBoxInspector should render fatal with selectedIndex 2 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_minimize"
       >
@@ -183,7 +179,6 @@ exports[`LogBoxInspector should render fatal with selectedIndex 2 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_copy"
       >
@@ -219,7 +214,6 @@ exports[`LogBoxInspector should render warning with selectedIndex 0 1`] = `
     experimental_onSafeAreaInsetsChange="true"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       alignItems="center"
       aspectRatio="1"
@@ -257,7 +251,6 @@ exports[`LogBoxInspector should render warning with selectedIndex 0 1`] = `
       Log 1 of 3
     </rn-paragraph>
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       alignItems="center"
       aspectRatio="1"
@@ -344,7 +337,6 @@ exports[`LogBoxInspector should render warning with selectedIndex 0 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_dismiss"
       >
@@ -367,7 +359,6 @@ exports[`LogBoxInspector should render warning with selectedIndex 0 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_minimize"
       >
@@ -390,7 +381,6 @@ exports[`LogBoxInspector should render warning with selectedIndex 0 1`] = `
       flex="1"
     >
       <rn-view
-        accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         accessible="true"
         nativeID="logbox_footer_button_copy"
       >

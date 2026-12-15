@@ -2,7 +2,6 @@
 
 exports[`LogBoxInspectorSourceMapStatus should render for failed 1`] = `
 <rn-view
-  accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
   accessible="true"
   alignItems="center"
   flexDirection="row"
@@ -38,7 +37,6 @@ exports[`LogBoxInspectorSourceMapStatus should render for failed 1`] = `
 
 exports[`LogBoxInspectorSourceMapStatus should render for pending 1`] = `
 <rn-view
-  accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
   accessible="true"
   alignItems="center"
   flexDirection="row"

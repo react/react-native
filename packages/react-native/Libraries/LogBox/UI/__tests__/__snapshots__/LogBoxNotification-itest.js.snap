@@ -10,7 +10,6 @@ exports[`LogBoxNotification should render log 1`] = `
   width="100%"
 >
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     backgroundColor="rgba(51, 51, 51, 1)"
     height="48"
@@ -78,7 +77,6 @@ exports[`LogBoxNotification should render log 1`] = `
       </rn-text>
     </rn-paragraph>
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       alignItems="center"
       alignSelf="flex-end"

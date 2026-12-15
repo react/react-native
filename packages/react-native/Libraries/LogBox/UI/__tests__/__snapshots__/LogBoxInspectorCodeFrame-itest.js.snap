@@ -195,7 +195,6 @@ exports[`LogBoxInspectorCodeFrame should dedupe if code frames are the same 1`] 
     </rn-androidHorizontalScrollContentView>
   </rn-scrollView>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     paddingBottom="10"
     paddingTop="10"
@@ -371,7 +370,6 @@ exports[`LogBoxInspectorCodeFrame should render a code frame 1`] = `
     </rn-androidHorizontalScrollContentView>
   </rn-scrollView>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     paddingBottom="10"
     paddingTop="10"
@@ -547,7 +545,6 @@ exports[`LogBoxInspectorCodeFrame should render a code frame without a location 
     </rn-androidHorizontalScrollContentView>
   </rn-scrollView>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     paddingBottom="10"
     paddingTop="10"
@@ -767,7 +764,6 @@ exports[`LogBoxInspectorCodeFrame should render both a code frame and a componen
     </rn-androidHorizontalScrollContentView>
   </rn-scrollView>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     paddingBottom="10"
     paddingTop="10"
@@ -967,7 +963,6 @@ exports[`LogBoxInspectorCodeFrame should render both a code frame and a componen
     </rn-androidHorizontalScrollContentView>
   </rn-scrollView>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     paddingBottom="10"
     paddingTop="10"
