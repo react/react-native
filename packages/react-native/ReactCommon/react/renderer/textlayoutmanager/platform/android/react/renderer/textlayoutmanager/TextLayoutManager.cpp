@@ -41,8 +41,8 @@ int countAttachments(const AttributedString& attributedString) {
 
 Size measureText(
     const std::shared_ptr<const ContextContainer>& contextContainer,
-    MapBuffer attributedString,
-    MapBuffer paragraphAttributes,
+    const MapBuffer& attributedString,
+    const MapBuffer& paragraphAttributes,
     float minWidth,
     float maxWidth,
     float minHeight,
@@ -54,18 +54,18 @@ Size measureText(
   static auto measure =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
           ->getMethod<jlong(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
+              jni::JByteBuffer::javaobject,
+              jni::JByteBuffer::javaobject,
               jfloat,
               jfloat,
               jfloat,
               jfloat,
-              jfloatArray)>("measureText");
+              jfloatArray)>("measureTextFromByteBuffers");
 
   auto attributedStringBuffer =
-      JReadableMapBuffer::createWithContents(std::move(attributedString));
+      JReadableMapBuffer::wrapAsByteBuffer(attributedString);
   auto paragraphAttributesBuffer =
-      JReadableMapBuffer::createWithContents(std::move(paragraphAttributes));
+      JReadableMapBuffer::wrapAsByteBuffer(paragraphAttributes);
 
   return yogaMeassureToSize(measure(
       fabricUIManager,
@@ -103,8 +103,8 @@ TextMeasurement doMeasure(
 
   auto size = measureText(
       contextContainer,
-      std::move(attributedStringMap),
-      std::move(paragraphAttributesMap),
+      attributedStringMap,
+      paragraphAttributesMap,
       minimumSize.width,
       maximumSize.width,
       minimumSize.height,
@@ -214,10 +214,12 @@ TextMeasurement TextLayoutManager::measureCachedSpannableById(
   // TODO: this is always sourced from an int, and Java expects an int
   localDataBuilder.putInt(AS_KEY_CACHE_ID, static_cast<int32_t>(cacheId));
 
+  auto localDataMap = localDataBuilder.build();
+  auto paragraphAttributesMap = toMapBuffer(paragraphAttributes);
   auto size = measureText(
       contextContainer_,
-      localDataBuilder.build(),
-      toMapBuffer(paragraphAttributes),
+      localDataMap,
+      paragraphAttributesMap,
       minimumSize.width,
       maximumSize.width,
       minimumSize.height,
@@ -292,12 +294,12 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   static auto prepareTextLayout =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
           ->getMethod<JPreparedLayout::javaobject(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
+              jni::JByteBuffer::javaobject,
+              jni::JByteBuffer::javaobject,
               jfloat,
               jfloat,
               jfloat,
-              jfloat)>("prepareTextLayout");
+              jfloat)>("prepareTextLayoutFromByteBuffers");
 
   static auto reusePreparedLayoutWithNewReactTags =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
@@ -313,10 +315,12 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
       [&]() {
         auto fabricUIManager =
             contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
-        auto attributedStringMB = JReadableMapBuffer::createWithContents(
-            toMapBuffer(attributedString));
-        auto paragraphAttributesMB = JReadableMapBuffer::createWithContents(
-            toMapBuffer(paragraphAttributes));
+        auto attributedStringMap = toMapBuffer(attributedString);
+        auto paragraphAttributesMap = toMapBuffer(paragraphAttributes);
+        auto attributedStringMB =
+            JReadableMapBuffer::wrapAsByteBuffer(attributedStringMap);
+        auto paragraphAttributesMB =
+            JReadableMapBuffer::wrapAsByteBuffer(paragraphAttributesMap);
 
         auto minimumSize = layoutConstraints.minimumSize;
         auto maximumSize = layoutConstraints.maximumSize;

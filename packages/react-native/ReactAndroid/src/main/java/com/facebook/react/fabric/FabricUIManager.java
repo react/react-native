@@ -53,6 +53,8 @@ import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.common.annotations.UnstableReactNativeAPI;
 import com.facebook.react.common.build.ReactBuildConfig;
+import com.facebook.react.common.mapbuffer.ByteBufferMapBuffer;
+import com.facebook.react.common.mapbuffer.MapBuffer;
 import com.facebook.react.common.mapbuffer.ReadableMapBuffer;
 import com.facebook.react.fabric.events.EventEmitterWrapper;
 import com.facebook.react.fabric.events.FabricEventEmitter;
@@ -101,6 +103,7 @@ import com.facebook.react.views.text.ReactTextViewManagerCallback;
 import com.facebook.react.views.text.ReactTypefaceUtils;
 import com.facebook.react.views.text.TextEffectRegistry;
 import com.facebook.react.views.text.TextLayoutManager;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -700,6 +703,45 @@ public class FabricUIManager
       float minHeight,
       float maxHeight,
       @Nullable float[] attachmentsPositions) {
+    return measureTextInternal(
+        attributedString,
+        paragraphAttributes,
+        minWidth,
+        maxWidth,
+        minHeight,
+        maxHeight,
+        attachmentsPositions);
+  }
+
+  @AnyThread
+  @ThreadConfined(ANY)
+  private long measureTextFromByteBuffers(
+      ByteBuffer attributedString,
+      ByteBuffer paragraphAttributes,
+      float minWidth,
+      float maxWidth,
+      float minHeight,
+      float maxHeight,
+      @Nullable float[] attachmentsPositions) {
+    return measureTextInternal(
+        ByteBufferMapBuffer.wrap(attributedString),
+        ByteBufferMapBuffer.wrap(paragraphAttributes),
+        minWidth,
+        maxWidth,
+        minHeight,
+        maxHeight,
+        attachmentsPositions);
+  }
+
+  // Caller-owned MapBuffer arguments (and any nested sub-views) must not be retained past return.
+  private long measureTextInternal(
+      MapBuffer attributedString,
+      MapBuffer paragraphAttributes,
+      float minWidth,
+      float maxWidth,
+      float minHeight,
+      float maxHeight,
+      @Nullable float[] attachmentsPositions) {
     return TextLayoutManager.measureText(
         getCachedAssets(),
         ReactTypefaceUtils.getFontWeightAdjustment(mReactApplicationContext),
@@ -721,6 +763,36 @@ public class FabricUIManager
   public PreparedLayout prepareTextLayout(
       ReadableMapBuffer attributedString,
       ReadableMapBuffer paragraphAttributes,
+      float minWidth,
+      float maxWidth,
+      float minHeight,
+      float maxHeight) {
+    return prepareTextLayoutInternal(
+        attributedString, paragraphAttributes, minWidth, maxWidth, minHeight, maxHeight);
+  }
+
+  @AnyThread
+  @ThreadConfined(ANY)
+  private PreparedLayout prepareTextLayoutFromByteBuffers(
+      ByteBuffer attributedString,
+      ByteBuffer paragraphAttributes,
+      float minWidth,
+      float maxWidth,
+      float minHeight,
+      float maxHeight) {
+    return prepareTextLayoutInternal(
+        ByteBufferMapBuffer.wrap(attributedString),
+        ByteBufferMapBuffer.wrap(paragraphAttributes),
+        minWidth,
+        maxWidth,
+        minHeight,
+        maxHeight);
+  }
+
+  // Caller-owned MapBuffer arguments (and any nested sub-views) must not be retained past return.
+  private PreparedLayout prepareTextLayoutInternal(
+      MapBuffer attributedString,
+      MapBuffer paragraphAttributes,
       float minWidth,
       float maxWidth,
       float minHeight,
