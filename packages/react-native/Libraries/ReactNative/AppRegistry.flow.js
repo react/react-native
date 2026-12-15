@@ -27,6 +27,7 @@ export type ComponentProviderInstrumentationHook = (
   // $FlowFixMe[unclear-type]
 ) => React.ComponentType<any>;
 export type RootConfig = Readonly<{
+  identifierPrefix?: string,
   onCaughtError?: (
     error: unknown,
     errorInfo: {
