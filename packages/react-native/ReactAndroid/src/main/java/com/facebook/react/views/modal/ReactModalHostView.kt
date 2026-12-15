@@ -266,6 +266,8 @@ public class ReactModalHostView(context: ThemedReactContext) :
     (context as ThemedReactContext).addLifecycleEventListener(this)
     if (contentSized) {
       showOrUpdate()
+    } else {
+      syncSystemAppearanceWithHostWindow()
     }
   }
 
@@ -489,6 +491,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
       updateSystemAppearance()
       window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
       (context as ThemedReactContext).onExtraWindowCreate(window)
+      syncSystemAppearanceWithHostWindow()
     }
   }
 
@@ -576,8 +579,20 @@ public class ReactModalHostView(context: ThemedReactContext) :
   }
 
   /**
-   * Updates the system appearance of the dialog to match the activity that it is being displayed
-   * on.
+   * The Modal can be in another window than the Activity's, for example in a Dialog. The Dialog is
+   * usually shown before this view is attached, when the window that holds it is not known yet, so
+   * the appearance is taken from the Activity first and corrected here.
+   */
+  private fun syncSystemAppearanceWithHostWindow() {
+    val activityWindow = getCurrentActivity()?.window ?: return
+    if (dialog?.isShowing == true && isAttachedToWindow && rootView !== activityWindow.decorView) {
+      updateSystemAppearance()
+    }
+  }
+
+  /**
+   * Updates the system appearance of the dialog to match the window that holds this view, or the
+   * activity if this view is not attached yet.
    */
   private fun updateSystemAppearance() {
     val currentActivity = getCurrentActivity() ?: return
@@ -585,10 +600,15 @@ public class ReactModalHostView(context: ThemedReactContext) :
     val dialogWindow =
         checkNotNull(dialog.window) { "dialog must have window when we call updateProperties" }
     val activityWindow = currentActivity.window
+    val hostDecorView = if (isAttachedToWindow) rootView else activityWindow.decorView
     // Modeled after the version check in StatusBarModule.setStyle
     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
       val activityWindowInsetsController =
           WindowInsetsControllerCompat(activityWindow, activityWindow.decorView)
+      val hostWindowInsetsController =
+          hostDecorView.windowInsetsController?.let {
+            WindowInsetsControllerCompat.toWindowInsetsControllerCompat(it)
+          } ?: activityWindowInsetsController
       val dialogWindowInsetsController =
           WindowInsetsControllerCompat(dialogWindow, dialogWindow.decorView)
 
@@ -600,29 +620,29 @@ public class ReactModalHostView(context: ThemedReactContext) :
       }
 
       dialogWindowInsetsController.isAppearanceLightStatusBars =
-          activityWindowInsetsController.isAppearanceLightStatusBars
+          hostWindowInsetsController.isAppearanceLightStatusBars
 
-      activityWindow.decorView.rootWindowInsets?.let { insets ->
-        val activityRootWindowInsets = WindowInsetsCompat.toWindowInsetsCompat(insets)
-        syncSystemBarsVisibility(activityRootWindowInsets, dialogWindowInsetsController)
+      hostDecorView.rootWindowInsets?.let { insets ->
+        val hostRootWindowInsets = WindowInsetsCompat.toWindowInsetsCompat(insets)
+        syncSystemBarsVisibility(hostRootWindowInsets, dialogWindowInsetsController)
       }
     } else {
-      dialogWindow.decorView.systemUiVisibility = activityWindow.decorView.systemUiVisibility
+      dialogWindow.decorView.systemUiVisibility = hostDecorView.systemUiVisibility
     }
   }
 
   /**
    * Syncs the visibility of the system bars based on their visibility in the root window insets.
-   * This ensures consistency between the system bars visibility in the activity and the dialog.
+   * This ensures consistency between the system bars visibility in the host window and the dialog.
    */
   private fun syncSystemBarsVisibility(
-      activityRootWindowInsets: WindowInsetsCompat,
+      hostRootWindowInsets: WindowInsetsCompat,
       dialogWindowInsetsController: WindowInsetsControllerCompat?,
       types: List<Int> =
           listOf(WindowInsetsCompat.Type.statusBars(), WindowInsetsCompat.Type.navigationBars()),
   ) {
     types.forEach { type ->
-      val isVisible = activityRootWindowInsets.isVisible(type)
+      val isVisible = hostRootWindowInsets.isVisible(type)
       if (isVisible) {
         dialogWindowInsetsController?.show(type)
       } else {
