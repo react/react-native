@@ -1279,19 +1279,45 @@ public:
 
 protected:
   NativeSampleTurboModuleNullableAndOptionalCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleNullableAndOptionalCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
-    methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
-    methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
-    methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
-    methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
-    methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
-    methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
-    methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
-    methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
-    methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
-    methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
-    methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
-    methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    if constexpr (requires { &T::getConstants; }) {
+      methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
+    }
+    if constexpr (requires { &T::voidFunc; }) {
+      methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
+    }
+    if constexpr (requires { &T::getBool; }) {
+      methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
+    }
+    if constexpr (requires { &T::getNumber; }) {
+      methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
+    }
+    if constexpr (requires { &T::getString; }) {
+      methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
+    }
+    if constexpr (requires { &T::getArray; }) {
+      methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
+    }
+    if constexpr (requires { &T::getObject; }) {
+      methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
+    }
+    if constexpr (requires { &T::getObjectShape; }) {
+      methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
+    }
+    if constexpr (requires { &T::getAlias; }) {
+      methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
+    }
+    if constexpr (requires { &T::getRootTag; }) {
+      methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
+    }
+    if constexpr (requires { &T::getValue; }) {
+      methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
+    }
+    if constexpr (requires { &T::getValueWithCallback; }) {
+      methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
+    }
+    if constexpr (requires { &T::getValueWithPromise; }) {
+      methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    }
   }
   
 private:
@@ -1450,19 +1476,45 @@ public:
 
 protected:
   NativeSampleTurboModuleOptionalCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleOptionalCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
-    methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
-    methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
-    methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
-    methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
-    methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
-    methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
-    methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
-    methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
-    methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
-    methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
-    methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
-    methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    if constexpr (requires { &T::getConstants; }) {
+      methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
+    }
+    if constexpr (requires { &T::voidFunc; }) {
+      methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
+    }
+    if constexpr (requires { &T::getBool; }) {
+      methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
+    }
+    if constexpr (requires { &T::getNumber; }) {
+      methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
+    }
+    if constexpr (requires { &T::getString; }) {
+      methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
+    }
+    if constexpr (requires { &T::getArray; }) {
+      methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
+    }
+    if constexpr (requires { &T::getObject; }) {
+      methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
+    }
+    if constexpr (requires { &T::getObjectShape; }) {
+      methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
+    }
+    if constexpr (requires { &T::getAlias; }) {
+      methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
+    }
+    if constexpr (requires { &T::getRootTag; }) {
+      methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
+    }
+    if constexpr (requires { &T::getValue; }) {
+      methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
+    }
+    if constexpr (requires { &T::getValueWithCallback; }) {
+      methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
+    }
+    if constexpr (requires { &T::getValueWithPromise; }) {
+      methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    }
   }
   
 private:
@@ -2890,19 +2942,45 @@ public:
 
 protected:
   NativeSampleTurboModuleNullableAndOptionalCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleNullableAndOptionalCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
-    methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
-    methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
-    methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
-    methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
-    methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
-    methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
-    methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
-    methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
-    methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
-    methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
-    methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
-    methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    if constexpr (requires { &T::getConstants; }) {
+      methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
+    }
+    if constexpr (requires { &T::voidFunc; }) {
+      methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
+    }
+    if constexpr (requires { &T::getBool; }) {
+      methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
+    }
+    if constexpr (requires { &T::getNumber; }) {
+      methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
+    }
+    if constexpr (requires { &T::getString; }) {
+      methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
+    }
+    if constexpr (requires { &T::getArray; }) {
+      methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
+    }
+    if constexpr (requires { &T::getObject; }) {
+      methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
+    }
+    if constexpr (requires { &T::getObjectShape; }) {
+      methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
+    }
+    if constexpr (requires { &T::getAlias; }) {
+      methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
+    }
+    if constexpr (requires { &T::getRootTag; }) {
+      methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
+    }
+    if constexpr (requires { &T::getValue; }) {
+      methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
+    }
+    if constexpr (requires { &T::getValueWithCallback; }) {
+      methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
+    }
+    if constexpr (requires { &T::getValueWithPromise; }) {
+      methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    }
   }
   
 private:
@@ -3061,19 +3139,45 @@ public:
 
 protected:
   NativeSampleTurboModuleOptionalCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleOptionalCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
-    methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
-    methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
-    methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
-    methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
-    methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
-    methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
-    methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
-    methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
-    methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
-    methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
-    methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
-    methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    if constexpr (requires { &T::getConstants; }) {
+      methodMap_[\\"getConstants\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getConstants};
+    }
+    if constexpr (requires { &T::voidFunc; }) {
+      methodMap_[\\"voidFunc\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_voidFunc};
+    }
+    if constexpr (requires { &T::getBool; }) {
+      methodMap_[\\"getBool\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getBool};
+    }
+    if constexpr (requires { &T::getNumber; }) {
+      methodMap_[\\"getNumber\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getNumber};
+    }
+    if constexpr (requires { &T::getString; }) {
+      methodMap_[\\"getString\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getString};
+    }
+    if constexpr (requires { &T::getArray; }) {
+      methodMap_[\\"getArray\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArray};
+    }
+    if constexpr (requires { &T::getObject; }) {
+      methodMap_[\\"getObject\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObject};
+    }
+    if constexpr (requires { &T::getObjectShape; }) {
+      methodMap_[\\"getObjectShape\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getObjectShape};
+    }
+    if constexpr (requires { &T::getAlias; }) {
+      methodMap_[\\"getAlias\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getAlias};
+    }
+    if constexpr (requires { &T::getRootTag; }) {
+      methodMap_[\\"getRootTag\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getRootTag};
+    }
+    if constexpr (requires { &T::getValue; }) {
+      methodMap_[\\"getValue\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_getValue};
+    }
+    if constexpr (requires { &T::getValueWithCallback; }) {
+      methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithCallback};
+    }
+    if constexpr (requires { &T::getValueWithPromise; }) {
+      methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getValueWithPromise};
+    }
   }
   
 private:
