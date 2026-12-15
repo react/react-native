@@ -8,18 +8,23 @@
 package com.facebook.react.views.text
 
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.text.Layout
 import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 import com.facebook.react.R
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.ReactAccessibilityDelegate
 import com.facebook.react.views.text.internal.span.ReactClickableSpan
 import java.text.BreakIterator
@@ -31,6 +36,7 @@ internal class ReactTextViewAccessibilityDelegate(
     originalImportantForAccessibility: Int,
 ) : ReactAccessibilityDelegate(view, originalFocus, originalImportantForAccessibility) {
   private var accessibilityLinks: AccessibilityLinks? = null
+  private var characterLocationProvider: AccessibilityNodeProviderCompat? = null
   private var textTraversal: TextTraversal? = null
 
   init {
@@ -224,6 +230,16 @@ internal class ReactTextViewAccessibilityDelegate(
     // it is holding so TalkBack knows what to announce when focusing it.
     if (host is PreparedLayoutTextView) {
       info.text = host.text
+      if (
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+              host.preparedLayout != null &&
+              ReactNativeFeatureFlags.enablePreparedTextAccessibilityCharacterLocations()
+      ) {
+        val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+        if (key !in info.availableExtraData) {
+          info.availableExtraData = info.availableExtraData + key
+        }
+      }
       if (host.contentDescription.isNullOrEmpty() && !host.text.isNullOrEmpty()) {
         info.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY)
         info.addAction(AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY)
@@ -394,11 +410,18 @@ internal class ReactTextViewAccessibilityDelegate(
     // AccessibilityNodeInfo will be created. Alternatively, we could override
     // onPopulateNodeForHost instead, and have it create an AccessibilityNodeInfo for the host
     // but this is what the default View class does by itself, so we may as well defer to it.
-    if (accessibilityLinks != null) {
-      return superGetAccessibilityNodeProvider(host)
+    if (accessibilityLinks == null) return null
+    val provider = superGetAccessibilityNodeProvider(host) ?: return null
+    if (
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            host !is PreparedLayoutTextView ||
+            !ReactNativeFeatureFlags.enablePreparedTextAccessibilityCharacterLocations()
+    ) {
+      return provider
     }
 
-    return null
+    return characterLocationProvider
+        ?: HostCharacterLocationProvider(host, provider).also { characterLocationProvider = it }
   }
 
   private class TextTraversal(val breaks: BreakIterator, val granularity: Int, var cursor: Int)
@@ -462,6 +485,55 @@ internal class ReactTextViewAccessibilityDelegate(
       var start: Int = 0
       var end: Int = 0
       var id: Int = 0
+    }
+  }
+}
+
+private abstract class ForwardingAccessibilityNodeProvider(
+    private val delegate: AccessibilityNodeProviderCompat,
+) : AccessibilityNodeProviderCompat() {
+  override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfoCompat? =
+      delegate.createAccessibilityNodeInfo(virtualViewId)
+
+  override fun findAccessibilityNodeInfosByText(
+      text: String,
+      virtualViewId: Int,
+  ): List<AccessibilityNodeInfoCompat>? =
+      delegate.findAccessibilityNodeInfosByText(text, virtualViewId)
+
+  override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean =
+      delegate.performAction(virtualViewId, action, arguments)
+
+  override fun findFocus(focus: Int): AccessibilityNodeInfoCompat? = delegate.findFocus(focus)
+
+  override fun addExtraDataToAccessibilityNodeInfo(
+      virtualViewId: Int,
+      info: AccessibilityNodeInfoCompat,
+      extraDataKey: String,
+      arguments: Bundle?,
+  ): Unit =
+      delegate.addExtraDataToAccessibilityNodeInfo(virtualViewId, info, extraDataKey, arguments)
+}
+
+/** Routes requests for the host's character locations to the View that draws the text. */
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private class HostCharacterLocationProvider(
+    private val host: PreparedLayoutTextView,
+    delegate: AccessibilityNodeProviderCompat,
+) : ForwardingAccessibilityNodeProvider(delegate) {
+  override fun addExtraDataToAccessibilityNodeInfo(
+      virtualViewId: Int,
+      info: AccessibilityNodeInfoCompat,
+      extraDataKey: String,
+      arguments: Bundle?,
+  ) {
+    if (
+        virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID &&
+            extraDataKey == AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+    ) {
+      host.addExtraDataToAccessibilityNodeInfo(info.unwrap(), extraDataKey, arguments)
+    } else {
+      super.addExtraDataToAccessibilityNodeInfo(virtualViewId, info, extraDataKey, arguments)
     }
   }
 }

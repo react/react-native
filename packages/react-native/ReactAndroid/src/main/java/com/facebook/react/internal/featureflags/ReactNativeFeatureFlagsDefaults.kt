@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1d37d1a337d9ab4adaed0fa4c0fea29c>>
+ * @generated SignedSource<<81f6fb0566cc836ac079c44f6a129146>>
  */
 
 /**
@@ -124,6 +124,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = false
 
   override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = false
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = false
 
   override fun enablePreparedTextLayout(): Boolean = true
 
