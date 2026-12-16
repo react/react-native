@@ -213,6 +213,32 @@ describe.each([
     }
   });
 
+  it('falls back to a nonempty matrix when a failed job reports all passes and an empty retry list', () => {
+    for (const attempt of [1, 2]) {
+      const predecessor = family + (attempt === 1 ? '' : '_retry_1');
+      const job = caller.jobs[`${family}_retry_${attempt}`];
+      const context = {
+        needs: {
+          [predecessor]: {
+            result: 'failure',
+            outputs: {
+              status: 'success',
+              results: JSON.stringify(passes),
+              'failed-flavors': '[]',
+            },
+          },
+        },
+      };
+      expect(evaluate(job.if, context)).toBe(true);
+      expect(JSON.parse(evaluate(job.with.flavors, context))).toEqual(
+        bothFlavors,
+      );
+      expect(
+        JSON.parse(evaluate(job.with['previous-results'], context)),
+      ).toEqual(passes);
+    }
+  });
+
   it.each([
     ['success', false],
     ['cancellation', true],

@@ -119,7 +119,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_rntester.outputs.status == 'failure' || needs.test_e2e_ios_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_rntester.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_rntester.outputs.results || '{}' }}
       retry-attempt: 1
 
@@ -128,7 +128,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
@@ -201,7 +201,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp.outputs.status == 'failure' || needs.test_e2e_ios_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_templateapp.outputs.results || '{}' }}
       retry-attempt: 1
 
@@ -210,7 +210,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.results || '{}' }}
       retry-attempt: 2
       fail-on-error: true
@@ -324,7 +324,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_rntester.outputs.status == 'failure' || needs.test_e2e_android_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_android_rntester.outputs.failed-flavors || '["debug", "release"]' }}
+      flavors: ${{ needs.test_e2e_android_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester.outputs.failed-flavors || '["debug", "release"]' }}
       previous-results: ${{ needs.test_e2e_android_rntester.outputs.results || '{}' }}
       retry-attempt: 1
 
@@ -333,7 +333,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_android_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
-      flavors: ${{ needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      flavors: ${{ needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
       previous-results: ${{ needs.test_e2e_android_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
@@ -357,7 +357,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_templateapp.outputs.status == 'failure' || needs.test_e2e_android_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_android_templateapp.outputs.failed-flavors || '["debug", "release"]' }}
+      flavors: ${{ needs.test_e2e_android_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp.outputs.failed-flavors || '["debug", "release"]' }}
       previous-results: ${{ needs.test_e2e_android_templateapp.outputs.results || '{}' }}
       retry-attempt: 1
 
@@ -366,7 +366,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_android_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      flavors: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
       previous-results: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
