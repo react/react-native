@@ -475,17 +475,21 @@ describe('<TouchableHighlight>', () => {
         );
       });
 
-      // Regression test for #54933: a `React.Fragment` cannot accept the
-      // underlay style applied via `cloneElement`, so the highlight effect
-      // is silently broken. Render the Fragment unchanged and surface an
-      // actionable dev warning pointing the user at wrapping in <View>.
-      it('logs a dev warning when given a React.Fragment as a child', () => {
+      describe('unsupported Fragment children', () => {
         const originalConsoleWarn = console.warn;
-        const mockConsoleWarn = jest.fn();
-        // $FlowExpectedError[cannot-write]
-        console.warn = mockConsoleWarn;
 
-        try {
+        afterEach(() => {
+          Object.defineProperty(console, 'warn', {value: originalConsoleWarn});
+        });
+
+        // Regression test for #54933: a `React.Fragment` cannot accept the
+        // underlay style applied via `cloneElement`, so the highlight effect
+        // is silently broken. Render the Fragment unchanged and surface an
+        // actionable dev warning pointing the user at wrapping in <View>.
+        it('logs a dev warning when given a React.Fragment as a child', () => {
+          const mockConsoleWarn = jest.fn();
+          Object.defineProperty(console, 'warn', {value: mockConsoleWarn});
+
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -511,10 +515,7 @@ describe('<TouchableHighlight>', () => {
           expect(mockConsoleWarn.mock.calls[0][0]).toContain(
             'TouchableHighlight does not support React.Fragment as a child',
           );
-        } finally {
-          // $FlowExpectedError[cannot-write]
-          console.warn = originalConsoleWarn;
-        }
+        });
       });
     });
   });

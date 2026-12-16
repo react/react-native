@@ -913,48 +913,65 @@ test('animate width with memo and rerender (js sync test)', () => {
   );
 });
 
-// A native scroll event pushes its values outside the frame loop. It must not
-// step running time-based animations: frames step them with the frame time, so
-// stepping them at the push's own time as well would move them whenever the
-// two times differ.
-test('native scroll event does not step a running timing animation', () => {
-  const scrollViewRef = createRef<HostInstance>();
-  const viewRef = createRef<HostInstance>();
-  const scrollFollowerRef = createRef<HostInstance>();
-  let _translateX;
+describe('native scroll events', () => {
+  let mockClock: Fantom.HighResTimeStampMock | null = null;
+  let animation: ReturnType<typeof Animated.timing> | null = null;
 
-  component MyApp() {
-    const scrollY = useAnimatedValue(0);
-    const translateX = useAnimatedValue(0);
-    _translateX = translateX;
-    return (
-      <View style={{flex: 1}}>
-        <Animated.View
-          ref={viewRef}
-          style={{width: 10, height: 10, transform: [{translateX}]}}
-        />
-        <Animated.View
-          ref={scrollFollowerRef}
-          style={{width: 10, height: 10, transform: [{translateY: scrollY}]}}
-        />
-        <Animated.ScrollView
-          ref={scrollViewRef}
-          onScroll={Animated.event(
-            [{nativeEvent: {contentOffset: {y: scrollY}}}],
-            {useNativeDriver: true},
-          )}>
-          <View style={{height: 1000, width: 100}} />
-        </Animated.ScrollView>
-      </View>
-    );
-  }
+  afterEach(() => {
+    const runningAnimation = animation;
+    const clock = mockClock;
+    animation = null;
+    mockClock = null;
 
-  // Stamp pushes far later than the frame clock, as on device, where a push
-  // between frames runs later than the next frame's vsync time.
-  const mockClock = Fantom.installHighResTimeStampMock();
-  mockClock.setTime(1e12);
-  let animation;
-  try {
+    if (runningAnimation != null) {
+      Fantom.runTask(() => runningAnimation.stop());
+      // Flush the work queued by stopping the animation.
+      Fantom.runWorkLoop();
+    }
+    clock?.uninstall();
+  });
+
+  // A native scroll event pushes its values outside the frame loop. It must not
+  // step running time-based animations: frames step them with the frame time, so
+  // stepping them at the push's own time as well would move them whenever the
+  // two times differ.
+  test('native scroll event does not step a running timing animation', () => {
+    const scrollViewRef = createRef<HostInstance>();
+    const viewRef = createRef<HostInstance>();
+    const scrollFollowerRef = createRef<HostInstance>();
+    let _translateX;
+
+    component MyApp() {
+      const scrollY = useAnimatedValue(0);
+      const translateX = useAnimatedValue(0);
+      _translateX = translateX;
+      return (
+        <View style={{flex: 1}}>
+          <Animated.View
+            ref={viewRef}
+            style={{width: 10, height: 10, transform: [{translateX}]}}
+          />
+          <Animated.View
+            ref={scrollFollowerRef}
+            style={{width: 10, height: 10, transform: [{translateY: scrollY}]}}
+          />
+          <Animated.ScrollView
+            ref={scrollViewRef}
+            onScroll={Animated.event(
+              [{nativeEvent: {contentOffset: {y: scrollY}}}],
+              {useNativeDriver: true},
+            )}>
+            <View style={{height: 1000, width: 100}} />
+          </Animated.ScrollView>
+        </View>
+      );
+    }
+
+    // Stamp pushes far later than the frame clock, as on device, where a push
+    // between frames runs later than the next frame's vsync time.
+    const clock = Fantom.installHighResTimeStampMock();
+    mockClock = clock;
+    clock.setTime(1e12);
     const root = Fantom.createRoot();
     Fantom.runTask(() => {
       root.render(<MyApp />);
@@ -980,13 +997,14 @@ test('native scroll event does not step a running timing animation', () => {
       getTransformValue(viewElement, 'translateX');
 
     Fantom.runTask(() => {
-      animation = Animated.timing(nullthrows(_translateX), {
+      const timing = Animated.timing(nullthrows(_translateX), {
         toValue: 100,
         duration: 1000,
         easing: Easing.linear,
         useNativeDriver: true,
       });
-      animation.start();
+      animation = timing;
+      timing.start();
     });
     Fantom.unstable_produceFramesForDuration(500);
 
@@ -1003,12 +1021,5 @@ test('native scroll event does not step a running timing animation', () => {
     Fantom.unstable_produceFramesForDuration(100);
     expect(getTranslateX()).toBeGreaterThan(beforeScroll);
     expect(getTranslateX()).toBeLessThan(100);
-  } finally {
-    Fantom.runTask(() => {
-      animation?.stop();
-    });
-    // Flush the work queued by stopping the animation.
-    Fantom.runWorkLoop();
-    mockClock.uninstall();
-  }
+  });
 });

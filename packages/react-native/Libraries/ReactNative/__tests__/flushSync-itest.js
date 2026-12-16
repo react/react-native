@@ -46,10 +46,6 @@ function renderCounter(props?: CounterProps): Fantom.Root {
   return root;
 }
 
-beforeEach(() => {
-  log = [];
-});
-
 (ReactNativeFeatureFlags.enableFlushSync() ? it.skip : it)(
   'is not exported when enableFlushSync is disabled',
   () => {
@@ -61,8 +57,8 @@ beforeEach(() => {
   'flushSync',
   () => {
     let flushSync: NonNullable<typeof maybeFlushSync>;
-
     beforeEach(() => {
+      log = [];
       flushSync = nullthrows(maybeFlushSync);
     });
 
@@ -145,12 +141,17 @@ beforeEach(() => {
       expect(log).toEqual(['render:1', 'layout:1', 'after']);
     });
 
-    it('warns and defers the update when called during commit', () => {
+    describe('during commit', () => {
       const originalConsoleError = console.error;
-      const consoleErrorSpy = jest.fn();
-      // $FlowFixMe[cannot-write]
-      console.error = consoleErrorSpy;
-      try {
+
+      afterEach(() => {
+        Object.defineProperty(console, 'error', {value: originalConsoleError});
+      });
+
+      it('warns and defers the update when called during commit', () => {
+        const consoleErrorSpy = jest.fn();
+        Object.defineProperty(console, 'error', {value: consoleErrorSpy});
+
         let didFlush = false;
         function App(): React.Node {
           useLayoutEffect(() => {
@@ -185,10 +186,7 @@ beforeEach(() => {
         } else {
           expect(consoleErrorSpy).not.toHaveBeenCalled();
         }
-      } finally {
-        // $FlowFixMe[cannot-write]
-        console.error = originalConsoleError;
-      }
+      });
     });
   },
 );
