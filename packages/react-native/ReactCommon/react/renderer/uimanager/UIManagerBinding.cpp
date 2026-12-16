@@ -604,6 +604,7 @@ jsi::Value UIManagerBinding::get(
           validateArgumentCount(runtime, methodName, paramCount, count);
 
           uiManager->setNativeProps_DEPRECATED(
+              runtime,
               Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
                   runtime, arguments[0]),
               RawProps(runtime, arguments[1]));

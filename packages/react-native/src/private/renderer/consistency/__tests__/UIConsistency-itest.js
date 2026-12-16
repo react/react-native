@@ -13,11 +13,15 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {HostInstance} from 'react-native';
 
+import {getFabricUIManager} from '../../../../../Libraries/ReactNative/FabricUIManager';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useLayoutEffect} from 'react';
-import {ScrollView, Text} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
+import {getNodeFromPublicInstance} from 'react-native/react-private-interface';
+
+const UIManager = nullthrows(getFabricUIManager());
 
 describe('UIConsistency', () => {
   it('should provide consistent data from the tree within the same synchronous function', () => {
@@ -145,5 +149,30 @@ describe('UIConsistency', () => {
         </ScrollView>,
       );
     });
+  });
+
+  it('should provide up-to-date data after setNativeProps in the same task', () => {
+    const root = Fantom.createRoot();
+
+    const viewRef = React.createRef<HostInstance>();
+
+    Fantom.runTask(() => {
+      root.render(<View ref={viewRef} style={{width: 50, height: 10}} />);
+    });
+
+    const view = nullthrows(viewRef.current);
+    const widths: Array<number> = [];
+
+    Fantom.runTask(() => {
+      widths.push(view.getBoundingClientRect().width);
+      view.setNativeProps({style: {width: 100}});
+      widths.push(view.getBoundingClientRect().width);
+      UIManager.setNativeProps(nullthrows(getNodeFromPublicInstance(view)), {
+        width: 150,
+      });
+      widths.push(view.getBoundingClientRect().width);
+    });
+
+    expect(widths).toEqual([50, 100, 150]);
   });
 });

@@ -202,7 +202,19 @@ class UIManager final : public ShadowTreeDelegate {
       const std::string &commandName,
       const folly::dynamic &args) const;
 
-  void setNativeProps_DEPRECATED(const std::shared_ptr<const ShadowNode> &shadowNode, RawProps rawProps) const;
+  ShadowTree::CommitStatus setNativeProps_DEPRECATED(
+      const std::shared_ptr<const ShadowNode> &shadowNode,
+      RawProps rawProps) const;
+
+  /*
+   * `setNativeProps` called from JS, which takes the runtime only to ensure it
+   * runs on the JS thread. Refreshes the revision that JS reads, as
+   * `completeSurface` does.
+   */
+  void setNativeProps_DEPRECATED(
+      jsi::Runtime &runtime,
+      const std::shared_ptr<const ShadowNode> &shadowNode,
+      RawProps rawProps) const;
 
   void sendAccessibilityEvent(const std::shared_ptr<const ShadowNode> &shadowNode, const std::string &eventType);
 
