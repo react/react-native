@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const YAML = require('yaml');
+const {runInNewContext} = require('node:vm');
 
 const actions = path.join(__dirname, '../../actions');
 
@@ -140,3 +141,27 @@ it('rejects an empty network command instead of silently succeeding', () => {
   expect(result.status).toBe(64);
   expect(result.stderr).toContain('Usage:');
 });
+
+it.each(['HEAD', 'main', '0.89-stable'])(
+  'keeps safe template checkout for %s',
+  currentBranch => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../../../scripts/e2e/init-project-e2e.js'),
+      'utf8',
+    );
+    const start = source.indexOf("  if (currentBranch !== 'HEAD')");
+    const end = source.indexOf('  const templateCommit', start);
+    const execFileSync = jest.fn();
+    runInNewContext(source.slice(start, end), {currentBranch, execFileSync});
+    expect(execFileSync).toHaveBeenCalledWith('git', [
+      'checkout',
+      currentBranch,
+      '--',
+    ]);
+    expect(
+      execFileSync.mock.calls.some(
+        ([, args]) => args[0] === 'check-ref-format',
+      ),
+    ).toBe(currentBranch !== 'HEAD');
+  },
+);

@@ -300,7 +300,9 @@ async function _prepareTemplate(
 
   pushd(templateCloneBaseFolder);
 
-  execFileSync('git', ['check-ref-format', '--branch', currentBranch]);
+  if (currentBranch !== 'HEAD') {
+    execFileSync('git', ['check-ref-format', '--branch', currentBranch]);
+  }
   execFileSync('git', ['checkout', currentBranch, '--']);
   const templateCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
     encoding: 'utf8',
