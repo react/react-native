@@ -38,15 +38,12 @@ void TrackSizing::runGridSizingAlgorithm() {
   // 1. First, the track sizing algorithm is used to resolve the sizes of the
   // grid columns.
   auto rowHeightFromFixedTracks =
-      fixedRowSizes(node->style().computeGapForDimension(
-          Dimension::Height, containerInnerHeight));
+      fixedRowSizes(calculateEffectiveRowGapForEstimation());
   runTrackSizing(Dimension::Width, rowHeightFromFixedTracks);
 
   // 2. Next, the track sizing algorithm resolves the sizes of the grid rows.
   auto columnWidthFromBaseSizes = baseSizes(
-      Dimension::Width,
-      node->style().computeGapForDimension(
-          Dimension::Width, containerInnerWidth));
+      Dimension::Width, calculateEffectiveGapFromBaseSizes(Dimension::Width));
   runTrackSizing(Dimension::Height, columnWidthFromBaseSizes);
 }
 
@@ -1100,6 +1097,110 @@ bool TrackSizing::hasPercentageTracks(Dimension dimension) const {
                                        : hasPercentageRowTracks;
 }
 
+TrackSizing::ContentDistribution TrackSizing::calculateContentDistribution(
+    Dimension dimension,
+    float freeSpace) {
+  auto numTracks = static_cast<float>(
+      dimension == Dimension::Width ? columnTracks.size() : rowTracks.size());
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto baseGap = node->style().computeGapForDimension(dimension, containerSize);
+
+  ContentDistribution result;
+  result.effectiveGap = baseGap;
+
+  if (yoga::inexactEquals(freeSpace, 0.0f)) {
+    return result;
+  }
+
+  // When the tracks overflow, the fallback alignment applies (css-align-3
+  // §4.3): the distributed values start-align, and center and end overflow on
+  // both sides or at the start
+  if (dimension == Dimension::Width) {
+    const Justify justifyContent = freeSpace > 0.0f
+        ? node->style().justifyContent()
+        : fallbackAlignment(node->style().justifyContent());
+
+    switch (justifyContent) {
+      case Justify::Center:
+        result.startOffset = freeSpace / 2.0f;
+        break;
+
+      case Justify::End:
+      case Justify::FlexEnd:
+        result.startOffset = freeSpace;
+        break;
+
+      case Justify::SpaceBetween:
+        if (numTracks > 1) {
+          result.betweenTracksOffset = freeSpace / (numTracks - 1);
+        }
+        break;
+
+      case Justify::SpaceAround:
+        if (numTracks > 0) {
+          result.betweenTracksOffset = freeSpace / numTracks;
+          result.startOffset = result.betweenTracksOffset / 2.0f;
+        }
+        break;
+
+      case Justify::SpaceEvenly:
+        result.betweenTracksOffset = freeSpace / (numTracks + 1);
+        result.startOffset = result.betweenTracksOffset;
+        break;
+
+      case Justify::Start:
+      case Justify::FlexStart:
+      case Justify::Stretch:
+      case Justify::Auto:
+      default:
+        break;
+    }
+  } else {
+    const auto alignContent = freeSpace > 0.0f
+        ? node->style().alignContent()
+        : fallbackAlignment(node->style().alignContent());
+    switch (alignContent) {
+      case Align::Center:
+        result.startOffset = freeSpace / 2.0f;
+        break;
+      case Align::End:
+      case Align::FlexEnd:
+        result.startOffset = freeSpace;
+        break;
+      case Align::SpaceBetween:
+        if (numTracks > 1) {
+          result.betweenTracksOffset =
+              std::max(0.0f, freeSpace / (numTracks - 1));
+        }
+        break;
+
+      case Align::SpaceAround:
+        if (numTracks > 0) {
+          result.betweenTracksOffset = freeSpace / numTracks;
+          result.startOffset = result.betweenTracksOffset / 2.0f;
+        }
+        break;
+
+      case Align::SpaceEvenly:
+        result.betweenTracksOffset = freeSpace / (numTracks + 1);
+        result.startOffset = result.betweenTracksOffset;
+        break;
+
+      case Align::Auto:
+      case Align::FlexStart:
+      case Align::Stretch:
+      case Align::Baseline:
+      case Align::Start:
+      default:
+        break;
+    }
+  }
+
+  result.effectiveGap = baseGap + result.betweenTracksOffset;
+  return result;
+}
+
 TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
     const GridItem& item,
     Dimension dimension) {
@@ -1263,6 +1364,61 @@ TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
       .heightSizingMode = itemHeightSizingMode,
       .containingBlockWidth = containingBlockWidth,
       .containingBlockHeight = containingBlockHeight};
+}
+
+float TrackSizing::calculateEffectiveRowGapForEstimation() {
+  auto rowGap = node->style().computeGapForDimension(
+      Dimension::Height, containerInnerHeight);
+
+  if (!yoga::isDefined(containerInnerHeight)) {
+    return rowGap;
+  }
+
+  float totalTrackSize = 0.0f;
+  for (auto& track : rowTracks) {
+    if (isFixedSizingFunction(
+            track.trackSize.maxSizingFunction, containerInnerHeight)) {
+      totalTrackSize +=
+          track.trackSize.maxSizingFunction.resolve(containerInnerHeight)
+              .unwrap();
+    } else {
+      return rowGap;
+    }
+  }
+
+  float totalGapSize = rowTracks.size() > 1
+      ? rowGap * static_cast<float>(rowTracks.size() - 1)
+      : 0.0f;
+  float freeSpace = containerInnerHeight - totalTrackSize - totalGapSize;
+
+  auto distribution =
+      calculateContentDistribution(Dimension::Height, freeSpace);
+
+  return distribution.effectiveGap;
+}
+
+float TrackSizing::calculateEffectiveGapFromBaseSizes(Dimension dimension) {
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto gap = node->style().computeGapForDimension(dimension, containerSize);
+  const auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+
+  if (!yoga::isDefined(containerSize)) {
+    return gap;
+  }
+
+  float totalTrackSize = 0.0f;
+  for (auto& track : tracks) {
+    totalTrackSize += track.baseSize;
+  }
+
+  float totalGapSize =
+      tracks.size() > 1 ? gap * static_cast<float>(tracks.size() - 1) : 0.0f;
+  float freeSpace = containerSize - totalTrackSize - totalGapSize;
+
+  auto distribution = calculateContentDistribution(dimension, freeSpace);
+
+  return distribution.effectiveGap;
 }
 
 void TrackSizing::computeItemTrackCrossingFlags() {

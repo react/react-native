@@ -33,6 +33,12 @@ namespace facebook::yoga {
 // resolved.
 class TrackSizing {
  public:
+  struct ContentDistribution {
+    float startOffset = 0.0f;
+    float betweenTracksOffset = 0.0f;
+    float effectiveGap = 0.0f;
+  };
+
   // The available size, sizing modes and containing block that an item is
   // laid out with.
   struct ItemConstraint {
@@ -77,6 +83,10 @@ class TrackSizing {
   float getTotalBaseSize(Dimension dimension);
 
   bool hasPercentageTracks(Dimension dimension) const;
+
+  ContentDistribution calculateContentDistribution(
+      Dimension dimension,
+      float freeSpace);
 
   // The constraints to lay an item out with in a grid area of the given size.
   // An undefined size is an area whose size is not known yet.
@@ -206,6 +216,10 @@ class TrackSizing {
   static bool isFlexibleSizingFunction(const StyleSizeLength& sizingFunction);
 
   static bool isPercentageSizingFunction(const StyleSizeLength& sizingFunction);
+
+  float calculateEffectiveRowGapForEstimation();
+
+  float calculateEffectiveGapFromBaseSizes(Dimension dimension);
 
   void computeItemTrackCrossingFlags();
 
