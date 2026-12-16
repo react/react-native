@@ -165,3 +165,31 @@ it.each(['HEAD', 'main', '0.89-stable'])(
     ).toBe(currentBranch !== 'HEAD');
   },
 );
+
+it('initializes the community template with CLI next and keeps network retries', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '../../../scripts/e2e/init-project-e2e.js'),
+    'utf8',
+  );
+  const start = source.indexOf('      const cliVersion =');
+  const end = source.indexOf("    console.log('\\nDone", start);
+  const execFileSync = jest.fn();
+  runInNewContext(source.slice(start, end).replace(/\n\s*}\s*$/, ''), {
+    console: {log: jest.fn()},
+    process: {env: {}},
+    execFileSync,
+    projectName: 'RNTestProject',
+    directory: '/tmp/project',
+    pathToTemplate: '/tmp/template.tgz',
+    REPO_ROOT: '/tmp/repo',
+  });
+  expect(execFileSync).toHaveBeenCalledWith(
+    'npx',
+    expect.arrayContaining([
+      '@react-native-community/cli@next',
+      'init',
+      '--skip-install',
+    ]),
+    expect.objectContaining({env: {npm_config_fetch_retries: '3'}}),
+  );
+});

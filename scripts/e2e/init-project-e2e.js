@@ -12,9 +12,6 @@
 
 /*:: import type {ProjectInfo} from '../shared/monorepoUtils'; */
 
-const {
-  devDependencies: helloWorldDependencies,
-} = require('../../private/helloworld/package.json');
 const {PRIVATE_DIR, REPO_ROOT} = require('../shared/consts');
 const {getPackages} = require('../shared/monorepoUtils');
 const {retry} = require('./utils/retry');
@@ -155,7 +152,7 @@ async function initNewProjectFromSource(
         currentBranch,
       );
 
-      const cliVersion = helloWorldDependencies['@react-native-community/cli'];
+      const cliVersion = 'next';
       console.log(
         `Running @react-native-community/cli@${cliVersion} init without install`,
       );
