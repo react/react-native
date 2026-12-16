@@ -565,11 +565,6 @@ module.exports = {
     return require('./Libraries/Pressability/usePressability').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
-  get useTextInputFocusTracking() {
-    return require('./src/private/components/textinput/useTextInputFocusTracking')
-      .default;
-  },
-  // $FlowFixMe[unsafe-getters-setters]
   get useVerticalBarEdgeIOS() {
     return require('./Libraries/Components/StatusBar/useVerticalBarEdgeIOS')
       .default;

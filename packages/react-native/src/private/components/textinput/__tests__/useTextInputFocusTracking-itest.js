@@ -11,14 +11,15 @@
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {HostInstance} from 'react-native';
-import type {TextInputFocusTracking} from 'react-native/src/private/components/textinput/useTextInputFocusTracking';
+import type {TextInputFocusTracking} from 'react-native/unstable-internals-do-not-use';
 
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef, useImperativeHandle, useRef} from 'react';
-import {Keyboard, View, useTextInputFocusTracking} from 'react-native';
+import {Keyboard, View} from 'react-native';
 import TextInputState from 'react-native/Libraries/Components/TextInput/TextInputState';
+import {unstable_useTextInputFocusTracking} from 'react-native/unstable-internals-do-not-use';
 
 type Handle = Readonly<{
   setIsFocused: TextInputFocusTracking['setIsFocused'],
@@ -31,7 +32,7 @@ function CustomTextInput({
   handleRef: React.RefSetter<Handle>,
 }): React.Node {
   const nativeRef = useRef<HostInstance | null>(null);
-  const {setIsFocused} = useTextInputFocusTracking();
+  const {setIsFocused} = unstable_useTextInputFocusTracking();
 
   useImperativeHandle(
     handleRef,
@@ -65,7 +66,7 @@ function renderCustomTextInput(): {
   return {root, handle, instance};
 }
 
-describe('useTextInputFocusTracking', () => {
+describe('unstable_useTextInputFocusTracking', () => {
   afterEach(() => {
     // Keep focus state from leaking between tests.
     const focusedInput = TextInputState.currentlyFocusedInput();

@@ -122,7 +122,6 @@ import {
   requireNativeComponent,
   useColorScheme,
   useWindowDimensions,
-  useTextInputFocusTracking,
   // @ts-ignore
   SectionListData,
   ToastAndroid,
@@ -175,14 +174,6 @@ function testDimensions() {
 
 function TextUseWindowDimensions() {
   const {width, height, scale, fontScale} = useWindowDimensions();
-}
-
-function TestUseTextInputFocusTracking() {
-  const nativeRef = React.useRef<HostInstance>(null);
-  const {setIsFocused} = useTextInputFocusTracking();
-  setIsFocused(nativeRef.current, true);
-  setIsFocused(nativeRef.current, false);
-  return <View ref={nativeRef} />;
 }
 
 BackHandler.addEventListener('hardwareBackPress', () => true).remove();

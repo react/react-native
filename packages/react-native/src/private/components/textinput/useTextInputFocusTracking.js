@@ -41,11 +41,16 @@ export type TextInputFocusTracking = Readonly<{
  * React Native sends the `focus` and `blur` view commands to the native
  * component, so it must implement both.
  *
+ * Exported as `unstable_useTextInputFocusTracking` from
+ * `react-native/unstable-internals-do-not-use`.
+ *
  * Usage:
  * ```
+ * import {unstable_useTextInputFocusTracking} from 'react-native/unstable-internals-do-not-use';
+ *
  * function MyTextInput(props) {
  *   const nativeRef = useRef(null);
- *   const {setIsFocused} = useTextInputFocusTracking();
+ *   const {setIsFocused} = unstable_useTextInputFocusTracking();
  *
  *   return (
  *     <MyTextInputNativeComponent
