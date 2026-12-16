@@ -224,6 +224,8 @@ class UIManager final : public ShadowTreeDelegate {
    * Sets the media features of this React Native instance, such as the color
    * scheme. Does nothing if `enableConditionalStyleValues` is off. Can be
    * called on any thread; concurrent calls end with the last set value.
+   * If the media features change, commits every shadow tree, so that the
+   * conditional values are resolved again.
    */
   void setMediaFeatures(MediaFeatures mediaFeatures) const;
 

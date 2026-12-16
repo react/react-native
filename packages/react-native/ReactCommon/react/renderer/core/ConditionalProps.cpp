@@ -105,6 +105,53 @@ const ContextContainer* findMediaFeaturesContainer(
   return &contextContainer;
 }
 
+std::optional<folly::dynamic> prepareConditionalValuesRefresh(
+    const ResolvedConditionalValues& sourceResolved,
+    const MediaFeatures& mediaFeatures,
+    ResolvedConditionalValues& nextResolved) {
+  if (!isConditionalStyleValuesEnabled() ||
+      !sourceResolved.isOutdatedFor(mediaFeatures)) {
+    return std::nullopt;
+  }
+
+  const auto& values = *sourceResolved.values;
+  const ConditionMask activeMask = values.evaluate(mediaFeatures);
+  if (activeMask == sourceResolved.activeMask) {
+    return std::nullopt;
+  }
+
+  folly::dynamic patch = folly::dynamic::object();
+  forEachPropGroup(values, [&](size_t start, size_t end) {
+    const size_t oldWinner =
+        values.selectWinner(start, end, sourceResolved.activeMask);
+    const size_t newWinner = values.selectWinner(start, end, activeMask);
+    if (oldWinner != newWinner) {
+      const auto& entry = values.entries[newWinner];
+      patch[entry.propName] = entry.rawValue;
+    }
+  });
+
+  if (patch.empty()) {
+    return std::nullopt;
+  }
+
+  nextResolved = ResolvedConditionalValues{
+      .values = sourceResolved.values,
+      .resolvedFor = mediaFeatures,
+      .activeMask = activeMask,
+  };
+  return patch;
+}
+
+void attachResolvedConditionalValues(
+    Props& props,
+    const ResolvedConditionalValues* resolved) {
+  if (resolved != nullptr) {
+    props.resolvedConditionalValues =
+        std::make_shared<const ResolvedConditionalValues>(*resolved);
+  }
+}
+
 void applyConditionalPatchesToDynamicProps(
     folly::dynamic& rawProps,
     const ConditionalPropPatches& patches) {

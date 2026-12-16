@@ -196,6 +196,7 @@ std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(s
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Isolation> facebook::react::isolationFromString(std::string_view isolationSetting);
 std::optional<facebook::react::MediaCondition> facebook::react::parseMediaCondition(std::string_view query);
+std::optional<folly::dynamic> facebook::react::prepareConditionalValuesRefresh(const facebook::react::ResolvedConditionalValues& sourceResolved, const facebook::react::MediaFeatures& mediaFeatures, facebook::react::ResolvedConditionalValues& nextResolved);
 std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
@@ -244,6 +245,7 @@ uint8_t facebook::react::blueFromColor(facebook::react::SharedColor color) noexc
 uint8_t facebook::react::greenFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexcept;
 void facebook::react::applyConditionalPatchesToDynamicProps(folly::dynamic& rawProps, const facebook::react::ConditionalPropPatches& patches);
+void facebook::react::attachResolvedConditionalValues(facebook::react::Props& props, const facebook::react::ResolvedConditionalValues* resolved);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, YGValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::AccessibilityAction& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::AccessibilityLabelledBy& result);
@@ -449,6 +451,7 @@ class facebook::react::ComponentDescriptor {
   protected virtual void adopt(facebook::react::ShadowNode& shadowNode) const = 0;
   public ComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters, facebook::react::RawPropsParser&& rawPropsParser = {});
   public const std::shared_ptr<const facebook::react::ContextContainer>& getContextContainer() const;
+  public facebook::react::Props::Shared clonePropsWithMediaFeatures(const facebook::react::PropsParserContext& context, const facebook::react::Props::Shared& props, const facebook::react::MediaFeatures& mediaFeatures) const;
   public using Flavor = std::shared_ptr<const void>;
   public using Shared = std::shared_ptr<const facebook::react::ComponentDescriptor>;
   public using Unique = std::unique_ptr<const facebook::react::ComponentDescriptor>;
@@ -1989,6 +1992,7 @@ struct facebook::react::PropsParserContext {
   public PropsParserContext(const facebook::react::PropsParserContext&) = delete;
   public PropsParserContext(const facebook::react::SurfaceId surfaceId, const facebook::react::ContextContainer& contextContainer);
   public const facebook::react::ContextContainer& contextContainer;
+  public const facebook::react::ResolvedConditionalValues* conditionalValuesRefresh;
   public const facebook::react::SurfaceId surfaceId;
   public facebook::react::PropsParserContext& operator=(const facebook::react::PropsParserContext&) = delete;
 }

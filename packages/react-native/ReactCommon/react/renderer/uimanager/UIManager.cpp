@@ -516,10 +516,25 @@ void UIManager::setMediaFeatures(MediaFeatures mediaFeatures) const {
   if (!ReactNativeFeatureFlags::enableConditionalStyleValues()) {
     return;
   }
-  if (auto store = contextContainer_->find<std::shared_ptr<MediaFeaturesStore>>(
-          kMediaFeaturesStoreKey)) {
-    (*store)->set(mediaFeatures);
+  auto store = contextContainer_->find<std::shared_ptr<MediaFeaturesStore>>(
+      kMediaFeaturesStoreKey);
+  if (!store || (*store)->get() == mediaFeatures) {
+    return;
   }
+  (*store)->set(mediaFeatures);
+
+  // `ShadowTree::tryCommit` resolves the outdated conditional values, so an
+  // empty commit is enough. Commit every tree: a React commit that runs now
+  // can add new ones.
+  shadowTreeRegistry_.enumerate(
+      [&](const ShadowTree& shadowTree, bool& /*stop*/) {
+        shadowTree.commit(
+            [](const RootShadowNode& oldRootShadowNode) {
+              return std::make_shared<RootShadowNode>(
+                  oldRootShadowNode, ShadowNodeFragment{});
+            },
+            {});
+      });
 }
 
 void UIManager::sendAccessibilityEvent(

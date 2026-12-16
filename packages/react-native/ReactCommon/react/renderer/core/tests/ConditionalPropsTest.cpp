@@ -265,6 +265,125 @@ TEST_F(ConditionalPropsTest, theLastMatchingConditionInJSOrderWins) {
   ASSERT_NE(props->resolvedConditionalValues, nullptr);
 }
 
+TEST_F(ConditionalPropsTest, aRefreshPatchHasOnlyTheChangedValues) {
+  auto props = clone(nullptr, R"json({
+    "$conditional": {
+      "opacity": {"default": 1.0, "@media (prefers-color-scheme: dark)": 0.5},
+      "borderTopColor": {"default": null, "@media(prefers-color-scheme: dark)": 2},
+      "zIndex": {"default": 1, "@media (prefers-color-scheme: light)": 3}
+    }
+  })json");
+  const auto& resolved = *props->resolvedConditionalValues;
+
+  ResolvedConditionalValues nextResolved{};
+  auto patch = prepareConditionalValuesRefresh(resolved, kDark, nextResolved);
+  ASSERT_TRUE(patch.has_value());
+  EXPECT_EQ(*patch, folly::parseJson(R"json({
+    "opacity": 0.5,
+    "borderTopColor": 2,
+    "zIndex": 1
+  })json"));
+  EXPECT_EQ(nextResolved.values, resolved.values);
+  EXPECT_EQ(nextResolved.resolvedFor, kDark);
+
+  // No change for the same media features, or without the feature flag.
+  ResolvedConditionalValues unused{};
+  EXPECT_FALSE(
+      prepareConditionalValuesRefresh(resolved, kLight, unused).has_value());
+  setFlags(false, true);
+  EXPECT_FALSE(
+      prepareConditionalValuesRefresh(resolved, kDark, unused).has_value());
+}
+
+TEST_F(ConditionalPropsTest, clonesThePropsForNewMediaFeatures) {
+  auto props = clone(nullptr, R"json({
+    "zIndex": 10,
+    "borderColor": 1,
+    "$conditional": {
+      "opacity": {"default": 1.0, "@media (prefers-color-scheme: dark)": 0.25},
+      "borderTopColor": {"default": null, "@media(prefers-color-scheme: dark)": 2}
+    }
+  })json");
+
+  // The props are already resolved for these media features.
+  EXPECT_EQ(
+      descriptor_.clonePropsWithMediaFeatures(context_, props, kLight),
+      nullptr);
+
+  auto dark = asViewProps(
+      descriptor_.clonePropsWithMediaFeatures(context_, props, kDark));
+  ASSERT_NE(dark, nullptr);
+  EXPECT_EQ(dark->zIndex, 10);
+  EXPECT_FLOAT_EQ(dark->opacity, 0.25f);
+  EXPECT_TRUE(dark->borderColors.all.has_value());
+  EXPECT_TRUE(dark->borderColors.top.has_value());
+  EXPECT_EQ(dark->resolvedConditionalValues->resolvedFor, kDark);
+  EXPECT_EQ(
+      dark->resolvedConditionalValues->values,
+      props->resolvedConditionalValues->values);
+  EXPECT_EQ(
+      descriptor_.clonePropsWithMediaFeatures(context_, dark, kDark), nullptr);
+
+  // Back to light: the default `null` removes the top border color again.
+  auto light = asViewProps(
+      descriptor_.clonePropsWithMediaFeatures(context_, dark, kLight));
+  ASSERT_NE(light, nullptr);
+  EXPECT_FLOAT_EQ(light->opacity, 1.0f);
+  EXPECT_TRUE(light->borderColors.all.has_value());
+  EXPECT_FALSE(light->borderColors.top.has_value());
+
+  // After a plain `opacity`, only `borderTopColor` changes.
+  auto plainOpacity = clone(light, R"({"opacity": 0.75})");
+  auto darkAgain = asViewProps(
+      descriptor_.clonePropsWithMediaFeatures(context_, plainOpacity, kDark));
+  ASSERT_NE(darkAgain, nullptr);
+  EXPECT_FLOAT_EQ(darkAgain->opacity, 0.75f);
+  EXPECT_TRUE(darkAgain->borderColors.top.has_value());
+}
+
+TEST_F(ConditionalPropsTest, doesNotClonePropsWithoutConditionalValues) {
+  EXPECT_EQ(
+      descriptor_.clonePropsWithMediaFeatures(context_, nullptr, kDark),
+      nullptr);
+  auto plain = clone(nullptr, R"({"opacity": 0.5})");
+  EXPECT_EQ(
+      descriptor_.clonePropsWithMediaFeatures(context_, plain, kDark), nullptr);
+
+  auto cleared = clone(
+      clone(nullptr, R"json({
+        "$conditional": {
+          "opacity": {"default": 1.0, "@media (prefers-color-scheme: dark)": 0.25}
+        }
+      })json"),
+      R"({"$conditional": null})");
+  EXPECT_EQ(
+      descriptor_.clonePropsWithMediaFeatures(context_, cleared, kDark),
+      nullptr);
+}
+
+TEST_F(ConditionalPropsTest, aRefreshKeepsTheJSOrder) {
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto payload = runtime->evaluateJavaScript(
+      std::make_shared<jsi::StringBuffer>(R"(({
+        $conditional: {
+          opacity: {
+            default: 1.0,
+            '@media (prefers-color-scheme: dark)': 0.2,
+            '@media(prefers-color-scheme: dark)': 0.6
+          }
+        }
+      }))"),
+      "test.js");
+  auto props =
+      descriptor_.cloneProps(context_, nullptr, RawProps(*runtime, payload));
+  EXPECT_FLOAT_EQ(asViewProps(props)->opacity, 1.0f);
+
+  auto dark = asViewProps(
+      descriptor_.clonePropsWithMediaFeatures(context_, props, kDark));
+  ASSERT_NE(dark, nullptr);
+  EXPECT_FLOAT_EQ(dark->opacity, 0.6f);
+}
+
 TEST_F(ConditionalPropsTest, usesTheStoreOfTheDescriptor) {
   store_->set(kDark);
   // `ShadowNode::clone` passes an empty container when it applies the

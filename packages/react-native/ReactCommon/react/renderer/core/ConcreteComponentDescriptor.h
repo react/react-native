@@ -177,7 +177,11 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
           shadowNodeProps->setProp(context, RAW_PROPS_KEY_HASH(name), name.data(), value);
         };
 
-        if (isConditionalStyleValuesEnabled()) {
+        if (isConditionalStyleValuesEnabled() && context.conditionalValuesRefresh != nullptr) {
+          // The payload has only the new values of the conditional props.
+          rawProps.forEachItem(setProp);
+          attachResolvedConditionalValues(*shadowNodeProps, context.conditionalValuesRefresh);
+        } else if (isConditionalStyleValuesEnabled()) {
           ConditionalPropsCollector collector(props.get());
           rawProps.forEachItem([&](std::string_view name, const RawValue &value) {
             if (!collector.visitProp(name, value)) {
