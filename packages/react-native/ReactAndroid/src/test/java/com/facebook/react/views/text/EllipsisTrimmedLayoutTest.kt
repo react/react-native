@@ -16,6 +16,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.text.LineBreakConfig
+import android.os.Build
 import android.text.Layout
 import android.text.Spannable
 import android.text.SpannableString
@@ -47,7 +48,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @SuppressLint("NewApi")
-@Config(sdk = [28, 30, 34, 35])
+@Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Build.VERSION_CODES.VANILLA_ICE_CREAM])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EllipsisTrimmedLayoutTest {
 
