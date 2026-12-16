@@ -85,7 +85,7 @@ async function startMetroServer() {
   });
 
   const server = await Metro.runServer(metroConfig, {
-    unstable_extraMiddleware: [devMiddleware],
+    unstable_priorityMiddleware: [devMiddleware],
     waitForBundler: true,
     watch: true,
     websocketEndpoints: {

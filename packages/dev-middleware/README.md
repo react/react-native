@@ -26,9 +26,11 @@ function myDevServerImpl(args) {
   await Metro.runServer(metroConfig, {
     host: args.host,
     ...,
-    unstable_extraMiddleware: [
+    unstable_priorityMiddleware: [
       middleware,
-      // Optionally extend with additional HTTP middleware
+      // Optionally extend with additional HTTP middleware. Each must call
+      // next() for requests it doesn't handle, so that Metro can serve
+      // bundles, source maps, assets and its other endpoints.
     ],
     websocketEndpoints: {
       ...websocketEndpoints,
