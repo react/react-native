@@ -823,7 +823,12 @@ async function fetchWithRetry(
   url /*: string */,
   options /*: ?RequestInit */,
 ) /*: Promise<Response> */ {
-  const request = () => (options == null ? fetch(url) : fetch(url, options));
+  const request = () => {
+    if (options?.method === 'HEAD') {
+      return fetch(url, {...options, signal: AbortSignal.timeout(15000)});
+    }
+    return options == null ? fetch(url) : fetch(url, options);
+  };
   for (let attempt = 1; attempt < DOWNLOAD_MAX_ATTEMPTS; attempt++) {
     let reason;
     try {

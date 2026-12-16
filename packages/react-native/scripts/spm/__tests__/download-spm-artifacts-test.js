@@ -552,6 +552,7 @@ describe('exists', () => {
     expect(await exists('https://example/x.tar.gz')).toBe(true);
     expect(globalThis.fetch).toHaveBeenCalledWith('https://example/x.tar.gz', {
       method: 'HEAD',
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -571,7 +572,38 @@ describe('exists', () => {
     expect(globalThis.fetch).toHaveBeenCalledTimes(3);
     expect(globalThis.fetch).toHaveBeenCalledWith('https://example/x.tar.gz', {
       method: 'HEAD',
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  it('creates a fresh short deadline for every HEAD retry and reaches the healthy fallback', async () => {
+    const signals = [];
+    const deadline = jest
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation(milliseconds => {
+        expect(milliseconds).toBe(15000);
+        const controller = new AbortController();
+        controller.abort(new Error('HEAD deadline exceeded'));
+        return controller.signal;
+      });
+    globalThis.fetch = jest.fn(async (url, options) => {
+      signals.push(options.signal);
+      if (url.includes('mirror')) throw options.signal.reason;
+      return {status: 200};
+    });
+    try {
+      expect(
+        await firstExistingUrl([
+          'https://mirror/artifact',
+          'https://central/artifact',
+        ]),
+      ).toBe('https://central/artifact');
+      expect(signals).toHaveLength(4);
+      expect(new Set(signals).size).toBe(4);
+      expect(deadline).toHaveBeenCalledTimes(4);
+    } finally {
+      deadline.mockRestore();
+    }
   });
 
   it('recovers a rejected HEAD probe', async () => {
