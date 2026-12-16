@@ -15,6 +15,29 @@
 
 namespace facebook::yoga {
 
+namespace {
+
+// boundAxis() for a content-box size. The min and max dimensions and the
+// padding and border floor that boundAxis() applies are border-box sizes.
+float boundContentBoxAxis(
+    const yoga::Node* const node,
+    const FlexDirection axis,
+    const Direction direction,
+    const float contentBoxSize,
+    const float paddingAndBorder,
+    const float axisSize,
+    const float widthSize) {
+  const float borderBoxSize = contentBoxSize + paddingAndBorder;
+  const float boundSize =
+      boundAxis(node, axis, direction, borderBoxSize, axisSize, widthSize);
+  // A size within bounds is returned as it was: the round trip through the
+  // border-box size can change its last bit.
+  return boundSize == borderBoxSize ? contentBoxSize
+                                    : boundSize - paddingAndBorder;
+}
+
+} // namespace
+
 void calculateGridLayoutInternal(
     Node* node,
     float availableWidth,
@@ -106,11 +129,12 @@ void calculateGridLayoutInternal(
 
     if (!widthIsDefinite) {
       auto totalTrackWidth = trackSizing.getTotalBaseSize(Dimension::Width);
-      containerInnerWidth = boundAxis(
+      containerInnerWidth = boundContentBoxAxis(
           node,
           FlexDirection::Row,
           direction,
           totalTrackWidth,
+          paddingAndBorderInline,
           ownerWidth,
           ownerWidth);
       if (containerInnerWidth != totalTrackWidth) {
@@ -120,11 +144,12 @@ void calculateGridLayoutInternal(
 
     if (!heightIsDefinite) {
       auto totalTrackHeight = trackSizing.getTotalBaseSize(Dimension::Height);
-      containerInnerHeight = boundAxis(
+      containerInnerHeight = boundContentBoxAxis(
           node,
           FlexDirection::Column,
           direction,
           totalTrackHeight,
+          paddingAndBorderBlock,
           ownerHeight,
           ownerWidth);
       if (containerInnerHeight != totalTrackHeight) {
