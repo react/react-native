@@ -747,14 +747,15 @@ function TextDecorationExample(props: {}): React.Node {
   return (
     <View testID="text-text-decoration">
       <RNTesterText style={{fontSize: 14}}>
-        By continuing you agree to our{' '}
+        Lorem ipsum dolor sit amet consectetur{' '}
         <RNTesterText style={{textDecorationLine: 'underline'}}>
-          Privacy policy
-        </RNTesterText>{' '}
-        and{' '}
-        <RNTesterText style={{textDecorationLine: 'underline'}}>
-          App terms
+          adipiscing elit
         </RNTesterText>
+        . Duis tempor excepteur in{' '}
+        <RNTesterText style={{textDecorationLine: 'underline'}}>
+          expedita velit
+        </RNTesterText>{' '}
+        dignissimos ea.
       </RNTesterText>
       <RNTesterText style={{fontSize: 28, textDecorationLine: 'underline'}}>
         Typography gjpqy
