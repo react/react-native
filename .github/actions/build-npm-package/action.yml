@@ -15,6 +15,11 @@ inputs:
     required: false
     default: ''
 
+outputs:
+  version:
+    description: The version of the built React Native package
+    value: ${{ steps.package-version.outputs.version }}
+
 runs:
   using: composite
   steps:
@@ -80,6 +85,10 @@ runs:
           export ORG_GRADLE_PROJECT_reactNativeArchitectures="armeabi-v7a,arm64-v8a,x86,x86_64"
         fi
         node ./scripts/releases-ci/publish-npm.js -t ${{ inputs.release-type }}
+    - name: Read package version
+      id: package-version
+      shell: bash
+      run: echo "version=$(node -p 'require("./packages/react-native/package.json").version')" >> "$GITHUB_OUTPUT"
     - name: Upload npm logs
       uses: ./.github/actions/upload-artifact
       with:
