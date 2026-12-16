@@ -153,6 +153,9 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
 
   // Step 2. and Step 3 Increase sizes to accommodate spanning items
   accommodateSpanningItemsCrossingContentSizedTracks(dimension);
+  // Step 4. Increase sizes to accommodate spanning items crossing flexible
+  // tracks
+  accommodateSpanningItemsCrossingFlexibleTracks(dimension);
   // Step 5. If any track still has an infinite growth limit (because, for
   // example, it had no items placed in it or it is a flexible track), set its
   // growth limit to its base size.
@@ -342,6 +345,37 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
   distributeSpaceToTracksForItemsWithTheSameSpan();
 }
 
+// https://www.w3.org/TR/css-grid-1/#algo-spanning-flex-items
+
+void TrackSizing::accommodateSpanningItemsCrossingFlexibleTracks(
+    Dimension dimension) {
+  if (!hasFlexibleTracks) {
+    return;
+  }
+  auto sizingMode =
+      dimension == Dimension::Width ? widthSizingMode : heightSizingMode;
+
+  std::vector<ItemSizeContribution> itemsSpanningFlexible;
+  itemsSpanningFlexible.reserve(gridItems.size());
+
+  for (const auto& item : gridItems) {
+    if (!item.crossesFlexibleTrack(dimension)) {
+      continue;
+    }
+
+    auto itemConstraints = calculateItemConstraints(item, dimension);
+    auto minContribution = sizingMode == SizingMode::MaxContent
+        ? limitedMinContentContribution(item, dimension, itemConstraints)
+        : minimumContribution(item, dimension, itemConstraints);
+    itemsSpanningFlexible.push_back(
+        {.item = &item, .sizeContribution = minContribution});
+  }
+
+  if (!itemsSpanningFlexible.empty()) {
+    distributeSpaceToFlexibleTracksForItems(dimension, itemsSpanningFlexible);
+  }
+}
+
 // https://www.w3.org/TR/css-grid-1/#extra-space
 
 void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
@@ -511,6 +545,68 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
         track->growthLimit += increase;
       }
     }
+  }
+}
+
+// https://www.w3.org/TR/css-grid-1/#extra-space
+// Shares what each item needs among the flexible tracks it crosses, by flex
+// factor. Only base sizes grow, and no track has a limit.
+
+void TrackSizing::distributeSpaceToFlexibleTracksForItems(
+    Dimension dimension,
+    const std::vector<ItemSizeContribution>& gridItemSizeContributions) {
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto gap = node->style().computeGapForDimension(dimension, containerSize);
+  auto startIndexKey = dimension == Dimension::Width ? &GridItem::columnStart
+                                                     : &GridItem::rowStart;
+  auto endIndexKey =
+      dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
+
+  // Zero for a track that no item affects
+  std::vector<float> plannedIncrease(tracks.size(), 0.0f);
+
+  for (const auto& itemSizeContribution : gridItemSizeContributions) {
+    auto start = itemSizeContribution.item->*startIndexKey;
+    auto end = std::min<size_t>(
+        itemSizeContribution.item->*endIndexKey, tracks.size());
+    float totalSpannedTracksSize = 0.0f;
+    float sumOfFlexFactors = 0.0f;
+    size_t flexibleCount = 0;
+    for (size_t i = start; i < end; i++) {
+      totalSpannedTracksSize += tracks[i].baseSize;
+      if (i < itemSizeContribution.item->*endIndexKey - 1) {
+        // gaps are treated as tracks of fixed size. Item can span over gaps.
+        totalSpannedTracksSize += gap;
+      }
+      const float factor = flexFactor(tracks[i]);
+      if (yoga::isDefined(factor)) {
+        sumOfFlexFactors += factor;
+        flexibleCount++;
+      }
+    }
+
+    float spaceToDistribute = std::max(
+        0.0f, itemSizeContribution.sizeContribution - totalSpannedTracksSize);
+
+    for (size_t i = start; i < end; i++) {
+      const float factor = flexFactor(tracks[i]);
+      if (yoga::isUndefined(factor)) {
+        continue;
+      }
+      // Share by ratio whenever the factors sum to more than zero, as Chrome
+      // does; css-grid-1 §11.5 step 4 shares part of it equally when they sum
+      // to less than 1. Share equally when every factor is zero.
+      const float increase = sumOfFlexFactors > 0.0f
+          ? spaceToDistribute * factor / sumOfFlexFactors
+          : spaceToDistribute / static_cast<float>(flexibleCount);
+      plannedIncrease[i] = std::max(plannedIncrease[i], increase);
+    }
+  }
+
+  for (size_t i = 0; i < tracks.size(); i++) {
+    tracks[i].baseSize += plannedIncrease[i];
   }
 }
 
