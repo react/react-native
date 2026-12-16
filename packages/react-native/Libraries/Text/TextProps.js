@@ -224,6 +224,12 @@ type TextBaseProps = Readonly<{
   onResponderTerminate?: ?(event: GestureResponderEvent) => void,
   onResponderTerminationRequest?: ?() => boolean,
   onStartShouldSetResponder?: ?() => boolean,
+
+  /**
+   * If a parent wants to prevent this `Text` from becoming the responder on a
+   * touch start, it should have this handler return `true`.
+   */
+  onStartShouldSetResponderCapture?: ?(event: GestureResponderEvent) => boolean,
   onMoveShouldSetResponder?: ?() => boolean,
 
   /** Invoked on text layout change. */
