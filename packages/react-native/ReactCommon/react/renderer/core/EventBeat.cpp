@@ -46,15 +46,13 @@ void EventBeat::unstable_setInduceCallback(std::function<void()> callback) {
 }
 
 void EventBeat::induce() const {
-  if (!isEventBeatRequested_) {
+  if (!isEventBeatRequested_.exchange(false)) {
     return;
   }
 
   if (induceCallback_) {
     induceCallback_();
   }
-
-  isEventBeatRequested_ = false;
 
   if (isBeatCallbackScheduled_) {
     // An asynchronous beat is already scheduled but has not run yet. A

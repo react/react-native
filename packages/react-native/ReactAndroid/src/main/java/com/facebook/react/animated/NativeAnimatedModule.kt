@@ -199,6 +199,8 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
 
   private var batchingControlledByJS = false // TODO T71377544: delete
 
+  private var dispatchedMountItemsSinceLastFrame = false
+
   @Volatile private var currentFrameNumber: Long = 0 // TODO T71377544: delete
 
   @Volatile private var currentBatchNumber: Long = 0
@@ -277,6 +279,12 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
   // For FabricUIManager only
   @UiThread
   override fun didDispatchMountItems(uiManager: UIManager) {
+    dispatchedMountItemsSinceLastFrame = true
+    drainOperations()
+  }
+
+  @UiThread
+  private fun drainOperations() {
     var batchNumber = currentBatchNumber - 1
 
     // TODO T71377544: delete this when the JS method is confirmed safe
@@ -345,6 +353,15 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
         override fun doFrameGuarded(frameTimeNanos: Long) {
           try {
             enqueuedAnimationOnFrame = false
+            if (
+                !dispatchedMountItemsSinceLastFrame &&
+                    (!preOperations.isEmpty || !operations.isEmpty)
+            ) {
+              // Fabric can stop posting mount frames at idle. Drain pending operations before
+              // ticking animations, while still letting mount dispatch run first when scheduled.
+              drainOperations()
+            }
+            dispatchedMountItemsSinceLastFrame = false
             val nodesManager = nodesManager ?: return
             if (nodesManager.hasActiveAnimations()) {
               nodesManager.runUpdates(frameTimeNanos)

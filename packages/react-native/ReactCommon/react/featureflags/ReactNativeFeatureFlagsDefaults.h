@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bad2942f74d7ba797cc176fedc778b91>>
+ * @generated SignedSource<<7e49f5af3512af78a329f2488d3224aa>>
  */
 
 /**
@@ -50,14 +50,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableEarlyViewCommandExecution() override {
-    return false;
-  }
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    return false;
-  }
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid() override {
     return false;
   }
 
