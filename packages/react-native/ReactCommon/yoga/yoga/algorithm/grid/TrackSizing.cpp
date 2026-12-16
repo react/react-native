@@ -51,6 +51,8 @@ void TrackSizing::runTrackSizing(
   initializeTrackSizes(dimension);
   // Step 2: Resolve Intrinsic Track Sizes
   resolveIntrinsicTrackSizes(dimension);
+  // Step 3: Maximize Track Sizes
+  maximizeTrackSizes(dimension);
 
   crossAxisTrackSizes = nullptr;
 }
@@ -492,6 +494,67 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
         track->infinitelyGrowable = true;
       } else {
         track->growthLimit += increase;
+      }
+    }
+  }
+}
+
+// 11.6. Maximize Tracks
+// https://www.w3.org/TR/css-grid-1/#algo-grow-tracks
+
+void TrackSizing::maximizeTrackSizes(Dimension dimension) {
+  // Skip the step when every track has a fixed size
+  if (hasOnlyFixedTracks) {
+    return;
+  }
+
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto sizingMode =
+      dimension == Dimension::Width ? widthSizingMode : heightSizingMode;
+
+  // Under a max-content constraint the free space is infinite, so each track
+  // takes its growth limit. No growth limit is infinite here: the last step of
+  // resolveIntrinsicTrackSizes set those to the base size.
+  if (sizingMode == SizingMode::MaxContent) {
+    for (auto& track : tracks) {
+      track.baseSize = track.growthLimit;
+    }
+    return;
+  }
+
+  if (yoga::isUndefined(containerSize)) {
+    return;
+  }
+
+  // Distribute the free space equally to the base sizes, freezing each track
+  // as it reaches its growth limit and continuing with the others
+  float extraSpace =
+      std::max(0.0f, containerSize - getTotalBaseSize(dimension));
+  std::vector<bool> frozen(tracks.size(), false);
+  size_t frozenCount = 0;
+
+  while (frozenCount < tracks.size() && extraSpace > 0.0f &&
+         !yoga::inexactEquals(extraSpace, 0.0f)) {
+    auto distributionPerTrack =
+        extraSpace / static_cast<float>(tracks.size() - frozenCount);
+
+    for (size_t i = 0; i < tracks.size(); i++) {
+      auto& track = tracks[i];
+      if (frozen[i]) {
+        continue;
+      }
+
+      if (track.baseSize + distributionPerTrack > track.growthLimit) {
+        auto increase = std::max(0.0f, track.growthLimit - track.baseSize);
+        track.baseSize += increase;
+        extraSpace -= increase;
+        frozen[i] = true;
+        frozenCount++;
+      } else {
+        track.baseSize += distributionPerTrack;
+        extraSpace -= distributionPerTrack;
       }
     }
   }
