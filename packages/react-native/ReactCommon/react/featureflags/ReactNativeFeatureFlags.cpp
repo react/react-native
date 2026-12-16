@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
+ * @generated SignedSource<<2ecb6b82b1c8af2b98f1f5972c78e39a>>
  */
 
 /**
@@ -104,6 +104,10 @@ bool ReactNativeFeatureFlags::enableDoubleMeasurementFixAndroid() {
 
 bool ReactNativeFeatureFlags::enableEagerRootViewAttachment() {
   return getAccessor().enableEagerRootViewAttachment();
+}
+
+bool ReactNativeFeatureFlags::enableEllipsizedTextTrimmingAndroid() {
+  return getAccessor().enableEllipsizedTextTrimmingAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableExclusivePropsUpdateAndroid() {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<10e73a8c2af2027f4bce754c677ad839>>
+ * @generated SignedSource<<e96b0a6ec5e2736a0c195429b21af52e>>
  */
 
 /**
@@ -77,6 +77,8 @@ class NativeReactNativeFeatureFlags
   bool enableDoubleMeasurementFixAndroid(jsi::Runtime& runtime);
 
   bool enableEagerRootViewAttachment(jsi::Runtime& runtime);
+
+  bool enableEllipsizedTextTrimmingAndroid(jsi::Runtime& runtime);
 
   bool enableExclusivePropsUpdateAndroid(jsi::Runtime& runtime);
 
