@@ -202,7 +202,7 @@ async function reportFinalAttemptResults({needs, ...args}) {
   const finalAttempts = new Map();
   for (const [name, job] of Object.entries(needs)) {
     const match =
-      /^(test_e2e_(?:ios|android)_(?:rntester|templateapp)|build_ios_templateapp)(?:_retry_([12]))?$/.exec(
+      /^(test_e2e_(?:ios|android)_(?:rntester|templateapp)|build_ios_templateapp|run_fantom_tests)(?:_retry_([12]))?$/.exec(
         name,
       );
     if (!match || job.result === 'skipped') continue;
@@ -220,7 +220,7 @@ async function reportFinalAttemptResults({needs, ...args}) {
     needs: Object.fromEntries(
       [...finalAttempts.values()].map(({name, job}) => [name, job]),
     ),
-    failOnError: true,
+    failOnError: false,
   });
 }
 

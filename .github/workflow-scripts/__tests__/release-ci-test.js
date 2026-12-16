@@ -243,3 +243,13 @@ it.each(['prebuild-ios-dependencies.yml', 'prebuild-ios-core.yml'])(
     );
   },
 );
+
+it('waits for every Fantom attempt before final fallback diagnostics', () => {
+  expect(workflow.jobs.native_builds_gate.needs).toEqual(
+    expect.arrayContaining([
+      'run_fantom_tests',
+      'run_fantom_tests_retry_1',
+      'run_fantom_tests_retry_2',
+    ]),
+  );
+});

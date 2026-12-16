@@ -591,6 +591,7 @@ jobs:
 
   # Require this stable check in branch protection. Every code PR must produce
   # Android artifacts, Apple dependencies/core, the npm package and RNTester.
+  # Final test-chain diagnostics are warnings and do not broaden this gate.
   native_builds_gate:
     runs-on: ubuntu-latest
     needs:
@@ -601,6 +602,9 @@ jobs:
         prebuild_react_native_core,
         build_npm_package,
         test_ios_rntester,
+        run_fantom_tests,
+        run_fantom_tests_retry_1,
+        run_fantom_tests_retry_2,
         test_e2e_ios_rntester,
         test_e2e_ios_rntester_retry_1,
         test_e2e_ios_rntester_retry_2,

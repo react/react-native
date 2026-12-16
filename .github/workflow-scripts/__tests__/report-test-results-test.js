@@ -580,9 +580,7 @@ describe('terminal gate diagnostics', () => {
         },
         attempt: 1,
       });
-      expect(core.setFailed).toHaveBeenCalledWith(
-        expect.stringContaining(name),
-      );
+      expect(core.warning).toHaveBeenCalledWith(expect.stringContaining(name));
       expect(core.summary.addRaw).toHaveBeenCalledWith(
         expect.stringContaining('/actions/runs/'),
       );
@@ -613,4 +611,47 @@ describe('terminal gate diagnostics', () => {
     });
     expect(core.setFailed).not.toHaveBeenCalled();
   });
+});
+
+it.each([{}, {status: 'success'}])(
+  'warns for a final Fantom loss without changing the release gate (%s)',
+  async outputs => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      attempt: 1,
+      needs: {
+        run_fantom_tests: {result: 'failure'},
+        run_fantom_tests_retry_1: {result: 'failure'},
+        run_fantom_tests_retry_2: {result: 'failure', outputs},
+      },
+    });
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining('run_fantom_tests_retry_2'),
+    );
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.summary.addRaw).toHaveBeenCalledWith(
+      expect.stringContaining('/actions/runs/'),
+    );
+  },
+);
+
+it('ignores Fantom failures recovered by a later retry', async () => {
+  const core = createCore();
+  await reportFinalAttemptResults({
+    context,
+    core,
+    attempt: 1,
+    needs: {
+      run_fantom_tests: {result: 'failure'},
+      run_fantom_tests_retry_1: {
+        result: 'success',
+        outputs: {status: 'success'},
+      },
+      run_fantom_tests_retry_2: {result: 'skipped'},
+    },
+  });
+  expect(core.warning).not.toHaveBeenCalled();
+  expect(core.setFailed).not.toHaveBeenCalled();
 });
