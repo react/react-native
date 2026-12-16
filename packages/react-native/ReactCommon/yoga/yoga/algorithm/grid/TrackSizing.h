@@ -122,10 +122,16 @@ class TrackSizing {
 
   void accommodateSpanningItemsCrossingContentSizedTracks(Dimension dimension);
 
+  void accommodateSpanningItemsCrossingFlexibleTracks(Dimension dimension);
+
   void distributeExtraSpaceAcrossSpannedTracks(
       Dimension dimension,
       const std::vector<ItemSizeContribution>& gridItemSizeContributions,
       AffectedSize affectedSizeType);
+
+  void distributeSpaceToFlexibleTracksForItems(
+      Dimension dimension,
+      const std::vector<ItemSizeContribution>& gridItemSizeContributions);
 
   void maximizeTrackSizes(Dimension dimension);
 
