@@ -16,6 +16,8 @@
 
 namespace facebook::react {
 
+struct ResolvedConditionalValues;
+
 // For props requiring some context to parse, this toolbox can be used.
 // It should be used as infrequently as possible - most props can and should
 // be parsed without any context.
@@ -31,6 +33,11 @@ struct PropsParserContext {
 
   const SurfaceId surfaceId;
   const ContextContainer &contextContainer;
+
+  // Set only while `ComponentDescriptor::clonePropsWithMediaFeatures` runs.
+  // The props payload then has the new values of the conditional props, and
+  // the new props get these resolved values.
+  const ResolvedConditionalValues *conditionalValuesRefresh{nullptr};
 };
 
 } // namespace facebook::react

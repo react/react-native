@@ -12,8 +12,10 @@
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
+#include <react/renderer/core/ConditionalProps.h>
 #include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/core/LayoutPrimitives.h>
+#include <react/renderer/core/MediaFeatures.h>
 #include <react/renderer/mounting/ShadowTreeRevision.h>
 #include <react/renderer/mounting/ShadowViewMutation.h>
 #include <react/renderer/telemetry/TransactionTelemetry.h>
@@ -223,13 +225,68 @@ static std::shared_ptr<RootShadowNode> progressRootLayoutInfo(
   return shadowNode;
 }
 
+/*
+ * Clones the nodes whose conditional values resolve to other values for
+ * `mediaFeatures`, and their ancestors. Returns `nullptr` if no node changes.
+ *
+ * It visits all nodes of the tree. Conditional values are experimental, and a
+ * later change will skip the subtrees without conditional values.
+ */
+static std::shared_ptr<ShadowNode> resolveOutdatedConditionalValues(
+    const ShadowNode& shadowNode,
+    const MediaFeatures& mediaFeatures) {
+  const auto& children = shadowNode.getChildren();
+  std::shared_ptr<std::vector<std::shared_ptr<const ShadowNode>>> newChildren;
+  for (size_t index = 0; index < children.size(); index++) {
+    if (auto newChild =
+            resolveOutdatedConditionalValues(*children[index], mediaFeatures)) {
+      if (!newChildren) {
+        newChildren =
+            std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+                children);
+      }
+      (*newChildren)[index] = std::move(newChild);
+    }
+  }
+
+  Props::Shared newProps;
+  const auto& props = shadowNode.getProps();
+  if (props->resolvedConditionalValues != nullptr &&
+      props->resolvedConditionalValues->isOutdatedFor(mediaFeatures)) {
+    static const ContextContainer emptyContextContainer;
+    auto contextContainer = shadowNode.getContextContainer();
+    PropsParserContext context{
+        shadowNode.getSurfaceId(),
+        contextContainer ? *contextContainer : emptyContextContainer};
+    newProps = shadowNode.getComponentDescriptor().clonePropsWithMediaFeatures(
+        context, props, mediaFeatures);
+  }
+
+  if (!newChildren && !newProps) {
+    return nullptr;
+  }
+  return shadowNode.clone({
+      .props = newProps ? newProps : ShadowNodeFragment::propsPlaceholder(),
+      .children =
+          newChildren ? newChildren : ShadowNodeFragment::childrenPlaceholder(),
+  });
+}
+
 ShadowTree::ShadowTree(
     SurfaceId surfaceId,
     const LayoutConstraints& layoutConstraints,
     const LayoutContext& layoutContext,
     const ShadowTreeDelegate& delegate,
     const ContextContainer& contextContainer)
-    : surfaceId_(surfaceId), delegate_(delegate) {
+    : surfaceId_(surfaceId),
+      delegate_(delegate),
+      mediaFeaturesStore_(
+          isConditionalStyleValuesEnabled()
+              ? contextContainer
+                    .find<std::shared_ptr<MediaFeaturesStore>>(
+                        kMediaFeaturesStoreKey)
+                    .value_or(nullptr)
+              : nullptr) {
   static RootComponentDescriptor globalRootComponentDescriptor(
       ComponentDescriptorParameters{
           .eventDispatcher = EventDispatcher::Shared{},
@@ -396,6 +453,16 @@ CommitStatus ShadowTree::tryCommit(
         newRootShadowNode,
         *oldRevisionForStateProgression.rootShadowNode,
         commitOptions);
+  }
+
+  // Resolve the conditional values that are outdated, for example in the nodes
+  // that React holds, before the commit hooks see the tree.
+  if (mediaFeaturesStore_) {
+    if (auto resolvedRootShadowNode = resolveOutdatedConditionalValues(
+            *newRootShadowNode, mediaFeaturesStore_->get())) {
+      newRootShadowNode =
+          std::static_pointer_cast<RootShadowNode>(resolvedRootShadowNode);
+    }
   }
 
   // Run commit hooks.

@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,6 +51,23 @@ using ConditionalPropPatches = std::vector<std::pair<std::string, folly::dynamic
  * the resolved plain values in its place.
  */
 void applyConditionalPatchesToDynamicProps(folly::dynamic &rawProps, const ConditionalPropPatches &patches);
+
+/*
+ * Finds the conditional props whose resolved value changes for
+ * `mediaFeatures`. Returns the new values as a props patch, and writes the new
+ * resolved values to `nextResolved`. Returns `std::nullopt` when no value
+ * changes, so the props do not have to be cloned.
+ */
+std::optional<folly::dynamic> prepareConditionalValuesRefresh(
+    const ResolvedConditionalValues &sourceResolved,
+    const MediaFeatures &mediaFeatures,
+    ResolvedConditionalValues &nextResolved);
+
+/*
+ * Sets a copy of `*resolved` as `props.resolvedConditionalValues`. Does
+ * nothing if `resolved` is `nullptr`.
+ */
+void attachResolvedConditionalValues(Props &props, const ResolvedConditionalValues *resolved);
 
 /*
  * Reads the `$conditional` prop and the plain props of one props payload on the

@@ -11,6 +11,7 @@
 
 #include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/core/InstanceHandle.h>
+#include <react/renderer/core/MediaFeatures.h>
 #include <react/renderer/core/Props.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/RawPropsParser.h>
@@ -105,6 +106,16 @@ class ComponentDescriptor {
    */
   virtual Props::Shared cloneProps(const PropsParserContext &context, const Props::Shared &props, RawProps rawProps)
       const = 0;
+
+  /*
+   * Creates new `Props` with the conditional values resolved for
+   * `mediaFeatures`. Returns `nullptr` if `props` has no conditional values or
+   * if no resolved value changes.
+   */
+  Props::Shared clonePropsWithMediaFeatures(
+      const PropsParserContext &context,
+      const Props::Shared &props,
+      const MediaFeatures &mediaFeatures) const;
 
   /*
    * Create an initial State object that represents (and contains) an initial
