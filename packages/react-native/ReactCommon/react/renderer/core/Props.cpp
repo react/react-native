@@ -26,7 +26,8 @@ Props::Props(
           rawProps,
           "nativeID",
           sourceProps.nativeId,
-          {})) {}
+          {})),
+      resolvedConditionalValues(sourceProps.resolvedConditionalValues) {}
 
 void Props::setProp(
     const PropsParserContext& context,

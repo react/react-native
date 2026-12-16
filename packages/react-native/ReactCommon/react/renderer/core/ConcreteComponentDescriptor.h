@@ -16,6 +16,7 @@
 #include <React/Graphics.h>
 #include <react/featureflags/ReactNativePublicFeatureFlags.h>
 #include <react/renderer/core/ComponentDescriptor.h>
+#include <react/renderer/core/ConditionalProps.h>
 #include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/core/Props.h>
 #include <react/renderer/core/PropsParserContext.h>
@@ -172,9 +173,32 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
 
     if constexpr (kSupportsIteratorSetter) {
       if (useIteratorSetter) {
-        rawProps.forEachItem([&](std::string_view name, const RawValue &value) {
+        auto setProp = [&](std::string_view name, const RawValue &value) {
           shadowNodeProps->setProp(context, RAW_PROPS_KEY_HASH(name), name.data(), value);
-        });
+        };
+
+        if (isConditionalStyleValuesEnabled()) {
+          ConditionalPropsCollector collector(props.get());
+          rawProps.forEachItem([&](std::string_view name, const RawValue &value) {
+            if (!collector.visitProp(name, value)) {
+              setProp(name, value);
+            }
+          });
+          if (collector.hasChanges()) {
+            auto patches = collector.finalize(
+                *shadowNodeProps, findMediaFeaturesContainer(contextContainer_.get(), context.contextContainer));
+            for (const auto &[propName, rawValue] : patches) {
+              setProp(propName, RawValue(rawValue));
+            }
+#ifdef RN_SERIALIZABLE_STATE
+            if (fallbackToDynamicRawPropsAccumulation) {
+              applyConditionalPatchesToDynamicProps(shadowNodeProps->rawProps, patches);
+            }
+#endif
+          }
+        } else {
+          rawProps.forEachItem(setProp);
+        }
       }
     }
     return shadowNodeProps;
