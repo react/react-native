@@ -155,6 +155,10 @@ async function initNewProjectFromSource(
       console.log(
         'Running @react-native-community/cli@next init without install',
       );
+      const cliEnvironment /*: {[string]: string | number | void} */ = {
+        ...process.env,
+        npm_config_fetch_retries: '3',
+      };
       execFileSync(
         'npx',
         [
@@ -174,10 +178,7 @@ async function initNewProjectFromSource(
           // Avoid loading packages/react-native/react-native.config.js
           cwd: REPO_ROOT,
           stdio: 'inherit',
-          env: {
-            ...process.env,
-            npm_config_fetch_retries: '3',
-          },
+          env: cliEnvironment,
         },
       );
     }
