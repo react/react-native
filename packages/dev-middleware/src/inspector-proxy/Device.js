@@ -673,8 +673,9 @@ export default class Device {
       payload.params != null
     ) {
       const params = payload.params;
-      if ('sourceMapURL' in params) {
-        const sourceMapURL = this.#tryParseHTTPURL(params.sourceMapURL);
+      const mapURL = 'sourceMapURL' in params ? params.sourceMapURL : null;
+      if (typeof mapURL === 'string') {
+        const sourceMapURL = this.#tryParseHTTPURL(mapURL);
         if (sourceMapURL) {
           // Rewrite device-relative URLs to de debugger-relative URLs for the
           // frontend.
@@ -691,10 +692,24 @@ export default class Device {
         if (parsedUrl) {
           // Rewrite device-relative URLs pointing to the server so that they're
           // reachable from the frontend.
-          payload.params.url = this.#deviceRelativeUrlToDebuggerRelativeUrl(
+          const debuggerUrl = this.#deviceRelativeUrlToDebuggerRelativeUrl(
             parsedUrl,
             debuggerInfo,
-          ).href;
+          );
+          payload.params.url = debuggerUrl.href;
+
+          if (
+            (mapURL == null || mapURL === '') &&
+            parsedUrl.origin === this.#deviceRelativeBaseUrl.origin &&
+            parsedUrl.pathname.endsWith('.bundle') &&
+            parsedUrl.searchParams.get('unstable_sourceMap') === 'true'
+          ) {
+            debuggerUrl.pathname = debuggerUrl.pathname.replace(
+              /\.bundle$/,
+              '.map',
+            );
+            payload.params.sourceMapURL = debuggerUrl.href;
+          }
 
           // Determine the server-relative URL.
           serverRelativeUrl =

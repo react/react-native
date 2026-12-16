@@ -90,6 +90,12 @@ WebSocket handler for registering device connections.
 
 WebSocket handler that proxies CDP messages to/from the corresponding device.
 
+### Discovering source maps for precompiled bundles
+
+When a runtime reports a script URL without a source map URL, a development server can opt in by including `unstable_sourceMap=true` in the script URL. For example, `/index.bundle?unstable_sourceMap=true&revision=abc` points DevTools to `/index.map?unstable_sourceMap=true&revision=abc`. Serve the JavaScript and map for the same revision at those URLs.
+
+This applies only to HTTP or HTTPS bundle URLs on the device connection's origin when the inspector proxy handles source fetching. A source map URL supplied by the runtime takes precedence.
+
 ## Experimental features
 
 React Native frameworks may pass an `unstable_experiments` option to `createDevMiddleware` to configure experimental features. Note that these features might not work correctly, and they may change or be removed in the future without notice. Some of the experiment flags available are documented below.
