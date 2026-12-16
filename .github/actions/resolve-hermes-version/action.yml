@@ -18,10 +18,10 @@ runs:
         USE_HERMES_PREBUILT: ${{ inputs.use-hermes-prebuilt }}
       run: |
         if [ "$USE_HERMES_PREBUILT" == "true" ]; then
-          HERMES_VERSION=$(jq -er '.dependencies["hermes-compiler"]' packages/react-native/package.json)
+          HERMES_VERSION=$(node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js" packages/react-native/package.json)
           if [ "$HERMES_VERSION" == "0.0.0" ]; then
             bash "$GITHUB_ACTION_PATH/../../workflow-scripts/retry-command.sh" bash -eo pipefail -c '
-              HERMES_VERSION=$(curl --fail --silent --show-error https://registry.npmjs.org/hermes-compiler/latest-v1 | jq -er ".version")
+              HERMES_VERSION=$(curl --fail --silent --show-error --max-time 30 https://registry.npmjs.org/hermes-compiler/latest-v1 | node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js")
               test -n "$HERMES_VERSION"
               echo "version=$HERMES_VERSION" >> "$GITHUB_OUTPUT"
             '

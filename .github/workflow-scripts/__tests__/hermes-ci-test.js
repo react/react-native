@@ -12,6 +12,7 @@ const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {runInNewContext} = require('node:vm');
 const YAML = require('yaml');
 
 const root = path.join(__dirname, '../../..');
@@ -102,7 +103,11 @@ echo "$CI_TEST_RESPONSE"
       const calls = fs.readFileSync(requests, 'utf8').trim().split('\n');
       expect(calls).toHaveLength(failures + 1);
       expect(
-        calls.every(call => call.includes('hermes-compiler/latest-v1')),
+        calls.every(
+          call =>
+            call.includes('hermes-compiler/latest-v1') &&
+            call.includes('--max-time 30'),
+        ),
       ).toBe(true);
       if (failures > 0) {
         expect(fs.readFileSync(delays, 'utf8')).toBe(
@@ -158,12 +163,61 @@ echo "$CI_TEST_RESPONSE"
     expect(fs.existsSync(requests)).toBe(false);
   });
 
+  it.each([
+    ['0.89-stable', '123/merge', false],
+    ['main', '123/merge', true],
+    ['', '0.89-stable', false],
+    ['', 'main', true],
+  ])(
+    'selects prebuilt mode from the PR base (base=%s ref=%s)',
+    (base, ref, prebuilt) => {
+      const definition = YAML.parse(
+        fs.readFileSync(
+          path.join(root, '.github/workflows/test-all.yml'),
+          'utf8',
+        ),
+      );
+      const expression = definition.jobs.resolve_hermes_version.steps
+        .find(step => step.id === 'hermes-version')
+        .with['use-hermes-prebuilt'].match(/\$\{\{([\s\S]*)\}\}/)[1];
+      expect(
+        runInNewContext(expression, {
+          github: {base_ref: base, ref_name: ref},
+          endsWith: (value, suffix) => value.endsWith(suffix),
+        }),
+      ).toBe(prebuilt);
+    },
+  );
+
   it.each(['test-all.yml', 'publish-npm.yml'])(
     '%s resolves Hermes alongside Apple dependencies',
     filename => {
       const definition = YAML.parse(
         fs.readFileSync(path.join(root, '.github/workflows', filename), 'utf8'),
       );
+      const packageJob =
+        definition.jobs[
+          filename === 'test-all.yml'
+            ? 'build_npm_package'
+            : 'publish_react_native'
+        ];
+      expect(packageJob.needs).toContain('resolve_hermes_version');
+      const packageStep = packageJob.steps.find(
+        step => step.uses === './.github/actions/build-npm-package',
+      );
+      expect(packageStep.with['hermes-version']).toBe(
+        '${{ needs.resolve_hermes_version.outputs.version }}',
+      );
+      const packageAction = YAML.parse(
+        fs.readFileSync(
+          path.join(root, '.github/actions/build-npm-package/action.yml'),
+          'utf8',
+        ),
+      );
+      expect(
+        packageAction.runs.steps.find(step => step.name === 'Publish NPM').env
+          .HERMES_VERSION,
+      ).toBe('${{ inputs.hermes-version }}');
       expect(definition.jobs.resolve_hermes_version.needs).not.toContain(
         'prebuild_apple_dependencies',
       );

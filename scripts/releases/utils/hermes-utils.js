@@ -11,6 +11,7 @@
 const {REACT_NATIVE_PACKAGE_DIR} = require('../../shared/consts');
 const {
   getPackages,
+  getReactNativePackage,
   getWorkspaceRoot,
   updatePackageJson,
 } = require('../../shared/monorepoUtils');
@@ -87,8 +88,13 @@ async function updateHermesRuntimeDependenciesVersions(
   await fs.writeFile(MAVEN_VERSIONS_FILE_PATH, newVersionsFile.trim() + '\n');
 }
 
-async function updateHermesVersionsToPrebuilt() {
-  const hermesVersion = await getLatestHermesVersion();
+async function updateHermesVersionsToPrebuilt(hermesVersion /*: ?string */) {
+  if (!hermesVersion) {
+    const {packageJson} = await getReactNativePackage();
+    const pin = packageJson.dependencies?.['hermes-compiler'];
+    hermesVersion =
+      pin && pin !== '0.0.0' ? pin : await getLatestHermesVersion();
+  }
   await updateHermesCompilerVersionInDependencies(hermesVersion);
   await updateHermesRuntimeDependenciesVersions(hermesVersion);
 }

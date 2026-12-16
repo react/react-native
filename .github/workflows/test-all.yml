@@ -82,7 +82,7 @@ jobs:
         id: hermes-version
         uses: ./.github/actions/resolve-hermes-version
         with:
-          use-hermes-prebuilt: ${{ !endsWith(github.ref_name, '-stable') }}
+          use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
 
   prebuild_apple_dependencies:
     needs: check_code_changes
@@ -153,7 +153,12 @@ jobs:
   build_npm_package:
     runs-on: 8-core-ubuntu
     needs:
-      [build_android, prebuild_apple_dependencies, prebuild_react_native_core]
+      [
+        build_android,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+        resolve_hermes_version,
+      ]
     container:
       image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
@@ -170,6 +175,7 @@ jobs:
         uses: ./.github/actions/build-npm-package
         with:
           release-type: dry-run
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
 
   build_ios_templateapp:
     needs:

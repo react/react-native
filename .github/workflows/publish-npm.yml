@@ -154,6 +154,7 @@ jobs:
         build_android,
         prebuild_apple_dependencies,
         prebuild_react_native_core,
+        resolve_hermes_version,
       ]
     # Use always() so the explicit status checks below control the gating.
     if: |
@@ -162,7 +163,8 @@ jobs:
       needs.determine_mode.result == 'success' &&
       needs.build_android.result == 'success' &&
       needs.prebuild_apple_dependencies.result == 'success' &&
-      needs.prebuild_react_native_core.result == 'success'
+      needs.prebuild_react_native_core.result == 'success' &&
+      needs.resolve_hermes_version.result == 'success'
     runs-on: ubuntu-latest
     environment: npm-publish
     # `id-token: write` is required so the npm CLI can mint the OIDC
@@ -196,6 +198,7 @@ jobs:
         uses: ./.github/actions/build-npm-package
         with:
           release-type: ${{ needs.determine_mode.outputs.release-type }}
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
           gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
 
   # ─── Release-only: remove an unclosed Android staging repository

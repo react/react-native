@@ -93,13 +93,23 @@ async function publishMonorepoPackages(tag /*: ?string */) {
   }
 }
 
-async function publishNpm(buildType /*: BuildType */) /*: Promise<void> */ {
+async function publishNpm(
+  buildType /*: BuildType */,
+  hermesVersion /*: ?string */ = process.env.HERMES_VERSION,
+) /*: Promise<void> */ {
   const {version, tag} = getNpmInfo(buildType);
+
+  // Reuse the version selected for the Apple prebuild instead of querying npm
+  // again, which could produce a package with a different Hermes runtime.
+  if (hermesVersion) {
+    await updateHermesVersionsToPrebuilt(hermesVersion);
+  }
 
   // For stable releases, ci job `prepare_package_for_release` handles this
   if (buildType === 'nightly') {
-    // Set hermes versions to latest available
-    await updateHermesVersionsToPrebuilt();
+    if (!hermesVersion) {
+      await updateHermesVersionsToPrebuilt();
+    }
 
     // Set same version for all monorepo packages
     await setVersion(version);
@@ -112,7 +122,7 @@ async function publishNpm(buildType /*: BuildType */) /*: Promise<void> */ {
 
     if (projectInfo.version === '1000.0.0') {
       // Set hermes versions to latest available if not on a stable branch
-      if (!/.*-stable/.test(getBranchName())) {
+      if (!hermesVersion && !/.*-stable/.test(getBranchName())) {
         await updateHermesVersionsToPrebuilt();
       }
 

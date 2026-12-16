@@ -48,6 +48,7 @@ describe('complete native release inputs', () => {
         'build_android',
         'prebuild_apple_dependencies',
         'prebuild_react_native_core',
+        'resolve_hermes_version',
       ].sort(),
     );
     const packageJobs = Object.entries(workflow.jobs).filter(([, job]) =>
