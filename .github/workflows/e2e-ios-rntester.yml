@@ -124,6 +124,7 @@ jobs:
           echo "$FLAVOR-result=$RESULT" >> "$GITHUB_OUTPUT"
       - name: Report status
         id: report-status
+        continue-on-error: ${{ !inputs.fail-on-error }}
         if: always()
         uses: actions/github-script@v8
         env:

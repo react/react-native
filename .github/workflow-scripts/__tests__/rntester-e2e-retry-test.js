@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {runInNewContext} = require('node:vm');
+const YAML = require('yaml');
 
 // These workflow outputs only compare strings and combine booleans. Evaluate
 // their actual expressions here; GitHub property names containing hyphens need
@@ -33,6 +34,27 @@ function output(name, jobs) {
 }
 
 describe('RNTester iOS E2E retry policy', () => {
+  it.each([false, true])(
+    'keeps reporting failures soft only before the final attempt (fail-on-error=%s)',
+    failOnError => {
+      const workflow = YAML.parse(
+        fs.readFileSync(
+          path.join(__dirname, '../../workflows/e2e-ios-rntester.yml'),
+          'utf8',
+        ),
+      );
+      const reporting = workflow.jobs.test.steps.find(
+        step => step.id === 'report-status',
+      );
+      const expression = reporting['continue-on-error']
+        .match(/\$\{\{([\s\S]*)\}\}/)[1]
+        .replace('inputs.fail-on-error', 'inputs["fail-on-error"]');
+      expect(
+        runInNewContext(expression, {inputs: {'fail-on-error': failOnError}}),
+      ).toBe(!failOnError);
+    },
+  );
+
   it.each([
     ['passed', 'passed', 'success', 'false'],
     ['failed', 'passed', 'failure', 'true'],

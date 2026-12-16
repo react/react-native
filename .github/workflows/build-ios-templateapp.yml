@@ -18,27 +18,25 @@ on:
       fail-on-error:
         type: boolean
         default: false
-    # Only omitted configurations can reuse a prior pass. Missing results for
-    # configurations attempted in this run remain eligible for retry.
+    # Only omitted configurations can reuse a prior pass. If the job fails after
+    # reporting all passes (for example, during a post step), retry the attempted
+    # configurations instead of returning success with an empty retry matrix.
     outputs:
       status:
-        description: 'Whether both configurations have built successfully'
+        description: 'Whether both configurations have passed'
         value: >-
-          ${{
-            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
-            ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') &&
-            'success' || 'failure'
-          }}
+          ${{ jobs.build.result != 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed')) && 'success' || 'failure' }}
       results:
-        description: 'Build results for both configurations, including earlier attempts'
+        description: 'Results for both configurations, including earlier attempts'
         value: >-
           ${{ format('{{"Debug":"{0}","Release":"{1}"}}',
-            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
-            ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
+            !((jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && contains(fromJSON(inputs.flavors), 'Debug')) && ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
+            !((jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && contains(fromJSON(inputs.flavors), 'Release')) && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
       failed-flavors:
-        description: 'JSON array of configurations that still need a successful build'
+        description: 'JSON array of configurations that still need to pass'
         value: >-
           ${{
+            (jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && inputs.flavors ||
             ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
               (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '[]' || '["Release"]') ||
               (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '["Debug"]' || '["Debug","Release"]')

@@ -14,7 +14,13 @@ const {runInNewContext} = require('node:vm');
 
 // Evaluate the expressions declared by the workflows, including their JSON
 // outputs consumed by the next retry. The expressions use these two builtins.
-function workflowOutputs(filename, outputs, flavors, previousResults) {
+function workflowOutputs(
+  filename,
+  outputs,
+  flavors,
+  previousResults,
+  jobResult,
+) {
   const job = filename.startsWith('build-') ? 'build' : 'test';
   const header = fs
     .readFileSync(path.join(__dirname, '../../workflows', filename), 'utf8')
@@ -31,7 +37,7 @@ function workflowOutputs(filename, outputs, flavors, previousResults) {
         )
         .replace(/inputs\.previous-results/g, 'inputs["previous-results"]');
       const value = runInNewContext(expression, {
-        jobs: {[job]: {outputs}},
+        jobs: {[job]: {outputs, result: jobResult}},
         inputs: {
           flavors: JSON.stringify(flavors),
           'previous-results': JSON.stringify(previousResults),
@@ -50,11 +56,22 @@ function workflowOutputs(filename, outputs, flavors, previousResults) {
 
 const bothFlavors = ['Debug', 'Release'];
 
-describe.each(['build-ios-templateapp.yml'])(
+describe.each(['build-ios-templateapp.yml', 'e2e-ios-templateapp.yml'])(
   '%s configuration retries without a report job',
   filename => {
-    function results(outputs, flavors = bothFlavors, previousResults = {}) {
-      return workflowOutputs(filename, outputs, flavors, previousResults);
+    function results(
+      outputs,
+      flavors = bothFlavors,
+      previousResults = {},
+      jobResult = 'success',
+    ) {
+      return workflowOutputs(
+        filename,
+        outputs,
+        flavors,
+        previousResults,
+        jobResult,
+      );
     }
 
     it('does not retry when both configurations pass', () => {
@@ -64,6 +81,55 @@ describe.each(['build-ios-templateapp.yml'])(
         results: {Debug: 'passed', Release: 'passed'},
         'failed-flavors': [],
         status: 'success',
+      });
+    });
+
+    it('retries both attempted configurations when a post step fails after reporting passes', () => {
+      expect(
+        results(
+          {'debug-result': 'passed', 'release-result': 'passed'},
+          bothFlavors,
+          {},
+          'failure',
+        ),
+      ).toEqual({
+        status: 'failure',
+        results: {Debug: 'failed', Release: 'failed'},
+        'failed-flavors': bothFlavors,
+      });
+    });
+
+    it.each(bothFlavors)(
+      'retries only attempted %s after a post step fails, retaining the omitted pass',
+      flavor => {
+        const other = flavor === 'Debug' ? 'Release' : 'Debug';
+        expect(
+          results(
+            {[`${flavor.toLowerCase()}-result`]: 'passed'},
+            [flavor],
+            {[other]: 'passed'},
+            'failure',
+          ),
+        ).toEqual({
+          status: 'failure',
+          results: {[flavor]: 'failed', [other]: 'passed'},
+          'failed-flavors': [flavor],
+        });
+      },
+    );
+
+    it('retains known passes when the matrix already reports a failed configuration', () => {
+      expect(
+        results(
+          {'debug-result': 'passed', 'release-result': 'failed'},
+          bothFlavors,
+          {},
+          'failure',
+        ),
+      ).toEqual({
+        status: 'failure',
+        results: {Debug: 'passed', Release: 'failed'},
+        'failed-flavors': ['Release'],
       });
     });
 

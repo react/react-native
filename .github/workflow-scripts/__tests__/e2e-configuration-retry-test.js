@@ -50,7 +50,7 @@ describe.each([
       Object.entries(workflow.on.workflow_call.outputs).map(
         ([name, output]) => {
           const value = evaluate(output.value, {
-            jobs: {test: {outputs}},
+            jobs: {test: {outputs, result: 'success'}},
             inputs: {
               flavors: JSON.stringify(flavors),
               'previous-results': JSON.stringify(previousResults),
