@@ -177,6 +177,11 @@ const getPreset = (src, options, babel) => {
   if (!disableImportExportTransform) {
     extraPlugins.push(
       [require('@babel/plugin-proposal-export-default-from')],
+      // Defers evaluating `import defer * as ns` modules within the CommonJS
+      // transform. A caller that lowers imports itself sees the declaration.
+      // It treats any other import of the same module as eager, so it must run
+      // after the TypeScript transform has removed type-only imports.
+      [require('@babel/plugin-proposal-import-defer')],
       [
         require('@babel/plugin-transform-modules-commonjs'),
         {
