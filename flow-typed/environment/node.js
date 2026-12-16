@@ -5731,6 +5731,15 @@ declare class Process extends events$EventEmitter {
 }
 declare var process: Process;
 
+interface ErrorConstructor {
+  captureStackTrace(
+    target: interface {[key: any]: any},
+    constructor?: any,
+  ): void;
+  stackTraceLimit: number;
+  prepareStackTrace: (err: Error, stack: CallSite[]) => unknown;
+}
+
 declare var __filename: string;
 declare var __dirname: string;
 
