@@ -204,6 +204,34 @@ class EllipsisTrimmedLayoutTest {
   }
 
   @Test
+  fun `arabic-indic digits are kept`() {
+    // Arabic-Indic digits (bidi class AN) are laid out in their own runs without any
+    // right-to-left letter.
+    val text = SpannableString("١٢٣٤٥٦٧٨٩٠ ".repeat(30))
+    val layout = createLayout(text, maxLines = 1, width = 250f)
+
+    assertThat(layout.getEllipsisCount(0)).isGreaterThan(1)
+    assertThat(trim(layout, text)).isNull()
+  }
+
+  @Test
+  fun `arabic-indic digits draw the same with the feature flag`() {
+    enableTrimming()
+    val text = SpannableString("١٢٣٤٥٦٧٨٩٠ ".repeat(30))
+    val layout = createLayout(text, maxLines = 1, width = 250f)
+
+    val drawnLayout =
+        TextLayoutManager.layoutForDrawing(
+            layout,
+            text,
+            Layout.HYPHENATION_FREQUENCY_NONE,
+            Layout.JUSTIFICATION_MODE_NONE,
+        )
+
+    assertThat(draw(drawnLayout).sameAs(draw(layout))).isTrue()
+  }
+
+  @Test
   fun `a link in the visible text is kept and one in the hidden text keeps the whole text`() {
     val visible = SpannableString(longText)
     visible.setSpan(ClickableLink(), 0, 5, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -276,12 +304,7 @@ class EllipsisTrimmedLayoutTest {
     assertThat(TextLayoutManager.layoutForDrawing(layout, text, none, noJustification))
         .isSameAs(layout)
 
-    ReactNativeFeatureFlags.dangerouslyReset()
-    ReactNativeFeatureFlags.override(
-        object : ReactNativeFeatureFlagsDefaults() {
-          override fun enableEllipsizedTextTrimmingAndroid(): Boolean = true
-        }
-    )
+    enableTrimming()
     assertThat(TextLayoutManager.layoutForDrawing(layout, text, none, noJustification))
         .isInstanceOf(EllipsisTrimmedLayout::class.java)
     assertThat(
@@ -316,6 +339,15 @@ class EllipsisTrimmedLayoutTest {
       justificationMode: Int = Layout.JUSTIFICATION_MODE_NONE,
   ): EllipsisTrimmedLayout? =
       EllipsisTrimmedLayout.createIfNeeded(layout, text, hyphenationFrequency, justificationMode)
+
+  private fun enableTrimming() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun enableEllipsizedTextTrimmingAndroid(): Boolean = true
+        }
+    )
+  }
 
   private fun assertHiddenSpanKeepsText(span: Any) {
     val text = SpannableString(longText)
@@ -371,11 +403,12 @@ class EllipsisTrimmedLayoutTest {
       ellipsizeMode: TextUtils.TruncateAt = TextUtils.TruncateAt.END,
       alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
       textPaint: TextPaint = paint,
+      width: Float = 400f,
   ): Layout =
       TextLayoutManager.createLayout(
           text,
           /* boring = */ null,
-          /* width = */ 400f,
+          width,
           YogaMeasureMode.EXACTLY,
           /* includeFontPadding = */ false,
           /* textBreakStrategy = */ Layout.BREAK_STRATEGY_HIGH_QUALITY,
