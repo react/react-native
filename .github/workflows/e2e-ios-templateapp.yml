@@ -62,6 +62,7 @@ jobs:
       TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
       - name: Validate test configuration
+        id: validate-flavor
         shell: bash
         run: |
           case "$TEST_FLAVOR" in
@@ -147,7 +148,7 @@ jobs:
           path: /tmp/maestro-ios-state/results.json
       - name: Report status
         id: report-status
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}

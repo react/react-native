@@ -63,6 +63,7 @@ jobs:
       TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
       - name: Validate test configuration
+        id: validate-flavor
         shell: bash
         run: |
           case "$TEST_FLAVOR" in
@@ -118,7 +119,7 @@ jobs:
           # React commits long enough for Maestro to miss taps and assertions.
           exclude-tags: ${{ matrix.flavor == 'debug' && 'release-only' || '' }}
       - name: Store per-flow test state
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: ./.github/actions/upload-artifact
         with:
           name: e2e_android_rntester_state_${{ matrix.flavor }}_arm64-v8a_NewArch_${{ github.run_attempt }}
@@ -127,12 +128,14 @@ jobs:
           path: /tmp/maestro-android-state/results.json
       - name: Report status
         id: report-status
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
           TEST_OUTCOME: ${{ steps.run-tests.outcome }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          FLAVORS: ${{ inputs.flavors }}
+          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           # Keep step outputs out of the reporting environment.
           STEP_RESULTS: >-
             {
@@ -147,6 +150,9 @@ jobs:
             await reportJobResult({github, context, core,
               passed: process.env.SHOULD_RUN === 'false' || process.env.TEST_OUTCOME === 'success',
               failOnError: process.env.FAIL_ON_ERROR === 'true',
+              expectedFlavors: ['debug', 'release'],
+              flavors: JSON.parse(process.env.FLAVORS),
+              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,

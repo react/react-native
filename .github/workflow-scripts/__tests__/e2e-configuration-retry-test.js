@@ -299,3 +299,31 @@ describe.each([
       expect(step.run || '').not.toMatch(/\$\{\{\s*matrix\.flavor/);
   });
 });
+
+it.each([
+  'e2e-ios-rntester.yml',
+  'e2e-android-rntester.yml',
+  'e2e-ios-templateapp.yml',
+  'e2e-android-templateapp.yml',
+])(
+  'guards flavor-dependent cleanup and reporting after invalid input in %s',
+  filename => {
+    const workflow = readWorkflow(filename);
+    expect(workflow.jobs.test.steps[0].id).toBe('validate-flavor');
+    const cleanup = workflow.jobs.test.steps.filter(step =>
+      step.if?.includes('always()'),
+    );
+    expect(cleanup.length).toBeGreaterThan(0);
+    for (const step of cleanup) {
+      for (const outcome of ['failure', 'skipped', 'success']) {
+        expect(
+          evaluate(step.if, {
+            always: () => true,
+            steps: {'validate-flavor': {outcome}},
+            job: {status: 'failure'},
+          }),
+        ).toBe(outcome === 'success');
+      }
+    }
+  },
+);
