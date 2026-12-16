@@ -10,10 +10,13 @@ package com.facebook.react.modules.fresco
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.DraweeConfig
 import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilderSupplier
+import com.facebook.drawee.view.SimpleDraweeView
 import com.facebook.imagepipeline.backends.okhttp3.OkHttpImagePipelineConfigFactory
 import com.facebook.imagepipeline.core.DownsampleMode
 import com.facebook.imagepipeline.core.ImagePipeline
 import com.facebook.imagepipeline.core.ImagePipelineConfig
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.listener.RequestListener
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
@@ -27,6 +30,8 @@ import com.facebook.react.modules.network.CookieJarContainer
 import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.turbomodule.core.interfaces.TurboModule
+import com.facebook.soloader.nativeloader.NativeLoader
+import com.facebook.soloader.nativeloader.SystemDelegate
 
 /**
  * Module to initialize the Fresco library.
@@ -47,6 +52,36 @@ constructor(
     TurboModule {
   private var config: ImagePipelineConfig? = imagePipelineConfig
   private var pipeline: ImagePipeline? = null
+  private var initializeDrawee: Boolean = true
+
+  /**
+   * Create a new Fresco module with an optional custom [ImagePipelineConfig] and control over
+   * whether legacy Fresco Drawee is initialized alongside [ImagePipelineFactory].
+   *
+   * Pass `initializeDrawee = false` in apps that use Fresco Vito without Drawee so only
+   * [ImagePipelineFactory] is initialized. If `ReactImageManager()` is later used in the same
+   * process against a standard [ImagePipelineFactory], it lazily creates a Drawee controller
+   * builder from the existing factory; apps that register a direct [ImagePipeline] override via
+   * `ImagePipelineFactory.initialize(ImagePipeline)` still require a Vito-based view manager (such
+   * as `ReactVitoImageManager`) or an injected `draweeControllerBuilder`. Hybrid apps sharing an
+   * externally initialized pipeline should also pass `clearOnDestroy = false`.
+   *
+   * @param reactContext the context to use
+   * @param clearOnDestroy whether to clear the memory cache in onHostDestroy: this should be `true`
+   *   for pure RN apps and `false` for apps that use Fresco outside of RN as well
+   * @param imagePipelineConfig optional custom pipeline configuration; uses
+   *   [getDefaultConfigBuilder] when `null`
+   * @param initializeDrawee whether to initialize Fresco Drawee in addition to
+   *   [ImagePipelineFactory]
+   */
+  public constructor(
+      reactContext: ReactApplicationContext?,
+      clearOnDestroy: Boolean,
+      imagePipelineConfig: ImagePipelineConfig?,
+      initializeDrawee: Boolean,
+  ) : this(reactContext, clearOnDestroy, imagePipelineConfig) {
+    this.initializeDrawee = initializeDrawee
+  }
 
   /**
    * Create a new Fresco module with a default configuration (or the previously given configuration
@@ -67,7 +102,7 @@ constructor(
   ) : this(reactContext, clearOnDestroy) {
     pipeline = imagePipeline
     if (hasBeenInitializedExternally) {
-      hasBeenInitialized = true
+      FrescoModule.hasBeenInitializedExternally = true
     }
   }
 
@@ -75,21 +110,59 @@ constructor(
     super.initialize()
     val reactContext = reactApplicationContext
     reactContext.addLifecycleEventListener(this)
-    if (!hasBeenInitialized()) {
-      val pipelineConfig = config ?: getDefaultConfig(reactContext)
-      val draweeConfigBuilder = DraweeConfig.newBuilder()
-      Fresco.initialize(
-          reactContext.applicationContext,
-          pipelineConfig,
-          draweeConfigBuilder.build(),
-      )
-      hasBeenInitialized = true
-    } else if (config != null) {
-      FLog.w(
-          ReactConstants.TAG,
-          "Fresco has already been initialized with a different config. " +
-              "The new Fresco configuration will be ignored!",
-      )
+    synchronized(FrescoModule::class.java) {
+      var didInitialize = false
+      if (!hasBeenInitializedExternally) {
+        if (initializeDrawee) {
+          if (!ImagePipelineFactory.hasImagePipeline()) {
+            val pipelineConfig = config ?: getDefaultConfig(reactContext)
+            val draweeConfigBuilder = DraweeConfig.newBuilder()
+            Fresco.initialize(
+                reactContext.applicationContext,
+                pipelineConfig,
+                draweeConfigBuilder.build(),
+            )
+            didInitialize = true
+          } else if (!Fresco.hasBeenInitialized()) {
+            ImagePipelineFactory.getInstanceOrNull()?.let { existingFactory ->
+              try {
+                @Suppress("DEPRECATION")
+                SimpleDraweeView.initialize(
+                    PipelineDraweeControllerBuilderSupplier(
+                        reactContext.applicationContext,
+                        existingFactory,
+                        DraweeConfig.newBuilder().build(),
+                    ),
+                )
+              } catch (e: RuntimeException) {
+                FLog.w(
+                    ReactConstants.TAG,
+                    "Failed to initialize SimpleDraweeView against existing ImagePipelineFactory",
+                    e,
+                )
+              }
+            }
+          }
+        } else if (!ImagePipelineFactory.hasImagePipeline()) {
+          val pipelineConfig = config ?: getDefaultConfig(reactContext)
+          if (!NativeLoader.isInitialized()) {
+            NativeLoader.initIfUninitialized(SystemDelegate())
+          }
+          synchronized(ImagePipelineFactory::class.java) {
+            if (!ImagePipelineFactory.hasImagePipeline()) {
+              ImagePipelineFactory.initialize(pipelineConfig)
+              didInitialize = true
+            }
+          }
+        }
+      }
+      if (!didInitialize && config != null) {
+        FLog.w(
+            ReactConstants.TAG,
+            "Fresco has already been initialized with a different config. " +
+                "The new Fresco configuration will be ignored!",
+        )
+      }
     }
     config = null
   }
@@ -117,7 +190,7 @@ constructor(
   private val imagePipeline: ImagePipeline?
     get() {
       if (pipeline == null) {
-        pipeline = Fresco.getImagePipeline()
+        pipeline = ImagePipelineFactory.getImagePipelineOrNull()
       }
       return pipeline
     }
@@ -129,7 +202,7 @@ constructor(
 
   public companion object {
     public const val NAME: String = "FrescoModule"
-    private var hasBeenInitialized = false
+    @Volatile private var hasBeenInitializedExternally = false
 
     /**
      * Check whether the FrescoModule has already been initialized. If this is the case, Calls to
@@ -137,7 +210,9 @@ constructor(
      *
      * @return true if this module has already been initialized
      */
-    @JvmStatic public fun hasBeenInitialized(): Boolean = hasBeenInitialized
+    @JvmStatic
+    public fun hasBeenInitialized(): Boolean =
+        hasBeenInitializedExternally || ImagePipelineFactory.hasImagePipeline()
 
     private fun getDefaultConfig(context: ReactContext): ImagePipelineConfig =
         getDefaultConfigBuilder(context).build()
