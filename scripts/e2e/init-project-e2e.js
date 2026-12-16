@@ -155,7 +155,7 @@ async function initNewProjectFromSource(
       console.log(
         'Running @react-native-community/cli@next init without install',
       );
-      const cliEnvironment /*: {[string]: string | number | void} */ = {
+      const cliEnvironment /*: {[key: string]: string | number | void} */ = {
         ...process.env,
         npm_config_fetch_retries: '3',
       };
