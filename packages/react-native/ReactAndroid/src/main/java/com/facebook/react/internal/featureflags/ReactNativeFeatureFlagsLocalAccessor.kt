@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ddf76b1a58b553bf429f6106517524f3>>
+ * @generated SignedSource<<68ae2914abe0c87401cdf29b66d18bc9>>
  */
 
 /**
@@ -38,6 +38,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
+  private var enableConditionalStyleValuesCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
   private var enableDestroyShadowTreeRevisionAsyncCache: Boolean? = null
@@ -266,6 +267,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableBridgelessArchitecture()
       accessedFeatureFlags.add("enableBridgelessArchitecture")
       enableBridgelessArchitectureCache = cached
+    }
+    return cached
+  }
+
+  override fun enableConditionalStyleValues(): Boolean {
+    var cached = enableConditionalStyleValuesCache
+    if (cached == null) {
+      cached = currentProvider.enableConditionalStyleValues()
+      accessedFeatureFlags.add("enableConditionalStyleValues")
+      enableConditionalStyleValuesCache = cached
     }
     return cached
   }

@@ -73,6 +73,7 @@ struct facebook::hermes::ISetEventLoopControl : public facebook::jsi::ICast {
 
 const char facebook::react::ViewComponentName[];
 const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
+constexpr char* facebook::react::kMediaFeaturesStoreKey;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
 constexpr facebook::react::Tag facebook::react::kNoTag;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
@@ -167,6 +168,7 @@ facebook::react::ColorSpace facebook::react::getDefaultColorSpace();
 facebook::react::DisplayType facebook::react::displayTypeFromYGDisplay(YGDisplay display);
 facebook::react::EdgeInsets facebook::react::resolveEdgeMargins(const facebook::react::EdgeMargins& margins, const facebook::react::Size& size) noexcept;
 facebook::react::LayoutMetrics facebook::react::layoutMetricsFromYogaNode(facebook::yoga::Node& yogaNode);
+facebook::react::MediaFeatures facebook::react::getMediaFeatures(const facebook::react::ContextContainer* contextContainer);
 facebook::react::Rect facebook::react::insetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& insets) noexcept;
 facebook::react::Rect facebook::react::outsetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& outsets) noexcept;
 facebook::react::SharedColor facebook::react::blackColor();
@@ -934,6 +936,11 @@ class facebook::react::MapBufferBuilder {
   public void putString(facebook::react::MapBuffer::Key key, const std::string& value);
 }
 
+class facebook::react::MediaFeaturesStore {
+  public facebook::react::MediaFeatures get() const noexcept;
+  public void set(facebook::react::MediaFeatures features) noexcept;
+}
+
 class facebook::react::NativeMethodCallInvoker {
   public virtual void invokeAsync(const std::string& methodName, facebook::react::NativeMethodCallFunc&& func) noexcept = 0;
   public virtual void invokeSync(const std::string& methodName, facebook::react::NativeMethodCallFunc&& func) = 0;
@@ -1385,6 +1392,11 @@ enum facebook::react::BorderStyle : uint8_t {
   Dashed,
   Dotted,
   Solid,
+}
+
+enum facebook::react::ColorScheme : uint8_t {
+  Dark,
+  Light,
 }
 
 enum facebook::react::ColorSpace {
@@ -1870,6 +1882,11 @@ struct facebook::react::MarginValue {
   public Float value;
   public bool isPercentage;
   public bool operator==(const facebook::react::MarginValue& rhs) const noexcept = default;
+}
+
+struct facebook::react::MediaFeatures {
+  public bool operator==(const facebook::react::MediaFeatures& other) const = default;
+  public facebook::react::ColorScheme colorScheme;
 }
 
 struct facebook::react::Point {

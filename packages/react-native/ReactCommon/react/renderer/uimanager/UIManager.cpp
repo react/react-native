@@ -512,6 +512,16 @@ void UIManager::setNativeProps_DEPRECATED(
       });
 }
 
+void UIManager::setMediaFeatures(MediaFeatures mediaFeatures) const {
+  if (!ReactNativeFeatureFlags::enableConditionalStyleValues()) {
+    return;
+  }
+  if (auto store = contextContainer_->find<std::shared_ptr<MediaFeaturesStore>>(
+          kMediaFeaturesStoreKey)) {
+    (*store)->set(mediaFeatures);
+  }
+}
+
 void UIManager::sendAccessibilityEvent(
     const std::shared_ptr<const ShadowNode>& shadowNode,
     const std::string& eventType) {

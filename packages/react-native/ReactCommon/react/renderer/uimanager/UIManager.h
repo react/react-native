@@ -220,6 +220,13 @@ class UIManager final : public ShadowTreeDelegate {
 
   void updateShadowTree(std::unordered_map<Tag, folly::dynamic> &&tagToProps);
 
+  /*
+   * Sets the media features of this React Native instance, such as the color
+   * scheme. Does nothing if `enableConditionalStyleValues` is off. Can be
+   * called on any thread; concurrent calls end with the last set value.
+   */
+  void setMediaFeatures(MediaFeatures mediaFeatures) const;
+
 #pragma mark - ContextContainer
   std::shared_ptr<const ContextContainer> getContextContainer() const;
 
