@@ -470,19 +470,19 @@ static folly::dynamic toDynamic(const BackgroundSize& backgroundSize) {
   return folly::dynamic::object("x", toDynamic(size.x))("y", toDynamic(size.y));
 }
 
-// JS sends one edge per axis, but the parser keeps the default top and left
-// next to a bottom or right.
 static folly::dynamic toDynamic(const BackgroundPosition& backgroundPosition) {
   folly::dynamic result = folly::dynamic::object();
+  if (backgroundPosition.top.has_value()) {
+    result["top"] = backgroundPosition.top->toDynamic();
+  }
   if (backgroundPosition.bottom.has_value()) {
     result["bottom"] = backgroundPosition.bottom->toDynamic();
-  } else if (backgroundPosition.top.has_value()) {
-    result["top"] = backgroundPosition.top->toDynamic();
+  }
+  if (backgroundPosition.left.has_value()) {
+    result["left"] = backgroundPosition.left->toDynamic();
   }
   if (backgroundPosition.right.has_value()) {
     result["right"] = backgroundPosition.right->toDynamic();
-  } else if (backgroundPosition.left.has_value()) {
-    result["left"] = backgroundPosition.left->toDynamic();
   }
   return result;
 }
