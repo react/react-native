@@ -118,11 +118,13 @@ it('extracts a trusted local archive whose filename contains shell syntax as a l
   const source = path.join(directory, 'source');
   fs.mkdirSync(source);
   fs.writeFileSync(path.join(source, 'marker.txt'), 'local artifact');
-  const tarball = path.join(directory, 'archive "$(touch injected)".tar.gz');
+  const tarball = path.join(directory, 'archive $(touch injected).tar.gz');
   const run = jest.requireActual('node:child_process').execFileSync;
   run('tar', ['-czf', tarball, '-C', source, '.']);
   process.env.HERMES_ENGINE_TARBALL_PATH = tarball;
-  execFileSync.mockImplementationOnce(run);
+  execFileSync.mockImplementationOnce((command, args, options) =>
+    run(command, args, {...options, cwd: directory}),
+  );
   const artifacts = await prepareHermesArtifactsAsync('1000.0.0', 'Debug');
   expect(fs.readFileSync(path.join(artifacts, 'marker.txt'), 'utf8')).toBe(
     'local artifact',
@@ -130,3 +132,33 @@ it('extracts a trusted local archive whose filename contains shell syntax as a l
   expect(fs.existsSync(path.join(directory, 'injected'))).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it.each(['missing', 'mismatch'])(
+  'falls back to Maven Central when the mirror checksum is %s',
+  async failure => {
+    const repositories = require('../utils').getMavenRepositoryUrls();
+    const verifiedChecksum = createHash('sha256').update(archive).digest('hex');
+    fetch.mockImplementation(async (url, options) => {
+      if (options?.method === 'HEAD') return {status: 200};
+      if (url.endsWith('.sha256')) {
+        if (url.startsWith(repositories[0]))
+          return failure === 'missing'
+            ? {ok: false, status: 404}
+            : {ok: true, text: async () => '0'.repeat(64)};
+        return {ok: true, text: async () => verifiedChecksum};
+      }
+      return {
+        ok: true,
+        body: null,
+        arrayBuffer: async () => Uint8Array.from(archive).buffer,
+      };
+    });
+    await prepareHermesArtifactsAsync('1000.0.0', 'Debug');
+    expect(
+      fetch.mock.calls.some(
+        ([url]) => url.startsWith(repositories[1]) && url.endsWith('.sha256'),
+      ),
+    ).toBe(true);
+    expect(execFileSync).toHaveBeenCalledTimes(1);
+  },
+);

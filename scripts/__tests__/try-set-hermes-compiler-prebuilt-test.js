@@ -20,12 +20,15 @@ const script = fs.readFileSync(
   'utf8',
 );
 
-function install(pin, version) {
+function install(pin, version, yarnPath) {
   const execute = jest.fn();
   runInNewContext(script, {
     __dirname: path.join(__dirname, '..'),
     console: {log: jest.fn()},
-    process: {env: {HERMES_VERSION: version}},
+    process: {
+      execPath: 'node.exe',
+      env: {HERMES_VERSION: version, npm_execpath: yarnPath},
+    },
     require: filename => {
       if (filename === 'node:child_process') return {execFileSync: execute};
       if (filename === 'node:path') return path;
@@ -64,5 +67,24 @@ it.each(['^1.2.3', '1.2.3;echo bad', '1.2.3\nstatus=success'])(
   'rejects unsafe supplied compiler version %s',
   version => {
     expect(() => install('0.0.0', version)).toThrow('exact semantic version');
+  },
+);
+
+it.each([undefined, '1.2.3'])(
+  'launches the active Yarn JavaScript entry point on Windows (%s)',
+  version => {
+    const yarnPath = 'C:\\Program Files\\Yarn\\bin\\yarn.js';
+    expect(install('0.0.0', version, yarnPath)).toHaveBeenCalledWith(
+      'node.exe',
+      [
+        yarnPath,
+        'workspace',
+        'react-native',
+        'add',
+        `hermes-compiler@${version ?? 'latest-v1'}`,
+        '--exact',
+      ],
+      {stdio: 'inherit'},
+    );
   },
 );

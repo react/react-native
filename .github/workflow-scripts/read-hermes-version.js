@@ -18,13 +18,15 @@ const filename = process.argv[2];
 let version;
 if (filename === '--properties') {
   const properties = fs.readFileSync(process.argv[3], 'utf8');
-  const matches = [
-    ...properties.matchAll(/^HERMES_VERSION_NAME=([^\r\n]*)\r?$/gm),
-  ];
-  if (matches.length !== 1) {
+  const declarations = properties
+    .split(/\r?\n/)
+    .filter(line => /^\s*HERMES_VERSION_NAME(?:[\s=:]|$)/.test(line));
+  if (declarations.length !== 1) {
     throw new Error('Expected exactly one Hermes version property');
   }
-  version = matches[0][1];
+  const match = /^HERMES_VERSION_NAME=([^\r\n]*)$/.exec(declarations[0]);
+  if (!match) throw new Error('Expected a canonical Hermes version property');
+  version = match[1];
 } else {
   const manifest = JSON.parse(fs.readFileSync(filename || 0, 'utf8'));
   version = filename

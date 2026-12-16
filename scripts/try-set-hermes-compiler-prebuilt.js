@@ -31,9 +31,11 @@ function main() {
   if (compilerVersion === '0.0.0') {
     const version = resolvedVersion ?? 'latest-v1';
     console.log(`Hermes compiler version not set. Updating to ${version}.`);
+    const yarnPath = process.env.npm_execpath;
     execFileSync(
-      'yarn',
+      yarnPath ? process.execPath : 'yarn',
       [
+        ...(yarnPath ? [yarnPath] : []),
         'workspace',
         'react-native',
         'add',

@@ -226,6 +226,10 @@ echo "$CI_TEST_RESPONSE"
     'HERMES_VERSION_NAME=1.2.3;echo bad\n',
     'HERMES_VERSION_NAME=1.2.3\nHERMES_VERSION_NAME=9.9.9\n',
     'HERMES_VERSION_NAME=^1.2.3\n',
+    'HERMES_VERSION_NAME=1.2.3\nHERMES_VERSION_NAME = 4.5.6\n',
+    'HERMES_VERSION_NAME=1.2.3\nHERMES_VERSION_NAME:4.5.6\n',
+    'HERMES_VERSION_NAME 1.2.3\n',
+    ' HERMES_VERSION_NAME=1.2.3\n',
   ])('rejects malformed properties %s', properties => {
     fs.writeFileSync(
       path.join(

@@ -197,18 +197,6 @@ function hermesEngineTarballEnvvarDefined() /*: boolean */ {
   return !!process.env.HERMES_ENGINE_TARBALL_PATH;
 }
 
-async function getTarballUrl(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-) /*: Promise<string> */ {
-  const existingUrl = await findExistingTarballUrl(version, buildType);
-  if (existingUrl != null) {
-    return existingUrl;
-  }
-
-  return getTarballUrls(version, buildType)[0];
-}
-
 async function findExistingTarballUrl(
   version /*: string */,
   buildType /*: BuildFlavor */,
@@ -324,8 +312,6 @@ async function downloadPrebuildTarball(
   buildType /*: BuildFlavor */,
   artifactsPath /*: string*/,
 ) /*: Promise<string> */ {
-  const url = await getTarballUrl(version, buildType);
-  hermesLog(`Using release tarball from URL: ${url}`);
   return downloadStableHermes(version, buildType, artifactsPath);
 }
 
@@ -334,8 +320,24 @@ async function downloadStableHermes(
   buildType /*: BuildFlavor */,
   artifactsPath /*: string */,
 ) /*: Promise<string> */ {
-  const tarballUrl = await getTarballUrl(version, buildType);
-  return downloadHermesTarball(tarballUrl, version, buildType, artifactsPath);
+  const failures = [];
+  for (const tarballUrl of getTarballUrls(version, buildType)) {
+    try {
+      return await downloadHermesTarball(
+        tarballUrl,
+        version,
+        buildType,
+        artifactsPath,
+      );
+    } catch (error) {
+      failures.push(error.message);
+      hermesLog(`Could not verify ${tarballUrl}; trying the next repository.`);
+    }
+  }
+  abort(
+    `No repository supplied a verified Hermes archive: ${failures.join('; ')}`,
+  );
+  return '';
 }
 
 /**
