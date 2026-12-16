@@ -108,25 +108,25 @@ describe('network setup retries', () => {
     },
   );
 
-  it('retries the SwiftPM download and then stages the second configuration', () => {
+  it('stages both SwiftPM configurations without retrying the downloader', () => {
     networkCommand('npx');
-    expect(run('setup-spm-artifacts', 1).status).toBe(0);
+    expect(run('setup-spm-artifacts').status).toBe(0);
     expect(Number(fs.readFileSync(path.join(directory, 'count'), 'utf8'))).toBe(
-      3,
+      2,
     );
     const args = fs
       .readFileSync(path.join(directory, 'args'), 'utf8')
       .trim()
       .split('\n');
     expect(args[0]).toContain('ReactCoreRelease.xcframework.tar.gz');
-    expect(args[2]).toContain('ReactCoreDebug.xcframework.tar.gz');
+    expect(args[1]).toContain('ReactCoreDebug.xcframework.tar.gz');
   });
 
-  it('fails after exhausting the SwiftPM download attempts', () => {
+  it('propagates a downloader failure without repeating its retry budget', () => {
     networkCommand('npx');
     expect(run('setup-spm-artifacts', 3).status).toBe(73);
     expect(Number(fs.readFileSync(path.join(directory, 'count'), 'utf8'))).toBe(
-      3,
+      1,
     );
   });
 });

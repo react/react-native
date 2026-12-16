@@ -378,7 +378,7 @@ async function exists(url /*: string */) /*: Promise<boolean> */ {
   }
 
   try {
-    const res = await fetch(url, {method: 'HEAD'});
+    const res = await fetchWithRetry(url, {method: 'HEAD'});
     return res.status === 200;
   } catch {
     return false;
@@ -819,11 +819,15 @@ async function download(
   }
 }
 
-async function fetchWithRetry(url /*: string */) /*: Promise<Response> */ {
+async function fetchWithRetry(
+  url /*: string */,
+  options /*: ?{method: string} */,
+) /*: Promise<Response> */ {
+  const request = () => (options == null ? fetch(url) : fetch(url, options));
   for (let attempt = 1; attempt < DOWNLOAD_MAX_ATTEMPTS; attempt++) {
     let reason;
     try {
-      const res = await fetch(url);
+      const res = await request();
       if (!isRetryableHttpStatus(res.status)) {
         return res;
       }
@@ -838,7 +842,7 @@ async function fetchWithRetry(url /*: string */) /*: Promise<Response> */ {
     );
     await new Promise(resolve => setTimeout(resolve, delayMs));
   }
-  return fetch(url);
+  return request();
 }
 
 /**

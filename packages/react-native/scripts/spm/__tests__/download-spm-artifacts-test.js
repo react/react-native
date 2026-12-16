@@ -445,11 +445,22 @@ describe('release URL builders', () => {
 
 describe('firstExistingUrl', () => {
   let origFetch;
+  let timeout;
+  let warning;
   beforeEach(() => {
     origFetch = globalThis.fetch;
+    warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    timeout = jest
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(callback => {
+        callback();
+        return 0;
+      });
   });
   afterEach(() => {
     globalThis.fetch = origFetch;
+    timeout.mockRestore();
+    warning.mockRestore();
   });
 
   it('returns the first candidate when it exists, without probing the rest', async () => {
@@ -518,11 +529,22 @@ describe('formatSpeed', () => {
 
 describe('exists', () => {
   let origFetch;
+  let timeout;
+  let warning;
   beforeEach(() => {
     origFetch = globalThis.fetch;
+    warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    timeout = jest
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(callback => {
+        callback();
+        return 0;
+      });
   });
   afterEach(() => {
     globalThis.fetch = origFetch;
+    timeout.mockRestore();
+    warning.mockRestore();
   });
 
   it('returns true on a 200 HEAD response', async () => {
@@ -536,6 +558,29 @@ describe('exists', () => {
   it('returns false on a non-200 response', async () => {
     globalThis.fetch = jest.fn(async () => ({status: 404}));
     expect(await exists('https://example/missing.tar.gz')).toBe(false);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([429, 503])('retries transient HTTP %s HEAD probes', async status => {
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({status})
+      .mockResolvedValueOnce({status})
+      .mockResolvedValue({status: 200});
+    expect(await exists('https://example/x.tar.gz')).toBe(true);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+    expect(globalThis.fetch).toHaveBeenCalledWith('https://example/x.tar.gz', {
+      method: 'HEAD',
+    });
+  });
+
+  it('recovers a rejected HEAD probe', async () => {
+    globalThis.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({status: 200});
+    expect(await exists('https://example/x.tar.gz')).toBe(true);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('returns false when fetch rejects (offline)', async () => {
@@ -543,6 +588,7 @@ describe('exists', () => {
       throw new Error('network down');
     });
     expect(await exists('https://example/x.tar.gz')).toBe(false);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
   });
 });
 

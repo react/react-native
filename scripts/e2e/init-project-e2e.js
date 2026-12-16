@@ -169,8 +169,6 @@ async function initNewProjectFromSource(
           env: {
             ...process.env,
             npm_config_fetch_retries: '3',
-            npm_config_fetch_retry_mintimeout: '1000',
-            npm_config_fetch_retry_maxtimeout: '10000',
           },
         },
       );
