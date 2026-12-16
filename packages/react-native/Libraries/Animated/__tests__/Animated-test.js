@@ -704,6 +704,30 @@ describe('Animated', () => {
       expect(animation.reset).toHaveBeenCalledTimes(1);
       expect(cb).toBeCalledWith({finished: false});
     });
+
+    it('loops on the JS thread when the native driver falls back to JS', () => {
+      jest
+        .spyOn(
+          require('../../../src/private/animated/NativeAnimatedHelper').default,
+          'shouldUseNativeDriver',
+        )
+        .mockReturnValue(false);
+      Animated = require('../Animated').default;
+
+      const value = new Animated.Value(0);
+      const animation = Animated.timing(value, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      });
+      expect(animation._isUsingNativeDriver()).toBe(false);
+
+      const cb = jest.fn();
+      Animated.loop(animation, {iterations: 3}).start(cb);
+      jest.runAllTimers();
+
+      expect(cb).toBeCalledWith({finished: true});
+    });
   });
 
   it('does not reset animation in a loop if resetBeforeIteration is false', () => {
