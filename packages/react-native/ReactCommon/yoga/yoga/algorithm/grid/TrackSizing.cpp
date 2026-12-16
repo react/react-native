@@ -134,7 +134,7 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
     return;
   }
 
-  // Step 2: Size tracks to fit non-spanning items
+  // Step 2. and Step 3 Increase sizes to accommodate spanning items
   accommodateSpanningItemsCrossingContentSizedTracks(dimension);
   // Step 5. If any track still has an infinite growth limit (because, for
   // example, it had no items placed in it or it is a flexible track), set its
@@ -147,6 +147,7 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
 }
 
 // https://www.w3.org/TR/css-grid-1/#algo-single-span-items
+// https://www.w3.org/TR/css-grid-1/#algo-spanning-items
 
 void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
     Dimension dimension) {
@@ -166,7 +167,10 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
 
   // 2. Size tracks to fit non-spanning items (span = 1 items)
   // https://www.w3.org/TR/css-grid-1/#algo-single-span-items
-  for (const auto& item : gridItems) {
+  std::vector<size_t> spanningItemIndices;
+  spanningItemIndices.reserve(gridItems.size());
+  for (size_t index = 0; index < gridItems.size(); index++) {
+    const auto& item = gridItems[index];
     if (item.crossesFlexibleTrack(dimension)) {
       continue;
     }
@@ -200,6 +204,294 @@ void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
       // size, increase the growth limit to match the base size.
       if (track.growthLimit < track.baseSize) {
         track.growthLimit = track.baseSize;
+      }
+    } else {
+      spanningItemIndices.push_back(index);
+    }
+  }
+
+  // 3. Increase sizes to accommodate spanning items crossing content-sized
+  // tracks: https://www.w3.org/TR/css-grid-1/#algo-spanning-items
+  if (spanningItemIndices.empty()) {
+    return;
+  }
+
+  std::sort(
+      spanningItemIndices.begin(),
+      spanningItemIndices.end(),
+      [&](size_t i, size_t j) {
+        const auto& a = gridItems[i];
+        const auto& b = gridItems[j];
+        return (a.*endIndexKey - a.*startIndexKey) <
+            (b.*endIndexKey - b.*startIndexKey);
+      });
+
+  size_t previousSpan = 1;
+  std::vector<ItemSizeContribution> itemsForIntrinsicMin;
+  std::vector<ItemSizeContribution> itemsForIntrinsicMax;
+  std::vector<ItemSizeContribution> itemsForMaxContentMax;
+  itemsForIntrinsicMin.reserve(spanningItemIndices.size());
+  itemsForIntrinsicMax.reserve(spanningItemIndices.size());
+  itemsForMaxContentMax.reserve(spanningItemIndices.size());
+
+  auto distributeSpaceToTracksForItemsWithTheSameSpan = [&]() {
+    // Step 1: For intrinsic minimums
+    if (!itemsForIntrinsicMin.empty()) {
+      distributeExtraSpaceAcrossSpannedTracks(
+          dimension, itemsForIntrinsicMin, AffectedSize::BaseSize);
+      itemsForIntrinsicMin.clear();
+    }
+
+    // Skip the steps for content-based and max-content minimums, which need
+    // min-content and max-content track sizes
+
+    // Step 4: If at this point any track's growth limit is now less than its
+    // base size, increase its growth limit to match its base size
+    for (auto& track : tracks) {
+      if (track.growthLimit < track.baseSize) {
+        track.growthLimit = track.baseSize;
+      }
+
+      // Reset the flag that step 5 sets for step 6
+      // https://www.w3.org/TR/css-grid-1/#infinitely-growable
+      track.infinitelyGrowable = false;
+    }
+
+    // Step 5: For intrinsic maximums
+    if (!itemsForIntrinsicMax.empty()) {
+      distributeExtraSpaceAcrossSpannedTracks(
+          dimension, itemsForIntrinsicMax, AffectedSize::GrowthLimit);
+      itemsForIntrinsicMax.clear();
+    }
+
+    // Step 6: For max-content maximums. It distributes nothing while Yoga's
+    // min-content and max-content contributions are equal, and is here so
+    // that the steps match the specification.
+    if (!itemsForMaxContentMax.empty()) {
+      distributeExtraSpaceAcrossSpannedTracks(
+          dimension, itemsForMaxContentMax, AffectedSize::GrowthLimit);
+      itemsForMaxContentMax.clear();
+    }
+  };
+
+  for (const size_t index : spanningItemIndices) {
+    const auto& item = gridItems[index];
+
+    auto startIndex = item.*startIndexKey;
+    auto endIndex = item.*endIndexKey;
+    size_t span = endIndex - startIndex;
+
+    if (span > previousSpan) {
+      distributeSpaceToTracksForItemsWithTheSameSpan();
+      previousSpan = span;
+    }
+
+    bool spansIntrinsicMinimum = false;
+    bool spansIntrinsicMaximum = false;
+    for (size_t i = startIndex; i < endIndex; i++) {
+      spansIntrinsicMinimum =
+          spansIntrinsicMinimum ||
+          isIntrinsicSizingFunction(
+              tracks[i].trackSize.minSizingFunction, containerSize);
+      spansIntrinsicMaximum =
+          spansIntrinsicMaximum ||
+          isIntrinsicSizingFunction(
+              tracks[i].trackSize.maxSizingFunction, containerSize);
+    }
+
+    auto itemConstraints = calculateItemConstraints(item, dimension);
+    if (spansIntrinsicMinimum) {
+      auto minContribution = sizingMode == SizingMode::MaxContent
+          ? limitedMinContentContribution(item, dimension, itemConstraints)
+          : minimumContribution(item, dimension, itemConstraints);
+      itemsForIntrinsicMin.push_back(
+          {.item = &item, .sizeContribution = minContribution});
+    }
+
+    if (spansIntrinsicMaximum) {
+      itemsForIntrinsicMax.push_back(
+          {.item = &item,
+           .sizeContribution =
+               minContentContribution(item, dimension, itemConstraints)});
+      // An auto maximum is treated as max-content
+      itemsForMaxContentMax.push_back(
+          {.item = &item,
+           .sizeContribution =
+               maxContentContribution(item, dimension, itemConstraints)});
+    }
+  }
+
+  // Process last span
+  distributeSpaceToTracksForItemsWithTheSameSpan();
+}
+
+// https://www.w3.org/TR/css-grid-1/#extra-space
+
+void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
+    Dimension dimension,
+    const std::vector<ItemSizeContribution>& gridItemSizeContributions,
+    AffectedSize affectedSizeType) {
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto startIndexKey = dimension == Dimension::Width ? &GridItem::columnStart
+                                                     : &GridItem::rowStart;
+  auto endIndexKey =
+      dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto gap = node->style().computeGapForDimension(dimension, containerSize);
+  // The tracks an item affects are the ones it spans whose sizing function for
+  // the affected size is intrinsic
+  const auto isAffected = [&](const GridTrack& track) {
+    return isIntrinsicSizingFunction(
+        affectedSizeType == AffectedSize::BaseSize
+            ? track.trackSize.minSizingFunction
+            : track.trackSize.maxSizingFunction,
+        containerSize);
+  };
+  // Undefined for a track that no item affects
+  std::vector<float> plannedIncrease(tracks.size(), YGUndefined);
+  std::vector<float> itemIncurredIncrease(tracks.size(), 0.0f);
+  std::vector<bool> frozen(tracks.size(), false);
+
+  // 2. For each accommodated item, considering only tracks the item spans:
+  for (const auto& itemSizeContribution : gridItemSizeContributions) {
+    auto start = itemSizeContribution.item->*startIndexKey;
+    auto end = std::min<size_t>(
+        itemSizeContribution.item->*endIndexKey, tracks.size());
+    size_t affectedCount = 0;
+    size_t affectedWithIntrinsicMaximum = 0;
+    // 2.1 Find the space to distribute
+    float totalSpannedTracksSize = 0.0f;
+    for (size_t i = start; i < end; i++) {
+      auto& track = tracks[i];
+      if (isAffected(track)) {
+        affectedCount++;
+        if (isIntrinsicSizingFunction(
+                track.trackSize.maxSizingFunction, containerSize)) {
+          affectedWithIntrinsicMaximum++;
+        }
+        // 1. Maintain separately for each affected track a planned increase,
+        // initially set to 0.
+        if (yoga::isUndefined(plannedIncrease[i])) {
+          plannedIncrease[i] = 0.0f;
+        }
+      }
+      itemIncurredIncrease[i] = 0.0f;
+      frozen[i] = false;
+      if (affectedSizeType == AffectedSize::BaseSize) {
+        totalSpannedTracksSize += track.baseSize;
+      } else {
+        // For infinite growth limits, substitute the track's base size
+        totalSpannedTracksSize +=
+            track.growthLimit == INFINITY ? track.baseSize : track.growthLimit;
+      }
+      if (i < itemSizeContribution.item->*endIndexKey - 1) {
+        // gaps are treated as tracks of fixed size. Item can span over gaps.
+        totalSpannedTracksSize += gap;
+      }
+    }
+    size_t frozenCount = 0;
+
+    float spaceToDistribute = std::max(
+        0.0f, itemSizeContribution.sizeContribution - totalSpannedTracksSize);
+
+    // 2.2. Distribute space up to limits
+    while (frozenCount < affectedCount && spaceToDistribute > 0.0f &&
+           !yoga::inexactEquals(spaceToDistribute, 0.0f)) {
+      auto distributionPerTrack =
+          spaceToDistribute / static_cast<float>(affectedCount - frozenCount);
+
+      for (size_t i = start; i < end; i++) {
+        auto* track = &tracks[i];
+        if (!isAffected(*track) || frozen[i]) {
+          continue;
+        }
+
+        float limit;
+        float affectedSize;
+
+        if (affectedSizeType == AffectedSize::BaseSize) {
+          affectedSize = track->baseSize;
+          limit = track->growthLimit;
+        } else {
+          affectedSize = track->growthLimit;
+          limit = INFINITY;
+
+          // If the affected size was a growth limit and the track is not
+          // marked infinitely growable, then each item-incurred increase will
+          // be zero.
+          if (!track->infinitelyGrowable) {
+            frozen[i] = true;
+            frozenCount++;
+            continue;
+          }
+        }
+
+        if (affectedSize + distributionPerTrack + itemIncurredIncrease[i] >
+            limit) {
+          frozen[i] = true;
+          frozenCount++;
+          auto increase = limit - affectedSize - itemIncurredIncrease[i];
+          itemIncurredIncrease[i] += increase;
+          spaceToDistribute -= increase;
+        } else {
+          itemIncurredIncrease[i] += distributionPerTrack;
+          spaceToDistribute -= distributionPerTrack;
+        }
+      }
+    }
+
+    // 2.3. Distribute space to non-affected tracks:
+    // Currently, browsers do not implement this step.
+    // https://github.com/w3c/csswg-drafts/issues/3648
+
+    // 2.4. Distribute space beyond limits, to the affected tracks with an
+    // intrinsic maximum, or to all affected tracks if there are none
+    const bool onlyIntrinsicMaximum = affectedWithIntrinsicMaximum > 0;
+    const size_t growingCount =
+        onlyIntrinsicMaximum ? affectedWithIntrinsicMaximum : affectedCount;
+    while (spaceToDistribute > 0.0f &&
+           !yoga::inexactEquals(spaceToDistribute, 0.0f) && growingCount > 0) {
+      auto distributionPerTrack =
+          spaceToDistribute / static_cast<float>(growingCount);
+      for (size_t i = start; i < end; i++) {
+        if (!isAffected(tracks[i]) ||
+            (onlyIntrinsicMaximum &&
+             !isIntrinsicSizingFunction(
+                 tracks[i].trackSize.maxSizingFunction, containerSize))) {
+          continue;
+        }
+        itemIncurredIncrease[i] += distributionPerTrack;
+        spaceToDistribute -= distributionPerTrack;
+      }
+    }
+
+    // 2.5. For each affected track, if the track's item-incurred increase is
+    // larger than the track's planned increase set the track's planned
+    // increase to that value.
+    for (size_t i = start; i < end; i++) {
+      if (isAffected(tracks[i]) &&
+          itemIncurredIncrease[i] > plannedIncrease[i]) {
+        plannedIncrease[i] = itemIncurredIncrease[i];
+      }
+    }
+  }
+
+  // 3. Update the tracks affected sizes
+  for (size_t i = 0; i < tracks.size(); i++) {
+    if (yoga::isUndefined(plannedIncrease[i])) {
+      continue;
+    }
+    auto* track = &tracks[i];
+    const float increase = plannedIncrease[i];
+    if (affectedSizeType == AffectedSize::BaseSize) {
+      track->baseSize += increase;
+    } else {
+      if (track->growthLimit == INFINITY) {
+        track->growthLimit = track->baseSize + increase;
+        track->infinitelyGrowable = true;
+      } else {
+        track->growthLimit += increase;
       }
     }
   }
