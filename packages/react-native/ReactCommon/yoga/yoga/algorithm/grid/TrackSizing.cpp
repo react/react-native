@@ -691,6 +691,36 @@ void TrackSizing::expandFlexibleTracks(Dimension dimension) {
     flexFraction = findFrSize(
         dimension, 0, gridTracks.size(), containerSize, treatedAsInflexible);
   }
+  // With indefinite free space, the flex fraction is the largest of each
+  // flexible track's base size over its flex factor, counting a factor below
+  // 1 as 1, and of the size of an fr for each item that crosses a flexible
+  // track, over the tracks it crosses, with the item's max-content
+  // contribution as the space to fill.
+  else {
+    for (const auto& track : gridTracks) {
+      const float factor = flexFactor(track);
+      if (yoga::isDefined(factor)) {
+        flexFraction = std::max(
+            flexFraction,
+            factor > 1.0f ? track.baseSize / factor : track.baseSize);
+      }
+    }
+
+    for (const auto& item : gridItems) {
+      if (!item.crossesFlexibleTrack(dimension)) {
+        continue;
+      }
+      auto itemConstraints = calculateItemConstraints(item, dimension);
+      flexFraction = std::max(
+          flexFraction,
+          findFrSize(
+              dimension,
+              dimension == Dimension::Width ? item.columnStart : item.rowStart,
+              dimension == Dimension::Width ? item.columnEnd : item.rowEnd,
+              maxContentContribution(item, dimension, itemConstraints),
+              treatedAsInflexible));
+    }
+  }
 
   // Give each flexible track its flex factor times the flex fraction, if that
   // is more than its base size
