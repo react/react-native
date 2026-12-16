@@ -41,4 +41,14 @@ TEST(MediaFeaturesTest, getMediaFeaturesReturnsTheDefaultsWithoutAStore) {
   EXPECT_EQ(getMediaFeatures(nullptr), MediaFeatures{});
 }
 
+TEST(MediaFeaturesTest, differencesListsTheChangedFeatures) {
+  EXPECT_EQ(MediaFeatures{}.differences(MediaFeatures{}), 0);
+  EXPECT_EQ(
+      MediaFeatures{}.differences(kDark),
+      static_cast<MediaFeatureSet>(MediaFeature::ColorScheme));
+  EXPECT_EQ(
+      kDark.differences(MediaFeatures{}),
+      static_cast<MediaFeatureSet>(MediaFeature::ColorScheme));
+}
+
 } // namespace facebook::react
