@@ -71,10 +71,43 @@ async function recordJobFailure({
     core.warning(`Could not look up the failing job: ${error.message}`);
   }
 
+  const failure = {name, url, steps: failedSteps};
   core.setOutput(
     flavor ? `failure-${flavor.toLowerCase()}` : 'failure',
-    JSON.stringify({name, url, steps: failedSteps}),
+    JSON.stringify(failure),
   );
+  return failure;
+}
+
+// Report in the job that ran the tests. Matrix legs write separate result
+// outputs, which the reusable workflow can combine without a reporting job.
+async function reportJobResult({passed, failOnError, ...args}) {
+  const failure = await recordJobFailure(args);
+  const successful = passed && args.jobStatus === 'success' && !failure;
+  const status = successful ? 'success' : 'failure';
+  await reportTestResults({
+    context: args.context,
+    // Publish the successful result only after writing diagnostics succeeds.
+    core: {...args.core, setOutput: () => {}},
+    needs: {
+      [args.context.job]: {
+        result: args.jobStatus,
+        outputs: {
+          status,
+          ...(failure ? {failure: JSON.stringify(failure)} : {}),
+        },
+      },
+    },
+    failOnError,
+    attempt: args.attempt,
+  });
+  args.core.setOutput('status', status);
+  if (args.flavor) {
+    args.core.setOutput(
+      `${args.flavor.toLowerCase()}-result`,
+      successful ? 'passed' : 'failed',
+    );
+  }
 }
 
 function escapeMarkdown(text) {
@@ -135,4 +168,4 @@ async function reportTestResults({context, core, needs, failOnError, attempt}) {
   }
 }
 
-module.exports = {recordJobFailure, reportTestResults};
+module.exports = {recordJobFailure, reportJobResult, reportTestResults};

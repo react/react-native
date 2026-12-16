@@ -13,7 +13,7 @@ on:
     outputs:
       status:
         description: 'The result of the Fantom tests (success or failure)'
-        value: ${{ jobs.report.outputs.status }}
+        value: ${{ jobs.test.outputs.status == 'success' && 'success' || 'failure' }}
 
 jobs:
   test:
@@ -37,36 +37,17 @@ jobs:
         if: always()
         uses: actions/github-script@v8
         env:
+          TEST_OUTCOME: ${{ steps.run-tests.outcome }}
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           JOB_STATUS: ${{ job.status }}
         with:
           script: |
-            const {recordJobFailure} = require('./.github/workflow-scripts/report-test-results');
-            await recordJobFailure({github, context, core,
+            const {reportJobResult} = require('./.github/workflow-scripts/report-test-results');
+            await reportJobResult({github, context, core,
+              passed: process.env.TEST_OUTCOME === 'success',
+              failOnError: process.env.FAIL_ON_ERROR === 'true',
               steps: JSON.parse(process.env.STEP_RESULTS),
               runnerName: process.env.RUNNER_NAME,
               jobStatus: process.env.JOB_STATUS,
-              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
-
-  report:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-    outputs:
-      status: ${{ steps.check.outputs.status }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Report failed jobs
-        id: check
-        uses: actions/github-script@v8
-        env:
-          JOB_RESULTS: ${{ toJSON(needs) }}
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-        with:
-          script: |
-            const {reportTestResults} = require('./.github/workflow-scripts/report-test-results');
-            await reportTestResults({context, core,
-              needs: JSON.parse(process.env.JOB_RESULTS),
-              failOnError: process.env.FAIL_ON_ERROR === 'true',
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

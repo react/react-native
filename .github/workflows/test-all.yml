@@ -346,14 +346,14 @@ jobs:
 
   test_e2e_android_templateapp_retry_1:
     needs: test_e2e_android_templateapp
-    if: ${{ always() && needs.test_e2e_android_templateapp.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp.outputs.status == 'failure' || needs.test_e2e_android_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
       retry-attempt: 1
 
   test_e2e_android_templateapp_retry_2:
     needs: test_e2e_android_templateapp_retry_1
-    if: ${{ always() && needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_android_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
       fail-on-error: true
@@ -449,12 +449,12 @@ jobs:
 
   run_fantom_tests_retry_1:
     needs: run_fantom_tests
-    if: ${{ always() && needs.run_fantom_tests.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests.outputs.status == 'failure' || needs.run_fantom_tests.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
 
   run_fantom_tests_retry_2:
     needs: run_fantom_tests_retry_1
-    if: ${{ always() && needs.run_fantom_tests_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests_retry_1.outputs.status == 'failure' || needs.run_fantom_tests_retry_1.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
     with:
       fail-on-error: true

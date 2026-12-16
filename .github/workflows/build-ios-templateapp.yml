@@ -18,16 +18,31 @@ on:
       fail-on-error:
         type: boolean
         default: false
+    # Only omitted configurations can reuse a prior pass. Missing results for
+    # configurations attempted in this run remain eligible for retry.
     outputs:
       status:
         description: 'Whether both configurations have built successfully'
-        value: ${{ jobs.report.outputs.status }}
+        value: >-
+          ${{
+            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+            ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') &&
+            'success' || 'failure'
+          }}
       results:
         description: 'Build results for both configurations, including earlier attempts'
-        value: ${{ jobs.report.outputs.results }}
+        value: >-
+          ${{ format('{{"Debug":"{0}","Release":"{1}"}}',
+            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
+            ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
       failed-flavors:
         description: 'JSON array of configurations that still need a successful build'
-        value: ${{ jobs.report.outputs.failed-flavors }}
+        value: >-
+          ${{
+            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+              (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '[]' || '["Release"]') ||
+              (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '["Debug"]' || '["Debug","Release"]')
+          }}
 
 jobs:
   build:
@@ -103,47 +118,18 @@ jobs:
         if: always()
         uses: actions/github-script@v8
         env:
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           JOB_STATUS: ${{ job.status }}
           TEST_FLAVOR: ${{ matrix.flavor }}
         with:
           script: |
-            const {recordJobFailure} = require('./.github/workflow-scripts/report-test-results');
-            const {recordConfigurationResult} = require('./.github/workflow-scripts/template-app-ci-state');
-            recordConfigurationResult({core, flavor: process.env.TEST_FLAVOR,
-              passed: process.env.JOB_STATUS === 'success'});
-            await recordJobFailure({github, context, core,
+            const {reportJobResult} = require('./.github/workflow-scripts/report-test-results');
+            await reportJobResult({github, context, core,
+              passed: process.env.JOB_STATUS === 'success',
+              failOnError: process.env.FAIL_ON_ERROR === 'true',
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,
               jobStatus: process.env.JOB_STATUS,
-              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
-
-  report:
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    outputs:
-      status: ${{ steps.check.outputs.status }}
-      results: ${{ steps.check.outputs.results }}
-      failed-flavors: ${{ steps.check.outputs.failed-flavors }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Report configuration results
-        id: check
-        uses: actions/github-script@v8
-        env:
-          JOB_RESULTS: ${{ toJSON(needs) }}
-          FLAVORS: ${{ inputs.flavors }}
-          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-        with:
-          script: |
-            const {reportConfigurationResults} = require('./.github/workflow-scripts/template-app-ci-state');
-            await reportConfigurationResults({context, core,
-              needs: JSON.parse(process.env.JOB_RESULTS), job: 'build',
-              flavors: JSON.parse(process.env.FLAVORS),
-              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
-              failOnError: process.env.FAIL_ON_ERROR === 'true',
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
