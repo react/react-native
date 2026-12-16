@@ -27,7 +27,7 @@ jobs:
         TERM: 'dumb'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Run Fantom Tests
         id: run-tests
         continue-on-error: true
@@ -35,11 +35,15 @@ jobs:
       - name: Report status
         id: report-status
         if: always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           TEST_OUTCOME: ${{ steps.run-tests.outcome }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-          STEP_RESULTS: ${{ toJSON(steps) }}
+          # Keep step outputs out of the reporting environment.
+          STEP_RESULTS: >-
+            {
+              "run-tests": {"outcome": "${{ steps.run-tests.outcome }}", "conclusion": "${{ steps.run-tests.conclusion }}"}
+            }
           JOB_STATUS: ${{ job.status }}
         with:
           script: |

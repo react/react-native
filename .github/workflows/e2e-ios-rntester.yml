@@ -40,7 +40,7 @@ jobs:
         flavor: [Debug, Release]
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download previous per-flow test state
         if: ${{ inputs.retry-attempt > 0 }}
         continue-on-error: true
@@ -126,11 +126,18 @@ jobs:
         id: report-status
         continue-on-error: ${{ !inputs.fail-on-error }}
         if: always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           TEST_RESULT: ${{ steps.classify.outputs.debug-result || steps.classify.outputs.release-result }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-          STEP_RESULTS: ${{ toJSON(steps) }}
+          # Keep step outputs out of the reporting environment.
+          STEP_RESULTS: >-
+            {
+              "test-state": {"outcome": "${{ steps.test-state.outcome }}", "conclusion": "${{ steps.test-state.conclusion }}"},
+              "download-app": {"outcome": "${{ steps.download-app.outcome }}", "conclusion": "${{ steps.download-app.conclusion }}"},
+              "run-tests": {"outcome": "${{ steps.run-tests.outcome }}", "conclusion": "${{ steps.run-tests.conclusion }}"},
+              "classify": {"outcome": "${{ steps.classify.outcome }}", "conclusion": "${{ steps.classify.conclusion }}"}
+            }
           JOB_STATUS: ${{ job.status }}
           TEST_FLAVOR: ${{ matrix.flavor }}
         with:
