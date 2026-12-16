@@ -1623,6 +1623,7 @@ class facebook::react::JReadableMapBuffer : public jni::HybridClass<facebook::re
   public JReadableMapBuffer(facebook::react::MapBuffer&& map);
   public static constexpr auto kJavaDescriptor;
   public static jni::local_ref<JReadableMapBuffer::jhybridobject> createWithContents(facebook::react::MapBuffer&& map);
+  public static jni::local_ref<jni::JByteBuffer> wrapAsByteBuffer(const facebook::react::MapBuffer& map);
   public std::vector<uint8_t> data() const;
 }
 
