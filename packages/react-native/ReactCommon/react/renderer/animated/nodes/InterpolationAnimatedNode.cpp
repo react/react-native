@@ -188,7 +188,13 @@ double InterpolationAnimatedNode::interpolateColor(double value) {
     }
   }
 
-  auto ratio = easeRatio((value - inputMin) / (inputMax - inputMin));
+  auto ratio = (value - inputMin) / (inputMax - inputMin);
+  if (ratio < 0.0 && extrapolateLeft_ == ExtrapolateTypeClamp) {
+    ratio = 0.0;
+  } else if (ratio > 1.0 && extrapolateRight_ == ExtrapolateTypeClamp) {
+    ratio = 1.0;
+  }
+  ratio = easeRatio(ratio);
 
   auto outputMinA = alphaFromHostPlatformColor(outputMin);
   auto outputMinR = redFromHostPlatformColor(outputMin);
@@ -206,10 +212,10 @@ double InterpolationAnimatedNode::interpolateColor(double value) {
   auto outputValueB = ratio * (outputMaxB - outputMinB) + outputMinB;
 
   return static_cast<int32_t>(hostPlatformColorFromRGBA(
-      static_cast<uint8_t>(outputValueR),
-      static_cast<uint8_t>(outputValueG),
-      static_cast<uint8_t>(outputValueB),
-      static_cast<uint8_t>(outputValueA)));
+      static_cast<uint8_t>(std::clamp(outputValueR, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueG, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueB, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueA, 0.0, 255.0))));
 }
 
 double InterpolationAnimatedNode::interpolatePlatformColor(double value) {
@@ -254,7 +260,13 @@ double InterpolationAnimatedNode::interpolatePlatformColor(double value) {
     }
   }
 
-  auto ratio = easeRatio((value - inputMin) / (inputMax - inputMin));
+  auto ratio = (value - inputMin) / (inputMax - inputMin);
+  if (ratio < 0.0 && extrapolateLeft_ == ExtrapolateTypeClamp) {
+    ratio = 0.0;
+  } else if (ratio > 1.0 && extrapolateRight_ == ExtrapolateTypeClamp) {
+    ratio = 1.0;
+  }
+  ratio = easeRatio(ratio);
 
   auto outputMinA = alphaFromHostPlatformColor(outputMin);
   auto outputMinR = redFromHostPlatformColor(outputMin);
@@ -272,10 +284,10 @@ double InterpolationAnimatedNode::interpolatePlatformColor(double value) {
   auto outputValueB = ratio * (outputMaxB - outputMinB) + outputMinB;
 
   return static_cast<int32_t>(hostPlatformColorFromRGBA(
-      static_cast<uint8_t>(outputValueR),
-      static_cast<uint8_t>(outputValueG),
-      static_cast<uint8_t>(outputValueB),
-      static_cast<uint8_t>(outputValueA)));
+      static_cast<uint8_t>(std::clamp(outputValueR, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueG, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueB, 0.0, 255.0)),
+      static_cast<uint8_t>(std::clamp(outputValueA, 0.0, 255.0))));
 }
 
 SurfaceId InterpolationAnimatedNode::resolveConnectedRootTag() const {
