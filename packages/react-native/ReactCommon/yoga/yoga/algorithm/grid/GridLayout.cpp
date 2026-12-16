@@ -92,7 +92,11 @@ void calculateGridLayoutInternal(
         rowTracks,
         containerInnerWidth,
         containerInnerHeight,
-        direction);
+        gridItems,
+        direction,
+        layoutMarkerData,
+        depth,
+        generationCount);
 
     trackSizing.runGridSizingAlgorithm();
 
@@ -172,7 +176,11 @@ void calculateGridLayoutInternal(
       rowTracks,
       containerInnerWidth,
       containerInnerHeight,
-      direction);
+      gridItems,
+      direction,
+      layoutMarkerData,
+      depth,
+      generationCount);
 
   // Step 3: Given the resulting grid container size, run the Grid Sizing
   // Algorithm to size the grid. Run track sizing with the new container

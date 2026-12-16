@@ -12,6 +12,7 @@
 #include <yoga/algorithm/grid/GridTrack.h>
 #include <yoga/enums/Dimension.h>
 #include <yoga/enums/Direction.h>
+#include <yoga/event/event.h>
 #include <yoga/node/Node.h>
 #include <yoga/style/StyleSizeLength.h>
 #include <vector>
@@ -49,13 +50,21 @@ class TrackSizing {
       std::vector<GridTrack>& rowTracks,
       float containerInnerWidth,
       float containerInnerHeight,
-      Direction direction)
+      std::vector<GridItem>& gridItems,
+      Direction direction,
+      LayoutData& layoutMarkerData,
+      uint32_t depth,
+      uint32_t generationCount)
       : node(node),
         columnTracks(columnTracks),
         rowTracks(rowTracks),
         containerInnerWidth(containerInnerWidth),
         containerInnerHeight(containerInnerHeight),
-        direction(direction) {}
+        gridItems(gridItems),
+        direction(direction),
+        layoutMarkerData(layoutMarkerData),
+        depth(depth),
+        generationCount(generationCount) {}
 
   // Sizes the column tracks and then the row tracks (css-grid-1 §11.1).
   void runGridSizingAlgorithm();
@@ -73,9 +82,51 @@ class TrackSizing {
       float containingBlockHeight);
 
  private:
-  void runTrackSizing(Dimension dimension);
+  // The sizes of the tracks of one axis, as far as they are known while the
+  // other axis is being sized, and the gap between them. Sizing the tracks of
+  // an axis measures the items, and the size of an item can depend on the size
+  // of its grid area in the other axis (css-grid-1 §11.1).
+  struct CrossAxisTrackSizes {
+    Dimension dimension;
+    // Undefined for a track whose size is not known yet
+    std::vector<float> trackSizes;
+    float gap = 0.0f;
+
+    // The size of the item's grid area in this axis, or undefined if the size
+    // of a track the item spans is not known yet.
+    float areaSize(const GridItem& item) const;
+  };
+
+  void runTrackSizing(
+      Dimension dimension,
+      const CrossAxisTrackSizes& crossAxisTrackSizes);
 
   void initializeTrackSizes(Dimension dimension);
+
+  void resolveIntrinsicTrackSizes(Dimension dimension);
+
+  void accommodateSpanningItemsCrossingContentSizedTracks(Dimension dimension);
+
+  // The constraints to lay an item out with while the given axis is sized, in
+  // a grid area whose size in the other axis is the current estimate.
+  ItemConstraint calculateItemConstraints(
+      const GridItem& item,
+      Dimension dimension);
+
+  float measureItem(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& constraints);
+
+  float minContentContribution(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
+
+  float maxContentContribution(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
 
   static bool isFixedSizingFunction(
       const StyleSizeLength& sizingFunction,
@@ -93,6 +144,12 @@ class TrackSizing {
 
   static bool isPercentageSizingFunction(const StyleSizeLength& sizingFunction);
 
+  void computeItemTrackCrossingFlags();
+
+  CrossAxisTrackSizes fixedRowSizes(float gap) const;
+
+  CrossAxisTrackSizes baseSizes(Dimension dimension, float gap) const;
+
   Node* node;
   std::vector<GridTrack>&
       columnTracks; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
@@ -100,11 +157,21 @@ class TrackSizing {
       rowTracks; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   float containerInnerWidth;
   float containerInnerHeight;
+  std::vector<GridItem>&
+      gridItems; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   Direction direction;
-  // Whether an axis has a percentage track, which must be resolved again once
-  // an indefinite container has its size
+  LayoutData&
+      layoutMarkerData; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+  uint32_t depth;
+  uint32_t generationCount;
+  // The other axis's track sizes while runTrackSizing runs, and null otherwise
+  const CrossAxisTrackSizes* crossAxisTrackSizes = nullptr;
+  // Set by initializeTrackSizes for the axis being sized, to skip steps that
+  // cannot apply
   bool hasPercentageColumnTracks = false;
   bool hasPercentageRowTracks = false;
+  bool hasOnlyFixedTracks = false;
+  bool hasIntrinsicTracks = false;
 };
 
 } // namespace facebook::yoga
