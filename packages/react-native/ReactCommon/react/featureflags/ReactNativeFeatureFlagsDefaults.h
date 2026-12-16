@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7e49f5af3512af78a329f2488d3224aa>>
+ * @generated SignedSource<<62a3b0f7cab9c9d34e415b78215c7077>>
  */
 
 /**
@@ -146,6 +146,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSViewClipToPaddingBox() override {
+    return false;
+  }
+
+  bool enableIdleAnimationFrameStopAndroid() override {
     return false;
   }
 

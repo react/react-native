@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<63f477f2b0e0062d6ee3adbd1e5eff89>>
+ * @generated SignedSource<<38a161ebea3d8a78ebebd74a02c3f619>>
  * @flow strict
  * @noformat
  */
@@ -80,6 +80,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
+  enableIdleAnimationFrameStopAndroid: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
   enableImageTransparentTintColor: Getter<boolean>,
@@ -356,6 +357,10 @@ export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createN
  * iOS Views will clip to their padding box vs border box
  */
 export const enableIOSViewClipToPaddingBox: Getter<boolean> = createNativeFlagGetter('enableIOSViewClipToPaddingBox', false);
+/**
+ * Stop the Android Fabric frame callback while the shared animation backend has no running animation, and wake it when one starts, instead of re-posting it every frame.
+ */
+export const enableIdleAnimationFrameStopAndroid: Getter<boolean> = createNativeFlagGetter('enableIdleAnimationFrameStopAndroid', false);
 /**
  * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
  */

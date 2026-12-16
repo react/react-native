@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f0bb64f76ee2d39abe6ced61a2bb674a>>
+ * @generated SignedSource<<ffe2f65442bf599fab83a9133cca009b>>
  */
 
 /**
@@ -144,6 +144,10 @@ bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
   return getAccessor().enableIOSViewClipToPaddingBox();
+}
+
+bool ReactNativeFeatureFlags::enableIdleAnimationFrameStopAndroid() {
+  return getAccessor().enableIdleAnimationFrameStopAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {
