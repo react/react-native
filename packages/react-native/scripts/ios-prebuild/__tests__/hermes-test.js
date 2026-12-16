@@ -136,6 +136,11 @@ it('extracts a trusted local archive whose filename contains shell syntax as a l
 it.each(['missing', 'mismatch'])(
   'falls back to Maven Central when the mirror checksum is %s',
   async failure => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      ENTERPRISE_REPOSITORY: '',
+      RCT_REACT_NATIVE_MAVEN_MIRROR_ENABLED: 'true',
+    });
     const repositories = require('../utils').getMavenRepositoryUrls();
     const verifiedChecksum = createHash('sha256').update(archive).digest('hex');
     fetch.mockImplementation(async (url, options) => {

@@ -18,9 +18,19 @@ const filename = process.argv[2];
 let version;
 if (filename === '--properties') {
   const properties = fs.readFileSync(process.argv[3], 'utf8');
-  const declarations = properties
-    .split(/\r?\n/)
-    .filter(line => /^\s*HERMES_VERSION_NAME(?:[\s=:]|$)/.test(line));
+  // Generated properties use plain keys and values. Reject escapes and
+  // continuations rather than resolve a different version than Properties.load.
+  const lines = properties
+    .split(/\r\n?|\n/)
+    .filter(line => !/^\s*[#!]/.test(line));
+  if (lines.some(line => line.includes('\\'))) {
+    throw new Error(
+      'Expected canonical Hermes properties without escapes or continuations',
+    );
+  }
+  const declarations = lines.filter(line =>
+    /^\s*HERMES_VERSION_NAME(?:[\s=:]|$)/.test(line),
+  );
   if (declarations.length !== 1) {
     throw new Error('Expected exactly one Hermes version property');
   }
