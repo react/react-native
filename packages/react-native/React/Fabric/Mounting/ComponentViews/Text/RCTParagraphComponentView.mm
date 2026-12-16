@@ -46,7 +46,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   return NO;
 }
 
-static RCTTextDataDetectorTypes RCTTextDataDetectorTypesFromProp(DataDetectorType dataDetectorType)
+static RCTTextDataDetectorTypes RCTTextDataDetectorTypesFromProp(std::optional<DataDetectorType> dataDetectorType)
 {
 #if TARGET_OS_TV
   // tvOS has no touch to open detected data with.
@@ -55,10 +55,10 @@ static RCTTextDataDetectorTypes RCTTextDataDetectorTypesFromProp(DataDetectorTyp
 #else
   // An app extension can't open URLs through the shared application.
   static const BOOL runningInAppExtension = RCTRunningInAppExtension();
-  if (dataDetectorType == DataDetectorType::None || runningInAppExtension) {
+  if (!dataDetectorType.has_value() || runningInAppExtension) {
     return RCTTextDataDetectorTypeNone;
   }
-  switch (dataDetectorType) {
+  switch (*dataDetectorType) {
     case DataDetectorType::All:
       return RCTTextDataDetectorTypePhoneNumber | RCTTextDataDetectorTypeLink | RCTTextDataDetectorTypeEmail;
     case DataDetectorType::Email:
@@ -171,7 +171,7 @@ static RCTTextDataDetectorTypes RCTTextDataDetectorTypesFromProp(DataDetectorTyp
   _paragraphAttributes = newParagraphProps.paragraphAttributes;
   _textView.paragraphAttributes = _paragraphAttributes;
 
-  RCTTextDataDetectorTypes dataDetectorTypes = RCTTextDataDetectorTypesFromProp(newParagraphProps.dataDetectorType);
+  RCTTextDataDetectorTypes dataDetectorTypes = RCTTextDataDetectorTypesFromProp(_paragraphAttributes.dataDetectorType);
   if (dataDetectorTypes != _dataDetectorTypes) {
     _dataDetectorTypes = dataDetectorTypes;
     _textView.dataDetectorTypes = dataDetectorTypes;
