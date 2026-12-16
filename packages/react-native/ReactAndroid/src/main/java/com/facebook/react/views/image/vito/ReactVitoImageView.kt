@@ -17,7 +17,6 @@ import android.widget.ImageView
 import com.facebook.common.internal.Supplier
 import com.facebook.common.internal.Suppliers
 import com.facebook.common.logging.FLog
-import com.facebook.drawee.drawable.AutoRotateDrawable
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.fresco.vito.core.ImagePipelineUtils
 import com.facebook.fresco.vito.core.VitoImageRequest
@@ -501,7 +500,7 @@ public class ReactVitoImageView(
     if (loadingImageDrawableResourceName != name) {
       loadingImageDrawableResourceName = name
       val drawable = ResourceDrawableIdHelper.getResourceDrawable(context, name)
-      val animatedDrawable = drawable?.let { AutoRotateDrawable(it, 1_000) }
+      val animatedDrawable = drawable?.let { VitoAutoRotateDrawable(it, 1_000) }
       loadingImageDrawable = animatedDrawable
       isDirty = true
     }

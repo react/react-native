@@ -12,9 +12,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import com.facebook.common.util.UriUtil
-import com.facebook.drawee.drawable.RoundedCornersDrawable
 import com.facebook.drawee.drawable.ScalingUtils
-import com.facebook.fresco.vito.core.NopDrawable
 import com.facebook.fresco.vito.options.ImageOptions
 import com.facebook.imagepipeline.common.Priority
 import com.facebook.imagepipeline.common.ResizeOptions.Companion.forDimensions
@@ -102,9 +100,7 @@ internal object ImageOptionsBuilder {
     builder.scale(scaleType)
     builder.postprocess(MultiPostprocessor.from(postprocessors))
     downloadListener?.let(builder::progress)
-    val roundedCornersDrawable =
-        overlayColor?.let { RoundedCornersDrawable(NopDrawable).apply { setOverlayColor(it) } }
-    builder.overlay(roundedCornersDrawable)
+    builder.overlay(overlayColor?.let(::OverlayColorDrawable))
     if (tintColor != null) {
       builder.colorFilter(PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN))
     }

@@ -10,7 +10,6 @@ package com.facebook.react.views.image.vito
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import com.facebook.datasource.DataSource
-import com.facebook.drawee.drawable.AutoRotateDrawable
 import com.facebook.fresco.vito.core.PrefetchTarget
 import com.facebook.fresco.vito.core.VitoImageRequest
 import com.facebook.fresco.vito.options.ImageOptions
@@ -94,7 +93,7 @@ internal class ImagePrefetcher(val callerContextFactory: ReactCallerContextFacto
                 reactContext,
                 parsedParams.loadingIndicatorSrc,
             )
-        val animatedDrawable = loadingIndicatorDrawable?.let { AutoRotateDrawable(it, 1_000) }
+        val animatedDrawable = loadingIndicatorDrawable?.let { VitoAutoRotateDrawable(it, 1_000) }
         loadingImageDrawable = animatedDrawable ?: loadingIndicatorDrawable
       }
       val tileMode = ImageResizeMode.toTileMode(parsedParams.resizeMode)
