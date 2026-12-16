@@ -100,6 +100,7 @@ Pod::Spec.new do |s|
   end
 
   s.subspec "core" do |ss|
+    ss.dependency             "React-renderercss"
     header_search_path = [
       "\"$(PODS_TARGET_SRCROOT)/ReactCommon\"",
       "\"$(PODS_ROOT)/Headers/Private/Yoga\"",

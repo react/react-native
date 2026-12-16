@@ -3245,9 +3245,12 @@ const char facebook::react::ViewComponentName[];
 const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
 constexpr auto facebook::react::kSimpleThreadSafeCacheSizeCap;
 constexpr char* const facebook::react::TextLayoutManagerKey;
+constexpr char* facebook::react::kConditionalPropsKey;
+constexpr char* facebook::react::kMediaFeaturesStoreKey;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
 constexpr facebook::react::Tag facebook::react::kNoTag;
 constexpr float facebook::react::kDefaultEpsilon;
+constexpr size_t facebook::react::kMaxMediaConditions;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
 static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
@@ -3310,6 +3313,8 @@ using facebook::react::ComponentDescriptorProviderRequest = std::function<void(f
 using facebook::react::ComponentHandle = int64_t;
 using facebook::react::ComponentName = const char*;
 using facebook::react::ComponentRegistryFactory = std::function<facebook::react::SharedComponentDescriptorRegistry(const facebook::react::EventDispatcher::Weak& eventDispatcher, const std::shared_ptr<const facebook::react::ContextContainer>& contextContainer)>;
+using facebook::react::ConditionMask = uint64_t;
+using facebook::react::ConditionalPropPatches = std::vector<std::pair<std::string, folly::dynamic>>;
 using facebook::react::CornerInsets = facebook::react::RectangleCorners<facebook::react::Float>;
 using facebook::react::CrashManagerProvider = std::function<std::shared_ptr<hermes::vm::CrashManager>()>;
 using facebook::react::DebuggingOverlayComponentDescriptor = facebook::react::ConcreteComponentDescriptor<facebook::react::DebuggingOverlayShadowNode>;
@@ -3336,6 +3341,7 @@ using facebook::react::LayoutConformanceComponentDescriptor = facebook::react::C
 using facebook::react::LineMeasureCache = facebook::react::SimpleThreadSafeCache<facebook::react::LineMeasureCacheKey, facebook::react::LinesMeasurements, facebook::react::kSimpleThreadSafeCacheSizeCap>;
 using facebook::react::LinesMeasurements = std::vector<facebook::react::LineMeasurement>;
 using facebook::react::Logger = std::function<void(const std::string& message, unsigned int logLevel)>;
+using facebook::react::MediaFeatureSet = uint8_t;
 using facebook::react::ModalHostViewSupportedOrientationsMask = uint32_t;
 using facebook::react::MountingTransactionCallback = std::function<void(const facebook::react::MountingTransaction& transaction, const facebook::react::SurfaceTelemetry& surfaceTelemetry)>;
 using facebook::react::NativeMethodCallFunc = std::function<void()>;
@@ -3495,6 +3501,7 @@ bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii&
 bool facebook::react::areTextAttributesEquivalentLayoutWise(const facebook::react::TextAttributes& lhs, const facebook::react::TextAttributes& rhs);
 bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color color) noexcept;
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
+bool facebook::react::isConditionalStyleValuesEnabled();
 bool facebook::react::isHermesBytecodeBundle(const facebook::react::BundleHeader& header);
 bool facebook::react::isZero(facebook::react::Float n);
 const char* facebook::react::stringForScriptTag(const facebook::react::ScriptTag& tag);
@@ -3517,6 +3524,7 @@ facebook::react::EdgeInsets facebook::react::resolveEdgeMargins(const facebook::
 facebook::react::Float facebook::react::floatFromYogaFloat(float value);
 facebook::react::Float facebook::react::floatFromYogaOptionalFloat(facebook::yoga::FloatOptional value);
 facebook::react::LayoutMetrics facebook::react::layoutMetricsFromYogaNode(facebook::yoga::Node& yogaNode);
+facebook::react::MediaFeatures facebook::react::getMediaFeatures(const facebook::react::ContextContainer* contextContainer);
 facebook::react::ParagraphAttributes facebook::react::convertRawProp(const facebook::react::PropsParserContext& context, const facebook::react::RawProps& rawProps, const facebook::react::ParagraphAttributes& sourceParagraphAttributes, const facebook::react::ParagraphAttributes& defaultParagraphAttributes);
 facebook::react::Rect facebook::react::insetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& insets) noexcept;
 facebook::react::Rect facebook::react::outsetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& outsets) noexcept;
@@ -3556,6 +3564,8 @@ std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString
 std::optional<facebook::react::Float> facebook::react::optionalFloatFromYogaValue(const facebook::yoga::Style::Length& length, std::optional<facebook::react::Float> base = {});
 std::optional<facebook::react::FontVariant> facebook::react::fontVariantFromCSSFontVariant(facebook::react::CSSFontVariant cssVariant);
 std::optional<facebook::react::Isolation> facebook::react::isolationFromString(std::string_view isolationSetting);
+std::optional<facebook::react::MediaCondition> facebook::react::parseMediaCondition(std::string_view query);
+std::optional<folly::dynamic> facebook::react::prepareConditionalValuesRefresh(const facebook::react::ConditionalPropsState& sourceState, const facebook::react::MediaFeatures& mediaFeatures, facebook::react::ConditionalPropsState& nextState);
 std::string facebook::react::componentNameByReactViewName(std::string viewName);
 std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
@@ -3647,6 +3657,8 @@ uint8_t facebook::react::blueFromColor(facebook::react::SharedColor color) noexc
 uint8_t facebook::react::greenFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexcept;
 void facebook::react::FBReactNativeSpec_registerComponentDescriptorsFromCodegen(std::shared_ptr<const facebook::react::ComponentDescriptorProviderRegistry> registry);
+void facebook::react::applyConditionalPatchesToDynamicProps(folly::dynamic& rawProps, const facebook::react::ConditionalPropPatches& patches);
+void facebook::react::attachConditionalRefreshState(facebook::react::Props& props, const facebook::react::ConditionalPropsState* refreshState);
 void facebook::react::bindNativeLogger(facebook::jsi::Runtime& runtime, facebook::react::Logger logger);
 void facebook::react::bindNativePerformanceNow(facebook::jsi::Runtime& runtime);
 void facebook::react::cloneProp(facebook::react::BaseViewProps& viewProps, const facebook::react::AnimatedPropBase& animatedProp);
@@ -4230,7 +4242,9 @@ class facebook::react::ComponentDescriptor {
   protected std::shared_ptr<const facebook::react::ContextContainer> contextContainer_;
   protected virtual void adopt(facebook::react::ShadowNode& shadowNode) const = 0;
   public ComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters, facebook::react::RawPropsParser&& rawPropsParser = {});
+  public const facebook::react::ContextContainer* resolveMediaContextContainer(const facebook::react::PropsParserContext& context) const;
   public const std::shared_ptr<const facebook::react::ContextContainer>& getContextContainer() const;
+  public facebook::react::Props::Shared clonePropsWithMediaFeatures(const facebook::react::PropsParserContext& context, const facebook::react::Props::Shared& props, const facebook::react::MediaFeatures& mediaFeatures) const;
   public using Flavor = std::shared_ptr<const void>;
   public using Shared = std::shared_ptr<const facebook::react::ComponentDescriptor>;
   public using Unique = std::unique_ptr<const facebook::react::ComponentDescriptor>;
@@ -4274,6 +4288,18 @@ class facebook::react::ComponentDescriptorRegistry {
   public facebook::react::ComponentDescriptor::Shared getFallbackComponentDescriptor() const;
   public using Shared = std::shared_ptr<const facebook::react::ComponentDescriptorRegistry>;
   public void setFallbackComponentDescriptor(const facebook::react::SharedComponentDescriptor& descriptor);
+}
+
+class facebook::react::ConditionalPropsCollector {
+  public ConditionalPropsCollector(const facebook::react::ConditionalPropsCollector&) = delete;
+  public ConditionalPropsCollector(const facebook::react::Props* sourceProps);
+  public ConditionalPropsCollector(facebook::react::ConditionalPropsCollector&&) = delete;
+  public bool hasChanges() const noexcept;
+  public bool visitProp(std::string_view name, const facebook::react::RawValue& value);
+  public facebook::react::ConditionalPropPatches finalize(facebook::react::Props& props, const facebook::react::ContextContainer* contextContainer);
+  public facebook::react::ConditionalPropsCollector& operator=(const facebook::react::ConditionalPropsCollector&) = delete;
+  public facebook::react::ConditionalPropsCollector& operator=(facebook::react::ConditionalPropsCollector&&) = delete;
+  public ~ConditionalPropsCollector();
 }
 
 class facebook::react::ContextContainer {
@@ -4912,6 +4938,11 @@ class facebook::react::MapBufferBuilder {
   public void putString(facebook::react::MapBuffer::Key key, const std::string& value);
 }
 
+class facebook::react::MediaFeaturesStore {
+  public facebook::react::MediaFeatures get() const noexcept;
+  public void set(facebook::react::MediaFeatures features) noexcept;
+}
+
 class facebook::react::MergedValueDispatcher {
   public MergedValueDispatcher(facebook::react::MergedValueDispatcher::DispatchFunction dispatchFunction, facebook::react::MergedValueDispatcher::MergedValueFunction mergedValueFunction);
   public using DispatchFunction = std::function<void(std::function<void()>&&)>;
@@ -5430,6 +5461,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public Props(const facebook::react::Props& other) = default;
   public Props(const facebook::react::PropsParserContext& context, const facebook::react::Props& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public facebook::react::Props& operator=(const facebook::react::Props& other) = delete;
+  public std::shared_ptr<const facebook::react::ConditionalPropsState> conditionalPropsState;
   public std::string nativeId;
   public using Shared = std::shared_ptr<const facebook::react::Props>;
   public virtual ~Props() = default;
@@ -5546,6 +5578,8 @@ class facebook::react::RawValue {
   public bool hasValue() const;
   public facebook::react::RawValue& operator=(facebook::react::RawValue&& other) noexcept;
   public operator folly::dynamic() const;
+  template <typename Fn>
+  public bool forEachEntry(const Fn& fn) const;
   template <typename T>
   public bool hasType() const;
   template <typename T>
@@ -7099,6 +7133,11 @@ enum facebook::react::CSSWideKeyword : std::underlying_type_t<facebook::react::C
   Unset,
 }
 
+enum facebook::react::ColorScheme : uint8_t {
+  Dark,
+  Light,
+}
+
 enum facebook::react::ColorSpace {
   DisplayP3,
   sRGB,
@@ -7355,6 +7394,10 @@ enum facebook::react::LineBreakStrategy : uint8_t {
   None,
   PushOut,
   Standard,
+}
+
+enum facebook::react::MediaFeature : uint8_t {
+  ColorScheme,
 }
 
 enum facebook::react::ModalHostViewAnimationType {
@@ -8276,6 +8319,28 @@ struct facebook::react::ColorStop {
   public facebook::react::ValueUnit position;
 }
 
+struct facebook::react::ConditionalPropsState {
+  public bool isOutdatedFor(const facebook::react::MediaFeatures& features) const noexcept;
+  public facebook::react::ConditionMask activeMask;
+  public facebook::react::MediaFeatures resolvedFor;
+  public std::shared_ptr<const facebook::react::ConditionalValues> values;
+}
+
+struct facebook::react::ConditionalValues {
+  public bool containsProp(std::string_view propName) const noexcept;
+  public facebook::react::ConditionMask evaluate(const facebook::react::MediaFeatures& features) const noexcept;
+  public facebook::react::MediaFeatureSet dependencies;
+  public size_t selectWinner(size_t groupStart, size_t groupEnd, facebook::react::ConditionMask mask) const noexcept;
+  public std::vector<facebook::react::ConditionalValues::Entry> entries;
+  public std::vector<facebook::react::MediaCondition> conditions;
+}
+
+struct facebook::react::ConditionalValues::Entry {
+  public folly::dynamic rawValue;
+  public std::string propName;
+  public uint16_t conditionIndex;
+}
+
 struct facebook::react::ConicGradient {
   public bool operator==(const facebook::react::ConicGradient& other) const = default;
   public facebook::react::Float from;
@@ -8454,6 +8519,19 @@ struct facebook::react::MeasuredPreparedTextLayout {
   public facebook::react::detail::TextLayoutManagerExtended::PreparedTextLayout preparedTextLayout;
 }
 
+struct facebook::react::MediaCondition {
+  public bool matches(const facebook::react::MediaFeatures& current) const noexcept;
+  public bool operator==(const facebook::react::MediaCondition& other) const = default;
+  public facebook::react::MediaFeatureSet features;
+  public std::optional<facebook::react::ColorScheme> colorScheme;
+}
+
+struct facebook::react::MediaFeatures {
+  public bool operator==(const facebook::react::MediaFeatures& other) const = default;
+  public facebook::react::ColorScheme colorScheme;
+  public facebook::react::MediaFeatureSet differences(const facebook::react::MediaFeatures& other) const noexcept;
+}
+
 struct facebook::react::ModalHostViewSupportedOrientationsMaskWrapped {
   public facebook::react::ModalHostViewSupportedOrientationsMask value;
 }
@@ -8518,6 +8596,7 @@ struct facebook::react::Promise : public facebook::react::LongLivedObject {
 struct facebook::react::PropsParserContext {
   public PropsParserContext(const facebook::react::PropsParserContext&) = delete;
   public PropsParserContext(const facebook::react::SurfaceId surfaceId, const facebook::react::ContextContainer& contextContainer);
+  public const facebook::react::ConditionalPropsState* conditionalRefreshState;
   public const facebook::react::ContextContainer& contextContainer;
   public const facebook::react::SurfaceId surfaceId;
   public facebook::react::PropsParserContext& operator=(const facebook::react::PropsParserContext&) = delete;

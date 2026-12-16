@@ -23,6 +23,8 @@
 
 namespace facebook::react {
 
+struct ConditionalPropsState;
+
 /*
  * Represents the most generic props object.
  */
@@ -60,6 +62,12 @@ class Props : public virtual Sealable, public virtual DebugStringConvertible {
   setProp(const PropsParserContext &context, RawPropsPropNameHash hash, const char *propName, const RawValue &value);
 
   std::string nativeId;
+
+  /*
+   * Conditional style definitions and active resolution state for this `Props`
+   * object. Null when the component has no conditional style values.
+   */
+  std::shared_ptr<const ConditionalPropsState> conditionalPropsState;
 
 #ifdef RN_SERIALIZABLE_STATE
   folly::dynamic rawProps = folly::dynamic::object();

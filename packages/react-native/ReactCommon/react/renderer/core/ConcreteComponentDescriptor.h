@@ -16,6 +16,7 @@
 #include <React/Graphics.h>
 #include <react/featureflags/ReactNativePublicFeatureFlags.h>
 #include <react/renderer/core/ComponentDescriptor.h>
+#include <react/renderer/core/ConditionalValues.h>
 #include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/core/Props.h>
 #include <react/renderer/core/PropsParserContext.h>
@@ -143,42 +144,60 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
     if constexpr (kSupportsIteratorSetter) {
       if (useIteratorSetter) {
         shadowNodeProps = ShadowNodeT::Props(props);
-      }
-    }
-    if (!useIteratorSetter) {
-      rawProps.parse(rawPropsParser_);
-      shadowNodeProps = ShadowNodeT::Props(context, rawProps, props);
-    }
 
 #ifdef RN_SERIALIZABLE_STATE
-    bool fallbackToDynamicRawPropsAccumulation = true;
-    if (ReactNativeFeatureFlags_DO_NOT_USE::enableExclusivePropsUpdateAndroid() &&
-        ReactNativeFeatureFlags_DO_NOT_USE::enableAccumulatedUpdatesInRawPropsAndroid()) {
-      // When exclusive props update is enabled, we only apply Props 1.5 processing
-      // (raw props merging) when Props 2.0 is not available.
-      if (ReactNativeFeatureFlags_DO_NOT_USE::enablePropsUpdateReconciliationAndroid()) {
-        // Cast to base Props reference to safely call virtual method
-        const auto &baseProps = static_cast<const Props &>(*shadowNodeProps);
-        if (strcmp(ShadowNodeT::Name(), baseProps.getDiffPropsImplementationTarget()) == 0) {
-          // Props 2.0 supported for this component, Props 1.5 processing can be skipped
-          fallbackToDynamicRawPropsAccumulation = false;
+        const bool fallbackToDynamicRawPropsAccumulation = shouldUseDynamicRawPropsAccumulation(*shadowNodeProps);
+        if (fallbackToDynamicRawPropsAccumulation) {
+          ShadowNodeT::initializeDynamicProps(shadowNodeProps, rawProps, props);
         }
+#endif
+
+        auto setProp = [&](std::string_view name, const RawValue &value) {
+          shadowNodeProps->setProp(context, RAW_PROPS_KEY_HASH(name), name.data(), value);
+        };
+
+        if (isConditionalStyleValuesEnabled()) {
+          if (context.conditionalRefreshState != nullptr) {
+            rawProps.forEachItem(setProp);
+            attachConditionalRefreshState(*shadowNodeProps, context.conditionalRefreshState);
+          } else {
+            ConditionalPropsCollector collector(props.get());
+            rawProps.forEachItem([&](std::string_view name, const RawValue &value) {
+              if (!collector.visitProp(name, value)) {
+                setProp(name, value);
+              }
+            });
+            if (collector.hasChanges()) {
+              auto patches = collector.finalize(*shadowNodeProps, resolveMediaContextContainer(context));
+              for (const auto &[propName, rawValue] : patches) {
+                shadowNodeProps->setProp(context, RAW_PROPS_KEY_HASH(propName), propName.c_str(), RawValue(rawValue));
+              }
+#ifdef RN_SERIALIZABLE_STATE
+              if (fallbackToDynamicRawPropsAccumulation) {
+                applyConditionalPatchesToDynamicProps(shadowNodeProps->rawProps, patches);
+              }
+#endif
+            }
+          }
+        } else {
+          rawProps.forEachItem(setProp);
+        }
+
+        return shadowNodeProps;
       }
     }
-    if (fallbackToDynamicRawPropsAccumulation) {
+
+    rawProps.parse(rawPropsParser_);
+    shadowNodeProps = ShadowNodeT::Props(context, rawProps, props);
+
+#ifdef RN_SERIALIZABLE_STATE
+    if (shouldUseDynamicRawPropsAccumulation(*shadowNodeProps)) {
       ShadowNodeT::initializeDynamicProps(shadowNodeProps, rawProps, props);
     }
 #endif
 
-    if constexpr (kSupportsIteratorSetter) {
-      if (useIteratorSetter) {
-        rawProps.forEachItem([&](std::string_view name, const RawValue &value) {
-          shadowNodeProps->setProp(context, RAW_PROPS_KEY_HASH(name), name.data(), value);
-        });
-      }
-    }
     return shadowNodeProps;
-  };
+  }
 
   virtual State::Shared createInitialState(const Props::Shared &props, const ShadowNodeFamily::Shared &family)
       const override
@@ -220,6 +239,22 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
     // Default implementation does nothing.
     react_native_assert(shadowNode.getComponentHandle() == getComponentHandle());
   }
+
+#ifdef RN_SERIALIZABLE_STATE
+ private:
+  static bool shouldUseDynamicRawPropsAccumulation(const ConcreteProps &shadowNodeProps)
+  {
+    if (ReactNativeFeatureFlags_DO_NOT_USE::enableExclusivePropsUpdateAndroid() &&
+        ReactNativeFeatureFlags_DO_NOT_USE::enableAccumulatedUpdatesInRawPropsAndroid() &&
+        ReactNativeFeatureFlags_DO_NOT_USE::enablePropsUpdateReconciliationAndroid()) {
+      const auto &baseProps = static_cast<const Props &>(shadowNodeProps);
+      if (strcmp(ShadowNodeT::Name(), baseProps.getDiffPropsImplementationTarget()) == 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+#endif
 };
 
 template <typename TManager>

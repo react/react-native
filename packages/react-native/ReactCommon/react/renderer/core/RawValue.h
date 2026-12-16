@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <string_view>
 #include <unordered_map>
 #include <variant>
 
@@ -166,6 +167,50 @@ class RawValue {
       const auto &[runtime, value] = std::get<JsiValuePair>(value_);
       return !value.isNull() && !value.isUndefined();
     }
+  }
+
+  /*
+   * If the stored value is a plain object (not an array), invokes
+   * `fn(std::string_view key, const RawValue &val)` for each entry in source
+   * order (preserving JS property insertion order for JSI objects) and returns
+   * `true`. Returns `false` otherwise.
+   */
+  template <typename Fn>
+  bool forEachEntry(const Fn &fn) const
+  {
+    if (std::holds_alternative<folly::dynamic>(value_)) {
+      const auto &dynamic = std::get<folly::dynamic>(value_);
+      if (!dynamic.isObject()) {
+        return false;
+      }
+      for (const auto &pair : dynamic.items()) {
+        if (pair.first.isString()) {
+          fn(std::string_view{pair.first.getString()}, RawValue{pair.second});
+        }
+      }
+      return true;
+    }
+
+    const auto &[runtime, value] = std::get<JsiValuePair>(value_);
+    if (!value.isObject()) {
+      return false;
+    }
+    auto object = value.getObject(*runtime);
+    if (object.isArray(*runtime)) {
+      return false;
+    }
+    auto names = object.getPropertyNames(*runtime);
+    const auto count = names.size(*runtime);
+    for (size_t i = 0; i < count; ++i) {
+      auto key = names.getValueAtIndex(*runtime, i).getString(*runtime);
+      auto propValue = object.getProperty(*runtime, key);
+      if (propValue.isUndefined()) {
+        continue;
+      }
+      auto keyUtf8 = key.utf8(*runtime);
+      fn(std::string_view{keyUtf8}, RawValue{*runtime, std::move(propValue)});
+    }
+    return true;
   }
 
  private:

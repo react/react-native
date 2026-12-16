@@ -16,6 +16,8 @@
 
 namespace facebook::react {
 
+struct ConditionalPropsState;
+
 // For props requiring some context to parse, this toolbox can be used.
 // It should be used as infrequently as possible - most props can and should
 // be parsed without any context.
@@ -31,6 +33,10 @@ struct PropsParserContext {
 
   const SurfaceId surfaceId;
   const ContextContainer &contextContainer;
+
+  // Non-owning pointer set only during a synchronous conditional media-feature
+  // refresh initiated by `ComponentDescriptor::clonePropsWithMediaFeatures`.
+  const ConditionalPropsState *conditionalRefreshState{nullptr};
 };
 
 } // namespace facebook::react
