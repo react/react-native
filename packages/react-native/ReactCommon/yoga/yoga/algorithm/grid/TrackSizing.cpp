@@ -66,6 +66,8 @@ void TrackSizing::runTrackSizing(
   maximizeTrackSizes(dimension);
   // Step 4: Expand Flexible Tracks
   expandFlexibleTracks(dimension);
+  // Step 5: Stretch Auto Tracks
+  stretchAutoTracks(dimension);
 
   crossAxisTrackSizes = nullptr;
 }
@@ -796,6 +798,59 @@ float TrackSizing::findFrSize(
       return hypotheticalFrSize;
     }
   }
+}
+
+// 11.8. Stretch auto Tracks
+// https://www.w3.org/TR/css-grid-1/#algo-stretch
+//
+// The specification also stretches into a definite minimum size when the free
+// space is indefinite. Grid layout sizes the tracks again once a minimum size
+// has clamped the container, so that case arrives here with definite free
+// space.
+
+void TrackSizing::stretchAutoTracks(Dimension dimension) {
+  const bool stretches = dimension == Dimension::Width
+      ? node->style().justifyContent() == Justify::Stretch
+      : node->style().alignContent() == Align::Stretch;
+  if (!stretches || hasOnlyFixedTracks) {
+    return;
+  }
+
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  const float containerSize = dimension == Dimension::Width
+      ? containerInnerWidth
+      : containerInnerHeight;
+  const auto hasAutoMax = [containerSize](const GridTrack& track) {
+    return isAutoSizingFunction(
+        track.trackSize.maxSizingFunction, containerSize);
+  };
+  const auto autoTrackCount =
+      std::count_if(tracks.begin(), tracks.end(), hasAutoMax);
+  const float freeSpace = calculateFreeSpace(dimension);
+  if (autoTrackCount == 0 || !yoga::isDefined(freeSpace)) {
+    return;
+  }
+
+  const float share = freeSpace / static_cast<float>(autoTrackCount);
+  for (auto& track : tracks) {
+    if (hasAutoMax(track)) {
+      track.baseSize += share;
+    }
+  }
+}
+
+// https://www.w3.org/TR/css-grid-1/#free-space
+
+float TrackSizing::calculateFreeSpace(Dimension dimension) {
+  float freeSpace = YGUndefined;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  if (yoga::isDefined(containerSize)) {
+    auto totalBaseSize = getTotalBaseSize(dimension);
+    freeSpace = std::max(0.0f, containerSize - totalBaseSize);
+  }
+
+  return freeSpace;
 }
 
 float TrackSizing::measureItem(

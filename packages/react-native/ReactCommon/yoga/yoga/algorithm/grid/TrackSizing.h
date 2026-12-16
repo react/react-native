@@ -144,6 +144,10 @@ class TrackSizing {
       float spaceToFill,
       std::vector<bool>& treatedAsInflexible);
 
+  void stretchAutoTracks(Dimension dimension);
+
+  float calculateFreeSpace(Dimension dimension);
+
   // The constraints to lay an item out with while the given axis is sized, in
   // a grid area whose size in the other axis is the current estimate.
   ItemConstraint calculateItemConstraints(
