@@ -221,6 +221,11 @@ void calculateGridLayoutInternal(
   auto blockDistribution = trackSizing.calculateContentDistribution(
       Dimension::Height, freeSpaceBlockAxis);
 
+  // The tracks overflow the content box
+  if (freeSpaceInlineAxis < 0.0f || freeSpaceBlockAxis < 0.0f) {
+    node->setLayoutHadOverflow(true);
+  }
+
   auto gridInlineStartOffset = inlineDistribution.startOffset;
   auto gridBlockStartOffset = blockDistribution.startOffset;
   auto finalEffectiveColumnGap = inlineDistribution.effectiveGap;
@@ -288,6 +293,11 @@ void calculateGridLayoutInternal(
         layoutMarkerData,
         depth,
         generationCount);
+
+    // An item that overflows makes its container overflow, as in flex layout
+    if (item.node->getLayout().hadOverflow()) {
+      node->setLayoutHadOverflow(true);
+    }
 
     float finalLeft = leadingPaddingAndBorderInline + gridItemInlineStart +
         marginInlineStart + gridInlineStartOffset;
