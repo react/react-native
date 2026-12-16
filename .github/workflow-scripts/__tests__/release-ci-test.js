@@ -253,3 +253,31 @@ it('waits for every Fantom attempt before final fallback diagnostics', () => {
     ]),
   );
 });
+
+it.each(['success', 'failure', 'skipped', 'cancelled'])(
+  'keeps terminal diagnostics best effort after checkout %s',
+  outcome => {
+    const steps = workflow.jobs.native_builds_gate.steps;
+    const checkout = steps.find(step => step.id === 'diagnostics-checkout');
+    const report = steps.find(
+      step => step.name === 'Report final test attempts',
+    );
+    expect(checkout['continue-on-error']).toBe(true);
+    expect(report['continue-on-error']).toBe(true);
+    const source = report.if
+      .slice(3, -2)
+      .replace('steps.diagnostics-checkout', 'steps.checkout');
+    expect(
+      runInNewContext(source, {
+        cancelled: () => false,
+        steps: {checkout: {outcome}},
+      }),
+    ).toBe(outcome === 'success');
+    expect(
+      runInNewContext(source, {
+        cancelled: () => true,
+        steps: {checkout: {outcome}},
+      }),
+    ).toBe(false);
+  },
+);

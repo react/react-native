@@ -658,10 +658,13 @@ jobs:
           check_build 'npm package' "$PACKAGE_RESULT"
           check_build 'iOS RNTester' "$IOS_RESULT"
       - name: Checkout for final diagnostics
+        id: diagnostics-checkout
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Report final test attempts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.diagnostics-checkout.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           FINAL_ATTEMPTS: ${{ toJSON(needs) }}
