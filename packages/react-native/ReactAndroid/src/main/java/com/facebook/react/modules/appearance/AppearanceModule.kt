@@ -11,10 +11,16 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.facebook.fbreact.specs.NativeAppearanceSpec
 import com.facebook.jni.annotations.DoNotStrip
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.buildReadableMap
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.fabric.FabricUIManager
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.common.UIManagerType
 import com.facebook.react.views.common.UiModeUtils
 
 /** Module that exposes the user's preferred color scheme. */
@@ -33,9 +39,28 @@ constructor(
     onConfigurationChanged(activity ?: reactApplicationContext)
   }
 
+  private val lifecycleEventListener =
+      object : LifecycleEventListener {
+        override fun onHostResume() = updateMediaFeatures(getColorScheme())
+
+        override fun onHostPause() = Unit
+
+        override fun onHostDestroy() = Unit
+      }
+
   init {
     // Register as a listener for color scheme changes if override is provided
     overrideColorScheme?.addSchemeChangeListener(schemeChangeListener)
+  }
+
+  public override fun initialize() {
+    super.initialize()
+    if (ReactNativeFeatureFlags.enableConditionalStyleValues()) {
+      // Use a lifecycle listener since the renderer starts before the activity is available, so we
+      // send the color scheme again on resume. Added here and not in `init`, since a package that
+      // replaces this module also creates an instance that is never used.
+      reactApplicationContext.addLifecycleEventListener(lifecycleEventListener)
+    }
   }
 
   /** Optional override to the current color scheme */
@@ -109,7 +134,20 @@ constructor(
     if (lastEmittedColorScheme != newColorScheme) {
       lastEmittedColorScheme = newColorScheme
       emitAppearanceChanged(newColorScheme)
+      updateMediaFeatures(newColorScheme)
     }
+  }
+
+  /** Conditional styles use the same color scheme as `useColorScheme()`. */
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun updateMediaFeatures(colorScheme: String) {
+    if (!ReactNativeFeatureFlags.enableConditionalStyleValues()) {
+      return
+    }
+    val fabricUIManager =
+        UIManagerHelper.getUIManager(reactApplicationContext, UIManagerType.FABRIC)
+            as? FabricUIManager
+    fabricUIManager?.setMediaFeatures(colorScheme == "dark")
   }
 
   /** Sends an event to the JS instance that the preferred color scheme has changed. */
@@ -130,6 +168,7 @@ constructor(
 
   public override fun invalidate() {
     overrideColorScheme?.removeSchemeChangeListener(schemeChangeListener)
+    reactApplicationContext.removeLifecycleEventListener(lifecycleEventListener)
     invalidatePlatformColorCache()
     super.invalidate()
   }
