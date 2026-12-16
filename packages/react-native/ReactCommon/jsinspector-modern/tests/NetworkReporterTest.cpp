@@ -874,6 +874,180 @@ TEST_P(NetworkReporterTest, testRequestWillBeSentWithInitiator) {
                                 })");
 }
 
+TEST_P(NetworkReporterTest, testRequestWillBeSentWithInitiatorForUrl) {
+  InSequence s;
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 0,
+                                          "result": {}
+                                      })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 0,
+                                  "method": "Debugger.enable"
+                              })");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Network.enable"
+                                })");
+  RequestInfo requestInfo;
+  requestInfo.url = "https://example.com/image.png";
+  requestInfo.httpMethod = "GET";
+
+  this->eval(R"( // line 0
+    function prefetch(url) { // line 1
+      globalThis.__NETWORK_REPORTER__.recordRequestInitiator(url, 1); // line 2
+    } // line 3
+    function caller() { // line 4
+      prefetch('https://example.com/image.png'); // line 5
+    } // line 6
+    function earlierCaller() { // line 7
+      prefetch('https://example.com/image.png'); // line 8
+    } // line 9
+    earlierCaller(); // line 10
+    caller(); // line 11
+    globalThis.__NETWORK_REPORTER__.recordRequestInitiator( // line 12
+      'https://example.com/image.png', Infinity); // line 13
+
+    //# sourceURL=initiatorForUrlTest.js
+  )");
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.requestWillBeSent"),
+      AtJsonPtr("/params/requestId", "native-request-1"),
+      AtJsonPtr("/params/initiator/type", "script"),
+      AtJsonPtr(
+          "/params/initiator/stack/callFrames",
+          ElementsAre(
+              AllOf(
+                  AtJsonPtr("/functionName", "caller"),
+                  AtJsonPtr("/lineNumber", 5)),
+              AllOf(
+                  AtJsonPtr("/functionName", "global"),
+                  AtJsonPtr("/lineNumber", 11)))))));
+
+  NetworkReporter::getInstance().reportRequestStart(
+      "native-request-1", requestInfo, 0, std::nullopt);
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.requestWillBeSent"),
+      AtJsonPtr("/params/requestId", "native-request-2"),
+      AtJsonPtr(
+          "/params/initiator/stack/callFrames/0/functionName",
+          "earlierCaller"))));
+
+  NetworkReporter::getInstance().reportRequestStart(
+      "native-request-2", requestInfo, 0, std::nullopt);
+
+  // Each initiator applies to one request.
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.requestWillBeSent"),
+      AtJsonPtr("/params/requestId", "native-request-3"),
+      AtJsonPtr(
+          "/params/initiator", folly::parseJson(R"({"type": "script"})")))));
+
+  NetworkReporter::getInstance().reportRequestStart(
+      "native-request-3", requestInfo, 0, std::nullopt);
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.disable"
+                                })");
+}
+
+TEST_P(NetworkReporterTest, testInitiatorHasConsoleTaskAsAsyncParent) {
+  InSequence s;
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 0,
+                                          "result": {}
+                                      })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 0,
+                                  "method": "Debugger.enable"
+                              })");
+
+  this->expectMessageFromPage(JsonParsed(
+      AllOf(AtJsonPtr("/method", "Runtime.executionContextCreated"))));
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 1,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 1,
+                                  "method": "Runtime.enable"
+                                })");
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 2,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 2,
+                                  "method": "Network.enable"
+                                })");
+  RequestInfo requestInfo;
+  requestInfo.url = "https://example.com/image.png";
+  requestInfo.httpMethod = "GET";
+
+  this->eval(R"( // line 0
+    function createElement() { // line 1
+      return console.createTask('<Image>'); // line 2
+    } // line 3
+    function render() { // line 4
+      globalThis.__NETWORK_REPORTER__.recordRequestInitiator( // line 5
+        'https://example.com/image.png'); // line 6
+    } // line 7
+    function renderWithoutOwnFrames() { // line 8
+      globalThis.__NETWORK_REPORTER__.recordRequestInitiator( // line 9
+        'https://example.com/image.png', Infinity); // line 10
+    } // line 11
+    createElement().run(renderWithoutOwnFrames); // line 12
+    createElement().run(render); // line 13
+
+    //# sourceURL=initiatorTaskTest.js
+  )");
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.requestWillBeSent"),
+      AtJsonPtr("/params/initiator/stack/callFrames/0/functionName", "render"),
+      AtJsonPtr("/params/initiator/stack/parent/description", "<Image>"),
+      AtJsonPtr(
+          "/params/initiator/stack/parent/callFrames/0/functionName",
+          "createElement"),
+      AtJsonPtr("/params/initiator/stack/parent/callFrames/0/lineNumber", 2))));
+
+  NetworkReporter::getInstance().reportRequestStart(
+      "native-request-1", requestInfo, 0, std::nullopt);
+
+  this->expectMessageFromPage(JsonParsed(AllOf(
+      AtJsonPtr("/method", "Network.requestWillBeSent"),
+      AtJsonPtr("/params/initiator/stack/description", "<Image>"),
+      AtJsonPtr(
+          "/params/initiator/stack/callFrames/0/functionName",
+          "createElement"))));
+
+  NetworkReporter::getInstance().reportRequestStart(
+      "native-request-2", requestInfo, 0, std::nullopt);
+
+  this->expectMessageFromPage(JsonEq(R"({
+                                          "id": 3,
+                                          "result": {}
+                                        })"));
+  this->toPage_->sendMessage(R"({
+                                  "id": 3,
+                                  "method": "Network.disable"
+                                })");
+}
+
 TEST_P(NetworkReporterTest, testCreateRequestIdWithoutNetworkDomain) {
   InSequence s;
 

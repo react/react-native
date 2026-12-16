@@ -10,6 +10,7 @@
 #include <jsinspector-modern/cdp/CdpJson.h>
 
 #include <glog/logging.h>
+#include <algorithm>
 #include <chrono>
 
 namespace facebook::react::jsinspector_modern {
@@ -21,6 +22,8 @@ namespace {
  */
 constexpr int kWebSocketOpcodeText = 1;
 constexpr int kWebSocketOpcodeBinary = 2;
+
+constexpr size_t kMaxRequestInitiatorsByUrl = 1000;
 
 /**
  * Get the current Unix timestamp in seconds (µs precision, CDP format).
@@ -62,6 +65,7 @@ void NetworkHandler::disableAgent(size_t agentId) {
       std::lock_guard<std::mutex> metadataLock(requestMetadataMutex_);
       resourceTypeMap_.clear();
       requestInitiatorById_.clear();
+      requestInitiatorsByUrl_.clear();
     }
     {
       std::lock_guard<std::mutex> bodyLock(requestBodyMutex_);
@@ -88,6 +92,9 @@ void NetworkHandler::onRequestWillBeSent(
   double timestamp = getCurrentUnixTimestampSeconds();
   std::optional<folly::dynamic> initiator;
   initiator = consumeStoredRequestInitiator(requestId);
+  if (!initiator.has_value()) {
+    initiator = consumeStoredRequestInitiatorForUrl(request.url);
+  }
   auto params = cdp::network::RequestWillBeSentParams{
       .requestId = requestId,
       .loaderId = "",
@@ -412,6 +419,43 @@ std::optional<folly::dynamic> NetworkHandler::consumeStoredRequestInitiator(
   auto result = std::move(it->second);
   requestInitiatorById_.erase(it);
   return result;
+}
+
+void NetworkHandler::recordRequestInitiatorStackForUrl(
+    const std::string& url,
+    folly::dynamic stackTrace) {
+  if (!isEnabledNoSync()) {
+    return;
+  }
+
+  std::lock_guard<std::mutex> lock(requestMetadataMutex_);
+  requestInitiatorsByUrl_.emplace_back(
+      url,
+      folly::dynamic::object("type", "script")("stack", std::move(stackTrace)));
+  if (requestInitiatorsByUrl_.size() > kMaxRequestInitiatorsByUrl) {
+    requestInitiatorsByUrl_.pop_front();
+  }
+}
+
+std::optional<folly::dynamic>
+NetworkHandler::consumeStoredRequestInitiatorForUrl(const std::string& url) {
+  std::lock_guard<std::mutex> lock(requestMetadataMutex_);
+  auto it = std::find_if(
+      requestInitiatorsByUrl_.rbegin(),
+      requestInitiatorsByUrl_.rend(),
+      [&url](const auto& entry) { return entry.first == url; });
+  if (it == requestInitiatorsByUrl_.rend()) {
+    return std::nullopt;
+  }
+  auto result = std::move(it->second);
+  requestInitiatorsByUrl_.erase(std::next(it).base());
+  return result;
+}
+
+void NetworkHandler::clearRequestInitiators() {
+  std::lock_guard<std::mutex> lock(requestMetadataMutex_);
+  requestInitiatorById_.clear();
+  requestInitiatorsByUrl_.clear();
 }
 
 } // namespace facebook::react::jsinspector_modern
