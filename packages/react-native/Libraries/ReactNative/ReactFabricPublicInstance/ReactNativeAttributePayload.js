@@ -8,8 +8,13 @@
  * @format
  */
 
-import type {AttributeConfiguration} from '../../Renderer/shims/ReactNativeTypes';
+import type {
+  AnyAttributeType,
+  AttributeConfiguration,
+} from '../../Renderer/shims/ReactNativeTypes';
 
+import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
+import ReactNativeStyleAttributes from '../../Components/View/ReactNativeStyleAttributes';
 import flattenStyle from '../../StyleSheet/flattenStyle';
 import deepDiffer from '../../Utilities/differ/deepDiffer';
 
@@ -33,6 +38,117 @@ let removedKeyCount = 0;
 const deepDifferOptions = {
   unsafelyIgnoreFunctions: true,
 };
+
+// The top-level prop that holds the conditional style values, by prop name.
+// Native parses the media queries and resolves the values.
+const CONDITIONAL_PROPS_KEY = '$conditional';
+
+// A processed conditional style value. It stays under its own prop while the
+// payload is built, so that a later value for the same prop replaces it, and
+// moves to `$conditional` at the end.
+class ConditionalStyleValue {
+  definition: {[key: string]: unknown};
+
+  constructor(definition: {[key: string]: unknown}) {
+    this.definition = definition;
+  }
+}
+
+// Set when the current payload has a `ConditionalStyleValue`.
+let hasConditionalStyleValues = false;
+
+// The value of `enableConditionalStyleValues`, read once by `create` or
+// `diff`. Feature flags do not change after they are read.
+let conditionalStyleValuesEnabled: boolean | null = null;
+
+// A conditional style value is an object with a `default` key, such as
+// `{default: 1, '@media (prefers-color-scheme: dark)': 0.5}`. An object with a
+// media query but no `default` is also found here, so that the prop gets no
+// value instead of an object it cannot use. Callers check
+// `typeof value === 'object'` first, so that other values do not pay for a
+// function call.
+function isConditionalStyleValue(
+  value: unknown,
+): implies value is {readonly [key: string]: unknown} {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  if ('default' in value) {
+    return true;
+  }
+  for (const key in value) {
+    if (key[0] === '@') {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns `null` (no value) for a conditional style value without `default`.
+function processConditionalStyleValue(
+  value: {readonly [key: string]: unknown},
+  attributeConfig: AnyAttributeType | void,
+  propKey: string,
+): ConditionalStyleValue | null {
+  if (!('default' in value)) {
+    if (__DEV__) {
+      console.error(
+        `The conditional style value of "${propKey}" has no "default" key. ` +
+          'Add the value to use when no media query matches, such as ' +
+          '{default: 1, "@media (prefers-color-scheme: dark)": 0.5}.',
+      );
+    }
+    return null;
+  }
+  const process =
+    typeof attributeConfig === 'object' &&
+    typeof attributeConfig.process === 'function'
+      ? attributeConfig.process
+      : null;
+  const definition: {[key: string]: unknown} = {};
+  for (const key in value) {
+    if (__DEV__ && key !== 'default' && key[0] !== '@') {
+      console.error(
+        `The conditional style value of "${propKey}" has the key "${key}". ` +
+          'Use "default" or a media query, such as ' +
+          '"@media (prefers-color-scheme: dark)".',
+      );
+    }
+    const item = value[key];
+    // `process` returns `undefined` for an invalid value.
+    definition[key] =
+      item == null || process == null
+        ? (item ?? null)
+        : (process(item) ?? null);
+  }
+  hasConditionalStyleValues = true;
+  return new ConditionalStyleValue(definition);
+}
+
+// Moves the conditional style values of the payload to `$conditional`.
+function moveConditionalStyleValues(
+  payload: null | {[key: string]: unknown},
+): null | {[key: string]: unknown} {
+  hasConditionalStyleValues = false;
+  if (payload == null) {
+    return payload;
+  }
+  let conditionalProps: null | {[key: string]: unknown} = null;
+  for (const propKey in payload) {
+    const value = payload[propKey];
+    if (value instanceof ConditionalStyleValue) {
+      if (conditionalProps == null) {
+        conditionalProps = {} as {[key: string]: unknown};
+      }
+      conditionalProps[propKey] = value.definition;
+      delete payload[propKey];
+    }
+  }
+  if (conditionalProps != null) {
+    payload[CONDITIONAL_PROPS_KEY] = conditionalProps;
+  }
+  return payload;
+}
 
 function defaultDiffer(prevProp: unknown, nextProp: unknown): boolean {
   if (typeof nextProp !== 'object' || nextProp === null) {
@@ -60,6 +176,10 @@ function restoreDeletedValuesInNestedArray(
     }
   } else if (node && removedKeyCount > 0) {
     const obj = node;
+    // Only style values can be conditional.
+    const checkConditional =
+      conditionalStyleValuesEnabled === true &&
+      (validAttributes as unknown) === ReactNativeStyleAttributes;
     for (const propKey in removedKeys) {
       // $FlowFixMe[incompatible-use] removedKeys is always non-null
       if (!removedKeys[propKey]) {
@@ -82,7 +202,17 @@ function restoreDeletedValuesInNestedArray(
         nextProp = null;
       }
 
-      if (typeof attributeConfig !== 'object') {
+      if (
+        checkConditional &&
+        typeof nextProp === 'object' &&
+        isConditionalStyleValue(nextProp)
+      ) {
+        updatePayload[propKey] = processConditionalStyleValue(
+          nextProp,
+          attributeConfig,
+          propKey,
+        );
+      } else if (typeof attributeConfig !== 'object') {
         // case: !Object is the default case
         updatePayload[propKey] = nextProp;
       } else if (
@@ -249,6 +379,10 @@ function diffProperties(
   let attributeConfig;
   let nextProp: unknown;
   let prevProp: unknown;
+  // Only style values can be conditional.
+  const checkConditional =
+    conditionalStyleValuesEnabled === true &&
+    (validAttributes as unknown) === ReactNativeStyleAttributes;
 
   for (const propKey in nextProps) {
     attributeConfig = validAttributes[propKey];
@@ -295,7 +429,17 @@ function diffProperties(
       // value. It doesn't matter if nothing changed, we'll set it anyway.
 
       // Pattern match on: attributeConfig
-      if (typeof attributeConfig !== 'object') {
+      if (
+        checkConditional &&
+        typeof nextProp === 'object' &&
+        isConditionalStyleValue(nextProp)
+      ) {
+        updatePayload[propKey] = processConditionalStyleValue(
+          nextProp,
+          attributeConfig,
+          propKey,
+        );
+      } else if (typeof attributeConfig !== 'object') {
         // case: !Object is the default case
         updatePayload[propKey] = nextProp;
       } else if (
@@ -323,21 +467,42 @@ function diffProperties(
         // a normal leaf has changed
         (updatePayload || (updatePayload = {} as {[key: string]: unknown}))[
           propKey
-        ] = nextProp;
+        ] =
+          checkConditional &&
+          typeof nextProp === 'object' &&
+          isConditionalStyleValue(nextProp)
+            ? processConditionalStyleValue(nextProp, attributeConfig, propKey)
+            : nextProp;
       }
     } else if (
       typeof attributeConfig.diff === 'function' ||
       typeof attributeConfig.process === 'function'
     ) {
       // case: CustomAttributeConfiguration
+      // A custom `diff` does not know conditional style values.
+      const isNextConditional =
+        checkConditional &&
+        typeof nextProp === 'object' &&
+        isConditionalStyleValue(nextProp);
+      const isConditional =
+        isNextConditional ||
+        (checkConditional &&
+          typeof prevProp === 'object' &&
+          isConditionalStyleValue(prevProp));
       const shouldUpdate =
         prevProp === undefined ||
-        (typeof attributeConfig.diff === 'function'
+        (!isConditional && typeof attributeConfig.diff === 'function'
           ? attributeConfig.diff(prevProp, nextProp)
           : defaultDiffer(prevProp, nextProp));
       if (shouldUpdate) {
-        const nextValue =
-          typeof attributeConfig.process === 'function'
+        const nextValue = isNextConditional
+          ? processConditionalStyleValue(
+              // $FlowFixMe[incompatible-type] `isNextConditional` checked it
+              nextProp,
+              attributeConfig,
+              propKey,
+            )
+          : typeof attributeConfig.process === 'function'
             ? attributeConfig.process(nextProp)
             : nextProp;
         (updatePayload || (updatePayload = {} as {[key: string]: unknown}))[
@@ -441,6 +606,10 @@ function addNestedProperty(
     return payload;
   }
 
+  // Only style values can be conditional.
+  const checkConditional =
+    conditionalStyleValuesEnabled === true &&
+    (validAttributes as unknown) === ReactNativeStyleAttributes;
   for (const propKey in props) {
     const prop = props[propKey];
 
@@ -462,6 +631,16 @@ function addNestedProperty(
       } else {
         continue;
       }
+    } else if (
+      checkConditional &&
+      typeof prop === 'object' &&
+      isConditionalStyleValue(prop)
+    ) {
+      newValue = processConditionalStyleValue(
+        prop,
+        validAttributes[propKey],
+        propKey,
+      );
     } else if (typeof attributeConfig === 'object') {
       if (typeof attributeConfig.process === 'function') {
         // An atomic prop with custom processing.
@@ -515,7 +694,14 @@ export function create(
   props: NestedNode,
   validAttributes: AttributeConfiguration,
 ): null | {[key: string]: unknown} {
-  return addNestedProperty(null, props, validAttributes);
+  if (conditionalStyleValuesEnabled === null) {
+    conditionalStyleValuesEnabled =
+      ReactNativeFeatureFlags.enableConditionalStyleValues();
+  }
+  const payload = addNestedProperty(null, props, validAttributes);
+  return hasConditionalStyleValues
+    ? moveConditionalStyleValues(payload)
+    : payload;
 }
 
 export function diff(
@@ -523,10 +709,17 @@ export function diff(
   nextProps: {[key: string]: unknown},
   validAttributes: AttributeConfiguration,
 ): null | {[key: string]: unknown} {
-  return diffProperties(
+  if (conditionalStyleValuesEnabled === null) {
+    conditionalStyleValuesEnabled =
+      ReactNativeFeatureFlags.enableConditionalStyleValues();
+  }
+  const payload = diffProperties(
     null, // updatePayload
     prevProps,
     nextProps,
     validAttributes,
   );
+  return hasConditionalStyleValues
+    ? moveConditionalStyleValues(payload)
+    : payload;
 }

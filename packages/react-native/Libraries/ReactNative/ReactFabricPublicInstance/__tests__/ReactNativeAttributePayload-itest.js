@@ -12,6 +12,8 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {AttributeConfiguration} from '../../../Renderer/shims/ReactNativeTypes';
 
+import ReactNativeStyleAttributes from '../../../Components/View/ReactNativeStyleAttributes';
+
 const {create, diff} = require('../ReactNativeAttributePayload');
 
 describe('ReactNativeAttributePayload.create', () => {
@@ -178,6 +180,16 @@ describe('ReactNativeAttributePayload.create', () => {
   });
 
   // Function properties are just markers to native that events should be sent.
+  it('should not move conditional style values without the feature flag', () => {
+    const opacity = {
+      default: 1,
+      '@media (prefers-color-scheme: dark)': 0.5,
+    };
+    expect(
+      create({style: {opacity}}, {style: ReactNativeStyleAttributes}),
+    ).toEqual({opacity});
+  });
+
   it('should convert functions to booleans', () => {
     expect(
       create(

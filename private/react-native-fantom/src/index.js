@@ -750,6 +750,21 @@ export function enqueueModalSizeUpdate(
   NativeFantom.enqueueModalSizeUpdate(shadowNode, size.width, size.height);
 }
 
+/**
+ * Sets the color scheme, as a platform does when the user changes it. If the
+ * `enableConditionalStyleValues` feature flag is on, the conditional style
+ * values that read `prefers-color-scheme` are resolved again, and the result
+ * is mounted.
+ *
+ * @example
+ * ```
+ * Fantom.setColorScheme('dark');
+ * ```
+ */
+export function setColorScheme(colorScheme: 'light' | 'dark'): void {
+  NativeFantom.setColorScheme(colorScheme);
+}
+
 export const unstable_benchmark = Benchmark;
 
 export type {
