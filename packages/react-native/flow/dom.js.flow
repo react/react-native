@@ -27,6 +27,7 @@ declare class Blob {
   close(): void;
   slice(start?: number, end?: number, contentType?: string): Blob;
   arrayBuffer(): Promise<ArrayBuffer>;
+  bytes(): Promise<Uint8Array>;
   text(): Promise<string>;
   stream(): ReadableStream;
 }

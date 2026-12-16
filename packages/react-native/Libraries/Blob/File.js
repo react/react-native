@@ -10,6 +10,7 @@
 
 'use strict';
 
+import type {BlobPart} from './Blob';
 import type {BlobOptions} from './BlobTypes';
 
 import Blob from './Blob';
@@ -24,7 +25,7 @@ class File extends Blob {
    * Constructor for JS consumers.
    */
   constructor(
-    parts: Array<Blob | string>,
+    parts: ReadonlyArray<BlobPart>,
     name: string,
     options?: BlobOptions,
   ) {
