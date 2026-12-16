@@ -20,7 +20,7 @@ const {
   VERDACCIO_STORAGE_PATH,
   setupVerdaccio,
 } = require('./utils/verdaccio');
-const {execSync} = require('node:child_process');
+const {execFileSync, execSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parseArgs, styleText} = require('node:util');
@@ -155,13 +155,21 @@ async function initNewProjectFromSource(
       console.log(
         'Running @react-native-community/cli@next init without install',
       );
-      execSync(
-        `npx @react-native-community/cli@next init ${projectName} \
-          --directory ${directory} \
-          --template file://${pathToTemplate} \
-          --verbose \
-          --pm npm \
-          --skip-install`,
+      execFileSync(
+        'npx',
+        [
+          '@react-native-community/cli@next',
+          'init',
+          projectName,
+          '--directory',
+          directory,
+          '--template',
+          `file://${pathToTemplate}`,
+          '--verbose',
+          '--pm',
+          'npm',
+          '--skip-install',
+        ],
         {
           // Avoid loading packages/react-native/react-native.config.js
           cwd: REPO_ROOT,
@@ -287,7 +295,8 @@ async function _prepareTemplate(
 
   pushd(templateCloneBaseFolder);
 
-  execSync(`git checkout ${currentBranch}`);
+  execFileSync('git', ['check-ref-format', '--branch', currentBranch]);
+  execFileSync('git', ['checkout', currentBranch, '--']);
 
   pushd('template');
 

@@ -130,3 +130,13 @@ describe('network setup retries', () => {
     );
   });
 });
+
+it('rejects an empty network command instead of silently succeeding', () => {
+  const result = spawnSync(
+    '/bin/bash',
+    [path.join(__dirname, '../retry-command.sh')],
+    {encoding: 'utf8'},
+  );
+  expect(result.status).toBe(64);
+  expect(result.stderr).toContain('Usage:');
+});

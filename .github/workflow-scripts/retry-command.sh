@@ -6,6 +6,11 @@
 
 set -euo pipefail
 
+if [[ $# -eq 0 ]]; then
+  echo "Usage: retry-command.sh command [arguments...]" >&2
+  exit 64
+fi
+
 # Use for network setup and downloads, before compilation begins.
 for attempt in 1 2 3; do
   if "$@"; then
