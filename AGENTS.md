@@ -47,6 +47,7 @@ Architecture notes live in `__docs__` directories beside the code they describe,
 JavaScript CI is the `lint`, `test_js`, and `build_js_types` jobs in [`.github/workflows/test-all.yml`](.github/workflows/test-all.yml); Fantom and the native platforms have their own jobs.
 
 Before adding or extending a JavaScript test, read [Fantom or Jest?](private/react-native-fantom/__docs__/README.md#fantom-or-jest) to choose the test runner.
+For Fantom tests, follow [Test structure](private/react-native-fantom/__docs__/README.md#test-structure), including the [React component pattern](private/react-native-fantom/__docs__/README.md#react-components), and [Test setup and cleanup](private/react-native-fantom/__docs__/README.md#test-setup-and-cleanup) to scope hooks to the smallest `describe` that needs them.
 
 The formatting command uses pinned npm packages for Kotlin and Java and installs pinned Ruff through Python. To format every language, install a JDK with Java 17 or newer, Python 3 with pip, and a Swift 6.3 or newer toolchain in addition to Node and Yarn. Each language wrapper checks its own requirements and prints installation guidance when something is missing; `yarn format` then skips that language and continues formatting the others. Swift formatting accepts either `swift-format` or `swift format` from the installed toolchain.
 
