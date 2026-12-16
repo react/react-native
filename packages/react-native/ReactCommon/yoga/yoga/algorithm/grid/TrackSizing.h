@@ -129,6 +129,15 @@ class TrackSizing {
 
   void maximizeTrackSizes(Dimension dimension);
 
+  void expandFlexibleTracks(Dimension dimension);
+
+  float findFrSize(
+      Dimension dimension,
+      size_t startIndex,
+      size_t endIndex,
+      float spaceToFill,
+      std::vector<bool>& treatedAsInflexible);
+
   // The constraints to lay an item out with while the given axis is sized, in
   // a grid area whose size in the other axis is the current estimate.
   ItemConstraint calculateItemConstraints(
@@ -218,6 +227,7 @@ class TrackSizing {
   bool hasPercentageRowTracks = false;
   bool hasOnlyFixedTracks = false;
   bool hasIntrinsicTracks = false;
+  bool hasFlexibleTracks = false;
 };
 
 } // namespace facebook::yoga
