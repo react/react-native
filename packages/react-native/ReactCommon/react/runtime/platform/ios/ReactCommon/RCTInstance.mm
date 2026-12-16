@@ -484,7 +484,16 @@ using namespace facebook::react;
 
     // Attempt to load bundle synchronously, fallback to asynchronously.
     [strongSelf->_performanceLogger markStartForTag:RCTPLScriptDownload];
-    [strongSelf _loadJSBundle:[strongSelf->_bridgeModuleDecorator.bundleManager bundleURL]];
+    __weak RCTJSThreadManager *weakJSThreadManager = strongSelf->_jsThreadManager;
+    [strongSelf->_delegate instance:strongSelf
+                   resolveBundleURL:^(NSURL *bundleURL) {
+                     [weakJSThreadManager dispatchToJSThread:^{
+                       __strong __typeof(self) loadingSelf = weakSelf;
+                       if (loadingSelf && loadingSelf->_valid) {
+                         [loadingSelf _loadJSBundle:bundleURL];
+                       }
+                     }];
+                   }];
   });
 
   [_performanceLogger markStopForTag:RCTPLReactInstanceInit];

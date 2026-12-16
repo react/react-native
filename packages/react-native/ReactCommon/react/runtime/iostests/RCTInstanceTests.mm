@@ -184,6 +184,11 @@ static void (^sOnInit)(void);
   RCTSource *emptySource = OCMClassMock([RCTSource class]);
   OCMStub([emptySource url]).andReturn([NSURL URLWithString:@"file:///empty.bundle"]);
   OCMStub([emptySource data]).andReturn([NSData data]);
+  OCMStub([_mockDelegate instance:[OCMArg any] resolveBundleURL:[OCMArg any]]).andDo(^(NSInvocation *invocation) {
+    __unsafe_unretained void (^completion)(NSURL *);
+    [invocation getArgument:&completion atIndex:3];
+    completion([NSURL URLWithString:@"file:///empty.bundle"]);
+  });
   OCMStub([_mockDelegate loadBundleAtURL:[OCMArg any] onProgress:[OCMArg any] onComplete:[OCMArg any]])
       .andDo(^(NSInvocation *invocation) {
         __unsafe_unretained RCTSourceLoadBlock onComplete;
