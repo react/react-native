@@ -206,7 +206,12 @@ export class PerformanceObserver {
           this.#calledAtLeastOnce = true;
         }
 
-        this.#callback(entryList, this, {droppedEntriesCount});
+        try {
+          this.#callback(entryList, this, {droppedEntriesCount});
+        } catch (error: unknown) {
+          // TODO: Use reportError once it is available and does not crash the app.
+          console.error(error);
+        }
       });
 
     return observerHandle;
