@@ -229,12 +229,16 @@ static std::shared_ptr<RootShadowNode> progressRootLayoutInfo(
  * Clones the nodes whose conditional values resolve to other values for
  * `mediaFeatures`, and their ancestors. Returns `nullptr` if no node changes.
  *
- * It visits all nodes of the tree. Conditional values are experimental, and a
- * later change will skip the subtrees without conditional values.
+ * It skips the subtrees without conditional values (see
+ * `ShadowNode::subtreeHasConditionalValues`).
  */
 static std::shared_ptr<ShadowNode> resolveOutdatedConditionalValues(
     const ShadowNode& shadowNode,
     const MediaFeatures& mediaFeatures) {
+  if (!shadowNode.subtreeHasConditionalValues()) {
+    return nullptr;
+  }
+
   const auto& children = shadowNode.getChildren();
   std::shared_ptr<std::vector<std::shared_ptr<const ShadowNode>>> newChildren;
   for (size_t index = 0; index < children.size(); index++) {

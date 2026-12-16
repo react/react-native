@@ -97,8 +97,13 @@ ShadowNode::ShadowNode(
 
   traits_.set(ShadowNodeTraits::Trait::ChildrenAreShared);
 
+  bool childrenHaveConditionalValues = false;
   for (const auto& child : *children_) {
     child->family_->setParent(family_);
+    childrenHaveConditionalValues |= child->subtreeHasConditionalValues();
+  }
+  if (childrenHaveConditionalValues) {
+    traits_.set(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
   }
 
   propagateUncullableTraitsFromChildren();
@@ -132,8 +137,15 @@ ShadowNode::ShadowNode(
   traits_.set(ShadowNodeTraits::Trait::ChildrenAreShared);
 
   if (fragment.children) {
+    bool childrenHaveConditionalValues = false;
     for (const auto& child : *children_) {
       child->family_->setParent(family_);
+      childrenHaveConditionalValues |= child->subtreeHasConditionalValues();
+    }
+    if (childrenHaveConditionalValues) {
+      traits_.set(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
+    } else {
+      traits_.unset(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
     }
     propagateUncullableTraitsFromChildren();
   }
@@ -264,6 +276,9 @@ void ShadowNode::appendChild(const std::shared_ptr<const ShadowNode>& child) {
   children.push_back(child);
 
   child->family_->setParent(family_);
+  if (child->subtreeHasConditionalValues()) {
+    traits_.set(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
+  }
   propagateUncullableTraitsFromChildren();
 }
 
@@ -275,6 +290,9 @@ void ShadowNode::replaceChild(
 
   cloneChildrenIfShared();
   newChild->family_->setParent(family_);
+  if (newChild->subtreeHasConditionalValues()) {
+    traits_.set(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
+  }
 
   auto& children =
       const_cast<std::vector<std::shared_ptr<const ShadowNode>>&>(*children_);
@@ -309,6 +327,11 @@ void ShadowNode::cloneChildrenIfShared() {
   traits_.unset(ShadowNodeTraits::Trait::ChildrenAreShared);
   children_ = std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
       *children_);
+}
+
+bool ShadowNode::subtreeHasConditionalValues() const {
+  return props_->resolvedConditionalValues != nullptr ||
+      traits_.check(ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
 }
 
 void ShadowNode::propagateUncullableTraitsFromChildren() {
