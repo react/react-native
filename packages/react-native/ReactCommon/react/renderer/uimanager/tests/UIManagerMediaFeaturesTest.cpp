@@ -199,19 +199,24 @@ class UIManagerMediaFeaturesCommitTest : public UIManagerMediaFeaturesTest {
   }
 
   std::shared_ptr<const ShadowNode> createView(const char* json) {
+    return createView(viewTag_, json);
+  }
+
+  std::shared_ptr<const ShadowNode> createView(Tag tag, const char* json) {
     return uiManager_->createNode(
-        viewTag_,
-        "View",
-        surfaceId_,
-        RawProps(folly::parseJson(json)),
-        nullptr);
+        tag, "View", surfaceId_, RawProps(folly::parseJson(json)), nullptr);
   }
 
   void reactCommit(const std::shared_ptr<const ShadowNode>& view) {
+    reactCommitChildren({view});
+  }
+
+  void reactCommitChildren(
+      std::vector<std::shared_ptr<const ShadowNode>> views) {
     uiManager_->completeSurface(
         surfaceId_,
         std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
-            std::vector<std::shared_ptr<const ShadowNode>>{view}),
+            std::move(views)),
         // The options of `completeRoot` in `UIManagerBinding`.
         {.enableStateReconciliation = true,
          .mountSynchronously = false,
@@ -376,6 +381,68 @@ TEST_F(UIManagerMediaFeaturesCommitTest, aChangeKeepsThePropsOfOtherViews) {
   EXPECT_FLOAT_EQ(committedOpacity(), 0.5);
   // Layout can clone the other view, but its props stay the same.
   EXPECT_EQ(children[1]->getProps(), childrenBeforeChange[1]->getProps());
+}
+
+bool hasConditionalChildren(const ShadowNode& shadowNode) {
+  return shadowNode.getTraits().check(
+      ShadowNodeTraits::Trait::ChildrenHaveConditionalValues);
+}
+
+// The root has a plain parent with a conditional view, and a plain view.
+TEST_F(
+    UIManagerMediaFeaturesCommitTest,
+    theTraitMarksTheAncestorsOfConditionalViews) {
+  auto parent = createView(viewTag_ + 1, R"({"opacity": 1})");
+  uiManager_->appendChild(parent, createView());
+  auto plainView = createView(viewTag_ + 2, R"({"opacity": 1})");
+  reactCommitChildren({parent, plainView});
+
+  const auto& root = *shadowTree_->getCurrentRevision().rootShadowNode;
+  EXPECT_TRUE(hasConditionalChildren(root));
+  EXPECT_TRUE(hasConditionalChildren(*root.getChildren()[0]));
+  EXPECT_FALSE(root.getChildren()[0]->getChildren()[0]->getTraits().check(
+      ShadowNodeTraits::Trait::ChildrenHaveConditionalValues));
+  EXPECT_TRUE(
+      root.getChildren()[0]->getChildren()[0]->subtreeHasConditionalValues());
+  EXPECT_FALSE(root.getChildren()[1]->subtreeHasConditionalValues());
+}
+
+TEST_F(UIManagerMediaFeaturesCommitTest, theTraitIsRemovedWithTheLastView) {
+  auto parent = createView(viewTag_ + 1, R"({"opacity": 1})");
+  uiManager_->appendChild(parent, createView());
+  reactCommitChildren({parent});
+  EXPECT_TRUE(hasConditionalChildren(
+      *shadowTree_->getCurrentRevision().rootShadowNode));
+
+  // React replaces the children of the parent with a plain view.
+  auto newParent = uiManager_->cloneNode(
+      *parent,
+      std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              createView(viewTag_ + 2, R"({"opacity": 1})")}),
+      RawProps());
+  reactCommitChildren({newParent});
+
+  const auto& root = *shadowTree_->getCurrentRevision().rootShadowNode;
+  EXPECT_FALSE(hasConditionalChildren(root));
+  EXPECT_FALSE(root.getChildren()[0]->subtreeHasConditionalValues());
+}
+
+TEST_F(UIManagerMediaFeaturesCommitTest, aChangeResolvesANestedView) {
+  auto parent = createView(viewTag_ + 1, R"({"opacity": 1})");
+  uiManager_->appendChild(parent, createView());
+  reactCommitChildren({parent});
+
+  auto nestedOpacity = [&]() {
+    const auto& view = *shadowTree_->getCurrentRevision()
+                            .rootShadowNode->getChildren()[0]
+                            ->getChildren()[0];
+    return static_cast<const ViewProps&>(*view.getProps()).opacity;
+  };
+  EXPECT_FLOAT_EQ(nestedOpacity(), 1);
+
+  uiManager_->setMediaFeatures(kDark);
+  EXPECT_FLOAT_EQ(nestedOpacity(), 0.5);
 }
 
 class UIManagerMediaFeaturesBranchingTest
