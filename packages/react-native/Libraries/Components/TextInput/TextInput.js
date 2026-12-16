@@ -63,6 +63,7 @@ import Platform from '../../Utilities/Platform';
 import useMergeRefs from '../../Utilities/useMergeRefs';
 import TextInputState from './TextInputState';
 import invariant from 'invariant';
+import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 
@@ -299,7 +300,23 @@ function InternalTextInput(props: TextInputProps): React.Node {
       viewCommands,
     });
 
-  const focusTracking = useTextInputFocusTracking(inputRef);
+  const {setIsFocused} = useTextInputFocusTracking();
+
+  useLayoutEffect(() => {
+    const inputRefValue = inputRef.current;
+
+    if (inputRefValue != null) {
+      TextInputState.registerInput(inputRefValue);
+
+      return () => {
+        if (TextInputState.currentlyFocusedInput() === inputRefValue) {
+          nullthrows(inputRefValue).blur();
+        }
+
+        TextInputState.unregisterInput(inputRefValue);
+      };
+    }
+  }, []);
 
   const setLocalRef = useCallback(
     (instance: HostInstance | null) => {
@@ -415,14 +432,14 @@ function InternalTextInput(props: TextInputProps): React.Node {
   };
 
   const _onFocus = (event: FocusEvent) => {
-    focusTracking.onFocus();
+    setIsFocused(inputRef.current, true);
     if (props.onFocus) {
       props.onFocus(event);
     }
   };
 
   const _onBlur = (event: BlurEvent) => {
-    focusTracking.onBlur();
+    setIsFocused(inputRef.current, false);
     if (props.onBlur) {
       props.onBlur(event);
     }

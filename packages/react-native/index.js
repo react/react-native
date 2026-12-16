@@ -186,11 +186,6 @@ module.exports = {
   get TextInput() {
     return require('./Libraries/Components/TextInput/TextInput').default;
   },
-  // $FlowFixMe[unsafe-getters-setters]
-  get unstable_useTextInputFocusTracking() {
-    return require('./src/private/components/textinput/useTextInputFocusTracking')
-      .default;
-  },
   /**
    * @deprecated TouchableHighlight is deprecated and will be removed in a future release.
    * Use Pressable instead.
@@ -568,6 +563,11 @@ module.exports = {
   // $FlowFixMe[unsafe-getters-setters]
   get usePressability() {
     return require('./Libraries/Pressability/usePressability').default;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get useTextInputFocusTracking() {
+    return require('./src/private/components/textinput/useTextInputFocusTracking')
+      .default;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get useVerticalBarEdgeIOS() {

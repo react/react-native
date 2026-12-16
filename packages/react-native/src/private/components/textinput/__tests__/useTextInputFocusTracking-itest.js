@@ -17,11 +17,11 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef, useImperativeHandle, useRef} from 'react';
-import {Keyboard, View, unstable_useTextInputFocusTracking} from 'react-native';
+import {Keyboard, View, useTextInputFocusTracking} from 'react-native';
 import TextInputState from 'react-native/Libraries/Components/TextInput/TextInputState';
 
 type Handle = Readonly<{
-  focusTracking: TextInputFocusTracking,
+  setIsFocused: TextInputFocusTracking['setIsFocused'],
   instance: () => ?HostInstance,
 }>;
 
@@ -31,15 +31,15 @@ function CustomTextInput({
   handleRef: React.RefSetter<Handle>,
 }): React.Node {
   const nativeRef = useRef<HostInstance | null>(null);
-  const focusTracking = unstable_useTextInputFocusTracking(nativeRef);
+  const {setIsFocused} = useTextInputFocusTracking();
 
   useImperativeHandle(
     handleRef,
     () => ({
-      focusTracking,
+      setIsFocused,
       instance: () => nativeRef.current,
     }),
-    [focusTracking],
+    [setIsFocused],
   );
 
   return <View collapsable={false} nativeID="custom-input" ref={nativeRef} />;
@@ -65,7 +65,7 @@ function renderCustomTextInput(): {
   return {root, handle, instance};
 }
 
-describe('unstable_useTextInputFocusTracking', () => {
+describe('useTextInputFocusTracking', () => {
   afterEach(() => {
     // Keep focus state from leaking between tests.
     const focusedInput = TextInputState.currentlyFocusedInput();
@@ -74,8 +74,12 @@ describe('unstable_useTextInputFocusTracking', () => {
     }
   });
 
-  it('registers the host instance as a text input while mounted', () => {
-    const {root, instance} = renderCustomTextInput();
+  it('registers the node as a text input from the first call until unmount', () => {
+    const {root, handle, instance} = renderCustomTextInput();
+
+    expect(TextInputState.isTextInput(instance)).toBe(false);
+
+    handle.setIsFocused(instance, false);
 
     expect(TextInputState.isTextInput(instance)).toBe(true);
 
@@ -86,8 +90,18 @@ describe('unstable_useTextInputFocusTracking', () => {
     expect(TextInputState.isTextInput(instance)).toBe(false);
   });
 
-  it('routes focus() on the host instance through the text input focus handling', () => {
-    const {root, instance} = renderCustomTextInput();
+  it('ignores a null node', () => {
+    const {handle} = renderCustomTextInput();
+
+    handle.setIsFocused(null, true);
+
+    expect(TextInputState.currentlyFocusedInput()).toBe(null);
+  });
+
+  it('routes focus() on the node through the text input focus handling', () => {
+    const {root, handle, instance} = renderCustomTextInput();
+
+    handle.setIsFocused(instance, false);
 
     Fantom.runTask(() => {
       instance.focus();
@@ -99,21 +113,21 @@ describe('unstable_useTextInputFocusTracking', () => {
     expect(TextInputState.currentlyFocusedInput()).toBe(instance);
   });
 
-  describe('onFocus', () => {
+  describe('setIsFocused(node, true)', () => {
     it('marks the input as focused', () => {
       const {handle, instance} = renderCustomTextInput();
 
       expect(TextInputState.currentlyFocusedInput()).toBe(null);
 
-      handle.focusTracking.onFocus();
+      handle.setIsFocused(instance, true);
 
       expect(TextInputState.currentlyFocusedInput()).toBe(instance);
     });
 
     it('makes Keyboard.dismiss() blur the input', () => {
-      const {root, handle} = renderCustomTextInput();
+      const {root, handle, instance} = renderCustomTextInput();
 
-      handle.focusTracking.onFocus();
+      handle.setIsFocused(instance, true);
 
       Fantom.runTask(() => {
         Keyboard.dismiss();
@@ -126,12 +140,12 @@ describe('unstable_useTextInputFocusTracking', () => {
     });
   });
 
-  describe('onBlur', () => {
+  describe('setIsFocused(node, false)', () => {
     it('marks the input as no longer focused', () => {
-      const {root, handle} = renderCustomTextInput();
+      const {root, handle, instance} = renderCustomTextInput();
 
-      handle.focusTracking.onFocus();
-      handle.focusTracking.onBlur();
+      handle.setIsFocused(instance, true);
+      handle.setIsFocused(instance, false);
 
       expect(TextInputState.currentlyFocusedInput()).toBe(null);
 
@@ -143,12 +157,12 @@ describe('unstable_useTextInputFocusTracking', () => {
     });
 
     it('does not blur another focused input', () => {
-      const {handle} = renderCustomTextInput();
+      const {handle, instance} = renderCustomTextInput();
       const {handle: otherHandle, instance: otherInstance} =
         renderCustomTextInput();
 
-      otherHandle.focusTracking.onFocus();
-      handle.focusTracking.onBlur();
+      otherHandle.setIsFocused(otherInstance, true);
+      handle.setIsFocused(instance, false);
 
       expect(TextInputState.currentlyFocusedInput()).toBe(otherInstance);
     });
@@ -156,9 +170,9 @@ describe('unstable_useTextInputFocusTracking', () => {
 
   describe('unmount', () => {
     it('blurs the input if it is focused', () => {
-      const {root, handle} = renderCustomTextInput();
+      const {root, handle, instance} = renderCustomTextInput();
 
-      handle.focusTracking.onFocus();
+      handle.setIsFocused(instance, true);
 
       Fantom.runTask(() => {
         root.render(<></>);
@@ -171,7 +185,10 @@ describe('unstable_useTextInputFocusTracking', () => {
     });
 
     it('does not blur the input if it is not focused', () => {
-      const {root} = renderCustomTextInput();
+      const {root, handle, instance} = renderCustomTextInput();
+
+      handle.setIsFocused(instance, true);
+      handle.setIsFocused(instance, false);
 
       Fantom.runTask(() => {
         root.render(<></>);

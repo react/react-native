@@ -121,7 +121,7 @@ import {
   requireNativeComponent,
   useColorScheme,
   useWindowDimensions,
-  unstable_useTextInputFocusTracking,
+  useTextInputFocusTracking,
   // @ts-ignore
   SectionListData,
   ToastAndroid,
@@ -172,9 +172,9 @@ function TextUseWindowDimensions() {
 
 function TestUseTextInputFocusTracking() {
   const nativeRef = React.useRef<HostInstance>(null);
-  const {onFocus, onBlur} = unstable_useTextInputFocusTracking(nativeRef);
-  onFocus();
-  onBlur();
+  const {setIsFocused} = useTextInputFocusTracking();
+  setIsFocused(nativeRef.current, true);
+  setIsFocused(nativeRef.current, false);
   return <View ref={nativeRef} />;
 }
 
