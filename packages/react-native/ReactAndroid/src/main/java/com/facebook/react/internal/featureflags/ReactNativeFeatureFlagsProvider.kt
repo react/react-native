@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<88a1e5372cc0efed1f69d2a7cedb8aa1>>
+ * @generated SignedSource<<10f3de406073cb0a40fc797eff100ab5>>
  */
 
 /**
@@ -82,6 +82,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableIOSTextStorageWithoutNotifications(): Boolean
 
   @DoNotStrip public fun enableIOSViewClipToPaddingBox(): Boolean
+
+  @DoNotStrip public fun enableIdleAnimationFrameStopAndroid(): Boolean
 
   @DoNotStrip public fun enableImagePrefetchingAndroid(): Boolean
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d9418e695dd038c1261b9b7ecf58ac04>>
+ * @generated SignedSource<<85fdbef4f7259eab5cbab2df668ec0d8>>
  */
 
 /**
@@ -209,6 +209,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSViewClipToPaddingBox(): Boolean = accessor.enableIOSViewClipToPaddingBox()
+
+  /**
+   * Stop the Android Fabric frame callback while the shared animation backend has no running animation, and wake it when one starts, instead of re-posting it every frame.
+   */
+  @JvmStatic
+  public fun enableIdleAnimationFrameStopAndroid(): Boolean = accessor.enableIdleAnimationFrameStopAndroid()
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

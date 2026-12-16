@@ -372,6 +372,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIdleAnimationFrameStopAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-16',
+        description:
+          'Stop the Android Fabric frame callback while the shared animation backend has no running animation, and wake it when one starts, instead of re-posting it every frame.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImagePrefetchingAndroid: {
       defaultValue: false,
       metadata: {
