@@ -107,13 +107,9 @@ jboolean isAffine2DTransformWithSkew(
       return JNI_FALSE;
     }
     if (type == "matrix") {
-      if (!isAffine2DMatrix(value)) {
-        return JNI_FALSE;
-      }
-      if (hasSkew(value)) {
-        hasSkewTransform = true;
-      }
-    } else if (type == "translate") {
+      return isAffine2DMatrix(value) && hasSkew(value) ? JNI_TRUE : JNI_FALSE;
+    }
+    if (type == "translate") {
       if (value.isArray() && value.size() > 2 && value[2].isNumber() &&
           value[2].asDouble() != 0.0) {
         return JNI_FALSE;

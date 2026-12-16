@@ -50,12 +50,7 @@ internal object SkewMatrixHelper {
       when (type) {
         "matrix" -> {
           val matrix = map.getArray(type)
-          if (matrix == null || !isAffine2DMatrix(matrix)) {
-            return false
-          }
-          if (hasSkew(matrix)) {
-            hasSkewTransform = true
-          }
+          return matrix != null && isAffine2DMatrix(matrix) && hasSkew(matrix)
         }
         "perspective",
         "rotateX",
