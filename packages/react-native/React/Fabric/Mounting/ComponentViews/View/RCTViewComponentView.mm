@@ -1184,6 +1184,19 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
 - (void)invalidateLayer
 {
+  // Dynamic colors (such as `DynamicColorIOS` and `PlatformColor`) resolve
+  // against `UITraitCollection.currentTraitCollection` when they are converted
+  // to `CGColor`. UIKit sets it only inside its own callbacks, but this method
+  // also runs during mounting. Use the view's trait collection, so that the
+  // colors follow the view's appearance (for example, the one set with
+  // `Appearance.setColorScheme()`) and not the system appearance.
+  [self.traitCollection performAsCurrentTraitCollection:^{
+    [self _invalidateLayer];
+  }];
+}
+
+- (void)_invalidateLayer
+{
   CALayer *layer = self.effectiveContentView.layer;
 
   if (CGSizeEqualToSize(layer.bounds.size, CGSizeZero)) {
