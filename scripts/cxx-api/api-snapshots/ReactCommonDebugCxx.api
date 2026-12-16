@@ -73,8 +73,11 @@ struct facebook::hermes::ISetEventLoopControl : public facebook::jsi::ICast {
 
 const char facebook::react::ViewComponentName[];
 const facebook::react::EventTag facebook::react::EMPTY_EVENT_TAG;
+constexpr char* facebook::react::kConditionalPropsKey;
+constexpr char* facebook::react::kMediaFeaturesStoreKey;
 constexpr facebook::react::ReactNativeVersionType facebook::react::ReactNativeVersion;
 constexpr facebook::react::Tag facebook::react::kNoTag;
+constexpr size_t facebook::react::kMaxMediaConditions;
 constexpr uint32_t facebook::react::INITIAL_BUCKETS_SIZE;
 static const facebook::react::LayoutMetrics facebook::react::EmptyLayoutMetrics;
 static const facebook::react::TelemetryTimePoint facebook::react::kTelemetryUndefinedTimePoint;
@@ -97,6 +100,8 @@ using facebook::react::ComponentDescriptorConstructor = facebook::react::Compone
 using facebook::react::ComponentDescriptorProviderRequest = std::function<void(facebook::react::ComponentName componentName)>;
 using facebook::react::ComponentHandle = int64_t;
 using facebook::react::ComponentName = const char*;
+using facebook::react::ConditionMask = uint64_t;
+using facebook::react::ConditionalPropPatches = std::vector<std::pair<std::string, folly::dynamic>>;
 using facebook::react::CornerInsets = facebook::react::RectangleCorners<Float>;
 using facebook::react::EdgeInsets = facebook::react::RectangleEdges<Float>;
 using facebook::react::EdgeMargins = facebook::react::RectangleEdges<facebook::react::MarginValue>;
@@ -106,6 +111,7 @@ using facebook::react::EventPipeConclusion = std::function<void(facebook::jsi::R
 using facebook::react::EventTag = unsigned int;
 using facebook::react::GradientDirection = std::variant<Float, facebook::react::GradientKeyword>;
 using facebook::react::ImageSources = std::vector<facebook::react::ImageSource>;
+using facebook::react::MediaFeatureSet = uint8_t;
 using facebook::react::NativeMethodCallFunc = std::function<void()>;
 using facebook::react::PromiseSetupFunctionType = std::function<void(facebook::jsi::Runtime& rt, std::shared_ptr<facebook::react::Promise>)>;
 using facebook::react::RawPropsPropNameHash = uint32_t;
@@ -157,6 +163,7 @@ Float facebook::react::floatFromYogaOptionalFloat(facebook::yoga::FloatOptional 
 YGDirection facebook::react::yogaDirectionFromLayoutDirection(facebook::react::LayoutDirection direction);
 bool facebook::react::areBorderRadiiCircular(const facebook::react::BorderRadii& borderRadii);
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
+bool facebook::react::isConditionalStyleValuesEnabled();
 bool facebook::react::isZero(Float n);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr char facebook::react::toLower(char c);
@@ -167,6 +174,7 @@ facebook::react::ColorSpace facebook::react::getDefaultColorSpace();
 facebook::react::DisplayType facebook::react::displayTypeFromYGDisplay(YGDisplay display);
 facebook::react::EdgeInsets facebook::react::resolveEdgeMargins(const facebook::react::EdgeMargins& margins, const facebook::react::Size& size) noexcept;
 facebook::react::LayoutMetrics facebook::react::layoutMetricsFromYogaNode(facebook::yoga::Node& yogaNode);
+facebook::react::MediaFeatures facebook::react::getMediaFeatures(const facebook::react::ContextContainer* contextContainer);
 facebook::react::Rect facebook::react::insetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& insets) noexcept;
 facebook::react::Rect facebook::react::outsetBy(const facebook::react::Rect& rect, const facebook::react::EdgeInsets& outsets) noexcept;
 facebook::react::SharedColor facebook::react::blackColor();
@@ -186,6 +194,8 @@ std::optional<Float> facebook::react::optionalFloatFromYogaValue(const facebook:
 std::optional<facebook::react::BlendMode> facebook::react::blendModeFromString(std::string_view blendModeName);
 std::optional<facebook::react::FilterType> facebook::react::filterTypeFromString(std::string_view filterName);
 std::optional<facebook::react::Isolation> facebook::react::isolationFromString(std::string_view isolationSetting);
+std::optional<facebook::react::MediaCondition> facebook::react::parseMediaCondition(std::string_view query);
+std::optional<folly::dynamic> facebook::react::prepareConditionalValuesRefresh(const facebook::react::ConditionalPropsState& sourceState, const facebook::react::MediaFeatures& mediaFeatures, facebook::react::ConditionalPropsState& nextState);
 std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
@@ -233,6 +243,8 @@ uint8_t facebook::react::alphaFromColor(facebook::react::SharedColor color) noex
 uint8_t facebook::react::blueFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::greenFromColor(facebook::react::SharedColor color) noexcept;
 uint8_t facebook::react::redFromColor(facebook::react::SharedColor color) noexcept;
+void facebook::react::applyConditionalPatchesToDynamicProps(folly::dynamic& rawProps, const facebook::react::ConditionalPropPatches& patches);
+void facebook::react::attachConditionalRefreshState(facebook::react::Props& props, const facebook::react::ConditionalPropsState* refreshState);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, YGValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::AccessibilityAction& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::react::AccessibilityLabelledBy& result);
@@ -437,7 +449,9 @@ class facebook::react::ComponentDescriptor {
   protected std::shared_ptr<const facebook::react::ContextContainer> contextContainer_;
   protected virtual void adopt(facebook::react::ShadowNode& shadowNode) const = 0;
   public ComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters, facebook::react::RawPropsParser&& rawPropsParser = {});
+  public const facebook::react::ContextContainer* resolveMediaContextContainer(const facebook::react::PropsParserContext& context) const;
   public const std::shared_ptr<const facebook::react::ContextContainer>& getContextContainer() const;
+  public facebook::react::Props::Shared clonePropsWithMediaFeatures(const facebook::react::PropsParserContext& context, const facebook::react::Props::Shared& props, const facebook::react::MediaFeatures& mediaFeatures) const;
   public using Flavor = std::shared_ptr<const void>;
   public using Shared = std::shared_ptr<const facebook::react::ComponentDescriptor>;
   public using Unique = std::unique_ptr<const facebook::react::ComponentDescriptor>;
@@ -481,6 +495,18 @@ class facebook::react::ComponentDescriptorRegistry {
   public facebook::react::ComponentDescriptor::Shared getFallbackComponentDescriptor() const;
   public using Shared = std::shared_ptr<const facebook::react::ComponentDescriptorRegistry>;
   public void setFallbackComponentDescriptor(const facebook::react::SharedComponentDescriptor& descriptor);
+}
+
+class facebook::react::ConditionalPropsCollector {
+  public ConditionalPropsCollector(const facebook::react::ConditionalPropsCollector&) = delete;
+  public ConditionalPropsCollector(const facebook::react::Props* sourceProps);
+  public ConditionalPropsCollector(facebook::react::ConditionalPropsCollector&&) = delete;
+  public bool hasChanges() const noexcept;
+  public bool visitProp(std::string_view name, const facebook::react::RawValue& value);
+  public facebook::react::ConditionalPropPatches finalize(facebook::react::Props& props, const facebook::react::ContextContainer* contextContainer);
+  public facebook::react::ConditionalPropsCollector& operator=(const facebook::react::ConditionalPropsCollector&) = delete;
+  public facebook::react::ConditionalPropsCollector& operator=(facebook::react::ConditionalPropsCollector&&) = delete;
+  public ~ConditionalPropsCollector();
 }
 
 class facebook::react::ContextContainer {
@@ -934,6 +960,11 @@ class facebook::react::MapBufferBuilder {
   public void putString(facebook::react::MapBuffer::Key key, const std::string& value);
 }
 
+class facebook::react::MediaFeaturesStore {
+  public facebook::react::MediaFeatures get() const noexcept;
+  public void set(facebook::react::MediaFeatures features) noexcept;
+}
+
 class facebook::react::NativeMethodCallInvoker {
   public virtual void invokeAsync(const std::string& methodName, facebook::react::NativeMethodCallFunc&& func) noexcept = 0;
   public virtual void invokeSync(const std::string& methodName, facebook::react::NativeMethodCallFunc&& func) = 0;
@@ -945,6 +976,7 @@ class facebook::react::Props : public virtual facebook::react::Sealable, public 
   public Props(const facebook::react::Props& other) = default;
   public Props(const facebook::react::PropsParserContext& context, const facebook::react::Props& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public facebook::react::Props& operator=(const facebook::react::Props& other) = delete;
+  public std::shared_ptr<const facebook::react::ConditionalPropsState> conditionalPropsState;
   public std::string nativeId;
   public using Shared = std::shared_ptr<const facebook::react::Props>;
   public virtual ~Props() = default;
@@ -999,6 +1031,8 @@ class facebook::react::RawValue {
   public bool hasValue() const;
   public facebook::react::RawValue& operator=(facebook::react::RawValue&& other) noexcept;
   public operator folly::dynamic() const;
+  template <typename Fn>
+  public bool forEachEntry(const Fn& fn) const;
   template <typename T>
   public bool hasType() const;
   template <typename T>
@@ -1387,6 +1421,11 @@ enum facebook::react::BorderStyle : uint8_t {
   Solid,
 }
 
+enum facebook::react::ColorScheme : uint8_t {
+  Dark,
+  Light,
+}
+
 enum facebook::react::ColorSpace {
   DisplayP3,
   sRGB,
@@ -1506,6 +1545,10 @@ enum facebook::react::LayoutDirection {
   LeftToRight,
   RightToLeft,
   Undefined,
+}
+
+enum facebook::react::MediaFeature : uint8_t {
+  ColorScheme,
 }
 
 enum facebook::react::OutlineStyle : uint8_t {
@@ -1785,6 +1828,28 @@ struct facebook::react::ColorStop {
   public facebook::react::ValueUnit position;
 }
 
+struct facebook::react::ConditionalPropsState {
+  public bool isOutdatedFor(const facebook::react::MediaFeatures& features) const noexcept;
+  public facebook::react::ConditionMask activeMask;
+  public facebook::react::MediaFeatures resolvedFor;
+  public std::shared_ptr<const facebook::react::ConditionalValues> values;
+}
+
+struct facebook::react::ConditionalValues {
+  public bool containsProp(std::string_view propName) const noexcept;
+  public facebook::react::ConditionMask evaluate(const facebook::react::MediaFeatures& features) const noexcept;
+  public facebook::react::MediaFeatureSet dependencies;
+  public size_t selectWinner(size_t groupStart, size_t groupEnd, facebook::react::ConditionMask mask) const noexcept;
+  public std::vector<facebook::react::ConditionalValues::Entry> entries;
+  public std::vector<facebook::react::MediaCondition> conditions;
+}
+
+struct facebook::react::ConditionalValues::Entry {
+  public folly::dynamic rawValue;
+  public std::string propName;
+  public uint16_t conditionIndex;
+}
+
 struct facebook::react::ConicGradient {
   public Float from;
   public bool operator==(const facebook::react::ConicGradient& other) const = default;
@@ -1872,6 +1937,19 @@ struct facebook::react::MarginValue {
   public bool operator==(const facebook::react::MarginValue& rhs) const noexcept = default;
 }
 
+struct facebook::react::MediaCondition {
+  public bool matches(const facebook::react::MediaFeatures& current) const noexcept;
+  public bool operator==(const facebook::react::MediaCondition& other) const = default;
+  public facebook::react::MediaFeatureSet features;
+  public std::optional<facebook::react::ColorScheme> colorScheme;
+}
+
+struct facebook::react::MediaFeatures {
+  public bool operator==(const facebook::react::MediaFeatures& other) const = default;
+  public facebook::react::ColorScheme colorScheme;
+  public facebook::react::MediaFeatureSet differences(const facebook::react::MediaFeatures& other) const noexcept;
+}
+
 struct facebook::react::Point {
   public Float x;
   public Float y;
@@ -1927,6 +2005,7 @@ struct facebook::react::Promise : public facebook::react::LongLivedObject {
 struct facebook::react::PropsParserContext {
   public PropsParserContext(const facebook::react::PropsParserContext&) = delete;
   public PropsParserContext(const facebook::react::SurfaceId surfaceId, const facebook::react::ContextContainer& contextContainer);
+  public const facebook::react::ConditionalPropsState* conditionalRefreshState;
   public const facebook::react::ContextContainer& contextContainer;
   public const facebook::react::SurfaceId surfaceId;
   public facebook::react::PropsParserContext& operator=(const facebook::react::PropsParserContext&) = delete;

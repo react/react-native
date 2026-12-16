@@ -21,6 +21,7 @@ target_link_libraries(react_renderer_core
         react_cxxstableapi
         react_debug
         react_featureflags
+        react_renderer_css
         react_renderer_debug
         react_renderer_graphics
         react_renderer_mapbuffer

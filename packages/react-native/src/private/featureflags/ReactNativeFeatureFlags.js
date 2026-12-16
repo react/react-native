@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<08bb58f8995ba3633110bafb96ca151e>>
+ * @generated SignedSource<<d505b6f1ba932f52765efa3281950629>>
  * @flow strict
  * @noformat
  */
@@ -64,6 +64,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAliasedTextRoleInheritance: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
+  enableConditionalStyleValues: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
   enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean>,
   enableDestroyShadowTreeRevisionAsync: Getter<boolean>,
@@ -292,6 +293,10 @@ export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>
  * Feature flag to enable the new bridgeless architecture.
  */
 export const enableBridgelessArchitecture: Getter<boolean> = createNativeFlagGetter('enableBridgelessArchitecture', true);
+/**
+ * Enable conditional style values, such as `@media (prefers-color-scheme: dark)`.
+ */
+export const enableConditionalStyleValues: Getter<boolean> = createNativeFlagGetter('enableConditionalStyleValues', false);
 /**
  * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).
  */

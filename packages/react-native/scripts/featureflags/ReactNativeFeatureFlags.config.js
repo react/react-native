@@ -201,6 +201,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    enableConditionalStyleValues: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          'Enable conditional style values, such as `@media (prefers-color-scheme: dark)`.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableCppPropsIteratorSetter: {
       dangerouslyExposeInPublicCppHeaders: true,
       defaultValue: false,
