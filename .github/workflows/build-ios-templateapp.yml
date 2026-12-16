@@ -6,41 +6,10 @@ permissions:
 
 on:
   workflow_call:
-    inputs:
-      flavors:
-        description: 'JSON array of configurations to build'
-        type: string
-        default: '["Debug", "Release"]'
-      previous-results:
-        description: 'Results retained from an earlier build attempt in this run'
-        type: string
-        default: '{}'
-      fail-on-error:
-        type: boolean
-        default: false
-    # Only omitted configurations can reuse a prior pass. If the job fails after
-    # reporting all passes (for example, during a post step), retry the attempted
-    # configurations instead of returning success with an empty retry matrix.
     outputs:
       status:
-        description: 'Whether both configurations have passed'
-        value: >-
-          ${{ jobs.build.result != 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed')) && 'success' || 'failure' }}
-      results:
-        description: 'Results for both configurations, including earlier attempts'
-        value: >-
-          ${{ format('{{"Debug":"{0}","Release":"{1}"}}',
-            !((jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && contains(fromJSON(inputs.flavors), 'Debug')) && ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
-            !((jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && contains(fromJSON(inputs.flavors), 'Release')) && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
-      failed-flavors:
-        description: 'JSON array of configurations that still need to pass'
-        value: >-
-          ${{
-            (jobs.build.result == 'failure' && (((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && ((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed'))) && inputs.flavors ||
-            ((jobs.build.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
-              (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '[]' || '["Release"]') ||
-              (((jobs.build.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '["Debug"]' || '["Debug","Release"]')
-          }}
+        description: 'Whether both configurations have built successfully'
+        value: ${{ jobs.build.outputs.debug-result == 'passed' && jobs.build.outputs.release-result == 'passed' && 'success' || 'failure' }}
 
 jobs:
   build:
@@ -53,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: ${{ fromJSON(inputs.flavors) }}
+        flavor: [Debug, Release]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -116,9 +85,6 @@ jobs:
         if: always()
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
-          FLAVORS: ${{ inputs.flavors }}
-          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           # Keep step outputs out of the reporting environment.
           STEP_RESULTS: >-
             {
@@ -131,9 +97,7 @@ jobs:
             const {reportJobResult} = require('./.github/workflow-scripts/report-test-results');
             await reportJobResult({github, context, core,
               passed: process.env.JOB_STATUS === 'success',
-              failOnError: process.env.FAIL_ON_ERROR === 'true',
-              flavors: JSON.parse(process.env.FLAVORS),
-              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
+              failOnError: true,
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,
