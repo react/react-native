@@ -16,6 +16,15 @@ runs:
       uses: ./.github/actions/setup-node
     - name: Install node dependencies
       uses: ./.github/actions/yarn-install
+    # Compute the native key before stamping this commit's release version.
+    - name: Restore Android ccache
+      id: restore-android-ccache
+      uses: actions/cache/restore@v5
+      with:
+        path: /github/home/.cache/ccache
+        key: v4-ccache-android-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties', 'package.json', 'packages/react-native/package.json', 'yarn.lock', 'packages/react-native/sdks/hermes-engine/version.properties', '.github/actions/build-android/action.yml', '.github/actions/setup-gradle/action.yml') }}-${{ hashFiles('packages/react-native/ReactAndroid/**/*.cpp', 'packages/react-native/ReactAndroid/**/*.h', 'packages/react-native/ReactAndroid/**/*.java', 'packages/react-native/ReactAndroid/**/*.kt', 'packages/react-native/ReactAndroid/**/CMakeLists.txt', 'packages/react-native/ReactAndroid/**/*.gradle', 'packages/react-native/ReactAndroid/**/*.gradle.kts', 'packages/react-native/ReactCommon/**/*.cpp', 'packages/react-native/ReactCommon/**/*.h', 'packages/react-native/ReactCommon/**/CMakeLists.txt', 'packages/rn-tester/android/**/*.cpp', 'packages/rn-tester/android/**/*.h', 'packages/rn-tester/android/**/*.java', 'packages/rn-tester/android/**/*.kt', 'packages/rn-tester/android/**/CMakeLists.txt', 'packages/react-native-codegen/**/*', 'packages/react-native/scripts/codegen/**/*', 'packages/react-native/Libraries/**/Native*.js', 'packages/react-native/Libraries/**/Native*.ts', 'packages/react-native/Libraries/**/*NativeComponent.js', 'packages/react-native/Libraries/**/*NativeComponent.ts', 'packages/react-native/src/**/Native*.js', 'packages/react-native/src/**/Native*.ts', 'packages/react-native/src/**/*NativeComponent.js', 'packages/react-native/src/**/*NativeComponent.ts') }}
+        restore-keys: |
+          v4-ccache-android-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties', 'package.json', 'packages/react-native/package.json', 'yarn.lock', 'packages/react-native/sdks/hermes-engine/version.properties', '.github/actions/build-android/action.yml', '.github/actions/setup-gradle/action.yml') }}-
     - name: Read current RNVersion
       shell: bash
       id: read-rn-version
@@ -36,15 +45,6 @@ runs:
       with:
         cache-read-only: 'false'
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
-    - name: Restore Android ccache
-      id: restore-android-ccache
-      uses: actions/cache/restore@v5
-      with:
-        path: /github/home/.cache/ccache
-        key: v3-ccache-android-${{ hashFiles('gradle/libs.versions.toml', '.github/actions/build-android/action.yml') }}-${{ github.sha }}
-        restore-keys: |
-          v3-ccache-android-${{ hashFiles('gradle/libs.versions.toml', '.github/actions/build-android/action.yml') }}-
-          v3-ccache-android-
     - name: Show ccache stats
       shell: bash
       run: ccache -s -v
@@ -76,7 +76,7 @@ runs:
         fi
         env "$HERMES_PREBUILT_FLAG" ./gradlew "${GRADLE_ARGS[@]}" $TASKS -PenableWarningsAsErrors=true
     - name: Save Android ccache
-      if: ${{ steps.restore-android-ccache.outputs.cache-hit != 'true' }}
+      if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && steps.restore-android-ccache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v5
       with:
         path: /github/home/.cache/ccache

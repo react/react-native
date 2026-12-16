@@ -14,8 +14,8 @@ runs:
       with:
         gradle-version: wrapper
         # Gradle validates cached task outputs against their inputs. Build jobs
-        # restore and update the cache; PR writes are scoped to their merge ref.
-        cache-read-only: ${{ inputs.cache-read-only == 'true' }}
+        # restore the cache. Only opted-in main jobs may update it.
+        cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'pull_request_target' || inputs.cache-read-only == 'true' }}
         add-job-summary-as-pr-comment: on-failure
         # Encryption key for the Gradle Configuration Cache.
         # See https://docs.gradle.org/8.6/userguide/configuration_cache.html#config_cache:secrets:configuring_encryption_key

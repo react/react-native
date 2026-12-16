@@ -27,6 +27,7 @@ runs:
         cache-read-only: 'false'
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
     - name: Restore Fantom ccache
+      id: restore-fantom-ccache
       uses: actions/cache/restore@v5
       with:
         path: /github/home/.cache/ccache
@@ -63,21 +64,11 @@ runs:
         if-no-files-found: ignore
         path: private/react-native-fantom/build/reports
     - name: Save Fantom ccache
-      if: ${{ github.ref == 'refs/heads/main' || contains(github.ref, '-stable') }}
+      if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && steps.restore-fantom-ccache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v5
       with:
         path: /github/home/.cache/ccache
-        key: v2-ccache-fantom-${{ github.job }}-${{ github.ref }}-${{ hashFiles(
-          'packages/react-native/ReactAndroid/**/*.cpp',
-          'packages/react-native/ReactAndroid/**/*.h',
-          'packages/react-native/ReactAndroid/**/CMakeLists.txt',
-          'packages/react-native/ReactCommon/**/*.cpp',
-          'packages/react-native/ReactCommon/**/*.h',
-          'packages/react-native/ReactCommon/**/CMakeLists.txt',
-          'private/react-native-fantom/tester/**/*.cpp',
-          'private/react-native-fantom/tester/**/*.h',
-          'private/react-native-fantom/tester/**/CMakeLists.txt'
-          ) }}
+        key: ${{ steps.restore-fantom-ccache.outputs.cache-primary-key }}
     - name: Show ccache stats (after)
       shell: bash
       run: ccache -s -v
