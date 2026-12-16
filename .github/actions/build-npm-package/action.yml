@@ -49,6 +49,8 @@ runs:
         node-version: '24'
         registry-url: 'https://registry.npmjs.org'
     - name: Install dependencies
+      env:
+        HERMES_VERSION: ${{ inputs.hermes-version }}
       uses: ./.github/actions/yarn-install
     - name: Build packages
       shell: bash

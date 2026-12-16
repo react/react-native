@@ -275,6 +275,11 @@ echo "$CI_TEST_RESPONSE"
         packageAction.runs.steps.find(step => step.name === 'Publish NPM').env
           .HERMES_VERSION,
       ).toBe('${{ inputs.hermes-version }}');
+      expect(
+        packageAction.runs.steps.find(
+          step => step.name === 'Install dependencies',
+        ).env.HERMES_VERSION,
+      ).toBe('${{ inputs.hermes-version }}');
       expect(definition.jobs.resolve_hermes_version.needs).not.toContain(
         'prebuild_apple_dependencies',
       );
