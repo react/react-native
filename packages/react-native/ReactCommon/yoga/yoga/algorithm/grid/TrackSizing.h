@@ -51,6 +51,8 @@ class TrackSizing {
       float containerInnerWidth,
       float containerInnerHeight,
       std::vector<GridItem>& gridItems,
+      SizingMode widthSizingMode,
+      SizingMode heightSizingMode,
       Direction direction,
       LayoutData& layoutMarkerData,
       uint32_t depth,
@@ -61,6 +63,8 @@ class TrackSizing {
         containerInnerWidth(containerInnerWidth),
         containerInnerHeight(containerInnerHeight),
         gridItems(gridItems),
+        widthSizingMode(widthSizingMode),
+        heightSizingMode(heightSizingMode),
         direction(direction),
         layoutMarkerData(layoutMarkerData),
         depth(depth),
@@ -128,6 +132,28 @@ class TrackSizing {
       Dimension dimension,
       const ItemConstraint& itemConstraints);
 
+  float minimumContribution(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
+
+  float automaticMinimumSize(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
+
+  float contentBasedMinimum(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
+
+  float limitedMinContentContribution(
+      const GridItem& item,
+      Dimension dimension,
+      const ItemConstraint& itemConstraints);
+
+  float computeFixedTracksLimit(const GridItem& item, Dimension dimension);
+
   static bool isFixedSizingFunction(
       const StyleSizeLength& sizingFunction,
       float referenceLength);
@@ -159,6 +185,8 @@ class TrackSizing {
   float containerInnerHeight;
   std::vector<GridItem>&
       gridItems; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+  SizingMode widthSizingMode;
+  SizingMode heightSizingMode;
   Direction direction;
   LayoutData&
       layoutMarkerData; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
