@@ -211,6 +211,7 @@ echo "$CI_TEST_RESPONSE"
     '1.2.3\nstatus=success',
     '1.2.3;echo bad',
     '^1.2.3',
+    '0.0.0',
     123,
     ['1.2.3'],
     {version: '1.2.3'},

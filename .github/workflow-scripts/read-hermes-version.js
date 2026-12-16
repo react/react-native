@@ -34,4 +34,7 @@ if (filename === '--properties') {
 if (typeof version !== 'string' || version.length === 0) {
   throw new Error('Missing Hermes compiler version');
 }
+if ((!filename || filename === '--properties') && version === '0.0.0') {
+  throw new Error('Hermes placeholder is only valid in the package manifest');
+}
 process.stdout.write(validateHermesVersion(version));
