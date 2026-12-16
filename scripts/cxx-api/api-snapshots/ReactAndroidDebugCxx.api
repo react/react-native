@@ -2271,6 +2271,7 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
   public ShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ShadowNode(const facebook::react::ShadowNodeFragment& fragment, facebook::react::ShadowNodeFamily::Shared family, facebook::react::ShadowNodeTraits traits);
   public bool getHasBeenPromoted() const;
+  public bool subtreeHasConditionalValues() const;
   public const facebook::react::ComponentDescriptor& getComponentDescriptor() const;
   public const facebook::react::Props::Shared& getProps() const;
   public const facebook::react::ShadowNodeFamily& getFamily() const;
@@ -2346,6 +2347,7 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   BaselineYogaNode,
   ChildrenAreShared,
   ChildrenFormStackingContext,
+  ChildrenHaveConditionalValues,
   DirtyYogaNode,
   ForceFlattenView,
   FormsContentClip,
