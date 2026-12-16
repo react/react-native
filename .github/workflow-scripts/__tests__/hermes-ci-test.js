@@ -26,62 +26,135 @@ describe('Hermes resolution', () => {
   let directory;
   let output;
   let requests;
+  let delays;
+  let manifest;
 
   beforeEach(() => {
     directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-hermes-ci-'));
     output = path.join(directory, 'output');
     requests = path.join(directory, 'requests');
+    delays = path.join(directory, 'delays');
+    manifest = path.join(directory, 'packages/react-native/package.json');
+    fs.mkdirSync(path.dirname(manifest), {recursive: true});
+    setCompilerVersion('0.0.0');
+    const properties = path.join(
+      directory,
+      'packages/react-native/sdks/hermes-engine/version.properties',
+    );
+    fs.mkdirSync(path.dirname(properties), {recursive: true});
+    fs.writeFileSync(properties, 'HERMES_VERSION_NAME=9.8.7\n');
     fs.writeFileSync(
       path.join(directory, 'curl'),
-      '#!/bin/bash\necho "$*" >> "$CI_TEST_REQUESTS"\nif [[ "$CI_TEST_FAIL" == true ]]; then exit 73; fi\necho \'{"version":"1.2.3"}\'\n',
+      `#!/bin/bash
+echo "$*" >> "$CI_TEST_REQUESTS"
+attempt=$(wc -l < "$CI_TEST_REQUESTS")
+if [[ "$attempt" -le "$CI_TEST_FAILURES" ]]; then exit 73; fi
+echo "$CI_TEST_RESPONSE"
+`,
+      {mode: 0o755},
+    );
+    fs.writeFileSync(
+      path.join(directory, 'sleep'),
+      '#!/bin/bash\necho "$1" >> "$CI_TEST_DELAYS"\n',
       {mode: 0o755},
     );
   });
 
   afterEach(() => fs.rmSync(directory, {recursive: true, force: true}));
 
-  function resolve(prebuilt, fail = false) {
+  function setCompilerVersion(version) {
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({dependencies: {'hermes-compiler': version}}),
+    );
+  }
+
+  function resolve(prebuilt, failures = 0, response = '{"version":"1.2.3"}') {
     return spawnSync(
       '/bin/bash',
       ['-eo', 'pipefail', '-c', action.runs.steps[0].run],
       {
-        cwd: root,
+        cwd: directory,
         encoding: 'utf8',
         env: {
           ...process.env,
           PATH: `${directory}${path.delimiter}${process.env.PATH}`,
           GITHUB_OUTPUT: output,
+          GITHUB_ACTION_PATH: path.join(
+            root,
+            '.github/actions/resolve-hermes-version',
+          ),
           USE_HERMES_PREBUILT: String(prebuilt),
           CI_TEST_REQUESTS: requests,
-          CI_TEST_FAIL: String(fail),
+          CI_TEST_FAILURES: String(failures),
+          CI_TEST_RESPONSE: response,
+          CI_TEST_DELAYS: delays,
         },
       },
     );
   }
 
-  it('resolves the dist-tag with network retries enabled', () => {
-    expect(resolve(true).status).toBe(0);
-    expect(fs.readFileSync(output, 'utf8')).toBe('version=1.2.3\n');
-    expect(fs.readFileSync(requests, 'utf8')).toContain('--retry 3');
-  });
+  it.each([0, 1, 2])(
+    'resolves latest-v1 after %s failed requests when the compiler is 0.0.0',
+    failures => {
+      expect(resolve(true, failures).status).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe('version=1.2.3\n');
+      const calls = fs.readFileSync(requests, 'utf8').trim().split('\n');
+      expect(calls).toHaveLength(failures + 1);
+      expect(
+        calls.every(call => call.includes('hermes-compiler/latest-v1')),
+      ).toBe(true);
+      if (failures > 0) {
+        expect(fs.readFileSync(delays, 'utf8')).toBe(
+          failures === 1 ? '10\n' : '10\n20\n',
+        );
+      } else {
+        expect(fs.existsSync(delays)).toBe(false);
+      }
+    },
+  );
 
   it('fails without publishing a version when the request fails', () => {
-    expect(resolve(true, true).status).not.toBe(0);
+    expect(resolve(true, 3).status).not.toBe(0);
+    expect(fs.readFileSync(requests, 'utf8').trim().split('\n')).toHaveLength(
+      3,
+    );
+    expect(fs.readFileSync(delays, 'utf8')).toBe('10\n20\n');
     expect(fs.existsSync(output)).toBe(false);
   });
 
-  it('uses the pinned version without a network request', () => {
+  it.each(['1.0.0', '1.0.0-rc.1'])(
+    '%s honors the package pin without npm',
+    pin => {
+      setCompilerVersion(pin);
+      expect(resolve(true, 3).status).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe(`version=${pin}\n`);
+      expect(fs.existsSync(requests)).toBe(false);
+    },
+  );
+
+  it.each(['{}', 'invalid json', '{"version":""}'])(
+    'retries an invalid npm response: %s',
+    response => {
+      expect(resolve(true, 0, response).status).not.toBe(0);
+      expect(fs.readFileSync(requests, 'utf8').trim().split('\n')).toHaveLength(
+        3,
+      );
+      expect(fs.existsSync(output)).toBe(false);
+    },
+  );
+
+  it('fails without contacting npm if the package does not specify Hermes', () => {
+    setCompilerVersion(undefined);
+    expect(resolve(true).status).not.toBe(0);
+    expect(fs.existsSync(requests)).toBe(false);
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('uses version.properties when prebuilt Hermes is disabled', () => {
+    setCompilerVersion('1.0.0');
     expect(resolve(false).status).toBe(0);
-    const pinned = fs
-      .readFileSync(
-        path.join(
-          root,
-          'packages/react-native/sdks/hermes-engine/version.properties',
-        ),
-        'utf8',
-      )
-      .match(/^HERMES_VERSION_NAME=(.+)$/m)[1];
-    expect(fs.readFileSync(output, 'utf8')).toBe(`version=${pinned}\n`);
+    expect(fs.readFileSync(output, 'utf8')).toBe('version=9.8.7\n');
     expect(fs.existsSync(requests)).toBe(false);
   });
 
