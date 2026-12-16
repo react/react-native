@@ -156,11 +156,7 @@ describe('Text', () => {
         return {original, modified};
       }
 
-      // The open-source renderer is synced separately from the internal build.
-      if (
-        !Fantom.getConstants().isOSS &&
-        ReactNativeFeatureFlags.enableStableFabricTextIdentity()
-      ) {
+      if (ReactNativeFeatureFlags.enableStableFabricTextIdentity()) {
         it('preserves the existing node with stable text identity', () => {
           const {original, modified} = updateSecondText();
           expect(modified).toBe(original);
