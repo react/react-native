@@ -107,18 +107,6 @@ const testConfigs = [
     description: 'Without babel runtime helpers',
   },
   {
-    name: 'hermes-stable-dev-preserve-async',
-    options: {
-      dev: true,
-      unstable_transformProfile: 'hermes-stable',
-      customTransformOptions: {
-        unstable_preserveAsync: true,
-      },
-    },
-    description:
-      'Hermes stable transform profile in development mode with unstable_preserveAsync enabled',
-  },
-  {
     name: 'hermes-stable-dev-preserve-block-scoping',
     options: {
       dev: true,
@@ -632,28 +620,33 @@ describe('react-native-babel-preset transform snapshots', () => {
       expect(result).not.toContain('#secret');
     });
 
-    it('preserves async/await with unstable_preserveAsync', () => {
+    it('preserves async functions with hermes-stable profile', () => {
       const code = `
         async function fetchData() {
           const response = await fetch('/api');
           return response.json();
         }
         const fetchJson = async url => (await fetch(url)).json();
+        class Client {
+          async load() {
+            return await fetchData();
+          }
+        }
       `;
-      const result = transformCode(code, {
-        dev: false,
-        unstable_transformProfile: 'hermes-stable',
-        customTransformOptions: {
-          unstable_preserveAsync: true,
-        },
-      });
-      expect(result).toContain('async function fetchData');
-      expect(result).toContain('await fetch');
-      expect(result).toContain('async url =>');
-      expect(result).not.toContain('_asyncToGenerator');
+      for (const dev of [true, false]) {
+        const result = transformCode(code, {
+          dev,
+          unstable_transformProfile: 'hermes-stable',
+        });
+        expect(result).toContain('async function fetchData');
+        expect(result).toContain('await fetch');
+        expect(result).toContain('async url =>');
+        expect(result).toContain('async load()');
+        expect(result).not.toContain('_asyncToGenerator');
+      }
     });
 
-    it('lowers async generators with unstable_preserveAsync', () => {
+    it('lowers async generators with hermes-stable profile', () => {
       const code = `
         async function* asyncGen() {
           yield await Promise.resolve(1);
@@ -663,16 +656,13 @@ describe('react-native-babel-preset transform snapshots', () => {
       const result = transformCode(code, {
         dev: false,
         unstable_transformProfile: 'hermes-stable',
-        customTransformOptions: {
-          unstable_preserveAsync: true,
-        },
       });
       expect(result).not.toMatch(/async\s+function\s*\*/);
       expect(result).toContain('_wrapAsyncGenerator');
       expect(result).not.toContain('_asyncToGenerator');
     });
 
-    it('transforms async/await without unstable_preserveAsync', () => {
+    it('transforms async functions with hermes-legacy profile', () => {
       const code = `
         async function fetchData() {
           const response = await fetch('/api');
@@ -681,7 +671,7 @@ describe('react-native-babel-preset transform snapshots', () => {
       `;
       const result = transformCode(code, {
         dev: false,
-        unstable_transformProfile: 'hermes-stable',
+        unstable_transformProfile: 'hermes-legacy',
       });
       expect(result).toContain('_asyncToGenerator');
     });

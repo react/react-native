@@ -120,11 +120,9 @@ const getPreset = (src, options, babel) => {
   // blocks, for Hermes V1 profiles.
   const preserveClasses = isHermesProfile;
 
-  // Preserve async/await syntax if the experiment is enabled. Async generators
-  // are still lowered: Hermes compiles them only behind a compiler flag.
-  const preserveAsync = TRUE_VALS.has(
-    options.customTransformOptions?.unstable_preserveAsync,
-  );
+  // Preserve async functions for Hermes V1 profiles. Async generators are still
+  // lowered: Hermes compiles them only behind a compiler flag.
+  const preserveAsync = isHermesProfile;
 
   // Preserve block scoping (let/const) if the experiment is enabled.
   const preserveBlockScoping = TRUE_VALS.has(

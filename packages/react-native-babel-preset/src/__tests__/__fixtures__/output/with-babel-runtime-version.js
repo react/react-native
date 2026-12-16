@@ -40,7 +40,6 @@ exports.parseDate = parseDate;
 exports.processUser = processUser;
 exports.safeJsonParse = safeJsonParse;
 exports.sumPairs = sumPairs;
-var _asyncToGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/asyncToGenerator"));
 var _awaitAsyncGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/awaitAsyncGenerator"));
 var _wrapAsyncGenerator2 = _interopRequireDefault(require("@babel/runtime/helpers/wrapAsyncGenerator"));
 var _react = _interopRequireWildcard(require("react"));
@@ -80,18 +79,12 @@ function _asyncNumberGenerator() {
   });
   return _asyncNumberGenerator.apply(this, arguments);
 }
-function fetchData(_x2) {
-  return _fetchData.apply(this, arguments);
-}
-function _fetchData() {
-  _fetchData = (0, _asyncToGenerator2.default)(function* (url) {
-    var response = yield fetch(url);
-    var data = yield response.json();
-    return {
-      data
-    };
-  });
-  return _fetchData.apply(this, arguments);
+async function fetchData(url) {
+  var response = await fetch(url);
+  var data = await response.json();
+  return {
+    data
+  };
 }
 function getNestedValue(obj) {
   return obj?.a?.b?.c ?? 42;
@@ -118,11 +111,9 @@ class Dog extends Animal {
   speak() {
     return `${this.name} barks!`;
   }
-  fetchTreats() {
-    return (0, _asyncToGenerator2.default)(function* () {
-      yield new Promise(resolve => setTimeout(resolve, 100));
-      return ['bone', 'biscuit', 'toy'];
-    })();
+  async fetchTreats() {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    return ['bone', 'biscuit', 'toy'];
   }
 }
 exports.Dog = Dog;
@@ -181,15 +172,9 @@ var MyClass = class {
   }
 };
 exports.MyClass = MyClass;
-function loadModule() {
-  return _loadModule.apply(this, arguments);
-}
-function _loadModule() {
-  _loadModule = (0, _asyncToGenerator2.default)(function* () {
-    var module = yield import('./some-module');
-    return module.default;
-  });
-  return _loadModule.apply(this, arguments);
+async function loadModule() {
+  var module = await import('./some-module');
+  return module.default;
 }
 var LegacyComponent = exports.LegacyComponent = React.createClass({
   displayName: 'LegacyComponent',
@@ -215,25 +200,14 @@ function ModernComponent({
     }, 1000);
     return () => clearInterval(timer);
   }, []);
-  function handleAsyncClick() {
-    return _handleAsyncClick.apply(this, arguments);
+  async function handleAsyncClick() {
+    var data = await fetchData('/api/data');
+    console.log(data);
   }
-  function _handleAsyncClick() {
-    _handleAsyncClick = (0, _asyncToGenerator2.default)(function* () {
-      var data = yield fetchData('/api/data');
-      console.log(data);
-    });
-    return _handleAsyncClick.apply(this, arguments);
-  }
-  var handleClick = function () {
-    var _ref = (0, _asyncToGenerator2.default)(function* () {
-      yield handleAsyncClick();
-      setStatus(Status.Pending);
-    });
-    return function handleClick() {
-      return _ref.apply(this, arguments);
-    };
-  }();
+  var handleClick = async () => {
+    await handleAsyncClick();
+    setStatus(Status.Pending);
+  };
   return (0, _jsxRuntime.jsxs)("div", {
     children: [(0, _jsxRuntime.jsx)("span", {
       "data-testid": "count",
