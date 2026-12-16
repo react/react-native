@@ -157,6 +157,19 @@ class TextDecorationStyleTest {
   }
 
   @Test
+  @Config(sdk = [Build.VERSION_CODES.P])
+  fun underlineUsesTextSizeOffsetBeforeApi29() {
+    val text = "Typography"
+    val layout = buildLayout(text)
+    val expectedY = layout.getLineBaseline(0) + layout.paint.textSize / 9f
+    val canvas = mock<Canvas>()
+
+    ReactUnderlineSpan().onDraw(0, text.length, canvas, layout)
+
+    verify(canvas).drawLine(any(), eq(expectedY), any(), eq(expectedY), any())
+  }
+
+  @Test
   fun drawSpannedDecorationClampsSpanPastTailEllipsis() {
     val layout = buildTailEllipsizedLayout()
     val visibleEnd = layout.getLineStart(0) + layout.getEllipsisStart(0)
