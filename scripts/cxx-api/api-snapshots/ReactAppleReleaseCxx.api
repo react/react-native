@@ -8239,6 +8239,7 @@ bool facebook::yoga::inexactEquals(const std::array<ElementT, Size>& val1, const
 void facebook::yoga::assertFatal(bool condition, const char* message);
 void facebook::yoga::assertFatalWithConfig(const facebook::yoga::Config* config, bool condition, const char* message);
 void facebook::yoga::assertFatalWithNode(const facebook::yoga::Node* node, bool condition, const char* message);
+void facebook::yoga::calculateGridLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 void facebook::yoga::calculateLayout(facebook::yoga::Node* node, float ownerWidth, float ownerHeight, facebook::yoga::Direction ownerDirection);
 void facebook::yoga::cleanupContentsNodesRecursively(facebook::yoga::Node* node, bool didPerformLayout);
 void facebook::yoga::constrainMaxSizeForMode(const facebook::yoga::Node* node, facebook::yoga::Direction direction, facebook::yoga::FlexDirection axis, float ownerAxisSize, float ownerWidth, facebook::yoga::SizingMode* mode, float* size);
@@ -8585,6 +8586,23 @@ class facebook::yoga::StyleValuePool {
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::FloatOptional number);
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::StyleLength length);
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::StyleSizeLength sizeValue);
+}
+
+class facebook::yoga::TrackSizing {
+  public TrackSizing(facebook::yoga::Node* node, std::vector<facebook::yoga::GridTrack>& columnTracks, std::vector<facebook::yoga::GridTrack>& rowTracks, float containerInnerWidth, float containerInnerHeight, facebook::yoga::Direction direction);
+  public bool hasPercentageTracks(facebook::yoga::Dimension dimension) const;
+  public facebook::yoga::TrackSizing::ItemConstraint calculateItemConstraints(const facebook::yoga::GridItem& item, float containingBlockWidth, float containingBlockHeight);
+  public float getTotalBaseSize(facebook::yoga::Dimension dimension);
+  public void runGridSizingAlgorithm();
+}
+
+struct facebook::yoga::TrackSizing::ItemConstraint {
+  public facebook::yoga::SizingMode heightSizingMode;
+  public facebook::yoga::SizingMode widthSizingMode;
+  public float containingBlockHeight;
+  public float containingBlockWidth;
+  public float height;
+  public float width;
 }
 
 enum facebook::yoga::Align : uint8_t {
