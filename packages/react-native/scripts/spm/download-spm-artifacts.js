@@ -821,7 +821,7 @@ async function download(
 
 async function fetchWithRetry(
   url /*: string */,
-  options /*: ?{method: string} */,
+  options /*: ?RequestInit */,
 ) /*: Promise<Response> */ {
   const request = () => (options == null ? fetch(url) : fetch(url, options));
   for (let attempt = 1; attempt < DOWNLOAD_MAX_ATTEMPTS; attempt++) {
