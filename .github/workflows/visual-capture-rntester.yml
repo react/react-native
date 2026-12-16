@@ -56,8 +56,6 @@ jobs:
           java-version: '17'
           distribution: 'zulu'
       - name: Install Maestro
-        env:
-          SIMULATOR_UDID: $SIMULATOR_UDID
         run: |
           curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --retry-all-errors \
             "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip" \
@@ -75,8 +73,6 @@ jobs:
           fi
       - name: Enable KVM group perms
         if: inputs.platform == 'android'
-        env:
-          SIMULATOR_UDID: $SIMULATOR_UDID
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -126,8 +122,6 @@ jobs:
       - name: Boot and configure simulator
         if: inputs.platform == 'ios'
         id: simulator
-        env:
-          SIMULATOR_UDID: $SIMULATOR_UDID
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r --arg runtime "com.apple.CoreSimulator.SimRuntime.$DEVICE_OS" --arg name "${DEVICE_MODEL//-/ }" '.devices[$runtime][] | select(.name == $name) | .udid' | head -1)
           if [[ -z "$UDID" ]]; then
@@ -145,10 +139,10 @@ jobs:
       - name: Capture
         if: inputs.platform == 'ios'
         env:
-          SIMULATOR_UDID: $SIMULATOR_UDID
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: |
           mkdir -p "$VISUAL_OUTPUT_DIR"
-          node .github/workflow-scripts/visual/capture.js ios /tmp/RNTesterBuild/RNTester.app com.meta.RNTester.localDevelopment "$VISUAL_FLOWS" "$VISUAL_OUTPUT_DIR" "${{ steps.simulator.outputs.udid }}"
+          node .github/workflow-scripts/visual/capture.js ios /tmp/RNTesterBuild/RNTester.app com.meta.RNTester.localDevelopment "$VISUAL_FLOWS" "$VISUAL_OUTPUT_DIR" "$SIMULATOR_UDID"
           node .github/workflow-scripts/visual/manifest.js ios "$VISUAL_OUTPUT_DIR" "$VISUAL_OUTPUT_DIR/manifest.json" "$SIMULATOR_UDID"
       - name: Upload captures
         uses: ./.github/actions/upload-artifact

@@ -111,3 +111,36 @@ it('rejects a corrupt archive before unpacking or installing iOS dependencies', 
   expect(fs.existsSync(path.join(directory, 'installed'))).toBe(false);
   expect(fs.existsSync(path.join(directory, 'commands'))).toBe(false);
 });
+
+it('passes the simulator identifier as data to both capture commands', () => {
+  const step = job.steps.find(
+    item => item.name === 'Capture' && item.if === "inputs.platform == 'ios'",
+  );
+  expect(step.env.SIMULATOR_UDID).toBe('${{ steps.simulator.outputs.udid }}');
+  const commands = path.join(directory, 'capture-commands');
+  fs.writeFileSync(
+    path.join(directory, 'node'),
+    '#!/bin/bash\nprintf \'%s\\n\' "$@" >> "$CI_TEST_COMMANDS"\n',
+    {mode: 0o755},
+  );
+  const udid = 'literal-$(touch injected)-identifier';
+  const result = spawnSync('/bin/bash', ['-eo', 'pipefail', '-c', step.run], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${directory}${path.delimiter}${process.env.PATH}`,
+      SIMULATOR_UDID: udid,
+      VISUAL_FLOWS: directory,
+      VISUAL_OUTPUT_DIR: path.join(directory, 'captures'),
+      CI_TEST_COMMANDS: commands,
+    },
+  });
+  expect(result.status).toBe(0);
+  expect(
+    fs
+      .readFileSync(commands, 'utf8')
+      .split('\n')
+      .filter(line => line === udid),
+  ).toHaveLength(2);
+  expect(fs.existsSync(path.join(directory, 'injected'))).toBe(false);
+});
