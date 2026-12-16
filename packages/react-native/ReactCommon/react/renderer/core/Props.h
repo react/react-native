@@ -23,6 +23,8 @@
 
 namespace facebook::react {
 
+struct ResolvedConditionalValues;
+
 /*
  * Represents the most generic props object.
  */
@@ -60,6 +62,12 @@ class Props : public virtual Sealable, public virtual DebugStringConvertible {
   setProp(const PropsParserContext &context, RawPropsPropNameHash hash, const char *propName, const RawValue &value);
 
   std::string nativeId;
+
+  /*
+   * The conditional style values of these props, and the media features that
+   * they were resolved for. Null if there are none. See `ConditionalValues.h`.
+   */
+  std::shared_ptr<const ResolvedConditionalValues> resolvedConditionalValues;
 
 #ifdef RN_SERIALIZABLE_STATE
   folly::dynamic rawProps = folly::dynamic::object();
