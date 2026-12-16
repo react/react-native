@@ -113,8 +113,10 @@ private constructor(
         ((layout as? EllipsisTrimmedLayout)?.delegate ?: layout).text
 
     /**
-     * Whether [text] has a right-to-left character or a directional formatting character. Unlike
-     * `TextDirectionHeuristics.ANYRTL_LTR`, this also sees right-to-left text inside isolates.
+     * Whether [text] has a right-to-left character, an Arabic number, or a directional formatting
+     * character. Unlike `TextDirectionHeuristics.ANYRTL_LTR`, this also sees right-to-left text
+     * inside isolates, and Arabic-Indic digits, which are laid out in their own runs without any
+     * right-to-left letter.
      */
     private fun mayNeedBidi(text: CharSequence): Boolean {
       var i = 0
@@ -123,6 +125,7 @@ private constructor(
         when (Character.getDirectionality(codePoint)) {
           Character.DIRECTIONALITY_RIGHT_TO_LEFT,
           Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+          Character.DIRECTIONALITY_ARABIC_NUMBER,
           Character.DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING,
           Character.DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE,
           Character.DIRECTIONALITY_RIGHT_TO_LEFT_ISOLATE,
