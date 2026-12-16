@@ -18,6 +18,17 @@
 
 namespace facebook::yoga {
 
+namespace {
+
+// The flex factor of a flexible track, or undefined for any other track
+float flexFactor(const GridTrack& track) {
+  const auto& maxSizingFunction = track.trackSize.maxSizingFunction;
+  return maxSizingFunction.isStretch() ? maxSizingFunction.value().unwrap()
+                                       : YGUndefined;
+}
+
+} // namespace
+
 // 11.1. Grid Sizing Algorithm
 // https://www.w3.org/TR/css-grid-1/#algo-grid-sizing
 
@@ -53,6 +64,8 @@ void TrackSizing::runTrackSizing(
   resolveIntrinsicTrackSizes(dimension);
   // Step 3: Maximize Track Sizes
   maximizeTrackSizes(dimension);
+  // Step 4: Expand Flexible Tracks
+  expandFlexibleTracks(dimension);
 
   crossAxisTrackSizes = nullptr;
 }
@@ -71,6 +84,7 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
       : hasPercentageRowTracks;
   hasOnlyFixedTracks = true;
   hasIntrinsicTracks = false;
+  hasFlexibleTracks = false;
 
   for (size_t i = 0; i < tracks.size(); i++) {
     auto& track = tracks[i];
@@ -107,6 +121,7 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
     } else if (isFlexibleSizingFunction(track.trackSize.maxSizingFunction)) {
       track.growthLimit = INFINITY;
       hasOnlyFixedTracks = false;
+      hasFlexibleTracks = true;
     } else {
       // A maximum of no known kind does not limit the track
       track.growthLimit = INFINITY;
@@ -556,6 +571,103 @@ void TrackSizing::maximizeTrackSizes(Dimension dimension) {
         track.baseSize += distributionPerTrack;
         extraSpace -= distributionPerTrack;
       }
+    }
+  }
+}
+
+// 11.7. Expand Flexible Tracks
+// https://www.w3.org/TR/css-grid-1/#algo-flex-tracks
+
+void TrackSizing::expandFlexibleTracks(Dimension dimension) {
+  if (!hasFlexibleTracks) {
+    return;
+  }
+
+  auto& gridTracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+
+  float flexFraction = 0.0f;
+  std::vector<bool> treatedAsInflexible(gridTracks.size(), false);
+  // With definite free space, the flex fraction is the size of an fr over all
+  // the tracks, with the container's size as the space to fill.
+  if (yoga::isDefined(containerSize)) {
+    flexFraction = findFrSize(
+        dimension, 0, gridTracks.size(), containerSize, treatedAsInflexible);
+  }
+
+  // Give each flexible track its flex factor times the flex fraction, if that
+  // is more than its base size
+  for (auto& track : gridTracks) {
+    const float factor = flexFactor(track);
+    if (yoga::isDefined(factor)) {
+      track.baseSize = std::max(track.baseSize, flexFraction * factor);
+    }
+  }
+}
+
+// 11.7.1. Find the Size of an fr
+// https://www.w3.org/TR/css-grid-1/#algo-find-fr-size
+
+float TrackSizing::findFrSize(
+    Dimension dimension,
+    size_t startIndex,
+    size_t endIndex,
+    float spaceToFill,
+    std::vector<bool>& treatedAsInflexible) {
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto gap = node->style().computeGapForDimension(dimension, containerSize);
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  // The flexible tracks that an earlier pass found too small for their base
+  // size, which the algorithm then treats as inflexible
+  std::fill(
+      treatedAsInflexible.begin() + static_cast<ptrdiff_t>(startIndex),
+      treatedAsInflexible.begin() + static_cast<ptrdiff_t>(endIndex),
+      false);
+
+  while (true) {
+    // Let leftover space be the space to fill minus the base sizes of the
+    // non-flexible grid tracks, and flex factor sum be the sum of the flex
+    // factors of the flexible tracks.
+    auto leftoverSpace = spaceToFill;
+    auto flexFactorSum = 0.0f;
+    for (size_t i = startIndex; i < endIndex; i++) {
+      if (i < endIndex - 1) {
+        // A gap is treated as a non-flexible track
+        leftoverSpace -= gap;
+      }
+
+      const float factor = flexFactor(tracks[i]);
+      if (yoga::isUndefined(factor) || treatedAsInflexible[i]) {
+        leftoverSpace -= tracks[i].baseSize;
+      } else {
+        flexFactorSum += factor;
+      }
+    }
+
+    // If this value is less than 1, set it to 1 instead.
+    if (flexFactorSum < 1.0f) {
+      flexFactorSum = 1.0f;
+    }
+
+    // Let the hypothetical fr size be the leftover space divided by the flex
+    // factor sum. If the product of the hypothetical fr size and a flexible
+    // track's flex factor is less than the track's base size, restart this
+    // algorithm treating all such tracks as inflexible.
+    auto hypotheticalFrSize = leftoverSpace / flexFactorSum;
+    bool restart = false;
+    for (size_t i = startIndex; i < endIndex; i++) {
+      const float factor = flexFactor(tracks[i]);
+      if (yoga::isDefined(factor) && !treatedAsInflexible[i] &&
+          hypotheticalFrSize * factor < tracks[i].baseSize) {
+        treatedAsInflexible[i] = true;
+        restart = true;
+      }
+    }
+
+    if (!restart) {
+      return hypotheticalFrSize;
     }
   }
 }
