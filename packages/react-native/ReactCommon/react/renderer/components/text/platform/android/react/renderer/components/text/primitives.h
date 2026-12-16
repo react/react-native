@@ -9,14 +9,4 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
-namespace facebook::react {
-
-enum class DataDetectorType {
-  All,
-  Email,
-  Link,
-  None,
-  PhoneNumber,
-};
-
-} // namespace facebook::react
+#include <react/renderer/attributedstring/primitives.h>
