@@ -27,6 +27,7 @@
 #include <react/nativemodule/fantomtestspecificmethods/NativeFantomTestSpecificMethods.h>
 #include <react/renderer/animated/NativeAnimatedNodesManagerProvider.h>
 #include <react/renderer/core/LayoutConstraints.h>
+#include <react/renderer/core/MediaFeatures.h>
 #include <react/renderer/mounting/stubs/stubs.h>
 #include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
 #include <react/runtime/ReactHost.h>
@@ -144,6 +145,8 @@ TesterAppDelegate::TesterAppDelegate(
       DevToolsHttpClientFactoryKey, getHttpClientFactory());
   contextContainer->insert(
       DevToolsWebSocketClientFactoryKey, getWebSocketClientFactory());
+  contextContainer->insert(
+      kMediaFeaturesStoreKey, std::make_shared<MediaFeaturesStore>());
 
   runLoopObserverManager_ = std::make_shared<RunLoopObserverManager>();
 
