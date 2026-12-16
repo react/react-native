@@ -1149,6 +1149,7 @@ interface RCTHost : public NSObject {
   public @property (weak) id<RCTHostRuntimeDelegate> runtimeDelegate;
   public virtual RCTFabricSurface* createSurfaceWithModuleName:initialProperties:(NSString* moduleName, NSDictionary* properties);
   public virtual RCTFabricSurface* createSurfaceWithModuleName:mode:initialProperties:(NSString* moduleName, facebook::react::DisplayMode displayMode, NSDictionary* properties);
+  public virtual instancetype initWithAsyncBundleURLProvider:hostDelegate:turboModuleManagerDelegate:jsEngineProvider:launchOptions:bundleConfiguration:devMenuConfiguration:(RCTHostAsyncBundleURLProvider provider, id<RCTHostDelegate> hostDelegate, id<RCTTurboModuleManagerDelegate> turboModuleManagerDelegate, RCTHostJSEngineProvider jsEngineProvider, _Nullable NSDictionary* launchOptions, RCTBundleConfiguration* bundleConfiguration, RCTDevMenuConfiguration* devMenuConfiguration);
   public virtual instancetype initWithBundleURL:hostDelegate:turboModuleManagerDelegate:jsEngineProvider:launchOptions:(NSURL* bundleURL, id<RCTHostDelegate> hostDelegate, id<RCTTurboModuleManagerDelegate> turboModuleManagerDelegate, RCTHostJSEngineProvider jsEngineProvider, _Nullable NSDictionary* launchOptions);
   public virtual instancetype initWithBundleURLProvider:hostDelegate:turboModuleManagerDelegate:jsEngineProvider:launchOptions:(RCTHostBundleURLProvider provider, id<RCTHostDelegate> hostDelegate, id<RCTTurboModuleManagerDelegate> turboModuleManagerDelegate, RCTHostJSEngineProvider jsEngineProvider, _Nullable NSDictionary* launchOptions);
   public virtual instancetype initWithBundleURLProvider:hostDelegate:turboModuleManagerDelegate:jsEngineProvider:launchOptions:bundleConfiguration:devMenuConfiguration:(RCTHostBundleURLProvider provider, id<RCTHostDelegate> hostDelegate, id<RCTTurboModuleManagerDelegate> turboModuleManagerDelegate, RCTHostJSEngineProvider jsEngineProvider, _Nullable NSDictionary* launchOptions, RCTBundleConfiguration* bundleConfiguration, RCTDevMenuConfiguration* devMenuConfiguration);
@@ -2849,6 +2850,7 @@ protocol RCTInstanceDelegate : public RCTContextContainerHandling {
   public virtual BOOL instance:didReceiveJSErrorStack:message:originalMessage:name:componentStack:exceptionId:isFatal:extraData:(RCTInstance* instance, NSArray<NSDictionary<NSString*, id>*>* stack, NSString* message, NSString* _Nullable originalMessage, NSString* _Nullable name, NSString* _Nullable componentStack, NSUInteger exceptionId, BOOL isFatal, NSDictionary<NSString*, id>* extraData);
   public virtual NSArray<NSString*>* unstableModulesRequiringMainQueueSetup();
   public virtual void instance:didInitializeRuntime:(RCTInstance* instance, facebook::jsi::Runtime& runtime);
+  public virtual void instance:resolveBundleURL:(RCTInstance* instance, void(^)(NSURL* _Nullable bundleURL) completion);
   public virtual void loadBundleAtURL:onProgress:onComplete:(NSURL* sourceURL, RCTSourceLoadProgressBlock onProgress, RCTSourceLoadBlock loadCallback);
 }
 
