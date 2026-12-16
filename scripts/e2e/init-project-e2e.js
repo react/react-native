@@ -12,6 +12,9 @@
 
 /*:: import type {ProjectInfo} from '../shared/monorepoUtils'; */
 
+const {
+  devDependencies: helloWorldDependencies,
+} = require('../../private/helloworld/package.json');
 const {PRIVATE_DIR, REPO_ROOT} = require('../shared/consts');
 const {getPackages} = require('../shared/monorepoUtils');
 const {retry} = require('./utils/retry');
@@ -152,8 +155,9 @@ async function initNewProjectFromSource(
         currentBranch,
       );
 
+      const cliVersion = helloWorldDependencies['@react-native-community/cli'];
       console.log(
-        'Running @react-native-community/cli@next init without install',
+        `Running @react-native-community/cli@${cliVersion} init without install`,
       );
       const cliEnvironment /*: {[key: string]: string | number | void} */ = {
         ...process.env,
@@ -162,7 +166,7 @@ async function initNewProjectFromSource(
       execFileSync(
         'npx',
         [
-          '@react-native-community/cli@next',
+          `@react-native-community/cli@${cliVersion}`,
           'init',
           projectName,
           '--directory',
@@ -298,6 +302,10 @@ async function _prepareTemplate(
 
   execFileSync('git', ['check-ref-format', '--branch', currentBranch]);
   execFileSync('git', ['checkout', currentBranch, '--']);
+  const templateCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+  console.log(`Using template ${currentBranch} at ${templateCommit}`);
 
   pushd('template');
 
