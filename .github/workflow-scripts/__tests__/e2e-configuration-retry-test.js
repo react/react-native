@@ -45,12 +45,17 @@ describe.each([
   const [debug, release] = bothFlavors;
   const passes = {[debug]: 'passed', [release]: 'passed'};
 
-  function results(outputs, flavors = bothFlavors, previousResults = {}) {
+  function results(
+    outputs,
+    flavors = bothFlavors,
+    previousResults = {},
+    jobResult = 'success',
+  ) {
     return Object.fromEntries(
       Object.entries(workflow.on.workflow_call.outputs).map(
         ([name, output]) => {
           const value = evaluate(output.value, {
-            jobs: {test: {outputs, result: 'success'}},
+            jobs: {test: {outputs, result: jobResult}},
             inputs: {
               flavors: JSON.stringify(flavors),
               'previous-results': JSON.stringify(previousResults),
@@ -60,6 +65,57 @@ describe.each([
         },
       ),
     );
+  }
+
+  if (filename === 'e2e-ios-templateapp.yml') {
+    it('retries both attempted configurations when a post step fails after reporting passes', () => {
+      expect(
+        results(
+          {'debug-result': 'passed', 'release-result': 'passed'},
+          bothFlavors,
+          {},
+          'failure',
+        ),
+      ).toEqual({
+        status: 'failure',
+        results: {Debug: 'failed', Release: 'failed'},
+        'failed-flavors': bothFlavors,
+      });
+    });
+
+    it.each(bothFlavors)(
+      'retries only attempted %s after a post step fails, retaining the omitted pass',
+      flavor => {
+        const other = flavor === 'Debug' ? 'Release' : 'Debug';
+        expect(
+          results(
+            {[`${flavor.toLowerCase()}-result`]: 'passed'},
+            [flavor],
+            {[other]: 'passed'},
+            'failure',
+          ),
+        ).toEqual({
+          status: 'failure',
+          results: {[flavor]: 'failed', [other]: 'passed'},
+          'failed-flavors': [flavor],
+        });
+      },
+    );
+
+    it('retains known passes when the matrix already reports a failed configuration', () => {
+      expect(
+        results(
+          {'debug-result': 'passed', 'release-result': 'failed'},
+          bothFlavors,
+          {},
+          'failure',
+        ),
+      ).toEqual({
+        status: 'failure',
+        results: {Debug: 'passed', Release: 'failed'},
+        'failed-flavors': ['Release'],
+      });
+    });
   }
 
   it('does not retry when both configurations pass', () => {
