@@ -136,12 +136,11 @@ class ReactPlugin : Plugin<Project> {
       // library is still pending here. In composite/monorepo builds (e.g. rn-tester, where
       // ReactAndroid is a sibling) some library projects are already evaluated by this point; those
       // already define their own namespace, so skipping them is safe.
-      val isReactNativeBuiltFromSource by lazy { project.isReactNativeBuiltFromSource(extension) }
       project.rootProject.allprojects { subproject ->
         subproject.pluginManager.withPlugin("com.android.library") {
           if (!subproject.state.executed) {
             configureNamespaceForLibraries(subproject)
-            if (isReactNativeBuiltFromSource) {
+            if (project.isReactNativeBuiltFromSource(extension)) {
               configureBuildTypesForLibraries(subproject)
             }
             if (project.isStrictCxxApiEnabled) {

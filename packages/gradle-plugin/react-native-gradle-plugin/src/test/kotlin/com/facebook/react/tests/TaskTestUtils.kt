@@ -13,7 +13,6 @@ import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import org.assertj.core.api.Assertions.assertThat
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.testfixtures.ProjectBuilder
@@ -31,13 +30,6 @@ internal fun createProject(projectDir: File? = null): Project {
   project.plugins.apply("com.android.library")
   project.plugins.apply("com.facebook.react")
   return project
-}
-
-// AGP finalizes a project's DSL when the project is evaluated, and Gradle evaluates a project when
-// its tasks are looked up by name.
-internal fun evaluate(project: Project) {
-  project.getTasksByName("help", false)
-  assertThat(project.state.executed).isTrue()
 }
 
 internal inline fun <reified T : Task> createTestTask(

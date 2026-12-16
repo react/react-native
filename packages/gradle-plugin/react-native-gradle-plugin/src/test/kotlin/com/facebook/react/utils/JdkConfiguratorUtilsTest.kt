@@ -8,7 +8,6 @@
 package com.facebook.react.utils
 
 import com.android.build.api.dsl.CommonExtension
-import com.facebook.react.tests.evaluate
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
@@ -89,6 +88,13 @@ class JdkConfiguratorUtilsTest {
       namespace = "com.facebook.react.test.$name"
     }
     return project
+  }
+
+  // AGP finalizes a project's DSL when the project is evaluated, and Gradle evaluates a project
+  // when its tasks are looked up by name.
+  private fun evaluate(project: Project) {
+    project.getTasksByName("help", false)
+    assertThat(project.state.executed).isTrue()
   }
 
   private fun javaVersions(project: Project): List<JavaVersion> =

@@ -7,8 +7,6 @@
 
 package com.facebook.react.utils
 
-import com.android.build.api.dsl.AndroidSourceDirectorySet
-import com.android.build.api.dsl.AndroidSourceSet
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import com.facebook.react.ReactExtension
@@ -59,80 +57,22 @@ internal object AgpConfiguratorUtils {
    */
   fun configureBuildTypesForLibraries(project: Project) {
     project.extensions.getByType(LibraryAndroidComponentsExtension::class.java).finalizeDsl { ext ->
-      if (
-          ext.buildFeatures.prefab != true ||
-              ext.externalNativeBuild.cmake.path == null ||
-              !project.dependsOnReactNative() ||
-              ext.buildTypes.findByName("debugOptimized") != null ||
-              // Flavors can have release sources and dependencies of their own.
-              ext.productFlavors.isNotEmpty()
-      ) {
+      if (ext.buildFeatures.prefab != true || ext.buildTypes.findByName("debugOptimized") != null) {
         return@finalizeDsl
       }
-      val release = ext.buildTypes.getByName("release")
       ext.buildTypes.create("debugOptimized").apply {
-        initWith(release)
-        matchingFallbacks.add(0, "release")
-        externalNativeBuild {
-          cmake {
-            // Same as AGP's default for `release`. For this build type it would pick `Debug`.
-            if (
-                (ext.defaultConfig.externalNativeBuild.cmake.arguments + arguments).none {
-                  it.startsWith("-DCMAKE_BUILD_TYPE")
-                }
-            ) {
-              arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
-            }
-            // Keeps AGP from merging this native build with the `release` one, which would make
-            // `release` builds compile ReactAndroid's `debugOptimized` variant too.
-            arguments("-DREACT_NATIVE_LIBRARY_DEBUG_OPTIMIZED=True")
-          }
-        }
+        initWith(ext.buildTypes.getByName("release"))
+        matchingFallbacks += listOf("release")
+        // AGP's default for `release`.
+        externalNativeBuild { cmake { arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo") } }
       }
-
-      // `initWith` copies neither sources nor dependencies.
-      val releaseSources = ext.sourceSets.getByName("release")
-      val debugOptimizedSources = ext.sourceSets.getByName("debugOptimized")
-      debugOptimizedSources.setRoot("src/release")
-      sourceDirectories.forEach { directories ->
-        directories(debugOptimizedSources).directories.clear()
-        directories(debugOptimizedSources).directories += directories(releaseSources).directories
-      }
-      dependencyConfigurations.forEach { configurationName ->
-        project.configurations
-            .getByName(configurationName(debugOptimizedSources))
-            .extendsFrom(project.configurations.getByName(configurationName(releaseSources)))
+      // `initWith` doesn't copy the source folders.
+      ext.sourceSets.getByName("debugOptimized").apply {
+        setRoot("src/release")
+        jniLibs.directories += ext.sourceSets.getByName("release").jniLibs.directories
       }
     }
   }
-
-  private fun Project.dependsOnReactNative() =
-      configurations.any { configuration ->
-        configuration.dependencies.any { it.name == "react-android" || it.name == "react-native" }
-      }
-
-  // Without `kotlin`, because the Kotlin plugin adds a provider that can't be copied as a path.
-  private val sourceDirectories =
-      listOf<(AndroidSourceSet) -> AndroidSourceDirectorySet>(
-          AndroidSourceSet::java,
-          AndroidSourceSet::resources,
-          AndroidSourceSet::res,
-          AndroidSourceSet::assets,
-          AndroidSourceSet::aidl,
-          AndroidSourceSet::jniLibs,
-          AndroidSourceSet::shaders,
-          AndroidSourceSet::mlModels,
-      )
-
-  private val dependencyConfigurations =
-      listOf(
-          AndroidSourceSet::apiConfigurationName,
-          AndroidSourceSet::implementationConfigurationName,
-          AndroidSourceSet::compileOnlyConfigurationName,
-          AndroidSourceSet::compileOnlyApiConfigurationName,
-          AndroidSourceSet::runtimeOnlyConfigurationName,
-          AndroidSourceSet::annotationProcessorConfigurationName,
-      )
 
   fun configureBuildConfigFieldsForApp(project: Project, extension: ReactExtension) {
     val action =
