@@ -13,6 +13,7 @@
 import typeof DOMExceptionT from '../../../src/private/webapis/errors/DOMException';
 import typeof BlobT from '../Blob';
 import typeof FileT from '../File';
+import typeof FileReaderT from '../FileReader';
 
 type NativePart =
   | {type: 'blob', data: {blobId: string, offset: number, size: number}}
@@ -557,6 +558,142 @@ describe('Blob', function () {
       await expect(evicted.text()).rejects.toBeInstanceOf(DOMException);
     });
 
+    describe('FileReader.readAsArrayBuffer', () => {
+      let FileReader: FileReaderT;
+      let tasks: Array<() => void>;
+
+      const flushMicrotasks = async () => {
+        for (let turn = 0; turn < 10; turn++) {
+          await null;
+        }
+      };
+      const runTasks = async () => {
+        await flushMicrotasks();
+        for (const task of tasks.splice(0)) {
+          task();
+        }
+      };
+      const bytesOf = (result: unknown) =>
+        result instanceof ArrayBuffer
+          ? Array.from(new Uint8Array(result))
+          : null;
+
+      beforeEach(() => {
+        tasks = [];
+        global.nativeRuntimeScheduler = {
+          unstable_ImmediatePriority: 1,
+          unstable_scheduleCallback: (priority: number, task: () => void) => {
+            tasks.push(task);
+          },
+        };
+        FileReader = require('../FileReader').default;
+      });
+
+      afterEach(() => {
+        delete global.nativeRuntimeScheduler;
+      });
+
+      test('reads from the native module without base64', async () => {
+        const readAsDataURL = jest.spyOn(
+          require('../__mocks__/FileReaderModule').default,
+          'readAsDataURL',
+        );
+        const read = (blob: InstanceType<BlobT>) =>
+          new Promise<unknown>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsArrayBuffer(blob);
+            expect(reader.readyState).toBe(FileReader.LOADING);
+          });
+
+        const result = read(
+          new Blob([new Uint8Array([1, 2, 3, 4])]).slice(1, 3),
+        );
+        await runTasks();
+        expect(bytesOf(await result)).toEqual([2, 3]);
+
+        const evicted = new Blob([new Uint8Array([1, 2])]);
+        store.delete(evicted.data.blobId);
+        const failure = read(evicted);
+        await runTasks();
+        await expect(failure).rejects.toMatchObject({
+          name: 'NotReadableError',
+        });
+
+        expect(readAsDataURL).not.toHaveBeenCalled();
+        readAsDataURL.mockRestore();
+      });
+
+      test('fires events in a task after the read starts', async () => {
+        const reader = new FileReader();
+        reader.readAsArrayBuffer(new Blob([new Uint8Array([7, 8])]));
+        await flushMicrotasks();
+        expect(reader.readyState).toBe(FileReader.LOADING);
+        expect(reader.result).toBe(null);
+        expect(tasks).toHaveLength(1);
+
+        const events: Array<string> = [];
+        reader.onload = () => events.push('load');
+        reader.onloadend = () => events.push('loadend');
+        await runTasks();
+        expect(events).toEqual(['load', 'loadend']);
+        expect(reader.readyState).toBe(FileReader.DONE);
+        expect(bytesOf(reader.result)).toEqual([7, 8]);
+
+        const evicted = new Blob([new Uint8Array([1])]);
+        store.delete(evicted.data.blobId);
+        const failing = new FileReader();
+        failing.readAsArrayBuffer(evicted);
+        await flushMicrotasks();
+        expect(failing.readyState).toBe(FileReader.LOADING);
+
+        const failureEvents: Array<string> = [];
+        failing.onload = () => failureEvents.push('load');
+        failing.onerror = () => failureEvents.push('error');
+        failing.onloadend = () => failureEvents.push('loadend');
+        await runTasks();
+        expect(failureEvents).toEqual(['error', 'loadend']);
+        expect(failing.error?.name).toBe('NotReadableError');
+        expect(failing.result).toBe(null);
+      });
+
+      test('drops the result of an aborted or superseded read', async () => {
+        const aborted = new FileReader();
+        const abortedEvents: Array<string> = [];
+        aborted.onload = () => abortedEvents.push('load');
+        aborted.onabort = () => abortedEvents.push('abort');
+        aborted.onloadend = () => abortedEvents.push('loadend');
+        aborted.readAsArrayBuffer(new Blob([new Uint8Array([1])]));
+        aborted.abort();
+        await runTasks();
+        expect(abortedEvents).toEqual(['abort', 'loadend']);
+        expect(aborted.result).toBe(null);
+
+        const reused = new FileReader();
+        reused.readAsArrayBuffer(new Blob([new Uint8Array([1])]));
+        reused.abort();
+        reused.readAsArrayBuffer(new Blob([new Uint8Array([2, 3])]));
+        const loads: Array<unknown> = [];
+        reused.onload = () => loads.push(reused.result);
+        await runTasks();
+        expect(loads.map(bytesOf)).toEqual([[2, 3]]);
+      });
+
+      test('fires events from a timer without the runtime scheduler', async () => {
+        delete global.nativeRuntimeScheduler;
+
+        const reader = new FileReader();
+        reader.readAsArrayBuffer(new Blob([new Uint8Array([5])]));
+        await flushMicrotasks();
+        expect(reader.readyState).toBe(FileReader.LOADING);
+
+        jest.runOnlyPendingTimers();
+        expect(reader.readyState).toBe(FileReader.DONE);
+        expect(bytesOf(reader.result)).toEqual([5]);
+      });
+    });
+
     test('supports binary parts and read methods on File subclass', async () => {
       const file = new File([new Uint8Array([72, 105])], 'greeting.txt', {
         type: 'text/plain',
@@ -593,6 +730,37 @@ describe('Blob', function () {
       await expect(blob.arrayBuffer()).rejects.toThrow(
         'Blob has been closed and is no longer available',
       );
+    });
+
+    test('rejects with NotReadableError when the native read fails', async () => {
+      const readAsDataURL = jest
+        .spyOn(
+          require('../__mocks__/FileReaderModule').default,
+          'readAsDataURL',
+        )
+        .mockRejectedValueOnce(new Error('The specified blob is invalid'));
+
+      const failure = new Blob(['42']).arrayBuffer();
+      await expect(failure).rejects.toBeInstanceOf(DOMException);
+      await expect(failure).rejects.toMatchObject({
+        name: 'NotReadableError',
+        message: 'The specified blob is invalid',
+      });
+
+      readAsDataURL.mockRestore();
+    });
+
+    test('decodes the data after the last comma of the data URL', async () => {
+      const readAsDataURL = jest
+        .spyOn(
+          require('../__mocks__/FileReaderModule').default,
+          'readAsDataURL',
+        )
+        .mockResolvedValueOnce('data:text/plain,a=b;base64,AQID');
+
+      expect(Array.from(await new Blob(['42']).bytes())).toEqual([1, 2, 3]);
+
+      readAsDataURL.mockRestore();
     });
 
     test('throws for binary parts without passing them to the native module', () => {
