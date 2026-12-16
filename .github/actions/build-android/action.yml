@@ -55,6 +55,9 @@ runs:
         CCACHE_DISABLE: ${{ inputs.release-type == 'release' && '1' || '' }}
       shell: bash
       run: |
+        if [[ -z "$CCACHE_DISABLE" ]]; then
+          unset CCACHE_DISABLE
+        fi
         GRADLE_ARGS=()
         if [[ "${{ inputs.release-type }}" == "dry-run" ]]; then
           # dry-run: we only build ARM64 to save time/resources. Android E2E

@@ -8,6 +8,7 @@
  * @format
  */
 
+const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {runInNewContext} = require('node:vm');
@@ -386,4 +387,48 @@ describeLegacyCaller('stable-targeted Apple cache reuse', () => {
       }),
     ).toBe(prebuilt);
   });
+});
+
+it.each(['dry-run', 'nightly', 'release'])(
+  'uses the correct cache mode during %s compilation and publication',
+  releaseType => {
+    const build = read('actions/build-android/action.yml').runs.steps.find(
+      step => step.env?.CCACHE_DISABLE,
+    );
+    const disable = evaluate(build.env.CCACHE_DISABLE, {
+      inputs: {'release-type': releaseType},
+    });
+    const result = spawnSync(
+      '/bin/bash',
+      [
+        '-e',
+        '-c',
+        build.run.split('GRADLE_ARGS=()')[0] +
+          '\nprintf "%s" "${CCACHE_DISABLE-unset}"',
+      ],
+      {
+        encoding: 'utf8',
+        env: {...process.env, CCACHE_DISABLE: disable},
+      },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(releaseType === 'release' ? '1' : 'unset');
+    const setup = read('actions/build-npm-package/action.yml').runs.steps.find(
+      step => step.uses === './.github/actions/setup-gradle',
+    );
+    expect(
+      evaluate(setup.with['cache-disabled'], {
+        inputs: {'release-type': releaseType},
+      }),
+    ).toBe(releaseType === 'release');
+  },
+);
+
+describeLegacyCaller('unsigned CI prebuilds', () => {
+  it.each(['prebuild_dependencies', 'prebuild_core'])(
+    'withholds signing secrets from %s',
+    name => {
+      expect(read('workflows/test-ios.yml').jobs[name].secrets).toBeUndefined();
+    },
+  );
 });
