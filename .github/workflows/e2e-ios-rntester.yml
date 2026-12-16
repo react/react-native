@@ -7,19 +7,45 @@ permissions:
 on:
   workflow_call:
     inputs:
+      flavors:
+        description: 'JSON array of configurations to test'
+        type: string
+        default: '["Debug", "Release"]'
+      previous-results:
+        description: 'Results retained from an earlier test attempt in this run'
+        type: string
+        default: '{}'
       fail-on-error:
         type: boolean
         default: false
       retry-attempt:
         type: number
         default: 0
+    # Only omitted configurations can reuse a prior pass. Missing results for
+    # configurations attempted in this run remain eligible for retry.
     outputs:
       status:
-        description: 'The result of the E2E tests (success or failure)'
-        value: ${{ jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed' && 'success' || 'failure' }}
-      retryable:
-        description: 'Whether any flows failed or did not finish'
-        value: ${{ !(jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed') }}
+        description: 'Whether both configurations have passed E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') &&
+            'success' || 'failure'
+          }}
+      results:
+        description: 'Test results for both configurations, including earlier attempts'
+        value: >-
+          ${{ format('{{"Debug":"{0}","Release":"{1}"}}',
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
+      failed-flavors:
+        description: 'JSON array of configurations that still need successful E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '[]' || '["Release"]') ||
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '["Debug"]' || '["Debug","Release"]')
+          }}
 
 jobs:
   test:
@@ -37,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [Debug, Release]
+        flavor: ${{ fromJSON(inputs.flavors) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
