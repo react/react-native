@@ -19,6 +19,15 @@ namespace facebook::react {
 
 enum class ColorScheme : uint8_t { Light, Dark };
 
+enum class MediaFeature : uint8_t {
+  ColorScheme = 1 << 0,
+};
+
+/*
+ * A set of `MediaFeature` bits.
+ */
+using MediaFeatureSet = uint8_t;
+
 /*
  * The values that media queries, such as `(prefers-color-scheme: dark)`, read.
  */
@@ -26,6 +35,18 @@ struct MediaFeatures {
   ColorScheme colorScheme{ColorScheme::Light};
 
   bool operator==(const MediaFeatures &other) const = default;
+
+  /*
+   * Returns the media features that have a different value in `other`.
+   */
+  MediaFeatureSet differences(const MediaFeatures &other) const
+  {
+    MediaFeatureSet result = 0;
+    if (colorScheme != other.colorScheme) {
+      result |= static_cast<MediaFeatureSet>(MediaFeature::ColorScheme);
+    }
+    return result;
+  }
 };
 
 /*
