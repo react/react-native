@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1cc65a69b104bd3f1ea9fd6940756631>>
+ * @generated SignedSource<<d511f8533cc2ca82ef66e2b63a877ac6>>
  */
 
 /**
@@ -97,6 +97,8 @@ class NativeReactNativeFeatureFlags
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
+
+  bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
 
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
 

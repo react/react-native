@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bf1193851538df4568fa1c1e5bae822f>>
+ * @generated SignedSource<<9cfe050132235165b16bdbb0f9435dac>>
  */
 
 /**
@@ -144,6 +144,10 @@ bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {
 
 bool ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine() {
   return getAccessor().enableIOSTextBaselineOffsetPerLine();
+}
+
+bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
+  return getAccessor().enableIOSTextStorageWithoutNotifications();
 }
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {

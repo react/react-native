@@ -233,6 +233,20 @@ const blobA = new Blob();
 const textA = 'i \u2665 dogs';
 
 const blob = new Blob([blobA, textA]);
+const binaryBlob = new Blob(
+    [
+        new ArrayBuffer(4),
+        new Uint8Array([1, 2, 3]),
+        new DataView(new ArrayBuffer(2)),
+        blob,
+        textA,
+    ],
+    { type: 'application/octet-stream' },
+);
+const blobArrayBuffer: Promise<ArrayBuffer> = binaryBlob.arrayBuffer();
+const blobBytes: Promise<Uint8Array> = binaryBlob.bytes();
+const blobText: Promise<string> = binaryBlob.text();
+console.log(blobArrayBuffer, blobBytes, blobText);
 
 const reader = new FileReader();
 

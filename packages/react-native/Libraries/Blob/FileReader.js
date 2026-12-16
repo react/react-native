@@ -18,8 +18,8 @@ import {
 } from '../../src/private/webapis/dom/events/EventHandlerAttributes';
 import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import DOMException from '../../src/private/webapis/errors/DOMException';
+import BlobManager from './BlobManager';
 import NativeFileReaderModule from './NativeFileReaderModule';
-import {toByteArray} from 'base64-js';
 
 type ReadyState =
   | 0 // EMPTY
@@ -31,6 +31,20 @@ type ReaderResult = string | ArrayBuffer;
 const EMPTY = 0;
 const LOADING = 1;
 const DONE = 2;
+
+// `setTimeout` waits for the next frame, so the task goes to the runtime
+// scheduler where it is installed.
+function queueTask(task: () => void): void {
+  const scheduler = global.nativeRuntimeScheduler;
+  if (scheduler != null) {
+    scheduler.unstable_scheduleCallback(
+      scheduler.unstable_ImmediatePriority,
+      task,
+    );
+  } else {
+    setTimeout(task, 0);
+  }
+}
 
 class FileReader extends EventTarget {
   static EMPTY: number = EMPTY;
@@ -123,28 +137,33 @@ class FileReader extends EventTarget {
       this._blob = blob;
     }
 
-    NativeFileReaderModule.readAsDataURL(blob.data).then(
-      (text: string) => {
+    const settle = (setOutcome: () => void) => {
+      const dispatchOutcome = () => {
         if (readId !== this._readId) {
           return;
         }
         this._blob = null;
-
-        const base64 = text.split(',')[1];
-        const typedArray = toByteArray(base64);
-
-        // $FlowFixMe[incompatible-type]
-        this._result = typedArray.buffer;
+        setOutcome();
         this._setReadyState(DONE);
-      },
-      error => {
-        if (readId !== this._readId) {
-          return;
-        }
-        this._blob = null;
-        this._error = this._toDOMException(error);
-        this._setReadyState(DONE);
-      },
+      };
+      if (BlobManager.readsArrayBufferSynchronously) {
+        // Events fire from a later task, as they do after an asynchronous
+        // native read: a handler attached once the read starts still runs.
+        queueTask(dispatchOutcome);
+      } else {
+        dispatchOutcome();
+      }
+    };
+
+    BlobManager.readAsArrayBuffer(blob.data).then(
+      (buffer: ArrayBuffer) =>
+        settle(() => {
+          this._result = buffer;
+        }),
+      error =>
+        settle(() => {
+          this._error = this._toDOMException(error);
+        }),
     );
   }
 

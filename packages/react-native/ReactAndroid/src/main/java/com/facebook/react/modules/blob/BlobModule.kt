@@ -15,6 +15,7 @@ import android.webkit.MimeTypeMap
 import com.facebook.fbreact.specs.NativeBlobModuleSpec
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.ArrayBuffer
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
@@ -36,6 +37,7 @@ import java.util.ArrayList
 import java.util.Arrays
 import java.util.HashMap
 import java.util.UUID
+import kotlin.math.floor
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okio.ByteString
@@ -325,6 +327,79 @@ public class BlobModule(reactContext: ReactApplicationContext) :
     }
     store(buffer.array(), blobId)
   }
+
+  public override fun createFromPartsWithBuffer(
+      parts: ReadableArray,
+      buffer: ArrayBuffer,
+      blobId: String,
+  ): Double = createFromPartsWithBuffer(parts, buffer.bytes, blobId).toDouble()
+
+  internal fun createFromPartsWithBuffer(
+      parts: ReadableArray,
+      buffer: ByteBuffer,
+      blobId: String,
+  ): Int {
+    var totalSize = 0
+    val partList = ArrayList<ByteArray>(parts.size())
+
+    for (i in 0 until parts.size()) {
+      val part = checkNotNull(parts.getMap(i))
+      val bytes =
+          when (val type = part.getString("type")) {
+            "blob" -> {
+              val blob = checkNotNull(part.getMap("data"))
+              val range =
+                  requireNotNull(
+                      resolveRange(
+                          checkNotNull(blob.getString("blobId")),
+                          blob.getDouble("offset"),
+                          blob.getDouble("size"),
+                      )
+                  ) {
+                    "Invalid blob part"
+                  }
+              ByteArray(range.remaining()).also { range.get(it) }
+            }
+            "string" -> checkNotNull(part.getString("data")).toByteArray(Charsets.UTF_8)
+            "buffer" -> {
+              val offset = part.getDouble("offset")
+              val size = part.getDouble("size")
+              require(isByteRange(offset, size, buffer.capacity())) { "Invalid buffer part" }
+              val source = buffer.duplicate()
+              source.clear()
+              source.position(offset.toInt())
+              ByteArray(size.toInt()).also { source.get(it) }
+            }
+            else -> throw IllegalArgumentException("Invalid type for blob: $type")
+          }
+      totalSize = Math.addExact(totalSize, bytes.size)
+      partList.add(bytes)
+    }
+
+    val data =
+        partList.singleOrNull()
+            ?: ByteBuffer.allocate(totalSize).apply { partList.forEach { put(it) } }.array()
+    store(data, blobId)
+    return data.size
+  }
+
+  public override fun getArrayBuffer(blobId: String, offset: Double, size: Double): ArrayBuffer? =
+      resolveRange(blobId, offset, size)?.let { ArrayBuffer.arrayBufferWithCopiedBytes(it) }
+
+  internal fun resolveRange(blobId: String, offset: Double, size: Double): ByteBuffer? {
+    val data = synchronized(blobs) { blobs[blobId] }
+    if (data == null || !isByteRange(offset, size, data.size)) {
+      return null
+    }
+    return ByteBuffer.wrap(data, offset.toInt(), size.toInt())
+  }
+
+  private fun isByteRange(offset: Double, size: Double, length: Int): Boolean =
+      offset >= 0 &&
+          size >= 0 &&
+          floor(offset) == offset &&
+          floor(size) == size &&
+          offset + size <= length
 
   public override fun release(blobId: String) {
     remove(blobId)
