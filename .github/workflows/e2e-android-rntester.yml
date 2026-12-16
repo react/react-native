@@ -59,7 +59,16 @@ jobs:
       fail-fast: false
       matrix:
         flavor: ${{ fromJSON(inputs.flavors) }}
+    env:
+      TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
+      - name: Validate test configuration
+        shell: bash
+        run: |
+          case "$TEST_FLAVOR" in
+            debug|release) ;;
+            *) echo '::error::Unsupported test configuration'; exit 1 ;;
+          esac
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup node.js
@@ -72,7 +81,7 @@ jobs:
           name: rntester-${{ matrix.flavor }}
           path: ./packages/rn-tester/android/app/build/outputs/apk/${{ matrix.flavor }}/
       - name: Print folder structure
-        run: ls -lR ./packages/rn-tester/android/app/build/outputs/apk/${{ matrix.flavor }}/
+        run: ls -lR ./packages/rn-tester/android/app/build/outputs/apk/$TEST_FLAVOR/
       - name: Download previous per-flow test state
         if: ${{ inputs.retry-attempt > 0 }}
         continue-on-error: true

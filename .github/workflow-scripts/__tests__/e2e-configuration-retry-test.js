@@ -8,6 +8,7 @@
  * @format
  */
 
+const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {runInNewContext} = require('node:vm');
@@ -258,5 +259,43 @@ describe.each([
         }),
       ).toBe(false);
     }
+  });
+});
+
+describe.each([
+  'e2e-ios-rntester.yml',
+  'e2e-android-rntester.yml',
+  'e2e-ios-templateapp.yml',
+  'e2e-android-templateapp.yml',
+])('%s input boundary', filename => {
+  const workflow = readWorkflow(filename);
+  const validate = workflow.jobs.test.steps[0];
+  it.each([
+    '$(touch /tmp/rn-flavor-injection)',
+    'debug; exit 0',
+    'Debug\nRelease',
+    '../release',
+    'unknown',
+    '',
+  ])('rejects invalid flavor %s before setup', flavor => {
+    const result = spawnSync('/bin/bash', ['-e', '-c', validate.run], {
+      env: {...process.env, TEST_FLAVOR: flavor},
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(1);
+  });
+  it.each(
+    filename.includes('-ios-') ? ['Debug', 'Release'] : ['debug', 'release'],
+  )('accepts existing flavor %s', flavor => {
+    expect(
+      spawnSync('/bin/bash', ['-e', '-c', validate.run], {
+        env: {...process.env, TEST_FLAVOR: flavor},
+      }).status,
+    ).toBe(0);
+  });
+  it('passes the flavor through env and never interpolates it in shell source', () => {
+    expect(workflow.jobs.test.env.TEST_FLAVOR).toBe('${{ matrix.flavor }}');
+    for (const step of workflow.jobs.test.steps)
+      expect(step.run || '').not.toMatch(/\$\{\{\s*matrix\.flavor/);
   });
 });

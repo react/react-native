@@ -64,7 +64,16 @@ jobs:
       fail-fast: false
       matrix:
         flavor: ${{ fromJSON(inputs.flavors) }}
+    env:
+      TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
+      - name: Validate test configuration
+        shell: bash
+        run: |
+          case "$TEST_FLAVOR" in
+            Debug|Release) ;;
+            *) echo '::error::Unsupported test configuration'; exit 1 ;;
+          esac
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download previous per-flow test state
@@ -138,14 +147,14 @@ jobs:
           if [[ "${{ steps.test-state.outputs.should-run }}" == "false" || "${{ steps.run-tests.outcome }}" == "success" ]]; then
             RESULT=passed
           elif [[ "${{ steps.download-app.outcome }}" == "failure" ]]; then
-            echo "::error::RNTesterApp-NewArch-${{ matrix.flavor }} is missing. Check the test_rntester (${{ matrix.flavor }}) job."
+            echo "::error::RNTesterApp-NewArch-$TEST_FLAVOR is missing. Check the test_rntester ($TEST_FLAVOR) job."
             RESULT=failed
           elif [[ -f "$STATE" ]] && jq -e 'any(.flows[]; .status == "failed")' "$STATE" > /dev/null; then
             RESULT=failed
           else
             RESULT=incomplete
           fi
-          FLAVOR=$(echo "${{ matrix.flavor }}" | tr '[:upper:]' '[:lower:]')
+          FLAVOR=$(echo "$TEST_FLAVOR" | tr '[:upper:]' '[:lower:]')
           echo "Result: $RESULT"
           echo "$FLAVOR-result=$RESULT" >> "$GITHUB_OUTPUT"
       - name: Report status
