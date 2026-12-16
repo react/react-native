@@ -749,6 +749,60 @@ describe('IntersectionObserver', () => {
       expect(reportedObserver).toBe(observer);
     });
 
+    describe('callback errors', () => {
+      const originalConsoleError = console.error;
+      let rootToDestroy: ?Fantom.Root;
+      let firstObserver: ?IntersectionObserver;
+      let secondObserver: ?IntersectionObserver;
+
+      afterEach(() => {
+        Object.defineProperty(console, 'error', {value: originalConsoleError});
+        Fantom.runTask(() => {
+          firstObserver?.disconnect();
+          secondObserver?.disconnect();
+          rootToDestroy?.destroy();
+        });
+      });
+
+      it('logs the original error and still notifies other observers', () => {
+        const nodeRef = createRef<HostInstance>();
+        const root = Fantom.createRoot();
+        rootToDestroy = root;
+        Fantom.runTask(() => {
+          root.render(<View style={{width: 100, height: 100}} ref={nodeRef} />);
+        });
+        const node = nullthrows(nodeRef.current);
+        const error = new Error('IntersectionObserver callback failed');
+        const notifiedObservers: Set<IntersectionObserver> = new Set();
+        const callback = (
+          _entries: ReadonlyArray<IntersectionObserverEntry>,
+          notifiedObserver: IntersectionObserver,
+        ) => {
+          const isFirstDelivery = notifiedObservers.size === 0;
+          notifiedObservers.add(notifiedObserver);
+          if (isFirstDelivery) {
+            throw error;
+          }
+        };
+        const observer1 = new IntersectionObserver(callback);
+        firstObserver = observer1;
+        const observer2 = new IntersectionObserver(callback);
+        secondObserver = observer2;
+        const errorSpy = jest.fn();
+        Object.defineProperty(console, 'error', {value: errorSpy});
+
+        Fantom.runTask(() => {
+          observer1.observe(node);
+          observer2.observe(node);
+        });
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy.mock.lastCall[0]).toBe(error);
+        expect(notifiedObservers.has(observer1)).toBe(true);
+        expect(notifiedObservers.has(observer2)).toBe(true);
+      });
+    });
+
     it('should ignore subsequent calls to observe a target already being observed', () => {
       const nodeRef = createRef<HostInstance>();
 

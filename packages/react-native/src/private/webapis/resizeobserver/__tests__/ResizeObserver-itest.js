@@ -2635,10 +2635,11 @@ describe('ResizeObserver', () => {
 
         const node = nullthrows(nodeRef.current);
         const events: Array<string> = [];
+        const error = new Error('observer 1 failed');
         const callback1: ResizeObserverMockCallback = jest.fn(() => {
           events.push('throwing observer');
           queueMicrotask(() => events.push('microtask'));
-          throw new Error('observer 1 failed');
+          throw error;
         });
         const callback2 = jest.fn(() => events.push('second observer'));
 
@@ -2659,7 +2660,8 @@ describe('ResizeObserver', () => {
           'microtask',
           'second observer',
         ]);
-        expect(errorSpy).toHaveBeenCalled();
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy.mock.lastCall[0]).toBe(error);
       });
 
       it('should abort pending work when reporting an observer error throws', () => {

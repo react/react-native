@@ -89,6 +89,52 @@ describe('PerformanceObserver', () => {
     expect(callback.mock.calls[0][1]).toBe(observer);
   });
 
+  describe('callback errors', () => {
+    const originalConsoleError = console.error;
+    const markName = 'observer-callback-error';
+    const measureName = 'pending-observer-delivery';
+    let markObserver: ?PerformanceObserver;
+    let measureObserver: ?PerformanceObserver;
+
+    afterEach(() => {
+      Object.defineProperty(console, 'error', {value: originalConsoleError});
+      markObserver?.disconnect();
+      measureObserver?.disconnect();
+      performance.clearMarks(markName);
+      performance.clearMeasures(measureName);
+    });
+
+    it('logs the original error and still notifies other observers', () => {
+      const error = new Error('PerformanceObserver callback failed');
+      const errorSpy = jest.fn();
+      Object.defineProperty(console, 'error', {value: errorSpy});
+
+      const throwingObserver = new PerformanceObserver(() => {
+        throw error;
+      });
+      markObserver = throwingObserver;
+      const measureCallback = jest.fn();
+      const otherObserver = new PerformanceObserver(measureCallback);
+      measureObserver = otherObserver;
+
+      Fantom.runTask(() => {
+        throwingObserver.observe({type: 'mark'});
+        otherObserver.observe({type: 'measure'});
+        performance.mark(markName);
+        performance.measure(measureName, {start: markName});
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.lastCall[0]).toBe(error);
+      expect(measureCallback).toHaveBeenCalledTimes(1);
+      const entries: PerformanceObserverEntryList =
+        measureCallback.mock.lastCall[0];
+      expect(entries.getEntries().map(entry => entry.name)).toEqual([
+        measureName,
+      ]);
+    });
+  });
+
   // eslint-disable-next-line jest/no-disabled-tests
   it.skip('provides the same performance entry references from mark/measure to all observers', () => {
     const callback1 = jest.fn();
