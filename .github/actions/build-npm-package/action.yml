@@ -51,6 +51,7 @@ runs:
     - name: Setup gradle
       uses: ./.github/actions/setup-gradle
       with:
+        cache-disabled: ${{ inputs.release-type == 'release' }}
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
     - name: Setup node.js
       uses: ./.github/actions/setup-node

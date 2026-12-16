@@ -10,13 +10,11 @@ on:
 jobs:
   prebuild_dependencies:
     uses: ./.github/workflows/prebuild-ios-dependencies.yml
-    secrets: inherit
 
   prebuild_core:
     uses: ./.github/workflows/prebuild-ios-core.yml
     with:
-      use-hermes-prebuilt: ${{ !endsWith(github.ref_name, '-stable') }}
-    secrets: inherit
+      use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
     needs: [prebuild_dependencies]
 
   test_rntester:
