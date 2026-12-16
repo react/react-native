@@ -5,9 +5,328 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <yoga/algorithm/AbsoluteLayout.h>
+#include <yoga/algorithm/BoundAxis.h>
+#include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/TrailingPosition.h>
 #include <yoga/algorithm/grid/GridLayout.h>
+#include <yoga/algorithm/grid/TrackSizing.h>
 
 namespace facebook::yoga {
+
+void calculateGridLayoutInternal(
+    Node* node,
+    float availableWidth,
+    float availableHeight,
+    Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool performLayout,
+    LayoutPassReason /*reason*/,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  const auto& nodeStyle = node->style();
+  const Direction direction = node->resolveDirection(ownerDirection);
+  const float marginInline =
+      nodeStyle.computeMarginForAxis(FlexDirection::Row, ownerWidth);
+  const float marginBlock =
+      nodeStyle.computeMarginForAxis(FlexDirection::Column, ownerWidth);
+  const float paddingAndBorderInline =
+      paddingAndBorderForAxis(node, FlexDirection::Row, direction, ownerWidth);
+  const float paddingAndBorderBlock = paddingAndBorderForAxis(
+      node, FlexDirection::Column, direction, ownerWidth);
+  const float availableInnerWidth = calculateAvailableInnerDimension(
+      node,
+      direction,
+      Dimension::Width,
+      availableWidth - marginInline,
+      paddingAndBorderInline,
+      ownerWidth,
+      ownerWidth);
+  const float availableInnerHeight = calculateAvailableInnerDimension(
+      node,
+      direction,
+      Dimension::Height,
+      availableHeight - marginBlock,
+      paddingAndBorderBlock,
+      ownerHeight,
+      ownerWidth);
+  auto widthIsDefinite =
+      (widthSizingMode == SizingMode::StretchFit &&
+       yoga::isDefined(availableWidth));
+  auto heightIsDefinite =
+      (heightSizingMode == SizingMode::StretchFit &&
+       yoga::isDefined(availableHeight));
+
+  // 11. Grid Layout Algorithm
+  // Step 1: Run the Grid Item Placement Algorithm to resolve the placement of
+  // all grid items in the grid.
+  auto autoPlacement = ResolvedAutoPlacement::resolveGridItemPlacements(node);
+  for (auto& item : autoPlacement.gridItems) {
+    item.node->processDimensions();
+  }
+  // Create a track for every row and column of the implicit grid
+  auto gridTracks = createGridTracks(node, autoPlacement);
+
+  // Step 2: Find the size of the grid container, per § 5.2 Sizing Grid
+  // Containers. If grid container size is not definite, we have to run the
+  // track sizing algorithm to find the size of the grid container. Note: During
+  // this phase, cyclic <percentage>s in track sizes are treated as auto.
+  float containerInnerWidth =
+      widthIsDefinite ? availableInnerWidth : YGUndefined;
+  float containerInnerHeight =
+      heightIsDefinite ? availableInnerHeight : YGUndefined;
+  auto& rowTracks = gridTracks.rowTracks;
+  auto& columnTracks = gridTracks.columnTracks;
+  auto& gridItems = autoPlacement.gridItems;
+  bool needsSecondTrackSizingPass = true;
+
+  if (!widthIsDefinite || !heightIsDefinite) {
+    auto trackSizing = TrackSizing(
+        node,
+        columnTracks,
+        rowTracks,
+        containerInnerWidth,
+        containerInnerHeight,
+        direction);
+
+    trackSizing.runGridSizingAlgorithm();
+
+    bool containerSizeChanged = false;
+
+    if (!widthIsDefinite) {
+      auto totalTrackWidth = trackSizing.getTotalBaseSize(Dimension::Width);
+      containerInnerWidth = boundAxis(
+          node,
+          FlexDirection::Row,
+          direction,
+          totalTrackWidth,
+          ownerWidth,
+          ownerWidth);
+      if (containerInnerWidth != totalTrackWidth) {
+        containerSizeChanged = true;
+      }
+    }
+
+    if (!heightIsDefinite) {
+      auto totalTrackHeight = trackSizing.getTotalBaseSize(Dimension::Height);
+      containerInnerHeight = boundAxis(
+          node,
+          FlexDirection::Column,
+          direction,
+          totalTrackHeight,
+          ownerHeight,
+          ownerWidth);
+      if (containerInnerHeight != totalTrackHeight) {
+        containerSizeChanged = true;
+      }
+    }
+
+    // We need to run track sizing again if:
+    // 1. The container size changed due to min/max bounds or
+    // 2. There are percentage tracks in indefinite dimensions that need
+    // resolution
+    bool hasPercentageTracksNeedingResolution =
+        (!widthIsDefinite &&
+         trackSizing.hasPercentageTracks(Dimension::Width)) ||
+        (!heightIsDefinite &&
+         trackSizing.hasPercentageTracks(Dimension::Height));
+    needsSecondTrackSizingPass =
+        containerSizeChanged || hasPercentageTracksNeedingResolution;
+  }
+
+  node->setLayoutMeasuredDimension(
+      boundAxis(
+          node,
+          FlexDirection::Row,
+          direction,
+          containerInnerWidth + paddingAndBorderInline,
+          ownerWidth,
+          ownerWidth),
+      Dimension::Width);
+
+  node->setLayoutMeasuredDimension(
+      boundAxis(
+          node,
+          FlexDirection::Column,
+          direction,
+          containerInnerHeight + paddingAndBorderBlock,
+          ownerHeight,
+          ownerWidth),
+      Dimension::Height);
+
+  // If we are not performing layout, we can return early after sizing the grid
+  // container.
+  if (!performLayout) {
+    return;
+  }
+
+  // Initialize track sizing with the final container size
+  auto trackSizing = TrackSizing(
+      node,
+      columnTracks,
+      rowTracks,
+      containerInnerWidth,
+      containerInnerHeight,
+      direction);
+
+  // Step 3: Given the resulting grid container size, run the Grid Sizing
+  // Algorithm to size the grid. Run track sizing with the new container
+  // dimensions Note: During this phase, <percentage>s in track sizes are
+  // resolved against the grid container size.
+
+  // Run track sizing with the final size unless the first run already used it:
+  // when both dimensions were definite no run has happened yet, and after a
+  // first run another is needed only if the size was clamped or a percentage
+  // track has to resolve.
+  if (needsSecondTrackSizingPass) {
+    trackSizing.runGridSizingAlgorithm();
+  }
+
+  // Step 4: Lay out the grid items into their respective containing blocks.
+  // Each grid area’s width and height are considered definite for this purpose.
+  float leadingPaddingAndBorderInline =
+      nodeStyle.computeInlineStartPadding(
+          FlexDirection::Row, direction, ownerWidth) +
+      nodeStyle.computeInlineStartBorder(FlexDirection::Row, direction);
+  float leadingPaddingAndBorderBlock =
+      nodeStyle.computeInlineStartPadding(
+          FlexDirection::Column, direction, ownerWidth) +
+      nodeStyle.computeInlineStartBorder(FlexDirection::Column, direction);
+
+  const float columnGap =
+      nodeStyle.computeGapForDimension(Dimension::Width, containerInnerWidth);
+  const float rowGap =
+      nodeStyle.computeGapForDimension(Dimension::Height, containerInnerHeight);
+
+  std::vector<float> columnGridLineOffsets;
+  columnGridLineOffsets.reserve(columnTracks.size() + 1);
+  columnGridLineOffsets.push_back(0.0f);
+  for (size_t i = 0; i < columnTracks.size(); i++) {
+    float offset = columnGridLineOffsets[i] + columnTracks[i].baseSize;
+    if (i < columnTracks.size() - 1) {
+      offset += columnGap;
+    }
+    columnGridLineOffsets.push_back(offset);
+  }
+
+  std::vector<float> rowGridLineOffsets;
+  rowGridLineOffsets.reserve(rowTracks.size() + 1);
+  rowGridLineOffsets.push_back(0.0f);
+  for (size_t i = 0; i < rowTracks.size(); i++) {
+    float offset = rowGridLineOffsets[i] + rowTracks[i].baseSize;
+    if (i < rowTracks.size() - 1) {
+      offset += rowGap;
+    }
+    rowGridLineOffsets.push_back(offset);
+  }
+
+  for (auto& item : gridItems) {
+    // grid line offsets include the gap after each track (except the last).
+    // so we subtract the trailing gap for items that do not end at the last
+    // track.
+    float containingBlockWidth = columnGridLineOffsets[item.columnEnd] -
+        columnGridLineOffsets[item.columnStart];
+    if (item.columnEnd < columnTracks.size()) {
+      containingBlockWidth -= columnGap;
+    }
+    float containingBlockHeight =
+        rowGridLineOffsets[item.rowEnd] - rowGridLineOffsets[item.rowStart];
+    if (item.rowEnd < rowTracks.size()) {
+      containingBlockHeight -= rowGap;
+    }
+    float gridItemInlineStart = columnGridLineOffsets[item.columnStart];
+    float gridItemBlockStart = rowGridLineOffsets[item.rowStart];
+    const auto& itemStyle = item.node->style();
+
+    const auto marginInlineStart = itemStyle.computeInlineStartMargin(
+        FlexDirection::Row, direction, containingBlockWidth);
+    const auto marginBlockStart = itemStyle.computeInlineStartMargin(
+        FlexDirection::Column, direction, containingBlockWidth);
+
+    auto itemConstraints = trackSizing.calculateItemConstraints(
+        item, containingBlockWidth, containingBlockHeight);
+
+    calculateLayoutInternal(
+        item.node,
+        itemConstraints.width,
+        itemConstraints.height,
+        direction,
+        itemConstraints.widthSizingMode,
+        itemConstraints.heightSizingMode,
+        containingBlockWidth,
+        containingBlockHeight,
+        true,
+        LayoutPassReason::kGridLayout,
+        layoutMarkerData,
+        depth,
+        generationCount);
+
+    float finalLeft =
+        leadingPaddingAndBorderInline + gridItemInlineStart + marginInlineStart;
+
+    if (direction == Direction::RTL) {
+      finalLeft = getPositionOfOppositeEdge(
+          finalLeft, FlexDirection::Row, node, item.node);
+    }
+
+    // Add relative position offset for relatively positioned items.
+    // For RTL, the relative position is in logical coordinates so we subtract
+    // it from the physical left.
+    float relativePositionInline = item.node->relativePosition(
+        FlexDirection::Row, direction, containingBlockWidth);
+    if (direction == Direction::RTL) {
+      item.node->setLayoutPosition(
+          finalLeft - relativePositionInline, PhysicalEdge::Left);
+    } else {
+      item.node->setLayoutPosition(
+          finalLeft + relativePositionInline, PhysicalEdge::Left);
+    }
+
+    float finalTop =
+        gridItemBlockStart + marginBlockStart + leadingPaddingAndBorderBlock;
+
+    // Add relative position offset for relatively positioned items
+    float relativePositionBlock = item.node->relativePosition(
+        FlexDirection::Column, direction, containingBlockHeight);
+    item.node->setLayoutPosition(
+        finalTop + relativePositionBlock, PhysicalEdge::Top);
+  }
+
+  for (auto child : node->getLayoutChildren()) {
+    if (child->style().display() == Display::None) {
+      zeroOutLayoutRecursively(child);
+      child->setHasNewLayout(true);
+      child->setDirty(false);
+    } else if (child->style().positionType() == PositionType::Absolute) {
+      // Resolve the dimensions here because the containing block, which lays
+      // the child out, may be an ancestor
+      child->processDimensions();
+    }
+  }
+
+  // Lay out the absolutely positioned descendants that this node is the
+  // containing block of, against its padding box. A child's grid lines do not
+  // yet select a grid area as its containing block (css-grid-1 §9.1).
+  if (nodeStyle.positionType() != PositionType::Static ||
+      node->alwaysFormsContainingBlock() || depth == 1) {
+    layoutAbsoluteDescendants(
+        node,
+        node,
+        widthSizingMode,
+        direction,
+        layoutMarkerData,
+        depth,
+        generationCount,
+        0.0f,
+        0.0f,
+        availableInnerWidth,
+        availableInnerHeight);
+  }
+}
 
 GridTracks createGridTracks(
     yoga::Node* node,

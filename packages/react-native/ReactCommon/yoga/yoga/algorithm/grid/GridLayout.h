@@ -7,14 +7,30 @@
 
 #pragma once
 
+#include <yoga/Yoga.h>
 #include <yoga/algorithm/grid/AutoPlacement.h>
 #include <yoga/algorithm/grid/GridTrack.h>
+#include <yoga/event/event.h>
 #include <yoga/node/Node.h>
 #include <vector>
 
 namespace facebook::yoga {
 
-// The tracks of a grid container, in order, columns and rows
+void calculateGridLayoutInternal(
+    yoga::Node* node,
+    float availableWidth,
+    float availableHeight,
+    Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool performLayout,
+    LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount);
+
 struct GridTracks {
   std::vector<GridTrack> columnTracks;
   std::vector<GridTrack> rowTracks;
