@@ -48,6 +48,14 @@ export type TextPropsIOS = {
   adjustsFontSizeToFit?: ?boolean,
 
   /**
+   * Smallest possible font scale when `adjustsFontSizeToFit` is enabled
+   * (values 0.01-1.0).
+   *
+   * @platform ios
+   */
+  minimumFontScale?: ?number,
+
+  /**
    * The [Dynamic Type](https://developer.apple.com/documentation/uikit/uifont/textstyle)
    * ramp to apply.
    *
@@ -117,6 +125,12 @@ export type TextPropsAndroid = {
    */
   textBreakStrategy?: ?('balanced' | 'highQuality' | 'simple'),
 
+  /**
+   * Whether fonts should be scaled down to fit style constraints.
+   *
+   * @default `false`
+   * @platform android
+   */
   adjustsFontSizeToFit?: ?boolean,
 
   /**
