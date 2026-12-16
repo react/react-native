@@ -21,14 +21,14 @@ runs:
           HERMES_VERSION=$(node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js" packages/react-native/package.json)
           if [ "$HERMES_VERSION" == "0.0.0" ]; then
             bash "$GITHUB_ACTION_PATH/../../workflow-scripts/retry-command.sh" bash -eo pipefail -c '
-              HERMES_VERSION=$(curl --fail --silent --show-error --max-time 30 https://registry.npmjs.org/hermes-compiler/latest-v1 | node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js")
+              HERMES_VERSION=$(curl --fail --silent --show-error --connect-timeout 15 --max-time 30 https://registry.npmjs.org/hermes-compiler/latest-v1 | node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js")
               test -n "$HERMES_VERSION"
               echo "version=$HERMES_VERSION" >> "$GITHUB_OUTPUT"
             '
             exit 0
           fi
         else
-          HERMES_VERSION=$(sed -n 's/^HERMES_VERSION_NAME=//p' packages/react-native/sdks/hermes-engine/version.properties)
+          HERMES_VERSION=$(node "$GITHUB_ACTION_PATH/../../workflow-scripts/read-hermes-version.js" --properties packages/react-native/sdks/hermes-engine/version.properties)
         fi
         test -n "$HERMES_VERSION"
         echo "version=$HERMES_VERSION" >> "$GITHUB_OUTPUT"

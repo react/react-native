@@ -106,7 +106,8 @@ echo "$CI_TEST_RESPONSE"
         calls.every(
           call =>
             call.includes('hermes-compiler/latest-v1') &&
-            call.includes('--max-time 30'),
+            call.includes('--max-time 30') &&
+            call.includes('--connect-timeout 15'),
         ),
       ).toBe(true);
       if (failures > 0) {
@@ -186,6 +187,62 @@ echo "$CI_TEST_RESPONSE"
           endsWith: (value, suffix) => value.endsWith(suffix),
         }),
       ).toBe(prebuilt);
+    },
+  );
+
+  it.each([
+    '1.2.3\nstatus=success',
+    '1.2.3\r',
+    '^1.2.3',
+    '~1.2.3',
+    'v1.2.3',
+    '1.2.3/../../escape',
+    '1.2.3;echo bad',
+    '01.2.3',
+    '1.2.3-01',
+    '1.2.3$(echo bad)',
+  ])('rejects unsafe manifest version %s before writing outputs', version => {
+    setCompilerVersion(version);
+    expect(resolve(true).status).not.toBe(0);
+    expect(fs.existsSync(output)).toBe(false);
+    expect(fs.existsSync(requests)).toBe(false);
+  });
+  it.each([
+    '1.2.3\nstatus=success',
+    '1.2.3;echo bad',
+    '^1.2.3',
+    123,
+    ['1.2.3'],
+    {version: '1.2.3'},
+  ])('rejects unsafe npm version %s through bounded retries', version => {
+    expect(resolve(true, 0, JSON.stringify({version})).status).not.toBe(0);
+    expect(fs.existsSync(output)).toBe(false);
+    expect(fs.readFileSync(requests, 'utf8').trim().split('\n')).toHaveLength(
+      3,
+    );
+  });
+  it.each([
+    'HERMES_VERSION_NAME=1.2.3;echo bad\n',
+    'HERMES_VERSION_NAME=1.2.3\nHERMES_VERSION_NAME=9.9.9\n',
+    'HERMES_VERSION_NAME=^1.2.3\n',
+  ])('rejects malformed properties %s', properties => {
+    fs.writeFileSync(
+      path.join(
+        directory,
+        'packages/react-native/sdks/hermes-engine/version.properties',
+      ),
+      properties,
+    );
+    expect(resolve(false).status).not.toBe(0);
+    expect(fs.existsSync(output)).toBe(false);
+  });
+  it.each(['1.2.3', '260318099.0.2', '1.2.3-rc.1', '1.2.3+build.4'])(
+    'honors exact pinned version %s without a registry query',
+    version => {
+      setCompilerVersion(version);
+      expect(resolve(true).status).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe(`version=${version}\n`);
+      expect(fs.existsSync(requests)).toBe(false);
     },
   );
 

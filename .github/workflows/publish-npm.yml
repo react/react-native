@@ -83,7 +83,7 @@ jobs:
       version: ${{ steps.hermes-version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Resolve Hermes version
         id: hermes-version
         uses: ./.github/actions/resolve-hermes-version
@@ -110,7 +110,7 @@ jobs:
     with:
       allow-cache: ${{ needs.determine_mode.outputs.mode != 'release' }}
       hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
-      version-type: ${{ needs.determine_mode.outputs.mode == 'nightly' && 'nightly' || '' }}
+      version-type: ${{ needs.determine_mode.outputs.mode }}
 
   # ─── Android build (release + nightly) ───────────────────────────
   build_android:

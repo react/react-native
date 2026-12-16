@@ -8,16 +8,30 @@
  * @format
  */
 
+const {
+  validateHermesVersion,
+} = require('../../packages/react-native/scripts/ios-prebuild/hermes-version');
 const fs = require('node:fs');
 
-// Read the compiler pin from a package manifest, or the version in npm's
-// response from stdin. Node is already required by the workflows and tests.
+// Run before dependency installation; validation requires only Node itself.
 const filename = process.argv[2];
-const manifest = JSON.parse(fs.readFileSync(filename || 0, 'utf8'));
-const version = filename
-  ? manifest.dependencies?.['hermes-compiler']
-  : manifest.version;
+let version;
+if (filename === '--properties') {
+  const properties = fs.readFileSync(process.argv[3], 'utf8');
+  const matches = [
+    ...properties.matchAll(/^HERMES_VERSION_NAME=([^\r\n]*)\r?$/gm),
+  ];
+  if (matches.length !== 1) {
+    throw new Error('Expected exactly one Hermes version property');
+  }
+  version = matches[0][1];
+} else {
+  const manifest = JSON.parse(fs.readFileSync(filename || 0, 'utf8'));
+  version = filename
+    ? manifest.dependencies?.['hermes-compiler']
+    : manifest.version;
+}
 if (typeof version !== 'string' || version.length === 0) {
   throw new Error('Missing Hermes compiler version');
 }
-process.stdout.write(version);
+process.stdout.write(validateHermesVersion(version));

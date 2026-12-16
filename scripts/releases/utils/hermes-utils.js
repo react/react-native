@@ -8,6 +8,9 @@
  * @format
  */
 
+const {
+  validateHermesVersion,
+} = require('../../../packages/react-native/scripts/ios-prebuild/hermes-version');
 const {REACT_NATIVE_PACKAGE_DIR} = require('../../shared/consts');
 const {
   getPackages,
@@ -98,6 +101,7 @@ async function updateHermesVersionsToPrebuilt(hermesVersion /*: ?string */) {
         ? pin
         : await getLatestHermesVersion();
   }
+  version = validateHermesVersion(version);
   await updateHermesCompilerVersionInDependencies(version);
   await updateHermesRuntimeDependenciesVersions(version);
 }

@@ -8,12 +8,14 @@
  * @format
  */
 
+const {validateHermesVersion} = require('./hermes-version');
 const {
   createLogger,
   getMavenRepositoryUrls,
   isMavenArtifactVersionPublished,
 } = require('./utils');
-const {execSync} = require('node:child_process');
+const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const stream = require('node:stream');
@@ -73,6 +75,8 @@ async function prepareHermesArtifactsAsync(
       resolvedVersion = hermesVersion;
     }
 
+    resolvedVersion = validateHermesVersion(resolvedVersion);
+
     // Check if the Hermes artifacts are already downloaded
     if (
       checkExistingVersion(
@@ -101,7 +105,7 @@ async function prepareHermesArtifactsAsync(
   }
 
   // Extract the tar.gz
-  execSync(`tar -xzf "${localPath}" -C "${artifactsPath}"`, {
+  execFileSync('tar', ['-xzf', localPath, '-C', artifactsPath], {
     stdio: 'inherit',
   });
 
@@ -117,6 +121,7 @@ async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
   // TODO: rename 'latest-v1' to 'latest' once V1 is the only Hermes on npm
   const npmResponse /*: Response */ = await fetch(
     'https://registry.npmjs.org/hermes-compiler/latest-v1',
+    {signal: AbortSignal.timeout(60000)},
   );
 
   if (!npmResponse.ok) {
@@ -126,7 +131,7 @@ async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
   }
 
   const json = await npmResponse.json();
-  const latestVersion = json.version;
+  const latestVersion = validateHermesVersion(json.version);
   hermesLog(`Using version ${latestVersion}`);
   return latestVersion;
 }
@@ -245,6 +250,7 @@ async function hermesArtifactExists(
 
   try {
     const response /*: Response */ = await fetch(tarballUrl, {
+      signal: AbortSignal.timeout(60000),
       method: 'HEAD',
     });
 
@@ -356,7 +362,9 @@ async function downloadHermesTarball(
       }
       hermesLog(`Downloading Hermes tarball from ${tarballUrl}`);
 
-      const response /*: Response */ = await fetch(tarballUrl);
+      const response /*: Response */ = await fetch(tarballUrl, {
+        signal: AbortSignal.timeout(120000),
+      });
 
       if (!response.ok) {
         throw new Error(
@@ -364,17 +372,37 @@ async function downloadHermesTarball(
         );
       }
 
-      // Create a write stream to the temporary file
-      const fileStream = fs.createWriteStream(tmpFile);
-
       // Use Node.js stream pipeline to safely pipe the response body to the file
       if (response.body) {
+        const fileStream = fs.createWriteStream(tmpFile);
         await pipeline(response.body, fileStream);
       } else {
         // For older fetch implementations that don't support response.body as a stream
         const buffer = await response.arrayBuffer();
 
         fs.writeFileSync(tmpFile, Buffer.from(buffer));
+      }
+
+      // Verify Maven's SHA-256 sidecar before committing or extracting the archive.
+      const checksumResponse /*: Response */ = await fetch(
+        `${tarballUrl}.sha256`,
+        {
+          signal: AbortSignal.timeout(60000),
+        },
+      );
+      if (!checksumResponse.ok) {
+        throw new Error(
+          `Failed to download Hermes checksum: ${checksumResponse.status}`,
+        );
+      }
+      const expectedChecksum = (await checksumResponse.text()).trim();
+      if (!/^[a-fA-F0-9]{64}$/.test(expectedChecksum)) {
+        throw new Error('Invalid Hermes SHA-256 checksum');
+      }
+      const hash = createHash('sha256');
+      await pipeline(fs.createReadStream(tmpFile), hash);
+      if (hash.digest('hex') !== expectedChecksum.toLowerCase()) {
+        throw new Error('Hermes archive SHA-256 checksum mismatch');
       }
 
       // Move the temporary file to the destination path
