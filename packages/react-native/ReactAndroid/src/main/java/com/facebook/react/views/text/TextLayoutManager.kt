@@ -262,6 +262,9 @@ internal object TextLayoutManager {
     }
   }
 
+  fun getTextJustificationMode(attributedString: MapBuffer): Int =
+      getTextJustificationMode(getTextAlignmentAttr(attributedString))
+
   private fun getTextJustificationMode(alignmentAttr: String?): Int {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       return -1
