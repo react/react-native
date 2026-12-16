@@ -596,8 +596,6 @@ jobs:
         test_e2e_android_templateapp_retry_1,
         test_e2e_android_templateapp_retry_2,
         build_ios_templateapp,
-        build_ios_templateapp_retry_1,
-        build_ios_templateapp_retry_2,
       ]
     if: ${{ always() && github.repository == 'react/react-native' }}
     steps:
