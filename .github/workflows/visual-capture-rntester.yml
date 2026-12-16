@@ -35,7 +35,7 @@ jobs:
     name: Capture ${{ inputs.platform }}
     runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     env:
-      CAPTURE_PLATFORM: ${{ inputs.platform }}
+      CAPTURE_PLATFORM: ${{ inputs.platform == 'ios' && 'ios' || 'android' }}
       DEVICE_MODEL: iPhone-17-Pro
       DEVICE_OS: iOS-26-2
     steps:
@@ -133,7 +133,7 @@ jobs:
       - name: Upload captures
         uses: ./.github/actions/upload-artifact
         with:
-          name: visual-capture-${{ inputs.platform }}
+          name: visual-capture-${{ env.CAPTURE_PLATFORM }}
           path: ${{ env.VISUAL_OUTPUT_DIR }}
           if-no-files-found: error
           retention-days: 14
@@ -141,7 +141,7 @@ jobs:
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: visual-maestro-logs-${{ inputs.platform }}
+          name: visual-maestro-logs-${{ env.CAPTURE_PLATFORM }}
           path: |
             ~/.maestro/tests
             visual-capture-report-*.xml
