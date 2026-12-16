@@ -10,7 +10,15 @@
 
 'use strict';
 
+import {polyfillGlobal} from '../Utilities/PolyfillFunctions';
 import registerModule from './registerCallableModule';
+
+if (global.RN$Bridgeless !== true) {
+  polyfillGlobal(
+    '__fbBatchedBridge',
+    () => require('../BatchedBridge/BatchedBridge').default,
+  );
+}
 
 registerModule('Systrace', () => require('../Performance/Systrace'));
 if (!(global.RN$Bridgeless === true)) {

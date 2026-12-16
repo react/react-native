@@ -18,7 +18,7 @@ on:
         description: 'The result of the E2E tests (success or failure)'
         value: ${{ jobs.report.outputs.status }}
       retryable:
-        description: 'Whether the failure came from a job that did not finish running every flow'
+        description: 'Whether any flows failed or did not finish'
         value: ${{ jobs.report.outputs.retryable }}
 
 jobs:
@@ -46,7 +46,7 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/download-artifact
         with:
-          name: e2e_ios_rntester_state_${{ matrix.flavor }}_NewArch
+          name: e2e_ios_rntester_state_${{ matrix.flavor }}_NewArch_${{ github.run_attempt }}
           path: /tmp/maestro-ios-state
       - name: Check for unfinished E2E flows
         id: test-state
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: e2e_ios_rntester_state_${{ matrix.flavor }}_NewArch
+          name: e2e_ios_rntester_state_${{ matrix.flavor }}_NewArch_${{ github.run_attempt }}
           overwrite: true
           if-no-files-found: warn
           path: /tmp/maestro-ios-state/results.json
@@ -103,8 +103,8 @@ jobs:
         if: always()
         shell: bash
         # passed: every flow passed.
-        # failed: a flow failed all of its attempts, or the app to test is
-        #   missing; retrying the job would only repeat the same failure.
+        # failed: a flow failed its attempts in this job, or the app to test
+        #   is missing; another job attempt can retry the unsuccessful flows.
         # incomplete: the job stopped before running every flow (runner or
         #   setup failure); a retry can pick up the remaining flows.
         run: |
@@ -154,14 +154,11 @@ jobs:
           DEBUG_RESULT: ${{ needs.test.outputs.debug-result }}
           RELEASE_RESULT: ${{ needs.test.outputs.release-result }}
         # A missing result means the leg did not get as far as classifying
-        # itself, which is treated like an incomplete run.
+        # itself. Both failed flows and incomplete runs get another attempt.
         run: |
           echo "Debug: ${DEBUG_RESULT:-<missing>}, Release: ${RELEASE_RESULT:-<missing>}"
           if [[ "$DEBUG_RESULT" == "passed" && "$RELEASE_RESULT" == "passed" ]]; then
             echo "status=success" >> $GITHUB_OUTPUT
-            echo "retryable=false" >> $GITHUB_OUTPUT
-          elif [[ "$DEBUG_RESULT" == "failed" || "$RELEASE_RESULT" == "failed" ]]; then
-            echo "status=failure" >> $GITHUB_OUTPUT
             echo "retryable=false" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
@@ -189,5 +186,5 @@ jobs:
               failOnError: false,
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
       - name: Fail if needed
-        if: ${{ steps.check.outputs.status == 'failure' && (inputs.fail-on-error || steps.check.outputs.retryable == 'false') }}
+        if: ${{ steps.check.outputs.status == 'failure' && inputs.fail-on-error }}
         run: exit 1

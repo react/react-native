@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d7d29e1c32563fc2b6b1e62ed41fe20e>>
+ * @generated SignedSource<<f44019c1af4d3aff1fd9e11bab0866f1>>
  */
 
 /**
@@ -48,11 +48,13 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
+  private var enableIOSTextStorageWithoutNotificationsCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImagePrepareForDisplayIOSCache: Boolean? = null
@@ -74,6 +76,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableNativeCSSParsingCache: Boolean? = null
   private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
+  private var enablePreparedTextAccessibilityCharacterLocationsCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
@@ -368,6 +371,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean {
+    var cached = enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache
+    if (cached == null) {
+      cached = currentProvider.enableFlexItemPercentMinMaxAgainstContainerInStrictMode()
+      accessedFeatureFlags.add("enableFlexItemPercentMinMaxAgainstContainerInStrictMode")
+      enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache = cached
+    }
+    return cached
+  }
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean {
     var cached = enableFlexboxAutoMinSizeInStrictModeCache
     if (cached == null) {
@@ -414,6 +427,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSTextBaselineOffsetPerLine()
       accessedFeatureFlags.add("enableIOSTextBaselineOffsetPerLine")
       enableIOSTextBaselineOffsetPerLineCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSTextStorageWithoutNotifications(): Boolean {
+    var cached = enableIOSTextStorageWithoutNotificationsCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSTextStorageWithoutNotifications()
+      accessedFeatureFlags.add("enableIOSTextStorageWithoutNotifications")
+      enableIOSTextStorageWithoutNotificationsCache = cached
     }
     return cached
   }
@@ -624,6 +647,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enablePreallocatedPropsDiffOnInsertAndroid()
       accessedFeatureFlags.add("enablePreallocatedPropsDiffOnInsertAndroid")
       enablePreallocatedPropsDiffOnInsertAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean {
+    var cached = enablePreparedTextAccessibilityCharacterLocationsCache
+    if (cached == null) {
+      cached = currentProvider.enablePreparedTextAccessibilityCharacterLocations()
+      accessedFeatureFlags.add("enablePreparedTextAccessibilityCharacterLocations")
+      enablePreparedTextAccessibilityCharacterLocationsCache = cached
     }
     return cached
   }

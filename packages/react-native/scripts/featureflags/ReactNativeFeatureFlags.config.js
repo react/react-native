@@ -308,6 +308,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFlexItemPercentMinMaxAgainstContainerInStrictMode: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          "Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.",
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexboxAutoMinSizeInStrictMode: {
       defaultValue: false,
       metadata: {
@@ -357,6 +368,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-05-21',
         description:
           'Applies base offset for each line of text separately on iOS.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIOSTextStorageWithoutNotifications: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-11-19',
+        description:
+          'Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -428,14 +450,14 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'stable',
     },
     enableImperativeEvents: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         description:
           'When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.',
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     enableImperativeFocus: {
       defaultValue: false,
@@ -582,6 +604,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2026-09-30',
         description:
           'When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enablePreparedTextAccessibilityCharacterLocations: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'Expose accessibility character locations for prepared text on Android 14 and later.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

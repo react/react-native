@@ -440,6 +440,9 @@ void packCursor(folly::dynamic& dyn, const AnimatedPropBase& animatedProp) {
     case Cursor::Url:
       cursorStr = "url";
       break;
+    case Cursor::VerticalText:
+      cursorStr = "vertical-text";
+      break;
     case Cursor::WResize:
       cursorStr = "w-resize";
       break;

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ae398e216f57598c2358d0a15068f6d9>>
+ * @generated SignedSource<<9cfe050132235165b16bdbb0f9435dac>>
  */
 
 /**
@@ -122,6 +122,10 @@ bool ReactNativeFeatureFlags::enableFabricLogs() {
   return getAccessor().enableFabricLogs();
 }
 
+bool ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode() {
+  return getAccessor().enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+}
+
 bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {
   return getAccessor().enableFlexboxAutoMinSizeInStrictMode();
 }
@@ -140,6 +144,10 @@ bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {
 
 bool ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine() {
   return getAccessor().enableIOSTextBaselineOffsetPerLine();
+}
+
+bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
+  return getAccessor().enableIOSTextStorageWithoutNotifications();
 }
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
@@ -224,6 +232,10 @@ bool ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMod
 
 bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
   return getAccessor().enablePreallocatedPropsDiffOnInsertAndroid();
+}
+
+bool ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations() {
+  return getAccessor().enablePreparedTextAccessibilityCharacterLocations();
 }
 
 bool ReactNativeFeatureFlags::enablePreparedTextLayout() {

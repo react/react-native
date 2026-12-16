@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e814eae1ba03e45d65e81d8c550e3f2a>>
+ * @generated SignedSource<<d511f8533cc2ca82ef66e2b63a877ac6>>
  */
 
 /**
@@ -86,6 +86,8 @@ class NativeReactNativeFeatureFlags
 
   bool enableFabricLogs(jsi::Runtime& runtime);
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode(jsi::Runtime& runtime);
+
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
 
   bool enableFlushSync(jsi::Runtime& runtime);
@@ -95,6 +97,8 @@ class NativeReactNativeFeatureFlags
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
+
+  bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
 
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
 
@@ -137,6 +141,8 @@ class NativeReactNativeFeatureFlags
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
 
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
+
+  bool enablePreparedTextAccessibilityCharacterLocations(jsi::Runtime& runtime);
 
   bool enablePreparedTextLayout(jsi::Runtime& runtime);
 

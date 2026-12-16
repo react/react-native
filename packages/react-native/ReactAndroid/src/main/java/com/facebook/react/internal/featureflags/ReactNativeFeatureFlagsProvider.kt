@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1ea1cfbabf0ed230a5f2491612a5b465>>
+ * @generated SignedSource<<42fbfe6ad6b061eea2ad70aae5695264>>
  */
 
 /**
@@ -71,6 +71,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableFabricLogs(): Boolean
 
+  @DoNotStrip public fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean
+
   @DoNotStrip public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean
 
   @DoNotStrip public fun enableFlushSync(): Boolean
@@ -80,6 +82,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableIOSCompressedTextFrameAdjustment(): Boolean
 
   @DoNotStrip public fun enableIOSTextBaselineOffsetPerLine(): Boolean
+
+  @DoNotStrip public fun enableIOSTextStorageWithoutNotifications(): Boolean
 
   @DoNotStrip public fun enableIOSViewClipToPaddingBox(): Boolean
 
@@ -122,6 +126,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean
 
   @DoNotStrip public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean
+
+  @DoNotStrip public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean
 
   @DoNotStrip public fun enablePreparedTextLayout(): Boolean
 

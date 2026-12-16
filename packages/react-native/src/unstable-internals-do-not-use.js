@@ -49,6 +49,7 @@ import typeof NativeRedBox from '../Libraries/NativeModules/specs/NativeRedBox';
 import typeof NativeSourceCode from '../Libraries/NativeModules/specs/NativeSourceCode';
 import typeof {PressabilityDebugView} from '../Libraries/Pressability/PressabilityDebug';
 import typeof AppContainer from '../Libraries/ReactNative/AppContainer';
+import typeof {getNodeFromPublicInstance} from '../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
 import typeof * as Renderer from '../Libraries/ReactNative/RendererProxy';
 import typeof {dispatchCommand} from '../Libraries/ReactNative/RendererProxy';
 import typeof {customDirectEventTypes} from '../Libraries/Renderer/shims/ReactNativeViewConfigRegistry';
@@ -91,6 +92,11 @@ module.exports = {
   // $FlowFixMe[unsafe-getters-setters]
   get getDevServer(): getDevServer {
     return require('../Libraries/Core/Devtools/getDevServer').default;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get getShadowNodeFromDOMNode(): getNodeFromPublicInstance {
+    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+      .getNodeFromPublicInstance;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get HMRClient(): HMRClient {

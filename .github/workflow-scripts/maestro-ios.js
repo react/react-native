@@ -33,8 +33,8 @@ waiting for the boot to finish.
 ==============
 `;
 
-// A flow gets one retry, on a freshly rebooted simulator. A flow that fails
-// both attempts is reported as a real failure instead of being retried again.
+// A flow gets one retry per job, on a freshly rebooted simulator. Failed
+// flows remain eligible for another CI job attempt on a fresh runner.
 const MAX_ATTEMPTS = 2;
 const DEFAULT_STATE_PATH = '/tmp/maestro-ios-state/results.json';
 const MAESTRO_LOG_DIRECTORY = '/tmp/MaestroLogs';

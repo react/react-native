@@ -3179,6 +3179,7 @@ using facebook::react::Float = CGFloat;
 using facebook::react::GradientDirection = std::variant<facebook::react::Float, facebook::react::GradientKeyword>;
 using facebook::react::HostPlatformTouch = facebook::react::BaseTouch;
 using facebook::react::HostPlatformViewEventEmitter = facebook::react::BaseViewEventEmitter;
+using facebook::react::HostPlatformViewProps = facebook::react::BaseViewProps;
 using facebook::react::ImageSources = std::vector<facebook::react::ImageSource>;
 using facebook::react::ModalHostViewSupportedOrientationsMask = uint32_t;
 using facebook::react::NativeMethodCallFunc = std::function<void()>;
@@ -3442,7 +3443,7 @@ class facebook::react::AccessibilityProps {
 class facebook::react::ActivityIndicatorViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::ActivityIndicatorViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::ActivityIndicatorViewProps : public facebook::react::BaseViewProps {
   public ActivityIndicatorViewProps() = default;
   public ActivityIndicatorViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ActivityIndicatorViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool animating;
@@ -3498,6 +3499,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public BaseViewProps(const facebook::react::PropsParserContext& context, const facebook::react::BaseViewProps& sourceProps, const facebook::react::RawProps& rawProps, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
   public bool collapsable;
   public bool collapsableChildren;
+  public bool focusable;
   public bool getClipsContentToBounds() const;
   public bool onLayout;
   public bool onSafeAreaInsetsChange;
@@ -3629,7 +3631,7 @@ class facebook::react::DebugStringConvertible {
 class facebook::react::DebuggingOverlayEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::DebuggingOverlayProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::DebuggingOverlayProps : public facebook::react::BaseViewProps {
   public DebuggingOverlayProps() = default;
   public DebuggingOverlayProps(const facebook::react::PropsParserContext& context, const facebook::react::DebuggingOverlayProps& sourceProps, const facebook::react::RawProps& rawProps);
 }
@@ -3811,13 +3813,6 @@ class facebook::react::HighResTimeStamp {
   public static void setTimeStampProviderForTesting(std::function<std::chrono::steady_clock::time_point()>&& timeStampProvider);
 }
 
-class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewProps {
-  public HostPlatformViewProps() = default;
-  public HostPlatformViewProps(const facebook::react::PropsParserContext& context, const facebook::react::HostPlatformViewProps& sourceProps, const facebook::react::RawProps& rawProps);
-  public bool focusable;
-  public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
-}
-
 class facebook::react::IAsyncEventEmitter {
   public IAsyncEventEmitter() noexcept = default;
   public IAsyncEventEmitter(const facebook::react::IAsyncEventEmitter&) = delete;
@@ -3930,7 +3925,7 @@ class facebook::react::ImageTelemetry {
 class facebook::react::InputAccessoryEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::InputAccessoryProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::InputAccessoryProps : public facebook::react::BaseViewProps {
   public InputAccessoryProps() = default;
   public InputAccessoryProps(const facebook::react::PropsParserContext& context, const facebook::react::InputAccessoryProps& sourceProps, const facebook::react::RawProps& rawProps);
   public facebook::react::SharedColor backgroundColor;
@@ -4124,7 +4119,7 @@ struct facebook::react::ModalHostViewEventEmitter::OnRequestClose {
 struct facebook::react::ModalHostViewEventEmitter::OnShow {
 }
 
-class facebook::react::ModalHostViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::ModalHostViewProps : public facebook::react::BaseViewProps {
   public ModalHostViewProps() = default;
   public ModalHostViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ModalHostViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool allowSwipeDismissal;
@@ -4365,7 +4360,7 @@ class facebook::react::PullToRefreshViewEventEmitter : public facebook::react::B
 struct facebook::react::PullToRefreshViewEventEmitter::OnRefresh {
 }
 
-class facebook::react::PullToRefreshViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::PullToRefreshViewProps : public facebook::react::BaseViewProps {
   public PullToRefreshViewProps() = default;
   public PullToRefreshViewProps(const facebook::react::PropsParserContext& context, const facebook::react::PullToRefreshViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool refreshing;
@@ -4454,7 +4449,7 @@ class facebook::react::RawValue {
 class facebook::react::SafeAreaViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::SafeAreaViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::SafeAreaViewProps : public facebook::react::BaseViewProps {
   public SafeAreaViewProps() = default;
   public SafeAreaViewProps(const facebook::react::PropsParserContext& context, const facebook::react::SafeAreaViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public facebook::react::SafeAreaViewPointerEvents pointerEvents;
@@ -4620,7 +4615,7 @@ struct facebook::react::SwitchEventEmitter::OnChange {
   public int target;
 }
 
-class facebook::react::SwitchProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::SwitchProps : public facebook::react::BaseViewProps {
   public SwitchProps() = default;
   public SwitchProps(const facebook::react::PropsParserContext& context, const facebook::react::SwitchProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool disabled;
@@ -4679,7 +4674,7 @@ class facebook::react::TurboModuleWithJSIBindings {
 class facebook::react::UnimplementedNativeViewEventEmitter : public facebook::react::BaseViewEventEmitter {
 }
 
-class facebook::react::UnimplementedNativeViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::UnimplementedNativeViewProps : public facebook::react::BaseViewProps {
   public UnimplementedNativeViewProps() = default;
   public UnimplementedNativeViewProps(const facebook::react::PropsParserContext& context, const facebook::react::UnimplementedNativeViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public std::string name;
@@ -4724,7 +4719,7 @@ struct facebook::react::VirtualViewEventEmitter::OnModeChangeThresholdRect {
   public double y;
 }
 
-class facebook::react::VirtualViewProps : public facebook::react::HostPlatformViewProps {
+class facebook::react::VirtualViewProps : public facebook::react::BaseViewProps {
   public VirtualViewProps() = default;
   public VirtualViewProps(const facebook::react::PropsParserContext& context, const facebook::react::VirtualViewProps& sourceProps, const facebook::react::RawProps& rawProps);
   public bool removeClippedSubviews;
@@ -4948,6 +4943,7 @@ enum facebook::react::Cursor : uint8_t {
   SWResize,
   Text,
   Url,
+  VerticalText,
   WResize,
   Wait,
   ZoomIn,
@@ -5259,6 +5255,7 @@ struct facebook::react::BaseTouch {
   public facebook::react::Point screenPoint;
   public facebook::react::Tag target;
   public int identifier;
+  public void setPlatformPayloadOnObject(facebook::jsi::Object&, facebook::jsi::Runtime&) const;
 }
 
 struct facebook::react::BaseTouch::Comparator {
@@ -8353,7 +8350,7 @@ facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
-facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
+facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float itemOwnerWidth, float itemOwnerMainSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
 facebook::yoga::Justify facebook::yoga::resolveChildJustification(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
 facebook::yoga::MeasureMode facebook::yoga::measureMode(facebook::yoga::SizingMode mode);
@@ -8786,6 +8783,7 @@ enum facebook::yoga::Errata : uint32_t {
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,
+  FlexItemPercentMinMaxAgainstContainerOwner,
   MinSizeUndefinedInsteadOfAuto,
   None,
   PercentHeightAgainstIndefiniteOwner,

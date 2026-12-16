@@ -252,6 +252,12 @@ const getPreset = (src, options, babel) => {
     ]);
   }
 
+  const flowParserPluginOptions = {
+    parseLangTypes: 'flow',
+    reactRuntimeTarget: '19',
+    ...options.hermesParserOptions,
+  };
+
   return {
     comments: false,
     compact: options.compact !== false,
@@ -265,15 +271,15 @@ const getPreset = (src, options, babel) => {
         ],
       },
       {
+        parserOpts: {
+          // The mode `flow-parser/babel-plugin` uses when this is unset.
+          flow:
+            (flowParserPluginOptions.parseLangTypes ?? 'all') === 'all'
+              ? 'all'
+              : 'detect',
+        },
         plugins: [
-          [
-            require('flow-parser/babel-plugin'),
-            {
-              parseLangTypes: 'flow',
-              reactRuntimeTarget: '19',
-              ...options.hermesParserOptions,
-            },
-          ],
+          [require('flow-parser/babel-plugin'), flowParserPluginOptions],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fbe167bc1794824c1135b2b4b88d62d4>>
+ * @generated SignedSource<<d9b9b2185131fe4acd39a51d041140fd>>
  */
 
 /**
@@ -162,6 +162,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableFabricLogs();
 
   /**
+   * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
+   */
+  RN_EXPORT static bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+
+  /**
    * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
    */
   RN_EXPORT static bool enableFlexboxAutoMinSizeInStrictMode();
@@ -185,6 +190,11 @@ class ReactNativeFeatureFlags {
    * Applies base offset for each line of text separately on iOS.
    */
   RN_EXPORT static bool enableIOSTextBaselineOffsetPerLine();
+
+  /**
+   * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+   */
+  RN_EXPORT static bool enableIOSTextStorageWithoutNotifications();
 
   /**
    * iOS Views will clip to their padding box vs border box
@@ -290,6 +300,11 @@ class ReactNativeFeatureFlags {
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
    */
   RN_EXPORT static bool enablePreallocatedPropsDiffOnInsertAndroid();
+
+  /**
+   * Expose accessibility character locations for prepared text on Android 14 and later.
+   */
+  RN_EXPORT static bool enablePreparedTextAccessibilityCharacterLocations();
 
   /**
    * Enables caching text layout artifacts for later reuse

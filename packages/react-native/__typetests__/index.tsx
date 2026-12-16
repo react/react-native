@@ -26,6 +26,7 @@ import {
   ActionSheetIOS,
   Alert,
   Animated,
+  AppRegistry,
   AppState,
   AppStateStatus,
   Appearance,
@@ -130,6 +131,12 @@ import {
   experimental_LayoutConformance as LayoutConformance,
   ViewProps,
 } from 'react-native';
+
+AppRegistry.registerComponent('WithRootConfig', () => View, {
+  onUncaughtError: () => {},
+  // @ts-expect-error Experimental renderer options are not part of RootConfig.
+  onDefaultTransitionIndicator: () => {},
+});
 
 declare module 'react-native' {
   interface NativeTypedModule {

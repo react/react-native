@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9d6297536f67c042602ea873d25604c5>>
+ * @generated SignedSource<<9e66ff06198661a24247a15ffb0436ea>>
  */
 
 /**
@@ -71,6 +71,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableFabricLogs(): Boolean = false
 
+  override fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean = false
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
 
   override fun enableFlushSync(): Boolean = false
@@ -80,6 +82,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableIOSCompressedTextFrameAdjustment(): Boolean = false
 
   override fun enableIOSTextBaselineOffsetPerLine(): Boolean = false
+
+  override fun enableIOSTextStorageWithoutNotifications(): Boolean = true
 
   override fun enableIOSViewClipToPaddingBox(): Boolean = false
 
@@ -93,7 +97,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableImmediateUpdateModeForScrollContentView(): Boolean = false
 
-  override fun enableImperativeEvents(): Boolean = false
+  override fun enableImperativeEvents(): Boolean = true
 
   override fun enableImperativeFocus(): Boolean = false
 
@@ -122,6 +126,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = false
 
   override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = false
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = false
 
   override fun enablePreparedTextLayout(): Boolean = true
 

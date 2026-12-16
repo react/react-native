@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba5bd0f93e92f23c797d4a633a9f673f>>
+ * @generated SignedSource<<9f729d6c4f61042357f306896c5dd0c6>>
  * @flow strict
  * @noformat
  */
@@ -74,11 +74,13 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
   enableFabricLogs: Getter<boolean>,
+  enableFlexItemPercentMinMaxAgainstContainerInStrictMode: Getter<boolean>,
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFlushSync: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
+  enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
@@ -100,6 +102,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableNativeCSSParsing: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
+  enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
   enablePreparedTextLayout: Getter<boolean>,
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
@@ -331,6 +334,10 @@ export const enableFabricCommitBranchingMergeOnMainThread: Getter<boolean> = cre
  */
 export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableFabricLogs', false);
 /**
+ * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
+ */
+export const enableFlexItemPercentMinMaxAgainstContainerInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexItemPercentMinMaxAgainstContainerInStrictMode', false);
+/**
  * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
  */
 export const enableFlexboxAutoMinSizeInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexboxAutoMinSizeInStrictMode', false);
@@ -350,6 +357,10 @@ export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNat
  * Applies base offset for each line of text separately on iOS.
  */
 export const enableIOSTextBaselineOffsetPerLine: Getter<boolean> = createNativeFlagGetter('enableIOSTextBaselineOffsetPerLine', false);
+/**
+ * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+ */
+export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createNativeFlagGetter('enableIOSTextStorageWithoutNotifications', true);
 /**
  * iOS Views will clip to their padding box vs border box
  */
@@ -377,7 +388,7 @@ export const enableImmediateUpdateModeForScrollContentView: Getter<boolean> = cr
 /**
  * When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.
  */
-export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', false);
+export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', true);
 /**
  * Enable ref.focus() and ref.blur() for all views, not just TextInput.
  */
@@ -434,6 +445,10 @@ export const enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean
  * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
  */
 export const enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean> = createNativeFlagGetter('enablePreallocatedPropsDiffOnInsertAndroid', false);
+/**
+ * Expose accessibility character locations for prepared text on Android 14 and later.
+ */
+export const enablePreparedTextAccessibilityCharacterLocations: Getter<boolean> = createNativeFlagGetter('enablePreparedTextAccessibilityCharacterLocations', false);
 /**
  * Enables caching text layout artifacts for later reuse
  */

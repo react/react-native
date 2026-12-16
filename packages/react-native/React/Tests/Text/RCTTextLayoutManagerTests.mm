@@ -9,6 +9,8 @@
 #import <XCTest/XCTest.h>
 
 #import <React/NSTextStorage+FontScaling.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
+#import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/textlayoutmanager/RCTAttributedTextUtils.h>
 #import <react/renderer/textlayoutmanager/RCTTextLayoutManager.h>
 
@@ -29,13 +31,36 @@ using facebook::react::Float;
 using facebook::react::LayoutConstraints;
 using facebook::react::LinesMeasurements;
 using facebook::react::ParagraphAttributes;
+using facebook::react::ReactNativeFeatureFlags;
+using facebook::react::ReactNativeFeatureFlagsDefaults;
 using facebook::react::TextLayoutContext;
+using facebook::react::TextMeasurement;
+
+class TextStorageWithNotificationsFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableIOSTextStorageWithoutNotifications() override
+  {
+    return false;
+  }
+};
 
 @interface RCTTextLayoutManagerTests : XCTestCase
 
 @end
 
 @implementation RCTTextLayoutManagerTests
+
+- (void)setUp
+{
+  [super setUp];
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+- (void)tearDown
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  [super tearDown];
+}
 
 struct NamedText {
   const char *name;
@@ -294,14 +319,11 @@ static void MeasureTexts(RCTTextLayoutManager *textLayoutManager)
 }
 
 /*
- * NSTextStorage posts a notification to the default notification center before and after it processes an edit, which
- * makes a measurement depend on every observer of them. This pins that defect: a measurement posts them.
+ * Measures on this thread and returns the number of text storage notifications that this thread posted meanwhile.
+ * Another thread can edit a text storage of its own at the same time, so only this thread's notifications are counted.
  */
-- (void)testMeasuringPostsTextStorageNotifications
+static NSUInteger TextStorageNotificationCountWhileMeasuring()
 {
-  XCTAssertTrue(NSThread.isMainThread);
-
-  // Only this thread's notifications are counted: another thread can edit a text storage of its own meanwhile.
   __block NSUInteger notificationCount = 0;
   NSMutableArray<id<NSObject>> *observers = [NSMutableArray new];
   for (NSNotificationName name in
@@ -321,27 +343,48 @@ static void MeasureTexts(RCTTextLayoutManager *textLayoutManager)
   for (id<NSObject> observer in observers) {
     [NSNotificationCenter.defaultCenter removeObserver:observer];
   }
-  XCTAssertGreaterThan(notificationCount, 0u);
+  return notificationCount;
+}
+
+/*
+ * NSTextStorage posts a notification to the default notification center before and after it processes an edit, which
+ * makes an edit depend on every observer of them. With the enableIOSTextStorageWithoutNotifications feature flag on,
+ * which is the default, RCTTextLayoutManager measures with a text storage that posts none.
+ */
+- (void)testMeasuringPostsNoTextStorageNotifications
+{
+  XCTAssertTrue(NSThread.isMainThread);
+  XCTAssertEqual(TextStorageNotificationCountWhileMeasuring(), 0u);
+}
+
+/*
+ * With the enableIOSTextStorageWithoutNotifications feature flag off, RCTTextLayoutManager measures with an
+ * NSTextStorage, which posts the notifications.
+ */
+- (void)testMeasuringPostsTextStorageNotificationsWhenTheFeatureFlagIsOff
+{
+  XCTAssertTrue(NSThread.isMainThread);
+  ReactNativeFeatureFlags::override(std::make_unique<TextStorageWithNotificationsFeatureFlags>());
+  XCTAssertGreaterThan(TextStorageNotificationCountWhileMeasuring(), 0u);
 }
 
 /*
  * The thread that posts a notification waits for an observer that asked for delivery on the main queue, until the main
  * thread has run the observer. UIKit registers such an observer for the notifications of every text storage while a
  * search field is on screen. Text is measured on the JavaScript thread, and the main thread blocks on the JavaScript
- * thread when it flushes an event synchronously, so a measurement that waits for the main thread never finishes. This
- * pins that a measurement waits.
+ * thread when it flushes an event synchronously.
+ *
+ * This adds such an observer, measures on a background queue, and blocks the main thread for at most `wait` without
+ * running its queue. It returns whether the measurements finished in that time, after it has run the main queue until
+ * they finished.
  */
-- (void)testMeasuringOffTheMainThreadWaitsForAMainQueueObserver
+static BOOL MeasuresOffTheMainThreadWhileItIsBlocked(std::chrono::seconds wait)
 {
-  XCTAssertTrue(NSThread.isMainThread);
-
-  __block NSUInteger observerCallCount = 0;
   id<NSObject> observer =
       [NSNotificationCenter.defaultCenter addObserverForName:NSTextStorageDidProcessEditingNotification
                                                       object:nil
                                                        queue:NSOperationQueue.mainQueue
-                                                  usingBlock:^(__unused NSNotification *note) {
-                                                    observerCallCount++;
+                                                  usingBlock:^(__unused NSNotification *note){
                                                   }];
 
   RCTTextLayoutManager *textLayoutManager = [RCTTextLayoutManager new];
@@ -353,19 +396,73 @@ static void MeasureTexts(RCTTextLayoutManager *textLayoutManager)
     measured->set_value();
   });
 
-  // The main thread blocks here without running its queue, as it does while it waits for the JavaScript thread.
-  BOOL measuredWhileMainThreadWasBlocked = isMeasured.wait_for(std::chrono::seconds(1)) == std::future_status::ready;
-  XCTAssertFalse(measuredWhileMainThreadWasBlocked);
+  BOOL measuredWhileMainThreadWasBlocked = isMeasured.wait_for(wait) == std::future_status::ready;
 
-  // Running the main queue delivers the notifications and lets the measurement finish.
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
   while (isMeasured.wait_for(std::chrono::seconds(0)) != std::future_status::ready &&
          deadline.timeIntervalSinceNow > 0) {
     [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
   }
   [NSNotificationCenter.defaultCenter removeObserver:observer];
-  XCTAssertTrue(isMeasured.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
-  XCTAssertGreaterThan(observerCallCount, 0u);
+  return measuredWhileMainThreadWasBlocked;
+}
+
+- (void)testMeasuringOffTheMainThreadDoesNotWaitForTheMainQueue
+{
+  XCTAssertTrue(NSThread.isMainThread);
+  XCTAssertTrue(MeasuresOffTheMainThreadWhileItIsBlocked(std::chrono::seconds(10)));
+}
+
+- (void)testMeasuringOffTheMainThreadWaitsForTheMainQueueWhenTheFeatureFlagIsOff
+{
+  XCTAssertTrue(NSThread.isMainThread);
+  ReactNativeFeatureFlags::override(std::make_unique<TextStorageWithNotificationsFeatureFlags>());
+  XCTAssertFalse(MeasuresOffTheMainThreadWhileItIsBlocked(std::chrono::seconds(1)));
+}
+
+static std::vector<std::pair<std::string, TextMeasurement>> Measurements()
+{
+  RCTTextLayoutManager *textLayoutManager = [RCTTextLayoutManager new];
+  std::vector<std::pair<std::string, TextMeasurement>> measurements;
+  for (const auto &text : Texts()) {
+    for (const auto &setting : ParagraphSettings()) {
+      for (Float width : {60.0, 150.0, 320.0}) {
+        LayoutConstraints layoutConstraints;
+        layoutConstraints.maximumSize = {.width = width, .height = std::numeric_limits<Float>::infinity()};
+        std::string name =
+            std::string(text.name) + ", " + setting.name + ", width " + std::to_string(static_cast<int>(width));
+        measurements.emplace_back(
+            name,
+            [textLayoutManager measureAttributedString:text.attributedString
+                                   paragraphAttributes:setting.paragraphAttributes
+                                         layoutContext:TextLayoutContext {}
+                                     layoutConstraints:layoutConstraints]);
+      }
+    }
+  }
+  return measurements;
+}
+
+/*
+ * Every text measures to the same size with the enableIOSTextStorageWithoutNotifications feature flag on and off.
+ */
+- (void)testMeasurementsMatchWithTheFeatureFlagOnAndOff
+{
+  auto measurements = Measurements();
+
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<TextStorageWithNotificationsFeatureFlags>());
+  auto measurementsWithTheFlagOff = Measurements();
+
+  XCTAssertEqual(measurements.size(), 90u);
+  XCTAssertEqual(measurementsWithTheFlagOff.size(), measurements.size());
+  for (size_t i = 0; i < MIN(measurements.size(), measurementsWithTheFlagOff.size()); i++) {
+    const auto &[name, measurement] = measurements[i];
+    const auto &measurementWithTheFlagOff = measurementsWithTheFlagOff[i].second;
+    XCTAssertGreaterThan(measurement.size.height, 0, @"%s", name.c_str());
+    XCTAssertEqual(measurement.size.width, measurementWithTheFlagOff.size.width, @"%s", name.c_str());
+    XCTAssertEqual(measurement.size.height, measurementWithTheFlagOff.size.height, @"%s", name.c_str());
+  }
 }
 
 @end

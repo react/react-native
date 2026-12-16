@@ -48,7 +48,7 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/download-artifact
         with:
-          name: e2e_android_rntester_state_${{ matrix.flavor }}_arm64-v8a_NewArch
+          name: e2e_android_rntester_state_${{ matrix.flavor }}_arm64-v8a_NewArch_${{ github.run_attempt }}
           path: /tmp/maestro-android-state
       - name: Check for unfinished E2E flows
         id: test-state
@@ -82,7 +82,7 @@ jobs:
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: e2e_android_rntester_state_${{ matrix.flavor }}_arm64-v8a_NewArch
+          name: e2e_android_rntester_state_${{ matrix.flavor }}_arm64-v8a_NewArch_${{ github.run_attempt }}
           overwrite: true
           if-no-files-found: warn
           path: /tmp/maestro-android-state/results.json

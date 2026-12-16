@@ -16,7 +16,9 @@
 #include <jsi/JSIDynamic.h>
 #include <jsi/hermes-interfaces.h>
 #include <jsi/instrumentation.h>
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
 #include <jsinspector-modern/HostTarget.h>
+#endif
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/performance/timeline/PerformanceEntryReporter.h>
 #include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
@@ -109,6 +111,12 @@ ReactInstance::ReactInstance(
         }
       };
 
+  auto taskErrorHandler = [jsErrorHandler = jsErrorHandler_](
+                              jsi::Runtime& runtime, jsi::JSError& error) {
+    jsErrorHandler->handleError(runtime, error, true);
+  };
+
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   if (parentInspectorTarget_ != nullptr) {
     auto executor = parentInspectorTarget_->executorFromThis();
 
@@ -127,10 +135,7 @@ ReactInstance::ReactInstance(
 
     runtimeScheduler_ = createRuntimeScheduler(
         bufferedRuntimeExecutorThatWaitsForInspectorSetup->asRuntimeExecutor(),
-        [jsErrorHandler = jsErrorHandler_](
-            jsi::Runtime& runtime, jsi::JSError& error) {
-          jsErrorHandler->handleError(runtime, error, true);
-        });
+        std::move(taskErrorHandler));
 
     // This code can execute from any thread, so we need to make sure we set up
     // the inspector logic in the right one. The callback executes immediately
@@ -150,13 +155,16 @@ ReactInstance::ReactInstance(
       bufferedRuntimeExecutorThatWaitsForInspectorSetup->flush();
     });
   } else {
-    runtimeScheduler_ = createRuntimeScheduler(
-        runtimeExecutor,
-        [jsErrorHandler = jsErrorHandler_](
-            jsi::Runtime& runtime, jsi::JSError& error) {
-          jsErrorHandler->handleError(runtime, error, true);
-        });
+    runtimeScheduler_ =
+        createRuntimeScheduler(runtimeExecutor, std::move(taskErrorHandler));
   }
+#else
+  (void)inspectorTarget_;
+  (void)runtimeInspectorTarget_;
+  (void)parentInspectorTarget_;
+  runtimeScheduler_ =
+      createRuntimeScheduler(runtimeExecutor, std::move(taskErrorHandler));
+#endif
 
   runtimeExecutor(
       [runtimeScheduler = runtimeScheduler_.get()](jsi::Runtime& runtime) {
@@ -185,6 +193,7 @@ ReactInstance::~ReactInstance() noexcept {
 }
 
 void ReactInstance::unregisterFromInspector() {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   if (inspectorTarget_ != nullptr) {
     assert(runtimeInspectorTarget_);
     inspectorTarget_->unregisterRuntime(*runtimeInspectorTarget_);
@@ -194,6 +203,7 @@ void ReactInstance::unregisterFromInspector() {
 
     inspectorTarget_ = nullptr;
   }
+#endif
 }
 
 RuntimeExecutor ReactInstance::getUnbufferedRuntimeExecutor() noexcept {
