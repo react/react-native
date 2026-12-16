@@ -326,6 +326,20 @@ static void computeFlexBasisForChild(
   const bool useResolvedFlexBasis = resolvedFlexBasis.isDefined() &&
       yoga::isDefined(mainAxisSize) && !isPercentageOfIndefiniteMainSize;
 
+  // A container sized by its content counts each item's max-content
+  // contribution: its content size, capped by a flex basis that is a length if
+  // the item cannot grow and floored by it if the item cannot shrink
+  // (css-flexbox-1 §9.9.3). Yoga does not flex the items of such a container,
+  // so the contribution is also the item's flex base size.
+  const bool usesMaxContentContribution = yoga::isUndefined(mainAxisSize) &&
+      child->processFlexBasis().isPoints() &&
+      child->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::WebFlexBasis);
+  const bool flexBasisCapsContent =
+      usesMaxContentContribution && child->resolveFlexGrow() == 0;
+  const bool flexBasisFloorsContent =
+      usesMaxContentContribution && child->resolveFlexShrink() == 0;
+
   if (useResolvedFlexBasis) {
     // A basis computed earlier in this layout may come from the item's
     // content, if the container was first measured with no main size. Replace
@@ -342,6 +356,14 @@ static void computeFlexBasisForChild(
       child->setLayoutComputedFlexBasis(
           yoga::maxOrDefined(resolvedFlexBasis, paddingAndBorder));
     }
+  } else if (flexBasisCapsContent && flexBasisFloorsContent) {
+    // Skip measuring the item because a flex basis that both caps and floors
+    // its content size is its contribution whatever that size is
+    child->setLayoutComputedFlexBasis(
+        yoga::maxOrDefined(
+            resolvedFlexBasis,
+            FloatOptional(paddingAndBorderForAxis(
+                child, mainAxis, direction, ownerWidth))));
   } else if (isMainAxisRow && isRowStyleDimDefined) {
     // The width is definite, so use that as the flex basis.
     const FloatOptional paddingAndBorder =
@@ -529,25 +551,14 @@ static void computeFlexBasisForChild(
             paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth))));
   }
 
-  // A container sized by its content counts each item's max-content
-  // contribution: its content size, capped by a flex basis that is a length if
-  // the item cannot grow and floored by it if the item cannot shrink
-  // (css-flexbox-1 §9.9.3). Yoga does not flex the items of such a container,
-  // so the contribution is also the item's flex base size.
-  if (yoga::isUndefined(mainAxisSize) && child->processFlexBasis().isPoints() &&
-      child->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::WebFlexBasis)) {
+  if (flexBasisCapsContent != flexBasisFloorsContent) {
     const float flexBasis = yoga::maxOrDefined(
         resolvedFlexBasis.unwrap(),
         paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
-    float flexBaseSize = child->getLayout().computedFlexBasis.unwrap();
-    if (child->resolveFlexGrow() == 0) {
-      flexBaseSize = yoga::minOrDefined(flexBaseSize, flexBasis);
-    }
-    if (child->resolveFlexShrink() == 0) {
-      flexBaseSize = yoga::maxOrDefined(flexBaseSize, flexBasis);
-    }
-    child->setLayoutComputedFlexBasis(FloatOptional(flexBaseSize));
+    const float contentSize = child->getLayout().computedFlexBasis.unwrap();
+    child->setLayoutComputedFlexBasis(FloatOptional(
+        flexBasisCapsContent ? yoga::minOrDefined(contentSize, flexBasis)
+                             : yoga::maxOrDefined(contentSize, flexBasis)));
   }
   child->setLayoutComputedFlexBasisGeneration(generationCount);
 }
