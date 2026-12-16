@@ -111,6 +111,10 @@ class NetworkingModule : public NativeNetworkingAndroidCxxSpec<NetworkingModule>
   void removeListeners(jsi::Runtime &rt, uint32_t count);
 
  private:
+  friend class NetworkingModuleTests;
+
+  void sendAppleRequest(jsi::Runtime &rt, const jsi::Object &query, const jsi::Function &callback);
+
   void didSendNetworkData(uint32_t requestId, int64_t progress, int64_t total);
 
   void didReceiveNetworkResponse(
