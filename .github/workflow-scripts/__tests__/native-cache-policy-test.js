@@ -64,7 +64,7 @@ const scenarios = [
     'refs/heads/main',
     'success',
     false,
-    true,
+    false,
   ],
   ['main schedule', 'schedule', 'refs/heads/main', 'success', false, true],
   ['main exact hit', 'push', 'refs/heads/main', 'success', true, false],
@@ -134,6 +134,32 @@ const scenarios = [
     false,
     false,
   ],
+  ['workflow run', 'workflow_run', 'refs/heads/main', 'success', false, false],
+  [
+    'issue comment',
+    'issue_comment',
+    'refs/heads/main',
+    'success',
+    false,
+    false,
+  ],
+  [
+    'nested stable',
+    'push',
+    'refs/heads/user/fix-stable',
+    'success',
+    false,
+    false,
+  ],
+  [
+    'nested numbered stable',
+    'push',
+    'refs/heads/0.89/fix-stable',
+    'success',
+    false,
+    false,
+  ],
+  ['stable tag push', 'push', 'refs/tags/0.89-stable', 'success', false, false],
   ['feature branch', 'push', 'refs/heads/feature', 'success', false, false],
 ];
 
@@ -150,9 +176,19 @@ describe.each(writers)(
         // GitHub implicitly applies success() to step conditions without a status function.
         status === 'success' &&
           evaluate(writer.if, {
-            github: {ref, event_name: event},
-            inputs: {'version-type': ''},
+            github: {
+              ref,
+              ref_name: ref.replace(/^refs\/heads\//, ''),
+              event_name: event,
+            },
+            inputs: {
+              'version-type': '',
+              'allow-cache': true,
+              'release-type': 'dry-run',
+            },
+            env: {REACT_ORG_CODE_SIGNING_P12_CERT: ''},
             steps: restore,
+            contains: (value, part) => value.includes(part),
             endsWith: (value, suffix) => value.endsWith(suffix),
             startsWith: (value, prefix) => value.startsWith(prefix),
           }),
@@ -160,6 +196,93 @@ describe.each(writers)(
     });
   },
 );
+
+describe('release and signing cache isolation', () => {
+  const appleJobs = definitions
+    .filter(([filename]) => filename.includes('prebuild-ios'))
+    .flatMap(([filename, definition]) =>
+      Object.entries(definition.jobs).map(([name, job]) => [
+        `${filename}/${name}`,
+        job,
+      ]),
+    );
+  it.each(appleJobs)(
+    '%s bypasses every cache when release publishing disables it',
+    (_name, job) => {
+      for (const step of job.steps.filter(item =>
+        item.uses?.startsWith('actions/cache/'),
+      )) {
+        expect(
+          evaluate(step.if, {
+            inputs: {'allow-cache': false, 'version-type': ''},
+          }),
+        ).toBe(false);
+      }
+    },
+  );
+  it.each(appleJobs.filter(([name]) => name.includes('xcframework')))(
+    '%s never restores or saves binaries when signing',
+    (_name, job) => {
+      for (const step of job.steps.filter(item =>
+        item.uses?.startsWith('actions/cache/'),
+      )) {
+        const steps = Object.fromEntries(
+          job.steps
+            .filter(item => item.id)
+            .map(item => [item.id, {outputs: {'cache-hit': 'false'}}]),
+        );
+        expect(
+          evaluate(step.if, {
+            inputs: {'allow-cache': true, 'version-type': ''},
+            env: {
+              REACT_ORG_CODE_SIGNING_P12_CERT: 'current-signing-certificate',
+            },
+            github: {
+              ref: 'refs/heads/main',
+              ref_name: 'main',
+              event_name: 'push',
+            },
+            steps,
+            contains: (value, part) => value.includes(part),
+            endsWith: (value, suffix) => value.endsWith(suffix),
+            startsWith: (value, prefix) => value.startsWith(prefix),
+          }),
+        ).toBe(false);
+      }
+    },
+  );
+  it('disables both Apple caches for production publication', () => {
+    const jobs = read('workflows/publish-npm.yml').jobs;
+    for (const name of [
+      'prebuild_apple_dependencies',
+      'prebuild_react_native_core',
+    ]) {
+      expect(
+        evaluate(jobs[name].with['allow-cache'], {
+          needs: {determine_mode: {outputs: {mode: 'release'}}},
+        }),
+      ).toBe(false);
+    }
+  });
+  it('disables Android ccache and Gradle cache for production builds', () => {
+    const steps = read('actions/build-android/action.yml').runs.steps;
+    expect(steps.find(step => step.id === 'restore-android-ccache').if).toBe(
+      "inputs.release-type != 'release'",
+    );
+    expect(
+      evaluate(
+        steps.find(step => step.name === 'Setup gradle').with['cache-disabled'],
+        {inputs: {'release-type': 'release'}},
+      ),
+    ).toBe(true);
+    expect(
+      evaluate(
+        steps.find(step => step.env?.CCACHE_DISABLE).env.CCACHE_DISABLE,
+        {inputs: {'release-type': 'release'}},
+      ),
+    ).toBe('1');
+  });
+});
 
 describe('native cache policy', () => {
   const android = read('actions/build-android/action.yml');
@@ -191,9 +314,15 @@ describe('native cache policy', () => {
       );
       expect(
         evaluate(writer.if, {
-          github: {ref: 'refs/heads/main', event_name: 'push'},
-          inputs: {'version-type': 'nightly'},
+          github: {
+            ref: 'refs/heads/main',
+            ref_name: 'main',
+            event_name: 'push',
+          },
+          inputs: {'version-type': 'nightly', 'allow-cache': true},
+          env: {REACT_ORG_CODE_SIGNING_P12_CERT: ''},
           steps: restore,
+          contains: (value, part) => value.includes(part),
           endsWith: (value, suffix) => value.endsWith(suffix),
           startsWith: (value, prefix) => value.startsWith(prefix),
         }),
@@ -210,16 +339,24 @@ describe('native cache policy', () => {
       .with['cache-read-only'];
     expect(
       evaluate(expression, {
-        github: {ref, event_name: event},
+        github: {
+          ref,
+          ref_name: ref.replace(/^refs\/heads\//, ''),
+          event_name: event,
+        },
         inputs: {'cache-read-only': input},
+        contains: (value, part) => value.includes(part),
         endsWith: (value, suffix) => value.endsWith(suffix),
         startsWith: (value, prefix) => value.startsWith(prefix),
       }),
     ).toBe(
-      !ref.startsWith('refs/heads/') ||
-        (ref !== 'refs/heads/main' && !ref.endsWith('-stable')) ||
-        event === 'pull_request_target' ||
-        input === 'true',
+      !(
+        ['push', 'schedule'].includes(event) &&
+        (ref === 'refs/heads/main' ||
+          (ref.startsWith('refs/heads/0.') &&
+            ref.endsWith('-stable') &&
+            !ref.slice('refs/heads/'.length).includes('/')))
+      ) || input === 'true',
     );
   });
 });
@@ -244,6 +381,7 @@ describeLegacyCaller('stable-targeted Apple cache reuse', () => {
     expect(
       evaluate(expression, {
         github: {base_ref: base, ref_name: ref},
+        contains: (value, part) => value.includes(part),
         endsWith: (value, suffix) => value.endsWith(suffix),
       }),
     ).toBe(prebuilt);

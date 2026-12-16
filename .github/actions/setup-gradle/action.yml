@@ -4,18 +4,22 @@ inputs:
   cache-read-only:
     description: "Whether the Gradle Cache should be in read-only mode so this job won't be allowed to write to it"
     default: 'true'
+  cache-disabled:
+    description: 'Disable all cache access for production releases'
+    default: 'false'
   cache-encryption-key:
     description: 'The encryption key needed to store the Gradle Configuration cache'
 runs:
   using: 'composite'
   steps:
     - name: Setup gradle
-      uses: gradle/actions/setup-gradle@v4
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       with:
         gradle-version: wrapper
-        # Gradle validates cached task outputs against their inputs. Build jobs
-        # restore the cache. Only opted-in main/stable jobs may update it.
-        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/') || (github.ref != 'refs/heads/main' && !endsWith(github.ref, '-stable')) || github.event_name == 'pull_request_target' || inputs.cache-read-only == 'true' }}
+        # Trusted writers start from clean state; other jobs only restore.
+        cache-disabled: ${{ inputs.cache-disabled }}
+        cache-read-only: ${{ !((github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/')))) || inputs.cache-read-only == 'true' }}
+        cache-write-only: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/'))) && inputs.cache-read-only != 'true' }}
         add-job-summary-as-pr-comment: on-failure
         # Encryption key for the Gradle Configuration Cache.
         # See https://docs.gradle.org/8.6/userguide/configuration_cache.html#config_cache:secrets:configuring_encryption_key

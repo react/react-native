@@ -79,6 +79,8 @@ jobs:
     needs: [determine_mode]
     if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
     uses: ./.github/workflows/prebuild-ios-dependencies.yml
+    with:
+      allow-cache: ${{ needs.determine_mode.outputs.mode != 'release' }}
     secrets: inherit
 
   prebuild_react_native_core:
@@ -87,6 +89,7 @@ jobs:
     uses: ./.github/workflows/prebuild-ios-core.yml
     secrets: inherit
     with:
+      allow-cache: ${{ needs.determine_mode.outputs.mode != 'release' }}
       use-hermes-prebuilt: ${{ needs.determine_mode.outputs.mode == 'nightly' }}
       version-type: ${{ needs.determine_mode.outputs.mode == 'nightly' && 'nightly' || '' }}
 

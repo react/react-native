@@ -3,6 +3,10 @@ name: Prebuild iOS Core
 on:
   workflow_call: # this directive allow us to call this workflow from other workflows
     inputs:
+      allow-cache:
+        description: 'Reuse unsigned CI build caches; release publishing disables this'
+        type: boolean
+        default: true
       version-type:
         description: 'The version type to set for the prebuild (nightly or release)'
         type: string
@@ -14,6 +18,15 @@ on:
         required: false
         default: false
 
+    secrets:
+      REACT_ORG_CODE_SIGNING_P12_CERT:
+        required: false
+      REACT_ORG_CODE_SIGNING_P12_CERT_PWD:
+        required: false
+
+permissions:
+  contents: read
+
 jobs:
   resolve-hermes-version:
     runs-on: ubuntu-latest
@@ -21,7 +34,7 @@ jobs:
       version: ${{ steps.hermes-version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set Hermes version
         id: hermes-version
         shell: bash
@@ -48,7 +61,7 @@ jobs:
         slice: ['ios', 'ios-simulator', 'mac-catalyst']
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup xcode
         uses: ./.github/actions/setup-xcode
       - name: Identify Xcode toolchain
@@ -57,10 +70,10 @@ jobs:
         run: echo "xcode=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Restore cache if present
         id: restore-ios-slice
-        if: inputs.version-type == ''
-        uses: actions/cache/restore@v5
+        if: ${{ inputs.allow-cache && inputs.version-type == '' }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: v8-ios-core-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}-${{ matrix.slice }}-${{ matrix.flavor }}-${{ hashFiles('.github/workflows/prebuild-ios-*.yml', '.github/actions/setup-*/action.yml', '.github/actions/yarn-install/action.yml', 'package.json', 'yarn.lock', 'babel.config.js', 'scripts/build/**/*', 'scripts/releases/ios-prebuild/**/*', 'scripts/releases/prepare-ios-prebuilds.js', 'packages/react-native/package.json', 'packages/react-native/Package.swift', 'packages/react-native/scripts/**/*', 'packages/react-native-codegen/**/*', 'packages/react-native/React/**/*', 'packages/react-native/ReactApple/**/*', 'packages/react-native/ReactCommon/**/*', 'packages/react-native/src/private/specs*/**/*', 'packages/react-native/src/**/Native*.js', 'packages/react-native/src/**/*NativeComponent.js', 'packages/react-native/third-party-podspecs/**/PrivacyInfo.xcprivacy', 'packages/react-native/sdks/hermes-engine/version.properties', 'packages/react-native/Libraries/**/*', '!packages/react-native/Libraries/**/*.js', '!packages/react-native/Libraries/**/*.js.flow', '!packages/react-native/Libraries/**/*.ts', '!packages/react-native/Libraries/**/*.tsx') }}-${{ hashFiles('packages/react-native/Libraries/**/Native*.js', 'packages/react-native/Libraries/**/*NativeComponent.js', 'packages/react-native/Libraries/**/Native*.ts', 'packages/react-native/Libraries/**/*NativeComponent.ts', 'packages/react-native/Libraries/**/Native*.js.flow') }}-${{ env.HERMES_VERSION }}
+          key: v9-ios-core-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}-${{ matrix.slice }}-${{ matrix.flavor }}-${{ hashFiles('.github/workflows/prebuild-ios-*.yml', '.github/actions/setup-*/action.yml', '.github/actions/yarn-install/action.yml', 'package.json', 'yarn.lock', 'babel.config.js', 'scripts/build/**/*', 'scripts/releases/ios-prebuild/**/*', 'scripts/releases/prepare-ios-prebuilds.js', 'packages/react-native/package.json', 'packages/react-native/Package.swift', 'packages/react-native/scripts/**/*', 'packages/react-native-codegen/**/*', 'packages/react-native/React/**/*', 'packages/react-native/ReactApple/**/*', 'packages/react-native/ReactCommon/**/*', 'packages/react-native/src/private/specs*/**/*', 'packages/react-native/src/**/Native*.js', 'packages/react-native/src/**/Native*.ts', 'packages/react-native/src/**/*NativeComponent.js', 'packages/react-native/src/**/*NativeComponent.ts', 'packages/react-native/third-party-podspecs/**/PrivacyInfo.xcprivacy', 'packages/react-native/sdks/hermes-engine/version.properties', 'packages/react-native/Libraries/**/*', '!packages/react-native/Libraries/**/*.js', '!packages/react-native/Libraries/**/*.js.flow', '!packages/react-native/Libraries/**/*.ts', '!packages/react-native/Libraries/**/*.tsx') }}-${{ hashFiles('packages/react-native/Libraries/**/Native*.js', 'packages/react-native/Libraries/**/*NativeComponent.js', 'packages/react-native/Libraries/**/Native*.ts', 'packages/react-native/Libraries/**/*NativeComponent.ts', 'packages/react-native/Libraries/**/Native*.js.flow') }}-${{ env.HERMES_VERSION }}
           path: |
             packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
             packages/react-native/.build/headers
@@ -127,8 +140,8 @@ jobs:
           name: prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}
           path: ${{ runner.temp }}/prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}.tar.gz
       - name: Save Cache
-        uses: actions/cache/save@v5
-        if: ${{ startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-slice.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: ${{ inputs.allow-cache && (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/'))) && inputs.version-type == '' && steps.restore-ios-slice.outputs.cache-hit != 'true' }}
         with:
           key: ${{ steps.restore-ios-slice.outputs.cache-primary-key }}
           path: |
@@ -148,7 +161,7 @@ jobs:
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup xcode
         uses: ./.github/actions/setup-xcode
       - name: Identify Xcode toolchain
@@ -157,14 +170,14 @@ jobs:
         run: echo "xcode=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Restore cache if present
         id: restore-ios-xcframework
-        if: inputs.version-type == ''
-        uses: actions/cache/restore@v5
+        if: ${{ inputs.allow-cache && env.REACT_ORG_CODE_SIGNING_P12_CERT == '' && inputs.version-type == '' }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             packages/react-native/.build/output/xcframeworks/ReactCore${{matrix.flavor}}.xcframework.tar.gz
             packages/react-native/.build/output/xcframeworks/ReactCore${{matrix.flavor}}.framework.dSYM.tar.gz
             packages/react-native/.build/output/xcframeworks/ReactNativeHeaders${{matrix.flavor}}.xcframework.tar.gz
-          key: v8-ios-core-xcframework-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}-${{ matrix.flavor }}-${{ hashFiles('.github/workflows/prebuild-ios-*.yml', '.github/actions/setup-*/action.yml', '.github/actions/yarn-install/action.yml', 'package.json', 'yarn.lock', 'babel.config.js', 'scripts/build/**/*', 'scripts/releases/ios-prebuild/**/*', 'scripts/releases/prepare-ios-prebuilds.js', 'packages/react-native/package.json', 'packages/react-native/Package.swift', 'packages/react-native/scripts/**/*', 'packages/react-native-codegen/**/*', 'packages/react-native/React/**/*', 'packages/react-native/ReactApple/**/*', 'packages/react-native/ReactCommon/**/*', 'packages/react-native/src/private/specs*/**/*', 'packages/react-native/src/**/Native*.js', 'packages/react-native/src/**/*NativeComponent.js', 'packages/react-native/third-party-podspecs/**/PrivacyInfo.xcprivacy', 'packages/react-native/sdks/hermes-engine/version.properties', 'packages/react-native/Libraries/**/*', '!packages/react-native/Libraries/**/*.js', '!packages/react-native/Libraries/**/*.js.flow', '!packages/react-native/Libraries/**/*.ts', '!packages/react-native/Libraries/**/*.tsx') }}-${{ hashFiles('packages/react-native/Libraries/**/Native*.js', 'packages/react-native/Libraries/**/*NativeComponent.js', 'packages/react-native/Libraries/**/Native*.ts', 'packages/react-native/Libraries/**/*NativeComponent.ts', 'packages/react-native/Libraries/**/Native*.js.flow') }}-${{ env.HERMES_VERSION }}
+          key: v9-ios-core-unsigned-xcframework-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}-${{ matrix.flavor }}-${{ hashFiles('.github/workflows/prebuild-ios-*.yml', '.github/actions/setup-*/action.yml', '.github/actions/yarn-install/action.yml', 'package.json', 'yarn.lock', 'babel.config.js', 'scripts/build/**/*', 'scripts/releases/ios-prebuild/**/*', 'scripts/releases/prepare-ios-prebuilds.js', 'packages/react-native/package.json', 'packages/react-native/Package.swift', 'packages/react-native/scripts/**/*', 'packages/react-native-codegen/**/*', 'packages/react-native/React/**/*', 'packages/react-native/ReactApple/**/*', 'packages/react-native/ReactCommon/**/*', 'packages/react-native/src/private/specs*/**/*', 'packages/react-native/src/**/Native*.js', 'packages/react-native/src/**/Native*.ts', 'packages/react-native/src/**/*NativeComponent.js', 'packages/react-native/src/**/*NativeComponent.ts', 'packages/react-native/third-party-podspecs/**/PrivacyInfo.xcprivacy', 'packages/react-native/sdks/hermes-engine/version.properties', 'packages/react-native/Libraries/**/*', '!packages/react-native/Libraries/**/*.js', '!packages/react-native/Libraries/**/*.js.flow', '!packages/react-native/Libraries/**/*.ts', '!packages/react-native/Libraries/**/*.tsx') }}-${{ hashFiles('packages/react-native/Libraries/**/Native*.js', 'packages/react-native/Libraries/**/*NativeComponent.js', 'packages/react-native/Libraries/**/Native*.ts', 'packages/react-native/Libraries/**/*NativeComponent.ts', 'packages/react-native/Libraries/**/Native*.js.flow') }}-${{ env.HERMES_VERSION }}
       - name: Setup node.js
         if: steps.restore-ios-xcframework.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-node
@@ -219,7 +232,7 @@ jobs:
           node -e "require('./scripts/ios-prebuild/hermes').prepareHermesArtifactsAsync(require('./package.json').version, process.env.FLAVOR).then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)})"
       - name: Setup Keychain
         if: ${{ steps.restore-ios-xcframework.outputs.cache-hit != 'true' && env.REACT_ORG_CODE_SIGNING_P12_CERT != '' }}
-        uses: apple-actions/import-codesign-certs@v3 # https://github.com/marketplace/actions/import-code-signing-certificates
+        uses: apple-actions/import-codesign-certs@63fff01cd422d4b7b855d40ca1e9d34d2de9427d # v3 # https://github.com/marketplace/actions/import-code-signing-certificates
         with:
           p12-file-base64: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT }}
           p12-password: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
@@ -281,8 +294,8 @@ jobs:
           name: ReactNativeHeaders${{ matrix.flavor }}.xcframework.tar.gz
           path: packages/react-native/.build/output/xcframeworks/ReactNativeHeaders${{matrix.flavor}}.xcframework.tar.gz
       - name: Save cache if present
-        if: ${{ startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-xcframework.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        if: ${{ inputs.allow-cache && (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/'))) && inputs.version-type == '' && env.REACT_ORG_CODE_SIGNING_P12_CERT == '' && steps.restore-ios-xcframework.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             packages/react-native/.build/output/xcframeworks/ReactCore${{matrix.flavor}}.xcframework.tar.gz

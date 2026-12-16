@@ -28,7 +28,7 @@ runs:
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
     - name: Restore Fantom ccache
       id: restore-fantom-ccache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: /github/home/.cache/ccache
         key: v2-ccache-fantom-${{ github.job }}-${{ github.ref }}-${{ hashFiles(
@@ -64,8 +64,8 @@ runs:
         if-no-files-found: ignore
         path: private/react-native-fantom/build/reports
     - name: Save Fantom ccache
-      if: ${{ startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && steps.restore-fantom-ccache.outputs.cache-hit != 'true' }}
-      uses: actions/cache/save@v5
+      if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/'))) && steps.restore-fantom-ccache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: /github/home/.cache/ccache
         key: ${{ steps.restore-fantom-ccache.outputs.cache-primary-key }}
