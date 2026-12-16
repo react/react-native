@@ -132,3 +132,45 @@ describe('release build gate', () => {
     },
   );
 });
+
+describe('CI credential isolation', () => {
+  it('passes no repository secrets to Test All jobs or reusable workflows', () => {
+    expect(
+      fs.readFileSync(
+        path.join(__dirname, '../../workflows/test-all.yml'),
+        'utf8',
+      ),
+    ).not.toMatch(/secrets[.:]/);
+    for (const job of Object.values(workflow.jobs))
+      expect(job.secrets).toBeUndefined();
+  });
+  it('pins every Test All Android container to immutable content', () => {
+    for (const job of Object.values(workflow.jobs)) {
+      if (job.container)
+        expect(job.container.image).toMatch(
+          /^reactnativecommunity\/react-native-android@sha256:[a-f0-9]{64}$/,
+        );
+    }
+  });
+  it('exposes only Apple signing secrets in the production prebuild calls', () => {
+    const publish = YAML.parse(
+      fs.readFileSync(
+        path.join(__dirname, '../../workflows/publish-npm.yml'),
+        'utf8',
+      ),
+    );
+    for (const name of [
+      'prebuild_apple_dependencies',
+      'prebuild_react_native_core',
+    ]) {
+      expect(Object.keys(publish.jobs[name].secrets).sort()).toEqual([
+        'REACT_ORG_CODE_SIGNING_P12_CERT',
+        'REACT_ORG_CODE_SIGNING_P12_CERT_PWD',
+      ]);
+    }
+    for (const job of Object.values(publish.jobs)) {
+      if (job.container)
+        expect(job.container.image).toMatch(/@sha256:[a-f0-9]{64}$/);
+    }
+  });
+});
