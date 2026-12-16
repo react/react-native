@@ -15,7 +15,7 @@ runs:
         gradle-version: wrapper
         # Gradle validates cached task outputs against their inputs. Build jobs
         # restore the cache. Only opted-in main/stable jobs may update it.
-        cache-read-only: ${{ (github.ref != 'refs/heads/main' && !endsWith(github.ref, '-stable')) || github.event_name == 'pull_request_target' || inputs.cache-read-only == 'true' }}
+        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/') || (github.ref != 'refs/heads/main' && !endsWith(github.ref, '-stable')) || github.event_name == 'pull_request_target' || inputs.cache-read-only == 'true' }}
         add-job-summary-as-pr-comment: on-failure
         # Encryption key for the Gradle Configuration Cache.
         # See https://docs.gradle.org/8.6/userguide/configuration_cache.html#config_cache:secrets:configuring_encryption_key

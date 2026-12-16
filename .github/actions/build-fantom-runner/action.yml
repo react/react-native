@@ -64,7 +64,7 @@ runs:
         if-no-files-found: ignore
         path: private/react-native-fantom/build/reports
     - name: Save Fantom ccache
-      if: ${{ (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && steps.restore-fantom-ccache.outputs.cache-hit != 'true' }}
+      if: ${{ startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && steps.restore-fantom-ccache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v5
       with:
         path: /github/home/.cache/ccache

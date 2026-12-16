@@ -118,6 +118,22 @@ const scenarios = [
     false,
     false,
   ],
+  [
+    'stable tag dispatch',
+    'workflow_dispatch',
+    'refs/tags/example-stable',
+    'success',
+    false,
+    false,
+  ],
+  [
+    'main tag dispatch',
+    'workflow_dispatch',
+    'refs/tags/main',
+    'success',
+    false,
+    false,
+  ],
   ['feature branch', 'push', 'refs/heads/feature', 'success', false, false],
 ];
 
@@ -138,6 +154,7 @@ describe.each(writers)(
             inputs: {'version-type': ''},
             steps: restore,
             endsWith: (value, suffix) => value.endsWith(suffix),
+            startsWith: (value, prefix) => value.startsWith(prefix),
           }),
       ).toBe(expected);
     });
@@ -178,6 +195,7 @@ describe('native cache policy', () => {
           inputs: {'version-type': 'nightly'},
           steps: restore,
           endsWith: (value, suffix) => value.endsWith(suffix),
+          startsWith: (value, prefix) => value.startsWith(prefix),
         }),
       ).toBe(false);
     },
@@ -195,11 +213,39 @@ describe('native cache policy', () => {
         github: {ref, event_name: event},
         inputs: {'cache-read-only': input},
         endsWith: (value, suffix) => value.endsWith(suffix),
+        startsWith: (value, prefix) => value.startsWith(prefix),
       }),
     ).toBe(
-      (ref !== 'refs/heads/main' && !ref.endsWith('-stable')) ||
+      !ref.startsWith('refs/heads/') ||
+        (ref !== 'refs/heads/main' && !ref.endsWith('-stable')) ||
         event === 'pull_request_target' ||
         input === 'true',
     );
+  });
+});
+
+// The release-inputs PR removes this legacy caller; its replacement resolves
+// the package pin directly. Keep these cases for this independent cache PR.
+const describeLegacyCaller = fs.existsSync(
+  path.join(__dirname, '../../workflows/test-ios.yml'),
+)
+  ? describe
+  : describe.skip;
+describeLegacyCaller('stable-targeted Apple cache reuse', () => {
+  it.each([
+    ['0.89-stable', '123/merge', false],
+    ['main', '123/merge', true],
+    ['', '0.89-stable', false],
+    ['', 'main', true],
+  ])('selects Hermes for base=%s ref=%s', (base, ref, prebuilt) => {
+    const expression = read('workflows/test-ios.yml').jobs.prebuild_core.with[
+      'use-hermes-prebuilt'
+    ];
+    expect(
+      evaluate(expression, {
+        github: {base_ref: base, ref_name: ref},
+        endsWith: (value, suffix) => value.endsWith(suffix),
+      }),
+    ).toBe(prebuilt);
   });
 });

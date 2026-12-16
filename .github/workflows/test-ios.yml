@@ -15,7 +15,7 @@ jobs:
   prebuild_core:
     uses: ./.github/workflows/prebuild-ios-core.yml
     with:
-      use-hermes-prebuilt: ${{ !endsWith(github.ref_name, '-stable') }}
+      use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
     secrets: inherit
     needs: [prebuild_dependencies]
 
