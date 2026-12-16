@@ -86,11 +86,11 @@ const scenarios = [
     false,
   ],
   [
-    'pull request with main ref',
-    'pull_request',
-    'refs/heads/main',
+    'stable exact hit',
+    'push',
+    'refs/heads/0.89-stable',
     'success',
-    false,
+    true,
     false,
   ],
   [
@@ -101,27 +101,48 @@ const scenarios = [
     false,
     false,
   ],
-  ['stable branch', 'push', 'refs/heads/0.89-stable', 'success', false, false],
+  ['stable branch', 'push', 'refs/heads/0.89-stable', 'success', false, true],
+  [
+    'stable pull request target',
+    'pull_request_target',
+    'refs/heads/0.89-stable',
+    'success',
+    false,
+    false,
+  ],
+  [
+    'stable feature branch',
+    'push',
+    'refs/heads/0.89-stable-feature',
+    'success',
+    false,
+    false,
+  ],
   ['feature branch', 'push', 'refs/heads/feature', 'success', false, false],
 ];
 
-describe.each(writers)('%s main-only cache writes', (_name, writer, steps) => {
-  it.each(scenarios)('%s', (_scenario, event, ref, status, hit, expected) => {
-    const restore = Object.fromEntries(
-      steps
-        .filter(step => step.id)
-        .map(step => [step.id, {outputs: {'cache-hit': String(hit)}}]),
-    );
-    expect(
-      evaluate(writer.if, {
-        github: {ref, event_name: event},
-        inputs: {'version-type': ''},
-        steps: restore,
-        success: () => status === 'success',
-      }),
-    ).toBe(expected);
-  });
-});
+describe.each(writers)(
+  '%s main/stable cache writes',
+  (_name, writer, steps) => {
+    it.each(scenarios)('%s', (_scenario, event, ref, status, hit, expected) => {
+      const restore = Object.fromEntries(
+        steps
+          .filter(step => step.id)
+          .map(step => [step.id, {outputs: {'cache-hit': String(hit)}}]),
+      );
+      expect(
+        // GitHub implicitly applies success() to step conditions without a status function.
+        status === 'success' &&
+          evaluate(writer.if, {
+            github: {ref, event_name: event},
+            inputs: {'version-type': ''},
+            steps: restore,
+            endsWith: (value, suffix) => value.endsWith(suffix),
+          }),
+      ).toBe(expected);
+    });
+  },
+);
 
 describe('native cache policy', () => {
   const android = read('actions/build-android/action.yml');
@@ -156,7 +177,7 @@ describe('native cache policy', () => {
           github: {ref: 'refs/heads/main', event_name: 'push'},
           inputs: {'version-type': 'nightly'},
           steps: restore,
-          success: () => true,
+          endsWith: (value, suffix) => value.endsWith(suffix),
         }),
       ).toBe(false);
     },
@@ -167,17 +188,16 @@ describe('native cache policy', () => {
       ['true', 'false'].map(input => [name, event, ref, input]),
     ),
   )('Gradle %s (%s %s), read-only input=%s', (_name, event, ref, input) => {
-    const value = read('actions/setup-gradle/action.yml').runs.steps[0].with[
-      'cache-read-only'
-    ];
+    const expression = read('actions/setup-gradle/action.yml').runs.steps[0]
+      .with['cache-read-only'];
     expect(
-      evaluate(value, {
+      evaluate(expression, {
         github: {ref, event_name: event},
         inputs: {'cache-read-only': input},
+        endsWith: (value, suffix) => value.endsWith(suffix),
       }),
     ).toBe(
-      ref !== 'refs/heads/main' ||
-        event === 'pull_request' ||
+      (ref !== 'refs/heads/main' && !ref.endsWith('-stable')) ||
         event === 'pull_request_target' ||
         input === 'true',
     );

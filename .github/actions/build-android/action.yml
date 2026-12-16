@@ -76,7 +76,7 @@ runs:
         fi
         env "$HERMES_PREBUILT_FLAG" ./gradlew "${GRADLE_ARGS[@]}" $TASKS -PenableWarningsAsErrors=true
     - name: Save Android ccache
-      if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && steps.restore-android-ccache.outputs.cache-hit != 'true' }}
+      if: ${{ (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && steps.restore-android-ccache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v5
       with:
         path: /github/home/.cache/ccache

@@ -128,7 +128,7 @@ jobs:
           path: ${{ runner.temp }}/prebuild-ios-core-slice-${{ matrix.flavor }}-${{ matrix.slice }}.tar.gz
       - name: Save Cache
         uses: actions/cache/save@v5
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-slice.outputs.cache-hit != 'true' }}
+        if: ${{ (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-slice.outputs.cache-hit != 'true' }}
         with:
           key: ${{ steps.restore-ios-slice.outputs.cache-primary-key }}
           path: |
@@ -281,7 +281,7 @@ jobs:
           name: ReactNativeHeaders${{ matrix.flavor }}.xcframework.tar.gz
           path: packages/react-native/.build/output/xcframeworks/ReactNativeHeaders${{matrix.flavor}}.xcframework.tar.gz
       - name: Save cache if present
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-xcframework.outputs.cache-hit != 'true' }}
+        if: ${{ (github.ref == 'refs/heads/main' || endsWith(github.ref, '-stable')) && github.event_name != 'pull_request_target' && inputs.version-type == '' && steps.restore-ios-xcframework.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: |
