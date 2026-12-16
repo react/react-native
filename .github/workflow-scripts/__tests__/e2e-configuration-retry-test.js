@@ -38,8 +38,36 @@ function evaluate(expression, context) {
   });
 }
 
+describe('RNTester iOS reporting failures', () => {
+  it.each([false, true])(
+    'keeps reporting failures soft only before the final attempt (fail-on-error=%s)',
+    failOnError => {
+      const workflow = readWorkflow('e2e-ios-rntester.yml');
+      const reporting = workflow.jobs.test.steps.find(
+        step => step.id === 'report-status',
+      );
+      expect(
+        evaluate(reporting['continue-on-error'], {
+          inputs: {'fail-on-error': failOnError},
+        }),
+      ).toBe(!failOnError);
+    },
+  );
+});
+
 describe.each([
+  ['e2e-ios-rntester.yml', 'test_e2e_ios_rntester', ['Debug', 'Release']],
+  [
+    'e2e-android-rntester.yml',
+    'test_e2e_android_rntester',
+    ['debug', 'release'],
+  ],
   ['e2e-ios-templateapp.yml', 'test_e2e_ios_templateapp', ['Debug', 'Release']],
+  [
+    'e2e-android-templateapp.yml',
+    'test_e2e_android_templateapp',
+    ['debug', 'release'],
+  ],
 ])('%s configuration retries', (filename, family, bothFlavors) => {
   const workflow = readWorkflow(filename);
   const [debug, release] = bothFlavors;
