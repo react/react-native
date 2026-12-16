@@ -75,9 +75,12 @@ runs:
       run: |
         ./gradlew :packages:react-native:ReactAndroid:external-artifacts:publishAllPublicationsToMavenTempLocalRepository
         node - <<'NODE'
-        const {getNpmInfo} = require('./scripts/releases/utils/npm-utils');
+        const fs = require('node:fs');
         const {verifyArtifactsAreOnMavenLocal} = require('./.github/workflow-scripts/verifyArtifactsAreOnMaven');
-        verifyArtifactsAreOnMavenLocal(getNpmInfo('dry-run').version, '/tmp/maven-local');
+        const properties = fs.readFileSync('packages/react-native/ReactAndroid/gradle.properties', 'utf8');
+        const version = properties.match(/^VERSION_NAME=(.+)$/m)?.[1]?.trim();
+        if (!version) throw new Error('Missing Maven publication VERSION_NAME');
+        verifyArtifactsAreOnMavenLocal(version, '/tmp/maven-local');
         NODE
     - name: Upload npm logs
       uses: ./.github/actions/upload-artifact
