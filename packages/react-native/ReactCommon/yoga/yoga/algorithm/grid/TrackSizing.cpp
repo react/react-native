@@ -22,23 +22,43 @@ namespace facebook::yoga {
 // https://www.w3.org/TR/css-grid-1/#algo-grid-sizing
 
 void TrackSizing::runGridSizingAlgorithm() {
+  computeItemTrackCrossingFlags();
+
   // 1. First, the track sizing algorithm is used to resolve the sizes of the
   // grid columns.
-  runTrackSizing(Dimension::Width);
+  auto rowHeightFromFixedTracks =
+      fixedRowSizes(node->style().computeGapForDimension(
+          Dimension::Height, containerInnerHeight));
+  runTrackSizing(Dimension::Width, rowHeightFromFixedTracks);
+
   // 2. Next, the track sizing algorithm resolves the sizes of the grid rows.
-  runTrackSizing(Dimension::Height);
+  auto columnWidthFromBaseSizes = baseSizes(
+      Dimension::Width,
+      node->style().computeGapForDimension(
+          Dimension::Width, containerInnerWidth));
+  runTrackSizing(Dimension::Height, columnWidthFromBaseSizes);
 }
 
 // 11.3. Track Sizing Algorithm
 // https://www.w3.org/TR/css-grid-1/#algo-track-sizing
-void TrackSizing::runTrackSizing(Dimension dimension) {
+
+void TrackSizing::runTrackSizing(
+    Dimension dimension,
+    const CrossAxisTrackSizes& crossAxisSizes) {
+  crossAxisTrackSizes = &crossAxisSizes;
+
   // Step 1: Initialize Track Sizes
   initializeTrackSizes(dimension);
+  // Step 2: Resolve Intrinsic Track Sizes
+  resolveIntrinsicTrackSizes(dimension);
+
+  crossAxisTrackSizes = nullptr;
 }
 
 // 11.4 Initialize Track Sizes
 // https://www.w3.org/TR/css-grid-1/#algo-init
-// Also records whether the axis has a percentage track
+// Also records whether the axis has a percentage track, and from the
+// intrinsic sizing step on which kinds of track it has
 
 void TrackSizing::initializeTrackSizes(Dimension dimension) {
   auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
@@ -47,6 +67,8 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
   bool& hasPercentageTracks = dimension == Dimension::Width
       ? hasPercentageColumnTracks
       : hasPercentageRowTracks;
+  hasOnlyFixedTracks = true;
+  hasIntrinsicTracks = false;
 
   for (size_t i = 0; i < tracks.size(); i++) {
     auto& track = tracks[i];
@@ -64,6 +86,8 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
     } else if (isIntrinsicSizingFunction(
                    track.trackSize.minSizingFunction, containerSize)) {
       track.baseSize = 0;
+      hasOnlyFixedTracks = false;
+      hasIntrinsicTracks = true;
     } else {
       // A flexible minimum is not valid CSS; the track starts from zero
       track.baseSize = 0;
@@ -76,8 +100,11 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
     } else if (isIntrinsicSizingFunction(
                    track.trackSize.maxSizingFunction, containerSize)) {
       track.growthLimit = INFINITY;
+      hasOnlyFixedTracks = false;
+      hasIntrinsicTracks = true;
     } else if (isFlexibleSizingFunction(track.trackSize.maxSizingFunction)) {
       track.growthLimit = INFINITY;
+      hasOnlyFixedTracks = false;
     } else {
       // A maximum of no known kind does not limit the track
       track.growthLimit = INFINITY;
@@ -88,7 +115,136 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
     if (track.growthLimit < track.baseSize) {
       track.growthLimit = track.baseSize;
     }
+
+    // minmax(20px, 40px) type of tracks are not fixed tracks
+    if (track.baseSize < track.growthLimit) {
+      hasOnlyFixedTracks = false;
+    }
   }
+}
+
+// 11.5 Resolve Intrinsic Track Sizes
+// https://www.w3.org/TR/css-grid-1/#algo-content
+
+void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+
+  // Skip the step when every track has a fixed size
+  if (hasOnlyFixedTracks) {
+    return;
+  }
+
+  // Step 2: Size tracks to fit non-spanning items
+  accommodateSpanningItemsCrossingContentSizedTracks(dimension);
+  // Step 5. If any track still has an infinite growth limit (because, for
+  // example, it had no items placed in it or it is a flexible track), set its
+  // growth limit to its base size.
+  for (auto& track : tracks) {
+    if (track.growthLimit == INFINITY) {
+      track.growthLimit = track.baseSize;
+    }
+  }
+}
+
+// https://www.w3.org/TR/css-grid-1/#algo-single-span-items
+
+void TrackSizing::accommodateSpanningItemsCrossingContentSizedTracks(
+    Dimension dimension) {
+  if (!hasIntrinsicTracks) {
+    return;
+  }
+  auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  auto containerSize = dimension == Dimension::Width ? containerInnerWidth
+                                                     : containerInnerHeight;
+  auto startIndexKey = dimension == Dimension::Width ? &GridItem::columnStart
+                                                     : &GridItem::rowStart;
+  auto endIndexKey =
+      dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
+
+  // 2. Size tracks to fit non-spanning items (span = 1 items)
+  // https://www.w3.org/TR/css-grid-1/#algo-single-span-items
+  for (const auto& item : gridItems) {
+    if (item.crossesFlexibleTrack(dimension)) {
+      continue;
+    }
+    auto startIndex = item.*startIndexKey;
+    auto endIndex = item.*endIndexKey;
+    size_t span = endIndex - startIndex;
+    if (span == 1) {
+      auto& track = tracks[startIndex];
+      auto itemConstraints = calculateItemConstraints(item, dimension);
+      // For auto minimums:
+      if (isAutoSizingFunction(
+              track.trackSize.minSizingFunction, containerSize)) {
+        float contribution =
+            minContentContribution(item, dimension, itemConstraints);
+        track.baseSize = std::max(track.baseSize, contribution);
+      }
+
+      // For max-content maximums:
+      if (isAutoSizingFunction(
+              track.trackSize.maxSizingFunction, containerSize)) {
+        float contribution =
+            maxContentContribution(item, dimension, itemConstraints);
+        if (track.growthLimit == INFINITY) {
+          track.growthLimit = contribution;
+        } else {
+          track.growthLimit = std::max(track.growthLimit, contribution);
+        }
+      }
+      // In all cases, if a track's growth limit is now less than its base
+      // size, increase the growth limit to match the base size.
+      if (track.growthLimit < track.baseSize) {
+        track.growthLimit = track.baseSize;
+      }
+    }
+  }
+}
+
+float TrackSizing::measureItem(
+    const GridItem& item,
+    Dimension dimension,
+    const ItemConstraint& constraints) {
+  calculateLayoutInternal(
+      item.node,
+      constraints.width,
+      constraints.height,
+      direction,
+      constraints.widthSizingMode,
+      constraints.heightSizingMode,
+      constraints.containingBlockWidth,
+      constraints.containingBlockHeight,
+      false,
+      LayoutPassReason::kMeasureChild,
+      layoutMarkerData,
+      depth + 1,
+      generationCount);
+
+  return item.node->getLayout().measuredDimension(dimension);
+}
+
+// Yoga cannot measure an item under a min-content constraint, so this is the
+// max-content contribution
+float TrackSizing::minContentContribution(
+    const GridItem& item,
+    Dimension dimension,
+    const ItemConstraint& itemConstraints) {
+  return maxContentContribution(item, dimension, itemConstraints);
+}
+
+float TrackSizing::maxContentContribution(
+    const GridItem& item,
+    Dimension dimension,
+    const ItemConstraint& itemConstraints) {
+  auto marginForAxis = item.node->style().computeMarginForAxis(
+      dimension == Dimension::Width ? FlexDirection::Row
+                                    : FlexDirection::Column,
+      itemConstraints.containingBlockWidth);
+
+  float contribution =
+      measureItem(item, dimension, itemConstraints) + marginForAxis;
+
+  return contribution;
 }
 
 bool TrackSizing::isFixedSizingFunction(
@@ -140,6 +296,21 @@ float TrackSizing::getTotalBaseSize(Dimension dimension) {
 bool TrackSizing::hasPercentageTracks(Dimension dimension) const {
   return dimension == Dimension::Width ? hasPercentageColumnTracks
                                        : hasPercentageRowTracks;
+}
+
+TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
+    const GridItem& item,
+    Dimension dimension) {
+  float containingBlockWidth = YGUndefined;
+  float containingBlockHeight = YGUndefined;
+  if (dimension == Dimension::Width) {
+    containingBlockHeight = crossAxisTrackSizes->areaSize(item);
+  } else {
+    containingBlockWidth = crossAxisTrackSizes->areaSize(item);
+  }
+
+  return calculateItemConstraints(
+      item, containingBlockWidth, containingBlockHeight);
 }
 
 TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
@@ -290,6 +461,71 @@ TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
       .heightSizingMode = itemHeightSizingMode,
       .containingBlockWidth = containingBlockWidth,
       .containingBlockHeight = containingBlockHeight};
+}
+
+void TrackSizing::computeItemTrackCrossingFlags() {
+  for (auto& item : gridItems) {
+    item.crossesFlexibleColumn = false;
+    item.crossesFlexibleRow = false;
+
+    for (size_t i = item.columnStart; i < item.columnEnd; i++) {
+      if (isFlexibleSizingFunction(
+              columnTracks[i].trackSize.maxSizingFunction)) {
+        item.crossesFlexibleColumn = true;
+      }
+    }
+
+    for (size_t i = item.rowStart; i < item.rowEnd; i++) {
+      if (isFlexibleSizingFunction(rowTracks[i].trackSize.maxSizingFunction)) {
+        item.crossesFlexibleRow = true;
+      }
+    }
+  }
+}
+
+TrackSizing::CrossAxisTrackSizes TrackSizing::fixedRowSizes(float gap) const {
+  CrossAxisTrackSizes sizes{
+      .dimension = Dimension::Height, .trackSizes = {}, .gap = gap};
+  sizes.trackSizes.reserve(rowTracks.size());
+  for (const auto& track : rowTracks) {
+    const auto& maxSizingFunction = track.trackSize.maxSizingFunction;
+    sizes.trackSizes.push_back(
+        isFixedSizingFunction(maxSizingFunction, containerInnerHeight)
+            ? maxSizingFunction.resolve(containerInnerHeight).unwrap()
+            : YGUndefined);
+  }
+  return sizes;
+}
+
+TrackSizing::CrossAxisTrackSizes TrackSizing::baseSizes(
+    Dimension dimension,
+    float gap) const {
+  const auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
+  CrossAxisTrackSizes sizes{
+      .dimension = dimension, .trackSizes = {}, .gap = gap};
+  sizes.trackSizes.reserve(tracks.size());
+  for (const auto& track : tracks) {
+    sizes.trackSizes.push_back(track.baseSize);
+  }
+  return sizes;
+}
+
+float TrackSizing::CrossAxisTrackSizes::areaSize(const GridItem& item) const {
+  const size_t start =
+      dimension == Dimension::Width ? item.columnStart : item.rowStart;
+  const size_t end =
+      dimension == Dimension::Width ? item.columnEnd : item.rowEnd;
+  float size = 0.0f;
+  for (size_t i = start; i < end && i < trackSizes.size(); i++) {
+    if (yoga::isUndefined(trackSizes[i])) {
+      return YGUndefined;
+    }
+    size += trackSizes[i];
+    if (i < end - 1) {
+      size += gap;
+    }
+  }
+  return size;
 }
 
 } // namespace facebook::yoga
