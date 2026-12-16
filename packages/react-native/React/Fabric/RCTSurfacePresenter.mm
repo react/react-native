@@ -11,6 +11,7 @@
 #import <shared_mutex>
 #import <unordered_set>
 
+#import <React/RCTAppearancePreference.h>
 #import <React/RCTAssert.h>
 #import <React/RCTBridge+Private.h>
 #import <React/RCTComponentViewFactory.h>
@@ -31,6 +32,7 @@
 #import <react/renderer/componentregistry/ComponentDescriptorFactory.h>
 #import <react/renderer/components/image/ImageComponentDescriptor.h>
 #import <react/renderer/components/text/BaseTextProps.h>
+#import <react/renderer/core/MediaFeatures.h>
 #import <react/renderer/imagemanager/ImageManager.h>
 #import <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #import <react/renderer/scheduler/SchedulerToolbox.h>
@@ -65,6 +67,19 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
  private:
   __weak RCTSurfacePresenter *surfacePresenter_;
 };
+
+// The key window can be missing at startup. Only on the main thread.
+UITraitCollection *currentTraitCollection()
+{
+  return RCTKeyWindow().traitCollection ?: UITraitCollection.currentTraitCollection;
+}
+
+// The same color scheme as `useColorScheme()`, with the app's overrides.
+MediaFeatures mediaFeaturesFromTraitCollection(UITraitCollection *traitCollection)
+{
+  BOOL isDark = [RCTColorSchemePreference(traitCollection) isEqualToString:@"dark"];
+  return {.colorScheme = isDark ? ColorScheme::Dark : ColorScheme::Light};
+}
 } // namespace
 
 @implementation RCTSurfacePresenter {
@@ -124,6 +139,19 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
                                              selector:@selector(_applicationWillTerminate)
                                                  name:UIApplicationWillTerminateNotification
                                                object:nil];
+
+    if (ReactNativeFeatureFlags::enableConditionalStyleValues()) {
+      __weak __typeof(self) weakSelf = self;
+      // Reads UIKit, so it must run on main. The reload after a fatal JS error (`maxReloadAttempts`) runs `init` off
+      // main.
+      RCTExecuteOnMainQueue(^{
+        [weakSelf _updateMediaFeatures:currentTraitCollection()];
+      });
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(_userInterfaceStyleDidChange:)
+                                                   name:RCTUserInterfaceStyleDidChangeNotification
+                                                 object:nil];
+    }
   }
 
   return self;
@@ -344,6 +372,26 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
 - (void)_applicationWillTerminate
 {
   [self suspend];
+}
+
+#pragma mark - Media features
+
+- (void)_userInterfaceStyleDidChange:(NSNotification *)notification
+{
+  UITraitCollection *traitCollection =
+      notification.userInfo[RCTUserInterfaceStyleDidChangeNotificationTraitCollectionKey];
+  [self _updateMediaFeatures:traitCollection ?: currentTraitCollection()];
+}
+
+- (void)_updateMediaFeatures:(UITraitCollection *)traitCollection
+{
+  auto mediaFeatures = mediaFeaturesFromTraitCollection(traitCollection);
+  if (RCTScheduler *scheduler = [self scheduler]) {
+    scheduler.uiManager->setMediaFeatures(mediaFeatures);
+  } else if (auto store = [self contextContainer]->find<std::shared_ptr<MediaFeaturesStore>>(kMediaFeaturesStoreKey)) {
+    // Suspended: the next scheduler keeps this store.
+    (*store)->set(mediaFeatures);
+  }
 }
 
 #pragma mark - RCTSchedulerDelegate
