@@ -28,8 +28,10 @@
   "dependencies": {
     "@babel/core": "^7.25.2",
     "@babel/plugin-proposal-export-default-from": "^7.24.7",
+    "@babel/plugin-proposal-import-defer": "^7.27.1",
     "@babel/plugin-syntax-dynamic-import": "^7.8.3",
     "@babel/plugin-syntax-export-default-from": "^7.24.7",
+    "@babel/plugin-syntax-import-defer": "^7.28.6",
     "@babel/plugin-syntax-nullish-coalescing-operator": "^7.8.3",
     "@babel/plugin-syntax-optional-chaining": "^7.8.3",
     "@babel/plugin-transform-async-generator-functions": "^7.25.4",
