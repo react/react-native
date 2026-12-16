@@ -13,10 +13,9 @@ runs:
       uses: gradle/actions/setup-gradle@v4
       with:
         gradle-version: wrapper
-        # We want the Gradle cache to be written only on main/-stable branches run, and only for jobs with `cache-read-only` == false (i.e. `build_android`).
-        cache-read-only: ${{ (github.ref != 'refs/heads/main' && !contains(github.ref, '-stable')) || inputs.cache-read-only == 'true' }}
-        # Similarly, for those jobs we want to start with a clean cache so it doesn't grow without limits (this is the negation of the previous condition).
-        cache-write-only: ${{ (github.ref == 'refs/heads/main' || contains(github.ref, '-stable')) && inputs.cache-read-only != 'true' }}
+        # Gradle validates cached task outputs against their inputs. Build jobs
+        # restore and update the cache; PR writes are scoped to their merge ref.
+        cache-read-only: ${{ inputs.cache-read-only == 'true' }}
         add-job-summary-as-pr-comment: on-failure
         # Encryption key for the Gradle Configuration Cache.
         # See https://docs.gradle.org/8.6/userguide/configuration_cache.html#config_cache:secrets:configuring_encryption_key
