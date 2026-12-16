@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fb31973fd1c40c5100126b5445059619>>
+ * @generated SignedSource<<58fbf7eb82b254e66945bba2f925c798>>
  */
 
 /**
@@ -216,6 +216,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableEagerRootViewAttachment();
+  }
+
+  bool enableEllipsizedTextTrimmingAndroid() override {
+    auto value = values_["enableEllipsizedTextTrimmingAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableEllipsizedTextTrimmingAndroid();
   }
 
   bool enableExclusivePropsUpdateAndroid() override {

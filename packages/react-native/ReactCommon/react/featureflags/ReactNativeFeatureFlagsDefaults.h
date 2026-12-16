@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8eff2892c1dfffb34be6937d9b26be2b>>
+ * @generated SignedSource<<75e619057d3f0a1d477da17f7c265b39>>
  */
 
 /**
@@ -102,6 +102,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableEagerRootViewAttachment() override {
+    return false;
+  }
+
+  bool enableEllipsizedTextTrimmingAndroid() override {
     return false;
   }
 

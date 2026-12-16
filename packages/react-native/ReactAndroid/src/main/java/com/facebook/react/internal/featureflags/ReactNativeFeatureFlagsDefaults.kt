@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a5314cdeaeaacee92378905e03908acf>>
+ * @generated SignedSource<<8900b44cfa1e843aaf1733781faf2738>>
  */
 
 /**
@@ -60,6 +60,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableDoubleMeasurementFixAndroid(): Boolean = false
 
   override fun enableEagerRootViewAttachment(): Boolean = false
+
+  override fun enableEllipsizedTextTrimmingAndroid(): Boolean = false
 
   override fun enableExclusivePropsUpdateAndroid(): Boolean = false
 

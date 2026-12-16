@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0eeae51f4ffb9386c347382f9f3d6b20>>
+ * @generated SignedSource<<fe72cf59e452e7a6dc721019b932ce23>>
  */
 
 /**
@@ -43,6 +43,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableDirectSubtreeMutationsCache: Boolean? = null
   private var enableDoubleMeasurementFixAndroidCache: Boolean? = null
   private var enableEagerRootViewAttachmentCache: Boolean? = null
+  private var enableEllipsizedTextTrimmingAndroidCache: Boolean? = null
   private var enableExclusivePropsUpdateAndroidCache: Boolean? = null
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
@@ -318,6 +319,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableEagerRootViewAttachment()
       accessedFeatureFlags.add("enableEagerRootViewAttachment")
       enableEagerRootViewAttachmentCache = cached
+    }
+    return cached
+  }
+
+  override fun enableEllipsizedTextTrimmingAndroid(): Boolean {
+    var cached = enableEllipsizedTextTrimmingAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableEllipsizedTextTrimmingAndroid()
+      accessedFeatureFlags.add("enableEllipsizedTextTrimmingAndroid")
+      enableEllipsizedTextTrimmingAndroidCache = cached
     }
     return cached
   }
