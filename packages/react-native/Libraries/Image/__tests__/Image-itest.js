@@ -1208,4 +1208,47 @@ describe('<Image>', () => {
       });
     });
   });
+
+  describe('request initiators', () => {
+    const uri = 'https://reactnative.dev/img/initiator.png';
+    let recordRequestInitiator;
+
+    beforeEach(() => {
+      recordRequestInitiator = jest.fn();
+      global.__NETWORK_REPORTER__ = {recordRequestInitiator};
+    });
+
+    afterEach(() => {
+      delete global.__NETWORK_REPORTER__;
+    });
+
+    it('records the rendered element as the initiator of each source', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<Image source={[{uri}, {uri: `${uri}?2x`}]} />);
+      });
+
+      expect(recordRequestInitiator.mock.calls).toEqual([
+        [uri, Infinity],
+        [`${uri}?2x`, Infinity],
+      ]);
+    });
+
+    it('records the caller of the static methods as the initiator', () => {
+      Fantom.runTask(() => {
+        void Image.prefetch(uri).catch(() => {});
+        void Image.prefetchWithMetadata(uri, 'queryRootName').catch(() => {});
+        void Image.getSize(uri)?.catch(() => {});
+        void Image.getSizeWithHeaders(uri, {})?.catch(() => {});
+      });
+
+      expect(recordRequestInitiator.mock.calls).toEqual([
+        [uri, 1],
+        [uri, 1],
+        [uri, 1],
+        [uri, 1],
+      ]);
+    });
+  });
 });
