@@ -667,4 +667,3 @@ jobs:
             await reportFinalAttemptResults({context, core,
               needs: JSON.parse(process.env.FINAL_ATTEMPTS),
               attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
-
