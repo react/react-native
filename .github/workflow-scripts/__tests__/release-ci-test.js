@@ -174,3 +174,52 @@ describe('CI credential isolation', () => {
     }
   });
 });
+
+it('uses the producer image in every reusable Android container', () => {
+  const expected = workflow.jobs.build_android.container.image;
+  function visit(definition) {
+    for (const job of Object.values(definition.jobs)) {
+      if (job.container) expect(job.container.image).toBe(expected);
+      if (job.uses?.startsWith('./.github/workflows/')) {
+        visit(
+          YAML.parse(
+            fs.readFileSync(
+              path.join(__dirname, '../../workflows', path.basename(job.uses)),
+              'utf8',
+            ),
+          ),
+        );
+      }
+    }
+  }
+  visit(workflow);
+});
+
+it.each(['prebuild-ios-dependencies.yml', 'prebuild-ios-core.yml'])(
+  'isolates unsigned CI archives from signing runs in %s',
+  filename => {
+    const definition = YAML.parse(
+      fs.readFileSync(
+        path.join(__dirname, '../../workflows', filename),
+        'utf8',
+      ),
+    );
+    const steps = Object.values(definition.jobs).find(job =>
+      job.steps?.some(step =>
+        step.with?.key?.includes('-unsigned-xcframework-'),
+      ),
+    ).steps;
+    const restore = steps.find(step =>
+      step.uses?.startsWith('actions/cache/restore@'),
+    );
+    expect(restore.with.key).toContain('-unsigned-xcframework-');
+    expect(restore.if).toContain("env.REACT_ORG_CODE_SIGNING_P12_CERT == ''");
+    const save = steps.find(step =>
+      step.uses?.startsWith('actions/cache/save@'),
+    );
+    expect(save.if).toContain("env.REACT_ORG_CODE_SIGNING_P12_CERT == ''");
+    expect(steps.find(step => step.name === 'Setup Keychain').if).toContain(
+      'cache-hit',
+    );
+  },
+);
