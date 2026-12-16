@@ -108,6 +108,7 @@ it.each(['android', 'ios'])('installs a verified archive for %s', platform => {
 
 it('rejects a corrupt archive before unpacking or installing iOS dependencies', () => {
   expect(install('ios', false).status).not.toBe(0);
+  expect(fs.existsSync(path.join(directory, 'maestro'))).toBe(false);
   expect(fs.existsSync(path.join(directory, 'installed'))).toBe(false);
   expect(fs.existsSync(path.join(directory, 'commands'))).toBe(false);
 });
@@ -125,6 +126,7 @@ it('passes the simulator identifier as data to both capture commands', () => {
   );
   const udid = 'literal-$(touch injected)-identifier';
   const result = spawnSync('/bin/bash', ['-eo', 'pipefail', '-c', step.run], {
+    cwd: directory,
     encoding: 'utf8',
     env: {
       ...process.env,
