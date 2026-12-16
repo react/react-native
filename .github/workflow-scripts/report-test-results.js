@@ -81,9 +81,31 @@ async function recordJobFailure({
 
 // Report in the job that ran the tests. Matrix legs write separate result
 // outputs, which the reusable workflow can combine without a reporting job.
-async function reportJobResult({passed, failOnError, ...args}) {
+async function reportJobResult({
+  passed,
+  failOnError,
+  flavors,
+  previousResults,
+  ...args
+}) {
+  const missingPasses =
+    failOnError && flavors
+      ? ['Debug', 'Release'].filter(
+          flavor =>
+            !flavors.includes(flavor) && previousResults?.[flavor] !== 'passed',
+        )
+      : [];
+  if (missingPasses.length > 0) {
+    args.core.setFailed(
+      `Final attempt omitted ${missingPasses.join(', ')} without a previous pass`,
+    );
+  }
   const failure = await recordJobFailure(args);
-  const successful = passed && args.jobStatus === 'success' && !failure;
+  const successful =
+    passed &&
+    missingPasses.length === 0 &&
+    args.jobStatus === 'success' &&
+    !failure;
   const status = successful ? 'success' : 'failure';
   await reportTestResults({
     context: args.context,
@@ -100,6 +122,8 @@ async function reportJobResult({passed, failOnError, ...args}) {
     },
     failOnError,
     attempt: args.attempt,
+    successMessage:
+      'Test steps passed. Final job status and logs are shown in Actions.',
   });
   args.core.setOutput('status', status);
   if (args.flavor) {
@@ -116,7 +140,14 @@ function escapeMarkdown(text) {
   );
 }
 
-async function reportTestResults({context, core, needs, failOnError, attempt}) {
+async function reportTestResults({
+  context,
+  core,
+  needs,
+  failOnError,
+  attempt,
+  successMessage = 'All dependent jobs passed.',
+}) {
   const failures = [];
   const fallbackUrl = runUrl(context, attempt);
   for (const [name, job] of Object.entries(needs)) {
@@ -141,9 +172,7 @@ async function reportTestResults({context, core, needs, failOnError, attempt}) {
   const summary = [
     '## Test job results',
     '',
-    failures.length === 0
-      ? 'All dependent jobs passed.'
-      : 'The following jobs failed:',
+    failures.length === 0 ? successMessage : 'The following jobs failed:',
     '',
     ...failures.map(
       failure =>

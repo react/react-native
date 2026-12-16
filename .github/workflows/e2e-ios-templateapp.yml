@@ -144,6 +144,8 @@ jobs:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
           TEST_OUTCOME: ${{ steps.run-tests.outcome }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          FLAVORS: ${{ inputs.flavors }}
+          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           # Keep step outputs out of the reporting environment.
           STEP_RESULTS: >-
             {
@@ -159,6 +161,8 @@ jobs:
               passed: process.env.JOB_STATUS === 'success' &&
                 (process.env.SHOULD_RUN === 'false' || process.env.TEST_OUTCOME === 'success'),
               failOnError: process.env.FAIL_ON_ERROR === 'true',
+              flavors: JSON.parse(process.env.FLAVORS),
+              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,

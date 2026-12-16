@@ -504,3 +504,61 @@ describe('test report jobs', () => {
     expect(core.summary.addRaw.mock.calls[0][0]).toContain('a b\\*');
   });
 });
+
+describe('final subset attempts', () => {
+  it.each([
+    ['Debug', 'Release'],
+    ['Release', 'Debug'],
+  ])(
+    'rejects a final %s pass without a prior %s pass',
+    async (flavor, other) => {
+      const core = createCore();
+      await reportJobResult({
+        github: createGithub([]),
+        context,
+        core,
+        steps: {},
+        flavor,
+        flavors: [flavor],
+        previousResults: {},
+        passed: true,
+        failOnError: true,
+        jobStatus: 'success',
+        attempt: 1,
+      });
+      expect(core.setFailed).toHaveBeenCalledWith(
+        expect.stringContaining(`omitted ${other} without a previous pass`),
+      );
+      expect(core.setOutput).toHaveBeenCalledWith(
+        `${flavor.toLowerCase()}-result`,
+        'failed',
+      );
+    },
+  );
+  it.each([false, true])(
+    'preserves legitimate intermediate/final subset passes (%s)',
+    async final => {
+      const core = createCore();
+      await reportJobResult({
+        github: createGithub([]),
+        context,
+        core,
+        steps: {},
+        flavor: 'Debug',
+        flavors: ['Debug'],
+        previousResults: {Release: 'passed'},
+        passed: true,
+        failOnError: final,
+        jobStatus: 'success',
+        attempt: 1,
+      });
+      expect(core.setFailed).not.toHaveBeenCalled();
+      expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'passed');
+      expect(core.summary.addRaw).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Final job status and logs are shown in Actions',
+        ),
+      );
+    },
+  );
+});
