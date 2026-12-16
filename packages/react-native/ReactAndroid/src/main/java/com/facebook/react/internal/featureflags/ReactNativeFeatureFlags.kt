@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7d6777bfde985cb637e37f14036675b1>>
+ * @generated SignedSource<<d46e36b8074e81c6c181fbd3488cfc23>>
  */
 
 /**
@@ -209,6 +209,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSTextBaselineOffsetPerLine(): Boolean = accessor.enableIOSTextBaselineOffsetPerLine()
+
+  /**
+   * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+   */
+  @JvmStatic
+  public fun enableIOSTextStorageWithoutNotifications(): Boolean = accessor.enableIOSTextStorageWithoutNotifications()
 
   /**
    * iOS Views will clip to their padding box vs border box

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3edb8c146012eb4c7dbaaeb0966cffb8>>
+ * @generated SignedSource<<6930a89b3f3382ed839402129ddb3eca>>
  */
 
 /**
@@ -147,6 +147,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableIOSTextBaselineOffsetPerLine() override {
     return false;
+  }
+
+  bool enableIOSTextStorageWithoutNotifications() override {
+    return true;
   }
 
   bool enableIOSViewClipToPaddingBox() override {
