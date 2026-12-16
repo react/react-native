@@ -267,7 +267,7 @@ internal object TextLayoutManager {
       return -1
     }
 
-    if (alignmentAttr != null && alignmentAttr == "justified") {
+    if (alignmentAttr != null && alignmentAttr == "justify") {
       return Layout.JUSTIFICATION_MODE_INTER_WORD
     }
 
