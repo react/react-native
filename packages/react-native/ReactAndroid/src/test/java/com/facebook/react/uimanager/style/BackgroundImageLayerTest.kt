@@ -102,6 +102,51 @@ class BackgroundImageLayerTest {
   }
 
   @Test
+  fun testRequiresTwoColorStopsForLinearAndRadialGradients() {
+    val colorStopsCases =
+        listOf(
+            JavaOnlyArray.of(
+                JavaOnlyMap.of("color", Color.RED),
+                JavaOnlyMap.of("color", Color.BLUE),
+            ),
+            JavaOnlyArray.of(),
+            JavaOnlyArray.of(JavaOnlyMap.of("color", Color.RED)),
+            JavaOnlyArray.of(
+                JavaOnlyMap.of("color", Color.RED),
+                JavaOnlyMap.of("color", null, "position", "50%"),
+            ),
+        )
+
+    for ((index, colorStops) in colorStopsCases.withIndex()) {
+      val isValid = index == 0
+      val linear =
+          JavaOnlyMap.of(
+              "type",
+              "linear-gradient",
+              "direction",
+              JavaOnlyMap.of("type", "angle", "value", 180.0),
+              "colorStops",
+              colorStops,
+          )
+      val radial =
+          JavaOnlyMap.of(
+              "type",
+              "radial-gradient",
+              "shape",
+              "ellipse",
+              "size",
+              "farthest-corner",
+              "position",
+              JavaOnlyMap.of("top", "50%", "left", "50%"),
+              "colorStops",
+              colorStops,
+          )
+      assertThat(BackgroundImageLayer.parse(linear, context) != null).isEqualTo(isValid)
+      assertThat(BackgroundImageLayer.parse(radial, context) != null).isEqualTo(isValid)
+    }
+  }
+
+  @Test
   fun testRejectsUnknownType() {
     assertThat(BackgroundImageLayer.parse(JavaOnlyMap.of("type", "unknown-gradient"), context))
         .isNull()
