@@ -126,6 +126,8 @@ jobs:
   # ─── Build + Publish: react-native + all @react-native/* packages
   #     (release and nightly modes) ─────────────────────────────────
   publish_react_native:
+    outputs:
+      version: ${{ steps.build-and-publish.outputs.version }}
     needs:
       [
         determine_mode,
@@ -171,10 +173,33 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Build and Publish NPM Package
+        id: build-and-publish
         uses: ./.github/actions/build-npm-package
         with:
           release-type: ${{ needs.determine_mode.outputs.release-type }}
           gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+
+  # Start ecosystem tests only after the nightly has actually been published.
+  test_nightly_libraries:
+    needs: [determine_mode, publish_react_native]
+    if: needs.determine_mode.outputs.mode == 'nightly'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch nightly integration tests
+        uses: actions/github-script@v8
+        env:
+          NIGHTLY_VERSION: ${{ needs.publish_react_native.outputs.version }}
+        with:
+          github-token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
+          script: |
+            await github.rest.repos.createDispatchEvent({
+              owner: 'react-native-community',
+              repo: 'nightly-tests',
+              event_type: 'nightly-published',
+              client_payload: {
+                version: process.env.NIGHTLY_VERSION,
+              },
+            });
 
   # ─── Release-only: remove an unclosed Android staging repository
   #     whenever the gated publish job does not complete successfully ─
