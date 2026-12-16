@@ -9,7 +9,7 @@ on:
     outputs:
       status:
         description: 'Whether both configurations have built successfully'
-        value: ${{ jobs.build.outputs.debug-result == 'passed' && jobs.build.outputs.release-result == 'passed' && 'success' || 'failure' }}
+        value: ${{ jobs.build.result == 'success' && jobs.build.outputs.debug-result == 'passed' && jobs.build.outputs.release-result == 'passed' && 'success' || 'failure' }}
 
 jobs:
   build:

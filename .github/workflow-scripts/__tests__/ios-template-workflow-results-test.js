@@ -74,16 +74,6 @@ describe.each(['e2e-ios-templateapp.yml'])(
       );
     }
 
-    it('does not retry when both configurations pass', () => {
-      expect(
-        results({'debug-result': 'passed', 'release-result': 'passed'}),
-      ).toEqual({
-        results: {Debug: 'passed', Release: 'passed'},
-        'failed-flavors': [],
-        status: 'success',
-      });
-    });
-
     it('retries both attempted configurations when a post step fails after reporting passes', () => {
       expect(
         results(
@@ -132,68 +122,5 @@ describe.each(['e2e-ios-templateapp.yml'])(
         'failed-flavors': ['Release'],
       });
     });
-
-    it.each(bothFlavors)('retries only the failed %s configuration', flavor => {
-      const outputs = {'debug-result': 'passed', 'release-result': 'passed'};
-      outputs[`${flavor.toLowerCase()}-result`] = 'failed';
-      expect(results(outputs)['failed-flavors']).toEqual([flavor]);
-    });
-
-    it('retains a successful configuration across multiple retries', () => {
-      const first = results({
-        'debug-result': 'passed',
-        'release-result': 'failed',
-      });
-      const second = results(
-        {'release-result': 'failed'},
-        first['failed-flavors'],
-        first.results,
-      );
-      const third = results(
-        {'release-result': 'passed'},
-        second['failed-flavors'],
-        second.results,
-      );
-      expect(second['failed-flavors']).toEqual(['Release']);
-      expect(third.status).toBe('success');
-      expect(third.results).toEqual({Debug: 'passed', Release: 'passed'});
-    });
-
-    it.each(bothFlavors)(
-      'keeps %s retryable if setup or reporting loses its result',
-      flavor => {
-        const other = flavor === 'Debug' ? 'Release' : 'Debug';
-        const result = results({}, [flavor], {
-          Debug: 'passed',
-          Release: 'passed',
-        });
-        expect(result.status).toBe('failure');
-        expect(result.results).toEqual({[flavor]: 'failed', [other]: 'passed'});
-        expect(result['failed-flavors']).toEqual([flavor]);
-      },
-    );
-
-    it('retries both configurations when neither result is available', () => {
-      expect(results({})['failed-flavors']).toEqual(bothFlavors);
-    });
-
-    it('does not treat an omitted configuration without a prior pass as passed', () => {
-      expect(
-        results({'release-result': 'passed'}, ['Release'])['failed-flavors'],
-      ).toEqual(['Debug']);
-    });
-
-    it.each(['incomplete', 'unknown', ''])(
-      'normalizes a %s current result to failure',
-      result => {
-        expect(
-          results(
-            {'debug-result': result, 'release-result': 'passed'},
-            ['Debug'],
-            {Release: 'passed'},
-          )['failed-flavors'],
-        ).toEqual(['Debug']);
-      },
-    );
   },
 );

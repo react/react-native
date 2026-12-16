@@ -29,8 +29,13 @@ describe('one iOS template build attempt', () => {
       'Release',
     ]);
     expect(
-      Object.keys(caller.jobs).filter(name => /^build_.*_retry_/.test(name)),
-    ).toEqual([]);
+      Object.entries(caller.jobs)
+        .filter(
+          ([, job]) =>
+            job.uses === './.github/workflows/build-ios-templateapp.yml',
+        )
+        .map(([name]) => name),
+    ).toEqual(['build_ios_templateapp']);
     expect(caller.jobs.test_e2e_ios_templateapp.needs).toBe(
       'build_ios_templateapp',
     );
@@ -43,18 +48,30 @@ describe('one iOS template build attempt', () => {
 
   it.each(
     ['passed', 'failed', '', undefined].flatMap(debug =>
-      ['passed', 'failed', '', undefined].map(release => [debug, release]),
+      ['passed', 'failed', '', undefined].flatMap(release =>
+        ['success', 'failure'].map(result => [debug, release, result]),
+      ),
     ),
-  )('reports Debug=%s and Release=%s', (debug, release) => {
-    const expression = workflow.on.workflow_call.outputs.status.value
-      .match(/\$\{\{([\s\S]*)\}\}/)[1]
-      .replace(/\.([a-z]+(?:-[a-z]+)+)/g, '["$1"]');
-    expect(
-      runInNewContext(expression, {
-        jobs: {
-          build: {outputs: {'debug-result': debug, 'release-result': release}},
-        },
-      }),
-    ).toBe(debug === 'passed' && release === 'passed' ? 'success' : 'failure');
-  });
+  )(
+    'reports Debug=%s and Release=%s with final job result=%s',
+    (debug, release, result) => {
+      const expression = workflow.on.workflow_call.outputs.status.value
+        .match(/\$\{\{([\s\S]*)\}\}/)[1]
+        .replace(/\.([a-z]+(?:-[a-z]+)+)/g, '["$1"]');
+      expect(
+        runInNewContext(expression, {
+          jobs: {
+            build: {
+              result,
+              outputs: {'debug-result': debug, 'release-result': release},
+            },
+          },
+        }),
+      ).toBe(
+        result === 'success' && debug === 'passed' && release === 'passed'
+          ? 'success'
+          : 'failure',
+      );
+    },
+  );
 });
