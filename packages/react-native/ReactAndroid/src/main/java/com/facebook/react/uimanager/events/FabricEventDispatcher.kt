@@ -13,7 +13,6 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.common.UIManagerType
@@ -116,19 +115,14 @@ internal class FabricEventDispatcher(
 
   override fun onHostResume() {
     scheduleDispatchOfBatchedEvents()
-    currentFrameCallback.resume()
   }
 
-  override fun onHostPause() {
-    cancelDispatchOfBatchedEvents()
-  }
+  override fun onHostPause() = Unit
 
-  override fun onHostDestroy() {
-    cancelDispatchOfBatchedEvents()
-  }
+  override fun onHostDestroy() = Unit
 
   fun invalidate() {
-    UiThreadUtil.runOnUiThread { cancelDispatchOfBatchedEvents() }
+    reactContext.removeLifecycleEventListener(this)
   }
 
   @Deprecated("Private API, should only be used when the concrete implementation is known.")
@@ -136,31 +130,13 @@ internal class FabricEventDispatcher(
     invalidate()
   }
 
-  private fun cancelDispatchOfBatchedEvents() {
-    UiThreadUtil.assertOnUiThread()
-    currentFrameCallback.stop()
-  }
-
   private inner class ScheduleDispatchFrameCallback : Choreographer.FrameCallback {
     @Volatile private var isFrameCallbackDispatchScheduled = false
-    private var shouldStop = false
 
     override fun doFrame(frameTimeNanos: Long) {
       UiThreadUtil.assertOnUiThread()
-
-      if (!ReactNativeFeatureFlags.disableIdleEventDispatchFrameCallbackRearmAndroid()) {
-        if (shouldStop) {
-          isFrameCallbackDispatchScheduled = false
-        } else {
-          dispatchBatchedEvents()
-        }
-      } else {
-        // One-shot semantics: events are dispatched synchronously as they are emitted, so a
-        // posted callback only needs to fire the batch-dispatched listeners once. Re-posting
-        // here kept the Choreographer armed at vsync rate while idle; new events re-post via
-        // maybeDispatchBatchedEvents (see scheduleDispatchOfBatchedEvents/dispatchEvent).
-        isFrameCallbackDispatchScheduled = false
-      }
+      // Events are dispatched as they arrive. Only notify batch listeners once per posted frame.
+      isFrameCallbackDispatchScheduled = false
 
       Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
       try {
@@ -170,14 +146,6 @@ internal class FabricEventDispatcher(
       } finally {
         Systrace.endSection(Systrace.TRACE_TAG_REACT)
       }
-    }
-
-    fun stop() {
-      shouldStop = true
-    }
-
-    fun resume() {
-      shouldStop = false
     }
 
     fun maybeDispatchBatchedEvents() {
