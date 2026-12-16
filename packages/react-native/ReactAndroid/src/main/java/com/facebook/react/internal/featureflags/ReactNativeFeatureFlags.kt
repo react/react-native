@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d46e36b8074e81c6c181fbd3488cfc23>>
+ * @generated SignedSource<<b0752eb03cef1be5e575a7c89bb2d198>>
  */
 
 /**
@@ -605,6 +605,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun useFabricInterop(): Boolean = accessor.useFabricInterop()
+
+  /**
+   * When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.
+   */
+  @JvmStatic
+  public fun useJavaPreparedLayoutCacheAndroid(): Boolean = accessor.useJavaPreparedLayoutCacheAndroid()
 
   /**
    * When enabled, the native view configs are used in bridgeless mode.

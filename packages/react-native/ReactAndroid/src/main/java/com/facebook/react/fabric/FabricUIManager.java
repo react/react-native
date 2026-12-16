@@ -96,6 +96,7 @@ import com.facebook.react.uimanager.events.FabricEventDispatcher;
 import com.facebook.react.uimanager.events.RCTEventEmitter;
 import com.facebook.react.uimanager.events.SynchronousEventReceiver;
 import com.facebook.react.views.text.PreparedLayout;
+import com.facebook.react.views.text.PreparedLayoutCache;
 import com.facebook.react.views.text.ReactTextViewManager;
 import com.facebook.react.views.text.ReactTextViewManagerCallback;
 import com.facebook.react.views.text.ReactTypefaceUtils;
@@ -192,6 +193,7 @@ public class FabricUIManager
   private volatile @Nullable ReactTextViewManagerCallback mReactTextViewManagerCallback = null;
   private volatile boolean mReactTextViewManagerCallbackResolved = false;
   private volatile @Nullable AssetManager mCachedAssets = null;
+  private volatile @Nullable PreparedLayoutCache mPreparedLayoutCache;
 
   private final BatchEventDispatchedListener mBatchEventDispatchedListener;
 
@@ -514,6 +516,13 @@ public class FabricUIManager
     mDestroyed = true;
     // Before the teardown hooks below, which can throw and would otherwise leak the context.
     TextLayoutManager.destroySpannableCache(mReactApplicationContext);
+    synchronized (this) {
+      PreparedLayoutCache preparedLayoutCache = mPreparedLayoutCache;
+      if (preparedLayoutCache != null) {
+        preparedLayoutCache.close();
+      }
+      mPreparedLayoutCache = null;
+    }
 
     mEventDispatcher.removeBatchEventDispatchedListener(mBatchEventDispatchedListener);
     mEventDispatcher.invalidate();
@@ -769,6 +778,72 @@ public class FabricUIManager
         getYogaMeasureMode(minWidth, maxWidth),
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight));
+  }
+
+  private @Nullable PreparedLayoutCache getOrCreatePreparedLayoutCache() {
+    if (mDestroyed) {
+      return null;
+    }
+    PreparedLayoutCache cache = mPreparedLayoutCache;
+    if (cache == null) {
+      synchronized (this) {
+        if (mDestroyed) {
+          return null;
+        }
+        cache = mPreparedLayoutCache;
+        if (cache == null) {
+          cache = new PreparedLayoutCache();
+          mPreparedLayoutCache = cache;
+        }
+      }
+    }
+    return cache;
+  }
+
+  @AnyThread
+  @ThreadConfined(ANY)
+  private float[] prepareAndMeasureTextLayoutToCache(
+      long cacheId,
+      ReadableMapBuffer attributedString,
+      ReadableMapBuffer paragraphAttributes,
+      float minWidth,
+      float maxWidth,
+      float minHeight,
+      float maxHeight,
+      @Nullable long[] evictIds) {
+    PreparedLayoutCache cache = getOrCreatePreparedLayoutCache();
+    if (cache != null && evictIds != null) {
+      cache.removeAll(evictIds);
+    }
+    PreparedLayout preparedLayout =
+        prepareTextLayout(
+            attributedString, paragraphAttributes, minWidth, maxWidth, minHeight, maxHeight);
+    float[] measurements =
+        measurePreparedLayout(preparedLayout, minWidth, maxWidth, minHeight, maxHeight);
+    if (cache != null) {
+      cache.put(cacheId, preparedLayout);
+    }
+    return measurements;
+  }
+
+  @AnyThread
+  @ThreadConfined(ANY)
+  private @Nullable float[] measurePreparedLayoutById(
+      long cacheId, float minWidth, float maxWidth, float minHeight, float maxHeight) {
+    PreparedLayoutCache cache = mPreparedLayoutCache;
+    PreparedLayout preparedLayout = cache != null ? cache.get(cacheId) : null;
+    if (preparedLayout == null) {
+      return null;
+    }
+    return measurePreparedLayout(preparedLayout, minWidth, maxWidth, minHeight, maxHeight);
+  }
+
+  @AnyThread
+  @ThreadConfined(ANY)
+  private @Nullable PreparedLayout getPreparedLayoutFromCache(
+      long cacheId, @Nullable int[] reactTags, @Nullable long[] evictIds) {
+    PreparedLayoutCache cache = mPreparedLayoutCache;
+    return cache != null ? cache.getWithReactTags(cacheId, reactTags, evictIds) : null;
   }
 
   @UnstableReactNativeAPI

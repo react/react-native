@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<dacc43f09f3b085ce0e6032fd6310762>>
+ * @generated SignedSource<<3fb487deb2b0ffd42d5d7a48bbf661b2>>
  */
 
 /**
@@ -909,6 +909,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::useFabricInterop();
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    auto value = values_["useJavaPreparedLayoutCacheAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useJavaPreparedLayoutCacheAndroid();
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f2963413b54cb8b362f18a48d19b5888>>
+ * @generated SignedSource<<0550cc3b0ad1d3326da4beb3bfd13a4f>>
  * @flow strict
  * @noformat
  */
@@ -121,6 +121,7 @@ export interface Spec extends TurboModule {
   readonly updateRuntimeShadowNodeReferencesOnCommit?: () => boolean;
   readonly updateRuntimeShadowNodeReferencesOnCommitThread?: () => boolean;
   readonly useFabricInterop?: () => boolean;
+  readonly useJavaPreparedLayoutCacheAndroid?: () => boolean;
   readonly useNativeViewConfigsInBridgelessMode?: () => boolean;
   readonly useNestedScrollViewAndroid?: () => boolean;
   readonly useSharedAnimatedBackend?: () => boolean;
