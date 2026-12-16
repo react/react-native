@@ -8,6 +8,7 @@
 package com.facebook.react.fabric.mounting
 
 import com.facebook.react.fabric.mounting.MountItemDispatcher.ItemDispatchListener
+import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -141,6 +142,29 @@ class MountItemDispatcherTest {
     assertThat(followUpItem.executed).isTrue()
   }
 
+  @Test
+  fun tryDispatchMountItems_viewCommandOnly_doesNotDrainPreMountItems() {
+    val executionOrder = mutableListOf<String>()
+    val command = RecordingCommandMountItem(onExecute = { executionOrder.add("command") })
+    val preMountItem = RecordingMountItem(onExecute = { executionOrder.add("preMount") })
+    val mountItem = RecordingMountItem(onExecute = { executionOrder.add("mount") })
+
+    dispatcher.addPreAllocateMountItem(preMountItem)
+    dispatcher.addViewCommandMountItem(command)
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(command.executed).isTrue()
+    assertThat(preMountItem.executed).isFalse()
+    assertThat(executionOrder).containsExactly("command")
+
+    dispatcher.addMountItem(mountItem)
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(preMountItem.executed).isTrue()
+    assertThat(mountItem.executed).isTrue()
+    assertThat(executionOrder).containsExactly("command", "preMount", "mount")
+  }
+
   private fun enableFollowUpMountItemDispatch() {
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
@@ -153,6 +177,21 @@ class MountItemDispatcherTest {
       private val surfaceId: Int = 1,
       private val onExecute: () -> Unit = {},
   ) : MountItem {
+    var executed: Boolean = false
+      private set
+
+    override fun execute(mountingManager: MountingManager) {
+      executed = true
+      onExecute()
+    }
+
+    override fun getSurfaceId(): Int = surfaceId
+  }
+
+  private class RecordingCommandMountItem(
+      private val surfaceId: Int = 1,
+      private val onExecute: () -> Unit = {},
+  ) : DispatchCommandMountItem() {
     var executed: Boolean = false
       private set
 

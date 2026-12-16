@@ -261,28 +261,31 @@ internal class MountItemDispatcher(
     }
 
     // If there are MountItems to dispatch, we make sure all the "pre mount items" are executed
-    // first
-    getAndResetPreMountItems()?.let { preMountItems ->
-      Systrace.beginSection(
-          Systrace.TRACE_TAG_REACT,
-          "MountItemDispatcher::mountViews preMountItems",
-      )
+    // first. Avoid draining preMountItems when only ViewCommands are dispatched so commands like
+    // scrollTo don't trigger an unbudgeted pre-mount burst on the UI thread.
+    if (mountItemsToDispatch != null || attachedSurfaceIdsToPull != null) {
+      getAndResetPreMountItems()?.let { preMountItems ->
+        Systrace.beginSection(
+            Systrace.TRACE_TAG_REACT,
+            "MountItemDispatcher::mountViews preMountItems",
+        )
 
-      PerformanceTracer.trace(
-          "premount",
-          "Renderer",
-          "\u269b Native",
-          { ->
-            for (preMountItem in preMountItems) {
-              if (ReactNativeFeatureFlags.enableFabricLogs()) {
-                printMountItem(preMountItem, "dispatchMountItems: Executing preMountItem")
+        PerformanceTracer.trace(
+            "premount",
+            "Renderer",
+            "\u269b Native",
+            { ->
+              for (preMountItem in preMountItems) {
+                if (ReactNativeFeatureFlags.enableFabricLogs()) {
+                  printMountItem(preMountItem, "dispatchMountItems: Executing preMountItem")
+                }
+                executeOrEnqueue(preMountItem)
               }
-              executeOrEnqueue(preMountItem)
-            }
-          },
-      )
+            },
+        )
 
-      Systrace.endSection(Systrace.TRACE_TAG_REACT)
+        Systrace.endSection(Systrace.TRACE_TAG_REACT)
+      }
     }
 
     if (mountItemsToDispatch != null || attachedSurfaceIdsToPull != null) {
