@@ -1065,54 +1065,67 @@ describe('EventTarget-based Event Dispatching', () => {
       expect(documentHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('dispatches through Window and document in capture and bubble order', () => {
-      const root = Fantom.createRoot();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
+    describe('Window listeners', () => {
+      let removeWindowListeners: (() => void) | null = null;
 
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={childRef}
-            onPointerUpCapture={() => {
-              order.push('child-capture');
-            }}
-            onPointerUp={() => {
-              order.push('child-bubble');
-            }}
-          />,
+      afterEach(() => {
+        const remove = removeWindowListeners;
+        removeWindowListeners = null;
+        remove?.();
+      });
+
+      it('dispatches through Window and document in capture and bubble order', () => {
+        const root = Fantom.createRoot();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              ref={childRef}
+              onPointerUpCapture={() => {
+                order.push('child-capture');
+              }}
+              onPointerUp={() => {
+                order.push('child-bubble');
+              }}
+            />,
+          );
+        });
+
+        asEventTarget(root.document).addEventListener(
+          'pointerup',
+          () => {
+            order.push('document-capture');
+          },
+          {capture: true},
         );
-      });
+        asEventTarget(root.document.documentElement).addEventListener(
+          'pointerup',
+          () => {
+            order.push('documentElement-capture');
+          },
+          {capture: true},
+        );
+        asEventTarget(root.document.documentElement).addEventListener(
+          'pointerup',
+          () => {
+            order.push('documentElement-bubble');
+          },
+        );
+        asEventTarget(root.document).addEventListener('pointerup', () => {
+          order.push('document-bubble');
+        });
 
-      asEventTarget(root.document).addEventListener(
-        'pointerup',
-        () => {
-          order.push('document-capture');
-        },
-        {capture: true},
-      );
-      asEventTarget(root.document.documentElement).addEventListener(
-        'pointerup',
-        () => {
-          order.push('documentElement-capture');
-        },
-        {capture: true},
-      );
-      asEventTarget(root.document.documentElement).addEventListener(
-        'pointerup',
-        () => {
-          order.push('documentElement-bubble');
-        },
-      );
-      asEventTarget(root.document).addEventListener('pointerup', () => {
-        order.push('document-bubble');
-      });
+        const windowCapture = () => order.push('window-capture');
+        const windowBubble = () => order.push('window-bubble');
+        removeWindowListeners = () => {
+          window.removeEventListener('pointerup', windowCapture, true);
+          window.removeEventListener('pointerup', windowBubble);
+        };
+        window.addEventListener('pointerup', windowCapture, {capture: true});
+        window.addEventListener('pointerup', windowBubble);
 
-      const windowCapture = () => order.push('window-capture');
-      const windowBubble = () => order.push('window-bubble');
-      window.addEventListener('pointerup', windowCapture, {capture: true});
-      window.addEventListener('pointerup', windowBubble);
-      try {
         Fantom.dispatchNativeEvent(
           childRef,
           'onPointerUp',
@@ -1132,10 +1145,7 @@ describe('EventTarget-based Event Dispatching', () => {
           'document-bubble',
           'window-bubble',
         ]);
-      } finally {
-        window.removeEventListener('pointerup', windowCapture, true);
-        window.removeEventListener('pointerup', windowBubble);
-      }
+      });
     });
 
     it('event.target points to the original child and event.currentTarget transitions through document element and document', () => {

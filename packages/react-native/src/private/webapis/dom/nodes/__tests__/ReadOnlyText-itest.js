@@ -109,7 +109,20 @@ describe('ReadOnlyText', () => {
     });
 
     describe('traversal', () => {
-      function updateSecondText(root: Fantom.Root) {
+      let testRoot: Fantom.Root | null = null;
+
+      beforeEach(() => {
+        testRoot = Fantom.createRoot();
+      });
+
+      afterEach(() => {
+        const root = testRoot;
+        testRoot = null;
+        root?.destroy();
+      });
+
+      function updateSecondText() {
+        const root = nullthrows(testRoot);
         const parentRef = createRef<HostInstance>();
         const nestedRef = createRef<HostInstance>();
         const render = (text: string) => {
@@ -147,25 +160,15 @@ describe('ReadOnlyText', () => {
         ReactNativeFeatureFlags.enableStableFabricTextIdentity()
       ) {
         it('preserves the text node when its contents change', () => {
-          const root = Fantom.createRoot();
-          try {
-            const {original, modified} = updateSecondText(root);
-            expect(modified).toBe(original);
-            expect(original.isConnected).toBe(true);
-          } finally {
-            root.destroy();
-          }
+          const {original, modified} = updateSecondText();
+          expect(modified).toBe(original);
+          expect(original.isConnected).toBe(true);
         });
       } else {
         it('replaces the text node when its contents change', () => {
-          const root = Fantom.createRoot();
-          try {
-            const {original, modified} = updateSecondText(root);
-            expect(modified).not.toBe(original);
-            expect(original.isConnected).toBe(false);
-          } finally {
-            root.destroy();
-          }
+          const {original, modified} = updateSecondText();
+          expect(modified).not.toBe(original);
+          expect(original.isConnected).toBe(false);
         });
       }
     });

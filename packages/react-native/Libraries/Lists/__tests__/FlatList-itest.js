@@ -635,15 +635,25 @@ describe('<FlatList>', () => {
       expect(lastCall.viewableItems.length).toBeGreaterThan(0);
     });
 
-    it('respects minimumViewTime before reporting items', () => {
-      const root = Fantom.createRoot({
-        viewportWidth: 400,
-        viewportHeight: 200,
+    describe('minimumViewTime', () => {
+      let timerMock: Fantom.TimerMock | null = null;
+
+      afterEach(() => {
+        const timers = timerMock;
+        timerMock = null;
+        timers?.uninstall();
       });
-      const onViewableItemsChanged = jest.fn();
-      const flatListRef = createRef<FlatList<{key: string}>>();
-      const timers = Fantom.installTimerMock();
-      try {
+
+      it('respects minimumViewTime before reporting items', () => {
+        const root = Fantom.createRoot({
+          viewportWidth: 400,
+          viewportHeight: 200,
+        });
+        const onViewableItemsChanged = jest.fn();
+        const flatListRef = createRef<FlatList<{key: string}>>();
+        const timers = Fantom.installTimerMock();
+        timerMock = timers;
+
         Fantom.runTask(() => {
           root.render(
             <FlatList
@@ -689,9 +699,7 @@ describe('<FlatList>', () => {
         timers.advanceTimersByTime(200);
 
         expect(onViewableItemsChanged).toHaveBeenCalled();
-      } finally {
-        timers.uninstall();
-      }
+      });
     });
 
     it('waits for interaction before reporting items when waitForInteraction is set', () => {
