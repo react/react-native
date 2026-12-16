@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7d6777bfde985cb637e37f14036675b1>>
+ * @generated SignedSource<<2a80317f2e2f573ab8700cc35401d464>>
  */
 
 /**
@@ -113,6 +113,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableBridgelessArchitecture(): Boolean = accessor.enableBridgelessArchitecture()
+
+  /**
+   * Enable conditional style values, such as `@media (prefers-color-scheme: dark)`.
+   */
+  @JvmStatic
+  public fun enableConditionalStyleValues(): Boolean = accessor.enableConditionalStyleValues()
 
   /**
    * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).

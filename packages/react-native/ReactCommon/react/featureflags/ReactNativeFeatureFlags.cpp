@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bf1193851538df4568fa1c1e5bae822f>>
+ * @generated SignedSource<<c6e0b7bf6268361f83053ae4f4100aeb>>
  */
 
 /**
@@ -80,6 +80,10 @@ bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid
 
 bool ReactNativeFeatureFlags::enableBridgelessArchitecture() {
   return getAccessor().enableBridgelessArchitecture();
+}
+
+bool ReactNativeFeatureFlags::enableConditionalStyleValues() {
+  return getAccessor().enableConditionalStyleValues();
 }
 
 bool ReactNativeFeatureFlags::enableCppPropsIteratorSetter() {
