@@ -6,14 +6,6 @@ inputs:
     description: The type of release we are building. It could be nightly, release or dry-run
   gradle-cache-encryption-key:
     description: The encryption key needed to store the Gradle Configuration cache
-  skip-apple-prebuilts:
-    description: When true, skip downloading prebuilt Apple artifacts (use when Apple prebuild jobs were skipped)
-    required: false
-    default: 'false'
-  artifact-suffix:
-    description: Appended to the names of the uploaded artifacts, so several package builds can run in one workflow run
-    required: false
-    default: ''
 
 runs:
   using: composite
@@ -22,14 +14,12 @@ runs:
       shell: bash
       run: git config --global --add safe.directory '*'
     - name: Download ReactNativeDependencies
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
       uses: ./.github/actions/download-artifact
       with:
         pattern: ReactNativeDependencies*
         path: ./packages/react-native/ReactAndroid/external-artifacts/artifacts
         merge-multiple: true
     - name: Download ReactCore artifacts
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
       uses: ./.github/actions/download-artifact
       with:
         pattern: ReactCore*
@@ -38,14 +28,12 @@ runs:
     # ReactNativeDependenciesHeaders* is already covered by the
     # ReactNativeDependencies* pattern above; ReactNativeHeaders* needs its own.
     - name: Download ReactNativeHeaders artifacts
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
       uses: ./.github/actions/download-artifact
       with:
         pattern: ReactNativeHeaders*
         path: ./packages/react-native/ReactAndroid/external-artifacts/artifacts
         merge-multiple: true
     - name: Print Artifacts Directory
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
       shell: bash
       run: ls -lR ./packages/react-native/ReactAndroid/external-artifacts/artifacts/
     - name: Setup gradle
@@ -81,10 +69,14 @@ runs:
           export ORG_GRADLE_PROJECT_reactNativeArchitectures="armeabi-v7a,arm64-v8a,x86,x86_64"
         fi
         node ./scripts/releases-ci/publish-npm.js -t ${{ inputs.release-type }}
+    - name: Verify Apple Maven publication
+      if: ${{ inputs.release-type == 'dry-run' }}
+      shell: bash
+      run: ./gradlew :packages:react-native:ReactAndroid:external-artifacts:publishAllPublicationsToMavenTempLocalRepository
     - name: Upload npm logs
       uses: ./.github/actions/upload-artifact
       with:
-        name: npm-logs${{ inputs.artifact-suffix }}
+        name: npm-logs
         path: ~/.npm/_logs
     - name: Build release package as a job artifact
       if: ${{ inputs.release-type == 'dry-run' }}
@@ -100,5 +92,5 @@ runs:
       uses: ./.github/actions/upload-artifact
       if: ${{ inputs.release-type == 'dry-run' }}
       with:
-        name: react-native-package${{ inputs.artifact-suffix }}
+        name: react-native-package
         path: build
