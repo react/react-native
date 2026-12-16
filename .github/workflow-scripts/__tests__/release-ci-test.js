@@ -68,6 +68,27 @@ describe('release build gate', () => {
     'IOS_RESULT',
   ];
 
+  it('maps every release prerequisite to its own job result', () => {
+    const gateJob = workflow.jobs.native_builds_gate;
+    const jobs = {
+      CODE_CHANGES_RESULT: 'check_code_changes',
+      ANDROID_RESULT: 'build_android',
+      APPLE_DEPENDENCIES_RESULT: 'prebuild_apple_dependencies',
+      APPLE_CORE_RESULT: 'prebuild_react_native_core',
+      PACKAGE_RESULT: 'build_npm_package',
+      IOS_RESULT: 'test_ios_rntester',
+    };
+    expect(gateJob.needs).toEqual(expect.arrayContaining(Object.values(jobs)));
+    for (const [variable, job] of Object.entries(jobs)) {
+      expect(gateJob.steps[0].env[variable]).toBe(
+        `\${{ needs.${job}.result }}`,
+      );
+    }
+    expect(gateJob.steps[0].env.ANY_CODE_CHANGE).toBe(
+      '${{ needs.check_code_changes.outputs.any_code_change }}',
+    );
+  });
+
   function gate(overrides = {}) {
     return spawnSync('/bin/bash', ['-e', '-c', script], {
       encoding: 'utf8',

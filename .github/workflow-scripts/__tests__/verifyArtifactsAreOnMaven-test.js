@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @noflow
  * @format
  */
 
@@ -17,7 +18,13 @@ jest.mock('../utils.js', () => ({
   sleep: mockSleep,
 }));
 
-const {verifyArtifactsAreOnMaven} = require('../verifyArtifactsAreOnMaven');
+const {
+  verifyArtifactsAreOnMaven,
+  verifyArtifactsAreOnMavenLocal,
+} = require('../verifyArtifactsAreOnMaven');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 process.exit = mockExit;
 global.fetch = mockFetch;
@@ -43,6 +50,40 @@ const expectedUrls = version => [
       `${BASE_URL}/${version}/react-native-artifacts-${version}-${classifier}.tar.gz`,
   ),
 ];
+
+describe('local Maven publication', () => {
+  let repository;
+  const version = '1000.0.0-test';
+  let artifacts;
+  beforeEach(() => {
+    repository = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-maven-local-'));
+    artifacts = expectedUrls(version).map(url =>
+      path.join(
+        repository,
+        'com/facebook/react/react-native-artifacts',
+        version,
+        path.basename(url),
+      ),
+    );
+    fs.mkdirSync(path.dirname(artifacts[0]), {recursive: true});
+    for (const artifact of artifacts) fs.writeFileSync(artifact, 'artifact');
+  });
+  afterEach(() => fs.rmSync(repository, {recursive: true, force: true}));
+  it('accepts the complete published artifact set', () => {
+    expect(() =>
+      verifyArtifactsAreOnMavenLocal(version, repository),
+    ).not.toThrow();
+  });
+  it.each(Array.from({length: 9}, (_, index) => index))(
+    'rejects missing publication artifact %s',
+    index => {
+      fs.unlinkSync(artifacts[index]);
+      expect(() => verifyArtifactsAreOnMavenLocal(version, repository)).toThrow(
+        path.basename(artifacts[index]),
+      );
+    },
+  );
+});
 
 describe('#verifyArtifactsAreOnMaven', () => {
   beforeEach(jest.clearAllMocks);

@@ -72,7 +72,13 @@ runs:
     - name: Verify Apple Maven publication
       if: ${{ inputs.release-type == 'dry-run' }}
       shell: bash
-      run: ./gradlew :packages:react-native:ReactAndroid:external-artifacts:publishAllPublicationsToMavenTempLocalRepository
+      run: |
+        ./gradlew :packages:react-native:ReactAndroid:external-artifacts:publishAllPublicationsToMavenTempLocalRepository
+        node - <<'NODE'
+        const {getNpmInfo} = require('./scripts/releases/utils/npm-utils');
+        const {verifyArtifactsAreOnMavenLocal} = require('./.github/workflow-scripts/verifyArtifactsAreOnMaven');
+        verifyArtifactsAreOnMavenLocal(getNpmInfo('dry-run').version, '/tmp/maven-local');
+        NODE
     - name: Upload npm logs
       uses: ./.github/actions/upload-artifact
       with:
