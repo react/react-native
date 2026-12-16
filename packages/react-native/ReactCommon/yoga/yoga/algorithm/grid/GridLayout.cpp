@@ -201,6 +201,9 @@ void calculateGridLayoutInternal(
 
   // Step 4: Lay out the grid items into their respective containing blocks.
   // Each grid area’s width and height are considered definite for this purpose.
+  auto gridWidth = trackSizing.getTotalBaseSize(Dimension::Width);
+  auto gridHeight = trackSizing.getTotalBaseSize(Dimension::Height);
+
   float leadingPaddingAndBorderInline =
       nodeStyle.computeInlineStartPadding(
           FlexDirection::Row, direction, ownerWidth) +
@@ -210,10 +213,18 @@ void calculateGridLayoutInternal(
           FlexDirection::Column, direction, ownerWidth) +
       nodeStyle.computeInlineStartBorder(FlexDirection::Column, direction);
 
-  const float columnGap =
-      nodeStyle.computeGapForDimension(Dimension::Width, containerInnerWidth);
-  const float rowGap =
-      nodeStyle.computeGapForDimension(Dimension::Height, containerInnerHeight);
+  // Align content/Justify content
+  float freeSpaceInlineAxis = containerInnerWidth - gridWidth;
+  auto inlineDistribution = trackSizing.calculateContentDistribution(
+      Dimension::Width, freeSpaceInlineAxis);
+  float freeSpaceBlockAxis = containerInnerHeight - gridHeight;
+  auto blockDistribution = trackSizing.calculateContentDistribution(
+      Dimension::Height, freeSpaceBlockAxis);
+
+  auto gridInlineStartOffset = inlineDistribution.startOffset;
+  auto gridBlockStartOffset = blockDistribution.startOffset;
+  auto finalEffectiveColumnGap = inlineDistribution.effectiveGap;
+  auto finalEffectiveRowGap = blockDistribution.effectiveGap;
 
   std::vector<float> columnGridLineOffsets;
   columnGridLineOffsets.reserve(columnTracks.size() + 1);
@@ -221,7 +232,7 @@ void calculateGridLayoutInternal(
   for (size_t i = 0; i < columnTracks.size(); i++) {
     float offset = columnGridLineOffsets[i] + columnTracks[i].baseSize;
     if (i < columnTracks.size() - 1) {
-      offset += columnGap;
+      offset += finalEffectiveColumnGap;
     }
     columnGridLineOffsets.push_back(offset);
   }
@@ -232,7 +243,7 @@ void calculateGridLayoutInternal(
   for (size_t i = 0; i < rowTracks.size(); i++) {
     float offset = rowGridLineOffsets[i] + rowTracks[i].baseSize;
     if (i < rowTracks.size() - 1) {
-      offset += rowGap;
+      offset += finalEffectiveRowGap;
     }
     rowGridLineOffsets.push_back(offset);
   }
@@ -244,12 +255,12 @@ void calculateGridLayoutInternal(
     float containingBlockWidth = columnGridLineOffsets[item.columnEnd] -
         columnGridLineOffsets[item.columnStart];
     if (item.columnEnd < columnTracks.size()) {
-      containingBlockWidth -= columnGap;
+      containingBlockWidth -= finalEffectiveColumnGap;
     }
     float containingBlockHeight =
         rowGridLineOffsets[item.rowEnd] - rowGridLineOffsets[item.rowStart];
     if (item.rowEnd < rowTracks.size()) {
-      containingBlockHeight -= rowGap;
+      containingBlockHeight -= finalEffectiveRowGap;
     }
     float gridItemInlineStart = columnGridLineOffsets[item.columnStart];
     float gridItemBlockStart = rowGridLineOffsets[item.rowStart];
@@ -278,8 +289,8 @@ void calculateGridLayoutInternal(
         depth,
         generationCount);
 
-    float finalLeft =
-        leadingPaddingAndBorderInline + gridItemInlineStart + marginInlineStart;
+    float finalLeft = leadingPaddingAndBorderInline + gridItemInlineStart +
+        marginInlineStart + gridInlineStartOffset;
 
     if (direction == Direction::RTL) {
       finalLeft = getPositionOfOppositeEdge(
@@ -299,8 +310,8 @@ void calculateGridLayoutInternal(
           finalLeft + relativePositionInline, PhysicalEdge::Left);
     }
 
-    float finalTop =
-        gridItemBlockStart + marginBlockStart + leadingPaddingAndBorderBlock;
+    float finalTop = gridItemBlockStart + marginBlockStart +
+        gridBlockStartOffset + leadingPaddingAndBorderBlock;
 
     // Add relative position offset for relatively positioned items
     float relativePositionBlock = item.node->relativePosition(
