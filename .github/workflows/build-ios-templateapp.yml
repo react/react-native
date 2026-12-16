@@ -43,13 +43,15 @@ jobs:
           git config --global user.email "react-native-bot@meta.com"
           git config --global user.name "React Native Bot"
       - name: Create the app
+        env:
+          TEMPLATE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
           echo "React Native tgs is $REACT_NATIVE_PKG"
 
           # For stable branches, we want to use the stable branch of the template
           # In all the other cases, we want to use "main"
-          BRANCH=${{ github.base_ref || github.ref_name }}
+          BRANCH="$TEMPLATE_BRANCH"
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi
