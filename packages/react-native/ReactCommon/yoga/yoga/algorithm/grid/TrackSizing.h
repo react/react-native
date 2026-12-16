@@ -86,6 +86,10 @@ class TrackSizing {
       float containingBlockHeight);
 
  private:
+  // Which size of a track a distribution of extra space increases (css-grid-1
+  // §11.5.1)
+  enum class AffectedSize { BaseSize, GrowthLimit };
+
   // The sizes of the tracks of one axis, as far as they are known while the
   // other axis is being sized, and the gap between them. Sizing the tracks of
   // an axis measures the items, and the size of an item can depend on the size
@@ -101,6 +105,13 @@ class TrackSizing {
     float areaSize(const GridItem& item) const;
   };
 
+  // An item whose contribution is being accommodated, with the tracks it spans
+  // that may grow to fit it
+  struct ItemSizeContribution {
+    const GridItem* item;
+    float sizeContribution;
+  };
+
   void runTrackSizing(
       Dimension dimension,
       const CrossAxisTrackSizes& crossAxisTrackSizes);
@@ -110,6 +121,11 @@ class TrackSizing {
   void resolveIntrinsicTrackSizes(Dimension dimension);
 
   void accommodateSpanningItemsCrossingContentSizedTracks(Dimension dimension);
+
+  void distributeExtraSpaceAcrossSpannedTracks(
+      Dimension dimension,
+      const std::vector<ItemSizeContribution>& gridItemSizeContributions,
+      AffectedSize affectedSizeType);
 
   // The constraints to lay an item out with while the given axis is sized, in
   // a grid area whose size in the other axis is the current estimate.
