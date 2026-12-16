@@ -33,7 +33,7 @@ const BLACK = 'rgba(0, 0, 0, 1)';
 const NAVY = 'rgba(0, 0, 128, 1)';
 const RED = 'rgba(255, 0, 0, 1)';
 
-// Conditional style values are not in the style types yet.
+// The style types cannot check a media query that is a `string` variable.
 function conditional(
   defaultValue: unknown,
   query: string,
