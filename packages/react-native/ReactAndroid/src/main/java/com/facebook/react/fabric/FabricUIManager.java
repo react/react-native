@@ -1650,6 +1650,14 @@ public class FabricUIManager
     mDriveCxxAnimations = false;
   }
 
+  // Called from Binding.cpp
+  @AnyThread
+  public void onAnimationBackendResumed() {
+    if (ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid()) {
+      mDispatchUIFrameCallback.schedule();
+    }
+  }
+
   @Override
   public Map<String, Long> getPerformanceCounters() {
     HashMap<String, Long> performanceCounters = new HashMap<>();
@@ -1821,6 +1829,16 @@ public class FabricUIManager
       mIsScheduled = false;
     }
 
+    // With the shared animation backend and `enableIdleAnimationFrameStopAndroid`, C++ Native
+    // Animated runs through the backend, which re-arms the callback only while it is active.
+    // Otherwise native animations keep the callback running every frame.
+    private boolean stopFrameAtAnimationIdle() {
+      if (ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+        return ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid();
+      }
+      return !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
+    }
+
     @Override
     @UiThread
     @ThreadConfined(UI)
@@ -1876,14 +1894,16 @@ public class FabricUIManager
         // still need per-frame ticks or mount work is pending.
         if (mMountItemDispatcher.hasPendingItems()
             || mDriveCxxAnimations
-            || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
-            || ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+            || !stopFrameAtAnimationIdle()) {
           schedule();
         }
       }
 
-      if (ReactNativeFeatureFlags.useSharedAnimatedBackend() && mBinding != null) {
-        mBinding.driveAnimationBackend(frameTimeNanos);
+      if (ReactNativeFeatureFlags.useSharedAnimatedBackend()
+          && mBinding != null
+          && mBinding.driveAnimationBackend(frameTimeNanos)
+          && ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid()) {
+        schedule();
       }
 
       mSynchronousEvents.clear();

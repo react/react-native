@@ -2268,6 +2268,7 @@ public class com/facebook/react/fabric/FabricUIManager : com/facebook/react/brid
 	public fun markActiveTouchForTag (II)V
 	public fun measure (ILjava/lang/String;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/ReadableMap;FFFF)J
 	public fun onAllAnimationsComplete ()V
+	public fun onAnimationBackendResumed ()V
 	public fun onAnimationStarted ()V
 	public fun onHostDestroy ()V
 	public fun onHostPause ()V

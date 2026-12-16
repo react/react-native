@@ -93,6 +93,8 @@ class FabricMountingManager final {
 
   void onAllAnimationsComplete();
 
+  void onAnimationBackendResumed();
+
   void synchronouslyUpdateViewOnUIThread(Tag viewTag, const folly::dynamic &props);
 
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);

@@ -1049,9 +1049,10 @@ class facebook::react::ActivityIndicatorViewProps : public facebook::react::Host
 }
 
 class facebook::react::AndroidAnimationChoreographer : public facebook::react::AnimationChoreographer {
+  public AndroidAnimationChoreographer(std::function<void()> onResume);
+  public bool onAnimationFrameIfActive(facebook::react::AnimationTimestamp timestamp) const;
   public virtual void pause() override;
   public virtual void resume() override;
-  public void onAnimationFrameIfActive(facebook::react::AnimationTimestamp timestamp) const;
 }
 
 class facebook::react::AndroidDrawerLayoutEventEmitter : public facebook::react::BaseViewEventEmitter {
@@ -1961,6 +1962,7 @@ class facebook::react::FabricMountingManager {
   public void executeMount(const facebook::react::MountingTransaction& transaction, bool synchronous = false);
   public void maybePreallocateShadowNode(const facebook::react::ShadowNode& shadowNode);
   public void onAllAnimationsComplete();
+  public void onAnimationBackendResumed();
   public void onAnimationStarted();
   public void onSurfaceStart(facebook::react::SurfaceId surfaceId);
   public void onSurfaceStop(facebook::react::SurfaceId surfaceId);

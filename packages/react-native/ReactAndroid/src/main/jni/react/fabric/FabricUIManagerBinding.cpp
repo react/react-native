@@ -60,15 +60,16 @@ void FabricUIManagerBinding::driveCxxAnimations() {
   scheduler->animationTick();
 }
 
-void FabricUIManagerBinding::driveAnimationBackend(jlong frameTimeNanos) {
+jboolean FabricUIManagerBinding::driveAnimationBackend(jlong frameTimeNanos) {
   if (!animationChoreographer_) {
     LOG(ERROR)
         << "FabricUIManagerBinding::driveAnimationBackend: animation choreographer disappeared";
-    return;
+    return JNI_FALSE;
   }
   auto frameTimeMs = static_cast<double>(frameTimeNanos) / 1000000.0;
-  animationChoreographer_->onAnimationFrameIfActive(
-      AnimationTimestamp{frameTimeMs});
+  return static_cast<jboolean>(
+      animationChoreographer_->onAnimationFrameIfActive(
+          AnimationTimestamp{frameTimeMs}));
 }
 
 void FabricUIManagerBinding::drainPreallocateViewsQueue() {
@@ -615,7 +616,13 @@ void FabricUIManagerBinding::installFabricUIManager(
   contextContainer->insert(
       "FabricUIManager", jni::alias_ref<jobject>(*fabricUIManagerOwner));
 
-  animationChoreographer_ = std::make_shared<AndroidAnimationChoreographer>();
+  animationChoreographer_ = std::make_shared<AndroidAnimationChoreographer>(
+      [weakMountingManager =
+           std::weak_ptr<FabricMountingManager>(mountingManager_)]() {
+        if (auto mountingManager = weakMountingManager.lock()) {
+          mountingManager->onAnimationBackendResumed();
+        }
+      });
 
   auto toolbox = SchedulerToolbox{};
   toolbox.contextContainer = contextContainer;

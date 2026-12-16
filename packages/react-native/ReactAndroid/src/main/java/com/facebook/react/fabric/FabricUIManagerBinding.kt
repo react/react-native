@@ -79,7 +79,7 @@ internal class FabricUIManagerBinding : HybridClassBase() {
 
   external fun driveCxxAnimations()
 
-  external fun driveAnimationBackend(frameTimeNanos: Long)
+  external fun driveAnimationBackend(frameTimeNanos: Long): Boolean
 
   external fun drainPreallocateViewsQueue()
 
