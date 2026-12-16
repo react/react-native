@@ -89,14 +89,17 @@ async function updateHermesRuntimeDependenciesVersions(
 }
 
 async function updateHermesVersionsToPrebuilt(hermesVersion /*: ?string */) {
-  if (!hermesVersion) {
+  let version = hermesVersion;
+  if (version == null || version === '') {
     const {packageJson} = await getReactNativePackage();
     const pin = packageJson.dependencies?.['hermes-compiler'];
-    hermesVersion =
-      pin && pin !== '0.0.0' ? pin : await getLatestHermesVersion();
+    version =
+      pin != null && pin !== '' && pin !== '0.0.0'
+        ? pin
+        : await getLatestHermesVersion();
   }
-  await updateHermesCompilerVersionInDependencies(hermesVersion);
-  await updateHermesRuntimeDependenciesVersions(hermesVersion);
+  await updateHermesCompilerVersionInDependencies(version);
+  await updateHermesRuntimeDependenciesVersions(version);
 }
 
 module.exports = {
