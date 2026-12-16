@@ -601,6 +601,21 @@ jobs:
         prebuild_react_native_core,
         build_npm_package,
         test_ios_rntester,
+        test_e2e_ios_rntester,
+        test_e2e_ios_rntester_retry_1,
+        test_e2e_ios_rntester_retry_2,
+        test_e2e_ios_templateapp,
+        test_e2e_ios_templateapp_retry_1,
+        test_e2e_ios_templateapp_retry_2,
+        test_e2e_android_rntester,
+        test_e2e_android_rntester_retry_1,
+        test_e2e_android_rntester_retry_2,
+        test_e2e_android_templateapp,
+        test_e2e_android_templateapp_retry_1,
+        test_e2e_android_templateapp_retry_2,
+        build_ios_templateapp,
+        build_ios_templateapp_retry_1,
+        build_ios_templateapp_retry_2,
       ]
     if: ${{ always() && github.repository == 'react/react-native' }}
     steps:
@@ -638,3 +653,18 @@ jobs:
           check_build 'Apple core' "$APPLE_CORE_RESULT"
           check_build 'npm package' "$PACKAGE_RESULT"
           check_build 'iOS RNTester' "$IOS_RESULT"
+      - name: Checkout for final diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Report final test attempts
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          FINAL_ATTEMPTS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const {reportFinalAttemptResults} = require('./.github/workflow-scripts/report-test-results');
+            await reportFinalAttemptResults({context, core,
+              needs: JSON.parse(process.env.FINAL_ATTEMPTS),
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
+

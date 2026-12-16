@@ -197,4 +197,36 @@ async function reportTestResults({
   }
 }
 
-module.exports = {recordJobFailure, reportJobResult, reportTestResults};
+// The existing terminal gate sees losses and post-job failures after inline reporting.
+async function reportFinalAttemptResults({needs, ...args}) {
+  const finalAttempts = new Map();
+  for (const [name, job] of Object.entries(needs)) {
+    const match =
+      /^(test_e2e_(?:ios|android)_(?:rntester|templateapp)|build_ios_templateapp)(?:_retry_([12]))?$/.exec(
+        name,
+      );
+    if (!match || job.result === 'skipped') continue;
+    const number = Number(match[2] || 0);
+    if (
+      !finalAttempts.has(match[1]) ||
+      finalAttempts.get(match[1]).number < number
+    ) {
+      finalAttempts.set(match[1], {name, job, number});
+    }
+  }
+  if (finalAttempts.size === 0) return;
+  await reportTestResults({
+    ...args,
+    needs: Object.fromEntries(
+      [...finalAttempts.values()].map(({name, job}) => [name, job]),
+    ),
+    failOnError: true,
+  });
+}
+
+module.exports = {
+  recordJobFailure,
+  reportJobResult,
+  reportTestResults,
+  reportFinalAttemptResults,
+};

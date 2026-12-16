@@ -10,6 +10,7 @@
 
 const {
   recordJobFailure,
+  reportFinalAttemptResults,
   reportJobResult,
   reportTestResults,
 } = require('../report-test-results');
@@ -561,4 +562,55 @@ describe('final subset attempts', () => {
       );
     },
   );
+});
+
+describe('terminal gate diagnostics', () => {
+  const name = 'test_e2e_ios_rntester';
+  it.each([{}, {status: 'success'}])(
+    'reports a final failed job with missing or stale outputs (%s)',
+    async outputs => {
+      const core = createCore();
+      await reportFinalAttemptResults({
+        context,
+        core,
+        needs: {
+          [name]: {result: 'failure', outputs},
+          [`${name}_retry_1`]: {result: 'skipped'},
+          [`${name}_retry_2`]: {result: 'skipped'},
+        },
+        attempt: 1,
+      });
+      expect(core.setFailed).toHaveBeenCalledWith(
+        expect.stringContaining(name),
+      );
+      expect(core.summary.addRaw).toHaveBeenCalledWith(
+        expect.stringContaining('/actions/runs/'),
+      );
+    },
+  );
+  it('accepts a recovered retry and ignores earlier failures', async () => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      needs: {
+        [name]: {result: 'failure'},
+        [`${name}_retry_1`]: {result: 'success', outputs: {status: 'success'}},
+        [`${name}_retry_2`]: {result: 'skipped'},
+      },
+      attempt: 1,
+    });
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'success');
+  });
+  it('ignores unattempted families and unrelated native prerequisites', async () => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      needs: {[name]: {result: 'skipped'}, build_android: {result: 'success'}},
+      attempt: 1,
+    });
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
 });
