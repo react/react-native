@@ -1005,6 +1005,7 @@ public open class ReactTextInputManager public constructor() :
     view.setPadding(left, top, right, bottom)
   }
 
+  @Suppress("OVERRIDE_DEPRECATION")
   override fun updateState(
       view: ReactEditText,
       props: ReactStylesDiffMap,
