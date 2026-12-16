@@ -20,46 +20,90 @@ const {rnErrorHandler, Fantom} = (() => {
   return {rnErrorHandler: handler, Fantom: require('@react-native/fantom')};
 })();
 
-for (const source of ['render', 'effect']) {
-  it(`does not report an uncaught React ${source} error to native with default handling`, () => {
-    const error = new Error(`${source} error`);
-    function BrokenComponent(): null {
-      React.useEffect(() => {
-        if (source === 'effect') {
-          throw error;
+describe('React errors', () => {
+  describe('with default handling', () => {
+    for (const source of ['render', 'effect']) {
+      it(`does not report an uncaught ${source} error to native`, () => {
+        const error = new Error(`${source} error`);
+        function BrokenComponent(): null {
+          React.useEffect(() => {
+            if (source === 'effect') {
+              throw error;
+            }
+          }, []);
+          if (source === 'render') {
+            throw error;
+          }
+          return null;
         }
-      }, []);
-      if (source === 'render') {
-        throw error;
-      }
-      return null;
-    }
-    const root = Fantom.createRoot();
+        const root = Fantom.createRoot();
 
+        const reports = Fantom.captureNativeErrors(() => {
+          Fantom.runTask(() => root.render(<BrokenComponent />));
+        });
+
+        expect(reports).toEqual([]);
+      });
+    }
+  });
+});
+
+describe('console.error', () => {
+  it('does not report an ordinary error to native by default', () => {
     const reports = Fantom.captureNativeErrors(() => {
-      Fantom.runTask(() => root.render(<BrokenComponent />));
+      Fantom.runTask(() => console.error(new Error('console diagnostic')));
     });
 
     expect(reports).toEqual([]);
   });
-}
 
-it('does not report an ordinary console error to native with default handling', () => {
-  const reports = Fantom.captureNativeErrors(() => {
-    Fantom.runTask(() => console.error(new Error('console diagnostic')));
+  describe('when native reporting is disabled', () => {
+    const originalConsoleError = console.error;
+    const testConsole: interface {reportErrorsAsExceptions?: boolean} = console;
+    const originalReportErrorsAsExceptions = Object.getOwnPropertyDescriptor(
+      testConsole,
+      'reportErrorsAsExceptions',
+    );
+
+    afterEach(() => {
+      Object.defineProperty(console, 'error', {value: originalConsoleError});
+      if (originalReportErrorsAsExceptions == null) {
+        delete testConsole.reportErrorsAsExceptions;
+      } else {
+        Object.defineProperty(
+          testConsole,
+          'reportErrorsAsExceptions',
+          originalReportErrorsAsExceptions,
+        );
+      }
+    });
+
+    it('forwards output without reporting to native', () => {
+      const error = new Error('console output only');
+      const forward: (...args: Array<unknown>) => void =
+        console.error.bind(console);
+      const print = jest.fn((...args: Array<unknown>) => forward(...args));
+      Object.defineProperty(console, 'error', {value: print});
+      testConsole.reportErrorsAsExceptions = false;
+
+      const reports = Fantom.captureNativeErrors(() => {
+        Fantom.runTask(() => console.error(error));
+      });
+
+      expect(print.mock.calls).toEqual([[error]]);
+      expect(reports).toEqual([]);
+    });
   });
-
-  expect(reports).toEqual([]);
 });
 
-describe('uncaught task errors', () => {
+describe('ErrorUtils.setGlobalHandler', () => {
   const originalErrorHandler = ErrorUtils.getGlobalHandler();
 
   afterEach(() => {
     ErrorUtils.setGlobalHandler(originalErrorHandler);
   });
 
-  it('continues the microtask checkpoint after an uncaught task error with default handling', () => {
+  it('continues the microtask checkpoint after an uncaught task error', () => {
     const error = new Error('uncaught task error');
     const microtask = jest.fn();
     ErrorUtils.setGlobalHandler(rnErrorHandler);
@@ -77,43 +121,5 @@ describe('uncaught task errors', () => {
 
     expect(reports).toEqual([]);
     expect(microtask).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('console reporting opt-out', () => {
-  const originalConsoleError = console.error;
-  const testConsole: interface {reportErrorsAsExceptions?: boolean} = console;
-  const originalReportErrorsAsExceptions = Object.getOwnPropertyDescriptor(
-    testConsole,
-    'reportErrorsAsExceptions',
-  );
-
-  afterEach(() => {
-    Object.defineProperty(console, 'error', {value: originalConsoleError});
-    if (originalReportErrorsAsExceptions == null) {
-      delete testConsole.reportErrorsAsExceptions;
-    } else {
-      Object.defineProperty(
-        testConsole,
-        'reportErrorsAsExceptions',
-        originalReportErrorsAsExceptions,
-      );
-    }
-  });
-
-  it('forwards console output without reporting to native when the app opts out', () => {
-    const error = new Error('console output only');
-    const forward: (...args: Array<unknown>) => void =
-      console.error.bind(console);
-    const print = jest.fn((...args: Array<unknown>) => forward(...args));
-    Object.defineProperty(console, 'error', {value: print});
-    testConsole.reportErrorsAsExceptions = false;
-
-    const reports = Fantom.captureNativeErrors(() => {
-      Fantom.runTask(() => console.error(error));
-    });
-
-    expect(print.mock.calls).toEqual([[error]]);
-    expect(reports).toEqual([]);
   });
 });
