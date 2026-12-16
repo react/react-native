@@ -28,7 +28,6 @@ import com.facebook.common.util.UriUtil
 import com.facebook.datasource.DataSource
 import com.facebook.datasource.FirstAvailableDataSourceSupplier
 import com.facebook.datasource.IncreasingQualityDataSourceSupplier
-import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.backends.pipeline.PipelineDraweeController
 import com.facebook.drawee.controller.AbstractDraweeControllerBuilder
 import com.facebook.drawee.controller.ControllerListener
@@ -42,6 +41,7 @@ import com.facebook.imagepipeline.bitmaps.PlatformBitmapFactory
 import com.facebook.imagepipeline.common.ResizeOptions
 import com.facebook.imagepipeline.common.RotationOptions
 import com.facebook.imagepipeline.core.DownsampleMode
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.image.ImageInfo
 import com.facebook.imagepipeline.postprocessors.IterativeBoxBlurPostProcessor
@@ -90,7 +90,7 @@ import kotlin.math.abs
 @OptIn(UnstableReactNativeAPI::class)
 public class ReactImageView(
     context: Context,
-    private val draweeControllerBuilder: AbstractDraweeControllerBuilder<*, *, *, *>,
+    private val draweeControllerBuilder: AbstractDraweeControllerBuilder<*, *, *, *>?,
     private val globalImageLoadListener: GlobalImageLoadListener?,
     private var callerContext: Any?,
 ) : GenericDraweeView(context, GenericDraweeHierarchyBuilder(context.resources).build()) {
@@ -520,9 +520,9 @@ public class ReactImageView(
 
     val resizeOptions = if (doResize) resizeOptions else null
 
-    val imagePipeline = Fresco.getImagePipeline()
+    val imagePipeline = ImagePipelineFactory.getImagePipelineOrNull()
     if (cacheControl == ImageCacheControl.RELOAD) {
-      imagePipeline.evictFromCache(uri)
+      imagePipeline?.evictFromCache(uri)
     }
 
     val imageRequestBuilder =
@@ -545,13 +545,13 @@ public class ReactImageView(
     @Suppress("UNCHECKED_CAST") // Unsafe cast necessary as this java class used raw generics
     val builder =
         draweeControllerBuilder
-            as
+            as?
             AbstractDraweeControllerBuilder<
                 *,
                 ImageRequest,
                 CloseableReference<CloseableImage>,
                 ImageInfo,
-            >
+            > ?: return
 
     // This builder is reused
     builder.reset()
@@ -573,7 +573,7 @@ public class ReactImageView(
           cachedImageRequestBuilder.build()
         }
 
-    if (diskCacheProbeCandidates.isEmpty()) {
+    if (diskCacheProbeCandidates.isEmpty() || imagePipeline == null) {
       builder.setImageRequest(imageRequest).setLowResImageRequest(cachedImageRequest)
     } else {
       val diskCacheRequests = ArrayList<ImageRequest>(diskCacheProbeCandidates.size)
