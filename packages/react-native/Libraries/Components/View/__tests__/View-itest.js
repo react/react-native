@@ -1300,5 +1300,126 @@ describe('<View>', () => {
       const element = nullthrows(elementRef.current);
       expect(element.tagName).toBe('RN:View');
     });
+
+    it('is an element node when View remaps props', () => {
+      const elementRef = createRef<HostInstance>();
+
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<View ref={elementRef} id="remapped" />);
+      });
+
+      const element = nullthrows(elementRef.current);
+      expect(element).toBeInstanceOf(HTMLElement);
+      expect(element.id).toBe('remapped');
+    });
+  });
+
+  describe('key', () => {
+    let originalConsoleError = null;
+
+    afterEach(() => {
+      if (originalConsoleError != null) {
+        // $FlowExpectedError[cannot-write]
+        console.error = originalConsoleError;
+        originalConsoleError = null;
+      }
+    });
+
+    it('renders keyed views without errors', () => {
+      originalConsoleError = console.error;
+      const consoleError = jest.fn();
+      // $FlowExpectedError[cannot-write]
+      console.error = consoleError;
+
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View collapsable={false}>
+            {['a', 'b'].map(key => (
+              <View key={key} collapsable={false} />
+            ))}
+          </View>,
+        );
+      });
+
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remapped props transitions', () => {
+    it('clears remapped nativeID and accessibilityState when updated to plain props or explicit undefined', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id="initial-id"
+            accessibilityState={{disabled: true}}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(
+        <rn-view
+          accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}"
+          nativeID="initial-id"
+        />,
+      );
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id={undefined}
+            accessibilityState={undefined}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(<rn-view />);
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id="next-id"
+            accessibilityState={{disabled: true}}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(
+        <rn-view
+          accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}"
+          nativeID="next-id"
+        />,
+      );
+
+      Fantom.runTask(() => {
+        root.render(<View collapsable={false} />);
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(<rn-view />);
+    });
   });
 });
