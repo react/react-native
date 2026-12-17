@@ -27,7 +27,7 @@
  * @format
  */
 
-import type {AbortSignal} from './AbortSignal';
+import type AbortSignal from './AbortSignal';
 
 const SIGNAL_KEY = Symbol('aborted');
 

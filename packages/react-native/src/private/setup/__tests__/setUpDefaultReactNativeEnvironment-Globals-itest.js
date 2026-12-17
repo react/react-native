@@ -109,6 +109,43 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
   });
 
   describe('Web APIs', () => {
+    it('should expose the public constructors on Web API prototypes', () => {
+      for (const constructor of [
+        AbortSignal,
+        CharacterData,
+        Document,
+        DOMRectList,
+        Element,
+        EventCounts,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMeasure,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        TaskAttributionTiming,
+        Text,
+      ]) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, 'constructor'),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: constructor,
+        });
+      }
+    });
+
     describe('Structured data', () => {
       it('should provide DOMException', () => {
         const exception = new DOMException('message', 'DataCloneError');

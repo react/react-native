@@ -13,7 +13,7 @@
  * See https://dom.spec.whatwg.org/#interface-eventtarget.
  */
 
-import type {AbortSignal as InternalAbortSignal} from '../abort-api/AbortSignal';
+import type InternalAbortSignal from '../abort-api/AbortSignal';
 import type {EventPhase} from './Event';
 
 import {setPlatformObject} from '../../webidl/PlatformObjects';

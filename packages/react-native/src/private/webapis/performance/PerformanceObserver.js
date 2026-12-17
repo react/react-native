@@ -15,6 +15,7 @@ import type {
 } from './PerformanceEntry';
 import type {OpaqueNativeObserverHandle} from './specs/NativePerformance';
 
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 import {PerformanceEventTiming} from './EventTiming';
 import {
   performanceEntryTypeToRaw,
@@ -24,9 +25,9 @@ import {
 import NativePerformance from './specs/NativePerformance';
 import nullthrows from 'nullthrows';
 
-export {PerformanceEntry} from './PerformanceEntry';
+export {default as PerformanceEntry} from './PerformanceEntry';
 
-export class PerformanceObserverEntryList {
+class PerformanceObserverEntryList {
   #entries: PerformanceEntryList;
 
   constructor(entries: PerformanceEntryList) {
@@ -55,17 +56,15 @@ export class PerformanceObserverEntryList {
   }
 }
 
-export const PerformanceObserverEntryList_public: typeof PerformanceObserverEntryList =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceObserverEntryList() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceObserverEntryList': Illegal constructor",
-    );
-  };
+export function createPerformanceObserverEntryList(
+  entries: PerformanceEntryList,
+): PerformanceObserverEntryList {
+  return new PerformanceObserverEntryList(entries);
+}
 
-PerformanceObserverEntryList_public.prototype =
-  PerformanceObserverEntryList.prototype;
+const PublicPerformanceObserverEntryList: typeof PerformanceObserverEntryList =
+  withIllegalConstructor(PerformanceObserverEntryList);
+export {PublicPerformanceObserverEntryList as PerformanceObserverEntryList};
 
 export type PerformanceObserverCallbackOptions = {
   droppedEntriesCount: number,

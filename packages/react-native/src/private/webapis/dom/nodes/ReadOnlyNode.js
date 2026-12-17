@@ -14,6 +14,7 @@ import type ReactNativeDocument from './ReactNativeDocument';
 import type ReadOnlyElement from './ReadOnlyElement';
 
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 import EventTarget from '../events/EventTarget';
 import {EVENT_TARGET_GET_THE_PARENT_KEY} from '../events/internals/EventTargetInternals';
 import {createNodeList} from '../oldstylecollections/NodeList';
@@ -382,23 +383,21 @@ function replaceConstructorWithoutSuper(
   return ReadOnlyNode;
 }
 
-export default replaceConstructorWithoutSuper(
+const ReadOnlyNodeConstructor = replaceConstructorWithoutSuper(
   ReadOnlyNode,
 ) as typeof ReadOnlyNode;
 
-export const ReadOnlyNode_public: typeof ReadOnlyNode =
-  // $FlowExpectedError[incompatible-type]
-  function Node() {
-    throw new TypeError("Failed to construct 'Node': Illegal constructor");
-  };
+export function createReadOnlyNode(
+  instanceHandle: InstanceHandle,
+  ownerDocument: ReactNativeDocument | null,
+): ReadOnlyNode {
+  return new ReadOnlyNodeConstructor(instanceHandle, ownerDocument);
+}
 
-ReadOnlyNode_public.prototype = ReadOnlyNode.prototype;
-// Copy static properties (ELEMENT_NODE, DOCUMENT_NODE, TEXT_NODE,
-// DOCUMENT_POSITION_*, etc.) so that callers accessing them via the public
-// constructor (e.g. `Node.ELEMENT_NODE`) still work.
-// $FlowFixMe[unsafe-object-assign]
-// $FlowFixMe[not-an-object]
-Object.assign(ReadOnlyNode_public, ReadOnlyNode);
+export default withIllegalConstructor(
+  ReadOnlyNodeConstructor,
+  'Node',
+) as typeof ReadOnlyNode;
 
 // Temporary type until we ship ReadOnlyNode extending EventTarget ungated.
 export type ReadOnlyNodeWithEventTarget = ReadOnlyNode & EventTarget;

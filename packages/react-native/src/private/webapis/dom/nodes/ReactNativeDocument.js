@@ -13,7 +13,11 @@ import type {ViewConfig} from '../../../../../Libraries/Renderer/shims/ReactNati
 import type EventTarget from '../events/EventTarget';
 import type HTMLCollection from '../oldstylecollections/HTMLCollection';
 import type {ReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
+import type ReactNativeElement from './ReactNativeElement';
 
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
 import {EVENT_TARGET_GET_THE_PARENT_KEY} from '../events/internals/EventTargetInternals';
 import {createHTMLCollection} from '../oldstylecollections/HTMLCollection';
 import {getPublicInstanceFromInstanceHandle} from './internals/NodeInternals';
@@ -23,14 +27,17 @@ import {
   setPublicInstanceForReactNativeDocumentElementInstanceHandle,
 } from './internals/ReactNativeDocumentElementInstanceHandle';
 import {createReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
-import ReactNativeElement from './ReactNativeElement';
+import {createReactNativeElement} from './ReactNativeElement';
 import ReadOnlyElement from './ReadOnlyElement';
 import ReadOnlyNode from './ReadOnlyNode';
 import NativeDOM from './specs/NativeDOM';
 
+const ReadOnlyNodeBase: typeof ReadOnlyNode =
+  getInternalConstructor(ReadOnlyNode);
+
 declare var window: EventTarget;
 
-export default class ReactNativeDocument extends ReadOnlyNode {
+class ReactNativeDocument extends ReadOnlyNodeBase {
   _rootTag: RootTag;
   _documentElement: ReactNativeElement;
 
@@ -129,7 +136,7 @@ function createDocumentElement(
   // $FlowExpectedError[incompatible-type]
   const viewConfig: ViewConfig = null;
 
-  const documentElement = new ReactNativeElement(
+  const documentElement = createReactNativeElement(
     rootTagIsNumber,
     viewConfig,
     instanceHandle,
@@ -159,12 +166,8 @@ export function createReactNativeDocument(
   return document;
 }
 
-export const ReactNativeDocument_public: typeof ReactNativeDocument =
-  // $FlowExpectedError[incompatible-type]
-  function Document() {
-    throw new TypeError(
-      "Failed to construct 'Document': Nodes cannot be imperatively created in React Native",
-    );
-  };
-
-ReactNativeDocument_public.prototype = ReactNativeDocument.prototype;
+export default withIllegalConstructor(
+  ReactNativeDocument,
+  'Document',
+  'Nodes cannot be imperatively created in React Native',
+) as typeof ReactNativeDocument;

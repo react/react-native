@@ -8,11 +8,20 @@
  * @format
  */
 
+import type {InstanceHandle} from './internals/NodeInternals';
+import type ReactNativeDocument from './ReactNativeDocument';
+
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
 import ReadOnlyCharacterData from './ReadOnlyCharacterData';
 import ReadOnlyNode from './ReadOnlyNode';
 
-export default class ReadOnlyText extends ReadOnlyCharacterData {
+const ReadOnlyCharacterDataBase: typeof ReadOnlyCharacterData =
+  getInternalConstructor(ReadOnlyCharacterData);
+
+class ReadOnlyText extends ReadOnlyCharacterDataBase {
   /**
    * @override
    */
@@ -30,15 +39,18 @@ export default class ReadOnlyText extends ReadOnlyCharacterData {
   }
 }
 
-export const ReadOnlyText_public: typeof ReadOnlyText =
-  // $FlowExpectedError[incompatible-type]
-  function Text() {
-    throw new TypeError(
-      "Failed to construct 'Text': Nodes cannot be imperatively created in React Native",
-    );
-  };
+export function createReadOnlyText(
+  instanceHandle: InstanceHandle,
+  ownerDocument: ReactNativeDocument | null,
+): ReadOnlyText {
+  return new ReadOnlyText(instanceHandle, ownerDocument);
+}
 
-ReadOnlyText_public.prototype = ReadOnlyText.prototype;
+export default withIllegalConstructor(
+  ReadOnlyText,
+  'Text',
+  'Nodes cannot be imperatively created in React Native',
+) as typeof ReadOnlyText;
 
 // The public imperative EventTarget API (`addEventListener`,
 // `removeEventListener`, `dispatchEvent`) is gated behind

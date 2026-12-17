@@ -14,8 +14,14 @@ import type {
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
-import {PerformanceEntry} from './PerformanceEntry';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../webidl/withIllegalConstructor';
+import PerformanceEntry from './PerformanceEntry';
 import NativePerformance from './specs/NativePerformance';
+
+const PerformanceEntryBase: typeof PerformanceEntry =
+  getInternalConstructor(PerformanceEntry);
 
 export type PerformanceEventTimingJSON = {
   ...PerformanceEntryJSON,
@@ -31,7 +37,7 @@ export interface PerformanceEventTimingInit extends PerformanceEntryInit {
   readonly interactionId?: number;
 }
 
-export class PerformanceEventTiming extends PerformanceEntry {
+class PerformanceEventTiming extends PerformanceEntryBase {
   #processingStart: DOMHighResTimeStamp;
   #processingEnd: DOMHighResTimeStamp;
   #interactionId: number;
@@ -69,16 +75,15 @@ export class PerformanceEventTiming extends PerformanceEntry {
   }
 }
 
-export const PerformanceEventTiming_public: typeof PerformanceEventTiming =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceEventTiming() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceEventTiming': Illegal constructor",
-    );
-  };
+export function createPerformanceEventTiming(
+  init: PerformanceEventTimingInit,
+): PerformanceEventTiming {
+  return new PerformanceEventTiming(init);
+}
 
-PerformanceEventTiming_public.prototype = PerformanceEventTiming.prototype;
+const PublicPerformanceEventTiming: typeof PerformanceEventTiming =
+  withIllegalConstructor(PerformanceEventTiming);
+export {PublicPerformanceEventTiming as PerformanceEventTiming};
 
 type EventCountsForEachCallbackType =
   | (() => void)
@@ -114,7 +119,7 @@ function getCachedEventCounts(): Map<string, number> {
  * corresponding to the standard in
  * https://www.w3.org/TR/event-timing/#eventcounts
  */
-export class EventCounts {
+class EventCounts {
   // $FlowFixMe[unsafe-getters-setters]
   get size(): number {
     return getCachedEventCounts().size;
@@ -145,13 +150,10 @@ export class EventCounts {
   }
 }
 
-export const EventCounts_public: typeof EventCounts =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function EventCounts() {
-    throw new TypeError(
-      "Failed to construct 'EventCounts': Illegal constructor",
-    );
-  };
+export function createEventCounts(): EventCounts {
+  return new EventCounts();
+}
 
-EventCounts_public.prototype = EventCounts.prototype;
+const PublicEventCounts: typeof EventCounts =
+  withIllegalConstructor(EventCounts);
+export {PublicEventCounts as EventCounts};
