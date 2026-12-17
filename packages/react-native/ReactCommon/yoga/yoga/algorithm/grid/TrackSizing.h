@@ -130,6 +130,8 @@ class TrackSizing {
 
   void resolveIntrinsicTrackSizes(Dimension dimension);
 
+  void shimBaselineAlignedItems();
+
   void accommodateSpanningItemsCrossingContentSizedTracks(Dimension dimension);
 
   void accommodateSpanningItemsCrossingFlexibleTracks(Dimension dimension);
@@ -220,6 +222,8 @@ class TrackSizing {
   float calculateEffectiveRowGapForEstimation();
 
   float calculateEffectiveGapFromBaseSizes(Dimension dimension);
+
+  bool itemSizeDependsOnIntrinsicTracks(const GridItem& item) const;
 
   void computeItemTrackCrossingFlags();
 

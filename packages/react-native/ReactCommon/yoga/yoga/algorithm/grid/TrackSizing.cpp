@@ -8,12 +8,14 @@
 #include <yoga/algorithm/grid/TrackSizing.h>
 
 #include <yoga/algorithm/Align.h>
+#include <yoga/algorithm/Baseline.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/numeric/Comparison.h>
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <vector>
 
 namespace facebook::yoga {
@@ -145,6 +147,12 @@ void TrackSizing::initializeTrackSizes(Dimension dimension) {
 void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
   auto& tracks = dimension == Dimension::Width ? columnTracks : rowTracks;
 
+  // Step 1: Shim baseline-aligned items (only for height dimension i.e.
+  // align-items/align-self)
+  if (dimension == Dimension::Height) {
+    shimBaselineAlignedItems();
+  }
+
   // Skip the step when every track has a fixed size
   if (hasOnlyFixedTracks) {
     return;
@@ -161,6 +169,70 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
   for (auto& track : tracks) {
     if (track.growthLimit == INFINITY) {
       track.growthLimit = track.baseSize;
+    }
+  }
+}
+
+// https://www.w3.org/TR/css-grid-1/#algo-baseline-shims
+
+void TrackSizing::shimBaselineAlignedItems() {
+  // An item with an auto margin in the block axis is not aligned: the margin
+  // takes the free space (css-grid-1 §10.2)
+  const auto isBaselineAligned = [this](const GridItem& item) {
+    const auto& style = item.node->style();
+    return resolveChildAlignment(node, item.node) == Align::Baseline &&
+        !style.inlineStartMarginIsAuto(FlexDirection::Column, direction) &&
+        !style.inlineEndMarginIsAuto(FlexDirection::Column, direction);
+  };
+  if (std::none_of(gridItems.begin(), gridItems.end(), isBaselineAligned)) {
+    return;
+  }
+
+  // The distance from the top of each item's margin box to its baseline,
+  // undefined for an item that does not take part, and the largest distance
+  // among the items that start in each row, which share a baseline
+  // (css-align-3 §9.2). A negative margin can make every distance of a row
+  // negative, so the largest starts below any of them.
+  std::vector<float> itemBaselines(gridItems.size(), YGUndefined);
+  std::vector<float> rowBaselines(rowTracks.size(), -INFINITY);
+
+  for (size_t i = 0; i < gridItems.size(); i++) {
+    const auto& item = gridItems[i];
+    if (!isBaselineAligned(item) || itemSizeDependsOnIntrinsicTracks(item)) {
+      continue;
+    }
+
+    auto itemConstraints = calculateItemConstraints(
+        item, crossAxisTrackSizes->areaSize(item), YGUndefined);
+
+    calculateLayoutInternal(
+        item.node,
+        itemConstraints.width,
+        itemConstraints.height,
+        direction,
+        itemConstraints.widthSizingMode,
+        itemConstraints.heightSizingMode,
+        itemConstraints.containingBlockWidth,
+        itemConstraints.containingBlockHeight,
+        true,
+        LayoutPassReason::kGridLayout,
+        layoutMarkerData,
+        depth + 1,
+        generationCount);
+
+    itemBaselines[i] = calculateBaseline(item.node) +
+        item.node->style().computeInlineStartMargin(
+            FlexDirection::Column,
+            direction,
+            itemConstraints.containingBlockWidth);
+    rowBaselines[item.rowStart] =
+        std::max(rowBaselines[item.rowStart], itemBaselines[i]);
+  }
+
+  for (size_t i = 0; i < gridItems.size(); i++) {
+    if (yoga::isDefined(itemBaselines[i])) {
+      gridItems[i].baselineShim =
+          rowBaselines[gridItems[i].rowStart] - itemBaselines[i];
     }
   }
 }
@@ -901,6 +973,9 @@ float TrackSizing::maxContentContribution(
   float contribution =
       measureItem(item, dimension, itemConstraints) + marginForAxis;
 
+  if (dimension == Dimension::Height) {
+    contribution += item.baselineShim;
+  }
   return contribution;
 }
 
@@ -938,6 +1013,8 @@ float TrackSizing::minimumContribution(
         automaticMinimumSize(item, dimension, itemConstraints) + marginForAxis;
   }
 
+  // The baseline shim is not added here: Chrome leaves it out of a minimum
+  // that does not come from the item's content
   return contribution;
 }
 
@@ -1433,6 +1510,22 @@ float TrackSizing::calculateEffectiveGapFromBaseSizes(Dimension dimension) {
   auto distribution = calculateContentDistribution(dimension, freeSpace);
 
   return distribution.effectiveGap;
+}
+
+bool TrackSizing::itemSizeDependsOnIntrinsicTracks(const GridItem& item) const {
+  auto heightStyle = item.node->style().dimension(Dimension::Height);
+  if (heightStyle.isPercent()) {
+    for (size_t i = item.rowStart; i < item.rowEnd && i < rowTracks.size();
+         i++) {
+      if (isIntrinsicSizingFunction(
+              rowTracks[i].trackSize.minSizingFunction, containerInnerHeight) ||
+          isIntrinsicSizingFunction(
+              rowTracks[i].trackSize.maxSizingFunction, containerInnerHeight)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 void TrackSizing::computeItemTrackCrossingFlags() {
