@@ -106,6 +106,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 - (instancetype)initWithFrame:(CGRect)frame
 {
   if (self = [super initWithFrame:frame]) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
+      [self registerForTraitChanges:@[ UITraitPreferredContentSizeCategory.class ]
+                         withAction:@selector(_RCTTextInputComponentView_traitsDidChange:previousTraitCollection:)];
+    }
     const auto &defaultProps = TextInputShadowNode::defaultSharedProps();
     _props = defaultProps;
 
@@ -154,12 +158,22 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 }
 
 // TODO: replace with registerForTraitChanges once iOS 17.0 is the lowest supported version
+#if __IPHONE_OS_VERSION_MIN_REQUIRED < __IPHONE_17_0
+// Before iOS 17 only; on iOS 17 and later -registerForTraitChanges:withAction: (set up in the initializer) replaces it.
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
 {
   [super traitCollectionDidChange:previousTraitCollection];
+  if (@available(iOS 17.0, tvOS 17.0, *)) {
+    return;
+  }
+  [self _RCTTextInputComponentView_traitsDidChange:self previousTraitCollection:previousTraitCollection];
+}
+#endif
 
-  if (UITraitCollection.currentTraitCollection.preferredContentSizeCategory !=
-      previousTraitCollection.preferredContentSizeCategory) {
+- (void)_RCTTextInputComponentView_traitsDidChange:(id<UITraitEnvironment>)traitEnvironment
+                           previousTraitCollection:(UITraitCollection *)previousTraitCollection
+{
+  if (self.traitCollection.preferredContentSizeCategory != previousTraitCollection.preferredContentSizeCategory) {
     const auto &newTextInputProps = static_cast<const TextInputProps &>(*_props);
     _backedTextInputView.defaultTextAttributes =
         RCTNSTextAttributesFromTextAttributes(newTextInputProps.getEffectiveTextAttributes(RCTFontSizeMultiplier()));
