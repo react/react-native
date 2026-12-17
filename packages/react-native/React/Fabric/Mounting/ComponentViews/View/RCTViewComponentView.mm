@@ -7,6 +7,7 @@
 
 #import "RCTViewComponentView.h"
 #import <React/RCTSurfaceHostingProxyRootView.h>
+#import "RCTViewComponentView+Internal.h"
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
@@ -108,6 +109,8 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 }
 #endif
 
+enum class ClippingTraversal : uint8_t { Unknown, Needed, Unneeded };
+
 @implementation RCTViewComponentView {
   UIColor *_backgroundColor;
   CALayer *_backgroundColorLayer;
@@ -119,6 +122,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _needsInvalidateLayer;
   BOOL _isJSResponder;
   BOOL _removeClippedSubviews;
+  ClippingTraversal _clippingTraversal;
   NSMutableArray<UIView *> *_reactSubviews;
   NSSet<NSString *> *_Nullable _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN;
   UIView *_containerView;
@@ -305,9 +309,73 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   }
 }
 
+// Only cache across edges where changes to the child list are observable.
+// A plain UIKit container can gain a clipping descendant without notifying Fabric.
+- (void)_invalidateClippingTraversal
+{
+  if (_clippingTraversal == ClippingTraversal::Unknown) {
+    return;
+  }
+  _clippingTraversal = ClippingTraversal::Unknown;
+  UIView *parent = self.superview;
+  if ([parent isKindOfClass:[RCTViewComponentView class]]) {
+    [(RCTViewComponentView *)parent _invalidateClippingTraversal];
+  }
+}
+
+- (void)didAddSubview:(UIView *)subview
+{
+  [super didAddSubview:subview];
+  if (_clippingTraversal != ClippingTraversal::Unknown) {
+    [self _invalidateClippingTraversal];
+  }
+}
+
+- (void)willRemoveSubview:(UIView *)subview
+{
+  // Removing a child cannot introduce a new clipping dependency.
+  if (_clippingTraversal == ClippingTraversal::Needed) {
+    [self _invalidateClippingTraversal];
+  }
+  [super willRemoveSubview:subview];
+}
+
+- (BOOL)_needsClippingTraversal
+{
+  if (_clippingTraversal != ClippingTraversal::Unknown) {
+    return _clippingTraversal == ClippingTraversal::Needed;
+  }
+
+  // A subclass may override didAddSubview: without calling super. It cannot
+  // safely cache a negative result or let its ancestors cache one.
+  SEL didAdd = @selector(didAddSubview:);
+  BOOL needed = _removeClippedSubviews ||
+      [self methodForSelector:didAdd] != [RCTViewComponentView instanceMethodForSelector:didAdd];
+  if (!needed) {
+    SEL selector = @selector(updateClippedSubviewsWithClipRect:relativeToView:);
+    for (UIView *child in self.subviews) {
+      if ([child isKindOfClass:[RCTClippingAwareLeafView class]] && child.subviews.count == 0 &&
+          [child methodForSelector:selector] == [UIView instanceMethodForSelector:selector]) {
+        continue;
+      }
+      if (![child isKindOfClass:[RCTViewComponentView class]] ||
+          [child methodForSelector:selector] != [RCTViewComponentView instanceMethodForSelector:selector] ||
+          [(RCTViewComponentView *)child _needsClippingTraversal]) {
+        needed = YES;
+        break;
+      }
+    }
+  }
+  _clippingTraversal = needed ? ClippingTraversal::Needed : ClippingTraversal::Unneeded;
+  return needed;
+}
+
 - (void)updateClippedSubviewsWithClipRect:(CGRect)clipRect relativeToView:(UIView *)clipView
 {
   if (!_removeClippedSubviews) {
+    if (![self _needsClippingTraversal]) {
+      return;
+    }
     // Use default behavior if unmounting is disabled
     return [super updateClippedSubviewsWithClipRect:clipRect relativeToView:clipView];
   }
@@ -375,6 +443,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     // `_removeClippedSubviews` but keeps `_props`.
     if (_removeClippedSubviews != newViewProps.removeClippedSubviews) {
       _removeClippedSubviews = newViewProps.removeClippedSubviews;
+      [self _invalidateClippingTraversal];
       [self _updateRemoveClippedSubviewsState];
     }
   }
@@ -912,6 +981,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   _eventEmitter.reset();
   _isJSResponder = NO;
   _removeClippedSubviews = NO;
+  [self _invalidateClippingTraversal];
   _reactSubviews = [NSMutableArray new];
   _layoutMetrics = EmptyLayoutMetrics;
 }
@@ -2155,3 +2225,16 @@ Class<RCTComponentViewProtocol> RCTViewCls(void)
 {
   return RCTViewComponentView.class;
 }
+
+@implementation RCTClippingAwareLeafView
+
+- (void)didAddSubview:(UIView *)subview
+{
+  [super didAddSubview:subview];
+  UIView *parent = self.superview;
+  if ([parent isKindOfClass:[RCTViewComponentView class]]) {
+    [(RCTViewComponentView *)parent _invalidateClippingTraversal];
+  }
+}
+
+@end
