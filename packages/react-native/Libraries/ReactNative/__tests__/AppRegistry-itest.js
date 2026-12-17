@@ -61,19 +61,16 @@ describe('AppRegistry', () => {
 
   describe('registerComponent', () => {
     describe('when the deprecated section argument is supplied', () => {
-      const originalConsoleWarn = console.warn;
-
-      afterEach(() => {
-        Object.defineProperty(console, 'warn', {value: originalConsoleWarn});
-      });
+      afterEach(() => jest.restoreAllMocks());
 
       it('warns without changing which apps are sections', () => {
         component Empty() {
           return null;
         }
 
-        const mockWarn = jest.fn();
-        Object.defineProperty(console, 'warn', {value: mockWarn});
+        const mockWarn = jest
+          .spyOn(console, 'warn')
+          .mockImplementation(() => {});
         AppRegistry.registerSection('ExplicitSection', () => Empty);
         AppRegistry.registerConfig([
           {appKey: 'ConfiguredSection', component: () => Empty, section: true},
@@ -411,33 +408,17 @@ describe('AppRegistry', () => {
     }
 
     describe('when an error is reported to the console', () => {
-      const originalConsoleError = console.error;
-
-      afterEach(() => {
-        Object.defineProperty(console, 'error', {value: originalConsoleError});
-      });
-
-      function captureConsoleErrors(): Array<unknown> {
-        const forward = console.error.bind(console);
-        const errors: Array<unknown> = [];
-        Object.defineProperty(console, 'error', {
-          value: (...args: Array<unknown>) => {
-            errors.push(args[0]);
-            forward(...args);
-          },
-        });
-        return errors;
-      }
+      afterEach(() => jest.restoreAllMocks());
 
       describe('unmountApplicationComponentAtRootTag', () => {
         it('reports that the legacy unmount API is unsupported in Fabric', () => {
           const root = createRoot();
-          const errors = captureConsoleErrors();
+          const errorSpy = jest.spyOn(console, 'error');
           Fantom.runTask(() => {
             AppRegistry.unmountApplicationComponentAtRootTag(root.getRootTag());
           });
 
-          expect(errors).toContain(
+          expect(errorSpy.mock.calls.map(([firstArg]) => firstArg)).toContain(
             'Unexpected call to unmountApplicationComponentAtRootTag in Fabric.',
           );
         });
@@ -462,7 +443,7 @@ describe('AppRegistry', () => {
             onCaughtError: undefined,
           });
           const root = createRoot();
-          const errors = captureConsoleErrors();
+          const errorSpy = jest.spyOn(console, 'error');
           const reports = Fantom.captureNativeErrors(() => {
             Fantom.runTask(() => {
               AppRegistry.runApplication(appKey, {
@@ -481,7 +462,9 @@ describe('AppRegistry', () => {
             expect(reports[0].message).toContain(error.message);
             expect(reports[0].isFatal).toBe(false);
           }
-          expect(errors).toContain(error);
+          expect(errorSpy.mock.calls.map(([firstArg]) => firstArg)).toContain(
+            error,
+          );
         });
       });
     });

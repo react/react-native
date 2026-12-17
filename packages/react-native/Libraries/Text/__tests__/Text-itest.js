@@ -275,20 +275,10 @@ describe('<Text>', () => {
     });
 
     describe('numberOfLines', () => {
-      let originalConsoleError = null;
-
-      afterEach(() => {
-        if (originalConsoleError != null) {
-          // $FlowExpectedError[cannot-write]
-          console.error = originalConsoleError;
-          originalConsoleError = null;
-        }
-      });
+      afterEach(() => jest.restoreAllMocks());
 
       it(`doesn't allow negative numbers`, () => {
-        originalConsoleError = console.error;
-        // $FlowExpectedError[cannot-write]
-        console.error = jest.fn();
+        jest.spyOn(console, 'error').mockImplementation(() => {});
 
         const root = Fantom.createRoot();
 

@@ -41,6 +41,8 @@ const assertQueue = (
 // [ ] Local modules that throw exceptions are gracefully caught. In that case
 // local callbacks stored by IDs are cleaned up.
 describe('MessageQueue', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
     queue = new MessageQueue();
     queue.registerCallableModule(
@@ -60,11 +62,10 @@ describe('MessageQueue', () => {
   });
 
   it('should call a local function with the function name', () => {
-    const testHook2 = jest.fn();
-    MessageQueueTestModule.testHook2 = testHook2;
-    expect(testHook2.mock.calls.length).toEqual(0);
+    const testHook2Spy = jest.spyOn(MessageQueueTestModule, 'testHook2');
+    expect(testHook2Spy).not.toHaveBeenCalled();
     queue.__callFunction('MessageQueueTestModule', 'testHook2', [2]);
-    expect(testHook2.mock.calls.length).toEqual(1);
+    expect(testHook2Spy).toHaveBeenCalledTimes(1);
   });
 
   it('should store callbacks', () => {
@@ -161,11 +162,12 @@ describe('MessageQueue', () => {
     };
     const name = 'emptyModuleName';
     const factory = jest.fn(() => dummyModule) as (v: void) => interface {};
-    // $FlowFixMe[cannot-write]
-    queue.__shouldPauseOnThrow = jest.fn(() => false);
+    const shouldPauseOnThrow = jest
+      .spyOn(queue, '__shouldPauseOnThrow')
+      .mockReturnValue(false);
     queue.registerLazyCallableModule(name, factory);
     queue.callFunctionReturnFlushedQueue(name, 'dummy', []);
-    expect(queue.__shouldPauseOnThrow).toHaveBeenCalledTimes(2);
+    expect(shouldPauseOnThrow).toHaveBeenCalledTimes(2);
   });
 
   it('should check if the global error handler is overridden by the DebuggerInternal object', () => {
@@ -174,10 +176,11 @@ describe('MessageQueue', () => {
     };
     const name = 'emptyModuleName';
     const factory = jest.fn(() => dummyModule) as (v: void) => interface {};
-    // $FlowFixMe[cannot-write]
-    queue.__shouldPauseOnThrow = jest.fn(() => true);
+    const shouldPauseOnThrow = jest
+      .spyOn(queue, '__shouldPauseOnThrow')
+      .mockReturnValue(true);
     queue.registerLazyCallableModule(name, factory);
     queue.callFunctionReturnFlushedQueue(name, 'dummy', []);
-    expect(queue.__shouldPauseOnThrow).toHaveBeenCalledTimes(2);
+    expect(shouldPauseOnThrow).toHaveBeenCalledTimes(2);
   });
 });

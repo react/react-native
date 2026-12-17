@@ -28,12 +28,7 @@ const platformSpecific =
     : x => x;
 
 describe('processColorArray', () => {
-  const originalConsoleError = console.error;
-
-  afterEach(() => {
-    // $FlowExpectedError[cannot-write]
-    console.error = originalConsoleError;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   describe('predefined color name array', () => {
     it('should convert array of color name type', () => {
@@ -74,9 +69,9 @@ describe('processColorArray', () => {
     });
 
     it('converts invalid colors to transparent', () => {
-      const mockConsoleError = jest.fn();
-      // $FlowExpectedError[cannot-write]
-      console.error = mockConsoleError;
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
 
       const colors = ['red', '???', null, undefined, false];
       // $FlowExpectedError[incompatible-type]

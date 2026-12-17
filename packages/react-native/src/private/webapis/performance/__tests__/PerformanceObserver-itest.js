@@ -90,14 +90,13 @@ describe('PerformanceObserver', () => {
   });
 
   describe('callback errors', () => {
-    const originalConsoleError = console.error;
     const markName = 'observer-callback-error';
     const measureName = 'pending-observer-delivery';
     let markObserver: ?PerformanceObserver;
     let measureObserver: ?PerformanceObserver;
 
     afterEach(() => {
-      Object.defineProperty(console, 'error', {value: originalConsoleError});
+      jest.restoreAllMocks();
       markObserver?.disconnect();
       measureObserver?.disconnect();
       performance.clearMarks(markName);
@@ -106,8 +105,9 @@ describe('PerformanceObserver', () => {
 
     it('logs the original error and still notifies other observers', () => {
       const error = new Error('PerformanceObserver callback failed');
-      const errorSpy = jest.fn();
-      Object.defineProperty(console, 'error', {value: errorSpy});
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
 
       const throwingObserver = new PerformanceObserver(() => {
         throw error;
