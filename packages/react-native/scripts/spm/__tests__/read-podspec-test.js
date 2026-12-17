@@ -347,6 +347,42 @@ describe('regexPodspec', () => {
     }
   });
 
+  it.each([
+    [
+      'unbracketed comma list',
+      "s.frameworks   = 'CoreHaptics', 'AudioToolbox'",
+      ['AudioToolbox', 'CoreHaptics'],
+    ],
+    [
+      'bracketed array',
+      's.frameworks = ["CoreHaptics", "AudioToolbox"]',
+      ['AudioToolbox', 'CoreHaptics'],
+    ],
+    ['singular assignment', 's.framework = "CoreHaptics"', ['CoreHaptics']],
+    [
+      'comma list continued after a trailing comma',
+      "s.frameworks = 'CoreHaptics',\n    'AudioToolbox'",
+      ['AudioToolbox', 'CoreHaptics'],
+    ],
+    [
+      'single value followed by another list field',
+      "s.frameworks = 'CoreHaptics'\n  s.libraries = 'c++', 'z'",
+      ['CoreHaptics'],
+    ],
+  ])('reads every framework from a %s', (_label, line, expected) => {
+    const {file, dir} = writeFixture(
+      'frameworks.podspec',
+      ['Pod::Spec.new do |s|', '  s.name = "Lib"', `  ${line}`, 'end', ''].join(
+        '\n',
+      ),
+    );
+    try {
+      expect(regexPodspec(file).frameworks.sort()).toEqual(expected);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
   it('collects multiple s.dependency lines in declaration order', () => {
     const {file, dir} = writeFixture('simple.podspec', SIMPLE_LIB_PODSPEC);
     try {
