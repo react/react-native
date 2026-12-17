@@ -508,10 +508,13 @@ bool layoutAbsoluteDescendants(
       const FlexDirection parentCrossAxis =
           resolveCrossDirection(parentMainAxis, currentNodeDirection);
 
+      const bool horizontalInsetsDefined =
+          child->style().horizontalInsetsDefined();
+      const bool verticalInsetsDefined = child->style().verticalInsetsDefined();
       if (needsTrailingPosition(parentMainAxis)) {
         const bool mainInsetsDefined = isRow(parentMainAxis)
-            ? child->style().horizontalInsetsDefined()
-            : child->style().verticalInsetsDefined();
+            ? horizontalInsetsDefined
+            : verticalInsetsDefined;
         setChildTrailingPosition(
             mainInsetsDefined ? containingNode : currentNode,
             child,
@@ -519,8 +522,8 @@ bool layoutAbsoluteDescendants(
       }
       if (needsTrailingPosition(parentCrossAxis)) {
         const bool crossInsetsDefined = isRow(parentCrossAxis)
-            ? child->style().horizontalInsetsDefined()
-            : child->style().verticalInsetsDefined();
+            ? horizontalInsetsDefined
+            : verticalInsetsDefined;
         setChildTrailingPosition(
             crossInsetsDefined ? containingNode : currentNode,
             child,
@@ -537,12 +540,10 @@ bool layoutAbsoluteDescendants(
       const float childTopPosition =
           child->getLayout().position(PhysicalEdge::Top);
 
-      const float childLeftOffsetFromParent =
-          child->style().horizontalInsetsDefined()
+      const float childLeftOffsetFromParent = horizontalInsetsDefined
           ? (childLeftPosition - currentNodeLeftOffsetFromContainingBlock)
           : childLeftPosition;
-      const float childTopOffsetFromParent =
-          child->style().verticalInsetsDefined()
+      const float childTopOffsetFromParent = verticalInsetsDefined
           ? (childTopPosition - currentNodeTopOffsetFromContainingBlock)
           : childTopPosition;
 
