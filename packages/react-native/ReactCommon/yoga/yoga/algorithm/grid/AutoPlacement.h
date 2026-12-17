@@ -8,6 +8,7 @@
 #pragma once
 
 #include <yoga/algorithm/grid/GridItem.h>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -32,8 +33,12 @@ struct AutoPlacement {
   // Runs the four-step auto-placement algorithm
   // (https://www.w3.org/TR/css-grid-1/#auto-placement-algo) over node's in-flow
   // children. Children that are display: none or absolutely positioned are
-  // ignored.
-  static AutoPlacement performAutoPlacement(Node* node);
+  // ignored. The counts are of the explicit tracks once auto-fill repetitions
+  // are expanded, which is what line numbers count.
+  static AutoPlacement performAutoPlacement(
+      Node* node,
+      size_t explicitColumnCount,
+      size_t explicitRowCount);
 };
 
 struct ResolvedAutoPlacement {
@@ -50,7 +55,10 @@ struct ResolvedAutoPlacement {
 
   // Runs the placement algorithm and shifts its output so that the first
   // implicit line is 0.
-  static ResolvedAutoPlacement resolveGridItemPlacements(Node* node);
+  static ResolvedAutoPlacement resolveGridItemPlacements(
+      Node* node,
+      size_t explicitColumnCount,
+      size_t explicitRowCount);
 };
 
 } // namespace facebook::yoga

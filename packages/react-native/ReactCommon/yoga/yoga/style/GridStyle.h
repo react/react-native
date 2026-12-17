@@ -21,6 +21,8 @@ struct GridStyle {
   // Grid container properties
   GridTrackList templateColumns{};
   GridTrackList templateRows{};
+  GridTrackRepeat templateColumnsRepeat{};
+  GridTrackRepeat templateRowsRepeat{};
   GridTrackList autoColumns{};
   GridTrackList autoRows{};
 

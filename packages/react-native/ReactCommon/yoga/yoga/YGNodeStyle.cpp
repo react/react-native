@@ -694,6 +694,16 @@ void YGNodeStyleSetGridTemplateColumnMinMax(
   resolveRef(node)->markDirtyAndPropagate();
 }
 
+void YGNodeStyleSetGridTemplateColumnsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount) {
+  resolveRef(node)->style().setGridTemplateColumnsRepeat(
+      {scopedEnum(autoRepeat), startIndex, trackCount});
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
 // GridTemplateRows
 
 void YGNodeStyleSetGridTemplateRowsCount(YGNodeRef node, size_t count) {
@@ -723,6 +733,16 @@ void YGNodeStyleSetGridTemplateRowMinMax(
       GridTrackSize::minmax(
           styleSizeLengthFromTypeAndValue(minType, minValue),
           styleSizeLengthFromTypeAndValue(maxType, maxValue)));
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridTemplateRowsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount) {
+  resolveRef(node)->style().setGridTemplateRowsRepeat(
+      {scopedEnum(autoRepeat), startIndex, trackCount});
   resolveRef(node)->markDirtyAndPropagate();
 }
 

@@ -35,10 +35,13 @@ struct GridTracks {
   std::vector<GridTrack> columnTracks;
   std::vector<GridTrack> rowTracks;
 };
-// The tracks of the implicit grid: the explicit tracks and the implicit ones
-// that placement added on either side
+// The tracks of the implicit grid: the explicit tracks, with any auto-fill
+// repetitions expanded, and the implicit ones that placement added on either
+// side
 GridTracks createGridTracks(
     yoga::Node* node,
-    const ResolvedAutoPlacement& autoPlacement);
+    const ResolvedAutoPlacement& autoPlacement,
+    const GridTrackList& explicitColumns,
+    const GridTrackList& explicitRows);
 
 } // namespace facebook::yoga

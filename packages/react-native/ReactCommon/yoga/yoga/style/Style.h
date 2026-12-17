@@ -247,6 +247,20 @@ class YG_EXPORT Style {
     grid_.ensure().templateRows[index] = value;
   }
 
+  const GridTrackRepeat& gridTemplateColumnsRepeat() const {
+    return grid_.get().templateColumnsRepeat;
+  }
+  void setGridTemplateColumnsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateColumnsRepeat = value;
+  }
+
+  const GridTrackRepeat& gridTemplateRowsRepeat() const {
+    return grid_.get().templateRowsRepeat;
+  }
+  void setGridTemplateRowsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateRowsRepeat = value;
+  }
+
   const GridTrackList& gridAutoColumns() const {
     return grid_.get().autoColumns;
   }
