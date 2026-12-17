@@ -9,17 +9,22 @@
 #import <React/RCTBundleManager.h>
 #import <React/RCTColorSpaceUtils.h>
 #import <React/RCTDevMenu.h>
+#import <React/RCTLog.h>
 #import <React/RCTRootView.h>
 #import <React/RCTSurfacePresenterBridgeAdapter.h>
 #import <React/RCTUtils.h>
 #import <ReactCommon/RCTHost.h>
+#import <folly/json.h>
 #import <objc/runtime.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
+#import <react/featureflags/ReactNativeFeatureFlagsDynamicProvider.h>
 #import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSCanary.h>
 #import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSExperimental.h>
 #import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
 #import <react/renderer/graphics/ColorComponents.h>
+#import <react/utils/FollyConvert.h>
 #import "RCTAppSetupUtils.h"
+#import "RCTReactNativeFactory+Internal.h"
 
 #if RN_DISABLE_OSS_PLUGIN_HEADER
 #import <RCTTurboModulePlugin/RCTTurboModulePlugin.h>
@@ -69,6 +74,35 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
   return launchOptions;
 }
 
+static std::unique_ptr<ReactNativeFeatureFlagsProvider> RCTFeatureFlagsProviderForReleaseLevel(
+    RCTReleaseLevel releaseLevel)
+{
+  switch (releaseLevel) {
+    case Canary:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSCanary>();
+    case Experimental:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSExperimental>();
+    case Stable:
+    default:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSStable>();
+  }
+}
+
+static NSString *RCTAppliedFeatureFlagOverridesDescription(
+    const folly::dynamic &overrides,
+    const std::vector<std::string> &unknownFlagNames)
+{
+  NSMutableArray<NSString *> *descriptions = [NSMutableArray new];
+  for (const auto &[flagName, value] : overrides.items()) {
+    bool isUnknown = std::ranges::find(unknownFlagNames, flagName.asString()) != unknownFlagNames.end();
+    if (!isUnknown && !value.isNull()) {
+      [descriptions
+          addObject:[NSString stringWithFormat:@"%s=%s", flagName.asString().c_str(), folly::toJson(value).c_str()]];
+    }
+  }
+  return [[descriptions sortedArrayUsingSelector:@selector(compare:)] componentsJoinedByString:@", "];
+}
+
 @implementation RCTReactNativeFactory
 
 @synthesize bundleConfiguration = _bundleConfiguration;
@@ -80,9 +114,16 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
 
 - (instancetype)initWithDelegate:(id<RCTReactNativeFactoryDelegate>)delegate releaseLevel:(RCTReleaseLevel)releaseLevel
 {
+  return [self initWithDelegate:delegate releaseLevel:releaseLevel featureFlagOverrides:nil];
+}
+
+- (instancetype)initWithDelegate:(id<RCTReactNativeFactoryDelegate>)delegate
+                    releaseLevel:(RCTReleaseLevel)releaseLevel
+            featureFlagOverrides:(NSDictionary<NSString *, id> *_Nullable)featureFlagOverrides
+{
   if (self = [super init]) {
     self.delegate = delegate;
-    [self _setUpFeatureFlags:releaseLevel];
+    [self _setUpFeatureFlags:releaseLevel overrides:featureFlagOverrides];
 
     [RCTColorSpaceUtils applyDefaultColorSpace:[self defaultColorSpace]];
 
@@ -302,7 +343,7 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
 
 #pragma mark - Feature Flags
 
-- (void)_setUpFeatureFlags:(RCTReleaseLevel)releaseLevel
+- (void)_setUpFeatureFlags:(RCTReleaseLevel)releaseLevel overrides:(NSDictionary<NSString *, id> *_Nullable)overrides
 {
   static BOOL initialized = NO;
   static RCTReleaseLevel chosenReleaseLevel;
@@ -320,18 +361,26 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
 
   static dispatch_once_t setupFeatureFlagsToken;
   dispatch_once(&setupFeatureFlagsToken, ^{
-    switch (releaseLevel) {
-      case Canary:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSCanary>());
-        break;
-      case Experimental:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSExperimental>());
-        break;
-      case Stable:
-      default:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSStable>());
-        break;
+    std::unique_ptr<ReactNativeFeatureFlagsProvider> provider = RCTFeatureFlagsProviderForReleaseLevel(releaseLevel);
+    if (overrides.count > 0) {
+      auto overrideValues = convertIdToFollyDynamic(overrides);
+      auto overridesProvider =
+          std::make_unique<ReactNativeFeatureFlagsDynamicProvider>(overrideValues, std::move(provider));
+      auto unknownFlagNames = overridesProvider->getUnknownFlagNames();
+      for (const auto &flagName : unknownFlagNames) {
+        RCTLogWarn(@"Ignoring unknown ReactNativeFeatureFlags override: %s", flagName.c_str());
+      }
+      for (const auto &flagName : overridesProvider->getMistypedFlagNames()) {
+        [NSException raise:NSInvalidArgumentException
+                    format:@"ReactNativeFeatureFlags override has the wrong type: %s", flagName.c_str()];
+      }
+      NSString *appliedOverrides = RCTAppliedFeatureFlagOverridesDescription(overrideValues, unknownFlagNames);
+      if (appliedOverrides.length > 0) {
+        RCTLogInfo(@"Applying ReactNativeFeatureFlags overrides: %@", appliedOverrides);
+      }
+      provider = std::move(overridesProvider);
     }
+    ReactNativeFeatureFlags::override(std::move(provider));
   });
 }
 
