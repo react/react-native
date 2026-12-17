@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c366b28d2bc754cc83a4c14abf2ad9c9>>
+ * @generated SignedSource<<26c93d227600b6291a377144b29930fb>>
  */
 
 /**
@@ -34,10 +34,6 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun deferTextInputTruncationIOS(): Boolean = false
 
   override fun disableEarlyViewCommandExecution(): Boolean = false
-
-  override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = false
-
-  override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = false
 
   override fun disableMountItemReorderingAndroid(): Boolean = false
 

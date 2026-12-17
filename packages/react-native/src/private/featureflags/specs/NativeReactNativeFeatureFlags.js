@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0550cc3b0ad1d3326da4beb3bfd13a4f>>
+ * @generated SignedSource<<efb7c39591d79bb848e94fffa3ba39fb>>
  * @flow strict
  * @noformat
  */
@@ -31,8 +31,6 @@ export interface Spec extends TurboModule {
   readonly deferPreparedLayoutReactTagsToMountAndroid?: () => boolean;
   readonly deferTextInputTruncationIOS?: () => boolean;
   readonly disableEarlyViewCommandExecution?: () => boolean;
-  readonly disableIdleEventDispatchFrameCallbackRearmAndroid?: () => boolean;
-  readonly disableIdleMountItemFrameCallbackRearmAndroid?: () => boolean;
   readonly disableMountItemReorderingAndroid?: () => boolean;
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;

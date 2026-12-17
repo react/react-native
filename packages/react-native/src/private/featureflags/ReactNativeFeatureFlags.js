@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ee5d7a9bca78949dbec879619e1c66f6>>
+ * @generated SignedSource<<63f477f2b0e0062d6ee3adbd1e5eff89>>
  * @flow strict
  * @noformat
  */
@@ -56,8 +56,6 @@ export type ReactNativeFeatureFlags = Readonly<{
   deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean>,
   deferTextInputTruncationIOS: Getter<boolean>,
   disableEarlyViewCommandExecution: Getter<boolean>,
-  disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean>,
-  disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean>,
   disableMountItemReorderingAndroid: Getter<boolean>,
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
@@ -262,14 +260,6 @@ export const deferTextInputTruncationIOS: Getter<boolean> = createNativeFlagGett
  * Dispatch view commands in mount item order.
  */
 export const disableEarlyViewCommandExecution: Getter<boolean> = createNativeFlagGetter('disableEarlyViewCommandExecution', false);
-/**
- * Make the batched-event-dispatch Choreographer frame callback one-shot on Android instead of re-posting itself every frame
- */
-export const disableIdleEventDispatchFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleEventDispatchFrameCallbackRearmAndroid', false);
-/**
- * Stop re-arming the DISPATCH_UI Choreographer frame callback at vsync rate while no mount items are pending on Android; queueing new items re-arms it
- */
-export const disableIdleMountItemFrameCallbackRearmAndroid: Getter<boolean> = createNativeFlagGetter('disableIdleMountItemFrameCallbackRearmAndroid', false);
 /**
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
