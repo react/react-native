@@ -31,7 +31,7 @@ jobs:
         flavor: [debug, release]
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup node.js
         uses: ./.github/actions/setup-node
       - name: Run yarn
@@ -46,12 +46,14 @@ jobs:
           path: /tmp/react-native-tmp
       - name: Prepare Metro workspace
         if: matrix.flavor == 'debug'
+        env:
+          TEMPLATE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
 
           # For stable branches, we want to use the stable branch of the template
           # In all the other cases, we want to use "main"
-          BRANCH=${{ github.base_ref || github.ref_name }}
+          BRANCH="$TEMPLATE_BRANCH"
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi
@@ -108,7 +110,7 @@ jobs:
       - name: Report status
         id: report-status
         if: always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           STEP_RESULTS: ${{ toJSON(steps) }}
           JOB_STATUS: ${{ job.status }}
@@ -131,10 +133,10 @@ jobs:
       status: ${{ steps.check.outputs.status }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Report failed jobs
         id: check
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}

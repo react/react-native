@@ -12,8 +12,8 @@ runs:
     - name: Install dependencies
       shell: bash
       run: |
-        sudo apt update
-        sudo apt install -y git cmake openssl libssl-dev clang
+        bash "$GITHUB_ACTION_PATH/../../workflow-scripts/retry-command.sh" sudo apt update
+        bash "$GITHUB_ACTION_PATH/../../workflow-scripts/retry-command.sh" sudo apt install -y git cmake openssl libssl-dev clang
     - name: Setup git safe folders
       shell: bash
       run: git config --global --add safe.directory '*'

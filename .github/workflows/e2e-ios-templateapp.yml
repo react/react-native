@@ -48,7 +48,7 @@ jobs:
         flavor: ${{ fromJSON(inputs.flavors) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup node.js
         uses: ./.github/actions/setup-node
       - name: Download app
@@ -67,7 +67,7 @@ jobs:
           path: /tmp/maestro-ios-state
       - name: Check for unfinished E2E flows
         id: test-state
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
             const {prepareTestState} = require('./.github/workflow-scripts/template-app-ci-state');
@@ -92,11 +92,13 @@ jobs:
         # In Debug the app loads its bundle from Metro, which must run from an
         # initialized project. Re-initialize it here (JS only — no pods); the
         # native app itself comes prebuilt from the `build` job.
+        env:
+          TEMPLATE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
           echo "React Native tgs is $REACT_NATIVE_PKG"
 
-          BRANCH=${{ github.base_ref || github.ref_name }}
+          BRANCH="$TEMPLATE_BRANCH"
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi
@@ -127,7 +129,7 @@ jobs:
       - name: Report status
         id: report-status
         if: always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
           TEST_OUTCOME: ${{ steps.run-tests.outcome }}
@@ -158,10 +160,10 @@ jobs:
       failed-flavors: ${{ steps.check.outputs.failed-flavors }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Report configuration results
         id: check
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
           FLAVORS: ${{ inputs.flavors }}
