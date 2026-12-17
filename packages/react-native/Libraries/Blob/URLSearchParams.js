@@ -15,7 +15,11 @@ export class URLSearchParams {
 
   // $FlowFixMe[unsafe-getters-setters]
   get size(): number {
-    return this._searchParams.size;
+    let size = 0;
+    for (const values of this._searchParams.values()) {
+      size += values.length;
+    }
+    return size;
   }
 
   constructor(params?: Record<string, string> | string | [string, string][]) {
@@ -34,10 +38,15 @@ export class URLSearchParams {
           if (!pair) {
             return;
           }
-          const [key, value] = pair
-            .split('=')
-            .map(part => decodeURIComponent(part.replace(/\+/g, ' ')));
-          this.append(key, value);
+          const separatorIndex = pair.indexOf('=');
+          const key =
+            separatorIndex === -1 ? pair : pair.slice(0, separatorIndex);
+          const value =
+            separatorIndex === -1 ? '' : pair.slice(separatorIndex + 1);
+          this.append(
+            decodeURIComponent(key.replace(/\+/g, ' ')),
+            decodeURIComponent(value.replace(/\+/g, ' ')),
+          );
         });
     } else if (Array.isArray(params)) {
       //URLSearchParams([["key1", "value1"], ["key2", "value2"]]);
