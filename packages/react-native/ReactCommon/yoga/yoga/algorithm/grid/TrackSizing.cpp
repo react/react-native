@@ -1281,16 +1281,30 @@ TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
     availableHeight = resolvedHeight + marginBlock;
   }
 
-  // Treat an item without a definite size as having the size of its grid
-  // area, which it stretches to fill.
+  auto justifySelf = resolveChildJustification(node, item.node);
+  auto alignSelf = resolveChildAlignment(node, item.node);
+
+  bool hasMarginInlineAuto = item.node->style().inlineStartMarginIsAuto(
+                                 FlexDirection::Row, direction) ||
+      item.node->style().inlineEndMarginIsAuto(FlexDirection::Row, direction);
+  bool hasMarginBlockAuto = item.node->style().inlineStartMarginIsAuto(
+                                FlexDirection::Column, direction) ||
+      item.node->style().inlineEndMarginIsAuto(
+          FlexDirection::Column, direction);
+
+  // For stretch-aligned items with a definite containing block size and no
+  // auto margins, treat the item as having a definite size in that axis (it
+  // will stretch to fill).
   const auto& itemStyle = item.node->style();
 
-  if (yoga::isDefined(containingBlockWidth) && !hasDefiniteWidth) {
+  if (yoga::isDefined(containingBlockWidth) && !hasDefiniteWidth &&
+      justifySelf == Justify::Stretch && !hasMarginInlineAuto) {
     itemWidthSizingMode = SizingMode::StretchFit;
     availableWidth = containingBlockWidth;
   }
 
-  if (yoga::isDefined(containingBlockHeight) && !hasDefiniteHeight) {
+  if (yoga::isDefined(containingBlockHeight) && !hasDefiniteHeight &&
+      alignSelf == Align::Stretch && !hasMarginBlockAuto) {
     itemHeightSizingMode = SizingMode::StretchFit;
     availableHeight = containingBlockHeight;
   }
