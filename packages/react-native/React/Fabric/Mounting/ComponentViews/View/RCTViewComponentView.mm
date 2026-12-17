@@ -141,7 +141,6 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 {
   if (self = [super initWithFrame:frame]) {
     _props = ViewShadowNode::defaultSharedProps();
-    _reactSubviews = [NSMutableArray new];
 #if !TARGET_OS_TV
     self.multipleTouchEnabled = YES;
 #endif
@@ -237,6 +236,9 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
       @([childComponentView.superview tag]));
 
   if (_removeClippedSubviews) {
+    if (!_reactSubviews) {
+      _reactSubviews = [NSMutableArray new];
+    }
     [_reactSubviews insertObject:childComponentView atIndex:index];
   } else {
     [self.currentContainerView insertSubview:childComponentView atIndex:index];
@@ -912,7 +914,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   _eventEmitter.reset();
   _isJSResponder = NO;
   _removeClippedSubviews = NO;
-  _reactSubviews = [NSMutableArray new];
+  _reactSubviews = nil;
   _layoutMetrics = EmptyLayoutMetrics;
 }
 
