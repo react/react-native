@@ -65,4 +65,59 @@ describe('UIManager', () => {
       jest.resetModules();
     }
   });
+
+  it('builds the view configs of eager ViewManagers on first use', () => {
+    const originalBridgelessValue = global.RN$Bridgeless;
+    const originalGetConstants = global.RN$LegacyInterop_UIManager_getConstants;
+    const originalGetConstantsForViewManager =
+      global.RN$LegacyInterop_UIManager_getConstantsForViewManager;
+    const originalGetDefaultEventTypes =
+      global.RN$LegacyInterop_UIManager_getDefaultEventTypes;
+    const viewManagerConfig = {NativeProps: {testProp: 'boolean'}};
+    const getConstants = jest.fn(() => ({
+      genericBubblingEventTypes: {},
+      EagerViewManagerNames: ['RCTEagerView'],
+    }));
+    const getConstantsForViewManager = jest.fn(() => viewManagerConfig);
+
+    jest.resetModules();
+    try {
+      // $FlowExpectedError[cannot-write]
+      global.RN$Bridgeless = true;
+      global.RN$LegacyInterop_UIManager_getConstants = getConstants;
+      global.RN$LegacyInterop_UIManager_getConstantsForViewManager =
+        getConstantsForViewManager;
+      global.RN$LegacyInterop_UIManager_getDefaultEventTypes = jest.fn(
+        () => ({}),
+      );
+
+      const UIManager = require('../UIManager').default;
+      const constants = UIManager.getConstants();
+
+      expect(getConstants).toHaveBeenCalledTimes(1);
+      expect(getConstantsForViewManager).not.toHaveBeenCalled();
+      expect(Object.keys(constants)).toEqual([
+        'genericBubblingEventTypes',
+        'RCTEagerView',
+      ]);
+      expect(Object.keys(UIManager)).toContain('RCTEagerView');
+
+      expect(UIManager.getViewManagerConfig('RCTEagerView')).toBe(
+        viewManagerConfig,
+      );
+      expect(constants.RCTEagerView).toBe(viewManagerConfig);
+      expect(Reflect.get(UIManager, 'RCTEagerView')).toBe(viewManagerConfig);
+      expect(getConstantsForViewManager).toHaveBeenCalledTimes(1);
+      expect(getConstantsForViewManager).toHaveBeenCalledWith('RCTEagerView');
+    } finally {
+      // $FlowExpectedError[cannot-write]
+      global.RN$Bridgeless = originalBridgelessValue;
+      global.RN$LegacyInterop_UIManager_getConstants = originalGetConstants;
+      global.RN$LegacyInterop_UIManager_getConstantsForViewManager =
+        originalGetConstantsForViewManager;
+      global.RN$LegacyInterop_UIManager_getDefaultEventTypes =
+        originalGetDefaultEventTypes;
+      jest.resetModules();
+    }
+  });
 });

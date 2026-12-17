@@ -64,6 +64,7 @@ import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.IllegalViewOperationException
 import com.facebook.react.uimanager.UIConstantsProviderBinding
 import com.facebook.react.uimanager.UIConstantsProviderBinding.ConstantsForViewManagerProvider
+import com.facebook.react.uimanager.UIManagerModuleConstants
 import com.facebook.react.uimanager.UIManagerModuleConstantsHelper
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
@@ -223,12 +224,6 @@ internal class ReactInstance(
       UIConstantsProviderBinding.install(
           // Use unbuffered RuntimeExecutor to install binding
           unbufferedRuntimeExecutor,
-          // Here we are construncting the return value for UManager.getConstants call.
-          // The old architectre relied on the constatnts struct to contain:
-          // 1. Eagerly loaded view configs for all native components.
-          // 2. genericBubblingEventTypes.
-          // 3. genericDirectEventTypes.
-          // We want to match this beahavior.
           { Arguments.makeNativeMap(UIManagerModuleConstantsHelper.defaultExportableEventTypes) },
           ConstantsForViewManagerProvider { viewManagerName: String ->
             val viewManager =
@@ -236,10 +231,16 @@ internal class ReactInstance(
                     ?: return@ConstantsForViewManagerProvider null
             getConstantsForViewManager(viewManager, customDirectEvents)
           },
+          // Here we are constructing the return value for UIManager.getConstants call.
+          // The old architecture relied on the constants struct to contain:
+          // 1. Eagerly loaded view configs for all native components.
+          // 2. genericBubblingEventTypes.
+          // 3. genericDirectEventTypes.
+          // We want to match this behavior. To keep startup fast, only the names of the eager
+          // view managers are sent. JS builds each of their view configs on first use, with
+          // getConstantsForViewManager, which returns the same config.
           {
-            val viewManagers: List<ViewManager<*, *>> =
-                ArrayList(viewManagerResolver.eagerViewManagerMap.values)
-            val constants = createConstants(viewManagers, customDirectEvents)
+            val constants = createConstants(viewManagerResolver.eagerViewManagerMap.keys)
 
             val lazyViewManagers = viewManagerResolver.lazyViewManagerNames
             if (!lazyViewManagers.isEmpty()) {
@@ -585,19 +586,18 @@ internal class ReactInstance(
     }
 
     private fun createConstants(
-        viewManagers: List<ViewManager<in Nothing, in Nothing>>,
-        customDirectEvents: MutableMap<String, Any>?,
+        eagerViewManagerNames: Collection<String>
     ): MutableMap<String, Any> {
       ReactMarker.logMarker(ReactMarkerConstants.CREATE_UI_MANAGER_MODULE_CONSTANTS_START)
       SystraceMessage.beginSection(Systrace.TRACE_TAG_REACT, "CreateUIManagerConstants")
           .arg("Lazy", false)
           .flush()
       try {
-        return UIManagerModuleConstantsHelper.createConstants(
-            viewManagers,
-            null,
-            customDirectEvents,
-        )
+        val constants = UIManagerModuleConstants.constants.toMutableMap()
+        constants["genericBubblingEventTypes"] = UIManagerModuleConstants.bubblingEventTypeConstants
+        constants["genericDirectEventTypes"] = UIManagerModuleConstants.directEventTypeConstants
+        constants["EagerViewManagerNames"] = ArrayList(eagerViewManagerNames)
+        return constants
       } finally {
         Systrace.endSection(Systrace.TRACE_TAG_REACT)
         ReactMarker.logMarker(ReactMarkerConstants.CREATE_UI_MANAGER_MODULE_CONSTANTS_END)
