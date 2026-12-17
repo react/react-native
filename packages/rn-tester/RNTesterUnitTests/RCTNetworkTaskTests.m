@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <OCMock/OCMock.h>
+#import <React/RCTInspectorNetworkReporter.h>
 #import <React/RCTNetworkTask.h>
 #import <React/RCTURLRequestHandler.h>
 #import <XCTest/XCTest.h>
@@ -29,7 +31,24 @@
 
 @end
 
-@implementation RCTNetworkTaskTests
+@implementation RCTNetworkTaskTests {
+  NSURLRequest *_request;
+  TestHandler *_handler;
+  dispatch_queue_t _callbackQueue;
+  id _reporter;
+}
+
+- (void)setUp
+{
+  _request = [[NSURLRequest alloc] initWithURL:[[NSURL alloc] initWithString:@"https://developers.facebook.com"]];
+  _handler = [[TestHandler alloc] init];
+  _callbackQueue = dispatch_queue_create("RCTNetworkTaskTests", DISPATCH_QUEUE_SERIAL);
+}
+
+- (void)tearDown
+{
+  [_reporter stopMocking];
+}
 
 - (void)testCanReadTaskStatus
 {
@@ -64,6 +83,101 @@
   [task URLRequestWasServedFromCache:testHandler.token];
 
   XCTAssertTrue(task.servedFromCache);
+}
+
+- (void)testReportsOwnLifecycleToInspector
+{
+  _reporter = OCMClassMock([RCTInspectorNetworkReporter class]);
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+  NSString *requestId = task.devToolsRequestId;
+  NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:_request.URL
+                                                            statusCode:404
+                                                           HTTPVersion:@"HTTP/1.1"
+                                                          headerFields:@{@"Content-Type" : @"image/png"}];
+  NSData *data = [@"data" dataUsingEncoding:NSUTF8StringEncoding];
+
+  [task start];
+  [task URLRequest:_handler.token didReceiveResponse:response];
+  [task URLRequest:_handler.token didReceiveData:data];
+  [task URLRequest:_handler.token didCompleteWithError:nil];
+
+  OCMVerify([_reporter reportRequestStart:requestId request:_request encodedDataLength:0]);
+  OCMVerify([_reporter reportConnectionTiming:requestId request:_request]);
+  OCMVerify([_reporter reportResponseStart:requestId
+                                  response:response
+                                statusCode:404
+                                   headers:response.allHeaderFields]);
+  OCMVerify([_reporter reportDataReceived:requestId data:data]);
+  OCMVerify([_reporter maybeStoreResponseBody:requestId data:data base64Encoded:YES]);
+  OCMVerify([_reporter reportResponseEnd:requestId encodedDataLength:(int)data.length]);
+}
+
+- (void)testReportsResponseServedFromCacheToInspector
+{
+  _reporter = OCMClassMock([RCTInspectorNetworkReporter class]);
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+  NSString *requestId = task.devToolsRequestId;
+  NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:_request.URL
+                                                            statusCode:200
+                                                           HTTPVersion:nil
+                                                          headerFields:nil];
+
+  [task start];
+  [task URLRequest:_handler.token didReceiveResponse:response];
+  [task URLRequest:_handler.token didReceiveData:[@"cached" dataUsingEncoding:NSUTF8StringEncoding]];
+  [task URLRequestWasServedFromCache:_handler.token];
+  [task URLRequest:_handler.token didCompleteWithError:nil];
+
+  OCMVerify([_reporter reportServedFromCache:requestId]);
+  OCMVerify([_reporter reportResponseEnd:requestId encodedDataLength:0]);
+}
+
+- (void)testReportsFailureToInspector
+{
+  _reporter = OCMClassMock([RCTInspectorNetworkReporter class]);
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+
+  [task start];
+  [task URLRequest:_handler.token
+      didCompleteWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotConnectToHost userInfo:nil]];
+
+  OCMVerify([_reporter reportRequestFailed:task.devToolsRequestId cancelled:NO]);
+}
+
+- (void)testReportsCancellationToInspectorOnce
+{
+  _reporter = OCMClassMock([RCTInspectorNetworkReporter class]);
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+  OCMReject([_reporter reportRequestFailed:task.devToolsRequestId cancelled:NO]);
+
+  [task start];
+  [task cancel];
+  [task URLRequest:_handler.token
+      didCompleteWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil]];
+
+  OCMVerify(times(1), [_reporter reportRequestFailed:task.devToolsRequestId cancelled:YES]);
+}
+
+- (void)testDoesNotReportToInspectorWithDevToolsRequestId
+{
+  _reporter = OCMStrictClassMock([RCTInspectorNetworkReporter class]);
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithDevToolsRequestId:@"caller-reported"
+                                                                   request:_request
+                                                                   handler:(id<RCTURLRequestHandler>)_handler
+                                                             callbackQueue:_callbackQueue];
+
+  [task start];
+  [task URLRequest:_handler.token didReceiveResponse:[[NSURLResponse alloc] init]];
+  [task URLRequest:_handler.token didReceiveData:[NSData data]];
+  [task URLRequest:_handler.token didCompleteWithError:nil];
 }
 
 @end

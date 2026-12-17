@@ -18,6 +18,22 @@ inline std::string_view RCTStringViewFromNSString(NSString *string)
   return std::string_view{string.UTF8String, [string lengthOfBytesUsingEncoding:NSUTF8StringEncoding]};
 }
 
+inline NSInteger RCTStatusCodeFromURLResponse(NSURLResponse *response)
+{
+  if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+    return ((NSHTTPURLResponse *)response).statusCode;
+  }
+  return 200;
+}
+
+inline NSDictionary<NSString *, NSString *> *RCTHeadersFromURLResponse(NSURLResponse *response)
+{
+  if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+    return ((NSHTTPURLResponse *)response).allHeaderFields ?: @{};
+  }
+  return response.MIMEType ? @{@"Content-Type" : response.MIMEType} : @{};
+}
+
 NS_ASSUME_NONNULL_END
 
 #endif
