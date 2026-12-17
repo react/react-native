@@ -659,6 +659,13 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
   auto endIndexKey =
       dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
 
+  const auto affectedFlexFactor = [&](const GridTrack& track) {
+    return isIntrinsicSizingFunction(
+               track.trackSize.minSizingFunction, containerSize)
+        ? flexFactor(track)
+        : YGUndefined;
+  };
+
   // Zero for a track that no item affects
   std::vector<float> plannedIncrease(tracks.size(), 0.0f);
 
@@ -675,7 +682,7 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
         // gaps are treated as tracks of fixed size. Item can span over gaps.
         totalSpannedTracksSize += gap;
       }
-      const float factor = flexFactor(tracks[i]);
+      const float factor = affectedFlexFactor(tracks[i]);
       if (yoga::isDefined(factor)) {
         sumOfFlexFactors += factor;
         flexibleCount++;
@@ -686,7 +693,7 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
         0.0f, itemSizeContribution.sizeContribution - totalSpannedTracksSize);
 
     for (size_t i = start; i < end; i++) {
-      const float factor = flexFactor(tracks[i]);
+      const float factor = affectedFlexFactor(tracks[i]);
       if (yoga::isUndefined(factor)) {
         continue;
       }
