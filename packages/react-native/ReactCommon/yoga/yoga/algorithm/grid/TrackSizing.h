@@ -84,6 +84,22 @@ class TrackSizing {
 
   bool hasPercentageTracks(Dimension dimension) const;
 
+  // The columns' total before any free space is distributed to them. With an
+  // indefinite container width this stands in for the container's min-content
+  // width: under a min-content constraint the free space and the flex fraction
+  // are zero (css-grid-1 §11.6, §11.7). It is as small as the items' minimum
+  // contributions, which are measured at the items' max-content size (see
+  // minContentContribution()), so content that could wrap does not shrink it.
+  float getMinContentWidth() const {
+    return minContentWidth;
+  }
+
+  // Sets the width of the container's content box for the next run, once the
+  // container has clamped the width that a run without one found.
+  void setContainerInnerWidth(float width) {
+    containerInnerWidth = width;
+  }
+
   ContentDistribution calculateContentDistribution(
       Dimension dimension,
       float freeSpace);
@@ -254,6 +270,8 @@ class TrackSizing {
   uint32_t generationCount;
   // The other axis's track sizes while runTrackSizing runs, and null otherwise
   const CrossAxisTrackSizes* crossAxisTrackSizes = nullptr;
+  // Set by runTrackSizing for the columns
+  float minContentWidth = 0.0f;
   // Set by initializeTrackSizes for the axis being sized, to skip steps that
   // cannot apply
   bool hasPercentageColumnTracks = false;

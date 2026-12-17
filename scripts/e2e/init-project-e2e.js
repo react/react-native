@@ -20,7 +20,7 @@ const {
   VERDACCIO_STORAGE_PATH,
   setupVerdaccio,
 } = require('./utils/verdaccio');
-const {execSync} = require('node:child_process');
+const {execFileSync, execSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parseArgs, styleText} = require('node:util');
@@ -146,26 +146,40 @@ async function initNewProjectFromSource(
       _prepareHelloWorld(version, pathToLocalReactNative, localPackages);
       directory = path.join(PRIVATE_DIR, 'helloworld');
     } else {
-      const pathToTemplate = _prepareTemplate(
+      const pathToTemplate = await _prepareTemplate(
         version,
         pathToLocalReactNative,
         currentBranch,
       );
 
+      const cliVersion = 'next';
       console.log(
-        'Running @react-native-community/cli@next init without install',
+        `Running @react-native-community/cli@${cliVersion} init without install`,
       );
-      execSync(
-        `npx @react-native-community/cli@next init ${projectName} \
-          --directory ${directory} \
-          --template file://${pathToTemplate} \
-          --verbose \
-          --pm npm \
-          --skip-install`,
+      const cliEnvironment /*: {[key: string]: string | number | void} */ = {
+        ...process.env,
+        npm_config_fetch_retries: '3',
+      };
+      execFileSync(
+        'npx',
+        [
+          `@react-native-community/cli@${cliVersion}`,
+          'init',
+          projectName,
+          '--directory',
+          directory,
+          '--template',
+          `file://${pathToTemplate}`,
+          '--verbose',
+          '--pm',
+          'npm',
+          '--skip-install',
+        ],
         {
           // Avoid loading packages/react-native/react-native.config.js
           cwd: REPO_ROOT,
           stdio: 'inherit',
+          env: cliEnvironment,
         },
       );
     }
@@ -254,7 +268,7 @@ function _prepareHelloWorld(
   fs.writeFileSync(helloworldPackageJson, JSON.stringify(packageJson, null, 2));
 }
 
-function _prepareTemplate(
+async function _prepareTemplate(
   version /*: string */,
   pathToLocalReactNative /*: ?string*/,
   currentBranch /*: string*/,
@@ -262,15 +276,35 @@ function _prepareTemplate(
   console.log('Prepare template locally');
 
   const templateCloneBaseFolder = '/tmp/react-native-tmp/template';
-  execSync(`rm -rf ${templateCloneBaseFolder}`);
-
-  execSync(
-    `git clone https://github.com/react-native-community/template ${templateCloneBaseFolder}`,
+  const removePartialClone = () =>
+    fs.rmSync(templateCloneBaseFolder, {recursive: true, force: true});
+  removePartialClone();
+  const cloned = await retry(
+    'git',
+    {stdio: 'inherit'},
+    3,
+    1000,
+    [
+      'clone',
+      'https://github.com/react-native-community/template',
+      templateCloneBaseFolder,
+    ],
+    removePartialClone,
   );
+  if (!cloned) {
+    throw new Error('Failed to download the React Native template');
+  }
 
   pushd(templateCloneBaseFolder);
 
-  execSync(`git checkout ${currentBranch}`);
+  if (currentBranch !== 'HEAD') {
+    execFileSync('git', ['check-ref-format', '--branch', currentBranch]);
+  }
+  execFileSync('git', ['checkout', currentBranch, '--']);
+  const templateCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+  console.log(`Using template ${currentBranch} at ${templateCommit}`);
 
   pushd('template');
 

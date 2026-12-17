@@ -69,6 +69,21 @@ jobs:
               - 'scripts/debugger-shell/**'
 
   # Build complete native release inputs before packaging once for both platforms.
+  resolve_hermes_version:
+    needs: check_code_changes
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Resolve Hermes version
+        id: hermes-version
+        uses: ./.github/actions/resolve-hermes-version
+        with:
+          use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
+
   prebuild_apple_dependencies:
     needs: check_code_changes
     if: needs.check_code_changes.outputs.any_code_change == 'true'
@@ -77,8 +92,8 @@ jobs:
   prebuild_react_native_core:
     uses: ./.github/workflows/prebuild-ios-core.yml
     with:
-      use-hermes-prebuilt: ${{ !endsWith(github.ref_name, '-stable') }}
-    needs: [prebuild_apple_dependencies]
+      hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
+    needs: [prebuild_apple_dependencies, resolve_hermes_version]
 
   test_ios_rntester:
     runs-on: xcode-27
@@ -116,16 +131,20 @@ jobs:
   # that already passed in each configuration.
   test_e2e_ios_rntester_retry_1:
     needs: test_e2e_ios_rntester
-    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester.outputs.retryable == 'true' || needs.test_e2e_ios_rntester.result == 'failure') }}
+    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester.outputs.status == 'failure' || needs.test_e2e_ios_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_ios_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_rntester.outputs.results || '{}' }}
       retry-attempt: 1
 
   test_e2e_ios_rntester_retry_2:
     needs: test_e2e_ios_rntester_retry_1
-    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester_retry_1.outputs.retryable == 'true' || needs.test_e2e_ios_rntester_retry_1.result == 'failure') }}
+    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
 
@@ -138,7 +157,12 @@ jobs:
   build_npm_package:
     runs-on: 8-core-ubuntu
     needs:
-      [build_android, prebuild_apple_dependencies, prebuild_react_native_core]
+      [
+        build_android,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+        resolve_hermes_version,
+      ]
     container:
       image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
@@ -155,6 +179,7 @@ jobs:
         uses: ./.github/actions/build-npm-package
         with:
           release-type: dry-run
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
 
   build_ios_templateapp:
     needs:
@@ -165,31 +190,9 @@ jobs:
       ]
     uses: ./.github/workflows/build-ios-templateapp.yml
 
-  build_ios_templateapp_retry_1:
-    needs: build_ios_templateapp
-    if: ${{ !cancelled() && (needs.build_ios_templateapp.outputs.status == 'failure' || needs.build_ios_templateapp.result == 'failure') }}
-    uses: ./.github/workflows/build-ios-templateapp.yml
-    with:
-      flavors: ${{ needs.build_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
-      previous-results: ${{ needs.build_ios_templateapp.outputs.results || '{}' }}
-
-  build_ios_templateapp_retry_2:
-    needs: build_ios_templateapp_retry_1
-    if: ${{ !cancelled() && (needs.build_ios_templateapp_retry_1.outputs.status == 'failure' || needs.build_ios_templateapp_retry_1.result == 'failure') }}
-    uses: ./.github/workflows/build-ios-templateapp.yml
-    with:
-      flavors: ${{ needs.build_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
-      previous-results: ${{ needs.build_ios_templateapp_retry_1.outputs.results || '{}' }}
-      fail-on-error: true
-
   test_e2e_ios_templateapp:
-    needs:
-      [
-        build_ios_templateapp,
-        build_ios_templateapp_retry_1,
-        build_ios_templateapp_retry_2,
-      ]
-    if: ${{ !cancelled() && (needs.build_ios_templateapp.outputs.status == 'success' || needs.build_ios_templateapp_retry_1.outputs.status == 'success' || needs.build_ios_templateapp_retry_2.outputs.status == 'success') }}
+    needs: build_ios_templateapp
+    if: needs.build_ios_templateapp.outputs.status == 'success'
     uses: ./.github/workflows/e2e-ios-templateapp.yml
 
   test_e2e_ios_templateapp_retry_1:
@@ -197,7 +200,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp.outputs.status == 'failure' || needs.test_e2e_ios_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_templateapp.outputs.results || '{}' }}
       retry-attempt: 1
 
@@ -206,7 +209,7 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-ios-templateapp.yml
     with:
-      flavors: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      flavors: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
       previous-results: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.results || '{}' }}
       retry-attempt: 2
       fail-on-error: true
@@ -320,6 +323,8 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_rntester.outputs.status == 'failure' || needs.test_e2e_android_rntester.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_android_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_rntester.outputs.results || '{}' }}
       retry-attempt: 1
 
   test_e2e_android_rntester_retry_2:
@@ -327,6 +332,8 @@ jobs:
     if: ${{ !cancelled() && (needs.test_e2e_android_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_android_rntester_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-rntester.yml
     with:
+      flavors: ${{ needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_rntester_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
 
@@ -346,16 +353,20 @@ jobs:
 
   test_e2e_android_templateapp_retry_1:
     needs: test_e2e_android_templateapp
-    if: ${{ always() && needs.test_e2e_android_templateapp.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp.outputs.status == 'failure' || needs.test_e2e_android_templateapp.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
+      flavors: ${{ needs.test_e2e_android_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_templateapp.outputs.results || '{}' }}
       retry-attempt: 1
 
   test_e2e_android_templateapp_retry_2:
     needs: test_e2e_android_templateapp_retry_1
-    if: ${{ always() && needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_android_templateapp_retry_1.result == 'failure') }}
     uses: ./.github/workflows/e2e-android-templateapp.yml
     with:
+      flavors: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.results || '{}' }}
       fail-on-error: true
       retry-attempt: 2
 
@@ -449,12 +460,12 @@ jobs:
 
   run_fantom_tests_retry_1:
     needs: run_fantom_tests
-    if: ${{ always() && needs.run_fantom_tests.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests.outputs.status == 'failure' || needs.run_fantom_tests.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
 
   run_fantom_tests_retry_2:
     needs: run_fantom_tests_retry_1
-    if: ${{ always() && needs.run_fantom_tests_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests_retry_1.outputs.status == 'failure' || needs.run_fantom_tests_retry_1.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
     with:
       fail-on-error: true
@@ -591,16 +602,34 @@ jobs:
 
   # Require this stable check in branch protection. Every code PR must produce
   # Android artifacts, Apple dependencies/core, the npm package and RNTester.
+  # Final test-chain diagnostics are warnings and do not broaden this gate.
   native_builds_gate:
     runs-on: ubuntu-latest
     needs:
       [
         check_code_changes,
+        resolve_hermes_version,
         build_android,
         prebuild_apple_dependencies,
         prebuild_react_native_core,
         build_npm_package,
         test_ios_rntester,
+        run_fantom_tests,
+        run_fantom_tests_retry_1,
+        run_fantom_tests_retry_2,
+        test_e2e_ios_rntester,
+        test_e2e_ios_rntester_retry_1,
+        test_e2e_ios_rntester_retry_2,
+        test_e2e_ios_templateapp,
+        test_e2e_ios_templateapp_retry_1,
+        test_e2e_ios_templateapp_retry_2,
+        test_e2e_android_rntester,
+        test_e2e_android_rntester_retry_1,
+        test_e2e_android_rntester_retry_2,
+        test_e2e_android_templateapp,
+        test_e2e_android_templateapp_retry_1,
+        test_e2e_android_templateapp_retry_2,
+        build_ios_templateapp,
       ]
     if: ${{ always() && github.repository == 'react/react-native' }}
     steps:
@@ -609,6 +638,7 @@ jobs:
         env:
           CODE_CHANGES_RESULT: ${{ needs.check_code_changes.result }}
           ANY_CODE_CHANGE: ${{ needs.check_code_changes.outputs.any_code_change }}
+          HERMES_RESULT: ${{ needs.resolve_hermes_version.result }}
           ANDROID_RESULT: ${{ needs.build_android.result }}
           APPLE_DEPENDENCIES_RESULT: ${{ needs.prebuild_apple_dependencies.result }}
           APPLE_CORE_RESULT: ${{ needs.prebuild_react_native_core.result }}
@@ -633,8 +663,26 @@ jobs:
             fi
             echo "$name: $result"
           }
+          check_build Hermes "$HERMES_RESULT"
           check_build Android "$ANDROID_RESULT"
           check_build 'Apple dependencies' "$APPLE_DEPENDENCIES_RESULT"
           check_build 'Apple core' "$APPLE_CORE_RESULT"
           check_build 'npm package' "$PACKAGE_RESULT"
           check_build 'iOS RNTester' "$IOS_RESULT"
+      - name: Checkout for final diagnostics
+        id: diagnostics-checkout
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Report final test attempts
+        if: ${{ !cancelled() && steps.diagnostics-checkout.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          FINAL_ATTEMPTS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const {reportFinalAttemptResults} = require('./.github/workflow-scripts/report-test-results');
+            await reportFinalAttemptResults({context, core,
+              needs: JSON.parse(process.env.FINAL_ATTEMPTS),
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

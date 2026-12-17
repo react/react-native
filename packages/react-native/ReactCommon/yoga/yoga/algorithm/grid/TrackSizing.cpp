@@ -86,6 +86,9 @@ void TrackSizing::runTrackSizing(
   initializeTrackSizes(dimension);
   // Step 2: Resolve Intrinsic Track Sizes
   resolveIntrinsicTrackSizes(dimension);
+  if (dimension == Dimension::Width) {
+    minContentWidth = getTotalBaseSize(Dimension::Width);
+  }
   // Step 3: Maximize Track Sizes
   maximizeTrackSizes(dimension);
   // Step 4: Expand Flexible Tracks
@@ -242,7 +245,7 @@ void TrackSizing::shimBaselineAlignedItems() {
         true,
         LayoutPassReason::kGridLayout,
         layoutMarkerData,
-        depth + 1,
+        depth,
         generationCount);
 
     itemBaselines[i] = calculateBaseline(item.node) +
@@ -564,10 +567,9 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
           affectedSize = track->growthLimit;
           limit = INFINITY;
 
-          // If the affected size was a growth limit and the track is not
-          // marked infinitely growable, then each item-incurred increase will
-          // be zero.
-          if (!track->infinitelyGrowable) {
+          // Freeze only when the growth limit is finite and the track is
+          // not marked infinitely growable
+          if (affectedSize != INFINITY && !track->infinitelyGrowable) {
             frozen[i] = true;
             frozenCount++;
             continue;
@@ -660,6 +662,13 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
   auto endIndexKey =
       dimension == Dimension::Width ? &GridItem::columnEnd : &GridItem::rowEnd;
 
+  const auto affectedFlexFactor = [&](const GridTrack& track) {
+    return isIntrinsicSizingFunction(
+               track.trackSize.minSizingFunction, containerSize)
+        ? flexFactor(track)
+        : YGUndefined;
+  };
+
   // Zero for a track that no item affects
   std::vector<float> plannedIncrease(tracks.size(), 0.0f);
 
@@ -676,7 +685,7 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
         // gaps are treated as tracks of fixed size. Item can span over gaps.
         totalSpannedTracksSize += gap;
       }
-      const float factor = flexFactor(tracks[i]);
+      const float factor = affectedFlexFactor(tracks[i]);
       if (yoga::isDefined(factor)) {
         sumOfFlexFactors += factor;
         flexibleCount++;
@@ -687,7 +696,7 @@ void TrackSizing::distributeSpaceToFlexibleTracksForItems(
         0.0f, itemSizeContribution.sizeContribution - totalSpannedTracksSize);
 
     for (size_t i = start; i < end; i++) {
-      const float factor = flexFactor(tracks[i]);
+      const float factor = affectedFlexFactor(tracks[i]);
       if (yoga::isUndefined(factor)) {
         continue;
       }
@@ -724,7 +733,19 @@ void TrackSizing::maximizeTrackSizes(Dimension dimension) {
   // Under a max-content constraint the free space is infinite, so each track
   // takes its growth limit. No growth limit is infinite here: the last step of
   // resolveIntrinsicTrackSizes set those to the base size.
-  if (sizingMode == SizingMode::MaxContent) {
+  //
+  // A grid container's auto block size is its max-content size (css-grid-1
+  // §5.2), so under either constraint the rows grow to their limits, whatever
+  // the available height. That holds when the container has a max-height
+  // too: §11.6 would size the rows again within it, but Chrome and WebKit do
+  // not, and let them overflow.
+  //
+  // A fit-content width is the max-content width clamped by the available
+  // width. The columns grow to their limits to find the max-content width,
+  // and fill the width once the container has clamped it.
+  if (sizingMode == SizingMode::MaxContent ||
+      (sizingMode == SizingMode::FitContent &&
+       (dimension == Dimension::Height || yoga::isUndefined(containerSize)))) {
     for (auto& track : tracks) {
       track.baseSize = track.growthLimit;
     }
@@ -963,7 +984,7 @@ float TrackSizing::measureItem(
       false,
       LayoutPassReason::kMeasureChild,
       layoutMarkerData,
-      depth + 1,
+      depth,
       generationCount);
 
   return item.node->getLayout().measuredDimension(dimension);
@@ -1089,18 +1110,26 @@ float TrackSizing::contentBasedMinimum(
     const GridItem& item,
     Dimension dimension,
     const ItemConstraint& itemConstraints) {
+  const float baselineShim =
+      dimension == Dimension::Height ? item.baselineShim : 0.0f;
   float result = measureItem(item, dimension, itemConstraints);
   auto fixedLimit = computeFixedTracksLimit(item, dimension);
   if (yoga::isDefined(fixedLimit)) {
-    // Limit the size to the stretch fit into the grid area when every track
-    // the item spans has a fixed maximum: the tracks less the item's margins
+    // Limit the size to the grid area less the margins and baseline shim when
+    // every track the item spans has a fixed maximum
     const float margin = item.node->style().computeMarginForAxis(
         dimension == Dimension::Width ? FlexDirection::Row
                                       : FlexDirection::Column,
         itemConstraints.containingBlockWidth);
-    result = std::min(result, std::max(0.0f, fixedLimit - margin));
+    const float minimumBorderBoxSize = baselineShim == 0.0f
+        ? 0.0f
+        : item.node->style().computePaddingAndBorderForDimension(
+              direction, dimension, itemConstraints.containingBlockWidth);
+    result = std::min(
+        result,
+        std::max(minimumBorderBoxSize, fixedLimit - margin - baselineShim));
   }
-  return result;
+  return result + baselineShim;
 }
 
 // https://www.w3.org/TR/css-grid-1/#limited-contribution
@@ -1551,6 +1580,15 @@ bool TrackSizing::contributionsChanged(
     if (!item.crossesIntrinsicTrack(dimension) &&
         !(expandsFlexibleTracksFromContent &&
           item.crossesFlexibleTrack(dimension))) {
+      continue;
+    }
+
+    // A non-grid leaf without a measure function or aspect ratio has a
+    // width contribution that does not depend on its grid area's height.
+    const auto* child = item.node;
+    if (dimension == Dimension::Width && child->getChildCount() == 0 &&
+        child->style().display() != Display::Grid && !child->hasMeasureFunc() &&
+        child->style().aspectRatio().isUndefined()) {
       continue;
     }
 
