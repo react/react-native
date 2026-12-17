@@ -27,11 +27,8 @@ const BUG_WITH_COMPONENT_FRAMES: [] = [];
 Fantom.setLogBoxCheckEnabled(false);
 
 describe('LogBox', () => {
-  let defaultConsoleError: typeof console.error;
-
   beforeAll(() => {
     LogBox.install();
-    defaultConsoleError = console.error;
   });
 
   beforeEach(() => {
@@ -40,20 +37,13 @@ describe('LogBox', () => {
     LogBox.ignoreAllLogs(false);
   });
 
-  afterEach(() => {
-    // $FlowExpectedError[cannot-write] - Restore the console if a test wrapped it.
-    console.error = defaultConsoleError;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   function installForwardingConsoleError(): JestMockFn<Array<unknown>, void> {
-    const forward: (...args: Array<unknown>) => void =
-      console.error.bind(console);
-    const print = jest.fn((...args: Array<unknown>) => forward(...args));
-    // $FlowExpectedError[cannot-write] - Install an app console wrapper.
-    console.error = print;
+    const consoleErrorSpy = jest.spyOn(console, 'error');
     // $FlowExpectedError[prop-missing] - Name the wrapper in stack traces.
     console.error.displayName = 'MockConsoleErrorForTesting';
-    return print;
+    return consoleErrorSpy;
   }
 
   // These UI checks should not depend on the logging wrappers' stack frames.

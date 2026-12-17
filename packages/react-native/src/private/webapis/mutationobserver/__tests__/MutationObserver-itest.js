@@ -668,15 +668,12 @@ describe('MutationObserver', () => {
       });
 
       describe('callback errors', () => {
-        const originalConsoleError = console.error;
         let rootToDestroy: ?Fantom.Root;
         let firstObserver: ?MutationObserver;
         let secondObserver: ?MutationObserver;
 
         afterEach(() => {
-          Object.defineProperty(console, 'error', {
-            value: originalConsoleError,
-          });
+          jest.restoreAllMocks();
           Fantom.runTask(() => {
             firstObserver?.disconnect();
             secondObserver?.disconnect();
@@ -705,8 +702,9 @@ describe('MutationObserver', () => {
           firstObserver = observer1;
           const observer2 = new MutationObserver(callback);
           secondObserver = observer2;
-          const errorSpy = jest.fn();
-          Object.defineProperty(console, 'error', {value: errorSpy});
+          const errorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => {});
 
           Fantom.runTask(() => {
             observer1.observe(node, {childList: true});

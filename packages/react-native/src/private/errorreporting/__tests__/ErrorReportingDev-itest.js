@@ -58,7 +58,6 @@ describe('console.error', () => {
   });
 
   describe('when native reporting is disabled', () => {
-    const originalConsoleError = console.error;
     const testConsole: interface {reportErrorsAsExceptions?: boolean} = console;
     const originalReportErrorsAsExceptions = Object.getOwnPropertyDescriptor(
       testConsole,
@@ -66,7 +65,7 @@ describe('console.error', () => {
     );
 
     afterEach(() => {
-      Object.defineProperty(console, 'error', {value: originalConsoleError});
+      jest.restoreAllMocks();
       if (originalReportErrorsAsExceptions == null) {
         delete testConsole.reportErrorsAsExceptions;
       } else {
@@ -80,10 +79,7 @@ describe('console.error', () => {
 
     it('forwards output without reporting to native', () => {
       const error = new Error('console output only');
-      const forward: (...args: Array<unknown>) => void =
-        console.error.bind(console);
-      const print = jest.fn((...args: Array<unknown>) => forward(...args));
-      Object.defineProperty(console, 'error', {value: print});
+      const print = jest.spyOn(console, 'error');
       testConsole.reportErrorsAsExceptions = false;
 
       const reports = Fantom.captureNativeErrors(() => {

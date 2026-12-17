@@ -2618,10 +2618,9 @@ describe('ResizeObserver', () => {
     describe('callback error handling', () => {
       const {createAdditionalObserver, disconnectAdditionalObservers} =
         trackAdditionalObservers();
-      const originalConsoleError = console.error;
 
       afterEach(() => {
-        Object.defineProperty(console, 'error', {value: originalConsoleError});
+        jest.restoreAllMocks();
         disconnectAdditionalObservers();
       });
 
@@ -2643,8 +2642,9 @@ describe('ResizeObserver', () => {
         });
         const callback2 = jest.fn(() => events.push('second observer'));
 
-        const errorSpy = jest.fn();
-        Object.defineProperty(console, 'error', {value: errorSpy});
+        const errorSpy = jest
+          .spyOn(console, 'error')
+          .mockImplementation(() => {});
 
         Fantom.runTask(() => {
           const observer1 = createAdditionalObserver(callback1);
@@ -2723,10 +2723,8 @@ describe('ResizeObserver', () => {
           observer.observe(nullthrows(firstRef.current));
           secondObserver.observe(nullthrows(secondRef.current));
         });
-        Object.defineProperty(console, 'error', {
-          value: () => {
-            throw new Error('observer error reporter failed');
-          },
+        jest.spyOn(console, 'error').mockImplementation(() => {
+          throw new Error('observer error reporter failed');
         });
 
         expect(() => {
@@ -2779,8 +2777,9 @@ describe('ResizeObserver', () => {
           throw new Error('observer failed');
         });
 
-        const errorSpy = jest.fn();
-        Object.defineProperty(console, 'error', {value: errorSpy});
+        const errorSpy = jest
+          .spyOn(console, 'error')
+          .mockImplementation(() => {});
 
         Fantom.runTask(() => {
           observer = new ResizeObserver(callback);
@@ -3096,26 +3095,15 @@ describe('ResizeObserver', () => {
     });
 
     describe('resize loop error', () => {
-      let originalConsoleError;
-      let consoleErrorMock;
-
-      // Fantom's mock functions have no `mockClear`, so "clearing" installs a
-      // fresh mock.
-      function resetConsoleErrorMock() {
-        consoleErrorMock = jest.fn();
-        // $FlowExpectedError[cannot-write]
-        console.error = consoleErrorMock;
-      }
+      let consoleErrorMock: JestMockFn<Array<unknown>, void>;
 
       beforeEach(() => {
-        originalConsoleError = console.error;
-        resetConsoleErrorMock();
+        consoleErrorMock = jest
+          .spyOn(console, 'error')
+          .mockImplementation(() => {});
       });
 
-      afterEach(() => {
-        // $FlowExpectedError[cannot-write]
-        console.error = originalConsoleError;
-      });
+      afterEach(() => jest.restoreAllMocks());
 
       function expectNoResizeLoopError() {
         expect(consoleErrorMock).not.toHaveBeenCalled();
@@ -3159,7 +3147,7 @@ describe('ResizeObserver', () => {
           'ResizeObserver loop completed with undelivered notifications.',
         );
 
-        resetConsoleErrorMock();
+        consoleErrorMock.mockClear();
 
         // The skipped observation is retried on the next pass, where the depth is
         // back to 0, and settles without another error.

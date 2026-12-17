@@ -1317,21 +1317,12 @@ describe('<View>', () => {
   });
 
   describe('key', () => {
-    let originalConsoleError = null;
-
-    afterEach(() => {
-      if (originalConsoleError != null) {
-        // $FlowExpectedError[cannot-write]
-        console.error = originalConsoleError;
-        originalConsoleError = null;
-      }
-    });
+    afterEach(() => jest.restoreAllMocks());
 
     it('renders keyed views without errors', () => {
-      originalConsoleError = console.error;
-      const consoleError = jest.fn();
-      // $FlowExpectedError[cannot-write]
-      console.error = consoleError;
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
 
       const root = Fantom.createRoot();
 
