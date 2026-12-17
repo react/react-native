@@ -172,6 +172,23 @@ function numColumnsOrDefault(numColumns: ?number) {
   return numColumns ?? 1;
 }
 
+// With numColumns > 1, viewability is tracked per row and a row's key is made
+// from its items' keys. When an insert or removal moves items to another row,
+// the rows on screen get new keys and their items come back in `changed` as
+// both hidden and viewable, even though they never left the screen.
+function removeUnchangedItems(
+  changed: Array<ListViewToken>,
+  viewableItems: Array<ListViewToken>,
+): Array<ListViewToken> {
+  const viewableKeys = new Set(viewableItems.map(v => v.key));
+  const hiddenKeys = new Set(
+    changed.filter(v => !v.isViewable).map(v => v.key),
+  );
+  return changed.filter(v =>
+    v.isViewable ? !hiddenKeys.has(v.key) : !viewableKeys.has(v.key),
+  );
+}
+
 function isArrayLike<ItemT>(
   data: ?Readonly<$ArrayLike<ItemT>>,
 ): implies data is Readonly<$ArrayLike<ItemT>> {
@@ -605,7 +622,10 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
             this._pushMultiColumnViewable(viewableItems, v),
           );
           info.changed.forEach(v => this._pushMultiColumnViewable(changed, v));
-          onViewableItemsChanged({viewableItems, changed});
+          const reallyChanged = removeUnchangedItems(changed, viewableItems);
+          if (reallyChanged.length > 0) {
+            onViewableItemsChanged({viewableItems, changed: reallyChanged});
+          }
         } else {
           onViewableItemsChanged(info);
         }
