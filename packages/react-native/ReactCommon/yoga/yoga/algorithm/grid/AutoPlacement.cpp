@@ -324,9 +324,13 @@ ResolvedAutoPlacement ResolvedAutoPlacement::resolveGridItemPlacements(
     Node* node,
     size_t explicitColumnCount,
     size_t explicitRowCount) {
-  const AutoPlacement autoPlacement = AutoPlacement::performAutoPlacement(
-      node, explicitColumnCount, explicitRowCount);
+  return resolveGridItemPlacements(
+      AutoPlacement::performAutoPlacement(
+          node, explicitColumnCount, explicitRowCount));
+}
 
+ResolvedAutoPlacement ResolvedAutoPlacement::resolveGridItemPlacements(
+    const AutoPlacement& autoPlacement) {
   const int32_t minColumnStart = autoPlacement.minColumnStart;
   const int32_t minRowStart = autoPlacement.minRowStart;
 

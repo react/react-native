@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace facebook::yoga {
 
@@ -79,6 +82,69 @@ GridTrackList expandAutoRepeat(
   }
   expanded.insert(expanded.end(), repeatEndIt, tracks.end());
   return expanded;
+}
+
+void collapseEmptyAutoFitTracks(
+    GridTrackList& explicitTracks,
+    const GridTrackList& templateTracks,
+    const GridTrackRepeat& repeat,
+    AutoPlacement& autoPlacement,
+    Dimension dimension) {
+  if (repeat.type != GridAutoRepeat::AutoFit ||
+      !repeat.isWithin(templateTracks.size())) {
+    return;
+  }
+  using Item = AutoPlacement::AutoPlacementItem;
+  const bool isColumns = dimension == Dimension::Width;
+  const auto itemStart = isColumns ? &Item::columnStart : &Item::rowStart;
+  const auto itemEnd = isColumns ? &Item::columnEnd : &Item::rowEnd;
+  const int32_t minStart =
+      isColumns ? autoPlacement.minColumnStart : autoPlacement.minRowStart;
+  int32_t& maxEnd =
+      isColumns ? autoPlacement.maxColumnEnd : autoPlacement.maxRowEnd;
+
+  // Count the tracks from the first implicit track, which is at minStart
+  const auto trackIndex = [minStart](int32_t line) {
+    return static_cast<size_t>(line - minStart);
+  };
+  const size_t firstExplicit = trackIndex(0);
+  const size_t repeatBegin = firstExplicit + repeat.startIndex;
+  const size_t repeatEnd = repeatBegin + repeat.trackCount +
+      (explicitTracks.size() - templateTracks.size());
+
+  std::vector<bool> occupied(trackIndex(maxEnd), false);
+  for (const auto& item : autoPlacement.gridItems) {
+    std::fill(
+        occupied.begin() + static_cast<ptrdiff_t>(trackIndex(item.*itemStart)),
+        occupied.begin() + static_cast<ptrdiff_t>(trackIndex(item.*itemEnd)),
+        true);
+  }
+
+  // The line before each track, once the collapsed tracks before it are gone
+  std::vector<int32_t> lineAfterCollapse(occupied.size() + 1);
+  int32_t line = minStart;
+  GridTrackList remainingTracks;
+  remainingTracks.reserve(explicitTracks.size());
+  for (size_t track = 0; track < occupied.size(); track++) {
+    lineAfterCollapse[track] = line;
+    const bool isCollapsed =
+        track >= repeatBegin && track < repeatEnd && !occupied[track];
+    if (!isCollapsed) {
+      line++;
+      if (track >= firstExplicit &&
+          track - firstExplicit < explicitTracks.size()) {
+        remainingTracks.push_back(explicitTracks[track - firstExplicit]);
+      }
+    }
+  }
+  lineAfterCollapse.back() = line;
+
+  for (auto& item : autoPlacement.gridItems) {
+    item.*itemStart = lineAfterCollapse[trackIndex(item.*itemStart)];
+    item.*itemEnd = lineAfterCollapse[trackIndex(item.*itemEnd)];
+  }
+  maxEnd = line;
+  explicitTracks = std::move(remainingTracks);
 }
 
 } // namespace facebook::yoga

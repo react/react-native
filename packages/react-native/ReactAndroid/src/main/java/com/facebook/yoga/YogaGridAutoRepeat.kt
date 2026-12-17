@@ -11,7 +11,8 @@ package com.facebook.yoga
 
 public enum class YogaGridAutoRepeat(public val intValue: Int) {
   NONE(0),
-  AUTO_FILL(1);
+  AUTO_FILL(1),
+  AUTO_FIT(2);
 
   public fun intValue(): Int = intValue
 
@@ -21,6 +22,7 @@ public enum class YogaGridAutoRepeat(public val intValue: Int) {
         when (value) {
           0 -> NONE
           1 -> AUTO_FILL
+          2 -> AUTO_FIT
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }

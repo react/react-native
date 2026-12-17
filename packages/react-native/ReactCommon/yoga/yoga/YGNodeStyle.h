@@ -201,8 +201,8 @@ YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMax(
 
 /**
  * Marks `trackCount` tracks of grid-template-columns, from `startIndex`, as
- * the track list of a `repeat(auto-fill, ...)`. Set them once: layout repeats
- * them as often as the container has room for.
+ * the track list of a `repeat(auto-fill, ...)` or `repeat(auto-fit, ...)`. Set
+ * them once: layout repeats them as often as the container has room for.
  *
  * `10px repeat(auto-fill, 100px 50px)` is three tracks, with the repeat at
  * `startIndex` 1 and `trackCount` 2.

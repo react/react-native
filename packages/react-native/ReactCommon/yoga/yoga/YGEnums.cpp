@@ -169,6 +169,8 @@ const char* YGGridAutoRepeatToString(const YGGridAutoRepeat value) {
       return "none";
     case YGGridAutoRepeatAutoFill:
       return "auto-fill";
+    case YGGridAutoRepeatAutoFit:
+      return "auto-fit";
   }
   return "unknown";
 }
