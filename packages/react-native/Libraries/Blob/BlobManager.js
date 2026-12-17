@@ -14,6 +14,7 @@ import type {BlobCollector, BlobData, BlobOptions} from './BlobTypes';
 
 import DOMException from '../../src/private/webapis/errors/DOMException';
 import NativeBlobModule from './NativeBlobModule';
+import {toByteArray} from 'base64-js';
 import invariant from 'invariant';
 
 const Blob: BlobT = require('./Blob').default;
@@ -94,21 +95,25 @@ function createBlobCollector(blobId: string): BlobCollector | null {
   }
 }
 
-function readAsArrayBufferWithFileReader(blob: Blob): Promise<ArrayBuffer> {
-  const FileReader = require('./FileReader').default;
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const {result} = reader;
-      invariant(
-        result instanceof ArrayBuffer,
-        'FileReader.readAsArrayBuffer produces an ArrayBuffer.',
-      );
-      resolve(result);
-    };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob);
-  });
+async function readAsArrayBufferThroughBase64(
+  data: BlobData,
+): Promise<ArrayBuffer> {
+  const NativeFileReaderModule = require('./NativeFileReaderModule').default;
+  let dataURL;
+  try {
+    dataURL = await NativeFileReaderModule.readAsDataURL(data);
+  } catch (error) {
+    throw new DOMException(
+      error instanceof Error ? error.message : String(error),
+      'NotReadableError',
+    );
+  }
+  const {buffer} = toByteArray(dataURL.slice(dataURL.lastIndexOf(',') + 1));
+  invariant(
+    buffer instanceof ArrayBuffer,
+    'toByteArray allocates an ArrayBuffer.',
+  );
+  return buffer;
 }
 
 type NativeBlobPart =
@@ -256,12 +261,15 @@ class BlobManager {
     });
   }
 
-  static async readAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  static readsArrayBufferSynchronously: boolean =
+    NativeBlobModule?.getArrayBuffer != null;
+
+  static async readAsArrayBuffer(data: BlobData): Promise<ArrayBuffer> {
     const getArrayBuffer = NativeBlobModule?.getArrayBuffer;
     if (getArrayBuffer == null) {
-      return readAsArrayBufferWithFileReader(blob);
+      return readAsArrayBufferThroughBase64(data);
     }
-    const {blobId, offset, size} = blob.data;
+    const {blobId, offset, size} = data;
     const buffer = getArrayBuffer(blobId, offset, size);
     if (buffer == null) {
       throw new DOMException(
