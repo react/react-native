@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2aa93184dc624b12bd05a5bbe028ceb1>>
+ * @generated SignedSource<<006dd65acba163776bbba720092f1e0a>>
  */
 
 /**
@@ -164,6 +164,11 @@ bool NativeReactNativeFeatureFlags::enableFabricLogs(
   return ReactNativeFeatureFlags::enableFabricLogs();
 }
 
+bool NativeReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+}
+
 bool NativeReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode();
@@ -187,6 +192,11 @@ bool NativeReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment(
 bool NativeReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine();
+}
+
+bool NativeReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications();
 }
 
 bool NativeReactNativeFeatureFlags::enableIOSViewClipToPaddingBox(
@@ -284,9 +294,19 @@ bool NativeReactNativeFeatureFlags::enableNativeCSSParsing(
   return ReactNativeFeatureFlags::enableNativeCSSParsing();
 }
 
+bool NativeReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+}
+
 bool NativeReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid();
+}
+
+bool NativeReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations();
 }
 
 bool NativeReactNativeFeatureFlags::enablePreparedTextLayout(
@@ -502,6 +522,11 @@ bool NativeReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThr
 bool NativeReactNativeFeatureFlags::useFabricInterop(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::useFabricInterop();
+}
+
+bool NativeReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::useNativeViewConfigsInBridgelessMode(

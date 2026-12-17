@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6f1e9d121fb0d5c45643d791e5d1638f>>
+ * @generated SignedSource<<10e73a8c2af2027f4bce754c677ad839>>
  */
 
 /**
@@ -86,6 +86,8 @@ class NativeReactNativeFeatureFlags
 
   bool enableFabricLogs(jsi::Runtime& runtime);
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode(jsi::Runtime& runtime);
+
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
 
   bool enableFlushSync(jsi::Runtime& runtime);
@@ -95,6 +97,8 @@ class NativeReactNativeFeatureFlags
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
+
+  bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
 
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
 
@@ -134,7 +138,11 @@ class NativeReactNativeFeatureFlags
 
   bool enableNativeCSSParsing(jsi::Runtime& runtime);
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
+
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
+
+  bool enablePreparedTextAccessibilityCharacterLocations(jsi::Runtime& runtime);
 
   bool enablePreparedTextLayout(jsi::Runtime& runtime);
 
@@ -221,6 +229,8 @@ class NativeReactNativeFeatureFlags
   bool updateRuntimeShadowNodeReferencesOnCommitThread(jsi::Runtime& runtime);
 
   bool useFabricInterop(jsi::Runtime& runtime);
+
+  bool useJavaPreparedLayoutCacheAndroid(jsi::Runtime& runtime);
 
   bool useNativeViewConfigsInBridgelessMode(jsi::Runtime& runtime);
 

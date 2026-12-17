@@ -457,6 +457,12 @@ static NSDictionary<NSNumber *, NSNumber *> *FontVariationsFromSettings(std::opt
       attributedString2, attributedString1, insensitiveAttributes, textAttributes));
 }
 
+- (void)testStringFromNSStringReturnsEmptyForNilAndEmptyStrings
+{
+  XCTAssertTrue(RCTStringFromNSString(nil).empty());
+  XCTAssertTrue(RCTStringFromNSString(@"").empty());
+}
+
 // A std::string may legitimately contain an embedded NUL. The C-string APIs
 // these converters used to call stop at it, silently truncating user text.
 

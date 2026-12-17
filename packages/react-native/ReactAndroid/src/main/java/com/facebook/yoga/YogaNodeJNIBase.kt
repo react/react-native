@@ -222,6 +222,18 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
       YogaNative.jni_YGNodeStyleSetJustifyContentJNI(nativePointer, value.intValue())
     }
 
+  override var justifyItems: YogaJustify
+    get() = YogaJustify.fromInt(YogaNative.jni_YGNodeStyleGetJustifyItemsJNI(nativePointer))
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetJustifyItemsJNI(nativePointer, value.intValue())
+    }
+
+  override var justifySelf: YogaJustify
+    get() = YogaJustify.fromInt(YogaNative.jni_YGNodeStyleGetJustifySelfJNI(nativePointer))
+    set(value) {
+      YogaNative.jni_YGNodeStyleSetJustifySelfJNI(nativePointer, value.intValue())
+    }
+
   override var alignItems: YogaAlign
     get() = YogaAlign.fromInt(YogaNative.jni_YGNodeStyleGetAlignItemsJNI(nativePointer))
     set(value) {
@@ -740,6 +752,84 @@ public abstract class YogaNodeJNIBase : YogaNode, Cloneable {
 
   override fun getGap(gutter: YogaGutter): YogaValue =
       valueFromLong(YogaNative.jni_YGNodeStyleGetGapJNI(nativePointer, gutter.intValue()))
+
+  override fun setGridTemplateColumns(trackList: YogaGridTrackList) {
+    setGridTrackList(trackList, YogaNative::jni_YGNodeStyleSetGridTemplateColumnsJNI)
+  }
+
+  override fun setGridTemplateRows(trackList: YogaGridTrackList) {
+    setGridTrackList(trackList, YogaNative::jni_YGNodeStyleSetGridTemplateRowsJNI)
+  }
+
+  override fun setGridAutoColumns(trackList: YogaGridTrackList) {
+    setGridTrackList(trackList, YogaNative::jni_YGNodeStyleSetGridAutoColumnsJNI)
+  }
+
+  override fun setGridAutoRows(trackList: YogaGridTrackList) {
+    setGridTrackList(trackList, YogaNative::jni_YGNodeStyleSetGridAutoRowsJNI)
+  }
+
+  // Passes a track list to JNI as six parallel arrays: each track's type and value, and the types
+  // and values of the two sides of a minMax() track
+  private fun setGridTrackList(
+      trackList: YogaGridTrackList,
+      setter: (Long, IntArray, FloatArray, IntArray, FloatArray, IntArray, FloatArray) -> Unit,
+  ) {
+    val size = trackList.size()
+    val types = IntArray(size)
+    val values = FloatArray(size)
+    val minTypes = IntArray(size)
+    val minValues = FloatArray(size)
+    val maxTypes = IntArray(size)
+    val maxValues = FloatArray(size)
+
+    for (i in 0 until size) {
+      val track = trackList[i]
+      types[i] = track.type.intValue()
+      values[i] = track.value
+      val min = track.minValue
+      val max = track.maxValue
+      if (min != null && max != null) {
+        minTypes[i] = min.type.intValue()
+        minValues[i] = min.value
+        maxTypes[i] = max.type.intValue()
+        maxValues[i] = max.value
+      }
+    }
+    setter(nativePointer, types, values, minTypes, minValues, maxTypes, maxValues)
+  }
+
+  override fun setGridColumnStart(value: Int) {
+    YogaNative.jni_YGNodeStyleSetGridColumnStartJNI(nativePointer, value)
+  }
+
+  override fun setGridColumnStartSpan(span: Int) {
+    YogaNative.jni_YGNodeStyleSetGridColumnStartSpanJNI(nativePointer, span)
+  }
+
+  override fun setGridColumnEnd(value: Int) {
+    YogaNative.jni_YGNodeStyleSetGridColumnEndJNI(nativePointer, value)
+  }
+
+  override fun setGridColumnEndSpan(span: Int) {
+    YogaNative.jni_YGNodeStyleSetGridColumnEndSpanJNI(nativePointer, span)
+  }
+
+  override fun setGridRowStart(value: Int) {
+    YogaNative.jni_YGNodeStyleSetGridRowStartJNI(nativePointer, value)
+  }
+
+  override fun setGridRowStartSpan(span: Int) {
+    YogaNative.jni_YGNodeStyleSetGridRowStartSpanJNI(nativePointer, span)
+  }
+
+  override fun setGridRowEnd(value: Int) {
+    YogaNative.jni_YGNodeStyleSetGridRowEndJNI(nativePointer, value)
+  }
+
+  override fun setGridRowEndSpan(span: Int) {
+    YogaNative.jni_YGNodeStyleSetGridRowEndSpanJNI(nativePointer, span)
+  }
 
   override fun setGap(gutter: YogaGutter, gapLength: Float) {
     YogaNative.jni_YGNodeStyleSetGapJNI(nativePointer, gutter.intValue(), gapLength)

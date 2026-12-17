@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2c592bc5d890e8795e11cbab76e83235>>
+ * @generated SignedSource<<0550cc3b0ad1d3326da4beb3bfd13a4f>>
  * @flow strict
  * @noformat
  */
@@ -49,11 +49,13 @@ export interface Spec extends TurboModule {
   readonly enableFabricCommitBranching?: () => boolean;
   readonly enableFabricCommitBranchingMergeOnMainThread?: () => boolean;
   readonly enableFabricLogs?: () => boolean;
+  readonly enableFlexItemPercentMinMaxAgainstContainerInStrictMode?: () => boolean;
   readonly enableFlexboxAutoMinSizeInStrictMode?: () => boolean;
   readonly enableFlushSync?: () => boolean;
   readonly enableFollowUpMountItemDispatchAndroid?: () => boolean;
   readonly enableIOSCompressedTextFrameAdjustment?: () => boolean;
   readonly enableIOSTextBaselineOffsetPerLine?: () => boolean;
+  readonly enableIOSTextStorageWithoutNotifications?: () => boolean;
   readonly enableIOSViewClipToPaddingBox?: () => boolean;
   readonly enableImagePrefetchingAndroid?: () => boolean;
   readonly enableImagePrepareForDisplayIOS?: () => boolean;
@@ -73,7 +75,9 @@ export interface Spec extends TurboModule {
   readonly enableMountingCoordinatorPullModelAndroid?: () => boolean;
   readonly enableMutationObserverByDefault?: () => boolean;
   readonly enableNativeCSSParsing?: () => boolean;
+  readonly enablePercentHeightAgainstDefiniteOwnerInStrictMode?: () => boolean;
   readonly enablePreallocatedPropsDiffOnInsertAndroid?: () => boolean;
+  readonly enablePreparedTextAccessibilityCharacterLocations?: () => boolean;
   readonly enablePreparedTextLayout?: () => boolean;
   readonly enablePropsUpdateReconciliationAndroid?: () => boolean;
   readonly enableResizeObserverByDefault?: () => boolean;
@@ -117,6 +121,7 @@ export interface Spec extends TurboModule {
   readonly updateRuntimeShadowNodeReferencesOnCommit?: () => boolean;
   readonly updateRuntimeShadowNodeReferencesOnCommitThread?: () => boolean;
   readonly useFabricInterop?: () => boolean;
+  readonly useJavaPreparedLayoutCacheAndroid?: () => boolean;
   readonly useNativeViewConfigsInBridgelessMode?: () => boolean;
   readonly useNestedScrollViewAndroid?: () => boolean;
   readonly useSharedAnimatedBackend?: () => boolean;

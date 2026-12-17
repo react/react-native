@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14a710c2bffe47a9b6f7243ed2c9d880>>
+ * @generated SignedSource<<3fb487deb2b0ffd42d5d7a48bbf661b2>>
  */
 
 /**
@@ -263,6 +263,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
   }
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
+    auto value = values_["enableFlexItemPercentMinMaxAgainstContainerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     auto value = values_["enableFlexboxAutoMinSizeInStrictMode"];
     if (!value.isNull()) {
@@ -306,6 +315,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSTextBaselineOffsetPerLine();
+  }
+
+  bool enableIOSTextStorageWithoutNotifications() override {
+    auto value = values_["enableIOSTextStorageWithoutNotifications"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSTextStorageWithoutNotifications();
   }
 
   bool enableIOSViewClipToPaddingBox() override {
@@ -479,6 +497,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableNativeCSSParsing();
   }
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
+    auto value = values_["enablePercentHeightAgainstDefiniteOwnerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+  }
+
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
     auto value = values_["enablePreallocatedPropsDiffOnInsertAndroid"];
     if (!value.isNull()) {
@@ -486,6 +513,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePreallocatedPropsDiffOnInsertAndroid();
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
+    auto value = values_["enablePreparedTextAccessibilityCharacterLocations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePreparedTextAccessibilityCharacterLocations();
   }
 
   bool enablePreparedTextLayout() override {
@@ -873,6 +909,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::useFabricInterop();
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    auto value = values_["useJavaPreparedLayoutCacheAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useJavaPreparedLayoutCacheAndroid();
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

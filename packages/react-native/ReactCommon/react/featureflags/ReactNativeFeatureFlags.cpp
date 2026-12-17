@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
+ * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
  */
 
 /**
@@ -122,6 +122,10 @@ bool ReactNativeFeatureFlags::enableFabricLogs() {
   return getAccessor().enableFabricLogs();
 }
 
+bool ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode() {
+  return getAccessor().enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+}
+
 bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {
   return getAccessor().enableFlexboxAutoMinSizeInStrictMode();
 }
@@ -140,6 +144,10 @@ bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {
 
 bool ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine() {
   return getAccessor().enableIOSTextBaselineOffsetPerLine();
+}
+
+bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
+  return getAccessor().enableIOSTextStorageWithoutNotifications();
 }
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
@@ -218,8 +226,16 @@ bool ReactNativeFeatureFlags::enableNativeCSSParsing() {
   return getAccessor().enableNativeCSSParsing();
 }
 
+bool ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode() {
+  return getAccessor().enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+}
+
 bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
   return getAccessor().enablePreallocatedPropsDiffOnInsertAndroid();
+}
+
+bool ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations() {
+  return getAccessor().enablePreparedTextAccessibilityCharacterLocations();
 }
 
 bool ReactNativeFeatureFlags::enablePreparedTextLayout() {
@@ -392,6 +408,10 @@ bool ReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThread() 
 
 bool ReactNativeFeatureFlags::useFabricInterop() {
   return getAccessor().useFabricInterop();
+}
+
+bool ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid() {
+  return getAccessor().useJavaPreparedLayoutCacheAndroid();
 }
 
 bool ReactNativeFeatureFlags::useNativeViewConfigsInBridgelessMode() {

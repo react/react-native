@@ -123,8 +123,14 @@ const char* YGErrataToString(const YGErrata value) {
       return "flex-first-pass-uses-running-totals";
     case YGErrataFitContentRowKeepsMaxContentWidth:
       return "fit-content-row-keeps-max-content-width";
+    case YGErrataPercentHeightAgainstIndefiniteOwner:
+      return "percent-height-against-indefinite-owner";
     case YGErrataFlexFromClampedFlexBasis:
       return "flex-from-clamped-flex-basis";
+    case YGErrataContentSizedPercentWidthUnresolved:
+      return "content-sized-percent-width-unresolved";
+    case YGErrataFlexItemPercentMinMaxAgainstContainerOwner:
+      return "flex-item-percent-min-max-against-container-owner";
     case YGErrataAll:
       return "all";
     case YGErrataClassic:
@@ -139,8 +145,6 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
-    case YGExperimentalFeatureMinContentHeightAtGivenWidth:
-      return "min-content-height-at-given-width";
   }
   return "unknown";
 }
@@ -159,6 +163,28 @@ const char* YGFlexDirectionToString(const YGFlexDirection value) {
   return "unknown";
 }
 
+const char* YGGridAutoFlowToString(const YGGridAutoFlow value) {
+  switch (value) {
+    case YGGridAutoFlowRow:
+      return "row";
+    case YGGridAutoFlowRowDense:
+      return "row-dense";
+  }
+  return "unknown";
+}
+
+const char* YGGridAutoRepeatToString(const YGGridAutoRepeat value) {
+  switch (value) {
+    case YGGridAutoRepeatNone:
+      return "none";
+    case YGGridAutoRepeatAutoFill:
+      return "auto-fill";
+    case YGGridAutoRepeatAutoFit:
+      return "auto-fit";
+  }
+  return "unknown";
+}
+
 const char* YGGridTrackTypeToString(const YGGridTrackType value) {
   switch (value) {
     case YGGridTrackTypeAuto:
@@ -171,6 +197,10 @@ const char* YGGridTrackTypeToString(const YGGridTrackType value) {
       return "fr";
     case YGGridTrackTypeMinmax:
       return "minmax";
+    case YGGridTrackTypeMaxContent:
+      return "max-content";
+    case YGGridTrackTypeFitContent:
+      return "fit-content";
   }
   return "unknown";
 }

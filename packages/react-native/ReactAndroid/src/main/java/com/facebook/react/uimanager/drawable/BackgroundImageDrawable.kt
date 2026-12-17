@@ -77,6 +77,19 @@ internal fun calculateBackgroundImageSize(
         finalWidth = finalHeight * ratio
       }
     }
+  } else if (
+      keepsRatio &&
+          (backgroundSize is BackgroundSize.Cover || backgroundSize is BackgroundSize.Contain)
+  ) {
+    xAuto = false
+    yAuto = false
+    val widthScale = containerWidth / imageWidth
+    val heightScale = containerHeight / imageHeight
+    val scale =
+        if (backgroundSize is BackgroundSize.Cover) maxOf(widthScale, heightScale)
+        else minOf(widthScale, heightScale)
+    finalWidth = imageWidth * scale
+    finalHeight = imageHeight * scale
   }
 
   if (repeat?.x == BackgroundRepeatKeyword.Round && finalWidth > 0) {

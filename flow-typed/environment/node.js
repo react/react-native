@@ -93,7 +93,7 @@ declare class Buffer extends Uint8Array {
     encoding?: buffer$Encoding,
   ): number;
   inspect(): string;
-  keys(): IteratorObject<number>;
+  keys(): ArrayIterator<number>;
   lastIndexOf(
     value: string | Buffer | number,
     offsetOrEncoding?: number | buffer$Encoding,
@@ -124,7 +124,7 @@ declare class Buffer extends Uint8Array {
   swap64(): Buffer;
   toJSON(): buffer$ToJSONRet;
   toString(encoding?: buffer$Encoding, start?: number, end?: number): string;
-  values(): IteratorObject<number>;
+  values(): ArrayIterator<number>;
   write(
     string: string,
     offset?: number,
@@ -184,6 +184,7 @@ declare class Buffer extends Uint8Array {
   static compare(buf1: Buffer, buf2: Buffer): number;
   static concat(list: Array<Buffer>, totalLength?: number): Buffer;
 
+  // $FlowFixMe[incompatible-type] Node's `Buffer.from` takes no `mapfn`
   static from(value: ArrayLike<number> | Iterable<number>): Buffer;
   static from(value: string, encoding?: buffer$Encoding): Buffer;
   static from(
@@ -5730,8 +5731,39 @@ declare class Process extends events$EventEmitter {
 }
 declare var process: Process;
 
+interface ErrorConstructor {
+  captureStackTrace(
+    target: interface {[key: any]: any},
+    constructor?: any,
+  ): void;
+  stackTraceLimit: number;
+  prepareStackTrace: (err: Error, stack: CallSite[]) => unknown;
+}
+
 declare var __filename: string;
 declare var __dirname: string;
+
+declare var module: {
+  exports: any,
+  require(id: string): any,
+  id: string,
+  filename: string,
+  loaded: boolean,
+  parent: any,
+  children: Array<any>,
+  path: string,
+  paths: Array<string>,
+  isPreloading: boolean,
+  ...
+};
+declare var require: {
+  (id: string): any,
+  resolve: (id: string, options?: {paths?: Array<string>, ...}) => string,
+  cache: any,
+  main: typeof module,
+  ...
+};
+declare var exports: {writeonly [key: string]: unknown};
 
 declare function setImmediate(
   callback: (...args: Array<any>) => unknown,

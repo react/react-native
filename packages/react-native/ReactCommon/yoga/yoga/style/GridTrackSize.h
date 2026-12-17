@@ -7,21 +7,18 @@
 
 #pragma once
 
+#include <yoga/enums/GridAutoRepeat.h>
 #include <yoga/style/StyleSizeLength.h>
+#include <cstddef>
 #include <vector>
 
 namespace facebook::yoga {
+// Represents a track size as defined in
 // https://www.w3.org/TR/css-grid-1/#typedef-track-size
+// and helper functions for creating common track sizes.
 struct GridTrackSize {
   StyleSizeLength minSizingFunction;
   StyleSizeLength maxSizingFunction;
-
-  // These are used in the grid layout algorithm when distributing spaces among
-  // tracks
-  // TODO: maybe move them to TrackSizing since these are track states
-  float baseSize = 0.0f;
-  float growthLimit = 0.0f;
-  bool infinitelyGrowable = false;
 
   // Static factory methods for common cases
   constexpr static GridTrackSize auto_() {
@@ -48,6 +45,19 @@ struct GridTrackSize {
         .maxSizingFunction = StyleSizeLength::percent(percentage)};
   }
 
+  constexpr static GridTrackSize maxContent() {
+    return GridTrackSize{
+        .minSizingFunction = StyleSizeLength::ofMaxContent(),
+        .maxSizingFunction = StyleSizeLength::ofMaxContent()};
+  }
+
+  // https://www.w3.org/TR/css-grid-1/#valdef-grid-template-columns-fit-content
+  constexpr static GridTrackSize fitContent(float limit) {
+    return GridTrackSize{
+        .minSizingFunction = StyleSizeLength::ofAuto(),
+        .maxSizingFunction = StyleSizeLength::fitContent(limit)};
+  }
+
   constexpr static GridTrackSize minmax(
       StyleSizeLength min,
       StyleSizeLength max) {
@@ -59,5 +69,21 @@ struct GridTrackSize {
 
 // Grid track list for grid-template-rows/columns properties
 using GridTrackList = std::vector<GridTrackSize>;
+
+// The `repeat(auto-fill | auto-fit, ...)` of a grid-template-rows/columns track
+// list. The list holds the repeated tracks once, at [startIndex, startIndex +
+// trackCount) https://www.w3.org/TR/css-grid-1/#auto-repeat
+struct GridTrackRepeat {
+  GridAutoRepeat type = GridAutoRepeat::None;
+  size_t startIndex = 0;
+  size_t trackCount = 0;
+
+  // Whether the repeated tracks are tracks of a list of `listSize`
+  constexpr bool isWithin(size_t listSize) const {
+    return startIndex <= listSize && trackCount <= listSize - startIndex;
+  }
+
+  bool operator==(const GridTrackRepeat& other) const = default;
+};
 
 } // namespace facebook::yoga

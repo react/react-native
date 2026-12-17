@@ -17,8 +17,8 @@ namespace facebook::yoga {
 FlexLine calculateFlexLine(
     yoga::Node* const node,
     const Direction ownerDirection,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerWidth,
     const float availableInnerMainDim,
     OrderedChildren::Iterator& iterator,
@@ -71,8 +71,8 @@ FlexLine calculateFlexLine(
             direction,
             mainAxis,
             child->getLayout().computedFlexBasis,
-            mainAxisOwnerSize,
-            ownerWidth)
+            itemOwnerMainSize,
+            itemOwnerWidth)
             .unwrap();
 
     const float requiredMainDim = sizeConsumedIncludingMinConstraint +

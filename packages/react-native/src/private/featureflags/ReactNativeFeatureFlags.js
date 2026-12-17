@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a84057ab2febb4abbc55ef9a3b56446f>>
+ * @generated SignedSource<<ee5d7a9bca78949dbec879619e1c66f6>>
  * @flow strict
  * @noformat
  */
@@ -74,11 +74,13 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
   enableFabricLogs: Getter<boolean>,
+  enableFlexItemPercentMinMaxAgainstContainerInStrictMode: Getter<boolean>,
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFlushSync: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
+  enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
@@ -98,7 +100,9 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableMountingCoordinatorPullModelAndroid: Getter<boolean>,
   enableMutationObserverByDefault: Getter<boolean>,
   enableNativeCSSParsing: Getter<boolean>,
+  enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
+  enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
   enablePreparedTextLayout: Getter<boolean>,
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
@@ -142,6 +146,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean>,
   useFabricInterop: Getter<boolean>,
+  useJavaPreparedLayoutCacheAndroid: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
   useSharedAnimatedBackend: Getter<boolean>,
@@ -330,6 +335,10 @@ export const enableFabricCommitBranchingMergeOnMainThread: Getter<boolean> = cre
  */
 export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableFabricLogs', false);
 /**
+ * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
+ */
+export const enableFlexItemPercentMinMaxAgainstContainerInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexItemPercentMinMaxAgainstContainerInStrictMode', false);
+/**
  * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
  */
 export const enableFlexboxAutoMinSizeInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexboxAutoMinSizeInStrictMode', false);
@@ -349,6 +358,10 @@ export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNat
  * Applies base offset for each line of text separately on iOS.
  */
 export const enableIOSTextBaselineOffsetPerLine: Getter<boolean> = createNativeFlagGetter('enableIOSTextBaselineOffsetPerLine', false);
+/**
+ * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+ */
+export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createNativeFlagGetter('enableIOSTextStorageWithoutNotifications', true);
 /**
  * iOS Views will clip to their padding box vs border box
  */
@@ -376,7 +389,7 @@ export const enableImmediateUpdateModeForScrollContentView: Getter<boolean> = cr
 /**
  * When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.
  */
-export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', false);
+export const enableImperativeEvents: Getter<boolean> = createNativeFlagGetter('enableImperativeEvents', true);
 /**
  * Enable ref.focus() and ref.blur() for all views, not just TextInput.
  */
@@ -426,9 +439,17 @@ export const enableMutationObserverByDefault: Getter<boolean> = createNativeFlag
  */
 export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('enableNativeCSSParsing', false);
 /**
+ * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
+ */
+export const enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean> = createNativeFlagGetter('enablePercentHeightAgainstDefiniteOwnerInStrictMode', false);
+/**
  * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
  */
 export const enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean> = createNativeFlagGetter('enablePreallocatedPropsDiffOnInsertAndroid', false);
+/**
+ * Expose accessibility character locations for prepared text on Android 14 and later.
+ */
+export const enablePreparedTextAccessibilityCharacterLocations: Getter<boolean> = createNativeFlagGetter('enablePreparedTextAccessibilityCharacterLocations', false);
 /**
  * Enables caching text layout artifacts for later reuse
  */
@@ -601,6 +622,10 @@ export const updateRuntimeShadowNodeReferencesOnCommitThread: Getter<boolean> = 
  * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
  */
 export const useFabricInterop: Getter<boolean> = createNativeFlagGetter('useFabricInterop', true);
+/**
+ * When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.
+ */
+export const useJavaPreparedLayoutCacheAndroid: Getter<boolean> = createNativeFlagGetter('useJavaPreparedLayoutCacheAndroid', false);
 /**
  * When enabled, the native view configs are used in bridgeless mode.
  */

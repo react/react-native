@@ -373,6 +373,7 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public Float shadowRadius;
   public bool collapsable;
   public bool collapsableChildren;
+  public bool focusable;
   public bool getClipsContentToBounds() const;
   public bool onLayout;
   public bool onSafeAreaInsetsChange;
@@ -1070,6 +1071,7 @@ class facebook::react::ShadowNodeFamily : public facebook::jsi::NativeState {
   public facebook::react::SharedEventEmitter getEventEmitter() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public facebook::react::Tag getTag() const;
+  public mutable std::mutex nativePropsMutex;
   public std::shared_ptr<const facebook::react::State> getMostRecentState() const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
   public using Shared = std::shared_ptr<facebook::react::ShadowNodeFamily>;
@@ -1417,6 +1419,7 @@ enum facebook::react::Cursor : uint8_t {
   SWResize,
   Text,
   Url,
+  VerticalText,
   WResize,
   Wait,
   ZoomIn,
@@ -1700,6 +1703,7 @@ struct facebook::react::BaseTouch {
   public facebook::react::Point screenPoint;
   public facebook::react::Tag target;
   public int identifier;
+  public void setPlatformPayloadOnObject(facebook::jsi::Object&, facebook::jsi::Runtime&) const;
 }
 
 struct facebook::react::BaseTouch::Comparator {
@@ -3699,6 +3703,7 @@ bool facebook::yoga::inexactEquals(facebook::yoga::FloatOptional lhs, facebook::
 bool facebook::yoga::inexactEquals(float a, float b);
 bool facebook::yoga::isBaselineLayout(const facebook::yoga::Node* node);
 bool facebook::yoga::isColumn(const facebook::yoga::FlexDirection flexDirection);
+bool facebook::yoga::isDefiniteLine(const facebook::yoga::GridLine& line);
 bool facebook::yoga::isRow(const facebook::yoga::FlexDirection flexDirection);
 bool facebook::yoga::layoutAbsoluteDescendants(facebook::yoga::Node* containingNode, facebook::yoga::Node* currentNode, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::Direction currentNodeDirection, facebook::yoga::LayoutData& layoutMarkerData, uint32_t currentDepth, uint32_t generationCount, float currentNodeMainOffsetFromContainingBlock, float currentNodeCrossOffsetFromContainingBlock, float containingNodeAvailableInnerWidth, float containingNodeAvailableInnerHeight);
 bool facebook::yoga::needsTrailingPosition(const facebook::yoga::FlexDirection axis);
@@ -3711,6 +3716,8 @@ const char* facebook::yoga::toString(facebook::yoga::Display e);
 const char* facebook::yoga::toString(facebook::yoga::Edge e);
 const char* facebook::yoga::toString(facebook::yoga::Errata e);
 const char* facebook::yoga::toString(facebook::yoga::FlexDirection e);
+const char* facebook::yoga::toString(facebook::yoga::GridAutoFlow e);
+const char* facebook::yoga::toString(facebook::yoga::GridAutoRepeat e);
 const char* facebook::yoga::toString(facebook::yoga::GridTrackType e);
 const char* facebook::yoga::toString(facebook::yoga::Gutter e);
 const char* facebook::yoga::toString(facebook::yoga::Justify e);
@@ -3730,6 +3737,8 @@ constexpr YGDisplay facebook::yoga::unscopedEnum(facebook::yoga::Display scoped)
 constexpr YGEdge facebook::yoga::unscopedEnum(facebook::yoga::Edge scoped);
 constexpr YGErrata facebook::yoga::unscopedEnum(facebook::yoga::Errata scoped);
 constexpr YGFlexDirection facebook::yoga::unscopedEnum(facebook::yoga::FlexDirection scoped);
+constexpr YGGridAutoFlow facebook::yoga::unscopedEnum(facebook::yoga::GridAutoFlow scoped);
+constexpr YGGridAutoRepeat facebook::yoga::unscopedEnum(facebook::yoga::GridAutoRepeat scoped);
 constexpr YGGridTrackType facebook::yoga::unscopedEnum(facebook::yoga::GridTrackType scoped);
 constexpr YGGutter facebook::yoga::unscopedEnum(facebook::yoga::Gutter scoped);
 constexpr YGJustify facebook::yoga::unscopedEnum(facebook::yoga::Justify scoped);
@@ -3756,6 +3765,8 @@ constexpr facebook::yoga::Edge facebook::yoga::scopedEnum(YGEdge unscoped);
 constexpr facebook::yoga::Errata facebook::yoga::scopedEnum(YGErrata unscoped);
 constexpr facebook::yoga::FlexDirection facebook::yoga::scopedEnum(YGFlexDirection unscoped);
 constexpr facebook::yoga::FloatOptional facebook::yoga::maxOrDefined(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
+constexpr facebook::yoga::GridAutoFlow facebook::yoga::scopedEnum(YGGridAutoFlow unscoped);
+constexpr facebook::yoga::GridAutoRepeat facebook::yoga::scopedEnum(YGGridAutoRepeat unscoped);
 constexpr facebook::yoga::GridTrackType facebook::yoga::scopedEnum(YGGridTrackType unscoped);
 constexpr facebook::yoga::Gutter facebook::yoga::scopedEnum(YGGutter unscoped);
 constexpr facebook::yoga::Justify facebook::yoga::fallbackAlignment(facebook::yoga::Justify align);
@@ -3774,6 +3785,8 @@ constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Direction>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Display>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Edge>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::FlexDirection>();
+constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridAutoFlow>();
+constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridAutoRepeat>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridTrackType>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Gutter>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Justify>();
@@ -3789,9 +3802,12 @@ facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
-facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float ownerWidth, float mainAxisOwnerSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
+facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float itemOwnerWidth, float itemOwnerMainSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
+facebook::yoga::GridTrackList facebook::yoga::expandAutoRepeat(const facebook::yoga::GridTrackList& tracks, const facebook::yoga::GridTrackRepeat& repeat, float gap, float sizeToFill, bool coverSize);
+facebook::yoga::GridTracks facebook::yoga::createGridTracks(facebook::yoga::Node* node, const facebook::yoga::ResolvedAutoPlacement& autoPlacement, const facebook::yoga::GridTrackList& explicitColumns, const facebook::yoga::GridTrackList& explicitRows);
 facebook::yoga::Justify facebook::yoga::resolveChildJustification(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
+facebook::yoga::LinePlacement facebook::yoga::resolveLinePlacement(const facebook::yoga::GridLine& startLine, const facebook::yoga::GridLine& endLine, int32_t explicitLineCount);
 facebook::yoga::MeasureMode facebook::yoga::measureMode(facebook::yoga::SizingMode mode);
 facebook::yoga::Node* facebook::yoga::resolveRef(const YGNodeRef ref);
 facebook::yoga::PhysicalEdge facebook::yoga::flexEndEdge(facebook::yoga::FlexDirection flexDirection);
@@ -3816,8 +3832,10 @@ bool facebook::yoga::inexactEquals(const std::array<ElementT, Size>& val1, const
 void facebook::yoga::assertFatal(bool condition, const char* message);
 void facebook::yoga::assertFatalWithConfig(const facebook::yoga::Config* config, bool condition, const char* message);
 void facebook::yoga::assertFatalWithNode(const facebook::yoga::Node* node, bool condition, const char* message);
+void facebook::yoga::calculateGridLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 void facebook::yoga::calculateLayout(facebook::yoga::Node* node, float ownerWidth, float ownerHeight, facebook::yoga::Direction ownerDirection);
 void facebook::yoga::cleanupContentsNodesRecursively(facebook::yoga::Node* node, bool didPerformLayout);
+void facebook::yoga::collapseEmptyAutoFitTracks(facebook::yoga::GridTrackList& explicitTracks, const facebook::yoga::GridTrackList& templateTracks, const facebook::yoga::GridTrackRepeat& repeat, facebook::yoga::AutoPlacement& autoPlacement, facebook::yoga::Dimension dimension);
 void facebook::yoga::constrainMaxSizeForMode(const facebook::yoga::Node* node, facebook::yoga::Direction direction, facebook::yoga::FlexDirection axis, float ownerAxisSize, float ownerWidth, facebook::yoga::SizingMode* mode, float* size);
 void facebook::yoga::fatalWithMessage(const char* message);
 void facebook::yoga::layoutAbsoluteChild(const facebook::yoga::Node* containingNode, const facebook::yoga::Node* node, facebook::yoga::Node* child, float containingBlockWidth, float containingBlockHeight, facebook::yoga::SizingMode widthMode, facebook::yoga::Direction direction, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
@@ -3972,6 +3990,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;
   public bool hasPercentPadding() const;
   public bool horizontalInsetsDefined() const;
@@ -3997,6 +4016,8 @@ class facebook::yoga::Style {
   public const facebook::yoga::GridTrackList& gridAutoRows() const;
   public const facebook::yoga::GridTrackList& gridTemplateColumns() const;
   public const facebook::yoga::GridTrackList& gridTemplateRows() const;
+  public const facebook::yoga::GridTrackRepeat& gridTemplateColumnsRepeat() const;
+  public const facebook::yoga::GridTrackRepeat& gridTemplateRowsRepeat() const;
   public facebook::yoga::Align alignContent() const;
   public facebook::yoga::Align alignItems() const;
   public facebook::yoga::Align alignSelf() const;
@@ -4010,6 +4031,7 @@ class facebook::yoga::Style {
   public facebook::yoga::FloatOptional flexShrink() const;
   public facebook::yoga::FloatOptional resolvedMaxDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
   public facebook::yoga::FloatOptional resolvedMinDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
+  public facebook::yoga::GridAutoFlow gridAutoFlow() const;
   public facebook::yoga::Justify justifyContent() const;
   public facebook::yoga::Justify justifyItems() const;
   public facebook::yoga::Justify justifySelf() const;
@@ -4078,6 +4100,7 @@ class facebook::yoga::Style {
   public void setGap(facebook::yoga::Gutter gutter, facebook::yoga::Style::Length value);
   public void setGridAutoColumnAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridAutoColumns(facebook::yoga::GridTrackList value);
+  public void setGridAutoFlow(facebook::yoga::GridAutoFlow value);
   public void setGridAutoRowAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridAutoRows(facebook::yoga::GridTrackList value);
   public void setGridColumnEnd(facebook::yoga::GridLine value);
@@ -4086,8 +4109,10 @@ class facebook::yoga::Style {
   public void setGridRowStart(facebook::yoga::GridLine value);
   public void setGridTemplateColumnAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridTemplateColumns(facebook::yoga::GridTrackList value);
+  public void setGridTemplateColumnsRepeat(facebook::yoga::GridTrackRepeat value);
   public void setGridTemplateRowAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridTemplateRows(facebook::yoga::GridTrackList value);
+  public void setGridTemplateRowsRepeat(facebook::yoga::GridTrackRepeat value);
   public void setJustifyContent(facebook::yoga::Justify value);
   public void setJustifyItems(facebook::yoga::Justify value);
   public void setJustifySelf(facebook::yoga::Justify value);
@@ -4134,6 +4159,7 @@ class facebook::yoga::StyleSizeLength {
   public constexpr facebook::yoga::FloatOptional resolve(float referenceLength) const;
   public constexpr facebook::yoga::FloatOptional value() const;
   public constexpr operator YGValue() const;
+  public static constexpr facebook::yoga::StyleSizeLength fitContent(float limit);
   public static constexpr facebook::yoga::StyleSizeLength ofAuto();
   public static constexpr facebook::yoga::StyleSizeLength ofFitContent();
   public static constexpr facebook::yoga::StyleSizeLength ofMaxContent();
@@ -4161,6 +4187,32 @@ class facebook::yoga::StyleValuePool {
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::FloatOptional number);
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::StyleLength length);
   public void store(facebook::yoga::StyleValueHandle& handle, facebook::yoga::StyleSizeLength sizeValue);
+}
+
+class facebook::yoga::TrackSizing {
+  public TrackSizing(facebook::yoga::Node* node, std::vector<facebook::yoga::GridTrack>& columnTracks, std::vector<facebook::yoga::GridTrack>& rowTracks, float containerInnerWidth, float containerInnerHeight, std::vector<facebook::yoga::GridItem>& gridItems, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, facebook::yoga::Direction direction, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
+  public bool hasPercentageTracks(facebook::yoga::Dimension dimension) const;
+  public facebook::yoga::TrackSizing::ContentDistribution calculateContentDistribution(facebook::yoga::Dimension dimension, float freeSpace);
+  public facebook::yoga::TrackSizing::ItemConstraint calculateItemConstraints(const facebook::yoga::GridItem& item, float containingBlockWidth, float containingBlockHeight);
+  public float getMinContentWidth() const;
+  public float getTotalBaseSize(facebook::yoga::Dimension dimension);
+  public void runGridSizingAlgorithm();
+  public void setContainerInnerWidth(float width);
+}
+
+struct facebook::yoga::TrackSizing::ContentDistribution {
+  public float betweenTracksOffset;
+  public float effectiveGap;
+  public float startOffset;
+}
+
+struct facebook::yoga::TrackSizing::ItemConstraint {
+  public facebook::yoga::SizingMode heightSizingMode;
+  public facebook::yoga::SizingMode widthSizingMode;
+  public float containingBlockHeight;
+  public float containingBlockWidth;
+  public float height;
+  public float width;
 }
 
 enum facebook::yoga::Align : uint8_t {
@@ -4217,11 +4269,14 @@ enum facebook::yoga::Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding,
   All,
   Classic,
+  ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,
+  FlexItemPercentMinMaxAgainstContainerOwner,
   MinSizeUndefinedInsteadOfAuto,
   None,
+  PercentHeightAgainstIndefiniteOwner,
   StretchFlexBasis,
 }
 
@@ -4238,6 +4293,17 @@ enum facebook::yoga::FlexFactorInUse : uint8_t {
   Shrink,
 }
 
+enum facebook::yoga::GridAutoFlow : uint8_t {
+  Row,
+  RowDense,
+}
+
+enum facebook::yoga::GridAutoRepeat : uint8_t {
+  AutoFill,
+  AutoFit,
+  None,
+}
+
 enum facebook::yoga::GridLineType : uint8_t {
   Auto,
   Integer,
@@ -4246,7 +4312,9 @@ enum facebook::yoga::GridLineType : uint8_t {
 
 enum facebook::yoga::GridTrackType : uint8_t {
   Auto,
+  FitContent,
   Fr,
+  MaxContent,
   Minmax,
   Percent,
   Points,
@@ -4331,7 +4399,7 @@ enum facebook::yoga::PositionType : uint8_t {
   Static,
 }
 
-enum facebook::yoga::SizingMode {
+enum facebook::yoga::SizingMode : uint8_t {
   FitContent,
   MaxContent,
   StretchFit,
@@ -4353,7 +4421,25 @@ enum facebook::yoga::Wrap : uint8_t {
   WrapReverse,
 }
 
+struct facebook::yoga::AutoPlacement {
+  public int32_t maxColumnEnd;
+  public int32_t maxRowEnd;
+  public int32_t minColumnStart;
+  public int32_t minRowStart;
+  public static facebook::yoga::AutoPlacement performAutoPlacement(facebook::yoga::Node* node, size_t explicitColumnCount, size_t explicitRowCount);
+  public std::vector<facebook::yoga::AutoPlacement::AutoPlacementItem> gridItems;
+}
+
+struct facebook::yoga::AutoPlacement::AutoPlacementItem {
+  public facebook::yoga::Node* node;
+  public int32_t columnEnd;
+  public int32_t columnStart;
+  public int32_t rowEnd;
+  public int32_t rowStart;
+}
+
 struct facebook::yoga::CachedMeasurement {
+  public bool hasDefiniteHeight;
   public bool operator==(facebook::yoga::CachedMeasurement measurement) const;
   public facebook::yoga::SizingMode heightSizingMode;
   public facebook::yoga::SizingMode widthSizingMode;
@@ -4448,6 +4534,22 @@ struct facebook::yoga::FloatOptional {
   public constexpr float unwrapOrDefault(float defaultValue) const;
 }
 
+struct facebook::yoga::GridItem {
+  public GridItem(size_t columnStart, size_t columnEnd, size_t rowStart, size_t rowEnd, facebook::yoga::Node* node, float baselineShim = 0.0f);
+  public bool crossesFlexibleColumn;
+  public bool crossesFlexibleRow;
+  public bool crossesFlexibleTrack(facebook::yoga::Dimension dimension) const;
+  public bool crossesIntrinsicColumn;
+  public bool crossesIntrinsicRow;
+  public bool crossesIntrinsicTrack(facebook::yoga::Dimension dimension) const;
+  public const size_t columnEnd;
+  public const size_t columnStart;
+  public const size_t rowEnd;
+  public const size_t rowStart;
+  public facebook::yoga::Node *const node;
+  public float baselineShim;
+}
+
 struct facebook::yoga::GridLine {
   public bool operator==(const facebook::yoga::GridLine& other) const = default;
   public constexpr bool isAuto() const;
@@ -4462,6 +4564,7 @@ struct facebook::yoga::GridLine {
 
 struct facebook::yoga::GridStyle {
   public bool operator==(const facebook::yoga::GridStyle& other) const = default;
+  public facebook::yoga::GridAutoFlow autoFlow;
   public facebook::yoga::GridLine columnEnd;
   public facebook::yoga::GridLine columnStart;
   public facebook::yoga::GridLine rowEnd;
@@ -4470,20 +4573,42 @@ struct facebook::yoga::GridStyle {
   public facebook::yoga::GridTrackList autoRows;
   public facebook::yoga::GridTrackList templateColumns;
   public facebook::yoga::GridTrackList templateRows;
+  public facebook::yoga::GridTrackRepeat templateColumnsRepeat;
+  public facebook::yoga::GridTrackRepeat templateRowsRepeat;
+}
+
+struct facebook::yoga::GridTrack {
+  public GridTrack(const facebook::yoga::GridTrackSize& ts);
+  public bool infinitelyGrowable;
+  public const facebook::yoga::GridTrackSize trackSize;
+  public float baseSize;
+  public float growthLimit;
+}
+
+struct facebook::yoga::GridTrackRepeat {
+  public bool operator==(const facebook::yoga::GridTrackRepeat& other) const = default;
+  public constexpr bool isWithin(size_t listSize) const;
+  public facebook::yoga::GridAutoRepeat type;
+  public size_t startIndex;
+  public size_t trackCount;
 }
 
 struct facebook::yoga::GridTrackSize {
-  public bool infinitelyGrowable;
   public bool operator==(const facebook::yoga::GridTrackSize& other) const = default;
   public facebook::yoga::StyleSizeLength maxSizingFunction;
   public facebook::yoga::StyleSizeLength minSizingFunction;
-  public float baseSize;
-  public float growthLimit;
   public static constexpr facebook::yoga::GridTrackSize auto_();
+  public static constexpr facebook::yoga::GridTrackSize fitContent(float limit);
   public static constexpr facebook::yoga::GridTrackSize fr(float fraction);
   public static constexpr facebook::yoga::GridTrackSize length(float points);
+  public static constexpr facebook::yoga::GridTrackSize maxContent();
   public static constexpr facebook::yoga::GridTrackSize minmax(facebook::yoga::StyleSizeLength min, facebook::yoga::StyleSizeLength max);
   public static constexpr facebook::yoga::GridTrackSize percent(float percentage);
+}
+
+struct facebook::yoga::GridTracks {
+  public std::vector<facebook::yoga::GridTrack> columnTracks;
+  public std::vector<facebook::yoga::GridTrack> rowTracks;
 }
 
 struct facebook::yoga::LayoutData {
@@ -4533,6 +4658,22 @@ struct facebook::yoga::LayoutResults {
   public void setPadding(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setPosition(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setRawDimension(facebook::yoga::Dimension axis, float dimension);
+}
+
+struct facebook::yoga::LinePlacement {
+  public int32_t end;
+  public int32_t span;
+  public int32_t start;
+}
+
+struct facebook::yoga::ResolvedAutoPlacement {
+  public int32_t maxColumnEnd;
+  public int32_t maxRowEnd;
+  public int32_t minColumnStart;
+  public int32_t minRowStart;
+  public static facebook::yoga::ResolvedAutoPlacement resolveGridItemPlacements(const facebook::yoga::AutoPlacement& autoPlacement);
+  public static facebook::yoga::ResolvedAutoPlacement resolveGridItemPlacements(facebook::yoga::Node* node, size_t explicitColumnCount, size_t explicitRowCount);
+  public std::vector<facebook::yoga::GridItem> gridItems;
 }
 
 template <size_t BufferSize>

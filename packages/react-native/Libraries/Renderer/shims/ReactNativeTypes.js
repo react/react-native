@@ -7,7 +7,7 @@
  * @noformat
  * @nolint
  * @flow strict
- * @generated SignedSource<<32401a8b5121a0972a11d32474e47418>>
+ * @generated SignedSource<<192fe0bdcdf24c517a60ca607d75054d>>
  */
 
 import type {
@@ -117,6 +117,7 @@ export type TouchedViewDataAtPoint = Readonly<{
 }>;
 
 export type RenderRootOptions = {
+  identifierPrefix?: string,
   onUncaughtError?: (
     error: unknown,
     errorInfo: {readonly componentStack?: ?string},
@@ -135,6 +136,7 @@ export type RenderRootOptions = {
     errorInfo: {readonly componentStack?: ?string},
   ) => void,
   onDefaultTransitionIndicator?: () => void | (() => void),
+  unstable_suspenseThrottle?: number,
 };
 
 export opaque type Node = unknown;

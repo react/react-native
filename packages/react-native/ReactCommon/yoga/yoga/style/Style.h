@@ -32,7 +32,7 @@
 #include <yoga/numeric/FloatOptional.h>
 #include <yoga/style/GridLine.h>
 #include <yoga/style/GridStyle.h>
-#include <yoga/style/GridTrack.h>
+#include <yoga/style/GridTrackSize.h>
 #include <yoga/style/StyleLength.h>
 #include <yoga/style/StyleSizeLength.h>
 #include <yoga/style/StyleValuePool.h>
@@ -247,6 +247,20 @@ class YG_EXPORT Style {
     grid_.ensure().templateRows[index] = value;
   }
 
+  const GridTrackRepeat& gridTemplateColumnsRepeat() const {
+    return grid_.get().templateColumnsRepeat;
+  }
+  void setGridTemplateColumnsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateColumnsRepeat = value;
+  }
+
+  const GridTrackRepeat& gridTemplateRowsRepeat() const {
+    return grid_.get().templateRowsRepeat;
+  }
+  void setGridTemplateRowsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateRowsRepeat = value;
+  }
+
   const GridTrackList& gridAutoColumns() const {
     return grid_.get().autoColumns;
   }
@@ -271,6 +285,13 @@ class YG_EXPORT Style {
   }
   void setGridAutoRowAt(size_t index, GridTrackSize value) {
     grid_.ensure().autoRows[index] = value;
+  }
+
+  GridAutoFlow gridAutoFlow() const {
+    return grid_.get().autoFlow;
+  }
+  void setGridAutoFlow(GridAutoFlow value) {
+    grid_.ensure().autoFlow = value;
   }
 
   // Grid Item Properties
@@ -376,6 +397,21 @@ class YG_EXPORT Style {
 
   bool hasPercentPadding() const {
     return anyIsPercent(padding_);
+  }
+
+  bool hasPercentHorizontalPosition() const {
+    for (const Edge edge :
+         {Edge::Left,
+          Edge::Right,
+          Edge::Start,
+          Edge::End,
+          Edge::Horizontal,
+          Edge::All}) {
+      if (position_[yoga::to_underlying(edge)].isPercent()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   FloatOptional aspectRatio() const {

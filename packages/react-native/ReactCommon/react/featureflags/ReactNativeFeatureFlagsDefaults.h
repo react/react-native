@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e4e9e60627bba67a534f08561619366b>>
+ * @generated SignedSource<<bad2942f74d7ba797cc176fedc778b91>>
  */
 
 /**
@@ -125,6 +125,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
+    return false;
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     return false;
   }
@@ -143,6 +147,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableIOSTextBaselineOffsetPerLine() override {
     return false;
+  }
+
+  bool enableIOSTextStorageWithoutNotifications() override {
+    return true;
   }
 
   bool enableIOSViewClipToPaddingBox() override {
@@ -170,7 +178,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImperativeEvents() override {
-    return false;
+    return true;
   }
 
   bool enableImperativeFocus() override {
@@ -221,7 +229,15 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
+    return false;
+  }
+
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
+    return false;
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
     return false;
   }
 
@@ -395,6 +411,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool useFabricInterop() override {
     return true;
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    return false;
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

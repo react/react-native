@@ -22,7 +22,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 
@@ -164,7 +163,11 @@ internal class FrameTimingsObserver(
       screenshot: ByteArray?,
       vsyncIntervalNanos: Long = 0,
   ) {
-    CoroutineScope(Dispatchers.Default).launch {
+    // Serialize delivery with the inspector's stop callback. Encoding can finish after stop().
+    mainHandler.post {
+      if (!isTracing) {
+        return@post
+      }
       onFrameTimingSequence(
           FrameTimingSequence(
               frameId,

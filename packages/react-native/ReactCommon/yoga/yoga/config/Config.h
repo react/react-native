@@ -90,7 +90,10 @@ class YG_EXPORT Config : public ::YGConfig {
   Errata errata_ = Errata::MinSizeUndefinedInsteadOfAuto |
       Errata::FlexFirstPassUsesRunningTotals |
       Errata::FitContentRowKeepsMaxContentWidth |
-      Errata::FlexFromClampedFlexBasis;
+      Errata::FlexFromClampedFlexBasis |
+      Errata::PercentHeightAgainstIndefiniteOwner |
+      Errata::ContentSizedPercentWidthUnresolved |
+      Errata::FlexItemPercentMinMaxAgainstContainerOwner;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };

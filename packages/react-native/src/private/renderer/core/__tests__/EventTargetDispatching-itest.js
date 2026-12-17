@@ -49,432 +49,448 @@ function createNestedViewsWithLayout(
   );
 }
 
-describe('EventTarget-based Event Dispatching', () => {
-  it('dispatches basic press event to handler', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    const onPointerUp = jest.fn();
+describe('React Native events', () => {
+  describe('View', () => {
+    describe('onPointerUp', () => {
+      it('dispatches the pointer event to the handler', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const onPointerUp = jest.fn();
 
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={onPointerUp} />);
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={onPointerUp} />);
+        });
+
+        expect(onPointerUp).toHaveBeenCalledTimes(0);
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 10, y: 20},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(onPointerUp).toHaveBeenCalledTimes(1);
+      });
+
+      it('event bubbles from child to parent', () => {
+        const root = Fantom.createRoot();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const parentHandler = jest.fn();
+
+        Fantom.runTask(() => {
+          root.render(
+            <View onPointerUp={parentHandler}>
+              <View ref={childRef} />
+            </View>,
+          );
+        });
+
+        expect(parentHandler).toHaveBeenCalledTimes(0);
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(parentHandler).toHaveBeenCalledTimes(1);
+      });
+
+      it('capture phase fires before bubble phase', () => {
+        const root = Fantom.createRoot();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              onPointerUpCapture={() => {
+                order.push('parent-capture');
+              }}
+              onPointerUp={() => {
+                order.push('parent-bubble');
+              }}>
+              <View
+                ref={childRef}
+                onPointerUpCapture={() => {
+                  order.push('child-capture');
+                }}
+                onPointerUp={() => {
+                  order.push('child-bubble');
+                }}
+              />
+            </View>,
+          );
+        });
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(order).toEqual([
+          'parent-capture',
+          'child-capture',
+          'child-bubble',
+          'parent-bubble',
+        ]);
+      });
+
+      it('stopPropagation prevents parent handler from firing', () => {
+        const root = Fantom.createRoot();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const parentHandler = jest.fn();
+        const childHandler = jest.fn((e: PointerEvent) => {
+          e.stopPropagation();
+        });
+
+        Fantom.runTask(() => {
+          root.render(
+            <View onPointerUp={parentHandler}>
+              <View ref={childRef} onPointerUp={childHandler} />
+            </View>,
+          );
+        });
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(childHandler).toHaveBeenCalledTimes(1);
+        expect(parentHandler).toHaveBeenCalledTimes(0);
+      });
+
+      it('event object has correct nativeEvent property', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        let capturedNativeEvent: NativePointerEvent | null = null;
+
+        const onPointerUp = jest.fn((e: PointerEvent) => {
+          // Capture nativeEvent inside the handler because legacy SyntheticEvent
+          // nullifies properties after dispatch.
+          capturedNativeEvent = e.nativeEvent;
+        });
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={onPointerUp} />);
+        });
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 42, y: 99},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(onPointerUp).toHaveBeenCalledTimes(1);
+        expect(capturedNativeEvent?.x).toBe(42);
+        expect(capturedNativeEvent?.y).toBe(99);
+      });
+
+      describe('when the view tree changes', () => {
+        it('uses the replacement handler', () => {
+          const root = Fantom.createRoot();
+          const ref = React.createRef<React.ElementRef<typeof View>>();
+          const firstHandler = jest.fn();
+          const secondHandler = jest.fn();
+
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={firstHandler} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(firstHandler).toHaveBeenCalledTimes(1);
+          expect(secondHandler).toHaveBeenCalledTimes(0);
+
+          // Re-render with a new handler
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={secondHandler} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(firstHandler).toHaveBeenCalledTimes(1);
+          expect(secondHandler).toHaveBeenCalledTimes(1);
+        });
+
+        it('stops dispatching to the removed handler', () => {
+          const root = Fantom.createRoot();
+          const ref = React.createRef<React.ElementRef<typeof View>>();
+          const handler = jest.fn();
+
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={handler} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(handler).toHaveBeenCalledTimes(1);
+
+          // Re-render without the handler
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(handler).toHaveBeenCalledTimes(1);
+        });
+      });
     });
 
-    expect(onPointerUp).toHaveBeenCalledTimes(0);
+    it('multiple event types on the same element dispatch correctly', () => {
+      const root = Fantom.createRoot();
+      const ref = React.createRef<React.ElementRef<typeof View>>();
+      const onPointerUp = jest.fn();
+      const onPointerMove = jest.fn();
 
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 10, y: 20},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(onPointerUp).toHaveBeenCalledTimes(1);
-  });
-
-  it('event bubbles from child to parent', () => {
-    const root = Fantom.createRoot();
-    const childRef = React.createRef<React.ElementRef<typeof View>>();
-    const parentHandler = jest.fn();
-
-    Fantom.runTask(() => {
-      root.render(
-        <View onPointerUp={parentHandler}>
-          <View ref={childRef} />
-        </View>,
-      );
-    });
-
-    expect(parentHandler).toHaveBeenCalledTimes(0);
-
-    Fantom.dispatchNativeEvent(
-      childRef,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(parentHandler).toHaveBeenCalledTimes(1);
-  });
-
-  it('capture phase fires before bubble phase', () => {
-    const root = Fantom.createRoot();
-    const childRef = React.createRef<React.ElementRef<typeof View>>();
-    const order: Array<string> = [];
-
-    Fantom.runTask(() => {
-      root.render(
-        <View
-          onPointerUpCapture={() => {
-            order.push('parent-capture');
-          }}
-          onPointerUp={() => {
-            order.push('parent-bubble');
-          }}>
+      Fantom.runTask(() => {
+        root.render(
           <View
-            ref={childRef}
-            onPointerUpCapture={() => {
-              order.push('child-capture');
-            }}
-            onPointerUp={() => {
-              order.push('child-bubble');
-            }}
-          />
-        </View>,
+            ref={ref}
+            onPointerUp={onPointerUp}
+            onPointerMove={onPointerMove}
+          />,
+        );
+      });
+
+      Fantom.dispatchNativeEvent(
+        ref,
+        'onPointerUp',
+        {x: 0, y: 0},
+        {
+          category: Fantom.NativeEventCategory.Discrete,
+        },
       );
-    });
 
-    Fantom.dispatchNativeEvent(
-      childRef,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
+      expect(onPointerUp).toHaveBeenCalledTimes(1);
+      expect(onPointerMove).toHaveBeenCalledTimes(0);
 
-    expect(order).toEqual([
-      'parent-capture',
-      'child-capture',
-      'child-bubble',
-      'parent-bubble',
-    ]);
-  });
-
-  it('stopPropagation prevents parent handler from firing', () => {
-    const root = Fantom.createRoot();
-    const childRef = React.createRef<React.ElementRef<typeof View>>();
-    const parentHandler = jest.fn();
-    const childHandler = jest.fn((e: PointerEvent) => {
-      e.stopPropagation();
-    });
-
-    Fantom.runTask(() => {
-      root.render(
-        <View onPointerUp={parentHandler}>
-          <View ref={childRef} onPointerUp={childHandler} />
-        </View>,
+      Fantom.dispatchNativeEvent(
+        ref,
+        'onPointerMove',
+        {x: 1, y: 1},
+        {
+          category: Fantom.NativeEventCategory.Continuous,
+        },
       );
+
+      expect(onPointerUp).toHaveBeenCalledTimes(1);
+      expect(onPointerMove).toHaveBeenCalledTimes(1);
     });
-
-    Fantom.dispatchNativeEvent(
-      childRef,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(childHandler).toHaveBeenCalledTimes(1);
-    expect(parentHandler).toHaveBeenCalledTimes(0);
   });
 
-  it('event object has correct nativeEvent property', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let capturedNativeEvent: NativePointerEvent | null = null;
+  describe('Event', () => {
+    describe('preventDefault', () => {
+      describe('when default is prevented', () => {
+        it('sets defaultPrevented to true', () => {
+          const root = Fantom.createRoot();
+          const ref = React.createRef<React.ElementRef<typeof View>>();
+          let defaultPrevented: ?boolean = false;
 
-    const onPointerUp = jest.fn((e: PointerEvent) => {
-      // Capture nativeEvent inside the handler because legacy SyntheticEvent
-      // nullifies properties after dispatch.
-      capturedNativeEvent = e.nativeEvent;
+          const handler = jest.fn((e: PointerEvent) => {
+            e.preventDefault();
+            defaultPrevented = e.defaultPrevented;
+          });
+
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={handler} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(handler).toHaveBeenCalledTimes(1);
+          expect(defaultPrevented).toBe(true);
+        });
+
+        it('reports that the default was prevented', () => {
+          const root = Fantom.createRoot();
+          const ref = React.createRef<React.ElementRef<typeof View>>();
+          let result = false;
+
+          const handler = jest.fn((e: PointerEvent) => {
+            e.preventDefault();
+            result = e.isDefaultPrevented();
+          });
+
+          Fantom.runTask(() => {
+            root.render(<View ref={ref} onPointerUp={handler} />);
+          });
+
+          Fantom.dispatchNativeEvent(
+            ref,
+            'onPointerUp',
+            {x: 0, y: 0},
+            {
+              category: Fantom.NativeEventCategory.Discrete,
+            },
+          );
+
+          expect(handler).toHaveBeenCalledTimes(1);
+          expect(result).toBe(true);
+        });
+      });
+
+      it('reports false if the default was not prevented', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        let result = true;
+
+        const handler = jest.fn((e: PointerEvent) => {
+          result = e.isDefaultPrevented();
+        });
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={handler} />);
+        });
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(result).toBe(false);
+      });
     });
 
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={onPointerUp} />);
+    describe('stopPropagation', () => {
+      it('reports that propagation was stopped', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        let result = false;
+
+        const handler = jest.fn((e: PointerEvent) => {
+          e.stopPropagation();
+          result = e.isPropagationStopped();
+        });
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={handler} />);
+        });
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(result).toBe(true);
+      });
+
+      it('reports false before propagation is stopped', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        let result = true;
+
+        const handler = jest.fn((e: PointerEvent) => {
+          result = e.isPropagationStopped();
+        });
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={handler} />);
+        });
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(result).toBe(false);
+      });
     });
 
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 42, y: 99},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
+    describe('persist', () => {
+      it('can be called without throwing', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
 
-    expect(onPointerUp).toHaveBeenCalledTimes(1);
-    expect(capturedNativeEvent?.x).toBe(42);
-    expect(capturedNativeEvent?.y).toBe(99);
-  });
+        const handler = jest.fn((e: PointerEvent) => {
+          e.persist();
+        });
 
-  it('handler updates correctly when prop changes', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    const firstHandler = jest.fn();
-    const secondHandler = jest.fn();
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={handler} />);
+        });
 
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={firstHandler} />);
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
+      });
     });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(firstHandler).toHaveBeenCalledTimes(1);
-    expect(secondHandler).toHaveBeenCalledTimes(0);
-
-    // Re-render with a new handler
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={secondHandler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(firstHandler).toHaveBeenCalledTimes(1);
-    expect(secondHandler).toHaveBeenCalledTimes(1);
-  });
-
-  it('handler removal stops event dispatch', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    const handler = jest.fn();
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-
-    // Re-render without the handler
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
-
-  it('multiple event types on the same element dispatch correctly', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    const onPointerUp = jest.fn();
-    const onPointerMove = jest.fn();
-
-    Fantom.runTask(() => {
-      root.render(
-        <View
-          ref={ref}
-          onPointerUp={onPointerUp}
-          onPointerMove={onPointerMove}
-        />,
-      );
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(onPointerUp).toHaveBeenCalledTimes(1);
-    expect(onPointerMove).toHaveBeenCalledTimes(0);
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerMove',
-      {x: 1, y: 1},
-      {
-        category: Fantom.NativeEventCategory.Continuous,
-      },
-    );
-
-    expect(onPointerUp).toHaveBeenCalledTimes(1);
-    expect(onPointerMove).toHaveBeenCalledTimes(1);
-  });
-
-  it('preventDefault sets defaultPrevented to true', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let defaultPrevented: ?boolean = false;
-
-    const handler = jest.fn((e: PointerEvent) => {
-      e.preventDefault();
-      defaultPrevented = e.defaultPrevented;
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(defaultPrevented).toBe(true);
-  });
-
-  it('isDefaultPrevented() returns true after preventDefault()', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let result = false;
-
-    const handler = jest.fn((e: PointerEvent) => {
-      e.preventDefault();
-      result = e.isDefaultPrevented();
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(result).toBe(true);
-  });
-
-  it('isDefaultPrevented() returns false when preventDefault() was not called', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let result = true;
-
-    const handler = jest.fn((e: PointerEvent) => {
-      result = e.isDefaultPrevented();
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(result).toBe(false);
-  });
-
-  it('isPropagationStopped() returns true after stopPropagation()', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let result = false;
-
-    const handler = jest.fn((e: PointerEvent) => {
-      e.stopPropagation();
-      result = e.isPropagationStopped();
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(result).toBe(true);
-  });
-
-  it('isPropagationStopped() returns false when stopPropagation() was not called', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let result = true;
-
-    const handler = jest.fn((e: PointerEvent) => {
-      result = e.isPropagationStopped();
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(result).toBe(false);
-  });
-
-  it('persist() is callable and does not throw', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-
-    const handler = jest.fn((e: PointerEvent) => {
-      e.persist();
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   // --- addEventListener / removeEventListener on refs ---
@@ -483,334 +499,375 @@ describe('EventTarget-based Event Dispatching', () => {
 
   (ReactNativeFeatureFlags.enableImperativeEvents() === true
     ? describe
-    : describe.skip)('addEventListener / removeEventListener', () => {
-    it('addEventListener on a ref receives dispatched events', () => {
-      const root = Fantom.createRoot();
-      const ref = React.createRef<React.ElementRef<typeof View>>();
-      const handler = jest.fn();
+    : describe.skip)(
+    'EventTarget.addEventListener / removeEventListener',
+    () => {
+      it('addEventListener on a ref receives dispatched events', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const handler = jest.fn();
 
-      Fantom.runTask(() => {
-        root.render(<View ref={ref} />);
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} />);
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(ref.current).addEventListener('pointerup', handler);
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
       });
 
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(ref.current).addEventListener('pointerup', handler);
+      it('removeEventListener stops receiving events', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const handler = jest.fn();
 
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} />);
+        });
 
-      expect(handler).toHaveBeenCalledTimes(1);
-    });
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(ref.current).addEventListener('pointerup', handler);
 
-    it('removeEventListener stops receiving events', () => {
-      const root = Fantom.createRoot();
-      const ref = React.createRef<React.ElementRef<typeof View>>();
-      const handler = jest.fn();
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
 
-      Fantom.runTask(() => {
-        root.render(<View ref={ref} />);
+        expect(handler).toHaveBeenCalledTimes(1);
+
+        asEventTarget(ref.current).removeEventListener('pointerup', handler);
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
       });
 
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(ref.current).addEventListener('pointerup', handler);
+      it('addEventListener with capture option fires during capture phase', () => {
+        const root = Fantom.createRoot();
+        const parentRef = React.createRef<React.ElementRef<typeof View>>();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
 
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
+        Fantom.runTask(() => {
+          root.render(
+            <View ref={parentRef}>
+              <View
+                ref={childRef}
+                onPointerUp={() => {
+                  order.push('child-bubble');
+                }}
+              />
+            </View>,
+          );
+        });
 
-      expect(handler).toHaveBeenCalledTimes(1);
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(parentRef.current).addEventListener(
+          'pointerup',
+          () => {
+            order.push('parent-capture');
+          },
+          {capture: true},
+        );
 
-      asEventTarget(ref.current).removeEventListener('pointerup', handler);
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
 
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
+        expect(order).toEqual(['parent-capture', 'child-bubble']);
+      });
 
-      expect(handler).toHaveBeenCalledTimes(1);
-    });
+      it('addEventListener receives events that bubble from children', () => {
+        const root = Fantom.createRoot();
+        const parentRef = React.createRef<React.ElementRef<typeof View>>();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const handler = jest.fn();
 
-    it('addEventListener with capture option fires during capture phase', () => {
-      const root = Fantom.createRoot();
-      const parentRef = React.createRef<React.ElementRef<typeof View>>();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
+        Fantom.runTask(() => {
+          root.render(
+            <View ref={parentRef}>
+              <View ref={childRef} />
+            </View>,
+          );
+        });
 
-      Fantom.runTask(() => {
-        root.render(
-          <View ref={parentRef}>
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(parentRef.current).addEventListener('pointerup', handler);
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(handler).toHaveBeenCalledTimes(1);
+      });
+
+      // --- Declarative (prop) vs imperative (addEventListener) ordering ---
+
+      it('declarative prop handler fires before imperative addEventListener listener', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(
             <View
-              ref={childRef}
+              ref={ref}
               onPointerUp={() => {
-                order.push('child-bubble');
+                order.push('prop');
               }}
-            />
-          </View>,
+            />,
+          );
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(ref.current).addEventListener('pointerup', () => {
+          order.push('addEventListener');
+        });
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
         );
+
+        expect(order).toEqual(['prop', 'addEventListener']);
       });
 
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(parentRef.current).addEventListener(
-        'pointerup',
-        () => {
-          order.push('parent-capture');
-        },
-        {capture: true},
-      );
+      it('declarative capture prop fires before imperative capture addEventListener', () => {
+        const root = Fantom.createRoot();
+        const parentRef = React.createRef<React.ElementRef<typeof View>>();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
 
-      Fantom.dispatchNativeEvent(
-        childRef,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(order).toEqual(['parent-capture', 'child-bubble']);
-    });
-
-    it('addEventListener receives events that bubble from children', () => {
-      const root = Fantom.createRoot();
-      const parentRef = React.createRef<React.ElementRef<typeof View>>();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const handler = jest.fn();
-
-      Fantom.runTask(() => {
-        root.render(
-          <View ref={parentRef}>
-            <View ref={childRef} />
-          </View>,
-        );
-      });
-
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(parentRef.current).addEventListener('pointerup', handler);
-
-      Fantom.dispatchNativeEvent(
-        childRef,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(handler).toHaveBeenCalledTimes(1);
-    });
-
-    // --- Declarative (prop) vs imperative (addEventListener) ordering ---
-
-    it('declarative prop handler fires before imperative addEventListener listener', () => {
-      const root = Fantom.createRoot();
-      const ref = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
-
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={ref}
-            onPointerUp={() => {
-              order.push('prop');
-            }}
-          />,
-        );
-      });
-
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(ref.current).addEventListener('pointerup', () => {
-        order.push('addEventListener');
-      });
-
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(order).toEqual(['prop', 'addEventListener']);
-    });
-
-    it('declarative capture prop fires before imperative capture addEventListener', () => {
-      const root = Fantom.createRoot();
-      const parentRef = React.createRef<React.ElementRef<typeof View>>();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
-
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={parentRef}
-            onPointerUpCapture={() => {
-              order.push('parent-prop-capture');
-            }}>
-            <View ref={childRef} />
-          </View>,
-        );
-      });
-
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(parentRef.current).addEventListener(
-        'pointerup',
-        () => {
-          order.push('parent-imperative-capture');
-        },
-        {capture: true},
-      );
-
-      Fantom.dispatchNativeEvent(
-        childRef,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(order).toEqual([
-        'parent-prop-capture',
-        'parent-imperative-capture',
-      ]);
-    });
-
-    it('stopImmediatePropagation in prop handler prevents addEventListener listeners', () => {
-      const root = Fantom.createRoot();
-      const ref = React.createRef<React.ElementRef<typeof View>>();
-      const imperativeHandler = jest.fn();
-
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={ref}
-            onPointerUp={(e: $FlowFixMe) => {
-              e.stopImmediatePropagation();
-            }}
-          />,
-        );
-      });
-
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(ref.current).addEventListener(
-        'pointerup',
-        imperativeHandler,
-      );
-
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(imperativeHandler).toHaveBeenCalledTimes(0);
-    });
-
-    it('stopImmediatePropagation in addEventListener does not affect prop handler', () => {
-      const root = Fantom.createRoot();
-      const ref = React.createRef<React.ElementRef<typeof View>>();
-      const propHandler = jest.fn();
-
-      Fantom.runTask(() => {
-        root.render(<View ref={ref} onPointerUp={propHandler} />);
-      });
-
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(ref.current).addEventListener(
-        'pointerup',
-        (e: $FlowFixMe) => {
-          e.stopImmediatePropagation();
-        },
-      );
-
-      Fantom.dispatchNativeEvent(
-        ref,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      // Prop handler fires first, so it is not affected
-      expect(propHandler).toHaveBeenCalledTimes(1);
-    });
-
-    it('full dispatch order: capture props, capture imperative, bubble props, bubble imperative', () => {
-      const root = Fantom.createRoot();
-      const parentRef = React.createRef<React.ElementRef<typeof View>>();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
-
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={parentRef}
-            onPointerUpCapture={() => {
-              order.push('parent-prop-capture');
-            }}
-            onPointerUp={() => {
-              order.push('parent-prop-bubble');
-            }}>
+        Fantom.runTask(() => {
+          root.render(
             <View
-              ref={childRef}
+              ref={parentRef}
               onPointerUpCapture={() => {
-                order.push('child-prop-capture');
-              }}
-              onPointerUp={() => {
-                order.push('child-prop-bubble');
-              }}
-            />
-          </View>,
+                order.push('parent-prop-capture');
+              }}>
+              <View ref={childRef} />
+            </View>,
+          );
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(parentRef.current).addEventListener(
+          'pointerup',
+          () => {
+            order.push('parent-imperative-capture');
+          },
+          {capture: true},
         );
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(order).toEqual([
+          'parent-prop-capture',
+          'parent-imperative-capture',
+        ]);
       });
 
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(parentRef.current).addEventListener(
-        'pointerup',
-        () => {
-          order.push('parent-imperative-capture');
-        },
-        {capture: true},
-      );
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(parentRef.current).addEventListener('pointerup', () => {
-        order.push('parent-imperative-bubble');
+      it('stopImmediatePropagation in prop handler prevents addEventListener listeners', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const imperativeHandler = jest.fn();
+
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              ref={ref}
+              onPointerUp={(e: $FlowFixMe) => {
+                e.stopImmediatePropagation();
+              }}
+            />,
+          );
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(ref.current).addEventListener(
+          'pointerup',
+          imperativeHandler,
+        );
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(imperativeHandler).toHaveBeenCalledTimes(0);
       });
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(childRef.current).addEventListener(
-        'pointerup',
-        () => {
-          order.push('child-imperative-capture');
-        },
-        {capture: true},
-      );
-      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
-      asEventTarget(childRef.current).addEventListener('pointerup', () => {
-        order.push('child-imperative-bubble');
+
+      it('stopImmediatePropagation in addEventListener does not affect prop handler', () => {
+        const root = Fantom.createRoot();
+        const ref = React.createRef<React.ElementRef<typeof View>>();
+        const propHandler = jest.fn();
+
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} onPointerUp={propHandler} />);
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(ref.current).addEventListener(
+          'pointerup',
+          (e: $FlowFixMe) => {
+            e.stopImmediatePropagation();
+          },
+        );
+
+        Fantom.dispatchNativeEvent(
+          ref,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        // Prop handler fires first, so it is not affected
+        expect(propHandler).toHaveBeenCalledTimes(1);
+      });
+
+      it('full dispatch order: capture props, capture imperative, bubble props, bubble imperative', () => {
+        const root = Fantom.createRoot();
+        const parentRef = React.createRef<React.ElementRef<typeof View>>();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              ref={parentRef}
+              onPointerUpCapture={() => {
+                order.push('parent-prop-capture');
+              }}
+              onPointerUp={() => {
+                order.push('parent-prop-bubble');
+              }}>
+              <View
+                ref={childRef}
+                onPointerUpCapture={() => {
+                  order.push('child-prop-capture');
+                }}
+                onPointerUp={() => {
+                  order.push('child-prop-bubble');
+                }}
+              />
+            </View>,
+          );
+        });
+
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(parentRef.current).addEventListener(
+          'pointerup',
+          () => {
+            order.push('parent-imperative-capture');
+          },
+          {capture: true},
+        );
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(parentRef.current).addEventListener('pointerup', () => {
+          order.push('parent-imperative-bubble');
+        });
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(childRef.current).addEventListener(
+          'pointerup',
+          () => {
+            order.push('child-imperative-capture');
+          },
+          {capture: true},
+        );
+        // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+        asEventTarget(childRef.current).addEventListener('pointerup', () => {
+          order.push('child-imperative-bubble');
+        });
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(order).toEqual([
+          'parent-prop-capture',
+          'parent-imperative-capture',
+          'child-prop-capture',
+          'child-imperative-capture',
+          'child-prop-bubble',
+          'child-imperative-bubble',
+          'parent-prop-bubble',
+          'parent-imperative-bubble',
+        ]);
+      });
+    },
+  );
+
+  describe('type and bubbles', () => {
+    it('event has type and bubbles properties when using EventTarget dispatching', () => {
+      const root = Fantom.createRoot();
+      const ref = React.createRef<React.ElementRef<typeof View>>();
+      let eventType: unknown = null;
+      let eventBubbles: unknown = null;
+
+      const handler = jest.fn((e: PointerEvent) => {
+        eventType = e.type;
+        eventBubbles = e.bubbles;
+      });
+
+      Fantom.runTask(() => {
+        root.render(<View ref={ref} onPointerUp={handler} />);
       });
 
       Fantom.dispatchNativeEvent(
-        childRef,
+        ref,
         'onPointerUp',
         {x: 0, y: 0},
         {
@@ -818,109 +875,75 @@ describe('EventTarget-based Event Dispatching', () => {
         },
       );
 
-      expect(order).toEqual([
-        'parent-prop-capture',
-        'parent-imperative-capture',
-        'child-prop-capture',
-        'child-imperative-capture',
-        'child-prop-bubble',
-        'child-imperative-bubble',
-        'parent-prop-bubble',
-        'parent-imperative-bubble',
-      ]);
+      expect(handler).toHaveBeenCalledTimes(1);
+      // The legacy SyntheticEvent does not set type/bubbles as standard
+      // DOM Event properties. The new EventTarget-based path does.
+      if (eventType != null) {
+        expect(eventType).toBe('pointerup');
+        expect(eventBubbles).toBe(true);
+      }
     });
   });
 
-  it('event has type and bubbles properties when using EventTarget dispatching', () => {
-    const root = Fantom.createRoot();
-    const ref = React.createRef<React.ElementRef<typeof View>>();
-    let eventType: unknown = null;
-    let eventBubbles: unknown = null;
+  describe('target and currentTarget', () => {
+    it('event.target points to the original target and event.currentTarget changes at each step', () => {
+      const root = Fantom.createRoot();
+      const parentRef = React.createRef<React.ElementRef<typeof View>>();
+      const childRef = React.createRef<React.ElementRef<typeof View>>();
+      const targets: Array<{target: unknown, currentTarget: unknown}> = [];
 
-    const handler = jest.fn((e: PointerEvent) => {
-      eventType = e.type;
-      eventBubbles = e.bubbles;
-    });
-
-    Fantom.runTask(() => {
-      root.render(<View ref={ref} onPointerUp={handler} />);
-    });
-
-    Fantom.dispatchNativeEvent(
-      ref,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    // The legacy SyntheticEvent does not set type/bubbles as standard
-    // DOM Event properties. The new EventTarget-based path does.
-    if (eventType != null) {
-      expect(eventType).toBe('pointerup');
-      expect(eventBubbles).toBe(true);
-    }
-  });
-
-  it('event.target points to the original target and event.currentTarget changes at each step', () => {
-    const root = Fantom.createRoot();
-    const parentRef = React.createRef<React.ElementRef<typeof View>>();
-    const childRef = React.createRef<React.ElementRef<typeof View>>();
-    const targets: Array<{target: unknown, currentTarget: unknown}> = [];
-
-    Fantom.runTask(() => {
-      root.render(
-        <View
-          ref={parentRef}
-          onPointerUpCapture={(e: $FlowFixMe) => {
-            targets.push({
-              target: e.target,
-              currentTarget: e.currentTarget,
-            });
-          }}
-          onPointerUp={(e: $FlowFixMe) => {
-            targets.push({
-              target: e.target,
-              currentTarget: e.currentTarget,
-            });
-          }}>
+      Fantom.runTask(() => {
+        root.render(
           <View
-            ref={childRef}
-            onPointerUp={(e: $FlowFixMe) => {
+            ref={parentRef}
+            onPointerUpCapture={(e: $FlowFixMe) => {
               targets.push({
                 target: e.target,
                 currentTarget: e.currentTarget,
               });
             }}
-          />
-        </View>,
+            onPointerUp={(e: $FlowFixMe) => {
+              targets.push({
+                target: e.target,
+                currentTarget: e.currentTarget,
+              });
+            }}>
+            <View
+              ref={childRef}
+              onPointerUp={(e: $FlowFixMe) => {
+                targets.push({
+                  target: e.target,
+                  currentTarget: e.currentTarget,
+                });
+              }}
+            />
+          </View>,
+        );
+      });
+
+      Fantom.dispatchNativeEvent(
+        childRef,
+        'onPointerUp',
+        {x: 0, y: 0},
+        {
+          category: Fantom.NativeEventCategory.Discrete,
+        },
       );
+
+      expect(targets).toHaveLength(3);
+
+      // event.target is always the original target element
+      expect(targets[0].target).toBe(childRef.current);
+      expect(targets[1].target).toBe(childRef.current);
+      expect(targets[2].target).toBe(childRef.current);
+
+      // event.currentTarget changes at each propagation step
+      // Capture: parent
+      expect(targets[0].currentTarget).toBe(parentRef.current);
+      // Bubble: child, then parent
+      expect(targets[1].currentTarget).toBe(childRef.current);
+      expect(targets[2].currentTarget).toBe(parentRef.current);
     });
-
-    Fantom.dispatchNativeEvent(
-      childRef,
-      'onPointerUp',
-      {x: 0, y: 0},
-      {
-        category: Fantom.NativeEventCategory.Discrete,
-      },
-    );
-
-    expect(targets).toHaveLength(3);
-
-    // event.target is always the original target element
-    expect(targets[0].target).toBe(childRef.current);
-    expect(targets[1].target).toBe(childRef.current);
-    expect(targets[2].target).toBe(childRef.current);
-
-    // event.currentTarget changes at each propagation step
-    // Capture: parent
-    expect(targets[0].currentTarget).toBe(parentRef.current);
-    // Bubble: child, then parent
-    expect(targets[1].currentTarget).toBe(childRef.current);
-    expect(targets[2].currentTarget).toBe(parentRef.current);
   });
 
   (ReactNativeFeatureFlags.enableImperativeEvents() === true ? it : it.skip)(
@@ -972,7 +995,7 @@ describe('EventTarget-based Event Dispatching', () => {
 
   (ReactNativeFeatureFlags.enableImperativeEvents() === true
     ? describe
-    : describe.skip)('bubbling to document element and document', () => {
+    : describe.skip)('when events bubble through the document', () => {
     it('event bubbles from child up to the document element', () => {
       const root = Fantom.createRoot();
       const childRef = React.createRef<React.ElementRef<typeof View>>();
@@ -1065,66 +1088,87 @@ describe('EventTarget-based Event Dispatching', () => {
       expect(documentHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('capture phase on document fires before capture phase on document element', () => {
-      const root = Fantom.createRoot();
-      const childRef = React.createRef<React.ElementRef<typeof View>>();
-      const order: Array<string> = [];
+    describe('when Window has listeners', () => {
+      let removeWindowListeners: (() => void) | null = null;
 
-      Fantom.runTask(() => {
-        root.render(
-          <View
-            ref={childRef}
-            onPointerUpCapture={() => {
-              order.push('child-capture');
-            }}
-            onPointerUp={() => {
-              order.push('child-bubble');
-            }}
-          />,
+      afterEach(() => {
+        const remove = removeWindowListeners;
+        removeWindowListeners = null;
+        remove?.();
+      });
+
+      it('dispatches in capture and bubble order', () => {
+        const root = Fantom.createRoot();
+        const childRef = React.createRef<React.ElementRef<typeof View>>();
+        const order: Array<string> = [];
+
+        Fantom.runTask(() => {
+          root.render(
+            <View
+              ref={childRef}
+              onPointerUpCapture={() => {
+                order.push('child-capture');
+              }}
+              onPointerUp={() => {
+                order.push('child-bubble');
+              }}
+            />,
+          );
+        });
+
+        asEventTarget(root.document).addEventListener(
+          'pointerup',
+          () => {
+            order.push('document-capture');
+          },
+          {capture: true},
         );
+        asEventTarget(root.document.documentElement).addEventListener(
+          'pointerup',
+          () => {
+            order.push('documentElement-capture');
+          },
+          {capture: true},
+        );
+        asEventTarget(root.document.documentElement).addEventListener(
+          'pointerup',
+          () => {
+            order.push('documentElement-bubble');
+          },
+        );
+        asEventTarget(root.document).addEventListener('pointerup', () => {
+          order.push('document-bubble');
+        });
+
+        const windowCapture = () => order.push('window-capture');
+        const windowBubble = () => order.push('window-bubble');
+        removeWindowListeners = () => {
+          window.removeEventListener('pointerup', windowCapture, true);
+          window.removeEventListener('pointerup', windowBubble);
+        };
+        window.addEventListener('pointerup', windowCapture, {capture: true});
+        window.addEventListener('pointerup', windowBubble);
+
+        Fantom.dispatchNativeEvent(
+          childRef,
+          'onPointerUp',
+          {x: 0, y: 0},
+          {
+            category: Fantom.NativeEventCategory.Discrete,
+          },
+        );
+
+        expect(order).toEqual([
+          'window-capture',
+          'document-capture',
+          'documentElement-capture',
+          'child-capture',
+          'child-bubble',
+          'documentElement-bubble',
+          'document-bubble',
+          'window-bubble',
+        ]);
       });
-
-      asEventTarget(root.document).addEventListener(
-        'pointerup',
-        () => {
-          order.push('document-capture');
-        },
-        {capture: true},
-      );
-      asEventTarget(root.document.documentElement).addEventListener(
-        'pointerup',
-        () => {
-          order.push('documentElement-capture');
-        },
-        {capture: true},
-      );
-      asEventTarget(root.document.documentElement).addEventListener(
-        'pointerup',
-        () => {
-          order.push('documentElement-bubble');
-        },
-      );
-      asEventTarget(root.document).addEventListener('pointerup', () => {
-        order.push('document-bubble');
-      });
-
-      Fantom.dispatchNativeEvent(
-        childRef,
-        'onPointerUp',
-        {x: 0, y: 0},
-        {
-          category: Fantom.NativeEventCategory.Discrete,
-        },
-      );
-
-      expect(order).toEqual([
-        'document-capture',
-        'documentElement-capture',
-        'child-capture',
-        'child-bubble',
-        'documentElement-bubble',
-        'document-bubble',
-      ]);
     });
 
     it('event.target points to the original child and event.currentTarget transitions through document element and document', () => {
@@ -1454,7 +1498,7 @@ describe('EventTarget-based Event Dispatching', () => {
 
   // --- skipBubbling ---
 
-  describe('skipBubbling (pointerenter / pointerleave)', () => {
+  describe('onPointerEnter / onPointerLeave', () => {
     it('does not bubble onPointerEnter to ancestor views', () => {
       const root = Fantom.createRoot();
 
@@ -1578,7 +1622,7 @@ describe('EventTarget-based Event Dispatching', () => {
     });
   });
 
-  describe('direct events (onLayout)', () => {
+  describe('onLayout', () => {
     it('does not bubble onLayout to ancestor views via the onLayout prop', () => {
       const root = Fantom.createRoot();
 
@@ -1620,7 +1664,7 @@ describe('EventTarget-based Event Dispatching', () => {
     });
   });
 
-  describe('direct events (rnIsDirect) — Event construction validation', () => {
+  describe('Event constructor', () => {
     it('allows constructing a direct event that does not bubble', () => {
       const event = new Event('layout', {rnIsDirect: true});
       // $FlowFixMe[prop-missing] React Native-specific Event field.
@@ -1648,7 +1692,7 @@ describe('EventTarget-based Event Dispatching', () => {
   // document element, which requires `enableImperativeEvents` to be enabled.
   (ReactNativeFeatureFlags.enableImperativeEvents() === true
     ? describe
-    : describe.skip)('direct events (rnIsDirect) — dispatch behavior', () => {
+    : describe.skip)('when rnIsDirect is true', () => {
     it('dispatches onLayout to the target but never to ancestor onLayout props or bubble listeners', () => {
       const root = Fantom.createRoot();
       const childRef = React.createRef<React.ElementRef<typeof View>>();

@@ -21,6 +21,102 @@
 
 using namespace facebook::react;
 
+/*
+ * The text storage that `RCTTextLayoutManager` lays text out with.
+ *
+ * `NSTextStorage` posts `NSTextStorageWillProcessEditingNotification` and `NSTextStorageDidProcessEditingNotification`
+ * to the default notification center for every edit, including the one that gives it its text. The thread that posts
+ * a notification waits for every observer that asked for delivery on the main queue. Text is measured on the
+ * JavaScript thread, and the main thread blocks on the JavaScript thread while it flushes an event synchronously, so
+ * one such observer anywhere in the app can make the two threads wait for each other.
+ *
+ * This storage posts no notification and calls no delegate when it processes an edit. It invalidates the attributes
+ * of the edited range and tells its layout managers about the edit. `RCTTextLayoutManager` sets no text storage
+ * delegate.
+ */
+@interface RCTNonNotifyingTextStorage : NSTextStorage
+@end
+
+@implementation RCTNonNotifyingTextStorage {
+  NSMutableAttributedString *_contents;
+}
+
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _contents = [NSMutableAttributedString new];
+  }
+  return self;
+}
+
+- (instancetype)initWithAttributedString:(NSAttributedString *)attributedString
+{
+  if (self = [self init]) {
+    [self replaceCharactersInRange:NSMakeRange(0, 0) withAttributedString:attributedString];
+  }
+  return self;
+}
+
+- (NSString *)string
+{
+  return _contents.string;
+}
+
+- (NSDictionary<NSAttributedStringKey, id> *)attributesAtIndex:(NSUInteger)location effectiveRange:(NSRangePointer)range
+{
+  return [_contents attributesAtIndex:location effectiveRange:range];
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string
+{
+  [_contents replaceCharactersInRange:range withString:string];
+  [self edited:NSTextStorageEditedCharacters
+               range:range
+      changeInLength:(NSInteger)string.length - (NSInteger)range.length];
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)attributedString
+{
+  [_contents replaceCharactersInRange:range withAttributedString:attributedString];
+  [self edited:NSTextStorageEditedCharacters | NSTextStorageEditedAttributes
+               range:range
+      changeInLength:(NSInteger)attributedString.length - (NSInteger)range.length];
+}
+
+- (void)setAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes range:(NSRange)range
+{
+  [_contents setAttributes:attributes range:range];
+  [self edited:NSTextStorageEditedAttributes range:range changeInLength:0];
+}
+
+- (void)addAttribute:(NSAttributedStringKey)name value:(id)value range:(NSRange)range
+{
+  [_contents addAttribute:name value:value range:range];
+  [self edited:NSTextStorageEditedAttributes range:range changeInLength:0];
+}
+
+- (void)removeAttribute:(NSAttributedStringKey)name range:(NSRange)range
+{
+  [_contents removeAttribute:name range:range];
+  [self edited:NSTextStorageEditedAttributes range:range changeInLength:0];
+}
+
+- (void)processEditing
+{
+  NSRange editedRange = self.editedRange;
+  [self invalidateAttributesInRange:editedRange];
+
+  for (NSLayoutManager *layoutManager in self.layoutManagers) {
+    [layoutManager processEditingForTextStorage:self
+                                         edited:self.editedMask
+                                          range:editedRange
+                                 changeInLength:self.changeInLength
+                               invalidatedRange:self.editedRange];
+  }
+}
+
+@end
+
 @interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
 @end
 
@@ -40,6 +136,21 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
     case EllipsizeMode::Middle:
       return NSLineBreakByTruncatingMiddle;
   }
+}
+
+// Whether `value` (nil for none) is the value of `key` across the whole of `range`.
+static BOOL RCTAttributedStringHasAttributeThroughoutRange(
+    NSAttributedString *attributedString,
+    NSAttributedStringKey key,
+    id _Nullable value,
+    NSRange range)
+{
+  NSRange effectiveRange;
+  id current = [attributedString attribute:key
+                                   atIndex:range.location
+                     longestEffectiveRange:&effectiveRange
+                                   inRange:range];
+  return NSEqualRanges(effectiveRange, range) && (current == value || [current isEqual:value]);
 }
 
 // Text is laid out with an unbounded height, as during measurement, so that lines and attachments end up where
@@ -361,13 +472,18 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                                            [layoutManager characterRangeForGlyphRange:truncatedRange
                                                                      actualGlyphRange:nil];
                                        if (characterRange.location > 0 && characterRange.length > 0) {
-                                         // Remove color attributes for truncated range
+                                         // Give the truncated range the colors of the text before it. Editing the
+                                         // text storage throws its layout away, so skip colors that already match.
                                          for (NSAttributedStringKey key in
                                               @[ NSForegroundColorAttributeName, NSBackgroundColorAttributeName ]) {
-                                           [textStorage removeAttribute:key range:characterRange];
                                            id attribute = [textStorage attribute:key
                                                                          atIndex:characterRange.location - 1
                                                                   effectiveRange:nil];
+                                           if (RCTAttributedStringHasAttributeThroughoutRange(
+                                                   textStorage, key, attribute, characterRange)) {
+                                             continue;
+                                           }
+                                           [textStorage removeAttribute:key range:characterRange];
                                            if (attribute != nullptr) {
                                              [textStorage addAttribute:key value:attribute range:characterRange];
                                            }
@@ -468,7 +584,9 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
   }
   [layoutManager addTextContainer:textContainer];
 
-  NSTextStorage *textStorage = [[NSTextStorage alloc] initWithAttributedString:attributedString];
+  NSTextStorage *textStorage = ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications()
+      ? [[RCTNonNotifyingTextStorage alloc] initWithAttributedString:attributedString]
+      : [[NSTextStorage alloc] initWithAttributedString:attributedString];
 
   RCTApplyBaselineOffset(textStorage);
 

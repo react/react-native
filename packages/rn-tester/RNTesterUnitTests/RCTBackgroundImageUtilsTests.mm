@@ -88,6 +88,47 @@ static std::vector<uint8_t> RCTPixels(UIImage *image)
   XCTAssertEqualWithAccuracy(size.height, 200, 0.001);
 }
 
+- (void)testCoverAndContainPreserveImageRatio
+{
+  CGRect area = CGRectMake(8, 12, 120, 90);
+  for (auto keyword : {BackgroundSizeKeyword::Cover, BackgroundSizeKeyword::Contain}) {
+    bool cover = keyword == BackgroundSizeKeyword::Cover;
+    CGSize wide = [RCTBackgroundImageUtils calculateBackgroundImageSize:area
+                                                      itemIntrinsicSize:CGSizeMake(400, 200)
+                                                  itemHasIntrinsicRatio:YES
+                                                         backgroundSize:keyword
+                                                       backgroundRepeat:BackgroundRepeat{}];
+    XCTAssertTrue(CGSizeEqualToSize(wide, cover ? CGSizeMake(180, 90) : CGSizeMake(120, 60)));
+
+    CGSize tall = [RCTBackgroundImageUtils calculateBackgroundImageSize:area
+                                                      itemIntrinsicSize:CGSizeMake(20, 40)
+                                                  itemHasIntrinsicRatio:YES
+                                                         backgroundSize:keyword
+                                                       backgroundRepeat:BackgroundRepeat{}];
+    XCTAssertTrue(CGSizeEqualToSize(tall, cover ? CGSizeMake(120, 240) : CGSizeMake(45, 90)));
+
+    CGSize gradient = [RCTBackgroundImageUtils calculateBackgroundImageSize:area
+                                                          itemIntrinsicSize:area.size
+                                                      itemHasIntrinsicRatio:NO
+                                                             backgroundSize:keyword
+                                                           backgroundRepeat:BackgroundRepeat{}];
+    XCTAssertTrue(CGSizeEqualToSize(gradient, area.size));
+  }
+}
+
+- (void)testRoundOnlyResizesTheRepeatedAxisForContain
+{
+  BackgroundRepeat repeat;
+  repeat.x = BackgroundRepeatStyle::Round;
+  CGSize size = [RCTBackgroundImageUtils calculateBackgroundImageSize:CGRectMake(0, 0, 100, 120)
+                                                    itemIntrinsicSize:CGSizeMake(50, 100)
+                                                itemHasIntrinsicRatio:YES
+                                                       backgroundSize:BackgroundSizeKeyword::Contain
+                                                     backgroundRepeat:repeat];
+  XCTAssertEqualWithAccuracy(size.width, 50, 0.001);
+  XCTAssertEqualWithAccuracy(size.height, 120, 0.001);
+}
+
 - (void)testRoundUsesAtLeastOneTile
 {
   BackgroundRepeat repeat;

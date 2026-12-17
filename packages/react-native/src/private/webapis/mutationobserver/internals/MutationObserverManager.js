@@ -188,6 +188,7 @@ function doNotifyMutationObservers(): void {
     try {
       callback.call(observer, entriesForObserver, observer);
     } catch (error) {
+      // TODO: Use reportError once it is available and does not crash the app.
       console.error(error);
     }
   }

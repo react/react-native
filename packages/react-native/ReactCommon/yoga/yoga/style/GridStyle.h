@@ -9,8 +9,9 @@
 
 #include <memory>
 
+#include <yoga/enums/GridAutoFlow.h>
 #include <yoga/style/GridLine.h>
-#include <yoga/style/GridTrack.h>
+#include <yoga/style/GridTrackSize.h>
 
 namespace facebook::yoga {
 
@@ -21,8 +22,11 @@ struct GridStyle {
   // Grid container properties
   GridTrackList templateColumns{};
   GridTrackList templateRows{};
+  GridTrackRepeat templateColumnsRepeat{};
+  GridTrackRepeat templateRowsRepeat{};
   GridTrackList autoColumns{};
   GridTrackList autoRows{};
+  GridAutoFlow autoFlow = GridAutoFlow::Row;
 
   // Grid item properties
   GridLine columnStart{};

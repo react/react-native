@@ -16,6 +16,36 @@ import {View} from 'react-native';
 
 let root;
 let testViews: React.MixedElement;
+let rerenderTreeA: React.MixedElement;
+let rerenderTreeB: React.MixedElement;
+
+const rerenderStyleA = {
+  width: 100,
+  height: 40,
+  padding: 8,
+  backgroundColor: '#ffffff',
+  opacity: 1,
+};
+const rerenderStyleB = {...rerenderStyleA, opacity: 0.5};
+
+// 500 Views; with `toggle`, every other one changes its style.
+function createViewsToRerender(
+  toggle: boolean,
+  viewProps: {'aria-valuetext'?: string},
+): React.MixedElement {
+  return (
+    <View collapsable={false}>
+      {Array.from({length: 500}, (_, i) => (
+        <View
+          key={i}
+          {...viewProps}
+          collapsable={false}
+          style={toggle && i % 2 === 0 ? rerenderStyleB : rerenderStyleA}
+        />
+      ))}
+    </View>
+  );
+}
 
 function createDeepViewHierarchy(depth: number, breadth: number): React.Node {
   if (depth === 0) {
@@ -264,4 +294,28 @@ Fantom.unstable_benchmark
         },
       };
     },
+  )
+  .test.each(
+    [
+      ['without remapped props', {}],
+      // `aria-valuetext` is the last prop View checks before remapping.
+      ['with only aria-valuetext', {'aria-valuetext': 'value'}],
+    ] as Array<[string, {'aria-valuetext'?: string}]>,
+    ([description]) => `re-render 500 views ${description}`,
+    () => {
+      testViews = testViews === rerenderTreeA ? rerenderTreeB : rerenderTreeA;
+      Fantom.runTask(() => root.render(testViews));
+    },
+    ([, viewProps]) => ({
+      beforeAll: () => {
+        rerenderTreeA = createViewsToRerender(false, viewProps);
+        rerenderTreeB = createViewsToRerender(true, viewProps);
+        root = Fantom.createRoot();
+        testViews = rerenderTreeA;
+        Fantom.runTask(() => root.render(rerenderTreeA));
+      },
+      afterAll: () => {
+        root.destroy();
+      },
+    }),
   );
