@@ -11,7 +11,9 @@ package com.facebook.yoga
 
 public enum class YogaGridAutoFlow(public val intValue: Int) {
   ROW(0),
-  ROW_DENSE(1);
+  ROW_DENSE(1),
+  COLUMN(2),
+  COLUMN_DENSE(3);
 
   public fun intValue(): Int = intValue
 
@@ -21,6 +23,8 @@ public enum class YogaGridAutoFlow(public val intValue: Int) {
         when (value) {
           0 -> ROW
           1 -> ROW_DENSE
+          2 -> COLUMN
+          3 -> COLUMN_DENSE
           else -> throw IllegalArgumentException("Unknown enum value: $value")
         }
   }
