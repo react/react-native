@@ -19,9 +19,8 @@
  */
 
 import type ReactNativeElement from '../../dom/nodes/ReactNativeElement';
-import type IntersectionObserver, {
-  IntersectionObserverCallback,
-} from '../IntersectionObserver';
+import type IntersectionObserver from '../IntersectionObserver';
+import type {IntersectionObserverCallback} from '../IntersectionObserver';
 import type IntersectionObserverEntry from '../IntersectionObserverEntry';
 import type {NativeIntersectionObserverToken} from '../specs/NativeIntersectionObserver';
 

@@ -19,7 +19,8 @@
  */
 
 import type ReactNativeElement from '../../dom/nodes/ReactNativeElement';
-import type ResizeObserver, {
+import type ResizeObserver from '../ResizeObserver';
+import type {
   ResizeObserverBoxOptions,
   ResizeObserverCallback,
 } from '../ResizeObserver';
