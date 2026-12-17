@@ -266,6 +266,42 @@ YG_EXPORT void YGNodeStyleSetGridAutoRowMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+/**
+ * grid-template-areas, as the size of the template and the number of named
+ * areas in it. Set each area with YGNodeStyleSetGridTemplateArea.
+ *
+ * `"header header" "sidebar main"` has two rows, two columns and three areas.
+ * The caller checks that the template is valid: that its rows are equally
+ * long and every area is a rectangle.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateAreasCount(
+    YGNodeRef node,
+    size_t rowCount,
+    size_t columnCount,
+    size_t areaCount);
+
+/**
+ * A named area of grid-template-areas, as the grid lines that bound it, which
+ * are numbered from 1 as in grid-row-start. In the template above "header" is
+ * rows 1 to 2 and columns 1 to 3. The caller makes sure the lines are within
+ * the template and each end is after its start.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateArea(
+    YGNodeRef node,
+    size_t index,
+    const char* name,
+    int rowStart,
+    int rowEnd,
+    int columnStart,
+    int columnEnd);
+
+/**
+ * Places a grid item in a named area of its container's grid-template-areas,
+ * as `grid-area: <name>` does, in place of its grid-row and grid-column lines.
+ * NULL or "" places it by its lines again.
+ */
+YG_EXPORT void YGNodeStyleSetGridArea(YGNodeRef node, const char* name);
+
 YG_EXPORT void YGNodeStyleSetGridAutoFlow(
     YGNodeRef node,
     YGGridAutoFlow gridAutoFlow);

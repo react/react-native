@@ -12,6 +12,8 @@ import type {ArrayLike} from '../../utils/ArrayLikeUtils';
 
 import {createValueIterator} from '../../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 
 // IMPORTANT: The type definition for this module is defined in `HTMLCollection.js.flow`
 // because Flow only supports indexers in classes in declaration files.
@@ -23,7 +25,7 @@ const REUSABLE_PROPERTY_DESCRIPTOR: {...PropertyDescriptor, ...} = {
   writable: false,
 };
 
-export default class HTMLCollection<T> implements Iterable<T>, ArrayLike<T> {
+class HTMLCollection<T> implements Iterable<T>, ArrayLike<T> {
   _length: number;
 
   /**
@@ -84,13 +86,6 @@ export function createHTMLCollection<T>(
   return new HTMLCollection(elements);
 }
 
-export const HTMLCollection_public: typeof HTMLCollection =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function HTMLCollection() {
-    throw new TypeError(
-      "Failed to construct 'HTMLCollection': Illegal constructor",
-    );
-  };
+export default withIllegalConstructor(HTMLCollection) as typeof HTMLCollection;
 
-HTMLCollection_public.prototype = HTMLCollection.prototype;
+setWebInterfaceToStringTag(HTMLCollection.prototype, 'HTMLCollection');

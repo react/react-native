@@ -830,3 +830,42 @@ void YGNodeStyleSetGridAutoFlow(YGNodeRef node, YGGridAutoFlow gridAutoFlow) {
 YGGridAutoFlow YGNodeStyleGetGridAutoFlow(YGNodeConstRef node) {
   return unscopedEnum(resolveRef(node)->style().gridAutoFlow());
 }
+
+// GridTemplateAreas
+
+void YGNodeStyleSetGridTemplateAreasCount(
+    YGNodeRef node,
+    size_t rowCount,
+    size_t columnCount,
+    size_t areaCount) {
+  auto& areas = resolveRef(node)->style().mutableGridTemplateAreas();
+  areas.rowCount = rowCount;
+  areas.columnCount = columnCount;
+  areas.areas.resize(areaCount);
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+void YGNodeStyleSetGridTemplateArea(
+    YGNodeRef node,
+    size_t index,
+    const char* name,
+    int rowStart,
+    int rowEnd,
+    int columnStart,
+    int columnEnd) {
+  auto& areas = resolveRef(node)->style().mutableGridTemplateAreas().areas;
+  yoga::assertFatalWithNode(
+      resolveRef(node),
+      index < areas.size() && name != nullptr,
+      "Grid template area needs a name and an index below the count set with "
+      "YGNodeStyleSetGridTemplateAreasCount");
+  areas[index] = GridNamedArea{name, rowStart, rowEnd, columnStart, columnEnd};
+  resolveRef(node)->markDirtyAndPropagate();
+}
+
+// GridArea
+
+void YGNodeStyleSetGridArea(YGNodeRef node, const char* name) {
+  resolveRef(node)->style().setGridArea(name == nullptr ? "" : name);
+  resolveRef(node)->markDirtyAndPropagate();
+}

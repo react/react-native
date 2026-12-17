@@ -28,33 +28,27 @@ static inline Props::Shared cloneProps(
 
   PropsParserContext propsParserContext{
       shadowNode.getSurfaceId(), *shadowNode.getContextContainer()};
-  Props::Shared newProps;
+  if (!animatedProps.props.empty()) {
+    return shadowNode.getComponentDescriptor().cloneProps(
+        propsParserContext,
+        shadowNode.getProps(),
+        RawProps(animationbackend::packAnimatedPropsForClone(animatedProps)));
+  }
+
   if (animatedProps.rawProps) {
     if (ReactNativeFeatureFlags::enableFabricCommitBranching()) {
-      newProps = shadowNode.getComponentDescriptor().cloneProps(
+      return shadowNode.getComponentDescriptor().cloneProps(
           propsParserContext,
           shadowNode.getProps(),
           std::move(*animatedProps.rawProps));
-    } else {
-      newProps = shadowNode.getComponentDescriptor().cloneProps(
-          propsParserContext,
-          shadowNode.getProps(),
-          RawProps(*animatedProps.rawProps));
     }
-  } else {
-    newProps = shadowNode.getComponentDescriptor().cloneProps(
-        propsParserContext, shadowNode.getProps(), {});
+    return shadowNode.getComponentDescriptor().cloneProps(
+        propsParserContext,
+        shadowNode.getProps(),
+        RawProps(*animatedProps.rawProps));
   }
 
-  if (!animatedProps.props.empty()) {
-    if (auto viewProps = std::const_pointer_cast<BaseViewProps>(
-            std::dynamic_pointer_cast<const BaseViewProps>(newProps))) {
-      for (auto& animatedProp : animatedProps.props) {
-        cloneProp(*viewProps, *animatedProp);
-      }
-    }
-  }
-  return newProps;
+  return ShadowNodeFragment::propsPlaceholder();
 }
 
 // Combines two mutations of the same view from one frame.

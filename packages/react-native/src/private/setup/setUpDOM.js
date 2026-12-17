@@ -41,57 +41,47 @@ export default function setUpDOM() {
 
   polyfillGlobal(
     'DOMRectList',
-    () => require('../webapis/geometry/DOMRectList').DOMRectList_public,
+    () => require('../webapis/geometry/DOMRectList').default,
   );
 
   polyfillGlobal(
     'HTMLCollection',
-    () =>
-      require('../webapis/dom/oldstylecollections/HTMLCollection')
-        .HTMLCollection_public,
+    () => require('../webapis/dom/oldstylecollections/HTMLCollection').default,
   );
 
   polyfillGlobal(
     'NodeList',
-    () =>
-      require('../webapis/dom/oldstylecollections/NodeList').NodeList_public,
+    () => require('../webapis/dom/oldstylecollections/NodeList').default,
   );
 
   polyfillGlobal(
     'Node',
-    () => require('../webapis/dom/nodes/ReadOnlyNode').ReadOnlyNode_public,
+    () => require('../webapis/dom/nodes/ReadOnlyNode').default,
   );
 
   polyfillGlobal(
     'Document',
-    () =>
-      require('../webapis/dom/nodes/ReactNativeDocument')
-        .ReactNativeDocument_public,
+    () => require('../webapis/dom/nodes/ReactNativeDocument').default,
   );
 
   polyfillGlobal(
     'CharacterData',
-    () =>
-      require('../webapis/dom/nodes/ReadOnlyCharacterData')
-        .ReadOnlyCharacterData_public,
+    () => require('../webapis/dom/nodes/ReadOnlyCharacterData').default,
   );
 
   polyfillGlobal(
     'Text',
-    () => require('../webapis/dom/nodes/ReadOnlyText').ReadOnlyText_public,
+    () => require('../webapis/dom/nodes/ReadOnlyText').default,
   );
 
   polyfillGlobal(
     'Element',
-    () =>
-      require('../webapis/dom/nodes/ReadOnlyElement').ReadOnlyElement_public,
+    () => require('../webapis/dom/nodes/ReadOnlyElement').default,
   );
 
   polyfillGlobal(
     'HTMLElement',
-    () =>
-      require('../webapis/dom/nodes/ReactNativeElement')
-        .ReactNativeElement_public,
+    () => require('../webapis/dom/nodes/ReactNativeElement').default,
   );
 
   polyfillGlobal('Event', () => require('../webapis/dom/events/Event').default);

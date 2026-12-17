@@ -93,7 +93,9 @@ YG_ENUM_DECL(
 YG_ENUM_DECL(
     YGGridAutoFlow,
     YGGridAutoFlowRow,
-    YGGridAutoFlowRowDense)
+    YGGridAutoFlowRowDense,
+    YGGridAutoFlowColumn,
+    YGGridAutoFlowColumnDense)
 
 YG_ENUM_DECL(
     YGGridAutoRepeat,

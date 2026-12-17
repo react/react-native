@@ -18,6 +18,7 @@ import {
 } from '../../src/private/webapis/dom/events/EventHandlerAttributes';
 import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import DOMException from '../../src/private/webapis/errors/DOMException';
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import NativeFileReaderModule from './NativeFileReaderModule';
 import {toByteArray} from 'base64-js';
 
@@ -300,5 +301,7 @@ class FileReader extends EventTarget {
     setEventHandlerAttribute(this, 'progress', listener);
   }
 }
+
+setWebInterfaceToStringTag(FileReader.prototype, 'FileReader');
 
 export default FileReader;

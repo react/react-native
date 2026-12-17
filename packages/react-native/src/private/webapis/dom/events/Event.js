@@ -17,6 +17,7 @@ import type EventTarget from './EventTarget';
 import type {EventInitWithTimestamp} from './internals/EventInternals';
 
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import {
   BUBBLED_PROP_NAME_KEY,
   CAPTURED_PROP_NAME_KEY,
@@ -290,3 +291,5 @@ export type EventPhase =
   | (typeof Event)['BUBBLING_PHASE'];
 
 setPlatformObject(Event);
+
+setWebInterfaceToStringTag(Event.prototype, 'Event');

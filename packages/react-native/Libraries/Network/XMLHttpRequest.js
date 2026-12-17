@@ -24,6 +24,7 @@ import {
 } from '../../src/private/webapis/dom/events/EventHandlerAttributes';
 import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import {dispatchTrustedEvent} from '../../src/private/webapis/dom/events/internals/EventTargetInternals';
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import ProgressEvent from '../../src/private/webapis/xhr/events/ProgressEvent';
 import {type EventSubscription} from '../vendor/emitter/EventEmitter';
 
@@ -823,5 +824,11 @@ class XMLHttpRequest extends EventTarget {
     setEventHandlerAttribute(this, 'readystatechange', listener);
   }
 }
+
+setWebInterfaceToStringTag(
+  XMLHttpRequestEventTarget.prototype,
+  'XMLHttpRequestUpload',
+);
+setWebInterfaceToStringTag(XMLHttpRequest.prototype, 'XMLHttpRequest');
 
 export default XMLHttpRequest;

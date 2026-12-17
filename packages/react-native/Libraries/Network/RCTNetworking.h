@@ -45,8 +45,16 @@
  * Return an RCTNetworkTask for the specified request. This is useful for
  * invoking the React Native networking stack from within native code.
  */
+/**
+ * Creates a task that reports its own network events to the debugger.
+ */
 - (RCTNetworkTask *)networkTaskWithRequest:(NSURLRequest *)request
                            completionBlock:(RCTURLRequestCompletionBlock)completionBlock;
+
+/**
+ * Creates a task whose network events the caller reports to the debugger,
+ * under `devToolsRequestId`, with `RCTInspectorNetworkReporter`.
+ */
 - (RCTNetworkTask *)networkTaskWithDevToolsRequestId:(NSString *)devToolsRequestId
                                              request:(NSURLRequest *)request
                                      completionBlock:(RCTURLRequestCompletionBlock)completionBlock;

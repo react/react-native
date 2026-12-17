@@ -17,6 +17,7 @@
 #import <React/RCTHTTPRequestHandler.h>
 
 #import "RCTInspectorNetworkReporter.h"
+#import "RCTNetworkConversions.h"
 #import "RCTNetworkPlugins.h"
 #import "RCTNetworking+Internal.h"
 #import "RCTNetworking.h"
@@ -600,17 +601,8 @@ RCT_EXPORT_MODULE()
   };
 
   RCTURLRequestResponseBlock responseBlock = ^(NSURLResponse *response) {
-    NSDictionary<NSString *, NSString *> *headers;
-    NSInteger status;
-    if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
-      NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
-      headers = httpResponse.allHeaderFields ?: @{};
-      status = httpResponse.statusCode;
-    } else {
-      // Other HTTP-like request
-      headers = response.MIMEType ? @{@"Content-Type" : response.MIMEType} : @{};
-      status = 200;
-    }
+    NSDictionary<NSString *, NSString *> *headers = RCTHeadersFromURLResponse(response);
+    NSInteger status = RCTStatusCodeFromURLResponse(response);
     id responseURL = response.URL ? response.URL.absoluteString : [NSNull null];
     NSArray<id> *responseJSON = @[ task.requestID, @(status), headers, responseURL ];
 
@@ -763,7 +755,15 @@ RCT_EXPORT_MODULE()
 - (RCTNetworkTask *)networkTaskWithRequest:(NSURLRequest *)request
                            completionBlock:(RCTURLRequestCompletionBlock)completionBlock
 {
-  return [self networkTaskWithDevToolsRequestId:nil request:request completionBlock:completionBlock];
+  id<RCTURLRequestHandler> handler = [self handlerForRequest:request];
+  if (!handler) {
+    RCTLogError(@"No suitable URL request handler found for %@", request.URL);
+    return nil;
+  }
+
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:request handler:handler callbackQueue:_methodQueue];
+  task.completionBlock = completionBlock;
+  return task;
 }
 
 - (RCTNetworkTask *)networkTaskWithDevToolsRequestId:(NSString *)devToolsRequestId

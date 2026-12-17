@@ -60,7 +60,9 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
     });
 
     it('should define navigator as configurable and enumerable but not writable', () => {
-      expectGlobalDescriptorToMatch('navigator', {
+      const instance = globalThis.navigator;
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'navigator')).toEqual({
+        value: instance,
         enumerable: true,
         configurable: true,
         writable: false,
@@ -109,6 +111,139 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
   });
 
   describe('Web APIs', () => {
+    it('should define Web interface brands on their prototypes', () => {
+      for (const [name, constructor] of Object.entries({
+        AbortController,
+        AbortSignal,
+        Blob,
+        CharacterData,
+        CustomEvent,
+        Document,
+        DOMException,
+        DOMRect,
+        DOMRectList,
+        DOMRectReadOnly,
+        Element,
+        Event,
+        EventCounts,
+        EventTarget,
+        File,
+        FormData,
+        Headers,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMark,
+        PerformanceMeasure,
+        PerformanceObserver,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        Request,
+        Response,
+        TaskAttributionTiming,
+        Text,
+        URL,
+        URLSearchParams,
+        WebSocket,
+        XMLHttpRequest,
+      })) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: name,
+          writable: false,
+        });
+      }
+    });
+
+    it('should brand the XMLHttpRequest upload object', () => {
+      expect(String(new XMLHttpRequest().upload)).toBe(
+        '[object XMLHttpRequestUpload]',
+      );
+    });
+
+    it('should expose the public constructors on Web API prototypes', () => {
+      for (const constructor of [
+        AbortSignal,
+        CharacterData,
+        Document,
+        DOMRectList,
+        Element,
+        EventCounts,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMeasure,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        TaskAttributionTiming,
+        Text,
+      ]) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, 'constructor'),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: constructor,
+        });
+      }
+    });
+
+    describe('navigator', () => {
+      it('should expose navigator as an instance of the global Navigator', () => {
+        expect(globalThis.navigator).toBeInstanceOf(globalThis.Navigator);
+        expect(navigator.constructor).toBe(globalThis.Navigator);
+        expect(String(navigator)).toBe('[object Navigator]');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            globalThis.Navigator.prototype,
+            Symbol.toStringTag,
+          ),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: 'Navigator',
+          writable: false,
+        });
+      });
+
+      it('should not allow constructing a Navigator directly', () => {
+        expect(() => new globalThis.Navigator()).toThrow(
+          "Failed to construct 'Navigator': Illegal constructor",
+        );
+      });
+
+      it('should keep product as a writable own property', () => {
+        expect(Object.getOwnPropertyDescriptor(navigator, 'product')).toEqual({
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: 'ReactNative',
+        });
+      });
+    });
+
     describe('Structured data', () => {
       it('should provide DOMException', () => {
         const exception = new DOMException('message', 'DataCloneError');

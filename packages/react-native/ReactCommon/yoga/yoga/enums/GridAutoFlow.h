@@ -18,11 +18,13 @@ namespace facebook::yoga {
 enum class GridAutoFlow : uint8_t {
   Row = YGGridAutoFlowRow,
   RowDense = YGGridAutoFlowRowDense,
+  Column = YGGridAutoFlowColumn,
+  ColumnDense = YGGridAutoFlowColumnDense,
 };
 
 template <>
 constexpr int32_t ordinalCount<GridAutoFlow>() {
-  return 2;
+  return 4;
 }
 
 constexpr GridAutoFlow scopedEnum(YGGridAutoFlow unscoped) {

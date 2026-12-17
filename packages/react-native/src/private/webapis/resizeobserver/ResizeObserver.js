@@ -13,6 +13,7 @@ import type ResizeObserverEntry from './ResizeObserverEntry';
 
 import ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import * as ResizeObserverManager from './internals/ResizeObserverManager';
 
 export type ResizeObserverCallback = (
@@ -213,3 +214,5 @@ function normalizeBoxOption(
 
   return box;
 }
+
+setWebInterfaceToStringTag(ResizeObserver.prototype, 'ResizeObserver');

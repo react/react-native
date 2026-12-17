@@ -169,6 +169,10 @@ const char* YGGridAutoFlowToString(const YGGridAutoFlow value) {
       return "row";
     case YGGridAutoFlowRowDense:
       return "row-dense";
+    case YGGridAutoFlowColumn:
+      return "column";
+    case YGGridAutoFlowColumnDense:
+      return "column-dense";
   }
   return "unknown";
 }

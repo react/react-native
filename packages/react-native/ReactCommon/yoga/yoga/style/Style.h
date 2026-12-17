@@ -165,6 +165,8 @@ class YG_EXPORT Style {
   }
   void setMargin(Edge edge, Style::Length value) {
     pool_.store(margin_[yoga::to_underlying(edge)], value);
+    hasMargin_ = std::any_of(
+        margin_.begin(), margin_.end(), [](auto h) { return h.isDefined(); });
   }
 
   Style::Length position(Edge edge) const {
@@ -294,7 +296,21 @@ class YG_EXPORT Style {
     grid_.ensure().autoFlow = value;
   }
 
+  const GridTemplateAreas& gridTemplateAreas() const {
+    return grid_.get().templateAreas;
+  }
+  GridTemplateAreas& mutableGridTemplateAreas() {
+    return grid_.ensure().templateAreas;
+  }
+
   // Grid Item Properties
+  const std::string& gridArea() const {
+    return grid_.get().area;
+  }
+  void setGridArea(std::string value) {
+    grid_.ensure().area = std::move(value);
+  }
+
   const GridLine& gridColumnStart() const {
     return grid_.get().columnStart;
   }
@@ -527,6 +543,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(computeMargin(flexStartEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
@@ -535,6 +554,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(
                computeMargin(inlineStartEdge(axis, direction), direction),
                widthSize)
@@ -545,6 +567,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(computeMargin(flexEndEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
@@ -553,6 +578,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(
                computeMargin(inlineEndEdge(axis, direction), direction),
                widthSize)
@@ -683,6 +711,9 @@ class YG_EXPORT Style {
   }
 
   float computeMarginForAxis(FlexDirection axis, float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     // The total margin for a given axis does not depend on the direction
     // so hardcoding LTR here to avoid piping direction to this function
     return computeInlineStartMargin(axis, Direction::LTR, widthSize) +
@@ -964,17 +995,15 @@ class YG_EXPORT Style {
    * calculations.
    */
   FloatOptional resolve(StyleValueHandle handle, float referenceLength) const {
-    if (handle.isPoint()) {
-      return FloatOptional{pool_.getStoredValue(handle)};
+    if (!handle.isResolvableLength()) {
+      return FloatOptional{};
     }
-    if (handle.isPercent()) {
-      return FloatOptional{
-          pool_.getStoredValue(handle) * referenceLength * 0.01f};
-    }
-    return FloatOptional{};
+    return pool_.resolveLength(handle, referenceLength);
   }
 
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
+  // Whether any margin edge is set, so unset margins resolve to 0 at once
+  bool hasMargin_ : 1 = false;
   FlexDirection flexDirection_
       : bitCount<FlexDirection>() = FlexDirection::Column;
   Justify justifyContent_ : bitCount<Justify>() = Justify::FlexStart;
