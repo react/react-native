@@ -123,6 +123,39 @@ describe('<Modal>', () => {
         expect(wideScreen.height).toBeLessThan(narrowScreen.height);
       });
 
+      it('sizes the window around intrinsic content independently of its declaring view', () => {
+        const modalRef = createRef<HostInstance>();
+        const contentRef = createRef<HostInstance>();
+
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 60, height: 44}}>
+              <Modal ref={modalRef} contentSized={true}>
+                <View
+                  ref={contentRef}
+                  style={{alignSelf: 'flex-start', flexShrink: 1}}>
+                  <View style={{width: 180, height: 96}} />
+                  <View style={{width: 90, height: 44}} />
+                </View>
+              </Modal>
+            </View>,
+          );
+        });
+        Fantom.runOnUIThread(() => {
+          Fantom.enqueueModalSizeUpdate(modalRef, {width: 320, height: 240});
+        });
+        Fantom.runWorkLoop();
+
+        const windowFrame = nullthrows(
+          nullthrows(modalRef.current).firstElementChild,
+        ).getBoundingClientRect();
+        const contentFrame = nullthrows(
+          contentRef.current,
+        ).getBoundingClientRect();
+        expect([windowFrame.width, windowFrame.height]).toEqual([180, 140]);
+        expect([contentFrame.width, contentFrame.height]).toEqual([180, 140]);
+      });
+
       it('fills an explicitly sized container with flex content', () => {
         const modalRef = createRef<HostInstance>();
         const contentRef = createRef<HostInstance>();
@@ -146,6 +179,31 @@ describe('<Modal>', () => {
           contentRef.current,
         ).getBoundingClientRect();
         expect([width, height]).toEqual([160, 100]);
+      });
+
+      it('caps the window at the presenting bounds on both axes', () => {
+        const modalRef = createRef<HostInstance>();
+
+        Fantom.runTask(() => {
+          root.render(
+            <View style={{width: 60, height: 44}}>
+              <Modal
+                ref={modalRef}
+                contentSized={true}
+                style={{width: 360, height: 300}}
+              />
+            </View>,
+          );
+        });
+        Fantom.runOnUIThread(() => {
+          Fantom.enqueueModalSizeUpdate(modalRef, {width: 320, height: 240});
+        });
+        Fantom.runWorkLoop();
+
+        const {width, height} = nullthrows(
+          nullthrows(modalRef.current).firstElementChild,
+        ).getBoundingClientRect();
+        expect([width, height]).toEqual([320, 240]);
       });
 
       it('forwards window prop changes while content remains empty', () => {
@@ -227,7 +285,7 @@ describe('<Modal>', () => {
             .toJSX(),
         ).toEqual(
           <rn-modalHostView>
-            <rn-view flexShrink="1" />
+            <rn-view />
           </rn-modalHostView>,
         );
       });
