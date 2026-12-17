@@ -14,6 +14,8 @@ import android.animation.ObjectAnimator
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -38,7 +40,7 @@ import com.facebook.react.common.ReactConstants
  * during development. It sits below the status bar, keeps clear of the side insets, and animates in
  * and out. Banners stack: while several are visible, each sits below those with a lower stack
  * level. The dev loading banner is one; each instance hosts one capsule at a time, and subclasses
- * shape theirs through the open members. UI thread only.
+ * shape theirs through the open members. Each banner is used only on the thread of its [handler].
  */
 internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceDevHelper) {
   /**
@@ -58,12 +60,18 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
   private var showTimeMs = 0L
   // The capsule's own top offset, before any banner stacked above it pushes it down.
   private var topOffsetPx = 0
+  // The capsule's height once laid out, 0 while hidden. Banners stacked below read it from their
+  // own threads.
+  @Volatile private var heightPx = 0
 
   /** Whether the capsule is on screen or animating out. */
   val isVisible: Boolean
     get() = popup?.isShowing == true
 
   // Hooks for subclasses, each with the loading banner's behavior by default.
+
+  /** The handler of the thread that the banner and its window run on. */
+  open val handler: Handler = Handler(Looper.getMainLooper())
 
   /** The window type of the banner's popup; sub panels sit above panels. */
   protected open val windowLayoutType: Int = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
@@ -213,9 +221,13 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
       }
       this.textView = textView
       this.popup = popup
-      visibleBanners.add(this)
+      pill.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> heightPx = view.height }
+      synchronized(visibleBanners) { visibleBanners.add(this) }
       // The capsule's height is known once it has been laid out.
-      pill.post { updateOtherBanners() }
+      pill.post {
+        heightPx = pill.height
+        updateOtherBanners()
+      }
       animateIn(pill)
       if (content !== pill) {
         content.alpha = 0f
@@ -294,7 +306,8 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
                     textView = null
                     this@DevBanner.pill = null
                   }
-                  visibleBanners.remove(this@DevBanner)
+                  heightPx = 0
+                  synchronized(visibleBanners) { visibleBanners.remove(this@DevBanner) }
                   updateOtherBanners()
                 }
               }
@@ -377,14 +390,15 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
 
   private fun stackOffsetPx(): Int {
     val pill = pill ?: return 0
-    return visibleBanners.sumOf {
-      val other = it.pill
-      if (it !== this && other != null && it.stackLevel < stackLevel) {
-        other.height + dpToPx(pill, STACK_SPACING_DP)
-      } else {
-        0
-      }
-    }
+    return synchronized(visibleBanners) { visibleBanners.toList() }
+        .sumOf { banner ->
+          val otherHeightPx = banner.heightPx
+          if (banner !== this && otherHeightPx > 0 && banner.stackLevel < stackLevel) {
+            otherHeightPx + dpToPx(pill, STACK_SPACING_DP)
+          } else {
+            0
+          }
+        }
   }
 
   // Moves the capsule under the banners stacked above it. A dimming banner is never pushed down.
@@ -397,9 +411,14 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
   }
 
   private fun updateOtherBanners() {
-    for (banner in visibleBanners.toList()) {
-      if (banner !== this) {
+    for (banner in synchronized(visibleBanners) { visibleBanners.toList() }) {
+      if (banner === this) {
+        continue
+      }
+      if (banner.handler.looper == Looper.myLooper()) {
         banner.updatePlacement()
+      } else {
+        banner.handler.post { banner.updatePlacement() }
       }
     }
   }
@@ -414,7 +433,8 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
     private const val STACK_SPACING_DP = 12f
     private val DIMMING_COLOR = Color.argb(51, 0, 0, 0)
 
-    // The banners currently shown, so one can stack below another. Touched on the UI thread only.
+    // The banners currently shown, so one can stack below another. Banners on different threads
+    // share it, under its lock.
     private val visibleBanners = mutableListOf<DevBanner>()
 
     private fun setHiddenPivot(pill: View) {

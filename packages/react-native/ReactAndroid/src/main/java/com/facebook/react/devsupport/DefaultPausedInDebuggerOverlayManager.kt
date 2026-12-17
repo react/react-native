@@ -19,7 +19,6 @@ import android.text.style.StyleSpan
 import android.view.View
 import android.view.WindowManager
 import com.facebook.react.R
-import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.devsupport.interfaces.PausedInDebuggerOverlayManager
 
@@ -34,14 +33,14 @@ internal class DefaultPausedInDebuggerOverlayManager(
       message: String,
       listener: DevSupportManager.PausedInDebuggerOverlayCommandListener,
   ) {
-    UiThreadUtil.runOnUiThread {
+    banner.handler.post {
       banner.onResume = { listener.onResume() }
       banner.show()
     }
   }
 
   override fun hidePausedInDebuggerOverlay() {
-    UiThreadUtil.runOnUiThread { banner.hide() }
+    banner.handler.post { banner.hide() }
   }
 }
 
@@ -53,6 +52,10 @@ internal class DefaultPausedInDebuggerOverlayManager(
 internal class PausedDevBanner(
     private val reactInstanceDevHelper: ReactInstanceDevHelper,
 ) : DevBanner(reactInstanceDevHelper) {
+  // The inspector thread, so the banner is drawn and takes taps while the main thread is blocked,
+  // e.g. by JavaScript paused on it.
+  override val handler = InspectorThread.handler
+
   var onResume: (() -> Unit)? = null
 
   fun show() {
