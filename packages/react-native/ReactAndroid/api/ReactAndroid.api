@@ -2485,6 +2485,8 @@ public final class com/facebook/react/modules/blob/BlobModule : com/facebook/fbr
 	public fun addNetworkingHandler ()V
 	public fun addWebSocketHandler (D)V
 	public fun createFromParts (Lcom/facebook/react/bridge/ReadableArray;Ljava/lang/String;)V
+	public fun createFromPartsWithBuffer (Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ArrayBuffer;Ljava/lang/String;)D
+	public fun getArrayBuffer (Ljava/lang/String;DD)Lcom/facebook/react/bridge/ArrayBuffer;
 	public fun getBindingsInstaller ()Lcom/facebook/react/turbomodule/core/interfaces/BindingsInstallerHolder;
 	public final fun getLengthOfBlob (Ljava/lang/String;)J
 	public fun getTypedExportedConstants ()Ljava/util/Map;

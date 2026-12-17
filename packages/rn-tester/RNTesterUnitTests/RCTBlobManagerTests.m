@@ -7,10 +7,21 @@
 
 #import <XCTest/XCTest.h>
 
+#import <React/RCTArrayBuffer.h>
 #import <React/RCTBlobManager.h>
 #import <React/RCTMockDef.h>
 
 RCT_MOCK_REF(RCTBlobManager, dispatch_async);
+
+@interface RCTBlobManager (NativeBlobModuleSpec)
+
+- (NSNumber *)createFromPartsWithBuffer:(NSArray<NSDictionary<NSString *, id> *> *)parts
+                                 buffer:(RCTArrayBuffer *)buffer
+                                 withId:(NSString *)blobId;
+
+- (RCTArrayBuffer *)getArrayBuffer:(NSString *)blobId offset:(double)offset size:(double)size;
+
+@end
 
 @interface RCTBlobManagerTests : XCTestCase
 
@@ -109,6 +120,118 @@ static void dispatch_async_mock([[maybe_unused]] dispatch_queue_t queue, dispatc
   XCTAssertTrue([expectedData isEqualToData:result]);
 
   RCT_MOCK_RESET(RCTBlobManager, dispatch_async);
+}
+
+- (void)testCreateFromPartsWithBuffer
+{
+  const uint8_t bytes[] = {10, 20, 30, 40, 50};
+  RCTArrayBuffer *buffer = [RCTArrayBuffer arrayBufferWithCopiedBytes:bytes length:sizeof(bytes)];
+  NSString *stringData = @"caf\u00e9 \U0001F63A";
+  NSArray<NSDictionary<NSString *, id> *> *parts = @[
+    @{@"type" : @"buffer", @"offset" : @3, @"size" : @2},
+    @{@"type" : @"string", @"data" : stringData},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @4, @"size" : @8}},
+    @{@"type" : @"buffer", @"offset" : @0, @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @5, @"size" : @0},
+  ];
+  NSString *resultId = [NSUUID UUID].UUIDString;
+
+  NSNumber *size = [_module createFromPartsWithBuffer:parts buffer:buffer withId:resultId];
+  memset(buffer.mutableBytes, 0, buffer.length);
+
+  NSMutableData *expectedData = [NSMutableData new];
+  [expectedData appendBytes:bytes + 3 length:2];
+  [expectedData appendData:[stringData dataUsingEncoding:NSUTF8StringEncoding]];
+  [expectedData appendData:[_data subdataWithRange:NSMakeRange(4, 8)]];
+  [expectedData appendBytes:bytes length:1];
+
+  XCTAssertEqualObjects(size, @(expectedData.length));
+  XCTAssertEqualObjects([_module resolve:resultId offset:0 size:-1], expectedData);
+}
+
+- (void)testCreateFromPartsWithBufferStoresEmptyBlob
+{
+  RCTArrayBuffer *empty = [RCTArrayBuffer arrayBufferWithLength:0];
+  NSString *noPartsId = [NSUUID UUID].UUIDString;
+  NSString *emptyPartsId = [NSUUID UUID].UUIDString;
+  NSArray<NSDictionary<NSString *, id> *> *emptyParts = @[
+    @{@"type" : @"buffer", @"offset" : @0, @"size" : @0},
+    @{@"type" : @"string", @"data" : @""},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @(_data.length), @"size" : @0}},
+  ];
+
+  XCTAssertEqualObjects([_module createFromPartsWithBuffer:@[] buffer:empty withId:noPartsId], @0);
+  XCTAssertEqualObjects([_module resolve:noPartsId offset:0 size:-1], [NSData data]);
+  XCTAssertEqualObjects([_module createFromPartsWithBuffer:emptyParts buffer:empty withId:emptyPartsId], @0);
+  XCTAssertEqualObjects([_module resolve:emptyPartsId offset:0 size:-1], [NSData data]);
+}
+
+- (void)testCreateFromPartsWithBufferRejectsInvalidParts
+{
+  RCTArrayBuffer *buffer = [RCTArrayBuffer arrayBufferWithLength:4];
+  NSArray<NSDictionary<NSString *, id> *> *invalidParts = @[
+    @{@"type" : @"buffer", @"offset" : @2, @"size" : @3},
+    @{@"type" : @"buffer", @"offset" : @5, @"size" : @0},
+    @{@"type" : @"buffer", @"offset" : @-1, @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @0, @"size" : @-1},
+    @{@"type" : @"buffer", @"offset" : @0.5, @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @0, @"size" : @1.5},
+    @{@"type" : @"buffer", @"offset" : @(NAN), @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @0, @"size" : @(INFINITY)},
+    @{@"type" : @"buffer", @"offset" : @1e300, @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @0},
+    @{@"type" : @"buffer", @"size" : @1},
+    @{@"type" : @"buffer", @"offset" : @"0", @"size" : @1},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : @"missing", @"offset" : @0, @"size" : @1}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @1, @"size" : @(_data.length)}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @0, @"size" : @-1}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @0.5, @"size" : @1}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @(NAN), @"size" : @1}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"offset" : @0}},
+    @{@"type" : @"blob", @"data" : @{@"blobId" : _blobId, @"size" : @1}},
+    @{@"type" : @"blob", @"data" : @{@"offset" : @0, @"size" : @1}},
+    @{@"type" : @"blob"},
+    @{@"type" : @"unknown"},
+  ];
+
+  for (NSDictionary<NSString *, id> *part in invalidParts) {
+    NSString *resultId = [NSUUID UUID].UUIDString;
+    NSArray<NSDictionary<NSString *, id> *> *parts = @[ @{@"type" : @"string", @"data" : @"a"}, part ];
+    XCTAssertThrows([_module createFromPartsWithBuffer:parts buffer:buffer withId:resultId], @"%@", part);
+    XCTAssertNil([_module resolve:resultId offset:0 size:-1]);
+  }
+}
+
+- (void)testGetArrayBuffer
+{
+  NSData *original = [_data copy];
+
+  RCTArrayBuffer *whole = [_module getArrayBuffer:_blobId offset:0 size:original.length];
+  XCTAssertEqualObjects([NSData dataWithBytes:whole.mutableBytes length:whole.length], original);
+
+  RCTArrayBuffer *range = [_module getArrayBuffer:_blobId offset:30 size:50];
+  XCTAssertEqualObjects(
+      [NSData dataWithBytes:range.mutableBytes length:range.length], [original subdataWithRange:NSMakeRange(30, 50)]);
+
+  memset(whole.mutableBytes, 0, whole.length);
+  memset(range.mutableBytes, 0, range.length);
+  XCTAssertEqualObjects([_module resolve:_blobId offset:0 size:-1], original);
+
+  RCTArrayBuffer *emptyAtEnd = [_module getArrayBuffer:_blobId offset:original.length size:0];
+  XCTAssertNotNil(emptyAtEnd);
+  XCTAssertEqual(emptyAtEnd.length, 0UL);
+
+  XCTAssertNil([_module getArrayBuffer:@"missing" offset:0 size:1]);
+  XCTAssertNil([_module getArrayBuffer:@"missing" offset:0 size:0]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:1 size:original.length]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:original.length + 1 size:0]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:-1 size:1]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:0 size:-1]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:NAN size:1]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:0.5 size:1]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:0 size:1.5]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:INFINITY size:0]);
+  XCTAssertNil([_module getArrayBuffer:_blobId offset:0 size:1e300]);
 }
 
 @end

@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <limits>
+#include <span>
 #include <utility>
 
 namespace facebook::react {
@@ -42,11 +43,7 @@ class BlobCollector : public jsi::HostObject {
 
 /// Converts a JavaScript offset/size to an index, rejecting values that are not
 /// non-negative integers representable as `std::size_t`.
-std::optional<std::size_t> toBlobIndex(const jsi::Value& value) {
-  if (!value.isNumber()) {
-    return std::nullopt;
-  }
-  const double number = value.getNumber();
+std::optional<std::size_t> toBlobIndex(double number) {
   // `!(number >= 0)` also rejects NaN. The size_t maximum rounds up to a power
   // of two as a double, so `<` keeps the cast in range.
   if (!(number >= 0) ||
@@ -56,6 +53,26 @@ std::optional<std::size_t> toBlobIndex(const jsi::Value& value) {
   }
   return static_cast<std::size_t>(number);
 }
+
+std::optional<std::size_t> toBlobIndex(const jsi::Value& value) {
+  return value.isNumber() ? toBlobIndex(value.getNumber()) : std::nullopt;
+}
+
+class BlobBytes : public jsi::MutableBuffer {
+ public:
+  explicit BlobBytes(std::vector<uint8_t> bytes) : bytes_(std::move(bytes)) {}
+
+  size_t size() const override {
+    return bytes_.size();
+  }
+
+  uint8_t* data() override {
+    return bytes_.data();
+  }
+
+ private:
+  std::vector<uint8_t> bytes_;
+};
 
 } // namespace
 
@@ -100,10 +117,13 @@ void BlobModule::sendOverSocket(
   throw jsi::JSError(rt, "BlobModule: WebSocket blobs are not supported");
 }
 
-void BlobModule::createFromParts(
+namespace {
+
+std::vector<uint8_t> bytesFromParts(
     jsi::Runtime& rt,
-    jsi::Array parts,
-    const std::string& withId) {
+    const jsi::Array& parts,
+    const jsi::ArrayBuffer* buffer,
+    const BlobStore& store) {
   std::vector<uint8_t> bytes;
   const auto count = parts.size(rt);
   for (size_t i = 0; i < count; ++i) {
@@ -113,18 +133,69 @@ void BlobModule::createFromParts(
       auto text = part.getProperty(rt, "data").asString(rt).utf8(rt);
       bytes.insert(bytes.end(), text.begin(), text.end());
     } else if (type == "blob") {
-      auto data = resolveBlobData(
-          rt, part.getProperty(rt, "data").asObject(rt), *store_);
+      auto data =
+          resolveBlobData(rt, part.getProperty(rt, "data").asObject(rt), store);
       if (!data) {
         throw jsi::JSError(
             rt, "BlobModule: createFromParts references an invalid blob");
       }
       bytes.insert(bytes.end(), data->begin(), data->end());
+    } else if (type == "buffer" && buffer != nullptr) {
+      auto offset = toBlobIndex(part.getProperty(rt, "offset"));
+      auto size = toBlobIndex(part.getProperty(rt, "size"));
+      const auto bufferSize = buffer->size(rt);
+      if (!offset || !size || *offset > bufferSize ||
+          *size > bufferSize - *offset) {
+        throw jsi::JSError(
+            rt, "BlobModule: buffer part range is outside the buffer");
+      }
+      if (*size > 0) {
+        auto range =
+            std::span(buffer->data(rt), bufferSize).subspan(*offset, *size);
+        bytes.insert(bytes.end(), range.begin(), range.end());
+      }
     } else {
       throw jsi::JSError(rt, "BlobModule: invalid type for blob: " + type);
     }
   }
+  return bytes;
+}
+
+} // namespace
+
+void BlobModule::createFromParts(
+    jsi::Runtime& rt,
+    jsi::Array parts,
+    const std::string& withId) {
+  store_->store(withId, bytesFromParts(rt, parts, nullptr, *store_));
+}
+
+double BlobModule::createFromPartsWithBuffer(
+    jsi::Runtime& rt,
+    jsi::Array parts,
+    jsi::ArrayBuffer buffer,
+    const std::string& withId) {
+  auto bytes = bytesFromParts(rt, parts, &buffer, *store_);
+  const auto size = static_cast<double>(bytes.size());
   store_->store(withId, std::move(bytes));
+  return size;
+}
+
+std::optional<jsi::ArrayBuffer> BlobModule::getArrayBuffer(
+    jsi::Runtime& rt,
+    const std::string& blobId,
+    double offset,
+    double size) {
+  auto start = toBlobIndex(offset);
+  auto length = toBlobIndex(size);
+  if (!start || !length) {
+    return std::nullopt;
+  }
+  auto bytes = store_->resolve(blobId, *start, *length);
+  if (!bytes) {
+    return std::nullopt;
+  }
+  return jsi::ArrayBuffer(rt, std::make_shared<BlobBytes>(std::move(*bytes)));
 }
 
 void BlobModule::release(jsi::Runtime& /*rt*/, const std::string& blobId) {
