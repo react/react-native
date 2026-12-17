@@ -25,6 +25,20 @@ export interface Spec extends TurboModule {
     parts: Array<UnsafeObject>,
     withId: string,
   ) => void;
+  // Synchronous. A part of type 'buffer' holds an {offset, size} range of
+  // `buffer`. Returns the size of the created blob in bytes.
+  readonly createFromPartsWithBuffer?: (
+    parts: Array<UnsafeObject>,
+    buffer: ArrayBuffer,
+    withId: string,
+  ) => number;
+  // Returns a copy of the byte range, or null when the blob is not stored or
+  // the range is outside it.
+  readonly getArrayBuffer?: (
+    blobId: string,
+    offset: number,
+    size: number,
+  ) => ?ArrayBuffer;
   readonly release: (blobId: string) => void;
 }
 
@@ -56,6 +70,8 @@ if (NativeModule != null) {
     createFromParts(parts: Array<UnsafeObject>, withId: string): void {
       NativeModule.createFromParts(parts, withId);
     },
+    createFromPartsWithBuffer: NativeModule.createFromPartsWithBuffer,
+    getArrayBuffer: NativeModule.getArrayBuffer,
     release(blobId: string): void {
       NativeModule.release(blobId);
     },

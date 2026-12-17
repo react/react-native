@@ -23,8 +23,13 @@ export type BlobData = {
   ...
 };
 
+export type BlobEndingType = 'transparent' | 'native';
+
 export type BlobOptions = {
-  type: string,
-  lastModified: number,
+  type?: string,
+  lastModified?: number,
+  endings?: BlobEndingType,
   ...
 };
+
+export type BlobBufferSource = ArrayBuffer | $ArrayBufferView;
