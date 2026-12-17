@@ -1504,17 +1504,23 @@ public class FabricUIManager
   /**
    * A synchronous TextInput change event runs JS on the UI thread. Run the view commands it sends
    * (e.g. setTextAndSelection) now, so the corrected text is drawn in the same frame.
+   *
+   * <p>Only view commands run here, as on iOS. Other mount items wait for the DISPATCH_UI frame
+   * callback, because this can be called at any point of the UI thread call stack.
    */
   private void maybeDispatchViewCommandsOnUiThread() {
     if (!ReactNativeFeatureFlags.enableSynchronousTextInputChange()
-        || !UiThreadUtil.isOnUiThread()) {
+        || ReactNativeFeatureFlags.disableEarlyViewCommandExecution()
+        || !UiThreadUtil.isOnUiThread()
+        || mDestroyed
+        || !mDispatchUIFrameCallback.mIsMountingEnabled) {
       return;
     }
     Runnable runnable =
         new GuardedRunnable(mReactApplicationContext) {
           @Override
           public void runGuarded() {
-            mMountItemDispatcher.tryDispatchMountItems();
+            mMountItemDispatcher.dispatchViewCommandMountItems();
           }
         };
     runnable.run();
