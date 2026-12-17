@@ -12,6 +12,7 @@
 #include <yoga/algorithm/TrailingPosition.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/algorithm/grid/TrackSizing.h>
+#include <algorithm>
 #include <span>
 
 namespace facebook::yoga {
@@ -130,6 +131,17 @@ void calculateGridLayoutInternal(
 
     if (!widthIsDefinite) {
       auto totalTrackWidth = trackSizing.getTotalBaseSize(Dimension::Width);
+      // The columns were sized without a width, so their total is the
+      // max-content width. A fit-content width is min(max-content,
+      // max(min-content, available)) (css-sizing-3 §2.1). The rows depend on
+      // the columns, so size the tracks again at a clamped width.
+      if (widthSizingMode == SizingMode::FitContent &&
+          totalTrackWidth > availableInnerWidth) {
+        totalTrackWidth =
+            std::max(availableInnerWidth, trackSizing.getMinContentWidth());
+        trackSizing.setContainerInnerWidth(totalTrackWidth);
+        trackSizing.runGridSizingAlgorithm();
+      }
       containerInnerWidth = boundContentBoxAxis(
           node,
           FlexDirection::Row,

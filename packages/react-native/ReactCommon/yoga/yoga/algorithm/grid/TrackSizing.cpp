@@ -86,6 +86,9 @@ void TrackSizing::runTrackSizing(
   initializeTrackSizes(dimension);
   // Step 2: Resolve Intrinsic Track Sizes
   resolveIntrinsicTrackSizes(dimension);
+  if (dimension == Dimension::Width) {
+    minContentWidth = getTotalBaseSize(Dimension::Width);
+  }
   // Step 3: Maximize Track Sizes
   maximizeTrackSizes(dimension);
   // Step 4: Expand Flexible Tracks
@@ -736,9 +739,13 @@ void TrackSizing::maximizeTrackSizes(Dimension dimension) {
   // the available height. That holds when the container has a max-height
   // too: §11.6 would size the rows again within it, but Chrome and WebKit do
   // not, and let them overflow.
+  //
+  // A fit-content width is the max-content width clamped by the available
+  // width. The columns grow to their limits to find the max-content width,
+  // and fill the width once the container has clamped it.
   if (sizingMode == SizingMode::MaxContent ||
       (sizingMode == SizingMode::FitContent &&
-       dimension == Dimension::Height)) {
+       (dimension == Dimension::Height || yoga::isUndefined(containerSize)))) {
     for (auto& track : tracks) {
       track.baseSize = track.growthLimit;
     }
