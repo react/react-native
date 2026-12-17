@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<36b07d397dc08ee97d3b6d9e29151837>>
+ * @generated SignedSource<<1a72c20775fb4a096dbb3f92d86049fb>>
  */
 
 /**
@@ -33,8 +33,6 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool deferPreparedLayoutReactTagsToMountAndroid() = 0;
   virtual bool deferTextInputTruncationIOS() = 0;
   virtual bool disableEarlyViewCommandExecution() = 0;
-  virtual bool disableIdleEventDispatchFrameCallbackRearmAndroid() = 0;
-  virtual bool disableIdleMountItemFrameCallbackRearmAndroid() = 0;
   virtual bool disableMountItemReorderingAndroid() = 0;
   virtual bool enableAccessibilityOrder() = 0;
   virtual bool enableAccumulatedUpdatesInRawPropsAndroid() = 0;

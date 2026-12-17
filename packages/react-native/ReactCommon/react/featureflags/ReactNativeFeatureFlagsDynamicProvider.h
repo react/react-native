@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3fb487deb2b0ffd42d5d7a48bbf661b2>>
+ * @generated SignedSource<<12889b2e7c10f3393a5c7ab05d33db10>>
  */
 
 /**
@@ -99,24 +99,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableEarlyViewCommandExecution();
-  }
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    auto value = values_["disableIdleEventDispatchFrameCallbackRearmAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableIdleEventDispatchFrameCallbackRearmAndroid();
-  }
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid() override {
-    auto value = values_["disableIdleMountItemFrameCallbackRearmAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableIdleMountItemFrameCallbackRearmAndroid();
   }
 
   bool disableMountItemReorderingAndroid() override {

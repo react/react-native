@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<130ba5ae1e7db10d5af4bcadc1abee76>>
+ * @generated SignedSource<<a54e8096a53ca89db4561430fb8bc27c>>
  */
 
 /**
@@ -30,8 +30,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
-  private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
-  private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableMountItemReorderingAndroidCache: Boolean? = null
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
@@ -188,26 +186,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.disableEarlyViewCommandExecution()
       accessedFeatureFlags.add("disableEarlyViewCommandExecution")
       disableEarlyViewCommandExecutionCache = cached
-    }
-    return cached
-  }
-
-  override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean {
-    var cached = disableIdleEventDispatchFrameCallbackRearmAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableIdleEventDispatchFrameCallbackRearmAndroid()
-      accessedFeatureFlags.add("disableIdleEventDispatchFrameCallbackRearmAndroid")
-      disableIdleEventDispatchFrameCallbackRearmAndroidCache = cached
-    }
-    return cached
-  }
-
-  override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean {
-    var cached = disableIdleMountItemFrameCallbackRearmAndroidCache
-    if (cached == null) {
-      cached = currentProvider.disableIdleMountItemFrameCallbackRearmAndroid()
-      accessedFeatureFlags.add("disableIdleMountItemFrameCallbackRearmAndroid")
-      disableIdleMountItemFrameCallbackRearmAndroidCache = cached
     }
     return cached
   }
