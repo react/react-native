@@ -21,6 +21,9 @@
 #include <jsi/jsi.h>
 #include <logger/react_native_log.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/io/BlobModule.h>
+#include <react/io/BlobStore.h>
+#include <react/io/FileReaderModule.h>
 #include <react/io/ImageLoaderModule.h>
 #include <react/logging/DefaultOnJsErrorHandler.h>
 #include <react/nativemodule/cputime/NativeCPUTime.h>
@@ -148,7 +151,8 @@ TesterAppDelegate::TesterAppDelegate(
   runLoopObserverManager_ = std::make_shared<RunLoopObserverManager>();
 
   TurboModuleProviders turboModuleProviders{
-      [&](const std::string& name,
+      [&, blobStore = std::make_shared<BlobStore>()](
+          const std::string& name,
           const std::shared_ptr<CallInvoker>& jsInvoker)
           -> std::shared_ptr<TurboModule> {
         if (name == NativeFantom::kModuleName) {
@@ -160,6 +164,10 @@ TesterAppDelegate::TesterAppDelegate(
         } else if (name == ImageLoaderModule::kModuleName) {
           return std::make_shared<ImageLoaderModule>(
               jsInvoker, mountingManager_->getImageLoader());
+        } else if (name == BlobModule::kModuleName) {
+          return std::make_shared<BlobModule>(jsInvoker, blobStore);
+        } else if (name == FileReaderModule::kModuleName) {
+          return std::make_shared<FileReaderModule>(jsInvoker, blobStore);
         } else {
           return nullptr;
         }

@@ -2239,6 +2239,8 @@ protocol NativeAppearanceSpec : public NSObjectRCTBridgeModule, public RCTTurboM
 }
 
 protocol NativeBlobModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
+  public virtual NSNumber* createFromPartsWithBuffer:buffer:withId:(NSArray* parts, RCTArrayBuffer* buffer, NSString* withId);
+  public virtual RCTArrayBuffer* _Nullable getArrayBuffer:offset:size:(NSString* blobId, double offset, double size);
   public virtual facebook::react::ModuleConstants<JS::NativeBlobModule::Constants> constantsToExport();
   public virtual facebook::react::ModuleConstants<JS::NativeBlobModule::Constants> getConstants();
   public virtual void addNetworkingHandler();

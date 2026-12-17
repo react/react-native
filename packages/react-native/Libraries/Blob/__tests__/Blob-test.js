@@ -10,16 +10,89 @@
 
 'use strict';
 
-jest.mock('../../BatchedBridge/NativeModules', () => ({
-  __esModule: true,
-  default: {
-    BlobModule: require('../__mocks__/BlobModule').default,
-  },
-}));
+import typeof DOMExceptionT from '../../../src/private/webapis/errors/DOMException';
+import typeof BlobT from '../Blob';
 
-const Blob = require('../Blob').default;
+type NativePart =
+  | {type: 'blob', data: {blobId: string, offset: number, size: number}}
+  | {type: 'string', data: string}
+  | {type: 'buffer', offset: number, size: number};
+
+function createInMemoryBlobModule(store: Map<string, Uint8Array>) {
+  function read(blobId: string, offset: number, size: number): ?Uint8Array {
+    const stored = store.get(blobId);
+    if (
+      stored == null ||
+      offset < 0 ||
+      size < 0 ||
+      offset + size > stored.byteLength
+    ) {
+      return null;
+    }
+    return stored.slice(offset, offset + size);
+  }
+
+  return {
+    ...require('../__mocks__/BlobModule').default,
+    createFromPartsWithBuffer(
+      parts: Array<NativePart>,
+      buffer: ArrayBuffer,
+      blobId: string,
+    ): number {
+      const chunks = parts.map(part => {
+        if (part.type === 'string') {
+          return Uint8Array.from(global.Buffer.from(part.data, 'utf8'));
+        }
+        if (part.type === 'buffer') {
+          return new Uint8Array(buffer, part.offset, part.size);
+        }
+        const {blobId: partBlobId, offset, size} = part.data;
+        const bytes = read(partBlobId, offset, size);
+        if (bytes == null) {
+          throw new Error('Invalid blob part');
+        }
+        return bytes;
+      });
+      const combined = new Uint8Array(
+        chunks.reduce((total, chunk) => total + chunk.byteLength, 0),
+      );
+      let cursor = 0;
+      for (const chunk of chunks) {
+        combined.set(chunk, cursor);
+        cursor += chunk.byteLength;
+      }
+      store.set(blobId, combined);
+      return combined.byteLength;
+    },
+    getArrayBuffer(blobId: string, offset: number, size: number): ?ArrayBuffer {
+      const buffer = read(blobId, offset, size)?.buffer;
+      return buffer instanceof ArrayBuffer ? buffer : null;
+    },
+  };
+}
 
 describe('Blob', function () {
+  let Blob: BlobT;
+  let DOMException: DOMExceptionT;
+
+  function loadWithBlobModule(BlobModule: {...}) {
+    jest.resetModules();
+    jest.doMock('../../BatchedBridge/NativeModules', () => ({
+      __esModule: true,
+      default: {
+        BlobModule,
+        FileReaderModule: require('../__mocks__/FileReaderModule').default,
+      },
+    }));
+    Blob = require('../Blob').default;
+    DOMException =
+      require('../../../src/private/webapis/errors/DOMException').default;
+  }
+
+  beforeEach(() => {
+    loadWithBlobModule(require('../__mocks__/BlobModule').default);
+  });
+
   it('should create empty blob', () => {
     const blob = new Blob();
     expect(blob).toBeInstanceOf(Blob);
@@ -157,5 +230,220 @@ describe('Blob', function () {
     blob.close();
 
     expect(() => blob.size).toThrow();
+  });
+
+  describe('binary parts and read methods', () => {
+    let store: Map<string, Uint8Array>;
+
+    beforeEach(() => {
+      store = new Map();
+      loadWithBlobModule(createInMemoryBlobModule(store));
+    });
+
+    test('passes binary parts to the native module as ranges of one buffer', () => {
+      const blobModule = createInMemoryBlobModule(store);
+      const createFromPartsWithBuffer = jest.spyOn(
+        blobModule,
+        'createFromPartsWithBuffer',
+      );
+      loadWithBlobModule(blobModule);
+
+      const bytes = new Uint8Array([1, 2, 3]);
+      const single = new Blob([bytes]);
+      const [singleParts, singleBuffer] =
+        createFromPartsWithBuffer.mock.calls[0];
+      expect(singleParts).toEqual([{type: 'buffer', offset: 0, size: 3}]);
+      expect(singleBuffer).toBe(bytes.buffer);
+      expect(single.size).toBe(3);
+
+      const source = new Blob(['xyz']);
+      const mixed = new Blob([bytes.subarray(1), 'a\u0000', source, bytes]);
+      const [mixedParts, mixedBuffer] = createFromPartsWithBuffer.mock.calls[2];
+      expect(mixedParts).toEqual([
+        {type: 'buffer', offset: 0, size: 4},
+        {type: 'blob', data: source.data},
+        {type: 'buffer', offset: 4, size: 3},
+      ]);
+      expect(Array.from(new Uint8Array(mixedBuffer))).toEqual([
+        2, 3, 0x61, 0, 1, 2, 3,
+      ]);
+      expect(mixed.size).toBe(10);
+    });
+
+    test('passes strings to the native module when TextEncoder is unavailable', async () => {
+      const blobModule = createInMemoryBlobModule(store);
+      const createFromPartsWithBuffer = jest.spyOn(
+        blobModule,
+        'createFromPartsWithBuffer',
+      );
+      loadWithBlobModule(blobModule);
+      const {TextEncoder} = global;
+      delete global.TextEncoder;
+
+      try {
+        const blob = new Blob(['a', new Uint8Array([1])]);
+        expect(createFromPartsWithBuffer.mock.calls[0][0]).toEqual([
+          {type: 'string', data: 'a'},
+          {type: 'buffer', offset: 0, size: 1},
+        ]);
+        expect(blob.size).toBe(2);
+      } finally {
+        global.TextEncoder = TextEncoder;
+      }
+    });
+
+    test('reads text through FileReaderModule when TextDecoder is unavailable', async () => {
+      const blobModule = createInMemoryBlobModule(store);
+      loadWithBlobModule(blobModule);
+      const readAsText = jest
+        .spyOn(require('../__mocks__/FileReaderModule').default, 'readAsText')
+        .mockResolvedValue('decoded natively');
+      const {TextDecoder} = global;
+      delete global.TextDecoder;
+
+      try {
+        const blob = new Blob(['abcdef']).slice(1, 3);
+        expect(await blob.text()).toBe('decoded natively');
+        expect(readAsText).toHaveBeenCalledWith(blob.data, 'UTF-8');
+
+        blob.close();
+        await expect(blob.text()).rejects.toThrow(
+          'Blob has been closed and is no longer available',
+        );
+      } finally {
+        global.TextDecoder = TextDecoder;
+        readAsText.mockRestore();
+      }
+    });
+
+    test('registers no blob when the native module rejects the parts', () => {
+      const blobModule = createInMemoryBlobModule(store);
+      loadWithBlobModule(blobModule);
+      const source = new Blob(['abc']);
+      store.delete(source.data.blobId);
+      const register = jest.spyOn(require('../BlobRegistry'), 'register');
+
+      expect(() => new Blob([source, 'd'])).toThrow('Invalid blob part');
+      expect(register).not.toHaveBeenCalled();
+      expect(store.size).toBe(0);
+
+      register.mockRestore();
+    });
+
+    test('rejects read methods on closed or unresolvable blobs', async () => {
+      const closed = new Blob([new Uint8Array([1, 2])]);
+      closed.close();
+
+      await expect(closed.arrayBuffer()).rejects.toThrow(
+        'Blob has been closed and is no longer available',
+      );
+      await expect(closed.bytes()).rejects.toThrow(
+        'Blob has been closed and is no longer available',
+      );
+      await expect(closed.text()).rejects.toThrow(
+        'Blob has been closed and is no longer available',
+      );
+
+      const evicted = new Blob([new Uint8Array([1, 2])]);
+      store.delete(evicted.data.blobId);
+
+      await expect(evicted.arrayBuffer()).rejects.toBeInstanceOf(DOMException);
+      await expect(evicted.bytes()).rejects.toBeInstanceOf(DOMException);
+      await expect(evicted.text()).rejects.toBeInstanceOf(DOMException);
+    });
+  });
+
+  describe('without native support for binary parts', () => {
+    test('reads through FileReaderModule', async () => {
+      const blob = new Blob(['42']);
+      expect(await blob.text()).toBe('42');
+      expect(Array.from(await blob.bytes())).toEqual([52, 50]);
+    });
+
+    test.each([
+      ['a\uD800b', 5],
+      ['\uD800', 3],
+      ['\uDC00a', 4],
+      ['\uDC00\uD800', 6],
+      ['\uD83D\uDE3A', 4],
+      ['\u007F\u0080\u07FF\u0800\uFFFF', 11],
+    ])('sizes the string %j as %i UTF-8 bytes', (text, expectedSize) => {
+      expect(new Blob([text]).size).toBe(expectedSize);
+      expect(global.Buffer.byteLength(text, 'utf8')).toBe(expectedSize);
+    });
+
+    test('rejects reads of a closed blob', async () => {
+      const blob = new Blob(['42']);
+      blob.close();
+      await expect(blob.arrayBuffer()).rejects.toThrow(
+        'Blob has been closed and is no longer available',
+      );
+    });
+
+    test('throws for binary parts without passing them to the native module', () => {
+      const createFromParts = jest.fn();
+      loadWithBlobModule({
+        ...require('../__mocks__/BlobModule').default,
+        createFromParts,
+      });
+
+      expect(() => new Blob([new ArrayBuffer(4)])).toThrow(
+        "Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported",
+      );
+      expect(() => new Blob(['a', new Uint8Array(4)])).toThrow(
+        "Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported",
+      );
+      expect(createFromParts).not.toHaveBeenCalled();
+
+      expect(new Blob(['a']).size).toBe(1);
+      expect(createFromParts).toHaveBeenCalledTimes(1);
+    });
+
+    test('passes each hole in a sparse parts array to the native module as the string "undefined"', () => {
+      const createFromParts = jest.fn();
+      loadWithBlobModule({
+        ...require('../__mocks__/BlobModule').default,
+        createFromParts,
+      });
+
+      const blob = new Blob(new Array<string>(2));
+      expect(createFromParts.mock.calls[0][0]).toEqual([
+        {type: 'string', data: 'undefined'},
+        {type: 'string', data: 'undefined'},
+      ]);
+      expect(blob.size).toBe(18);
+    });
+  });
+
+  describe('with one of the two optional native methods', () => {
+    test('creates binary blobs and reads them through FileReaderModule without getArrayBuffer', async () => {
+      const store = new Map<string, Uint8Array>();
+      const {getArrayBuffer: _, ...blobModule} =
+        createInMemoryBlobModule(store);
+      loadWithBlobModule(blobModule);
+
+      const blob = new Blob([new Uint8Array([1, 2, 3]), 'a']);
+      expect(blob.size).toBe(4);
+      expect(Array.from(store.get(blob.data.blobId) ?? [])).toEqual([
+        1, 2, 3, 0x61,
+      ]);
+      expect(Array.from(await blob.bytes())).toEqual([52, 50]);
+    });
+
+    test('reads natively and rejects binary parts without createFromPartsWithBuffer', async () => {
+      const store = new Map<string, Uint8Array>();
+      const {createFromPartsWithBuffer: _, ...blobModule} =
+        createInMemoryBlobModule(store);
+      loadWithBlobModule(blobModule);
+
+      expect(() => new Blob([new Uint8Array(4)])).toThrow(
+        "Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported",
+      );
+
+      const blob = new Blob(['hé']);
+      expect(blob.size).toBe(3);
+      store.set(blob.data.blobId, new Uint8Array([0x68, 0xc3, 0xa9]));
+      expect(await blob.text()).toBe('hé');
+    });
   });
 });
