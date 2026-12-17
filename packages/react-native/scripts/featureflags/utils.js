@@ -43,6 +43,12 @@ export function getCxxValueFromDefaultValue(
   }
 }
 
+export function getCxxJsOnlyOverrideFromValue(value: FeatureFlagValue): string {
+  return typeof value === 'string'
+    ? `std::string(${JSON.stringify(value)})`
+    : getCxxValueFromDefaultValue(value);
+}
+
 export function getCxxValueFromFollyDynamic(
   defaultValue: FeatureFlagValue,
   dynamicName: string,

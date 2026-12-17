@@ -64,6 +64,30 @@ ${Object.entries(definitions.common)
   )
   .join('\n\n')}
 
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()
+            ->getMethod<jni::local_ref<jni::JMap<jstring, jobject>>()>(
+                "jsOnlyFlagOverrides");
+    static const auto booleanClass = jni::JBoolean::javaClassStatic();
+    static const auto doubleClass = jni::JDouble::javaClassStatic();
+
+    ReactNativeFeatureFlagsJsOnlyOverrides overrides;
+    for (const auto& entry : *method(javaProvider_)) {
+      auto flagName = entry.first->toStdString();
+      const auto& value = entry.second;
+      if (value->isInstanceOf(booleanClass)) {
+        overrides[flagName] =
+            jni::static_ref_cast<jni::JBoolean>(value)->value() != 0u;
+      } else if (value->isInstanceOf(doubleClass)) {
+        overrides[flagName] = jni::static_ref_cast<jni::JDouble>(value)->value();
+      } else {
+        overrides[flagName] = value->toString();
+      }
+    }
+    return overrides;
+  }
+
  private:
   jni::global_ref<jobject> javaProvider_;
 };

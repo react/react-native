@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<600616791129a09463278ad8c61f0bcf>>
+ * @generated SignedSource<<ec82c3e19ba3fc858cda2a7c27086c74>>
  */
 
 /**
@@ -649,6 +649,30 @@ class ReactNativeFeatureFlagsJavaProvider
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jdouble()>("virtualViewPrerenderRatio");
     return method(javaProvider_);
+  }
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()
+            ->getMethod<jni::local_ref<jni::JMap<jstring, jobject>>()>(
+                "jsOnlyFlagOverrides");
+    static const auto booleanClass = jni::JBoolean::javaClassStatic();
+    static const auto doubleClass = jni::JDouble::javaClassStatic();
+
+    ReactNativeFeatureFlagsJsOnlyOverrides overrides;
+    for (const auto& entry : *method(javaProvider_)) {
+      auto flagName = entry.first->toStdString();
+      const auto& value = entry.second;
+      if (value->isInstanceOf(booleanClass)) {
+        overrides[flagName] =
+            jni::static_ref_cast<jni::JBoolean>(value)->value() != 0u;
+      } else if (value->isInstanceOf(doubleClass)) {
+        overrides[flagName] = jni::static_ref_cast<jni::JDouble>(value)->value();
+      } else {
+        overrides[flagName] = value->toString();
+      }
+    }
+    return overrides;
   }
 
  private:

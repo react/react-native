@@ -10,7 +10,8 @@ There are 2 types of feature flags:
 
 - Common: can be accessed from any language and they provide consistent values
   everywhere.
-- JS-only: they can only be accessed and customized from JavaScript.
+- JS-only: they can only be accessed from JavaScript. Native code never reads
+  them, but it can provide their values.
 
 ## 🚀 Usage
 
@@ -97,8 +98,13 @@ if (ReactNativeFeatureFlags.enableJSBehavior()) {
 
 Feature flags provide the default values defined in the configuration unless
 overrides are applied at the application level. Overrides for common feature
-flags can only be defined in native, while overrides for JS-ony flags can only
-be defined in JavaScript.
+flags can only be defined in native. Overrides for JS-only flags can be defined
+in JavaScript, or in native through the `jsOnlyFlagOverrides` method of the
+provider, which JavaScript reads once. An override defined in JavaScript takes
+precedence.
+
+The providers for each release level use that method for the JS-only flags of
+their `ossReleaseStage`, so a release level applies to both types of flag.
 
 Overrides must be applied before any of the available feature flags has been
 accessed. This prevents having inconsistent behavior during the lifecycle of the
@@ -148,11 +154,11 @@ ReactNativeFeatureFlags.override({
 #### Framework overrides
 
 Frameworks that start React Native through `RCTReactNativeFactory` (iOS) or
-`DefaultNewArchitectureEntryPoint` (Android) can override individual common
-flags by name, on top of the flags for the configured release level. An override
-takes precedence at every release level, so a framework can turn a flag off for
-an app that opts into Canary or Experimental. These APIs are for frameworks only
-and are excluded from the public API.
+`DefaultNewArchitectureEntryPoint` (Android) can override individual flags of
+either type by name, on top of the flags for the configured release level. An
+override takes precedence at every release level, so a framework can turn a flag
+off for an app that opts into Canary or Experimental. These APIs are for
+frameworks only and are excluded from the public API.
 
 An unknown flag name logs a warning and is ignored. A value of the wrong type
 throws when the overrides are applied. Number flags accept whole numbers. The
