@@ -13,6 +13,7 @@
 
 #include <react/common/mapbuffer/JReadableMapBuffer.h>
 #include <react/debug/react_native_assert.h>
+#include <react/fabric/JFabricUIManager.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/jni/NativeArray.h>
 #include <react/renderer/attributedstring/conversions.h>
@@ -113,16 +114,15 @@ Size measureText(
   auto fabricUIManager =
       contextContainer->at<jni::alias_ref<jobject>>("FabricUIManager");
 
-  static auto measure =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<jlong(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloatArray)>("measureText");
+  static auto measure = JFabricUIManager::javaClassStatic()
+                            ->getMethod<jlong(
+                                JReadableMapBuffer::javaobject,
+                                JReadableMapBuffer::javaobject,
+                                jfloat,
+                                jfloat,
+                                jfloat,
+                                jfloat,
+                                jfloatArray)>("measureText");
 
   auto attributedStringBuffer =
       JReadableMapBuffer::createWithContents(std::move(attributedString));
@@ -315,13 +315,12 @@ LinesMeasurements TextLayoutManager::measureLines(
   auto doMeasureLines = [&]() {
     auto fabricUIManager =
         contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
-    static auto measureLines =
-        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-            ->getMethod<NativeArray::javaobject(
-                JReadableMapBuffer::javaobject,
-                JReadableMapBuffer::javaobject,
-                jfloat,
-                jfloat)>("measureLines");
+    static auto measureLines = JFabricUIManager::javaClassStatic()
+                                   ->getMethod<NativeArray::javaobject(
+                                       JReadableMapBuffer::javaobject,
+                                       JReadableMapBuffer::javaobject,
+                                       jfloat,
+                                       jfloat)>("measureLines");
 
     auto attributedStringMB =
         JReadableMapBuffer::createWithContents(toMapBuffer(attributedString));
@@ -389,7 +388,7 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   if (const auto* javaCache =
           std::get_if<JavaPreparedTextCache>(&preparedTextCache_)) {
     static auto prepareAndMeasureTextLayoutToCache =
-        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+        JFabricUIManager::javaClassStatic()
             ->getMethod<jni::JArrayFloat(
                 jlong,
                 JReadableMapBuffer::javaobject,
@@ -449,18 +448,17 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
     return preparedText;
   }
 
-  static auto prepareTextLayout =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<JPreparedLayout::javaobject(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloat)>("prepareTextLayout");
+  static auto prepareTextLayout = JFabricUIManager::javaClassStatic()
+                                      ->getMethod<JPreparedLayout::javaobject(
+                                          JReadableMapBuffer::javaobject,
+                                          JReadableMapBuffer::javaobject,
+                                          jfloat,
+                                          jfloat,
+                                          jfloat,
+                                          jfloat)>("prepareTextLayout");
 
   static auto reusePreparedLayoutWithNewReactTags =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+      JFabricUIManager::javaClassStatic()
           ->getMethod<JPreparedLayout::javaobject(
               JPreparedLayout::javaobject, jintArray)>(
               "reusePreparedLayoutWithNewReactTags");
@@ -545,7 +543,7 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
 
   if (preparedLayout.isCachedInJava()) {
     static auto measurePreparedLayoutById =
-        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+        JFabricUIManager::javaClassStatic()
             ->getMethod<jni::JArrayFloat(
                 jlong, jfloat, jfloat, jfloat, jfloat)>(
                 "measurePreparedLayoutById");
@@ -564,7 +562,7 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
   }
 
   static auto measurePreparedLayout =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+      JFabricUIManager::javaClassStatic()
           ->getMethod<jni::JArrayFloat(
               JPreparedLayout::javaobject, jfloat, jfloat, jfloat, jfloat)>(
               "measurePreparedLayout");
@@ -587,7 +585,7 @@ TextLayoutManager::resolvePreparedLayoutForMount(
       contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
   static auto getPreparedLayoutFromCache =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+      JFabricUIManager::javaClassStatic()
           ->getMethod<JPreparedLayout::javaobject(
               jlong, jintArray, jlongArray)>("getPreparedLayoutFromCache");
 
