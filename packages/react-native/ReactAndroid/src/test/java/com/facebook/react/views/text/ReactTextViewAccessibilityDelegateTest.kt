@@ -8,6 +8,7 @@
 package com.facebook.react.views.text
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Layout
@@ -45,6 +46,7 @@ import java.util.Locale
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -219,6 +221,31 @@ class ReactTextViewAccessibilityDelegateTest {
         .containsExactly("Hello", "big", "world", "world", "w", "Hello", "Read", "Read", "Delete")
   }
 
+  @Test
+  fun `a parent's accessibility event carries the text of both kinds of text view`() {
+    assertThat(populatedText(preparedLayoutTextView(SpannableString("Card one"))))
+        .containsExactly("Card one")
+    assertThat(populatedText(reactTextView(SpannableString("Card one"))))
+        .containsExactly("Card one")
+  }
+
+  @Test
+  fun `empty text adds nothing to a parent's accessibility event`() {
+    assertThat(populatedText(preparedLayoutTextView(SpannableString("")))).isEmpty()
+    assertThat(populatedText(reactTextView(SpannableString("")))).isEmpty()
+  }
+
+  @Test
+  fun `sensitive text stays out of a parent's accessibility event`() {
+    val prepared = preparedLayoutTextView(SpannableString("Card one"))
+    val react = reactTextView(SpannableString("Card one"))
+    prepared.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+    react.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+
+    assertThat(populatedText(prepared)).isEmpty()
+    assertThat(populatedText(react)).isEmpty()
+  }
+
   private fun delegate(): AccessibilityDelegateCompat? = ViewCompat.getAccessibilityDelegate(view)
 
   private fun textWithLink(): Spanned =
@@ -298,6 +325,17 @@ class ReactTextViewAccessibilityDelegateTest {
         }
         .addView(view)
     return steps
+  }
+
+  // A container populates its accessibility events by dispatching to its children, as TalkBack sees
+  // for a focused container without a label or a new window. Children are only included once the
+  // views are attached to a window.
+  private fun populatedText(view: View): List<String> {
+    val parent = FrameLayout(view.context).apply { addView(view) }
+    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(parent)
+    val event = AccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+    parent.dispatchPopulateAccessibilityEvent(event)
+    return event.text.map { it.toString() }
   }
 
   private fun createNodeInfo(view: View): AccessibilityNodeInfoCompat =
