@@ -237,3 +237,50 @@ for (const screenshotPosition of ['test', 'teardown']) {
     );
   });
 }
+
+it('converts named function and class descriptors to string titles', () => {
+  const {registerTest} = require('../setup');
+  function add(a: number, b: number): number {
+    return a + b;
+  }
+  class MyComponent {}
+
+  registerTest(
+    () => {
+      describe(MyComponent, () => {
+        it(add, () => {
+          jestExpect(add(1, 2)).toBe(3);
+        });
+      });
+    },
+    {data: {}, updateSnapshot: 'none'},
+  );
+  const [passed] = results();
+  jestExpect(passed.status).toBe('passed');
+  jestExpect(passed.title).toBe('add');
+  jestExpect(passed.ancestorTitles).toEqual(['MyComponent']);
+  jestExpect(passed.fullName).toBe('MyComponent add');
+});
+
+it('rejects anonymous function descriptors', () => {
+  const {registerTest} = require('../setup');
+  jestExpect(() => {
+    registerTest(
+      () => {
+        it(() => {}, () => {});
+      },
+      {data: {}, updateSnapshot: 'none'},
+    );
+  }).not.toThrow();
+
+  const NativeFantom =
+    require('../../../../packages/react-native/src/private/testing/fantom/specs/NativeFantom').default;
+  let report;
+  jestRuntime
+    .spyOn(NativeFantom, 'reportTestSuiteResultsJSON')
+    .mockImplementation(json => {
+      report = JSON.parse(json);
+    });
+  global.$$RunTests$$();
+  jestExpect(report?.error?.message).toContain('Invalid first argument');
+});
