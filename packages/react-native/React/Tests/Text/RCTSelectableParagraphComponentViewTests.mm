@@ -109,6 +109,20 @@ using facebook::react::TextShadowNode;
   XCTAssertNotNil(paragraphView.contentView.layer.contents);
   XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
 
+  UIView *drawingView = paragraphView.contentView;
+  [view prepareForRecycle];
+  XCTAssertNil(paragraphView.attributedText);
+  XCTAssertTrue(drawingView.layer.needsDisplay);
+  [drawingView.layer displayIfNeeded];
+
+  [view updateProps:decoratedProps oldProps:nullptr];
+  [view updateState:paragraph->getState() oldState:nullptr];
+  [view updateLayoutMetrics:paragraph->getLayoutMetrics() oldLayoutMetrics:{}];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  XCTAssertEqual(paragraphView.contentView, drawingView);
+  XCTAssertTrue(drawingView.layer.needsDisplay);
+  XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
+
   [view updateProps:paragraphProps oldProps:decoratedProps];
   [view finalizeUpdates:RNComponentViewUpdateMaskProps];
   XCTAssertNil(paragraphView.contentView);
@@ -123,6 +137,11 @@ using facebook::react::TextShadowNode;
   [view prepareForRecycle];
   XCTAssertNil(paragraphView.attributedText);
   XCTAssertEqual(paragraphView.accessibilityElements.count, 0);
+  XCTAssertTrue(paragraphView.layer.needsDisplay);
+  [view updateState:nullptr oldState:nullptr];
+  [view finalizeUpdates:RNComponentViewUpdateMaskState];
+  [paragraphView.layer displayIfNeeded];
+  XCTAssertNil(paragraphView.attributedText);
 }
 
 - (void)testOrdinaryParagraphPreservesText

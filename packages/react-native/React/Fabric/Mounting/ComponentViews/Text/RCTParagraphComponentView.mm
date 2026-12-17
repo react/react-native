@@ -210,9 +210,10 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   _textLayoutFrame = CGRectZero;
   [_highlightLayer removeFromSuperlayer];
   _highlightLayer = nil;
-  self.contentView = nil;
   _hasAttachments = NO;
-  self.layer.contents = nil;
+  // Keep the drawing surface for reuse. Invalidate the old glyphs even if the
+  // next paragraph has the same bounds or no text.
+  [(self.contentView ?: self) setNeedsDisplay];
   _accessibilityProvider = nil;
 }
 
