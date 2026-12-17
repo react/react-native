@@ -50,16 +50,17 @@ const AutoPlacement::AutoPlacementItem* findOverlap(
 
 // 8.5. Grid Item Placement Algorithm
 // https://www.w3.org/TR/css-grid-1/#auto-placement-algo
-AutoPlacement AutoPlacement::performAutoPlacement(Node* node) {
+AutoPlacement AutoPlacement::performAutoPlacement(
+    Node* node,
+    size_t explicitColumnCount,
+    size_t explicitRowCount) {
   std::vector<AutoPlacementItem> items;
   items.reserve(node->getChildCount());
 
   int32_t minColumnStart = 0;
   int32_t minRowStart = 0;
-  int32_t maxColumnEnd =
-      static_cast<int32_t>(node->style().gridTemplateColumns().size());
-  int32_t maxRowEnd =
-      static_cast<int32_t>(node->style().gridTemplateRows().size());
+  auto maxColumnEnd = static_cast<int32_t>(explicitColumnCount);
+  auto maxRowEnd = static_cast<int32_t>(explicitRowCount);
 
   // Records a placed grid area and updates the running grid bounds.
   const auto recordGridArea = [&](const AutoPlacementItem& area) {
@@ -77,9 +78,8 @@ AutoPlacement AutoPlacement::performAutoPlacement(Node* node) {
   };
 
   const auto explicitColumnLineCount =
-      static_cast<int32_t>(node->style().gridTemplateColumns().size() + 1);
-  const auto explicitRowLineCount =
-      static_cast<int32_t>(node->style().gridTemplateRows().size() + 1);
+      static_cast<int32_t>(explicitColumnCount + 1);
+  const auto explicitRowLineCount = static_cast<int32_t>(explicitRowCount + 1);
 
   // Step 1: Position anything that is not auto-positioned. An item has a
   // definite position in an axis when its start or end is a line number.
@@ -321,8 +321,11 @@ AutoPlacement AutoPlacement::performAutoPlacement(Node* node) {
 }
 
 ResolvedAutoPlacement ResolvedAutoPlacement::resolveGridItemPlacements(
-    Node* node) {
-  const AutoPlacement autoPlacement = AutoPlacement::performAutoPlacement(node);
+    Node* node,
+    size_t explicitColumnCount,
+    size_t explicitRowCount) {
+  const AutoPlacement autoPlacement = AutoPlacement::performAutoPlacement(
+      node, explicitColumnCount, explicitRowCount);
 
   const int32_t minColumnStart = autoPlacement.minColumnStart;
   const int32_t minRowStart = autoPlacement.minRowStart;

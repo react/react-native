@@ -163,6 +163,16 @@ const char* YGFlexDirectionToString(const YGFlexDirection value) {
   return "unknown";
 }
 
+const char* YGGridAutoRepeatToString(const YGGridAutoRepeat value) {
+  switch (value) {
+    case YGGridAutoRepeatNone:
+      return "none";
+    case YGGridAutoRepeatAutoFill:
+      return "auto-fill";
+  }
+  return "unknown";
+}
+
 const char* YGGridTrackTypeToString(const YGGridTrackType value) {
   switch (value) {
     case YGGridTrackTypeAuto:

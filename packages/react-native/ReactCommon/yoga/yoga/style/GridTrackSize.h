@@ -7,7 +7,9 @@
 
 #pragma once
 
+#include <yoga/enums/GridAutoRepeat.h>
 #include <yoga/style/StyleSizeLength.h>
+#include <cstddef>
 #include <vector>
 
 namespace facebook::yoga {
@@ -54,5 +56,21 @@ struct GridTrackSize {
 
 // Grid track list for grid-template-rows/columns properties
 using GridTrackList = std::vector<GridTrackSize>;
+
+// The `repeat(auto-fill, ...)` of a grid-template-rows/columns track list. The
+// list holds the repeated tracks once, at [startIndex, startIndex + trackCount)
+// https://www.w3.org/TR/css-grid-1/#auto-repeat
+struct GridTrackRepeat {
+  GridAutoRepeat type = GridAutoRepeat::None;
+  size_t startIndex = 0;
+  size_t trackCount = 0;
+
+  // Whether the repeated tracks are tracks of a list of `listSize`
+  constexpr bool isWithin(size_t listSize) const {
+    return startIndex <= listSize && trackCount <= listSize - startIndex;
+  }
+
+  bool operator==(const GridTrackRepeat& other) const = default;
+};
 
 } // namespace facebook::yoga

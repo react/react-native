@@ -199,6 +199,20 @@ YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+/**
+ * Marks `trackCount` tracks of grid-template-columns, from `startIndex`, as
+ * the track list of a `repeat(auto-fill, ...)`. Set them once: layout repeats
+ * them as often as the container has room for.
+ *
+ * `10px repeat(auto-fill, 100px 50px)` is three tracks, with the repeat at
+ * `startIndex` 1 and `trackCount` 2.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount);
+
 YG_EXPORT void YGNodeStyleSetGridTemplateRowsCount(
     YGNodeRef node,
     size_t count);
@@ -214,6 +228,15 @@ YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMax(
     float minValue,
     YGGridTrackType maxType,
     float maxValue);
+
+/**
+ * Like YGNodeStyleSetGridTemplateColumnsAutoRepeat, for grid-template-rows.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateRowsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount);
 
 YG_EXPORT void YGNodeStyleSetGridAutoColumnsCount(YGNodeRef node, size_t count);
 YG_EXPORT void YGNodeStyleSetGridAutoColumn(

@@ -10,6 +10,7 @@
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/TrailingPosition.h>
+#include <yoga/algorithm/grid/AutoRepeat.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/algorithm/grid/TrackSizing.h>
 #include <algorithm>
@@ -36,6 +37,61 @@ float boundContentBoxAxis(
   // border-box size can change its last bit.
   return boundSize == borderBoxSize ? contentBoxSize
                                     : boundSize - paddingAndBorder;
+}
+
+// The tracks of grid-template-columns or grid-template-rows, with the tracks
+// of a `repeat(auto-fill, ...)` repeated to fill the container's definite
+// size, or else its definite max size. Failing both they cover its definite
+// min size, and a container with none of the three repeats them once.
+// https://www.w3.org/TR/css-grid-1/#auto-repeat
+GridTrackList explicitGridTracks(
+    const yoga::Node* const node,
+    const Direction direction,
+    const Dimension dimension,
+    const bool sizeIsDefinite,
+    const float availableInnerSize,
+    const float paddingAndBorder,
+    const float ownerSize,
+    const float ownerWidth) {
+  const auto& style = node->style();
+  const bool isColumns = dimension == Dimension::Width;
+  const auto& tracks =
+      isColumns ? style.gridTemplateColumns() : style.gridTemplateRows();
+  const auto& repeat = isColumns ? style.gridTemplateColumnsRepeat()
+                                 : style.gridTemplateRowsRepeat();
+  if (repeat.type == GridAutoRepeat::None) {
+    return tracks;
+  }
+
+  float sizeToFill = YGUndefined;
+  bool coverSize = false;
+  if (sizeIsDefinite) {
+    sizeToFill = availableInnerSize;
+  } else {
+    const FloatOptional maxSize =
+        style.resolvedMaxDimension(direction, dimension, ownerSize, ownerWidth);
+    const FloatOptional minSize =
+        style.resolvedMinDimension(direction, dimension, ownerSize, ownerWidth);
+    // A content box is never negative, even when the padding and border
+    // exceed the max or min size
+    if (maxSize.isDefined()) {
+      // A min size above the max size is the size
+      sizeToFill = std::max(
+          0.0f,
+          yoga::maxOrDefined(maxSize.unwrap(), minSize.unwrap()) -
+              paddingAndBorder);
+    } else if (minSize.isDefined()) {
+      sizeToFill = std::max(0.0f, minSize.unwrap() - paddingAndBorder);
+      coverSize = true;
+    }
+  }
+
+  return expandAutoRepeat(
+      tracks,
+      repeat,
+      style.computeGapForDimension(dimension, sizeToFill),
+      sizeToFill,
+      coverSize);
 }
 
 } // namespace
@@ -90,12 +146,32 @@ void calculateGridLayoutInternal(
   // 11. Grid Layout Algorithm
   // Step 1: Run the Grid Item Placement Algorithm to resolve the placement of
   // all grid items in the grid.
-  auto autoPlacement = ResolvedAutoPlacement::resolveGridItemPlacements(node);
+  const GridTrackList explicitColumns = explicitGridTracks(
+      node,
+      direction,
+      Dimension::Width,
+      widthIsDefinite,
+      availableInnerWidth,
+      paddingAndBorderInline,
+      ownerWidth,
+      ownerWidth);
+  const GridTrackList explicitRows = explicitGridTracks(
+      node,
+      direction,
+      Dimension::Height,
+      heightIsDefinite,
+      availableInnerHeight,
+      paddingAndBorderBlock,
+      ownerHeight,
+      ownerWidth);
+  auto autoPlacement = ResolvedAutoPlacement::resolveGridItemPlacements(
+      node, explicitColumns.size(), explicitRows.size());
   for (auto& item : autoPlacement.gridItems) {
     item.node->processDimensions();
   }
   // Create a track for every row and column of the implicit grid
-  auto gridTracks = createGridTracks(node, autoPlacement);
+  auto gridTracks =
+      createGridTracks(node, autoPlacement, explicitColumns, explicitRows);
 
   // Step 2: Find the size of the grid container, per § 5.2 Sizing Grid
   // Containers. If grid container size is not definite, we have to run the
@@ -486,7 +562,9 @@ void calculateGridLayoutInternal(
 
 GridTracks createGridTracks(
     yoga::Node* node,
-    const ResolvedAutoPlacement& autoPlacement) {
+    const ResolvedAutoPlacement& autoPlacement,
+    const GridTrackList& explicitColumns,
+    const GridTrackList& explicitRows) {
   const auto& style = node->style();
   GridTracks tracks;
   tracks.columnTracks.reserve(
@@ -526,13 +604,13 @@ GridTracks createGridTracks(
   };
   addTracks(
       tracks.columnTracks,
-      style.gridTemplateColumns(),
+      explicitColumns,
       style.gridAutoColumns(),
       autoPlacement.minColumnStart,
       autoPlacement.maxColumnEnd);
   addTracks(
       tracks.rowTracks,
-      style.gridTemplateRows(),
+      explicitRows,
       style.gridAutoRows(),
       autoPlacement.minRowStart,
       autoPlacement.maxRowEnd);
