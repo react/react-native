@@ -145,6 +145,62 @@ TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, reportsMistypedFlagNames) {
 
 TEST_F(
     ReactNativeFeatureFlagsDynamicProviderTest,
+    providesJsOnlyFlagOverrides) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = true;
+  values["jsOnlyTestFlag"] = true;
+
+  ReactNativeFeatureFlags::override(
+      std::make_unique<ReactNativeFeatureFlagsDynamicProvider>(values));
+
+  EXPECT_EQ(
+      ReactNativeFeatureFlags::jsOnlyFlagOverrides(),
+      (ReactNativeFeatureFlagsJsOnlyOverrides{{"jsOnlyTestFlag", true}}));
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsDynamicProviderTest,
+    layersJsOnlyFlagOverridesOverBaseProvider) {
+  class BaseProvider : public ReactNativeFeatureFlagsDefaults {
+   public:
+    ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+      return {{"jsOnlyTestFlag", true}, {"flagFromBaseProvider", 2.0}};
+    }
+  };
+
+  folly::dynamic values = folly::dynamic::object();
+
+  values["jsOnlyTestFlag"] = false;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(
+      values, std::make_unique<BaseProvider>());
+
+  EXPECT_EQ(
+      provider.jsOnlyFlagOverrides(),
+      (ReactNativeFeatureFlagsJsOnlyOverrides{
+          {"jsOnlyTestFlag", false}, {"flagFromBaseProvider", 2.0}}));
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsDynamicProviderTest,
+    validatesJsOnlyFlagNamesAndTypes) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["jsOnlyTestFlag"] = "true";
+  values["removedFlag"] = true;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(values);
+
+  EXPECT_EQ(
+      provider.getUnknownFlagNames(), std::vector<std::string>{"removedFlag"});
+  EXPECT_EQ(
+      provider.getMistypedFlagNames(),
+      std::vector<std::string>{"jsOnlyTestFlag"});
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsDynamicProviderTest,
     throwsWithIncorrectFlagTypes) {
   folly::dynamic values = folly::dynamic::object();
 

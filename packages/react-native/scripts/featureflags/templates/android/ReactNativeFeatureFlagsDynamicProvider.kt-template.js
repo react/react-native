@@ -56,10 +56,19 @@ public class ReactNativeFeatureFlagsDynamicProvider(
     private val base: ReactNativeFeatureFlagsProvider = ReactNativeFeatureFlagsDefaults(),
 ) : ReactNativeFeatureFlagsProvider {
   public val unknownFlagNames: Set<String>
-    get() = values.keys - flagTypes.keys
+    get() = values.keys - flagTypes.keys - jsOnlyFlagTypes.keys
 
   public val mistypedFlagNames: Set<String>
-    get() = values.filterKeys { flagTypes[it]?.isInstance(values[it]) == false }.keys
+    get() =
+        values
+            .filterKeys { (flagTypes[it] ?: jsOnlyFlagTypes[it])?.isInstance(values[it]) == false }
+            .keys
+
+  override fun jsOnlyFlagOverrides(): Map<String, Any> =
+      base.jsOnlyFlagOverrides() +
+          values
+              .filterKeys { it in jsOnlyFlagTypes }
+              .mapValues { (_, value) -> if (value is Number) value.toDouble() else value }
 
 ${Object.entries(definitions.common)
   .map(
@@ -77,6 +86,16 @@ ${Object.entries(definitions.common)
     private val flagTypes: Map<String, KClass<*>> =
         mapOf(
 ${Object.entries(definitions.common)
+  .map(
+    ([flagName, flagConfig]) =>
+      `            "${flagName}" to ${getKotlinDynamicTypeFromDefaultValue(flagConfig.defaultValue)}::class,`,
+  )
+  .join('\n')}
+        )
+
+    private val jsOnlyFlagTypes: Map<String, KClass<*>> =
+        mapOf(
+${Object.entries(definitions.jsOnly)
   .map(
     ([flagName, flagConfig]) =>
       `            "${flagName}" to ${getKotlinDynamicTypeFromDefaultValue(flagConfig.defaultValue)}::class,`,

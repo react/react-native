@@ -69,6 +69,21 @@ ${Object.entries(definitions.common)
   )
   .join('\n\n')}
 
+jsi::Object NativeReactNativeFeatureFlags::jsOnlyFlagOverrides(
+    jsi::Runtime& runtime) {
+  jsi::Object overrides(runtime);
+  for (const auto& [flagName, value] :
+       ReactNativeFeatureFlags::jsOnlyFlagOverrides()) {
+    std::visit(
+        [&](const auto& flagValue) {
+          overrides.setProperty(
+              runtime, flagName.c_str(), bridging::toJs(runtime, flagValue));
+        },
+        value);
+  }
+  return overrides;
+}
+
 } // namespace facebook::react
 `);
 }

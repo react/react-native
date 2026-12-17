@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a545aa6d68025a0d974f734e94671f15>>
+ * @generated SignedSource<<a32c937c72e5efccf04fb9eaa51e42c6>>
  */
 
 /**
@@ -432,6 +432,11 @@ bool ReactNativeFeatureFlags::viewTransitionUseHardwareBitmapAndroid() {
 
 double ReactNativeFeatureFlags::virtualViewPrerenderRatio() {
   return getAccessor().virtualViewPrerenderRatio();
+}
+
+ReactNativeFeatureFlagsJsOnlyOverrides
+ReactNativeFeatureFlags::jsOnlyFlagOverrides() {
+  return getAccessor().jsOnlyFlagOverrides();
 }
 
 void ReactNativeFeatureFlags::override(

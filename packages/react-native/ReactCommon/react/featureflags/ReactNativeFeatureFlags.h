@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f284a52a1c58d2e89878dda96dbe65a8>>
+ * @generated SignedSource<<c4eeb4910d093a2ac1891155058d0112>>
  */
 
 /**
@@ -550,6 +550,12 @@ class ReactNativeFeatureFlags {
    * Initial prerender ratio for VirtualView.
    */
   RN_EXPORT static double virtualViewPrerenderRatio();
+
+  /**
+   * Values that replace the defaults of JS-only flags in JavaScript, keyed by
+   * flag name.
+   */
+  RN_EXPORT static ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides();
 
   /**
    * Overrides the feature flags with the ones provided by the given provider

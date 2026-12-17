@@ -29,11 +29,26 @@ ${DO_NOT_MODIFY_COMMENT}
 
 #include <react/cxxstableapi/PrivateGuard.h>
 
+#include <string>
+#include <unordered_map>
+#include <variant>
+
 namespace facebook::react {
+
+using ReactNativeFeatureFlagsJsOnlyOverrides =
+    std::unordered_map<std::string, std::variant<bool, double, std::string>>;
 
 class ReactNativeFeatureFlagsProvider {
  public:
   virtual ~ReactNativeFeatureFlagsProvider() = default;
+
+  /**
+   * Values that replace the defaults of JS-only flags in JavaScript, keyed by
+   * flag name.
+   */
+  virtual ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() {
+    return {};
+  }
 
 ${Object.entries(definitions.common)
   .map(

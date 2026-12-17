@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<97f6609d7230995f030ebc041cc58e67>>
+ * @generated SignedSource<<4b1f3614b354291a73ee1397029af0a7>>
  */
 
 /**
@@ -1863,6 +1863,13 @@ double ReactNativeFeatureFlagsAccessor::virtualViewPrerenderRatio() {
   }
 
   return flagValue.value();
+}
+
+ReactNativeFeatureFlagsJsOnlyOverrides
+ReactNativeFeatureFlagsAccessor::jsOnlyFlagOverrides() {
+  markFlagAsAccessed(102, "jsOnlyFlagOverrides");
+
+  return currentProvider_->jsOnlyFlagOverrides();
 }
 
 void ReactNativeFeatureFlagsAccessor::override(

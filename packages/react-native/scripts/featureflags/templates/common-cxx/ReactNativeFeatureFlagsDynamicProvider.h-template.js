@@ -53,6 +53,7 @@ ${DO_NOT_MODIFY_COMMENT}
 #include <react/featureflags/ReactNativeFeatureFlagsProvider.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -86,6 +87,28 @@ ${Object.entries(definitions.common)
     return flagTypes;
   }
 
+  static const std::unordered_map<std::string, folly::dynamic::Type>& jsOnlyFlagTypes() {
+    static const std::unordered_map<std::string, folly::dynamic::Type> jsOnlyFlagTypes = {
+${Object.entries(definitions.jsOnly)
+  .map(
+    ([flagName, flagConfig]) =>
+      `        {"${flagName}", ${getFollyDynamicTypeFromDefaultValue(flagConfig.defaultValue)}},`,
+  )
+  .join('\n')}
+    };
+    return jsOnlyFlagTypes;
+  }
+
+  static std::optional<folly::dynamic::Type> typeOfFlag(const std::string& flagName) {
+    if (auto flagType = flagTypes().find(flagName); flagType != flagTypes().end()) {
+      return flagType->second;
+    }
+    if (auto flagType = jsOnlyFlagTypes().find(flagName); flagType != jsOnlyFlagTypes().end()) {
+      return flagType->second;
+    }
+    return std::nullopt;
+  }
+
  public:
   ReactNativeFeatureFlagsDynamicProvider(
       folly::dynamic values,
@@ -99,7 +122,7 @@ ${Object.entries(definitions.common)
   std::vector<std::string> getUnknownFlagNames() const {
     std::vector<std::string> unknownFlagNames;
     for (const auto& key : values_.keys()) {
-      if (!flagTypes().contains(key.asString())) {
+      if (!typeOfFlag(key.asString()).has_value()) {
         unknownFlagNames.push_back(key.asString());
       }
     }
@@ -109,16 +132,37 @@ ${Object.entries(definitions.common)
   std::vector<std::string> getMistypedFlagNames() const {
     std::vector<std::string> mistypedFlagNames;
     for (const auto& [key, value] : values_.items()) {
-      auto flagType = flagTypes().find(key.asString());
-      if (flagType == flagTypes().end() || value.isNull()) {
+      auto flagType = typeOfFlag(key.asString());
+      if (!flagType.has_value() || value.isNull()) {
         continue;
       }
-      bool isWholeNumberForNumberFlag = flagType->second == folly::dynamic::DOUBLE && value.isInt();
-      if (value.type() != flagType->second && !isWholeNumberForNumberFlag) {
+      bool isWholeNumberForNumberFlag = *flagType == folly::dynamic::DOUBLE && value.isInt();
+      if (value.type() != *flagType && !isWholeNumberForNumberFlag) {
         mistypedFlagNames.push_back(key.asString());
       }
     }
     return mistypedFlagNames;
+  }
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    auto overrides = base_->jsOnlyFlagOverrides();
+    for (const auto& [flagName, flagType] : jsOnlyFlagTypes()) {
+      auto value = values_.get_ptr(flagName);
+      if (value == nullptr || value->isNull()) {
+        continue;
+      }
+      switch (flagType) {
+        case folly::dynamic::BOOL:
+          overrides[flagName] = value->getBool();
+          break;
+        case folly::dynamic::DOUBLE:
+          overrides[flagName] = value->isInt() ? static_cast<double>(value->getInt()) : value->getDouble();
+          break;
+        default:
+          overrides[flagName] = value->getString();
+      }
+    }
+    return overrides;
   }
 
 ${Object.entries(definitions.common)

@@ -63,6 +63,23 @@ TEST_F(ReactNativeFeatureFlagsTest, preventsOverridingAfterAccess) {
   EXPECT_EQ(ReactNativeFeatureFlags::commonTestFlag(), false);
 }
 
+TEST_F(
+    ReactNativeFeatureFlagsTest,
+    preventsOverridingAfterJsOnlyFlagOverridesAccess) {
+  EXPECT_TRUE(ReactNativeFeatureFlags::jsOnlyFlagOverrides().empty());
+
+  try {
+    ReactNativeFeatureFlags::override(
+        std::make_unique<ReactNativeFeatureFlagsTestOverrides>());
+    FAIL()
+        << "Expected ReactNativeFeatureFlags::override() to throw an exception";
+  } catch (const std::runtime_error& e) {
+    EXPECT_STREQ(
+        "Feature flags were accessed before being overridden: jsOnlyFlagOverrides",
+        e.what());
+  }
+}
+
 TEST_F(ReactNativeFeatureFlagsTest, preventsOverridingAfterOverride) {
   ReactNativeFeatureFlags::override(
       std::make_unique<ReactNativeFeatureFlagsTestOverrides>());
