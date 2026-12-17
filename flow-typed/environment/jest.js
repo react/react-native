@@ -13,6 +13,11 @@
 
 // MODIFIED: Added ESLint suppression comment - no-unused-vars doesn't understand declaration files
 
+type JestReplacedProperty<T> = {
+  replaceValue(value: T): JestReplacedProperty<T>,
+  restore(): void,
+};
+
 type JestMockFn<TArguments extends ReadonlyArray<unknown>, TReturn> = {
   (...args: TArguments): TReturn,
   /**
@@ -56,12 +61,12 @@ type JestMockFn<TArguments extends ReadonlyArray<unknown>, TReturn> = {
    * mockFn.mock.instances arrays. Often this is useful when you want to clean
    * up a mock's usage data between two assertions.
    */
-  mockClear(): void,
+  mockClear(): JestMockFn<TArguments, TReturn>,
   /**
    * Resets all information stored in the mock. This is useful when you want to
    * completely restore a mock back to its initial state.
    */
-  mockReset(): void,
+  mockReset(): JestMockFn<TArguments, TReturn>,
   /**
    * Removes the mock and restores the initial implementation. This is useful
    * when you want to mock functions in certain test cases and restore the
@@ -843,6 +848,12 @@ type JestObjectType = {
    * Restores all mocks back to their original value.
    */
   restoreAllMocks(): JestObjectType,
+  /** Replaces an existing data property until it is restored. */
+  replaceProperty<T extends interface {}, K extends keyof T>(
+    object: T,
+    propertyKey: K,
+    value: T[K],
+  ): JestReplacedProperty<T[K]>,
   /**
    * Removes any pending timers from the timer system.
    */
@@ -887,7 +898,7 @@ type JestObjectType = {
   /**
    * Determines if the given function is a mocked function.
    */
-  isMockFunction(fn: Function): boolean,
+  isMockFunction(fn: unknown): boolean,
   /**
    * Alias of `createMockFromModule`.
    */
