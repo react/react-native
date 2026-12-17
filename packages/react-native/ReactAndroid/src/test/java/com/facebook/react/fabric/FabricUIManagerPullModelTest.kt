@@ -394,6 +394,27 @@ class FabricUIManagerPullModelTest {
   }
 
   @Test
+  fun backgroundPreallocation_rearmsIdleFrameWithoutAMount() {
+    withIdleFrameCallback { frameCallback ->
+      frameCallback.doFrame(System.nanoTime())
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+
+      runOnBackgroundThread {
+        ReflectionHelpers.callInstanceMethod<Unit>(underTest, "onPreallocationQueued")
+      }
+      shadowOf(Looper.getMainLooper()).idle()
+
+      assertThat(shadowBinding.preallocationDrainCount).isEqualTo(1)
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.preallocationDrainCount).isEqualTo(2)
+      assertThat(shadowBinding.pulledSurfaceIds).isEmpty()
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+    }
+  }
+
+  @Test
   fun backgroundRevisionMerge_rearmsIdleFrameCallback() {
     overrideFeatureFlags(enableCommitBranchingMergeOnMainThread = true)
     withIdleFrameCallback { frameCallback ->

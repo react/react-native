@@ -40,5 +40,11 @@ class ShadowFabricUIManagerBinding {
     mergedSurfaceIds.add(surfaceId)
   }
 
-  @Implementation fun drainPreallocateViewsQueue() = Unit
+  var preallocationDrainCount: Int = 0
+    private set
+
+  @Implementation
+  fun drainPreallocateViewsQueue() {
+    preallocationDrainCount++
+  }
 }

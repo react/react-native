@@ -1048,6 +1048,14 @@ public class FabricUIManager
     mComponentNames = next;
   }
 
+  @SuppressLint("NotInvokedPrivateMethod") // Called from C++ via JNI
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
+  private void onPreallocationQueued() {
+    mDispatchUIFrameCallback.schedule();
+  }
+
   @SuppressLint("NotInvokedPrivateMethod")
   @SuppressWarnings("unused")
   @AnyThread
