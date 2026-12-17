@@ -13319,11 +13319,13 @@ class facebook::yoga::StyleValueHandle {
   public constexpr bool isDefined() const;
   public constexpr bool isPercent() const;
   public constexpr bool isPoint() const;
+  public constexpr bool isResolvableLength() const;
   public constexpr bool isUndefined() const;
   public static constexpr facebook::yoga::StyleValueHandle ofAuto();
 }
 
 class facebook::yoga::StyleValuePool {
+  public YG_EXPORT facebook::yoga::FloatOptional resolveLength(facebook::yoga::StyleValueHandle handle, float referenceLength) const;
   public facebook::yoga::FloatOptional getNumber(facebook::yoga::StyleValueHandle handle) const;
   public facebook::yoga::StyleLength getLength(facebook::yoga::StyleValueHandle handle) const;
   public facebook::yoga::StyleSizeLength getSize(facebook::yoga::StyleValueHandle handle) const;
