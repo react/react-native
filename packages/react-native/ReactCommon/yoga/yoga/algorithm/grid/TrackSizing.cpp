@@ -451,8 +451,6 @@ void TrackSizing::accommodateSpanningItemsCrossingFlexibleTracks(
   if (!hasFlexibleTracks) {
     return;
   }
-  auto sizingMode =
-      dimension == Dimension::Width ? widthSizingMode : heightSizingMode;
 
   std::vector<ItemSizeContribution> itemsSpanningFlexible;
   itemsSpanningFlexible.reserve(gridItems.size());
@@ -463,9 +461,12 @@ void TrackSizing::accommodateSpanningItemsCrossingFlexibleTracks(
     }
 
     auto itemConstraints = calculateItemConstraints(item, dimension);
-    auto minContribution = sizingMode == SizingMode::MaxContent
-        ? limitedMinContentContribution(item, dimension, itemConstraints)
-        : minimumContribution(item, dimension, itemConstraints);
+    // Under a min- or max-content constraint the specification asks for the
+    // limited min-content contribution here. Chrome uses the minimum
+    // contribution under every constraint, which is what lets a `0fr` track
+    // collapse to its items' minimum sizes.
+    auto minContribution =
+        minimumContribution(item, dimension, itemConstraints);
     itemsSpanningFlexible.push_back(
         {.item = &item, .sizeContribution = minContribution});
   }
@@ -1044,20 +1045,37 @@ float TrackSizing::minimumContribution(
   auto preferredSize = item.node->style().dimension(dimension);
   auto minSize = item.node->style().minDimension(dimension);
 
-  float contribution = 0.0f;
-
   // An item with a definite size contributes its content size
   if (!preferredSize.isAuto() && !preferredSize.isPercent()) {
     return minContentContribution(item, dimension, itemConstraints);
   }
 
+  float minimumSize = 0.0f;
   if (minSize.isDefined() && !minSize.isAuto()) {
-    auto resolvedMinSize = minSize.resolve(containingBlockSize);
-    contribution = resolvedMinSize.unwrap() + marginForAxis;
+    // As a border-box size, whatever the item's box-sizing
+    minimumSize = item.node->style()
+                      .resolvedMinDimension(
+                          direction,
+                          dimension,
+                          containingBlockSize,
+                          itemConstraints.containingBlockWidth)
+                      .unwrap();
   } else {
-    contribution =
-        automaticMinimumSize(item, dimension, itemConstraints) + marginForAxis;
+    minimumSize = automaticMinimumSize(item, dimension, itemConstraints);
   }
+
+  // The contribution is an outer size, and a box is no smaller than its
+  // padding and border, whatever its minimum size
+  float contribution =
+      yoga::maxOrDefined(
+          minimumSize,
+          paddingAndBorderForAxis(
+              item.node,
+              dimension == Dimension::Width ? FlexDirection::Row
+                                            : FlexDirection::Column,
+              direction,
+              itemConstraints.containingBlockWidth)) +
+      marginForAxis;
 
   // The baseline shim is not added here: Chrome leaves it out of a minimum
   // that does not come from the item's content
