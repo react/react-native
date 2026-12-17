@@ -15,9 +15,9 @@ import {
   customDirectEventTypes,
 } from '../../../../Libraries/Renderer/shims/ReactNativeViewConfigRegistry';
 import {
+  EVENT_INIT_TIMESTAMP_KEY,
   setBubbledPropName,
   setCapturedPropName,
-  setEventInitTimeStamp,
 } from '../../webapis/dom/events/internals/EventInternals';
 import {dispatchTrustedEvent} from '../../webapis/dom/events/internals/EventTargetInternals';
 import LegacySyntheticEvent from './LegacySyntheticEvent';
@@ -55,7 +55,8 @@ export default function dispatchNativeEvent(
 
     // Normal EventTarget dispatch
     const bubbleConfig = customBubblingEventTypes[type];
-    const directConfig = customDirectEventTypes[type];
+    const directConfig =
+      bubbleConfig == null ? customDirectEventTypes[type] : null;
 
     // Skip events that are not registered in the view config
     if (bubbleConfig != null || directConfig != null) {
@@ -73,36 +74,28 @@ export default function dispatchNativeEvent(
       // EventTarget dispatch takes the fast target-only path. Note that
       // bubbling events with `skipBubbling` (e.g. `onPointerEnter`) still have
       // a capture phase and are NOT direct.
-      const isDirect = bubbleConfig == null && directConfig != null;
+      const isDirect = directConfig != null;
 
       const eventType = topLevelTypeToEventType(type);
-      const options: {
-        bubbles: boolean,
-        cancelable: boolean,
-        rnIsDirect?: boolean,
-      } = {
-        bubbles,
-        cancelable: true,
-        rnIsDirect: isDirect,
-      };
-
       // Preserve the native event timestamp for backwards compatibility.
       const nativeTimestamp = payload.timeStamp ?? payload.timestamp;
-      if (typeof nativeTimestamp === 'number') {
-        setEventInitTimeStamp(options, nativeTimestamp);
-      }
 
       const syntheticEvent = new LegacySyntheticEvent(
         eventType,
-        options,
+        {
+          bubbles,
+          cancelable: true,
+          rnIsDirect: isDirect,
+          [EVENT_INIT_TIMESTAMP_KEY]:
+            typeof nativeTimestamp === 'number' ? nativeTimestamp : undefined,
+        },
         payload,
         bubbleConfig ?? directConfig,
       );
 
-      // Pre-resolve the React prop names ("onFoo" / "onFooCapture") once per
-      // dispatch and stash them on the event so per-ancestor
-      // `EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY` lookups can read them
-      // directly, avoiding the per-call `getEventTypePropName` hash lookup.
+      // Store the React prop names ("onFoo" / "onFooCapture") on the event.
+      // `EventTarget` dispatch reads them once and passes them to each target,
+      // avoiding a `getEventTypePropName` hash lookup per target per phase.
       if (bubbleConfig != null) {
         const phasedRegistrationNames = bubbleConfig.phasedRegistrationNames;
         setBubbledPropName(

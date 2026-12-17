@@ -19,6 +19,9 @@ import type {EventPhase} from './Event';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
 import Event from './Event';
 import {
+  EMPTY_COMPOSED_PATH,
+  getBubbledPropName,
+  getCapturedPropName,
   getStopImmediatePropagationFlag,
   getStopPropagationFlag,
   setComposedPath,
@@ -225,11 +228,15 @@ export default class EventTarget {
    * `event.type` is the event type. `isCapture` distinguishes the capture pass
    * from the bubble pass — it cannot be derived from `event.eventPhase`,
    * which is `AT_TARGET` during both passes through the target node.
+   * `propName` is the name of the prop that holds the listener for this pass,
+   * read from the event once per dispatch: `null` if the event type has no
+   * prop for this pass, or `undefined` if the event does not name one.
    */
   // $FlowFixMe[illegal-key]
   [EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY](
     event: Event,
     isCapture: boolean,
+    propName: string | null | void,
   ): EventCallback | null {
     return null;
   }
@@ -310,6 +317,8 @@ function dispatch(
   const errorState: ListenerErrorState | null = rethrowErrors
     ? {hasError: false, error: undefined}
     : null;
+  const capturedPropName = getCapturedPropName(event);
+  const bubbledPropName = getBubbledPropName(event);
 
   for (let i = eventPath.length - 1; i >= 0; i--) {
     if (getStopPropagationFlag(event)) {
@@ -321,7 +330,7 @@ function dispatch(
       event,
       target === eventTarget ? Event.AT_TARGET : Event.CAPTURING_PHASE,
     );
-    invoke(target, event, Event.CAPTURING_PHASE, errorState);
+    invoke(target, event, Event.CAPTURING_PHASE, capturedPropName, errorState);
   }
 
   for (const target of eventPath) {
@@ -339,12 +348,12 @@ function dispatch(
       event,
       target === eventTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE,
     );
-    invoke(target, event, Event.BUBBLING_PHASE, errorState);
+    invoke(target, event, Event.BUBBLING_PHASE, bubbledPropName, errorState);
   }
 
   setEventPhase(event, Event.NONE);
   setCurrentTarget(event, null);
-  setComposedPath(event, []);
+  setComposedPath(event, EMPTY_COMPOSED_PATH);
 
   setEventDispatchFlag(event, false);
   setStopImmediatePropagationFlag(event, false);
@@ -395,20 +404,20 @@ function invoke(
   eventTarget: EventTarget,
   event: Event,
   eventPhase: EventPhase,
+  propName: string | null | void,
   errorState: ListenerErrorState | null,
 ) {
   const isCapture = eventPhase === Event.CAPTURING_PHASE;
 
   setCurrentTarget(event, eventTarget);
 
-  // Resolve the prop-based listener. Pass the event so subclasses can read
-  // its `type` and any pre-resolved internal slots; pass `isCapture`
-  // separately because it can't be derived from `event.eventPhase` (which
-  // is `AT_TARGET` during both passes through the target node).
+  // Resolve the prop-based listener. Pass `isCapture` separately because it
+  // can't be derived from `event.eventPhase` (which is `AT_TARGET` during both
+  // passes through the target node).
   // $FlowExpectedError[prop-missing]
   const propListener: EventCallback | null = eventTarget[
     EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY
-  ](event, isCapture);
+  ](event, isCapture, propName);
 
   const listenersByType = getListenersForPhase(eventTarget, isCapture);
   const maybeListeners = listenersByType?.get(event.type);

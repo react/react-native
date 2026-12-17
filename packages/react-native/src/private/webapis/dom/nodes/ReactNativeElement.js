@@ -28,13 +28,8 @@ import {create as createAttributePayload} from '../../../../../Libraries/ReactNa
 import warnForStyleProps from '../../../../../Libraries/ReactNative/ReactFabricPublicInstance/warnForStyleProps';
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
 import {getEventTypePropName} from '../../../renderer/events/ReactNativeEventTypeMapping';
-import {
-  getBubbledPropName,
-  getCapturedPropName,
-} from '../events/internals/EventInternals';
 import {EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY} from '../events/internals/EventTargetInternals';
 import {
-  getCurrentProps,
   getNativeElementReference,
   getPublicInstanceFromInstanceHandle,
   setInstanceHandle,
@@ -283,32 +278,35 @@ class ReactNativeElement extends ReadOnlyElement {
   // listeners, allowing prop-based handlers to be resolved at dispatch time
   // without registering them via addEventListener during commit.
   //
-  // Fast path: when `event` is a `LegacySyntheticEvent` (always the case for
-  // events created by `dispatchNativeEvent`), the React prop names have been
-  // pre-resolved on the event during construction. Reading them directly
-  // avoids the `getEventTypePropName(eventType, isCapture)` hash lookup per
-  // ancestor per phase.
+  // `propName` is the prop name for this phase that the dispatcher read from
+  // the event once for the whole dispatch. Events created by
+  // `dispatchNativeEvent` carry it. For other events, such as ones dispatched
+  // from JavaScript, it is `undefined` and the name comes from the mapping
+  // table.
   // $FlowFixMe[illegal-key]
   [EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY](
     event: Event,
     isCapture: boolean,
+    propName: string | null | void,
   ): ((event: Event) => void) | null {
-    const currentProps = getCurrentProps(this);
+    // Read the props inline instead of calling `getCurrentProps`, which reads
+    // the same React internals. This runs for every target in both phases of a
+    // dispatch, and in a Fantom benchmark of pointer events through 20 levels
+    // the call adds about 10% to the instructions per event.
+    const currentProps =
+      // $FlowExpectedError[incompatible-use] instanceHandle is opaque
+      this.__internalInstanceHandle?.stateNode?.canonical?.currentProps;
     if (currentProps == null) {
       return null;
     }
-    let propName = isCapture
-      ? getCapturedPropName(event)
-      : getBubbledPropName(event);
-    if (propName === undefined) {
-      // The event wasn't created via `dispatchNativeEvent` (e.g.,
-      // user-dispatched). Fall back to the mapping table.
-      propName = getEventTypePropName(event.type, isCapture);
-    }
-    if (propName == null) {
+    const resolvedPropName =
+      propName !== undefined
+        ? propName
+        : getEventTypePropName(event.type, isCapture);
+    if (resolvedPropName == null) {
       return null;
     }
-    const handler = currentProps[propName];
+    const handler = currentProps[resolvedPropName];
     return typeof handler === 'function' ? handler : null;
   }
 }

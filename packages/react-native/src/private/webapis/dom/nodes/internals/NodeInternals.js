@@ -160,6 +160,8 @@ export function getNativeElementReference(
 /**
  * Returns the current props for a node managed by React.
  * This accesses React internals (fiber.stateNode.canonical.currentProps).
+ * `ReactNativeElement` reads the same path inline when it looks up handler
+ * props during event dispatch.
  */
 export function getCurrentProps(node: ReadOnlyNode): {[key: string]: unknown} {
   const instanceHandle = getInstanceHandle(node);

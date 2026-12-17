@@ -1368,6 +1368,46 @@ describe('React Native events', () => {
     expect(order).toEqual(['parent-capture']);
   });
 
+  (ReactNativeFeatureFlags.enableImperativeEvents() === true
+    ? describe
+    : describe.skip)('events dispatched from JavaScript', () => {
+    it('invokes handler props along the path', () => {
+      const root = Fantom.createRoot();
+      const ref = React.createRef<React.ElementRef<typeof View>>();
+      const order: Array<string> = [];
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            onPointerUpCapture={() => {
+              order.push('parent capture prop');
+            }}
+            onPointerUp={() => {
+              order.push('parent bubble prop');
+            }}>
+            <View
+              ref={ref}
+              onPointerUp={() => {
+                order.push('target bubble prop');
+              }}
+            />
+          </View>,
+        );
+      });
+
+      // Temporary: ReadOnlyNode extends EventTarget at runtime behind feature flag
+      asEventTarget(ref.current).dispatchEvent(
+        new Event('pointerup', {bubbles: true}),
+      );
+
+      expect(order).toEqual([
+        'parent capture prop',
+        'target bubble prop',
+        'parent bubble prop',
+      ]);
+    });
+  });
+
   describe('error handling', () => {
     it('error in event handler does not break dispatch to subsequent listeners', () => {
       const root = Fantom.createRoot();
