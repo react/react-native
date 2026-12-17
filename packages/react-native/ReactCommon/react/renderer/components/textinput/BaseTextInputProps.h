@@ -67,6 +67,7 @@ class BaseTextInputProps : public ViewProps, public BaseTextProps {
    */
   std::string text{};
   int mostRecentEventCount{0};
+  bool isControlled{false};
 
   bool autoFocus{false};
 

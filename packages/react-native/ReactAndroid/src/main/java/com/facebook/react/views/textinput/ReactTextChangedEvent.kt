@@ -10,6 +10,7 @@ package com.facebook.react.views.textinput
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.events.Event
+import com.facebook.react.uimanager.events.EventCategoryDef
 
 /** Event emitted by EditText native view when text changes. */
 internal class ReactTextChangedEvent(
@@ -19,8 +20,16 @@ internal class ReactTextChangedEvent(
     private val eventCount: Int,
     private val selectionStart: Int,
     private val selectionEnd: Int,
+    private val isSynchronous: Boolean = false,
 ) : Event<ReactTextChangedEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
+
+  override fun canCoalesce(): Boolean = !isSynchronous
+
+  override fun getEventCategory(): Int =
+      if (isSynchronous) EventCategoryDef.DISCRETE else super.getEventCategory()
+
+  override fun experimental_isSynchronous(): Boolean = isSynchronous
 
   protected override fun getEventData(): WritableMap {
     return Arguments.createMap().apply {

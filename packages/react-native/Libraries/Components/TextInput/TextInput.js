@@ -275,6 +275,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
           start: propsSelection.start,
         };
 
+  const isControlled = typeof props.value === 'string';
   const text =
     typeof props.value === 'string'
       ? props.value
@@ -590,6 +591,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
         caretHidden={caretHidden}
         dataDetectorTypes={props.dataDetectorTypes}
         focusable={tabIndex !== undefined ? !tabIndex : focusable}
+        isControlled={isControlled}
         mostRecentEventCount={mostRecentEventCount}
         nativeID={id ?? props.nativeID}
         numberOfLines={props.rows ?? props.numberOfLines}
@@ -659,6 +661,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
           disableFullscreenUI={props.disableFullscreenUI}
           focusable={tabIndex !== undefined ? !tabIndex : focusable}
           importantForAccessibility={_importantForAccessibility}
+          isControlled={isControlled}
           mostRecentEventCount={mostRecentEventCount}
           nativeID={id ?? props.nativeID}
           numberOfLines={props.rows ?? props.numberOfLines}

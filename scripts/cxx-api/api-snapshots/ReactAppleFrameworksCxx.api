@@ -4037,6 +4037,7 @@ class facebook::react::BaseTextInputProps : public facebook::react::BaseViewProp
   public bool autoFocus;
   public bool disableKeyboardShortcuts;
   public bool editable;
+  public bool isControlled;
   public bool multiline;
   public bool readOnly;
   public facebook::react::ParagraphAttributes paragraphAttributes;
@@ -6146,6 +6147,7 @@ class facebook::react::TextInputEventEmitter : public facebook::react::BaseViewE
   protected void dispatchTextInputEvent(const std::string& name, const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics, bool includeSelectionState = false) const;
   public void onBlur(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
+  public void onChangeSync(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onContentSizeChange(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onEndEditing(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;
   public void onFocus(const facebook::react::TextInputEventEmitter::Metrics& textInputMetrics) const;

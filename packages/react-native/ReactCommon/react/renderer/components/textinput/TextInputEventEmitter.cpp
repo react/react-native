@@ -198,6 +198,17 @@ void TextInputEventEmitter::onChange(const Metrics& textInputMetrics) const {
       "change", textInputMetrics, /* includeSelectionState */ true);
 }
 
+void TextInputEventEmitter::onChangeSync(
+    const Metrics& textInputMetrics) const {
+  experimental_flushSync([this, &textInputMetrics]() {
+    dispatchTextInputEvent(
+        "change",
+        textInputMetrics,
+        /* includeSelectionState */ true,
+        RawEvent::Category::Discrete);
+  });
+}
+
 void TextInputEventEmitter::onContentSizeChange(
     const Metrics& textInputMetrics) const {
   dispatchTextInputContentSizeChangeEvent(
@@ -243,12 +254,15 @@ void TextInputEventEmitter::onInsertInputSuggestion(
 void TextInputEventEmitter::dispatchTextInputEvent(
     const std::string& name,
     const Metrics& textInputMetrics,
-    bool includeSelectionState) const {
+    bool includeSelectionState,
+    RawEvent::Category category) const {
   dispatchEvent(
-      name, [includeSelectionState, textInputMetrics](jsi::Runtime& runtime) {
+      name,
+      [includeSelectionState, textInputMetrics](jsi::Runtime& runtime) {
         return textInputMetricsPayload(
             runtime, textInputMetrics, includeSelectionState);
-      });
+      },
+      category);
 }
 
 void TextInputEventEmitter::dispatchTextInputContentSizeChangeEvent(
