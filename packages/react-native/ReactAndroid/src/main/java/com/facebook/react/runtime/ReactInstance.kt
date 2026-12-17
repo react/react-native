@@ -42,6 +42,7 @@ import com.facebook.react.bridge.queue.ReactQueueConfigurationSpec
 import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.devsupport.InspectorFlags.getIsProfilingBuild
+import com.facebook.react.devsupport.InspectorThread
 import com.facebook.react.devsupport.StackTraceHelper
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.fabric.ComponentFactory
@@ -76,6 +77,7 @@ import com.facebook.systrace.SystraceMessage
 import java.util.ArrayList
 import java.util.HashMap
 import java.util.HashSet
+import java.util.concurrent.FutureTask
 import kotlin.collections.Collection
 
 /**
@@ -100,6 +102,7 @@ internal class ReactInstance(
   private val turboModuleManager: TurboModuleManager
   private val javaTimerManager: JavaTimerManager
   private val viewManagerResolver: BridgelessViewManagerResolver
+  @Volatile private var inspectorUnregistration: FutureTask<Unit>? = null
 
   val reactQueueConfiguration: ReactQueueConfiguration
   val fabricUIManager: FabricUIManager
@@ -414,12 +417,15 @@ internal class ReactInstance(
 
   /* --- Lifecycle methods --- */
   @ThreadConfined("ReactHost")
+  @SuppressLint("BadMethodUse-java.util.concurrent.Future.get")
   fun destroy() {
     FLog.d(TAG, "ReactInstance.destroy() is called.")
     reactQueueConfiguration.destroy()
     turboModuleManager.invalidate()
     fabricUIManager.invalidate()
     javaTimerManager.onInstanceDestroy()
+    // The inspector still references the native instance until it unregisters.
+    inspectorUnregistration?.get()
     mHybridData.resetNative()
     javaScriptContextHolder.clear()
   }
@@ -460,7 +466,15 @@ internal class ReactInstance(
 
   private external fun handleMemoryPressureJs(pressureLevel: Int)
 
-  @ThreadConfined(ThreadConfined.UI) external fun unregisterFromInspector()
+  /** Unregisters from the inspector on the inspector thread. [destroy] waits for it to finish. */
+  @ThreadConfined(ThreadConfined.UI)
+  fun unregisterFromInspector() {
+    val unregistration = FutureTask { nativeUnregisterFromInspector() }
+    inspectorUnregistration = unregistration
+    InspectorThread.runOnInspectorThread(unregistration::run)
+  }
+
+  private external fun nativeUnregisterFromInspector()
 
   fun handleMemoryPressure(level: Int) {
     try {
