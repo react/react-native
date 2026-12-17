@@ -724,7 +724,15 @@ void TrackSizing::maximizeTrackSizes(Dimension dimension) {
   // Under a max-content constraint the free space is infinite, so each track
   // takes its growth limit. No growth limit is infinite here: the last step of
   // resolveIntrinsicTrackSizes set those to the base size.
-  if (sizingMode == SizingMode::MaxContent) {
+  //
+  // A grid container's auto block size is its max-content size (css-grid-1
+  // §5.2), so under either constraint the rows grow to their limits, whatever
+  // the available height. That holds when the container has a max-height
+  // too: §11.6 would size the rows again within it, but Chrome and WebKit do
+  // not, and let them overflow.
+  if (sizingMode == SizingMode::MaxContent ||
+      (sizingMode == SizingMode::FitContent &&
+       dimension == Dimension::Height)) {
     for (auto& track : tracks) {
       track.baseSize = track.growthLimit;
     }
