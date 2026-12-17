@@ -9,6 +9,7 @@
 
 #include <yoga/algorithm/grid/LinePlacement.h>
 #include <yoga/debug/AssertFatal.h>
+#include <yoga/enums/GridAutoFlow.h>
 #include <yoga/node/Node.h>
 #include <yoga/style/GridLine.h>
 
@@ -61,6 +62,11 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   int32_t minRowStart = 0;
   auto maxColumnEnd = static_cast<int32_t>(explicitColumnCount);
   auto maxRowEnd = static_cast<int32_t>(explicitRowCount);
+
+  // Dense packing places each item in the first free area, and sparse packing
+  // in the first one after the items placed before it
+  // https://www.w3.org/TR/css-grid-1/#auto-placement-algo
+  const bool isDense = node->style().gridAutoFlow() == GridAutoFlow::RowDense;
 
   // Records a placed grid area and updates the running grid bounds.
   const auto recordGridArea = [&](const AutoPlacementItem& area) {
@@ -138,7 +144,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   // Step 2: Process the items locked to a given row (definite row, no definite
   // column), placing each into the first non-overlapping slot to its right.
   // The column after the last item this step placed in each row, sorted by
-  // row: a later item in the same row goes past it.
+  // row: in sparse packing a later item in the same row goes past it.
   std::vector<std::pair<int32_t, int32_t>> nextColumnByRow;
   nextColumnByRow.reserve(rowLockedItemCount);
   for (Node* child : node->getLayoutChildren()) {
@@ -176,7 +182,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
         nextColumn = nextColumnByRow.insert(
             nextColumn, std::pair{rowStart, minColumnStart});
       }
-      auto columnStart = nextColumn->second;
+      auto columnStart = isDense ? minColumnStart : nextColumn->second;
       auto columnEnd = columnStart + columnSpan;
 
       while (const auto* overlap =
@@ -247,11 +253,14 @@ AutoPlacement AutoPlacement::performAutoPlacement(
       const auto columnStart = columnPlacement.start;
       const auto columnEnd = columnPlacement.end;
 
-      // Set the cursor to the item's column-start line; if that moves the
-      // cursor backwards, advance to the next row.
+      // Set the cursor to the item's column-start line. In dense packing the
+      // search starts from the first row; in sparse packing, if that moves
+      // the cursor backwards, advance to the next row.
       const auto previousColumnPosition = autoPlacementCursor[0];
       autoPlacementCursor[0] = columnStart;
-      if (autoPlacementCursor[0] < previousColumnPosition) {
+      if (isDense) {
+        autoPlacementCursor[1] = minRowStart;
+      } else if (autoPlacementCursor[0] < previousColumnPosition) {
         autoPlacementCursor[1]++;
       }
 
@@ -278,6 +287,10 @@ AutoPlacement AutoPlacement::performAutoPlacement(
     else {
       const auto itemColumnSpan = columnPlacement.span;
       const auto itemRowSpan = rowPlacement.span;
+
+      if (isDense) {
+        autoPlacementCursor = {minColumnStart, minRowStart};
+      }
 
       bool foundPosition = false;
       while (!foundPosition) {

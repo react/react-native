@@ -287,6 +287,13 @@ class YG_EXPORT Style {
     grid_.ensure().autoRows[index] = value;
   }
 
+  GridAutoFlow gridAutoFlow() const {
+    return grid_.get().autoFlow;
+  }
+  void setGridAutoFlow(GridAutoFlow value) {
+    grid_.ensure().autoFlow = value;
+  }
+
   // Grid Item Properties
   const GridLine& gridColumnStart() const {
     return grid_.get().columnStart;
