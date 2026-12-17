@@ -375,8 +375,22 @@ FloatOptional Node::resolveFlexBasis(
     FlexDirection flexDirection,
     float referenceLength,
     float ownerWidth) const {
-  FloatOptional value = processFlexBasis().resolve(referenceLength);
-  if (style_.boxSizing() == BoxSizing::BorderBox) {
+  return resolveProcessedFlexBasis(
+      processFlexBasis(),
+      direction,
+      flexDirection,
+      referenceLength,
+      ownerWidth);
+}
+
+FloatOptional Node::resolveProcessedFlexBasis(
+    Style::SizeLength flexBasis,
+    Direction direction,
+    FlexDirection flexDirection,
+    float referenceLength,
+    float ownerWidth) const {
+  FloatOptional value = flexBasis.resolve(referenceLength);
+  if (style_.boxSizing() == BoxSizing::BorderBox || value.isUndefined()) {
     return value;
   }
 

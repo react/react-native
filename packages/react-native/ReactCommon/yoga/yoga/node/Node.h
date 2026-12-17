@@ -306,6 +306,12 @@ class YG_EXPORT Node : public ::YGNode {
       FlexDirection flexDirection,
       float referenceLength,
       float ownerWidth) const;
+  FloatOptional resolveProcessedFlexBasis(
+      Style::SizeLength flexBasis,
+      Direction direction,
+      FlexDirection flexDirection,
+      float referenceLength,
+      float ownerWidth) const;
   void processDimensions();
   Direction resolveDirection(Direction ownerDirection) const;
   void clearChildren();
