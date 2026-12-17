@@ -4884,10 +4884,10 @@ flow-api-translator@0.347.0:
     flow-transform "0.347.0"
     typescript "5.3.2"
 
-flow-bin@^0.347.0:
-  version "0.347.0"
-  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.347.0.tgz#026e417f12bd5fcaabc3805f00fada1978ba5fbf"
-  integrity sha512-eZ/V3Fq46BPls/wSSz0HpxAgmZWKfOjDnk8LhS1eDn2FVvylsQeI8RqIkQ/o0u6CMXAqj96W03G+ix09xLtYpA==
+flow-bin@^0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.348.0.tgz#11716e7db2a78fa5b4526d46784fa70b6706cf19"
+  integrity sha512-GfY6HC5S65W2ur+FtcEygi4VRKfOi0HNqw5wIhCSKpn6U5Mt47nD2EaOppKp6kYBEdxHWMuOGOaWkuplrNMitw==
 
 flow-enums-runtime@^0.0.6:
   version "0.0.6"
