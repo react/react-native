@@ -20,6 +20,7 @@ export const RNTesterNavigationActionsType = {
   EXAMPLE_CARD_PRESS: 'EXAMPLE_CARD_PRESS',
   EXAMPLE_OPEN_URL_REQUEST: 'EXAMPLE_OPEN_URL_REQUEST',
   NAVBAR_OPEN_MODULE_PRESS: 'NAVBAR_OPEN_MODULE_PRESS',
+  LIST_FILTER_CHANGE: 'LIST_FILTER_CHANGE',
 } as const;
 
 const getUpdatedRecentlyUsed = ({
@@ -134,6 +135,34 @@ export const RNTesterNavigationReducer = (
         hadDeepLink: true,
         screen: 'components',
       };
+
+    case RNTesterNavigationActionsType.LIST_FILTER_CHANGE: {
+      const targetScreen = screen === 'apis' ? 'apis' : 'components';
+      const currentFilter = state.listFilters[targetScreen];
+      const nextFilter = {
+        filterText:
+          action.data?.filterText !== undefined
+            ? action.data.filterText
+            : currentFilter.filterText,
+        category:
+          action.data?.category !== undefined
+            ? action.data.category
+            : currentFilter.category,
+      };
+      return {
+        ...state,
+        listFilters:
+          targetScreen === 'apis'
+            ? {
+                components: state.listFilters.components,
+                apis: nextFilter,
+              }
+            : {
+                components: nextFilter,
+                apis: state.listFilters.apis,
+              },
+      };
+    }
 
     default:
       throw new Error(`Invalid action type ${action.type}`);

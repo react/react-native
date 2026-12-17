@@ -64,10 +64,18 @@ const renderSectionHeader = ({section}: {section: any, ...}) => (
 );
 
 const RNTesterModuleList: React.ComponentType<any> = memo(
-  ({sections, handleModuleCardPress, bottomInset = 0}: any) => {
-    const filter = ({example, filterRegex, category}: any) =>
+  ({
+    sections,
+    handleModuleCardPress,
+    bottomInset = 0,
+    filterText,
+    onFilterTextChange,
+    category,
+    onCategoryChange,
+  }: any) => {
+    const filter = ({example, filterRegex, category: activeCategory}: any) =>
       filterRegex.test(example.module.title) &&
-      (!category || example.category === category);
+      (!activeCategory || example.category === activeCategory);
 
     /* $FlowFixMe[missing-local-annot] The type annotation(s) required by
      * Flow's LTI update could not be added via codemod */
@@ -90,6 +98,10 @@ const RNTesterModuleList: React.ComponentType<any> = memo(
           page="components_page"
           sections={sections}
           filter={filter}
+          filterText={filterText}
+          onFilterTextChange={onFilterTextChange}
+          category={category}
+          onCategoryChange={onCategoryChange}
           hideFilterPills={true}
           render={({filteredSections}) => (
             <SectionList

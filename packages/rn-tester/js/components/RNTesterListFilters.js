@@ -17,6 +17,7 @@ const filters = ['Basic', 'UI', 'ListView', 'iOS', 'Android'];
 
 type Props = {
   onFilterButtonPress: (filter: string) => unknown, //optional only for testing
+  currentFilter?: string,
   ...
 };
 
@@ -31,16 +32,23 @@ class RNTesterListFilters extends React.Component<
     };
   }
 
+  _getCurrentFilter(): string {
+    return this.props.currentFilter ?? this.state.currentFilter;
+  }
+
   filterPressed: any = filterLabel => {
     const newFilter =
-      this.state.currentFilter === filterLabel ? '' : filterLabel;
-    this.setState({
-      currentFilter: newFilter,
-    });
+      this._getCurrentFilter() === filterLabel ? '' : filterLabel;
+    if (this.props.currentFilter === undefined) {
+      this.setState({
+        currentFilter: newFilter,
+      });
+    }
     this.props.onFilterButtonPress(newFilter);
   };
 
   render(): React.Node {
+    const currentFilter = this._getCurrentFilter();
     return (
       <View style={styles.container}>
         {filters.map(filterLabel => {
@@ -51,18 +59,13 @@ class RNTesterListFilters extends React.Component<
                 styles.pillStyle,
                 {
                   backgroundColor:
-                    this.state.currentFilter === filterLabel
-                      ? '#045cfc'
-                      : 'white',
+                    currentFilter === filterLabel ? '#045cfc' : 'white',
                 },
               ]}
               onPress={() => this.filterPressed(filterLabel)}>
               <Text
                 style={{
-                  color:
-                    this.state.currentFilter === filterLabel
-                      ? 'white'
-                      : '#045cfc',
+                  color: currentFilter === filterLabel ? 'white' : '#045cfc',
                 }}>
                 {filterLabel}
               </Text>
