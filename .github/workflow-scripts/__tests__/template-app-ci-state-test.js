@@ -259,6 +259,17 @@ describe('template app per-flow state', () => {
     expect(prepareTestState(statePath, flowsDirectory)).toBe(false);
   });
 
+  it('ignores flows excluded by tag, which never run', () => {
+    fs.writeFileSync(
+      second,
+      'appId: x\ntags:\n  - debug-only\n---\n- launchApp\n',
+    );
+    writeState([[first, 'passed']]);
+    expect(prepareTestState(statePath, flowsDirectory, ['debug-only'])).toBe(
+      false,
+    );
+  });
+
   it.each(['{invalid', 'null', '{"version":2,"flows":{}}'])(
     'discards invalid downloaded state %s before executing Maestro',
     state => {

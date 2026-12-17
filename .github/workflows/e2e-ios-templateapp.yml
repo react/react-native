@@ -68,10 +68,13 @@ jobs:
       - name: Check for unfinished E2E flows
         id: test-state
         uses: actions/github-script@v8
+        env:
+          TEST_FLAVOR: ${{ matrix.flavor }}
         with:
           script: |
             const {prepareTestState} = require('./.github/workflow-scripts/template-app-ci-state');
-            core.setOutput('should-run', prepareTestState('/tmp/maestro-ios-state/results.json', './scripts/e2e/.maestro/'));
+            const excludeTags = process.env.TEST_FLAVOR === 'Release' ? ['debug-only'] : [];
+            core.setOutput('should-run', prepareTestState('/tmp/maestro-ios-state/results.json', './scripts/e2e/.maestro/', excludeTags));
       - name: Run yarn
         if: steps.test-state.outputs.should-run == 'true'
         uses: ./.github/actions/yarn-install
@@ -102,6 +105,11 @@ jobs:
           fi
 
           node ./scripts/e2e/init-project-e2e.js --projectName RNTestProject --currentBranch $BRANCH --directory /tmp/RNTestProject --pathToLocalReactNative $REACT_NATIVE_PKG
+
+          # Fixture and source edits for the fast-refresh flow
+          node ./scripts/e2e/fast-refresh/prepare-project.js /tmp/RNTestProject
+          mkdir -p /tmp/MaestroLogs
+          node ./scripts/e2e/fast-refresh/edit-server.js /tmp/RNTestProject > /tmp/MaestroLogs/fast-refresh-edit-server.log 2>&1 &
       - name: Run E2E Tests
         id: run-tests
         if: steps.test-state.outputs.should-run == 'true'
@@ -116,6 +124,7 @@ jobs:
           device-model: iPhone-17-Pro
           device-os: iOS-26-2
           test-state-path: /tmp/maestro-ios-state/results.json
+          exclude-tags: ${{ matrix.flavor == 'Release' && 'debug-only' || '' }}
       - name: Store per-flow test state
         if: ${{ !cancelled() && steps.test-state.outputs.should-run == 'true' }}
         uses: ./.github/actions/upload-artifact

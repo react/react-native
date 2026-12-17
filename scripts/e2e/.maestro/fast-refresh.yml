@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+# Needs Metro, and the fixture and edit server from scripts/e2e/fast-refresh/.
+tags:
+  - debug-only
+---
+- runScript:
+    file: helpers/fast-refresh-edit.js
+    env:
+      EDIT: reset
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Parent A: 0'
+    timeout: 60000
+- tapOn: 'Parent A: 0'
+- tapOn: 'Parent A: 1'
+- tapOn: 'Child A: 0'
+- tapOn: 'Child A: 1'
+- assertVisible: 'Parent A: 2'
+- assertVisible: 'Child A: 2'
+# A component that isn't exported is refreshed in place, keeping its state.
+- runScript:
+    file: helpers/fast-refresh-edit.js
+    env:
+      EDIT: child
+- extendedWaitUntil:
+    visible: 'Child B: 2'
+    timeout: 30000
+# Changing a component's hooks remounts it, with the new initial state.
+- runScript:
+    file: helpers/fast-refresh-edit.js
+    env:
+      EDIT: parent
+- extendedWaitUntil:
+    visible: 'Parent B: 10'
+    timeout: 30000
