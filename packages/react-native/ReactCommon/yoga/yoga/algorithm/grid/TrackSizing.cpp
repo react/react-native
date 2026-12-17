@@ -564,10 +564,9 @@ void TrackSizing::distributeExtraSpaceAcrossSpannedTracks(
           affectedSize = track->growthLimit;
           limit = INFINITY;
 
-          // If the affected size was a growth limit and the track is not
-          // marked infinitely growable, then each item-incurred increase will
-          // be zero.
-          if (!track->infinitelyGrowable) {
+          // Freeze only when the growth limit is finite and the track is
+          // not marked infinitely growable
+          if (affectedSize != INFINITY && !track->infinitelyGrowable) {
             frozen[i] = true;
             frozenCount++;
             continue;
