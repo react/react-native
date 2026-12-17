@@ -127,4 +127,13 @@ describe('Fantom test files', () => {
   ])('names %s as %s in titles', (testPath, name) => {
     expect(getFantomTestName(`/repository/${testPath}`)).toBe(name);
   });
+
+  it('ignores Fantom build output and base modulePathIgnorePatterns in Haste map', () => {
+    expect(fantomJestConfig.modulePathIgnorePatterns).toContain(
+      '<rootDir>/private/react-native-fantom/build/',
+    );
+    expect(fantomJestConfig.modulePathIgnorePatterns).toContain(
+      '<rootDir>/packages/react-native/sdks/hermes/',
+    );
+  });
 });
