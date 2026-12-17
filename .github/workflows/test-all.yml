@@ -69,6 +69,21 @@ jobs:
               - 'scripts/debugger-shell/**'
 
   # Build complete native release inputs before packaging once for both platforms.
+  resolve_hermes_version:
+    needs: check_code_changes
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Resolve Hermes version
+        id: hermes-version
+        uses: ./.github/actions/resolve-hermes-version
+        with:
+          use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
+
   prebuild_apple_dependencies:
     needs: check_code_changes
     if: needs.check_code_changes.outputs.any_code_change == 'true'
@@ -77,8 +92,8 @@ jobs:
   prebuild_react_native_core:
     uses: ./.github/workflows/prebuild-ios-core.yml
     with:
-      use-hermes-prebuilt: ${{ !endsWith(github.ref_name, '-stable') }}
-    needs: [prebuild_apple_dependencies]
+      hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
+    needs: [prebuild_apple_dependencies, resolve_hermes_version]
 
   test_ios_rntester:
     runs-on: xcode-27
@@ -138,7 +153,12 @@ jobs:
   build_npm_package:
     runs-on: 8-core-ubuntu
     needs:
-      [build_android, prebuild_apple_dependencies, prebuild_react_native_core]
+      [
+        build_android,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+        resolve_hermes_version,
+      ]
     container:
       image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
@@ -155,6 +175,7 @@ jobs:
         uses: ./.github/actions/build-npm-package
         with:
           release-type: dry-run
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
 
   build_ios_templateapp:
     needs:
@@ -597,6 +618,7 @@ jobs:
     needs:
       [
         check_code_changes,
+        resolve_hermes_version,
         build_android,
         prebuild_apple_dependencies,
         prebuild_react_native_core,
@@ -628,6 +650,7 @@ jobs:
         env:
           CODE_CHANGES_RESULT: ${{ needs.check_code_changes.result }}
           ANY_CODE_CHANGE: ${{ needs.check_code_changes.outputs.any_code_change }}
+          HERMES_RESULT: ${{ needs.resolve_hermes_version.result }}
           ANDROID_RESULT: ${{ needs.build_android.result }}
           APPLE_DEPENDENCIES_RESULT: ${{ needs.prebuild_apple_dependencies.result }}
           APPLE_CORE_RESULT: ${{ needs.prebuild_react_native_core.result }}
@@ -652,6 +675,7 @@ jobs:
             fi
             echo "$name: $result"
           }
+          check_build Hermes "$HERMES_RESULT"
           check_build Android "$ANDROID_RESULT"
           check_build 'Apple dependencies' "$APPLE_DEPENDENCIES_RESULT"
           check_build 'Apple core' "$APPLE_CORE_RESULT"

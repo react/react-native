@@ -104,11 +104,13 @@ jobs:
         # In Debug the app loads its bundle from Metro, which must run from an
         # initialized project. Re-initialize it here (JS only — no pods); the
         # native app itself comes prebuilt from the `build` job.
+        env:
+          TEMPLATE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
           echo "React Native tgs is $REACT_NATIVE_PKG"
 
-          BRANCH=${{ github.base_ref || github.ref_name }}
+          BRANCH="$TEMPLATE_BRANCH"
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi

@@ -4,6 +4,8 @@ inputs:
   release-type:
     required: true
     description: The type of release we are building. It could be nightly, release or dry-run
+  hermes-version:
+    description: The Hermes compiler version resolved for the Apple prebuild
   gradle-cache-encryption-key:
     description: The encryption key needed to store the Gradle Configuration cache
 
@@ -47,6 +49,8 @@ runs:
         node-version: '24'
         registry-url: 'https://registry.npmjs.org'
     - name: Install dependencies
+      env:
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       uses: ./.github/actions/yarn-install
     - name: Build packages
       shell: bash
@@ -58,6 +62,8 @@ runs:
     # The caller (the reusable `publish-npm.yml` workflow) MUST grant
     # `id-token: write`; this composite action runs inside that job.
     - name: Publish NPM
+      env:
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       shell: bash
       run: |
         echo "GRADLE_OPTS = $GRADLE_OPTS"
