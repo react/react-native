@@ -10,9 +10,19 @@
 
 'use strict';
 
-import type {BlobData, BlobOptions} from './BlobTypes';
+import type {BlobBufferSource, BlobData, BlobOptions} from './BlobTypes';
 
 import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
+export type BlobPart = Blob | BlobBufferSource | string;
+
+function roundHalfToEven(value: number): number {
+  if (Number.isNaN(value)) {
+    return 0;
+  }
+  const rounded = Math.round(value);
+  return rounded - value === 0.5 && rounded % 2 !== 0 ? rounded - 1 : rounded;
+}
 
 /**
  * Opaque JS representation of some binary data in native.
@@ -56,10 +66,9 @@ class Blob {
 
   /**
    * Constructor for JS consumers.
-   * Currently we only support creating Blobs from other Blobs.
    * Reference: https://developer.mozilla.org/en-US/docs/Web/API/Blob/Blob
    */
-  constructor(parts: Array<Blob | string> = [], options?: BlobOptions) {
+  constructor(parts: ReadonlyArray<BlobPart> = [], options?: BlobOptions) {
     const BlobManager = require('./BlobManager').default;
     this.data = BlobManager.createFromParts(parts, options).data;
   }
@@ -88,6 +97,8 @@ class Blob {
     let {offset, size} = this.data;
 
     if (typeof start === 'number') {
+      // $FlowFixMe[reassign-const] Flow treats parameters as constants.
+      start = roundHalfToEven(start);
       if (start < 0) {
         // A negative start is relative to the end of the blob.
         // $FlowFixMe[reassign-const]
@@ -101,6 +112,8 @@ class Blob {
       size -= start;
 
       if (typeof end === 'number') {
+        // $FlowFixMe[reassign-const] Flow treats parameters as constants.
+        end = roundHalfToEven(end);
         if (end < 0) {
           // $FlowFixMe[reassign-const]
           end = this.size + end;
@@ -117,7 +130,7 @@ class Blob {
       blobId: this.data.blobId,
       offset,
       size,
-      type: contentType,
+      type: BlobManager.normalizeType(contentType),
       /* Since `blob.slice()` creates a new view onto the same binary
        * data as the original blob, we should re-use the same collector
        * object so that the underlying resource gets deallocated when
@@ -125,6 +138,23 @@ class Blob {
        */
       __collector: this.data.__collector,
     });
+  }
+
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    const BlobManager = require('./BlobManager').default;
+    return BlobManager.readAsArrayBuffer(this);
+  }
+
+  async bytes(): Promise<Uint8Array> {
+    return new Uint8Array(await this.arrayBuffer());
+  }
+
+  async text(): Promise<string> {
+    if (typeof global.TextDecoder === 'function') {
+      return new global.TextDecoder().decode(await this.arrayBuffer());
+    }
+    const NativeFileReaderModule = require('./NativeFileReaderModule').default;
+    return NativeFileReaderModule.readAsText(this.data, 'UTF-8');
   }
 
   /**

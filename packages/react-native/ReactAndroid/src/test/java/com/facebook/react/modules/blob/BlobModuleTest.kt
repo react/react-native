@@ -21,6 +21,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.random.Random
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -145,6 +146,187 @@ class BlobModuleTest {
         }
 
     assertThat(result).isEqualTo(buffer.array())
+  }
+
+  private fun bufferPart(offset: Double, size: Double) =
+      JavaOnlyMap().apply {
+        putString("type", "buffer")
+        putDouble("offset", offset)
+        putDouble("size", size)
+      }
+
+  private fun blobPart(blobId: String, offset: Double, size: Double) =
+      JavaOnlyMap().apply {
+        putString("type", "blob")
+        putMap(
+            "data",
+            JavaOnlyMap().apply {
+              putString("blobId", blobId)
+              putDouble("offset", offset)
+              putDouble("size", size)
+            },
+        )
+      }
+
+  private fun stringPart(data: String) =
+      JavaOnlyMap().apply {
+        putString("type", "string")
+        putString("data", data)
+      }
+
+  @Test
+  fun testCreateFromPartsWithBuffer() {
+    val id = UUID.randomUUID().toString()
+    val buffer = ByteBuffer.allocateDirect(5).apply { put(byteArrayOf(10, 20, 30, 40, 50)) }
+    val stringData = "caf\u00e9 \uD83D\uDE3A"
+    val parts =
+        JavaOnlyArray().apply {
+          pushMap(bufferPart(3.0, 2.0))
+          pushMap(stringPart(stringData))
+          pushMap(blobPart(blobId, 4.0, 8.0))
+          pushMap(bufferPart(0.0, 1.0))
+          pushMap(bufferPart(5.0, 0.0))
+        }
+
+    val size = blobModule.createFromPartsWithBuffer(parts, buffer, id)
+
+    val expected =
+        byteArrayOf(40, 50) +
+            stringData.encodeToByteArray() +
+            bytes.copyOfRange(4, 12) +
+            byteArrayOf(10)
+    assertThat(size).isEqualTo(expected.size)
+    assertThat(blobModule.resolve(id, 0, expected.size)).isEqualTo(expected)
+    assertThat(buffer.position()).isEqualTo(5)
+  }
+
+  @Test
+  fun testCreateFromPartsWithBufferStoresSinglePartAsCopy() {
+    val buffer = ByteBuffer.allocateDirect(3).apply { put(byteArrayOf(1, 2, 3)) }
+    val wholeBlob = UUID.randomUUID().toString()
+    val wholeBuffer = UUID.randomUUID().toString()
+    val string = UUID.randomUUID().toString()
+
+    val blobSize =
+        blobModule.createFromPartsWithBuffer(
+            JavaOnlyArray().apply { pushMap(blobPart(blobId, 0.0, bytes.size.toDouble())) },
+            buffer,
+            wholeBlob,
+        )
+    val bufferSize =
+        blobModule.createFromPartsWithBuffer(
+            JavaOnlyArray().apply { pushMap(bufferPart(0.0, 3.0)) },
+            buffer,
+            wholeBuffer,
+        )
+    val stringSize =
+        blobModule.createFromPartsWithBuffer(
+            JavaOnlyArray().apply { pushMap(stringPart("\u00e9")) },
+            buffer,
+            string,
+        )
+
+    assertThat(blobSize).isEqualTo(bytes.size)
+    assertThat(blobModule.resolve(wholeBlob, 0, bytes.size))
+        .isEqualTo(bytes)
+        .isNotSameAs(blobModule.resolve(blobId, 0, bytes.size))
+    assertThat(bufferSize).isEqualTo(3)
+    buffer.put(0, 99)
+    assertThat(blobModule.resolve(wholeBuffer, 0, 3)).isEqualTo(byteArrayOf(1, 2, 3))
+    assertThat(stringSize).isEqualTo(2)
+    assertThat(blobModule.resolve(string, 0, 2)).isEqualTo("\u00e9".encodeToByteArray())
+  }
+
+  @Test
+  fun testCreateFromPartsWithBufferStoresEmptyBlob() {
+    val empty = ByteBuffer.allocateDirect(0)
+    val noParts = UUID.randomUUID().toString()
+    val emptyParts = UUID.randomUUID().toString()
+
+    assertThat(blobModule.createFromPartsWithBuffer(JavaOnlyArray(), empty, noParts)).isEqualTo(0)
+    assertThat(blobModule.resolve(noParts, 0, 0)).isEmpty()
+
+    val parts =
+        JavaOnlyArray().apply {
+          pushMap(bufferPart(0.0, 0.0))
+          pushMap(stringPart(""))
+          pushMap(blobPart(blobId, bytes.size.toDouble(), 0.0))
+        }
+    assertThat(blobModule.createFromPartsWithBuffer(parts, empty, emptyParts)).isEqualTo(0)
+    assertThat(blobModule.resolve(emptyParts, 0, 0)).isEmpty()
+  }
+
+  @Test
+  fun testCreateFromPartsWithBufferRejectsInvalidParts() {
+    val buffer = ByteBuffer.allocateDirect(4)
+    val size = bytes.size.toDouble()
+    val invalidParts =
+        listOf(
+            bufferPart(2.0, 3.0) to "Invalid buffer part",
+            bufferPart(5.0, 0.0) to "Invalid buffer part",
+            bufferPart(-1.0, 1.0) to "Invalid buffer part",
+            bufferPart(0.0, -1.0) to "Invalid buffer part",
+            bufferPart(0.5, 1.0) to "Invalid buffer part",
+            bufferPart(0.0, 1.5) to "Invalid buffer part",
+            bufferPart(Double.NaN, 1.0) to "Invalid buffer part",
+            bufferPart(0.0, Double.POSITIVE_INFINITY) to "Invalid buffer part",
+            bufferPart(4294967296.0, 1.0) to "Invalid buffer part",
+            blobPart("missing", 0.0, 1.0) to "Invalid blob part",
+            blobPart(blobId, 1.0, size) to "Invalid blob part",
+            blobPart(blobId, 0.0, -1.0) to "Invalid blob part",
+            blobPart(blobId, 0.5, 1.0) to "Invalid blob part",
+            blobPart(blobId, Double.NaN, 1.0) to "Invalid blob part",
+            blobPart(blobId, 0.0, 1e300) to "Invalid blob part",
+            JavaOnlyMap().apply { putString("type", "unknown") } to
+                "Invalid type for blob: unknown",
+        )
+
+    for ((part, message) in invalidParts) {
+      val id = UUID.randomUUID().toString()
+      val parts =
+          JavaOnlyArray().apply {
+            pushMap(stringPart("a"))
+            pushMap(part)
+          }
+
+      assertThatThrownBy { blobModule.createFromPartsWithBuffer(parts, buffer, id) }
+          .isInstanceOf(IllegalArgumentException::class.java)
+          .hasMessage(message)
+      assertThat(blobModule.resolve(id, 0, 0)).isNull()
+    }
+  }
+
+  @Test
+  fun testCreateFromPartsRejectsBufferParts() {
+    val parts = JavaOnlyArray().apply { pushMap(bufferPart(0.0, 0.0)) }
+
+    assertThatThrownBy { blobModule.createFromParts(parts, UUID.randomUUID().toString()) }
+        .isInstanceOf(IllegalArgumentException::class.java)
+  }
+
+  @Test
+  fun testResolveRange() {
+    val size = bytes.size.toDouble()
+
+    val whole = checkNotNull(blobModule.resolveRange(blobId, 0.0, size))
+    assertThat(ByteArray(whole.remaining()).also { whole.get(it) }).isEqualTo(bytes)
+
+    val range = checkNotNull(blobModule.resolveRange(blobId, 30.0, 50.0))
+    assertThat(ByteArray(range.remaining()).also { range.get(it) })
+        .isEqualTo(bytes.copyOfRange(30, 80))
+
+    assertThat(blobModule.resolveRange(blobId, size, 0.0)?.remaining()).isEqualTo(0)
+
+    assertThat(blobModule.resolveRange("missing", 0.0, 1.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, 1.0, size)).isNull()
+    assertThat(blobModule.resolveRange(blobId, size + 1, 0.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, -1.0, 1.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, 0.0, -1.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, Double.NaN, 1.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, 0.5, 1.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, 0.0, 1.5)).isNull()
+    assertThat(blobModule.resolveRange(blobId, Double.POSITIVE_INFINITY, 0.0)).isNull()
+    assertThat(blobModule.resolveRange(blobId, 0.0, 4294967296.0)).isNull()
   }
 
   @Test

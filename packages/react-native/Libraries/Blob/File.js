@@ -10,6 +10,7 @@
 
 'use strict';
 
+import type {BlobPart} from './Blob';
 import type {BlobOptions} from './BlobTypes';
 
 import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
@@ -25,7 +26,7 @@ class File extends Blob {
    * Constructor for JS consumers.
    */
   constructor(
-    parts: Array<Blob | string>,
+    parts: ReadonlyArray<BlobPart>,
     name: string,
     options?: BlobOptions,
   ) {

@@ -35,6 +35,13 @@ class BlobModule : public NativeBlobModuleCxxSpec<BlobModule>, public TurboModul
   void removeWebSocketHandler(facebook::jsi::Runtime &rt, double id);
   [[noreturn]] void sendOverSocket(facebook::jsi::Runtime &rt, facebook::jsi::Object blob, double socketID);
   void createFromParts(facebook::jsi::Runtime &rt, facebook::jsi::Array parts, const std::string &withId);
+  double createFromPartsWithBuffer(
+      facebook::jsi::Runtime &rt,
+      facebook::jsi::Array parts,
+      facebook::jsi::ArrayBuffer buffer,
+      const std::string &withId);
+  std::optional<facebook::jsi::ArrayBuffer>
+  getArrayBuffer(facebook::jsi::Runtime &rt, const std::string &blobId, double offset, double size);
   void release(facebook::jsi::Runtime &rt, const std::string &blobId);
 
  private:
