@@ -73,12 +73,20 @@ describe('UIManager', () => {
       global.RN$LegacyInterop_UIManager_getConstantsForViewManager;
     const originalGetDefaultEventTypes =
       global.RN$LegacyInterop_UIManager_getDefaultEventTypes;
-    const viewManagerConfig = {NativeProps: {testProp: 'boolean'}};
+    const viewManagerConfigs: {[viewManagerName: string]: {...}} = {
+      RCTEagerView: {NativeProps: {eagerProp: 'boolean'}},
+      RCTOtherEagerView: {NativeProps: {otherProp: 'number'}},
+      RCTLazyView: {NativeProps: {lazyProp: 'string'}},
+    };
     const getConstants = jest.fn(() => ({
       genericBubblingEventTypes: {},
-      EagerViewManagerNames: ['RCTEagerView'],
+      EagerViewManagerNames: ['RCTEagerView', 'RCTOtherEagerView'],
+      ViewManagerNames: ['RCTLazyView'],
+      LazyViewManagersEnabled: true,
     }));
-    const getConstantsForViewManager = jest.fn(() => viewManagerConfig);
+    const getConstantsForViewManager = jest.fn(
+      (name: string) => viewManagerConfigs[name],
+    );
 
     jest.resetModules();
     try {
@@ -98,17 +106,45 @@ describe('UIManager', () => {
       expect(getConstantsForViewManager).not.toHaveBeenCalled();
       expect(Object.keys(constants)).toEqual([
         'genericBubblingEventTypes',
+        'ViewManagerNames',
+        'LazyViewManagersEnabled',
         'RCTEagerView',
+        'RCTOtherEagerView',
       ]);
-      expect(Object.keys(UIManager)).toContain('RCTEagerView');
-
-      expect(UIManager.getViewManagerConfig('RCTEagerView')).toBe(
-        viewManagerConfig,
+      expect(Object.keys(UIManager)).toEqual(
+        expect.arrayContaining([
+          'RCTEagerView',
+          'RCTOtherEagerView',
+          'RCTLazyView',
+        ]),
       );
-      expect(constants.RCTEagerView).toBe(viewManagerConfig);
-      expect(Reflect.get(UIManager, 'RCTEagerView')).toBe(viewManagerConfig);
-      expect(getConstantsForViewManager).toHaveBeenCalledTimes(1);
+      expect(Object.keys(UIManager)).not.toContain('EagerViewManagerNames');
+
+      // Read through getViewManagerConfig first.
+      expect(UIManager.getViewManagerConfig('RCTEagerView')).toBe(
+        viewManagerConfigs.RCTEagerView,
+      );
+      expect(constants.RCTEagerView).toBe(viewManagerConfigs.RCTEagerView);
+      expect(Reflect.get(UIManager, 'RCTEagerView')).toBe(
+        viewManagerConfigs.RCTEagerView,
+      );
+
+      // Read through the UIManager property first.
+      expect(Reflect.get(UIManager, 'RCTOtherEagerView')).toBe(
+        viewManagerConfigs.RCTOtherEagerView,
+      );
+      expect(UIManager.getViewManagerConfig('RCTOtherEagerView')).toBe(
+        viewManagerConfigs.RCTOtherEagerView,
+      );
+      expect(constants.RCTOtherEagerView).toBe(
+        viewManagerConfigs.RCTOtherEagerView,
+      );
+
+      expect(getConstantsForViewManager).toHaveBeenCalledTimes(2);
       expect(getConstantsForViewManager).toHaveBeenCalledWith('RCTEagerView');
+      expect(getConstantsForViewManager).toHaveBeenCalledWith(
+        'RCTOtherEagerView',
+      );
     } finally {
       // $FlowExpectedError[cannot-write]
       global.RN$Bridgeless = originalBridgelessValue;

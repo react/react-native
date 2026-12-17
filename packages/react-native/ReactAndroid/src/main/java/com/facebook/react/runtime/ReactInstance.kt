@@ -64,7 +64,6 @@ import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.IllegalViewOperationException
 import com.facebook.react.uimanager.UIConstantsProviderBinding
 import com.facebook.react.uimanager.UIConstantsProviderBinding.ConstantsForViewManagerProvider
-import com.facebook.react.uimanager.UIManagerModuleConstants
 import com.facebook.react.uimanager.UIManagerModuleConstantsHelper
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
@@ -590,14 +589,12 @@ internal class ReactInstance(
     ): MutableMap<String, Any> {
       ReactMarker.logMarker(ReactMarkerConstants.CREATE_UI_MANAGER_MODULE_CONSTANTS_START)
       SystraceMessage.beginSection(Systrace.TRACE_TAG_REACT, "CreateUIManagerConstants")
-          .arg("Lazy", false)
+          .arg("Lazy", true)
           .flush()
       try {
-        val constants = UIManagerModuleConstants.constants.toMutableMap()
-        constants["genericBubblingEventTypes"] = UIManagerModuleConstants.bubblingEventTypeConstants
-        constants["genericDirectEventTypes"] = UIManagerModuleConstants.directEventTypeConstants
-        constants["EagerViewManagerNames"] = ArrayList(eagerViewManagerNames)
-        return constants
+        return UIManagerModuleConstantsHelper.createConstantsWithEagerViewManagerNames(
+            eagerViewManagerNames
+        )
       } finally {
         Systrace.endSection(Systrace.TRACE_TAG_REACT)
         ReactMarker.logMarker(ReactMarkerConstants.CREATE_UI_MANAGER_MODULE_CONSTANTS_END)
