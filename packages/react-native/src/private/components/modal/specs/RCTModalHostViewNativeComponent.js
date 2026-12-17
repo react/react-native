@@ -74,8 +74,11 @@ type RCTModalHostViewNativeProps = Readonly<{
    */
   hardwareAccelerated?: WithDefault<boolean, false>,
 
-  /** Whether the Android window should match the modal content bounds. */
+  /** Whether the modal should be sized to its content and centered. */
   contentSized?: WithDefault<boolean, false>,
+
+  /** Whether a press outside a content-sized modal invokes `onRequestClose`. */
+  allowOutsidePressDismissal?: WithDefault<boolean, false>,
 
   /**
    * The `onRequestClose` callback is called when the user taps the hardware
