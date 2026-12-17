@@ -8584,9 +8584,16 @@ class facebook::yoga::StyleValuePool {
 class facebook::yoga::TrackSizing {
   public TrackSizing(facebook::yoga::Node* node, std::vector<facebook::yoga::GridTrack>& columnTracks, std::vector<facebook::yoga::GridTrack>& rowTracks, float containerInnerWidth, float containerInnerHeight, std::vector<facebook::yoga::GridItem>& gridItems, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, facebook::yoga::Direction direction, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
   public bool hasPercentageTracks(facebook::yoga::Dimension dimension) const;
+  public facebook::yoga::TrackSizing::ContentDistribution calculateContentDistribution(facebook::yoga::Dimension dimension, float freeSpace);
   public facebook::yoga::TrackSizing::ItemConstraint calculateItemConstraints(const facebook::yoga::GridItem& item, float containingBlockWidth, float containingBlockHeight);
   public float getTotalBaseSize(facebook::yoga::Dimension dimension);
   public void runGridSizingAlgorithm();
+}
+
+struct facebook::yoga::TrackSizing::ContentDistribution {
+  public float betweenTracksOffset;
+  public float effectiveGap;
+  public float startOffset;
 }
 
 struct facebook::yoga::TrackSizing::ItemConstraint {
