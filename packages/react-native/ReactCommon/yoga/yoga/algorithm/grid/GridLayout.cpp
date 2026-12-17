@@ -414,6 +414,8 @@ void calculateGridLayoutInternal(
       alignSelfOffset = freeSpaceBlockAxisItem;
     } else if (alignSelf == Align::Center) {
       alignSelfOffset = freeSpaceBlockAxisItem / 2;
+    } else if (alignSelf == Align::Baseline) {
+      alignSelfOffset = item.baselineShim;
     }
 
     float finalTop = gridItemBlockStart + marginBlockStart +
