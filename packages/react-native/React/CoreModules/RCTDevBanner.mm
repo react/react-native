@@ -9,6 +9,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#import <React/RCTAssert.h>
 #import <React/RCTDefines.h>
 #import <React/RCTUtils.h>
 
@@ -50,6 +51,31 @@ static CGFloat RCTDevBannerCenterLayoutAnchor(UIEdgeInsets safeAreaInsets)
   return (MIN(safeAreaInsets.left, RCTDevBannerAlertMinimumMargin) -
           MIN(safeAreaInsets.right, RCTDevBannerAlertMinimumMargin)) /
       2;
+}
+
+// Commits snapshots, on a queue nothing waits for, so they reach the screen while the main thread is blocked.
+static dispatch_queue_t RCTDevBannerSnapshotQueue()
+{
+  static dispatch_queue_t queue;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    queue = dispatch_queue_create("com.facebook.react.devbanner.snapshot", DISPATCH_QUEUE_SERIAL);
+  });
+  return queue;
+}
+
+// A layer per key window that only snapshots go in, put there while the main thread is free, as each window becomes
+// key. A commit lays out what changed on the committing thread, so a snapshot can't go straight into the window's own
+// layer, which UIKit only lays out on the main thread; and a layer added from the main thread while it is blocked
+// doesn't reach the screen.
+static NSMapTable<UIWindow *, CALayer *> *RCTDevBannerSnapshotHosts()
+{
+  static NSMapTable<UIWindow *, CALayer *> *hosts;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    hosts = [NSMapTable weakToStrongObjectsMapTable];
+  });
+  return hosts;
 }
 
 // The banners currently shown, held weakly, so one can stack below another.
@@ -107,6 +133,7 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
   BOOL _hiding;
   // Incremented by each show so a hide animation that it interrupts does not tear down the new banner.
   NSUInteger _generation;
+  CALayer *_snapshotLayer;
 #if RCT_DEV_BANNER_HAS_HINGE
   NSTimer *_divisionPollTimer;
   NSDate *_divisionPollDeadline;
@@ -114,11 +141,28 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
 #endif
 }
 
++ (void)initialize
+{
+  if (self != [RCTDevBanner class]) {
+    return;
+  }
+  [[NSNotificationCenter defaultCenter] addObserverForName:UIWindowDidBecomeKeyNotification
+                                                    object:nil
+                                                     queue:nil
+                                                usingBlock:^(NSNotification *notification) {
+                                                  [RCTDevBanner _prepareSnapshotHostInWindow:notification.object];
+                                                }];
+  RCTExecuteOnMainQueue(^{
+    [RCTDevBanner _prepareSnapshotHostInWindow:RCTKeyWindow()];
+  });
+}
+
 - (void)dealloc
 {
 #if RCT_DEV_BANNER_HAS_HINGE
   [_divisionPollTimer invalidate];
 #endif
+  [self _removeSnapshot];
   UIWindow *window = _window;
   _window = nil;
   if (window) {
@@ -139,6 +183,7 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
       dismissButton:(BOOL)dismissButton
 {
   RCTExecuteOnMainQueue(^{
+    [self _removeSnapshot];
     self->_showDate = [NSDate date];
     self->_generation++;
     if (self->_hiding) {
@@ -211,6 +256,7 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
 - (void)hide
 {
   RCTExecuteOnMainQueue(^{
+    [self _removeSnapshot];
     self->_hiding = YES;
     NSUInteger generation = self->_generation;
     NSTimeInterval presentedTime = [[NSDate date] timeIntervalSinceDate:self->_showDate];
@@ -245,6 +291,7 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
 {
   // Leaves a hide animation in flight with nothing to tear down when it completes.
   _generation++;
+  [self _removeSnapshot];
 #if RCT_DEV_BANNER_HAS_HINGE
   [_divisionPollTimer invalidate];
   _divisionPollTimer = nil;
@@ -254,6 +301,132 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
   [self _updateOtherBannersAnimated:NO];
   _window.hidden = YES;
   _window = nil;
+}
+
+#pragma mark - Snapshot
+
+- (void)showSnapshotOfMessage:(NSString *)message color:(UIColor *)color backgroundColor:(UIColor *)backgroundColor
+{
+  RCTAssertMainQueue();
+  // Removed again from the snapshot queue below: the main queue removes it only once the main thread is free.
+  CALayer *previousSnapshotLayer = _snapshotLayer;
+  [self _removeSnapshot];
+  UIWindow *hostWindow = RCTKeyWindow();
+  CALayer *snapshotHost = [RCTDevBannerSnapshotHosts() objectForKey:hostWindow];
+  if (snapshotHost == nil) {
+    return;
+  }
+
+  CGRect bounds = hostWindow.bounds;
+  UIEdgeInsets safeAreaInsets = hostWindow.safeAreaInsets;
+  CGFloat scale = hostWindow.screen.scale;
+  __block UIImage *capsuleImage;
+  __block CGRect capsuleFrame;
+  // Resolves the capsule's dynamic colors for the app's appearance, since the capsule is drawn off screen.
+  [hostWindow.traitCollection performAsCurrentTraitCollection:^{
+    UIView *contentView;
+    UILabel *label;
+    UIView *accessoryView;
+    UIView *capsule = [self _makeCapsuleWithBackgroundColor:backgroundColor
+                                                allowsGlass:NO
+                                                contentView:&contentView
+                                                      label:&label
+                                              accessoryView:&accessoryView];
+    label.textColor = color;
+    label.attributedText = [self attributedTextForMessage:message textColor:color];
+    NSDirectionalEdgeInsets labelInsets = [self labelInsets];
+    [label.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor constant:-labelInsets.trailing].active =
+        YES;
+    // Wraps the label where the banner's window would: within the safe area, less the margins.
+    CGFloat maxWidth =
+        CGRectGetWidth(bounds) - safeAreaInsets.left - safeAreaInsets.right - 2 * RCTDevBannerHorizontalMargin;
+    CGFloat accessoryWidth = accessoryView != nil
+        ? [accessoryView systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].width + RCTDevBannerAccessorySpacing
+        : 0;
+    // Sized as the banner's window sizes its label: to its text on one line per paragraph, wrapping only past the
+    // width it can take.
+    CGFloat maxLabelWidth = MAX(0, maxWidth - labelInsets.leading - labelInsets.trailing - accessoryWidth);
+    CGFloat labelWidth = MIN(ceil(label.intrinsicContentSize.width), maxLabelWidth);
+    label.preferredMaxLayoutWidth = labelWidth;
+    [label.widthAnchor constraintEqualToConstant:labelWidth].active = YES;
+    CGSize size = [capsule systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+    capsule.frame = CGRectMake(0, 0, size.width, size.height);
+    [capsule layoutIfNeeded];
+
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = scale;
+    format.opaque = NO;
+    capsuleImage = [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format]
+        imageWithActions:^(UIGraphicsImageRendererContext *context) {
+          [capsule.layer renderInContext:context.CGContext];
+        }];
+
+    // Placed as -_updatePlacementAnimated: places the banner on its own, with nothing stacked above it.
+    CGFloat centerX = CGRectGetMidX(bounds) + RCTDevBannerCenterLayoutAnchor(safeAreaInsets);
+    CGFloat minX = safeAreaInsets.left + RCTDevBannerHorizontalMargin;
+    CGFloat maxX = CGRectGetWidth(bounds) - safeAreaInsets.right - RCTDevBannerHorizontalMargin - size.width;
+    capsuleFrame = CGRectMake(
+        round(MAX(minX, MIN(maxX, centerX - size.width / 2))),
+        MAX(safeAreaInsets.top, RCTDevBannerTopMargin),
+        size.width,
+        size.height);
+  }];
+  UIColor *dimmingColor =
+      [self dimsBackground] ? [UIColor.blackColor colorWithAlphaComponent:RCTDevBannerDimmingAlpha] : nil;
+  // Nothing else in the window may need layout when the background queue commits.
+  [hostWindow layoutIfNeeded];
+
+  CALayer *snapshotLayer = [CALayer layer];
+  _snapshotLayer = snapshotLayer;
+  dispatch_async(RCTDevBannerSnapshotQueue(), ^{
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    snapshotLayer.frame = bounds;
+    snapshotLayer.backgroundColor = dimmingColor.CGColor;
+    CALayer *capsuleLayer = [CALayer layer];
+    capsuleLayer.frame = capsuleFrame;
+    capsuleLayer.contents = (__bridge id)capsuleImage.CGImage;
+    capsuleLayer.contentsScale = scale;
+    [snapshotLayer addSublayer:capsuleLayer];
+    [previousSnapshotLayer removeFromSuperlayer];
+    [snapshotHost addSublayer:snapshotLayer];
+    [CATransaction commit];
+  });
+}
+
++ (void)_prepareSnapshotHostInWindow:(UIWindow *)window
+{
+  if (window == nil) {
+    return;
+  }
+  CALayer *host = [RCTDevBannerSnapshotHosts() objectForKey:window];
+  if (host == nil) {
+    host = [CALayer layer];
+    host.zPosition = CGFLOAT_MAX;
+    [RCTDevBannerSnapshotHosts() setObject:host forKey:window];
+  }
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  host.frame = window.layer.bounds;
+  if (host.superlayer != window.layer) {
+    [window.layer addSublayer:host];
+  }
+  [CATransaction commit];
+}
+
+- (void)_removeSnapshot
+{
+  CALayer *snapshotLayer = _snapshotLayer;
+  _snapshotLayer = nil;
+  if (snapshotLayer == nil) {
+    return;
+  }
+  // Through the snapshot queue, so the snapshot's own commit, which adds it, comes first.
+  dispatch_async(RCTDevBannerSnapshotQueue(), ^{
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [snapshotLayer removeFromSuperlayer];
+    });
+  });
 }
 
 #pragma mark - Subclassing
@@ -467,47 +640,26 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
     [self _createDimmingView];
   }
 
-  UIView *container;
   UIView *contentView;
-#if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
-  if (@available(iOS 26.0, *)) {
-    UIVisualEffectView *effectView =
-        [[UIVisualEffectView alloc] initWithEffect:[self _glassEffectWithTintColor:backgroundColor]];
-    effectView.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
-    container = effectView;
-    contentView = effectView.contentView;
-  }
-#endif
-  if (container == nil) {
-    container = [UIView new];
-    container.backgroundColor = backgroundColor;
-    container.layer.cornerRadius = [self minimumHeight] / 2;
-    container.layer.cornerCurve = kCACornerCurveContinuous;
-    container.clipsToBounds = YES;
-    contentView = container;
-  }
-  container.translatesAutoresizingMaskIntoConstraints = NO;
+  UILabel *label;
+  UIView *accessoryView;
+  UIView *container = [self _makeCapsuleWithBackgroundColor:backgroundColor
+                                                allowsGlass:YES
+                                                contentView:&contentView
+                                                      label:&label
+                                              accessoryView:&accessoryView];
   [container addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(didTapCapsule)]];
-
-  UILabel *label = [UILabel new];
-  label.translatesAutoresizingMaskIntoConstraints = NO;
-  label.font = [UIFont monospacedDigitSystemFontOfSize:RCTDevBannerFontSize weight:UIFontWeightMedium];
-  label.textAlignment = NSTextAlignmentCenter;
-  label.numberOfLines = 0;
-  [contentView addSubview:label];
-
   [rootView addSubview:container];
 
   // Centered on the window like a system alert, with required safe area limits that only push the banner
   // inward where the two would overlap, such as beside the camera cutout.
   UILayoutGuide *safeArea = rootView.safeAreaLayoutGuide;
-  NSDirectionalEdgeInsets labelInsets = [self labelInsets];
   _centerConstraint = [container.centerXAnchor constraintEqualToAnchor:rootView.centerXAnchor];
   _centerConstraint.priority = UILayoutPriorityDefaultHigh;
   _trailingLimitConstraint = [container.trailingAnchor constraintLessThanOrEqualToAnchor:safeArea.trailingAnchor
                                                                                 constant:-RCTDevBannerHorizontalMargin];
   _labelTrailingConstraint = [label.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor
-                                                                  constant:-labelInsets.trailing];
+                                                                  constant:-[self labelInsets].trailing];
   // Sits flush under a top safe area inset such as the status bar, or 16pt from the top edge without one, each
   // pushed down by the banners stacked above it.
   _topSafeAreaConstraint = [container.topAnchor constraintGreaterThanOrEqualToAnchor:safeArea.topAnchor];
@@ -523,6 +675,54 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
     _topSafeAreaConstraint,
     _topMarginConstraint,
     _topPullConstraint,
+  ]];
+
+  _container = container;
+  _contentView = contentView;
+  _label = label;
+  _accessoryView = accessoryView;
+}
+
+// The capsule with its label and accessory view, laid out within itself but not placed. Glass, where available and
+// allowed, needs the capsule to be on screen to render.
+- (UIView *)_makeCapsuleWithBackgroundColor:(UIColor *)backgroundColor
+                                allowsGlass:(BOOL)allowsGlass
+                                contentView:(UIView **)contentViewOut
+                                      label:(UILabel **)labelOut
+                              accessoryView:(UIView **)accessoryViewOut
+{
+  UIView *container;
+  UIView *contentView;
+#if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
+  if (@available(iOS 26.0, *)) {
+    if (allowsGlass) {
+      UIVisualEffectView *effectView =
+          [[UIVisualEffectView alloc] initWithEffect:[self _glassEffectWithTintColor:backgroundColor]];
+      effectView.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
+      container = effectView;
+      contentView = effectView.contentView;
+    }
+  }
+#endif
+  if (container == nil) {
+    container = [UIView new];
+    container.backgroundColor = backgroundColor;
+    container.layer.cornerRadius = [self minimumHeight] / 2;
+    container.layer.cornerCurve = kCACornerCurveContinuous;
+    container.clipsToBounds = YES;
+    contentView = container;
+  }
+  container.translatesAutoresizingMaskIntoConstraints = NO;
+
+  UILabel *label = [UILabel new];
+  label.translatesAutoresizingMaskIntoConstraints = NO;
+  label.font = [UIFont monospacedDigitSystemFontOfSize:RCTDevBannerFontSize weight:UIFontWeightMedium];
+  label.textAlignment = NSTextAlignmentCenter;
+  label.numberOfLines = 0;
+  [contentView addSubview:label];
+
+  NSDirectionalEdgeInsets labelInsets = [self labelInsets];
+  [NSLayoutConstraint activateConstraints:@[
     [container.heightAnchor constraintGreaterThanOrEqualToConstant:[self minimumHeight]],
     [label.topAnchor constraintEqualToAnchor:contentView.topAnchor constant:labelInsets.top],
     [label.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-labelInsets.bottom],
@@ -541,10 +741,10 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
     [label.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor constant:labelInsets.leading].active = YES;
   }
 
-  _container = container;
-  _contentView = contentView;
-  _label = label;
-  _accessoryView = accessoryView;
+  *contentViewOut = contentView;
+  *labelOut = label;
+  *accessoryViewOut = accessoryView;
+  return container;
 }
 
 // Dims the app and swallows touches while a banner says it cannot respond to them. The dimming view sits below the
@@ -651,6 +851,9 @@ static NSHashTable<RCTDevBanner *> *RCTDevBannerVisibleBanners(void)
               color:(UIColor *)color
     backgroundColor:(UIColor *)backgroundColor
       dismissButton:(BOOL)dismissButton
+{
+}
+- (void)showSnapshotOfMessage:(NSString *)message color:(UIColor *)color backgroundColor:(UIColor *)backgroundColor
 {
 }
 - (void)updateMessage:(NSString *)message
