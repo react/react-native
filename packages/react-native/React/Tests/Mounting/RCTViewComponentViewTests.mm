@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTParagraphComponentView.h>
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
 #import <react/renderer/components/view/ViewProps.h>
@@ -20,10 +21,117 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   return props;
 }
 
+@interface RCTViewComponentView (ClippingTests)
+- (BOOL)_needsClippingTraversal;
+@end
+
+@interface RCTCustomClipView : UIView
+@property (nonatomic, assign) NSUInteger calls;
+@end
+
+@implementation RCTCustomClipView
+- (void)updateClippedSubviewsWithClipRect:(CGRect)clipRect relativeToView:(UIView *)clipView
+{
+  self.calls++;
+}
+@end
+
+@interface RCTCustomClipComponentView : RCTViewComponentView
+@property (nonatomic, assign) NSUInteger calls;
+@end
+
+@implementation RCTCustomClipComponentView
+- (void)updateClippedSubviewsWithClipRect:(CGRect)clipRect relativeToView:(UIView *)clipView
+{
+  self.calls++;
+  [super updateClippedSubviewsWithClipRect:clipRect relativeToView:clipView];
+}
+@end
+
 @interface RCTViewComponentViewTests : XCTestCase
 @end
 
 @implementation RCTViewComponentViewTests
+
+- (void)testDetachedSubtreeTracksClippingChangesAndReparenting
+{
+  CGRect viewport = CGRectMake(0, 0, 100, 100);
+  auto first = [[RCTViewComponentView alloc] initWithFrame:viewport];
+  auto second = [[RCTViewComponentView alloc] initWithFrame:viewport];
+  auto branch = [[RCTViewComponentView alloc] initWithFrame:viewport];
+  auto parent = [[RCTViewComponentView alloc] initWithFrame:viewport];
+  auto row = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 200, 50, 50)];
+  [first addSubview:branch];
+  [branch addSubview:parent];
+  [parent mountChildComponentView:row index:0];
+  XCTAssertFalse([first _needsClippingTraversal]);
+  XCTAssertFalse([second _needsClippingTraversal]);
+
+  [parent updateProps:makeViewProps(true) oldProps:nullptr];
+  [first updateClippedSubviewsWithClipRect:viewport relativeToView:first];
+  XCTAssertNil(row.superview);
+  XCTAssertFalse([second _needsClippingTraversal]);
+
+  [second addSubview:branch];
+  XCTAssertFalse([first _needsClippingTraversal]);
+  row.frame = viewport;
+  [second updateClippedSubviewsWithClipRect:viewport relativeToView:second];
+  XCTAssertEqual(row.superview, parent);
+
+  [parent updateProps:makeViewProps(false) oldProps:nullptr];
+  XCTAssertFalse([second _needsClippingTraversal]);
+  [parent updateProps:makeViewProps(true) oldProps:nullptr];
+  XCTAssertTrue([second _needsClippingTraversal]);
+  [parent unmountChildComponentView:row index:0];
+  [parent removeFromSuperview];
+  [parent prepareForRecycle];
+  [branch addSubview:parent];
+  XCTAssertFalse([second _needsClippingTraversal]);
+}
+
+- (void)testCustomClippingCallbackInsideNativeContainer
+{
+  auto root = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto branch = [RCTViewComponentView new];
+  [root addSubview:branch];
+  XCTAssertFalse([root _needsClippingTraversal]);
+
+  UIView *container = [UIView new];
+  [branch addSubview:container];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  auto custom = [RCTCustomClipView new];
+  [container addSubview:custom];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  XCTAssertEqual(custom.calls, 1u);
+
+  [container removeFromSuperview];
+  XCTAssertFalse([root _needsClippingTraversal]);
+  [branch addSubview:custom];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  XCTAssertEqual(custom.calls, 2u);
+}
+
+- (void)testCustomComponentReceivesEveryClippingPassEvenWithoutClippedChildren
+{
+  auto root = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto custom = [RCTCustomClipComponentView new];
+  [root addSubview:custom];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  XCTAssertEqual(custom.calls, 2u);
+}
+
+- (void)testParagraphDrawingViewGainingAChildInvalidatesAncestors
+{
+  auto root = [[RCTViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto paragraph = [RCTParagraphComponentView new];
+  [root addSubview:paragraph];
+  XCTAssertFalse([root _needsClippingTraversal]);
+  auto custom = [RCTCustomClipView new];
+  [paragraph.contentView addSubview:custom];
+  [root updateClippedSubviewsWithClipRect:root.bounds relativeToView:root];
+  XCTAssertEqual(custom.calls, 1u);
+}
 
 #pragma mark - removeClippedSubviews toggle
 
