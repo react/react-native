@@ -31,6 +31,7 @@ jobs:
     runs-on: xcode-27
     env:
       HERMES_VERSION: ${{ inputs.hermes-version }}
+      REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -134,6 +135,7 @@ jobs:
         flavor: ['Debug', 'Release']
     env:
       HERMES_VERSION: ${{ inputs.hermes-version }}
+      REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       REACT_ORG_CODE_SIGNING_P12_CERT: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT }}
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
     steps:

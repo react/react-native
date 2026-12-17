@@ -281,12 +281,12 @@ echo "$CI_TEST_RESPONSE"
       );
       expect(
         packageAction.runs.steps.find(step => step.name === 'Publish NPM').env
-          .HERMES_VERSION,
+          .REACT_NATIVE_CI_HERMES_VERSION,
       ).toBe('${{ inputs.hermes-version }}');
       expect(
         packageAction.runs.steps.find(
           step => step.name === 'Install dependencies',
-        ).env.HERMES_VERSION,
+        ).env.REACT_NATIVE_CI_HERMES_VERSION,
       ).toBe('${{ inputs.hermes-version }}');
       expect(definition.jobs.resolve_hermes_version.needs).not.toContain(
         'prebuild_apple_dependencies',
@@ -300,6 +300,18 @@ echo "$CI_TEST_RESPONSE"
       expect(
         definition.jobs.prebuild_react_native_core.with['hermes-version'],
       ).toBe('${{ needs.resolve_hermes_version.outputs.version }}');
+      const prebuild = YAML.parse(
+        fs.readFileSync(
+          path.join(root, '.github/workflows/prebuild-ios-core.yml'),
+          'utf8',
+        ),
+      );
+      for (const job of Object.values(prebuild.jobs)) {
+        expect(job.env.HERMES_VERSION).toBe('${{ inputs.hermes-version }}');
+        expect(job.env.REACT_NATIVE_CI_HERMES_VERSION).toBe(
+          '${{ inputs.hermes-version }}',
+        );
+      }
     },
   );
 });

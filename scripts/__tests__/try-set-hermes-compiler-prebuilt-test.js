@@ -20,14 +20,18 @@ const script = fs.readFileSync(
   'utf8',
 );
 
-function install(pin, version, yarnPath) {
+function install(pin, version, yarnPath, publicVersion) {
   const execute = jest.fn();
   runInNewContext(script, {
     __dirname: path.join(__dirname, '..'),
     console: {log: jest.fn()},
     process: {
       execPath: 'node.exe',
-      env: {HERMES_VERSION: version, npm_execpath: yarnPath},
+      env: {
+        REACT_NATIVE_CI_HERMES_VERSION: version,
+        HERMES_VERSION: publicVersion,
+        npm_execpath: yarnPath,
+      },
     },
     require: filename => {
       if (filename === 'node:child_process') return {execFileSync: execute};
@@ -86,5 +90,20 @@ it.each([undefined, '1.2.3'])(
       ],
       {stdio: 'inherit'},
     );
+  },
+);
+
+it.each(['nightly', 'latest-v1'])(
+  'preserves the public HERMES_VERSION=%s option during Yarn install',
+  publicVersion => {
+    expect(
+      install('1.2.3', undefined, undefined, publicVersion),
+    ).not.toHaveBeenCalled();
+    expect(
+      install('0.0.0', undefined, undefined, publicVersion).mock.calls[0][1],
+    ).toContain('hermes-compiler@latest-v1');
+    expect(
+      install('0.0.0', '1.2.3', undefined, publicVersion).mock.calls[0][1],
+    ).toContain('hermes-compiler@1.2.3');
   },
 );

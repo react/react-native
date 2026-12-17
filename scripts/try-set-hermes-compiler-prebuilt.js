@@ -22,7 +22,7 @@ function main() {
   );
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
   const compilerVersion = packageJson.dependencies['hermes-compiler'];
-  const suppliedVersion = process.env.HERMES_VERSION;
+  const suppliedVersion = process.env.REACT_NATIVE_CI_HERMES_VERSION;
   const resolvedVersion =
     suppliedVersion != null && suppliedVersion !== ''
       ? validateHermesVersion(suppliedVersion)

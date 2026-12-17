@@ -50,7 +50,7 @@ runs:
         registry-url: 'https://registry.npmjs.org'
     - name: Install dependencies
       env:
-        HERMES_VERSION: ${{ inputs.hermes-version }}
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       uses: ./.github/actions/yarn-install
     - name: Build packages
       shell: bash
@@ -63,7 +63,7 @@ runs:
     # `id-token: write`; this composite action runs inside that job.
     - name: Publish NPM
       env:
-        HERMES_VERSION: ${{ inputs.hermes-version }}
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       shell: bash
       run: |
         echo "GRADLE_OPTS = $GRADLE_OPTS"

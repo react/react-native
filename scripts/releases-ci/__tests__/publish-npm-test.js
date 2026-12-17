@@ -119,7 +119,10 @@ describe('publish-npm', () => {
         getPackagesMock.mockResolvedValue({});
         getBranchName.mockReturnValue('main');
         if (source === 'environment') {
-          process.env = {...process.env, HERMES_VERSION: '1.2.3'};
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
         }
         await publishNpm('dry-run', source === 'input' ? '1.2.3' : undefined);
         expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);
@@ -242,7 +245,10 @@ describe('publish-npm', () => {
         getPackagesMock.mockResolvedValue({});
         getBranchName.mockReturnValue('main');
         if (source === 'environment') {
-          process.env = {...process.env, HERMES_VERSION: '1.2.3'};
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
         }
         await publishNpm('nightly', source === 'input' ? '1.2.3' : undefined);
         expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);
@@ -407,7 +413,10 @@ describe('publish-npm', () => {
         getPackagesMock.mockResolvedValue({});
         getBranchName.mockReturnValue('main');
         if (source === 'environment') {
-          process.env = {...process.env, HERMES_VERSION: '1.2.3'};
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
         }
         await publishNpm('release', source === 'input' ? '1.2.3' : undefined);
         expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);

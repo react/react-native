@@ -95,7 +95,7 @@ async function publishMonorepoPackages(tag /*: ?string */) {
 
 async function publishNpm(
   buildType /*: BuildType */,
-  hermesVersion /*: ?string */ = process.env.HERMES_VERSION,
+  hermesVersion /*: ?string */ = process.env.REACT_NATIVE_CI_HERMES_VERSION,
 ) /*: Promise<void> */ {
   const {version, tag} = getNpmInfo(buildType);
 
