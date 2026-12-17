@@ -188,13 +188,14 @@ double InterpolationAnimatedNode::interpolateColor(double value) {
     }
   }
 
-  auto ratio = (value - inputMin) / (inputMax - inputMin);
-  if (ratio < 0.0 && extrapolateLeft_ == ExtrapolateTypeClamp) {
-    ratio = 0.0;
-  } else if (ratio > 1.0 && extrapolateRight_ == ExtrapolateTypeClamp) {
-    ratio = 1.0;
-  }
-  ratio = easeRatio(ratio);
+  const auto ratio = easeRatio(interpolate(
+      value,
+      inputMin,
+      inputMax,
+      0.0,
+      1.0,
+      extrapolateLeft_,
+      extrapolateRight_));
 
   auto outputMinA = alphaFromHostPlatformColor(outputMin);
   auto outputMinR = redFromHostPlatformColor(outputMin);
@@ -260,13 +261,14 @@ double InterpolationAnimatedNode::interpolatePlatformColor(double value) {
     }
   }
 
-  auto ratio = (value - inputMin) / (inputMax - inputMin);
-  if (ratio < 0.0 && extrapolateLeft_ == ExtrapolateTypeClamp) {
-    ratio = 0.0;
-  } else if (ratio > 1.0 && extrapolateRight_ == ExtrapolateTypeClamp) {
-    ratio = 1.0;
-  }
-  ratio = easeRatio(ratio);
+  const auto ratio = easeRatio(interpolate(
+      value,
+      inputMin,
+      inputMax,
+      0.0,
+      1.0,
+      extrapolateLeft_,
+      extrapolateRight_));
 
   auto outputMinA = alphaFromHostPlatformColor(outputMin);
   auto outputMinR = redFromHostPlatformColor(outputMin);
