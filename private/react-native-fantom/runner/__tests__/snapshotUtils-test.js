@@ -8,7 +8,10 @@
  * @format
  */
 
-import {updateSnapshotsAndGetJestSnapshotResult} from '../snapshotUtils';
+import {
+  saveInlineSnapshotsToSource,
+  updateSnapshotsAndGetJestSnapshotResult,
+} from '../snapshotUtils';
 import {SnapshotState} from 'jest-snapshot';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +22,61 @@ beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fantom-snapshot-test-'));
 });
 afterEach(() => fs.rmSync(directory, {recursive: true, force: true}));
+
+describe('inline snapshot source updates', () => {
+  it.each(['', '`"old"`'])(
+    'leaves the entire source unchanged when one call has conflicting values (%s)',
+    argument => {
+      const filePath = path.join(directory, 'example-itest.js');
+      const source = `expect(other).toMatchInlineSnapshot();\nexpect(value).toMatchInlineSnapshot(${argument});\n`;
+      fs.writeFileSync(filePath, source);
+
+      expect(() =>
+        saveInlineSnapshotsToSource(filePath, [
+          {line: 1, snapshot: '"other"'},
+          {line: 2, snapshot: '"a"'},
+          {line: 2, snapshot: '"b"'},
+        ]),
+      ).toThrow(
+        'Multiple inline snapshots for the same call have different values',
+      );
+      expect(fs.readFileSync(filePath, 'utf8')).toBe(source);
+    },
+  );
+
+  it.each(['', '`"old"`'])(
+    'coalesces identical values across configurations (%s)',
+    argument => {
+      const filePath = path.join(directory, 'example-itest.js');
+      fs.writeFileSync(
+        filePath,
+        `expect(value).toMatchInlineSnapshot(${argument});\n`,
+      );
+      saveInlineSnapshotsToSource(filePath, [
+        {line: 1, snapshot: '"same"'},
+        {line: 1, snapshot: '"same"'},
+      ]);
+      expect(fs.readFileSync(filePath, 'utf8')).toBe(
+        'expect(value).toMatchInlineSnapshot(`"same"`);\n',
+      );
+    },
+  );
+
+  it('writes different values to distinct calls without shifting their locations', () => {
+    const filePath = path.join(directory, 'example-itest.js');
+    fs.writeFileSync(
+      filePath,
+      'expect(first).toMatchInlineSnapshot();\nexpect(second).toMatchInlineSnapshot();\n',
+    );
+    saveInlineSnapshotsToSource(filePath, [
+      {line: 1, snapshot: '\nfirst\n'},
+      {line: 2, snapshot: '"second"'},
+    ]);
+    expect(fs.readFileSync(filePath, 'utf8')).toBe(
+      'expect(first).toMatchInlineSnapshot(`\n  first\n`);\nexpect(second).toMatchInlineSnapshot(`"second"`);\n',
+    );
+  });
+});
 
 it('does not overwrite an existing snapshot on mismatch without -u', () => {
   const filePath = path.join(directory, 'example.snap');

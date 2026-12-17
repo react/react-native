@@ -239,9 +239,16 @@ export function saveInlineSnapshotsToSource(
     return;
   }
 
-  // Deduplicate by line (last value wins)
+  // Configurations can produce the same snapshot, but conflicting values
+  // cannot share one call. Validate before changing the source file.
   const byLine = new Map<number, PendingInlineSnapshot>();
   for (const snapshot of pendingSnapshots) {
+    const previous = byLine.get(snapshot.line);
+    if (previous != null && previous.snapshot !== snapshot.snapshot) {
+      throw new Error(
+        'Fantom: Multiple inline snapshots for the same call have different values.',
+      );
+    }
     byLine.set(snapshot.line, snapshot);
   }
 
