@@ -12,36 +12,17 @@
 
 // Regression test for the fresh-consumer-app failure: `plist` used to resolve
 // only inside this monorepo via hoisting, so a generated app running
-// `spm add` got "Cannot find module 'plist'". react-native now declares it, but
-// flavored-frameworks.js keeps parsing Info.plist through plutil and must keep
-// working without the module.
+// `spm add` got "Cannot find module 'plist'". react-native does not depend on
+// `plist`; flavored-frameworks.js parses Info.plist through plutil and must
+// keep working without the module.
 jest.mock('plist', () => {
   throw new Error(
     "Cannot find module 'plist' — flavored-frameworks.js must not depend on it",
   );
 });
-
-// plutil is macOS-only; stand in with a portable plist-parse so the suite is
-// hermetic on Linux CI. Module-level mock because flavored-frameworks.js
-// destructures execFileSync at require time (same pattern the old
-// swap-flavor-test used).
-jest.mock('node:child_process', () => {
-  const actual = jest.requireActual<$FlowFixMe>('node:child_process');
-  return {
-    ...actual,
-    execFileSync: (cmd, args, opts) => {
-      if (cmd === 'plutil') {
-        const fs = require('node:fs');
-        const plist = jest.requireActual<$FlowFixMe>('plist');
-        const file = args[args.length - 1];
-        return Buffer.from(
-          JSON.stringify(plist.parse(fs.readFileSync(file, 'utf8'))),
-        );
-      }
-      return actual.execFileSync(cmd, args, opts);
-    },
-  };
-});
+jest.mock('node:child_process', () =>
+  require('../../ios-prebuild/__tests__/plutil-stand-in'),
+);
 
 const fs = require('node:fs');
 const os = require('node:os');

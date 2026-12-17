@@ -28,6 +28,9 @@ jest.mock('../headers-xcframework', () => {
   };
 });
 
+// Composing React.framework writes its resource plists through plutil.
+jest.mock('node:child_process', () => require('./plutil-stand-in'));
+
 const {STAGED_MARKER} = require('../file-tree');
 const {
   buildReactNativeHeadersXcframework,

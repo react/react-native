@@ -27,9 +27,29 @@
 /*:: import type {SyncStats, TreeEntries} from './file-tree'; */
 
 const {syncTree, writeTree} = require('./file-tree');
+const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const plist = require('plist');
+
+// Plists go through macOS's plutil so react-native ships no plist parser.
+// `-convert json` rejects <date> and <data>; the plists read here have neither.
+function readPlist /*:: <T> */(filePath /*: string */) /*: T */ {
+  return JSON.parse(
+    execFileSync('plutil', [
+      '-convert',
+      'json',
+      '-o',
+      '-',
+      filePath,
+    ]).toString(),
+  );
+}
+
+function buildPlist(value /*: {...} */) /*: string */ {
+  return execFileSync('plutil', ['-convert', 'xml1', '-o', '-', '-'], {
+    input: JSON.stringify(value),
+  }).toString();
+}
 
 // Source roots whose pods compile into React.framework. third-party-podspecs is
 // intentionally excluded — those (boost/glog/RCT-Folly) live in
@@ -174,7 +194,7 @@ function mergePrivacyManifests(
 
 /** Parses a single `PrivacyInfo.xcprivacy` (plist) file into an object. */
 function readPrivacyManifest(filePath /*: string */) /*: PrivacyManifest */ {
-  return plist.parse(fs.readFileSync(filePath, 'utf8'));
+  return readPlist(filePath);
 }
 
 /**
@@ -233,7 +253,7 @@ function buildReactPrivacyManifest(
 function serializePrivacyManifest(
   manifest /*: PrivacyManifest */,
 ) /*: string */ {
-  return plist.build(manifest);
+  return buildPlist(manifest);
 }
 
 // ---------------------------------------------------------------------------
@@ -288,7 +308,7 @@ function i18nBundleEntries(reactNativePath /*: string */) /*: TreeEntries */ {
   if (lprojDirs.length > 0) {
     entries.set('Info.plist', {
       kind: 'contents',
-      contents: plist.build(i18nBundleInfoPlist()),
+      contents: buildPlist(i18nBundleInfoPlist()),
     });
   }
   return entries;

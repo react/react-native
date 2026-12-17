@@ -10,6 +10,11 @@
 
 'use strict';
 
+jest.mock('plist', () => {
+  throw new Error('framework-resources.js must not depend on plist');
+});
+jest.mock('node:child_process', () => require('./plutil-stand-in'));
+
 const {STAGED_MARKER} = require('../file-tree');
 const {
   buildI18nStringsBundle,
@@ -174,7 +179,7 @@ describe('mergePrivacyManifests', () => {
 });
 
 describe('serialize/read privacy-manifest round-trip', () => {
-  it('serialize -> readPrivacyManifest yields the same object (guards the plist.build byte shape)', () => {
+  it('serialize -> readPrivacyManifest yields the same object (guards the plutil round-trip)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-rt-'));
     const file = path.join(tmp, 'PrivacyInfo.xcprivacy');
     try {
