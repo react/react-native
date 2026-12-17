@@ -414,10 +414,14 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
       }
       Spanned spanned = update.getText();
       if (mLinkifyMaskType > 0) {
-        if (!(spanned instanceof Spannable)) {
-          spanned = new SpannableString(spanned);
+        // Text from a PreparedLayout already has the links that dataDetectorType found, without
+        // those in nested Text that handles its own presses. Linkify would replace them.
+        if (mPreparedLayout == null) {
+          if (!(spanned instanceof Spannable)) {
+            spanned = new SpannableString(spanned);
+          }
+          Linkify.addLinks((Spannable) spanned, mLinkifyMaskType);
         }
-        Linkify.addLinks((Spannable) spanned, mLinkifyMaskType);
         setMovementMethod(LinkMovementMethod.getInstance());
       }
       applyBaseTextAttributes(update.getBaseTextAttributes());
