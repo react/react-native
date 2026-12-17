@@ -408,6 +408,43 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   }
 }
 
+#pragma mark - dynamic colors (#60936)
+
+- (void)testLayerColorsFollowTheViewAppearanceDuringMounting
+{
+  // The window is dark, as with `Appearance.setColorScheme('dark')`, and the
+  // current trait collection is light, as outside UIKit's callbacks.
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = CGRectMake(0, 0, 100, 100);
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  auto props = std::make_shared<ViewProps>();
+  props->outlineWidth = 8;
+  // Red in light mode, cyan in dark mode.
+  props->outlineColor = SharedColor(Color(
+      DynamicColor{
+          .lightColor = static_cast<int32_t>(0xFFFF0000),
+          .darkColor = static_cast<int32_t>(0xFF00FFFF),
+      }));
+
+  UITraitCollection *currentTraitCollection = UITraitCollection.currentTraitCollection;
+  UITraitCollection.currentTraitCollection =
+      [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  UITraitCollection.currentTraitCollection = currentTraitCollection;
+
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  const CGFloat *components = CGColorGetComponents(outlineLayer.borderColor);
+  XCTAssertEqual(CGColorGetNumberOfComponents(outlineLayer.borderColor), 4u);
+  XCTAssertEqualWithAccuracy(components[0], 0.0, 0.01);
+  XCTAssertEqualWithAccuracy(components[1], 1.0, 0.01);
+  XCTAssertEqualWithAccuracy(components[2], 1.0, 0.01);
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
