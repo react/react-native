@@ -45,6 +45,19 @@ struct GridTrackSize {
         .maxSizingFunction = StyleSizeLength::percent(percentage)};
   }
 
+  constexpr static GridTrackSize maxContent() {
+    return GridTrackSize{
+        .minSizingFunction = StyleSizeLength::ofMaxContent(),
+        .maxSizingFunction = StyleSizeLength::ofMaxContent()};
+  }
+
+  // https://www.w3.org/TR/css-grid-1/#valdef-grid-template-columns-fit-content
+  constexpr static GridTrackSize fitContent(float limit) {
+    return GridTrackSize{
+        .minSizingFunction = StyleSizeLength::ofAuto(),
+        .maxSizingFunction = StyleSizeLength::fitContent(limit)};
+  }
+
   constexpr static GridTrackSize minmax(
       StyleSizeLength min,
       StyleSizeLength max) {

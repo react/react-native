@@ -8606,6 +8606,7 @@ class facebook::yoga::StyleSizeLength {
   public constexpr facebook::yoga::FloatOptional resolve(float referenceLength) const;
   public constexpr facebook::yoga::FloatOptional value() const;
   public constexpr operator YGValue() const;
+  public static constexpr facebook::yoga::StyleSizeLength fitContent(float limit);
   public static constexpr facebook::yoga::StyleSizeLength ofAuto();
   public static constexpr facebook::yoga::StyleSizeLength ofFitContent();
   public static constexpr facebook::yoga::StyleSizeLength ofMaxContent();
@@ -8753,7 +8754,9 @@ enum facebook::yoga::GridLineType : uint8_t {
 
 enum facebook::yoga::GridTrackType : uint8_t {
   Auto,
+  FitContent,
   Fr,
+  MaxContent,
   Minmax,
   Percent,
   Points,
@@ -9036,8 +9039,10 @@ struct facebook::yoga::GridTrackSize {
   public facebook::yoga::StyleSizeLength maxSizingFunction;
   public facebook::yoga::StyleSizeLength minSizingFunction;
   public static constexpr facebook::yoga::GridTrackSize auto_();
+  public static constexpr facebook::yoga::GridTrackSize fitContent(float limit);
   public static constexpr facebook::yoga::GridTrackSize fr(float fraction);
   public static constexpr facebook::yoga::GridTrackSize length(float points);
+  public static constexpr facebook::yoga::GridTrackSize maxContent();
   public static constexpr facebook::yoga::GridTrackSize minmax(facebook::yoga::StyleSizeLength min, facebook::yoga::StyleSizeLength max);
   public static constexpr facebook::yoga::GridTrackSize percent(float percentage);
 }
