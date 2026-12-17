@@ -11,11 +11,6 @@ package com.facebook.react
 
 import android.app.Activity
 import android.app.Application
-import android.content.Context
-import com.facebook.common.logging.FLog
-import com.facebook.hermes.reactexecutor.HermesExecutor
-import com.facebook.hermes.reactexecutor.HermesExecutorFactory
-import com.facebook.react.ReactInstanceManager.initializeSoLoaderIfNecessary
 import com.facebook.react.bridge.JSBundleLoader
 import com.facebook.react.bridge.JSExceptionHandler
 import com.facebook.react.bridge.JavaScriptExecutorFactory
@@ -34,7 +29,6 @@ import com.facebook.react.devsupport.interfaces.PausedInDebuggerOverlayManager
 import com.facebook.react.devsupport.interfaces.RedBoxHandler
 import com.facebook.react.internal.ChoreographerProvider
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
-import com.facebook.react.modules.systeminfo.AndroidInfoHelpers
 import com.facebook.react.packagerconnection.RequestHandler
 
 /** Builder class for [ReactInstanceManager]. */
@@ -71,7 +65,7 @@ public class ReactInstanceManagerBuilder {
   private var choreographerProvider: ChoreographerProvider? = null
   private var pausedInDebuggerOverlayManager: PausedInDebuggerOverlayManager? = null
 
-  /** Factory for desired implementation of JavaScriptExecutor. */
+  /** Sets the executor factory that must be provided before calling [build]. */
   public fun setJavaScriptExecutorFactory(
       javaScriptExecutorFactory: JavaScriptExecutorFactory?,
   ): ReactInstanceManagerBuilder {
@@ -304,6 +298,7 @@ public class ReactInstanceManagerBuilder {
    * Instantiates a new [ReactInstanceManager]. Before calling [build], the following must be
    * called:
    * * [setApplication]
+   * * [setJavaScriptExecutorFactory]
    * * [setCurrentActivity] if the activity has already resumed
    * * [setDefaultHardwareBackBtnHandler] if the activity has already resumed
    * * [setJSBundleFile] or [setJSMainModulePath]
@@ -311,6 +306,10 @@ public class ReactInstanceManagerBuilder {
   public fun build(): ReactInstanceManager {
     val application =
         checkNotNull(this.application) { "Application property has not been set with this builder" }
+    val javaScriptExecutorFactory =
+        checkNotNull(this.javaScriptExecutorFactory) {
+          "A JavaScriptExecutorFactory must be provided. Use setJavaScriptExecutorFactory() or migrate to the New Architecture."
+        }
 
     if (initialLifecycleState == LifecycleState.RESUMED) {
       checkNotNull(currentActivity) {
@@ -326,17 +325,13 @@ public class ReactInstanceManagerBuilder {
       "Either MainModulePath or JS Bundle File needs to be provided"
     }
 
-    // We use the name of the device and the app for debugging & metrics
-    val appName = application.packageName
-    val deviceName: String = AndroidInfoHelpers.getFriendlyDeviceName()
     val safeJSBundleAssetUrl = jsBundleAssetUrl
 
     return ReactInstanceManager(
         application,
         currentActivity,
         defaultHardwareBackBtnHandler,
-        javaScriptExecutorFactory
-            ?: getDefaultJSExecutorFactory(appName, deviceName, application.applicationContext),
+        javaScriptExecutorFactory,
         if ((jsBundleLoader == null && safeJSBundleAssetUrl != null))
             JSBundleLoader.createAssetLoader(
                 application,
@@ -367,28 +362,7 @@ public class ReactInstanceManagerBuilder {
     )
   }
 
-  private fun getDefaultJSExecutorFactory(
-      appName: String,
-      deviceName: String,
-      applicationContext: Context,
-  ): JavaScriptExecutorFactory? {
-    ReactInstanceManager.initializeSoLoaderIfNecessary(applicationContext)
-    // Hermes has been enabled by default in OSS since React Native 0.70.
-    try {
-      HermesExecutor.loadLibrary()
-      return HermesExecutorFactory()
-    } catch (error: UnsatisfiedLinkError) {
-      FLog.e(
-          TAG,
-          "Unable to load Hermes. Your application is not built correctly and will fail to execute",
-      )
-      return null
-    }
-  }
-
   private companion object {
-    private val TAG: String = ReactInstanceManagerBuilder::class.java.simpleName
-
     init {
       LegacyArchitectureLogger.assertLegacyArchitecture(
           "ReactInstanceManagerBuilder",
