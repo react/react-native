@@ -8,6 +8,9 @@
 #include <gtest/gtest.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDynamicProvider.h>
+#include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSCanary.h>
+#include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSExperimental.h>
+#include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
 
 namespace facebook::react {
 
@@ -52,6 +55,92 @@ TEST_F(
 
   EXPECT_EQ(ReactNativeFeatureFlags::preparedTextCacheSize(), 2000.0);
   EXPECT_EQ(ReactNativeFeatureFlags::virtualViewPrerenderRatio(), 2.5);
+}
+
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, fallsBackToBaseProvider) {
+  class BaseFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+   public:
+    bool commonTestFlag() override {
+      return true;
+    }
+
+    bool cdpInteractionMetricsEnabled() override {
+      return true;
+    }
+  };
+
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = false;
+
+  ReactNativeFeatureFlags::override(
+      std::make_unique<ReactNativeFeatureFlagsDynamicProvider>(
+          values, std::make_unique<BaseFeatureFlags>()));
+
+  EXPECT_EQ(ReactNativeFeatureFlags::commonTestFlag(), false);
+  EXPECT_EQ(ReactNativeFeatureFlags::cdpInteractionMetricsEnabled(), true);
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsDynamicProviderTest,
+    takesPrecedenceOverReleaseLevelProviders) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["enableResizeObserverByDefault"] = false;
+  values["commonTestFlag"] = true;
+
+  ReactNativeFeatureFlagsDynamicProvider stable(
+      values, std::make_unique<ReactNativeFeatureFlagsOverridesOSSStable>());
+  ReactNativeFeatureFlagsDynamicProvider canary(
+      values, std::make_unique<ReactNativeFeatureFlagsOverridesOSSCanary>());
+  ReactNativeFeatureFlagsDynamicProvider experimental(
+      values,
+      std::make_unique<ReactNativeFeatureFlagsOverridesOSSExperimental>());
+
+  EXPECT_EQ(
+      ReactNativeFeatureFlagsOverridesOSSCanary()
+          .enableResizeObserverByDefault(),
+      true);
+
+  EXPECT_EQ(stable.enableResizeObserverByDefault(), false);
+  EXPECT_EQ(canary.enableResizeObserverByDefault(), false);
+  EXPECT_EQ(experimental.enableResizeObserverByDefault(), false);
+
+  EXPECT_EQ(stable.commonTestFlag(), true);
+  EXPECT_EQ(canary.commonTestFlag(), true);
+  EXPECT_EQ(experimental.commonTestFlag(), true);
+
+  EXPECT_EQ(stable.enableIntersectionObserverByDefault(), false);
+  EXPECT_EQ(canary.enableIntersectionObserverByDefault(), true);
+  EXPECT_EQ(experimental.enableIntersectionObserverByDefault(), true);
+}
+
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, reportsUnknownFlagNames) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = true;
+  values["removedFlag"] = true;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(values);
+
+  EXPECT_EQ(
+      provider.getUnknownFlagNames(), std::vector<std::string>{"removedFlag"});
+}
+
+TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, reportsMistypedFlagNames) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["commonTestFlag"] = "true";
+  values["cdpInteractionMetricsEnabled"] = true;
+  values["preparedTextCacheSize"] = 2000;
+  values["virtualViewPrerenderRatio"] = nullptr;
+  values["removedFlag"] = 12;
+
+  ReactNativeFeatureFlagsDynamicProvider provider(values);
+
+  EXPECT_EQ(
+      provider.getMistypedFlagNames(),
+      std::vector<std::string>{"commonTestFlag"});
 }
 
 TEST_F(
