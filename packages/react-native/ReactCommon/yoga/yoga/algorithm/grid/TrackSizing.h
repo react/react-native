@@ -223,6 +223,11 @@ class TrackSizing {
 
   float calculateEffectiveGapFromBaseSizes(Dimension dimension);
 
+  bool contributionsChanged(
+      Dimension dimension,
+      const CrossAxisTrackSizes& before,
+      const CrossAxisTrackSizes& after);
+
   bool itemSizeDependsOnIntrinsicTracks(const GridItem& item) const;
 
   void computeItemTrackCrossingFlags();

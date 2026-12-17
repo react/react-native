@@ -47,6 +47,31 @@ void TrackSizing::runGridSizingAlgorithm() {
   auto columnWidthFromBaseSizes = baseSizes(
       Dimension::Width, calculateEffectiveGapFromBaseSizes(Dimension::Width));
   runTrackSizing(Dimension::Height, columnWidthFromBaseSizes);
+
+  // 3. Size the columns again if the row sizes of step 2 changed the
+  // min-content contribution of an item, which they do when its width follows
+  // from its height.
+  {
+    auto rowHeightFromBaseSizes = baseSizes(
+        Dimension::Height,
+        calculateEffectiveGapFromBaseSizes(Dimension::Height));
+    if (contributionsChanged(
+            Dimension::Width,
+            rowHeightFromFixedTracks,
+            rowHeightFromBaseSizes)) {
+      runTrackSizing(Dimension::Width, rowHeightFromBaseSizes);
+      // 4. Size the rows again if the new column sizes changed a contribution
+      auto newColumnWidthFromBaseSizes = baseSizes(
+          Dimension::Width,
+          calculateEffectiveGapFromBaseSizes(Dimension::Width));
+      if (contributionsChanged(
+              Dimension::Height,
+              columnWidthFromBaseSizes,
+              newColumnWidthFromBaseSizes)) {
+        runTrackSizing(Dimension::Height, newColumnWidthFromBaseSizes);
+      }
+    }
+  }
 }
 
 // 11.3. Track Sizing Algorithm
@@ -1512,6 +1537,57 @@ float TrackSizing::calculateEffectiveGapFromBaseSizes(Dimension dimension) {
   return distribution.effectiveGap;
 }
 
+bool TrackSizing::contributionsChanged(
+    Dimension dimension,
+    const CrossAxisTrackSizes& before,
+    const CrossAxisTrackSizes& after) {
+  const float containerSize = dimension == Dimension::Width
+      ? containerInnerWidth
+      : containerInnerHeight;
+  const bool expandsFlexibleTracksFromContent =
+      yoga::isUndefined(containerSize) &&
+      node->style().dimension(dimension).isMaxContent();
+  for (const auto& item : gridItems) {
+    if (!item.crossesIntrinsicTrack(dimension) &&
+        !(expandsFlexibleTracksFromContent &&
+          item.crossesFlexibleTrack(dimension))) {
+      continue;
+    }
+
+    float crossDimBefore = before.areaSize(item);
+    float crossDimAfter = after.areaSize(item);
+
+    // If cross dimension hasn't changed, contribution depending on it won't
+    // change
+    if (yoga::inexactEquals(crossDimBefore, crossDimAfter)) {
+      continue;
+    }
+
+    float containingBlockWidth =
+        dimension == Dimension::Width ? YGUndefined : crossDimBefore;
+    float containingBlockHeight =
+        dimension == Dimension::Width ? crossDimBefore : YGUndefined;
+    auto constraintsBefore = calculateItemConstraints(
+        item, containingBlockWidth, containingBlockHeight);
+    float contributionBefore =
+        minContentContribution(item, dimension, constraintsBefore);
+
+    containingBlockWidth =
+        dimension == Dimension::Width ? YGUndefined : crossDimAfter;
+    containingBlockHeight =
+        dimension == Dimension::Width ? crossDimAfter : YGUndefined;
+    auto constraintsAfter = calculateItemConstraints(
+        item, containingBlockWidth, containingBlockHeight);
+    float contributionAfter =
+        minContentContribution(item, dimension, constraintsAfter);
+
+    if (!yoga::inexactEquals(contributionBefore, contributionAfter)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool TrackSizing::itemSizeDependsOnIntrinsicTracks(const GridItem& item) const {
   auto heightStyle = item.node->style().dimension(Dimension::Height);
   if (heightStyle.isPercent()) {
@@ -1531,18 +1607,37 @@ bool TrackSizing::itemSizeDependsOnIntrinsicTracks(const GridItem& item) const {
 void TrackSizing::computeItemTrackCrossingFlags() {
   for (auto& item : gridItems) {
     item.crossesFlexibleColumn = false;
+    item.crossesIntrinsicColumn = false;
     item.crossesFlexibleRow = false;
+    item.crossesIntrinsicRow = false;
 
     for (size_t i = item.columnStart; i < item.columnEnd; i++) {
       if (isFlexibleSizingFunction(
               columnTracks[i].trackSize.maxSizingFunction)) {
         item.crossesFlexibleColumn = true;
+      } else if (isIntrinsicSizingFunction(
+                     columnTracks[i].trackSize.maxSizingFunction,
+                     containerInnerWidth)) {
+        item.crossesIntrinsicColumn = true;
+      }
+      if (isIntrinsicSizingFunction(
+              columnTracks[i].trackSize.minSizingFunction,
+              containerInnerWidth)) {
+        item.crossesIntrinsicColumn = true;
       }
     }
 
     for (size_t i = item.rowStart; i < item.rowEnd; i++) {
       if (isFlexibleSizingFunction(rowTracks[i].trackSize.maxSizingFunction)) {
         item.crossesFlexibleRow = true;
+      } else if (isIntrinsicSizingFunction(
+                     rowTracks[i].trackSize.maxSizingFunction,
+                     containerInnerHeight)) {
+        item.crossesIntrinsicRow = true;
+      }
+      if (isIntrinsicSizingFunction(
+              rowTracks[i].trackSize.minSizingFunction, containerInnerHeight)) {
+        item.crossesIntrinsicRow = true;
       }
     }
   }
