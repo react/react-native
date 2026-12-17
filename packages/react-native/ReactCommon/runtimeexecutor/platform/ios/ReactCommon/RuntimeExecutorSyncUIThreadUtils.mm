@@ -10,6 +10,7 @@
 #import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #import <react/debug/react_native_assert.h>
 #import <react/utils/OnScopeExit.h>
+#import <chrono>
 #import <functional>
 #import <future>
 #import <mutex>
@@ -63,9 +64,9 @@ std::condition_variable &g_cv()
   return cv;
 }
 
-std::mutex &g_ticket()
+std::timed_mutex &g_ticket()
 {
-  static constinit std::mutex ticket;
+  static std::timed_mutex ticket;
   return ticket;
 }
 
@@ -106,6 +107,21 @@ void runUITask(UITask &uiTask)
   g_isRunningUITask = true;
   OnScopeExit onScopeExit([]() { g_isRunningUITask = false; });
   uiTask();
+}
+
+// Runs the posted UI task on the main queue, unless the coordinator already ran it or it was withdrawn.
+void dispatchUITaskToMainQueue()
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    std::unique_lock<std::mutex> lock(g_mutex());
+    if (!hasUITask()) {
+      return;
+    }
+
+    auto uiTask = takeUITask();
+    lock.unlock();
+    runUITask(uiTask);
+  });
 }
 
 /**
@@ -218,7 +234,7 @@ void executeSynchronouslyOnSameThread_CAN_DEADLOCK(
  */
 void unsafeExecuteOnMainThreadSync(std::function<void()> work)
 {
-  std::lock_guard<std::mutex> ticket(g_ticket());
+  std::lock_guard<std::timed_mutex> ticket(g_ticket());
 
   std::future<void> isDone;
   {
@@ -226,18 +242,46 @@ void unsafeExecuteOnMainThreadSync(std::function<void()> work)
     isDone = postUITask(std::move(work)).future();
   }
 
-  dispatch_async(dispatch_get_main_queue(), ^{
-    std::unique_lock<std::mutex> lock(g_mutex());
-    if (!hasUITask()) {
-      return;
-    }
-
-    auto uiTask = takeUITask();
-    lock.unlock();
-    runUITask(uiTask);
-  });
+  dispatchUITaskToMainQueue();
 
   isDone.wait();
+}
+
+bool executeOnMainThreadSyncWithTimeout(std::function<void()> work, std::chrono::milliseconds timeout)
+{
+  if ([[NSThread currentThread] isMainThread]) {
+    work();
+    return true;
+  }
+
+  auto deadline = std::chrono::steady_clock::now() + timeout;
+  std::unique_lock<std::timed_mutex> ticket(g_ticket(), deadline);
+  if (!ticket.owns_lock()) {
+    return false;
+  }
+
+  std::future<void> isDone;
+  {
+    std::lock_guard<std::mutex> lock(g_mutex());
+    isDone = postUITask(std::move(work)).future();
+  }
+
+  dispatchUITaskToMainQueue();
+
+  if (isDone.wait_until(deadline) == std::future_status::ready) {
+    return true;
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_mutex());
+    // Holding the ticket, the only posted task is ours. Withdrawn before it started, it never runs.
+    if (hasUITask()) {
+      takeUITask();
+      return false;
+    }
+  }
+  // The main thread started the task, so it finishes it.
+  isDone.wait();
+  return true;
 }
 
 } // namespace facebook::react
