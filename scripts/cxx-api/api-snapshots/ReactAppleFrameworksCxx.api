@@ -12971,6 +12971,7 @@ void facebook::yoga::assertFatalWithNode(const facebook::yoga::Node* node, bool 
 void facebook::yoga::calculateGridLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 void facebook::yoga::calculateLayout(facebook::yoga::Node* node, float ownerWidth, float ownerHeight, facebook::yoga::Direction ownerDirection);
 void facebook::yoga::cleanupContentsNodesRecursively(facebook::yoga::Node* node, bool didPerformLayout);
+void facebook::yoga::collapseEmptyAutoFitTracks(facebook::yoga::GridTrackList& explicitTracks, const facebook::yoga::GridTrackList& templateTracks, const facebook::yoga::GridTrackRepeat& repeat, facebook::yoga::AutoPlacement& autoPlacement, facebook::yoga::Dimension dimension);
 void facebook::yoga::constrainMaxSizeForMode(const facebook::yoga::Node* node, facebook::yoga::Direction direction, facebook::yoga::FlexDirection axis, float ownerAxisSize, float ownerWidth, facebook::yoga::SizingMode* mode, float* size);
 void facebook::yoga::fatalWithMessage(const char* message);
 void facebook::yoga::layoutAbsoluteChild(const facebook::yoga::Node* containingNode, const facebook::yoga::Node* node, facebook::yoga::Node* child, float containingBlockWidth, float containingBlockHeight, facebook::yoga::SizingMode widthMode, facebook::yoga::Direction direction, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
@@ -13427,6 +13428,7 @@ enum facebook::yoga::FlexFactorInUse : uint8_t {
 
 enum facebook::yoga::GridAutoRepeat : uint8_t {
   AutoFill,
+  AutoFit,
   None,
 }
 
@@ -13792,6 +13794,7 @@ struct facebook::yoga::ResolvedAutoPlacement {
   public int32_t maxRowEnd;
   public int32_t minColumnStart;
   public int32_t minRowStart;
+  public static facebook::yoga::ResolvedAutoPlacement resolveGridItemPlacements(const facebook::yoga::AutoPlacement& autoPlacement);
   public static facebook::yoga::ResolvedAutoPlacement resolveGridItemPlacements(facebook::yoga::Node* node, size_t explicitColumnCount, size_t explicitRowCount);
   public std::vector<facebook::yoga::GridItem> gridItems;
 }

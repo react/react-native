@@ -59,6 +59,11 @@ struct ResolvedAutoPlacement {
       Node* node,
       size_t explicitColumnCount,
       size_t explicitRowCount);
+
+  // The same for a placement that has already run, which grid layout changes
+  // before it is resolved when auto-fit tracks collapse.
+  static ResolvedAutoPlacement resolveGridItemPlacements(
+      const AutoPlacement& autoPlacement);
 };
 
 } // namespace facebook::yoga

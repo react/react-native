@@ -18,11 +18,12 @@ namespace facebook::yoga {
 enum class GridAutoRepeat : uint8_t {
   None = YGGridAutoRepeatNone,
   AutoFill = YGGridAutoRepeatAutoFill,
+  AutoFit = YGGridAutoRepeatAutoFit,
 };
 
 template <>
 constexpr int32_t ordinalCount<GridAutoRepeat>() {
-  return 2;
+  return 3;
 }
 
 constexpr GridAutoRepeat scopedEnum(YGGridAutoRepeat unscoped) {

@@ -93,7 +93,8 @@ YG_ENUM_DECL(
 YG_ENUM_DECL(
     YGGridAutoRepeat,
     YGGridAutoRepeatNone,
-    YGGridAutoRepeatAutoFill)
+    YGGridAutoRepeatAutoFill,
+    YGGridAutoRepeatAutoFit)
 
 YG_ENUM_DECL(
     YGGridTrackType,

@@ -146,7 +146,7 @@ void calculateGridLayoutInternal(
   // 11. Grid Layout Algorithm
   // Step 1: Run the Grid Item Placement Algorithm to resolve the placement of
   // all grid items in the grid.
-  const GridTrackList explicitColumns = explicitGridTracks(
+  GridTrackList explicitColumns = explicitGridTracks(
       node,
       direction,
       Dimension::Width,
@@ -155,7 +155,7 @@ void calculateGridLayoutInternal(
       paddingAndBorderInline,
       ownerWidth,
       ownerWidth);
-  const GridTrackList explicitRows = explicitGridTracks(
+  GridTrackList explicitRows = explicitGridTracks(
       node,
       direction,
       Dimension::Height,
@@ -164,8 +164,22 @@ void calculateGridLayoutInternal(
       paddingAndBorderBlock,
       ownerHeight,
       ownerWidth);
-  auto autoPlacement = ResolvedAutoPlacement::resolveGridItemPlacements(
+  auto placement = AutoPlacement::performAutoPlacement(
       node, explicitColumns.size(), explicitRows.size());
+  collapseEmptyAutoFitTracks(
+      explicitColumns,
+      nodeStyle.gridTemplateColumns(),
+      nodeStyle.gridTemplateColumnsRepeat(),
+      placement,
+      Dimension::Width);
+  collapseEmptyAutoFitTracks(
+      explicitRows,
+      nodeStyle.gridTemplateRows(),
+      nodeStyle.gridTemplateRowsRepeat(),
+      placement,
+      Dimension::Height);
+  auto autoPlacement =
+      ResolvedAutoPlacement::resolveGridItemPlacements(placement);
   for (auto& item : autoPlacement.gridItems) {
     item.node->processDimensions();
   }

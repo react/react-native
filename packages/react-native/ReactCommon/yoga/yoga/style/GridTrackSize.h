@@ -57,9 +57,9 @@ struct GridTrackSize {
 // Grid track list for grid-template-rows/columns properties
 using GridTrackList = std::vector<GridTrackSize>;
 
-// The `repeat(auto-fill, ...)` of a grid-template-rows/columns track list. The
-// list holds the repeated tracks once, at [startIndex, startIndex + trackCount)
-// https://www.w3.org/TR/css-grid-1/#auto-repeat
+// The `repeat(auto-fill | auto-fit, ...)` of a grid-template-rows/columns track
+// list. The list holds the repeated tracks once, at [startIndex, startIndex +
+// trackCount) https://www.w3.org/TR/css-grid-1/#auto-repeat
 struct GridTrackRepeat {
   GridAutoRepeat type = GridAutoRepeat::None;
   size_t startIndex = 0;
