@@ -242,7 +242,7 @@ void TrackSizing::shimBaselineAlignedItems() {
         true,
         LayoutPassReason::kGridLayout,
         layoutMarkerData,
-        depth + 1,
+        depth,
         generationCount);
 
     itemBaselines[i] = calculateBaseline(item.node) +
@@ -970,7 +970,7 @@ float TrackSizing::measureItem(
       false,
       LayoutPassReason::kMeasureChild,
       layoutMarkerData,
-      depth + 1,
+      depth,
       generationCount);
 
   return item.node->getLayout().measuredDimension(dimension);
