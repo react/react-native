@@ -42,7 +42,9 @@ internal class LogBoxModule(
   }
 
   override fun invalidate() {
-    UiThreadUtil.runOnUiThread { surfaceDelegate.destroyContentView() }
+    // hide() also dismisses the dialog: destroying only the content view on reload left an empty
+    // LogBox dialog window covering the reloaded app.
+    UiThreadUtil.runOnUiThread { surfaceDelegate.hide() }
   }
 
   companion object {
