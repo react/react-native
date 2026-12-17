@@ -11,6 +11,8 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import {ReactNativeVersion} from 'react-native';
+
 declare var PerformanceObserverEntryList: unknown;
 declare var EventCounts: unknown;
 
@@ -232,6 +234,63 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
         expect(() => new globalThis.Navigator()).toThrow(
           "Failed to construct 'Navigator': Illegal constructor",
         );
+      });
+
+      it('should expose the full React Native version as the user agent', () => {
+        expect(globalThis.navigator.userAgent).toBe(
+          `ReactNative/${ReactNativeVersion.getVersionString()}`,
+        );
+        expect(Object.getOwnPropertyDescriptor(navigator, 'userAgent')).toBe(
+          undefined,
+        );
+        const descriptor = Object.getOwnPropertyDescriptor(
+          globalThis.Navigator.prototype,
+          'userAgent',
+        );
+        expect(descriptor?.configurable).toBe(true);
+        expect(descriptor?.enumerable).toBe(true);
+        expect(typeof descriptor?.get).toBe('function');
+      });
+
+      describe('userAgent overrides', () => {
+        const originalWarn = console.warn;
+        let target: {userAgent?: string};
+
+        beforeEach(() => {
+          // Use a separate receiver so the global navigator is not modified.
+          target = {};
+          Object.setPrototypeOf(target, navigator);
+          Object.defineProperty(console, 'warn', {value: jest.fn()});
+        });
+
+        afterEach(() => {
+          Object.defineProperty(console, 'warn', {value: originalWarn});
+        });
+
+        it('should keep assignments working and warn once in development', () => {
+          target.userAgent = 'Example/1.0';
+          expect(target.userAgent).toBe('Example/1.0');
+          target.userAgent = 'Example/2.0';
+          expect(target.userAgent).toBe('Example/2.0');
+          const otherTarget: {userAgent?: string} = {};
+          Object.setPrototypeOf(otherTarget, navigator);
+          otherTarget.userAgent = 'Example/3.0';
+          expect(otherTarget.userAgent).toBe('Example/3.0');
+          expect(console.warn).toHaveBeenCalledTimes(1);
+          expect(console.warn).toHaveBeenCalledWith(
+            'Direct assignment to navigator.userAgent is deprecated and will stop working in a future React Native release. ' +
+              "To override it, use Object.defineProperty(navigator, 'userAgent', {configurable: true, value: customValue}) instead.",
+          );
+        });
+
+        it('should allow an explicit override without warning', () => {
+          Object.defineProperty(target, 'userAgent', {
+            configurable: true,
+            value: 'Example/1.0',
+          });
+          expect(target.userAgent).toBe('Example/1.0');
+          expect(console.warn).not.toHaveBeenCalled();
+        });
       });
 
       it('should keep product as a writable own property', () => {
