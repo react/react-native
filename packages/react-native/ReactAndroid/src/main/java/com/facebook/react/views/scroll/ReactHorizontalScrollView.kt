@@ -63,6 +63,7 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
 import com.facebook.react.views.view.ImportantForInteractionHelper
+import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -174,6 +175,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private var snapToEnd = true
   private var snapToAlignment = SNAP_ALIGNMENT_DISABLED
   private var pagedArrowScrolling = false
+  private var stepTarget: Int? = null
   private var pendingContentOffsetX = UNSET_CONTENT_OFFSET
   private var pendingContentOffsetY = UNSET_CONTENT_OFFSET
   public open var pointerEvents: PointerEvents = PointerEvents.AUTO
@@ -282,6 +284,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     snapToEnd = true
     snapToAlignment = SNAP_ALIGNMENT_DISABLED
     pagedArrowScrolling = false
+    stepTarget = null
     pendingContentOffsetX = UNSET_CONTENT_OFFSET
     pendingContentOffsetY = UNSET_CONTENT_OFFSET
     stateWrapper = null
@@ -811,46 +814,42 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     // We do not dispatch the motion event if its children are not supposed to receive it
     if (!PointerEvents.canChildrenBeTouchTarget(pointerEvents)) return false
 
-    // Handle ACTION_SCROLL events (mouse wheel, trackpad, joystick)
-    if (ev.actionMasked == MotionEvent.ACTION_SCROLL) {
-      val hScroll = ev.getAxisValue(MotionEvent.AXIS_HSCROLL)
-      if (hScroll != 0f) {
-        // Perform the scroll
-        enableFpsListener()
-        val result = super.dispatchGenericMotionEvent(ev)
-        // Schedule snap alignment to run after scrolling stops
-        if (
-            result &&
-                (pagingEnabled ||
-                    snapInterval != 0 ||
-                    snapOffsets != null ||
-                    snapToAlignment != SNAP_ALIGNMENT_DISABLED)
-        ) {
-          // Cancel any pending post-touch runnable and reschedule
-          if (postTouchRunnable != null) {
-            removeCallbacks(postTouchRunnable)
-            postTouchRunnable = null
-          }
-          postTouchRunnable = Runnable {
-            postTouchRunnable = null
-            // +1/-1 velocity if scrolling right or left. This is to ensure that the
-            // next/previous page is picked rather than sliding backwards to the current page
-            var velocityX = hScroll.sign.toInt()
-            if (disableIntervalMomentum) {
-              velocityX = 0
-            }
-            flingAndSnap(velocityX)
-            handlePostTouchScrolling(velocityX, 0)
-          }
-          postOnAnimationDelayed(postTouchRunnable, ReactScrollViewHelper.MOMENTUM_DELAY)
-        } else {
-          handlePostTouchScrolling(0, 0)
-        }
-        return result
-      }
-    }
-
     return super.dispatchGenericMotionEvent(ev)
+  }
+
+  override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+    // Handle ACTION_SCROLL events (mouse wheel, trackpad, joystick)
+    if (event.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(event)
+    val hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
+    if (hScroll == 0f) return super.onGenericMotionEvent(event)
+
+    // Perform the scroll
+    if (!super.onGenericMotionEvent(event)) return false
+
+    enableFpsListener()
+    // Schedule snap alignment to run after scrolling stops
+    if (hasSnapPositions()) {
+      // Cancel any pending post-touch runnable and reschedule
+      if (postTouchRunnable != null) {
+        removeCallbacks(postTouchRunnable)
+        postTouchRunnable = null
+      }
+      postTouchRunnable = Runnable {
+        postTouchRunnable = null
+        // +1/-1 velocity if scrolling right or left. This is to ensure that the
+        // next/previous page is picked rather than sliding backwards to the current page
+        var velocityX = hScroll.sign.toInt()
+        if (disableIntervalMomentum) {
+          velocityX = 0
+        }
+        flingAndSnap(velocityX)
+        handlePostTouchScrolling(velocityX, 0)
+      }
+      postOnAnimationDelayed(postTouchRunnable, ReactScrollViewHelper.MOMENTUM_DELAY)
+    } else {
+      handlePostTouchScrolling(0, 0)
+    }
+    return true
   }
 
   override fun executeKeyEvent(event: KeyEvent): Boolean {
@@ -1244,6 +1243,101 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (finalTargetOffset != currentOffset) {
       activelyScrolling = true
       reactSmoothScrollTo(finalTargetOffset.toInt(), scrollY)
+    }
+  }
+
+  /**
+   * Animates to the adjacent snap position in [direction]: negative toward smaller scroll offsets,
+   * positive toward larger ones, as in [canScrollHorizontally]. Directions are physical, so
+   * positive is toward the start in RTL. A call while a previous step is still animating continues
+   * from that step's target.
+   *
+   * Returns false, without moving, when [direction] is 0, when the view has no snap positions
+   * (paging, a snap interval, snap offsets or a snap alignment) or does not snap at both ends, or
+   * when it is at rest and finds no snap position in [direction]. Returns true without moving
+   * further when a step still animating is already heading to the last position in [direction].
+   */
+  public fun scrollToAdjacentSnapPosition(direction: Int): Boolean {
+    if (direction == 0 || !snapToStart || !snapToEnd || !hasSnapPositions()) return false
+    val animatingTarget =
+        stepTarget?.takeIf {
+          getFlingAnimator().isRunning &&
+              reactScrollViewScrollState.finalAnimatedPositionScroll.x == it
+        }
+    val target =
+        findAdjacentSnapOffset(animatingTarget ?: scrollX, direction)
+            ?: return animatingTarget != null
+    // Like a drag, a step stops any running scroll animation and the snap of an earlier scroll.
+    abortAnimation()
+    getFlingAnimator().cancel()
+    if (postTouchRunnable != null) {
+      removeCallbacks(postTouchRunnable)
+      postTouchRunnable = null
+      disableFpsListener()
+    }
+    stepTarget = target
+    reactSmoothScrollTo(target, scrollY)
+    return true
+  }
+
+  private fun hasSnapPositions(): Boolean =
+      pagingEnabled ||
+          snapInterval != 0 ||
+          snapOffsets != null ||
+          snapToAlignment != SNAP_ALIGNMENT_DISABLED
+
+  /** The adjacent snap position from [from] in [direction], or null when there is none. */
+  private fun findAdjacentSnapOffset(from: Int, direction: Int): Int? {
+    val viewportWidth = width - paddingStart - paddingEnd
+    val maximumOffset = max(0, computeHorizontalScrollRange() - width)
+    val offsets = snapOffsets
+    val alignsItems = snapToAlignment != SNAP_ALIGNMENT_DISABLED
+    // Snap positions are measured from the right edge in RTL layouts.
+    val isRtl = layoutDirection == LAYOUT_DIRECTION_RTL
+    val target =
+        ReactScrollViewHelper.findAdjacentSnapOffset(
+            if (isRtl) maximumOffset - from else from,
+            if (isRtl) -direction else direction,
+            maximumOffset,
+            positions =
+                when {
+                  offsets != null -> offsets + listOf(0, maximumOffset)
+                  alignsItems && snapInterval == 0 ->
+                      getItemSnapOffsets(viewportWidth, maximumOffset, isRtl)
+                  else -> null
+                },
+            interval = getSnapInterval(),
+            shift =
+                if (alignsItems) getItemStartOffset(snapToAlignment, 0, snapInterval, viewportWidth)
+                else 0,
+        ) ?: return null
+    return if (isRtl) maximumOffset - target else target
+  }
+
+  /**
+   * The offsets from the start edge that align each item to [snapToAlignment], including clipped
+   * items. In RTL layouts, offsets and items start at the right edge.
+   */
+  private fun getItemSnapOffsets(
+      viewportWidth: Int,
+      maximumOffset: Int,
+      isRtl: Boolean,
+  ): List<Int> {
+    val alignment =
+        when {
+          !isRtl -> snapToAlignment
+          snapToAlignment == SNAP_ALIGNMENT_START -> SNAP_ALIGNMENT_END
+          snapToAlignment == SNAP_ALIGNMENT_END -> SNAP_ALIGNMENT_START
+          else -> snapToAlignment
+        }
+    val content = getContentView() as? ViewGroup ?: return emptyList()
+    val clippingContent = (content as? ReactViewGroup)?.takeIf { it.removeClippedSubviews }
+    return (0 until (clippingContent?.allChildrenCount ?: content.childCount)).mapNotNull { i ->
+      val item =
+          (if (clippingContent != null) clippingContent.getChildAtWithSubviewClippingEnabled(i)
+          else content.getChildAt(i)) ?: return@mapNotNull null
+      val offset = getItemStartOffset(alignment, item.left, item.width, viewportWidth)
+      if (isRtl) maximumOffset - offset else offset
     }
   }
 
