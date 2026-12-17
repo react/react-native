@@ -107,6 +107,8 @@ public class ReactModalHostView(context: ThemedReactContext) :
       }
     }
 
+  internal var allowOutsidePressDismissal: Boolean = false
+
   public var statusBarTranslucent: Boolean = false
     get() = field || isEdgeToEdgeFeatureFlagOn
     set(value) {
@@ -406,7 +408,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
           else -> R.style.Theme_FullScreenDialog
         }
 
-    val newDialog = ComponentDialog(currentActivity ?: context, theme)
+    val newDialog =
+        if (contentSized) ReactModalDialog(currentActivity ?: context, theme)
+        else ComponentDialog(currentActivity ?: context, theme)
     dialog = newDialog
     val window = requireNotNull(newDialog.window)
     window.setFlags(
@@ -417,7 +421,6 @@ public class ReactModalHostView(context: ThemedReactContext) :
     newDialog.setContentView(contentView)
     if (contentSized) {
       val content = checkNotNull(modalContent)
-      newDialog.setCanceledOnTouchOutside(false)
       window.setGravity(Gravity.CENTER)
       window.attributes =
           window.attributes.apply {
@@ -524,6 +527,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
       return
     }
     try {
+      if (contentSized) {
+        dialog.setCanceledOnTouchOutside(allowOutsidePressDismissal)
+      }
       val activityWindow = currentActivity.window
       if (activityWindow != null) {
         val activityWindowFlags = activityWindow.attributes.flags
@@ -650,6 +656,14 @@ public class ReactModalHostView(context: ThemedReactContext) :
   private companion object {
     private const val TAG = "ReactModalHost"
     private const val DEFAULT_DIM_AMOUNT = 0.5f
+  }
+
+  private inner class ReactModalDialog(context: Context, theme: Int) :
+      ComponentDialog(context, theme) {
+    override fun cancel() {
+      // An outside press requests closure; JS owns whether the modal is visible.
+      onRequestCloseListener?.onRequestClose(this)
+    }
   }
 
   /**

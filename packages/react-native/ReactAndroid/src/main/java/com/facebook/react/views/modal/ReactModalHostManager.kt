@@ -74,6 +74,11 @@ internal class ReactModalHostManager :
     view.contentSized = value
   }
 
+  @ReactProp(name = "allowOutsidePressDismissal", defaultBoolean = false)
+  override fun setAllowOutsidePressDismissal(view: ReactModalHostView, value: Boolean) {
+    view.allowOutsidePressDismissal = value
+  }
+
   @ReactProp(name = "presentationStyle")
   override fun setPresentationStyle(view: ReactModalHostView, value: String?): Unit = Unit
 
