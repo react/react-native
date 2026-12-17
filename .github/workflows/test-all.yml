@@ -41,11 +41,14 @@ jobs:
               - '!**/__docs__/**'
               - '!**/*.md'
               - '!**/LICENSE'
+              # Generated snapshots have their own validation workflow.
+              - '!scripts/cxx-api/api-snapshots/*.api'
             should_test_fantom:
               - '**'
               - '!**/__docs__/**'
               - '!**/*.md'
               - '!**/LICENSE'
+              - '!scripts/cxx-api/api-snapshots/*.api'
               - '!gradle/**'
               - '!gradle*'
               - '!packages/gradle-plugin/**'
