@@ -19,7 +19,9 @@ void WeakFamilyRegistry::add(
     std::erase_if(families, [](const ShadowNodeFamily::Weak& family) {
       return family.expired();
     });
-    families.reserve(families.size() * 2);
+    if (families.size() > families.capacity() * 3 / 4) {
+      families.reserve(families.capacity() * 2);
+    }
   }
   families.push_back(shadowNodeFamily);
 }
