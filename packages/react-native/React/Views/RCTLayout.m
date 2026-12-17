@@ -52,7 +52,7 @@ RCTLayoutMetrics RCTLayoutMetricsFromYogaNode(YGNodeRef yogaNode)
  * Yoga and CoreGraphics have different opinions about how "infinity" value
  * should be represented.
  * Yoga uses `NAN` which requires additional effort to compare all those values,
- * whereas GoreGraphics uses `GFLOAT_MAX` which can be easyly compared with
+ * whereas GoreGraphics uses `GFLOAT_MAX` which can be easily compared with
  * standard `==` operator.
  */
 
