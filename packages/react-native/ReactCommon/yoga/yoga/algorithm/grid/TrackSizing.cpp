@@ -1562,6 +1562,15 @@ bool TrackSizing::contributionsChanged(
       continue;
     }
 
+    // A non-grid leaf without a measure function or aspect ratio has a
+    // width contribution that does not depend on its grid area's height.
+    const auto* child = item.node;
+    if (dimension == Dimension::Width && child->getChildCount() == 0 &&
+        child->style().display() != Display::Grid && !child->hasMeasureFunc() &&
+        child->style().aspectRatio().isUndefined()) {
+      continue;
+    }
+
     float crossDimBefore = before.areaSize(item);
     float crossDimAfter = after.areaSize(item);
 
