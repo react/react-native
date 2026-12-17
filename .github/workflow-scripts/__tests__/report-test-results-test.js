@@ -4,10 +4,16 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @noflow
  * @format
  */
 
-const {recordJobFailure, reportTestResults} = require('../report-test-results');
+const {
+  recordJobFailure,
+  reportFinalAttemptResults,
+  reportJobResult,
+  reportTestResults,
+} = require('../report-test-results');
 
 const context = {
   serverUrl: 'https://github.com',
@@ -253,6 +259,119 @@ describe('test job failure recording', () => {
   });
 });
 
+describe('reporting inside test jobs', () => {
+  async function report({
+    passed = false,
+    steps = {'run-tests': failedTest},
+    failOnError = false,
+    jobStatus = 'success',
+    flavor = 'debug',
+    github = createGithub([
+      job(`caller / test${flavor ? ` (${flavor})` : ''}`),
+    ]),
+  } = {}) {
+    const core = createCore();
+    await reportJobResult({
+      ...recordArguments(core, github, steps),
+      passed,
+      failOnError,
+      jobStatus,
+      flavor,
+    });
+    return core;
+  }
+
+  it('writes a passing configuration result and summary in the test job', async () => {
+    const core = await report({
+      passed: true,
+      steps: {'run-tests': {outcome: 'success', conclusion: 'success'}},
+    });
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'success');
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'passed');
+    expect(core.summary.write).toHaveBeenCalled();
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.warning).not.toHaveBeenCalled();
+  });
+
+  it('reports a completed suite skipped using saved state as passed', async () => {
+    const core = await report({
+      passed: true,
+      steps: {'run-tests': {outcome: 'skipped', conclusion: 'skipped'}},
+    });
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'passed');
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'success');
+  });
+
+  it('keeps intermediate failures retryable with the exact log link', async () => {
+    const core = await report();
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'failure');
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining(jobUrl));
+    expect(core.summary.addRaw.mock.calls[0][0]).toContain(`](${jobUrl})`);
+  });
+
+  it('fails the final attempt in the test job while retaining its result output', async () => {
+    const core = await report({failOnError: true});
+    expect(core.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining('caller / test (debug)'),
+    );
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+  });
+
+  it('does not hide a tolerated failure behind a passing test-state flag', async () => {
+    const core = await report({passed: true});
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+  });
+
+  it('reports missing test results as failed even without recorded step failures', async () => {
+    const core = await report({steps: {}});
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'failure');
+  });
+
+  it.each(['failure', 'cancelled', 'skipped'])(
+    'preserves a %s job result even when test state says passed',
+    async jobStatus => {
+      const core = await report({passed: true, jobStatus, steps: {}});
+      expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+      expect(core.setOutput).toHaveBeenCalledWith('status', 'failure');
+    },
+  );
+
+  it('supports Fantom without matrix configuration outputs', async () => {
+    const core = await report({flavor: null, failOnError: true});
+    expect(core.setFailed).toHaveBeenCalled();
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'failure');
+    expect(
+      core.setOutput.mock.calls.some(([name]) => name.endsWith('-result')),
+    ).toBe(false);
+  });
+
+  it('keeps API lookup failures from preventing diagnostics and final failure', async () => {
+    const github = createGithub([]);
+    github.paginate.mockRejectedValue(new Error('permission denied'));
+    const core = await report({github, failOnError: true});
+    expect(core.setFailed).toHaveBeenCalled();
+    expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'failed');
+    expect(core.summary.write).toHaveBeenCalled();
+  });
+
+  it('does not emit a passing result if writing the summary fails', async () => {
+    const core = createCore();
+    core.summary.write.mockRejectedValue(new Error('disk full'));
+    await expect(
+      reportJobResult({
+        ...recordArguments(core, createGithub([]), {}),
+        passed: true,
+        failOnError: false,
+      }),
+    ).rejects.toThrow('disk full');
+    expect(core.setOutput).not.toHaveBeenCalledWith('debug-result', 'passed');
+    expect(core.setOutput).not.toHaveBeenCalledWith('status', 'success');
+  });
+});
+
 describe('test report jobs', () => {
   it('reports both failing configurations even though their job conclusion is success', async () => {
     const debug = {
@@ -385,4 +504,154 @@ describe('test report jobs', () => {
     );
     expect(core.summary.addRaw.mock.calls[0][0]).toContain('a b\\*');
   });
+});
+
+describe('final subset attempts', () => {
+  it.each([
+    ['Debug', 'Release'],
+    ['Release', 'Debug'],
+  ])(
+    'rejects a final %s pass without a prior %s pass',
+    async (flavor, other) => {
+      const core = createCore();
+      await reportJobResult({
+        github: createGithub([]),
+        context,
+        core,
+        steps: {},
+        flavor,
+        flavors: [flavor],
+        previousResults: {},
+        passed: true,
+        failOnError: true,
+        jobStatus: 'success',
+        attempt: 1,
+      });
+      expect(core.setFailed).toHaveBeenCalledWith(
+        expect.stringContaining(`omitted ${other} without a previous pass`),
+      );
+      expect(core.setOutput).toHaveBeenCalledWith(
+        `${flavor.toLowerCase()}-result`,
+        'failed',
+      );
+    },
+  );
+  it.each([false, true])(
+    'preserves legitimate intermediate/final subset passes (%s)',
+    async final => {
+      const core = createCore();
+      await reportJobResult({
+        github: createGithub([]),
+        context,
+        core,
+        steps: {},
+        flavor: 'Debug',
+        flavors: ['Debug'],
+        previousResults: {Release: 'passed'},
+        passed: true,
+        failOnError: final,
+        jobStatus: 'success',
+        attempt: 1,
+      });
+      expect(core.setFailed).not.toHaveBeenCalled();
+      expect(core.setOutput).toHaveBeenCalledWith('debug-result', 'passed');
+      expect(core.summary.addRaw).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Final job status and logs are shown in Actions',
+        ),
+      );
+    },
+  );
+});
+
+describe('terminal gate diagnostics', () => {
+  const name = 'test_e2e_ios_rntester';
+  it.each([{}, {status: 'success'}])(
+    'reports a final failed job with missing or stale outputs (%s)',
+    async outputs => {
+      const core = createCore();
+      await reportFinalAttemptResults({
+        context,
+        core,
+        needs: {
+          [name]: {result: 'failure', outputs},
+          [`${name}_retry_1`]: {result: 'skipped'},
+          [`${name}_retry_2`]: {result: 'skipped'},
+        },
+        attempt: 1,
+      });
+      expect(core.warning).toHaveBeenCalledWith(expect.stringContaining(name));
+      expect(core.summary.addRaw).toHaveBeenCalledWith(
+        expect.stringContaining('/actions/runs/'),
+      );
+    },
+  );
+  it('accepts a recovered retry and ignores earlier failures', async () => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      needs: {
+        [name]: {result: 'failure'},
+        [`${name}_retry_1`]: {result: 'success', outputs: {status: 'success'}},
+        [`${name}_retry_2`]: {result: 'skipped'},
+      },
+      attempt: 1,
+    });
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'success');
+  });
+  it('ignores unattempted families and unrelated native prerequisites', async () => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      needs: {[name]: {result: 'skipped'}, build_android: {result: 'success'}},
+      attempt: 1,
+    });
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+});
+
+it.each([{}, {status: 'success'}])(
+  'warns for a final Fantom loss without changing the release gate (%s)',
+  async outputs => {
+    const core = createCore();
+    await reportFinalAttemptResults({
+      context,
+      core,
+      attempt: 1,
+      needs: {
+        run_fantom_tests: {result: 'failure'},
+        run_fantom_tests_retry_1: {result: 'failure'},
+        run_fantom_tests_retry_2: {result: 'failure', outputs},
+      },
+    });
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining('run_fantom_tests_retry_2'),
+    );
+    expect(core.setFailed).not.toHaveBeenCalled();
+    expect(core.summary.addRaw).toHaveBeenCalledWith(
+      expect.stringContaining('/actions/runs/'),
+    );
+  },
+);
+
+it('ignores Fantom failures recovered by a later retry', async () => {
+  const core = createCore();
+  await reportFinalAttemptResults({
+    context,
+    core,
+    attempt: 1,
+    needs: {
+      run_fantom_tests: {result: 'failure'},
+      run_fantom_tests_retry_1: {
+        result: 'success',
+        outputs: {status: 'success'},
+      },
+      run_fantom_tests_retry_2: {result: 'skipped'},
+    },
+  });
+  expect(core.warning).not.toHaveBeenCalled();
+  expect(core.setFailed).not.toHaveBeenCalled();
 });

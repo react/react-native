@@ -18,7 +18,27 @@ const workflow = YAML.parse(
   fs.readFileSync(path.join(__dirname, '../../workflows/test-all.yml'), 'utf8'),
 );
 
+function reportJobs(filename, prefix = '') {
+  const definition = YAML.parse(
+    fs.readFileSync(path.join(__dirname, '../../workflows', filename), 'utf8'),
+  );
+  return Object.entries(definition.jobs).flatMap(([name, job]) => {
+    const fullName = `${prefix}${name}`;
+    if (name === 'report') {
+      return [fullName];
+    }
+    if (job.uses?.startsWith('./.github/workflows/')) {
+      return reportJobs(path.basename(job.uses), `${fullName}/`);
+    }
+    return [];
+  });
+}
+
 describe('complete native release inputs', () => {
+  it('has no reporting jobs in the complete expanded Test All graph', () => {
+    expect(reportJobs('test-all.yml')).toEqual([]);
+  });
+
   it.each(['android', 'ios'])(
     'builds both native platforms for an isolated %s change',
     platform => {
@@ -228,5 +248,43 @@ it.each(['prebuild-ios-dependencies.yml', 'prebuild-ios-core.yml'])(
     expect(steps.find(step => step.name === 'Setup Keychain').if).toContain(
       'cache-hit',
     );
+  },
+);
+
+it('waits for every Fantom attempt before final fallback diagnostics', () => {
+  expect(workflow.jobs.native_builds_gate.needs).toEqual(
+    expect.arrayContaining([
+      'run_fantom_tests',
+      'run_fantom_tests_retry_1',
+      'run_fantom_tests_retry_2',
+    ]),
+  );
+});
+
+it.each(['success', 'failure', 'skipped', 'cancelled'])(
+  'keeps terminal diagnostics best effort after checkout %s',
+  outcome => {
+    const steps = workflow.jobs.native_builds_gate.steps;
+    const checkout = steps.find(step => step.id === 'diagnostics-checkout');
+    const report = steps.find(
+      step => step.name === 'Report final test attempts',
+    );
+    expect(checkout['continue-on-error']).toBe(true);
+    expect(report['continue-on-error']).toBe(true);
+    const source = report.if
+      .slice(3, -2)
+      .replace('steps.diagnostics-checkout', 'steps.checkout');
+    expect(
+      runInNewContext(source, {
+        cancelled: () => false,
+        steps: {checkout: {outcome}},
+      }),
+    ).toBe(outcome === 'success');
+    expect(
+      runInNewContext(source, {
+        cancelled: () => true,
+        steps: {checkout: {outcome}},
+      }),
+    ).toBe(false);
   },
 );
