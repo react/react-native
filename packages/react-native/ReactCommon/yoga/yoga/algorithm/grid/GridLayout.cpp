@@ -6,6 +6,7 @@
  */
 
 #include <yoga/algorithm/AbsoluteLayout.h>
+#include <yoga/algorithm/Align.h>
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/CalculateLayout.h>
 #include <yoga/algorithm/TrailingPosition.h>
@@ -246,6 +247,11 @@ void calculateGridLayoutInternal(
   auto blockDistribution = trackSizing.calculateContentDistribution(
       Dimension::Height, freeSpaceBlockAxis);
 
+  // The tracks overflow the content box
+  if (freeSpaceInlineAxis < 0.0f || freeSpaceBlockAxis < 0.0f) {
+    node->setLayoutHadOverflow(true);
+  }
+
   auto gridInlineStartOffset = inlineDistribution.startOffset;
   auto gridBlockStartOffset = blockDistribution.startOffset;
   auto finalEffectiveColumnGap = inlineDistribution.effectiveGap;
@@ -293,7 +299,11 @@ void calculateGridLayoutInternal(
 
     const auto marginInlineStart = itemStyle.computeInlineStartMargin(
         FlexDirection::Row, direction, containingBlockWidth);
+    const auto marginInlineEnd = itemStyle.computeInlineEndMargin(
+        FlexDirection::Row, direction, containingBlockWidth);
     const auto marginBlockStart = itemStyle.computeInlineStartMargin(
+        FlexDirection::Column, direction, containingBlockWidth);
+    const auto marginBlockEnd = itemStyle.computeInlineEndMargin(
         FlexDirection::Column, direction, containingBlockWidth);
 
     auto itemConstraints = trackSizing.calculateItemConstraints(
@@ -314,8 +324,52 @@ void calculateGridLayoutInternal(
         depth,
         generationCount);
 
+    // An item that overflows makes its container overflow, as in flex layout
+    if (item.node->getLayout().hadOverflow()) {
+      node->setLayoutHadOverflow(true);
+    }
+
+    auto justifySelf = resolveChildJustification(node, item.node);
+    auto alignSelf = resolveChildAlignment(node, item.node);
+
+    // since we know the item width and grid width, we can do the alignment
+    // here. alignment of grid items happen in the grid area measured dimension
+    // includes padding and border
+    float actualItemWidth =
+        item.node->getLayout().measuredDimension(Dimension::Width);
+    auto freeSpaceInlineAxisItem = containingBlockWidth - actualItemWidth -
+        marginInlineStart - marginInlineEnd;
+    float startAutoMarginOffset = 0.0f;
+    // https://www.w3.org/TR/css-grid-1/#auto-margins
+    // auto margins in either axis absorb positive free space prior to alignment
+    // via the box alignment properties, thereby disabling the effects of any
+    // self-alignment properties in that axis.
+    if (freeSpaceInlineAxisItem > 0.0f) {
+      if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Row, direction) &&
+          itemStyle.inlineEndMarginIsAuto(FlexDirection::Row, direction)) {
+        startAutoMarginOffset = freeSpaceInlineAxisItem / 2;
+        freeSpaceInlineAxisItem = 0.0f;
+      } else if (itemStyle.inlineStartMarginIsAuto(
+                     FlexDirection::Row, direction)) {
+        startAutoMarginOffset = freeSpaceInlineAxisItem;
+        freeSpaceInlineAxisItem = 0.0f;
+      } else if (itemStyle.inlineEndMarginIsAuto(
+                     FlexDirection::Row, direction)) {
+        startAutoMarginOffset = 0.0f;
+        freeSpaceInlineAxisItem = 0.0f;
+      }
+    }
+
+    float justifySelfOffset = 0.0f;
+    if (justifySelf == Justify::End || justifySelf == Justify::FlexEnd) {
+      justifySelfOffset = freeSpaceInlineAxisItem;
+    } else if (justifySelf == Justify::Center) {
+      justifySelfOffset = freeSpaceInlineAxisItem / 2;
+    }
+
     float finalLeft = leadingPaddingAndBorderInline + gridItemInlineStart +
-        marginInlineStart + gridInlineStartOffset;
+        marginInlineStart + startAutoMarginOffset + justifySelfOffset +
+        gridInlineStartOffset;
 
     if (direction == Direction::RTL) {
       finalLeft = getPositionOfOppositeEdge(
@@ -335,8 +389,36 @@ void calculateGridLayoutInternal(
           finalLeft + relativePositionInline, PhysicalEdge::Left);
     }
 
+    float actualItemHeight =
+        item.node->getLayout().measuredDimension(Dimension::Height);
+    auto freeSpaceBlockAxisItem = containingBlockHeight - actualItemHeight -
+        marginBlockStart - marginBlockEnd;
+    float topAutoMarginOffset = 0.0f;
+    if (freeSpaceBlockAxisItem > 0.0f) {
+      if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Column, direction) &&
+          itemStyle.inlineEndMarginIsAuto(FlexDirection::Column, direction)) {
+        topAutoMarginOffset = freeSpaceBlockAxisItem / 2;
+        freeSpaceBlockAxisItem = 0.0f;
+      } else if (itemStyle.inlineStartMarginIsAuto(
+                     FlexDirection::Column, direction)) {
+        topAutoMarginOffset = freeSpaceBlockAxisItem;
+        freeSpaceBlockAxisItem = 0.0f;
+      } else if (itemStyle.inlineEndMarginIsAuto(
+                     FlexDirection::Column, direction)) {
+        freeSpaceBlockAxisItem = 0.0f;
+      }
+    }
+
+    float alignSelfOffset = 0.0f;
+    if (alignSelf == Align::End || alignSelf == Align::FlexEnd) {
+      alignSelfOffset = freeSpaceBlockAxisItem;
+    } else if (alignSelf == Align::Center) {
+      alignSelfOffset = freeSpaceBlockAxisItem / 2;
+    }
+
     float finalTop = gridItemBlockStart + marginBlockStart +
-        gridBlockStartOffset + leadingPaddingAndBorderBlock;
+        topAutoMarginOffset + alignSelfOffset + gridBlockStartOffset +
+        leadingPaddingAndBorderBlock;
 
     // Add relative position offset for relatively positioned items
     float relativePositionBlock = item.node->relativePosition(
