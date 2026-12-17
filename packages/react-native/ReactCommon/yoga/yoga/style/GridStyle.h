@@ -8,9 +8,11 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 #include <yoga/enums/GridAutoFlow.h>
 #include <yoga/style/GridLine.h>
+#include <yoga/style/GridTemplateAreas.h>
 #include <yoga/style/GridTrackSize.h>
 
 namespace facebook::yoga {
@@ -27,12 +29,16 @@ struct GridStyle {
   GridTrackList autoColumns{};
   GridTrackList autoRows{};
   GridAutoFlow autoFlow = GridAutoFlow::Row;
+  GridTemplateAreas templateAreas{};
 
   // Grid item properties
   GridLine columnStart{};
   GridLine columnEnd{};
   GridLine rowStart{};
   GridLine rowEnd{};
+  // The area of the container's grid-template-areas to place the item in.
+  // Empty for none.
+  std::string area{};
 
   bool operator==(const GridStyle& other) const = default;
 };
