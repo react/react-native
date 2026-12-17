@@ -2762,6 +2762,7 @@ struct facebook::react::ModalHostViewEventEmitter::OnShow {
 class facebook::react::ModalHostViewProps : public facebook::react::HostPlatformViewProps {
   public ModalHostViewProps() = default;
   public ModalHostViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ModalHostViewProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public bool allowOutsidePressDismissal;
   public bool allowSwipeDismissal;
   public bool contentSized;
   public bool hardwareAccelerated;

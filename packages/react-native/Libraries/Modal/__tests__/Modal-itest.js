@@ -50,6 +50,38 @@ describe('<Modal>', () => {
       );
     });
 
+    describe('allowOutsidePressDismissal', () => {
+      it('forwards outside-press dismissal and resets when removed', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal allowOutsidePressDismissal={true} />);
+        });
+
+        expect(
+          root
+            .getRenderedOutput({props: ['allowOutsidePressDismissal']})
+            .toJSX(),
+        ).toEqual(
+          <rn-modalHostView allowOutsidePressDismissal="true">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(
+          root
+            .getRenderedOutput({props: ['allowOutsidePressDismissal']})
+            .toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+    });
+
     describe('contentSized', () => {
       it('wraps content to the screen bounds rather than the declaring parent', () => {
         const modalRef = createRef<HostInstance>();

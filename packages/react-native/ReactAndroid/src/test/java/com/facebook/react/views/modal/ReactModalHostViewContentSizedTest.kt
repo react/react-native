@@ -8,10 +8,13 @@
 package com.facebook.react.views.modal
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.DialogInterface
 import android.graphics.Insets
 import android.graphics.Rect
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -201,6 +204,66 @@ class ReactModalHostViewContentSizedTest {
     assertThat(host.isAttachedToWindow).isFalse()
     content.layout(0, 0, 160, 100)
     assertThat(host.dialog).isNull()
+  }
+
+  @Test
+  fun nativeOutsidePressRequestsCloseWithoutDismissing() {
+    host.allowOutsidePressDismissal = true
+    val dialog = showContentSizedDialog()
+    var closeRequests = 0
+    host.onRequestCloseListener = ReactModalHostView.OnRequestCloseListener { closeRequests++ }
+
+    assertThat(dialog.sendOutsideTouch()).isTrue()
+    assertThat(closeRequests).isEqualTo(1)
+    assertThat(dialog.isShowing).isTrue()
+
+    host.onDropInstance()
+    assertThat(dialog.isShowing).isFalse()
+    assertThat(closeRequests).isEqualTo(1)
+  }
+
+  @Test
+  fun togglingOutsideDismissalUpdatesTheExistingTouchModalDialog() {
+    val dialog = showContentSizedDialog()
+    var closeRequests = 0
+    host.onRequestCloseListener = ReactModalHostView.OnRequestCloseListener { closeRequests++ }
+    val window = checkNotNull(dialog.window)
+
+    dialog.sendOutsideTouch()
+    assertThat(closeRequests).isZero()
+
+    host.allowOutsidePressDismissal = true
+    host.showOrUpdate()
+    assertThat(host.dialog).isSameAs(dialog)
+    assertThat(dialog.sendOutsideTouch()).isTrue()
+    assertThat(closeRequests).isEqualTo(1)
+
+    host.allowOutsidePressDismissal = false
+    host.showOrUpdate()
+    assertThat(host.dialog).isSameAs(dialog)
+    dialog.sendOutsideTouch()
+    assertThat(closeRequests).isEqualTo(1)
+    assertThat(window.attributes.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).isZero()
+    assertThat(dialog.isShowing).isTrue()
+  }
+
+  private fun showContentSizedDialog(): Dialog {
+    content.layout(0, 0, 120, 80)
+    shadowOf(Looper.getMainLooper()).idle()
+    val dialog = checkNotNull(host.dialog)
+    val decor = checkNotNull(dialog.window).decorView
+    decor.layout(0, 0, 120, 80)
+    return dialog
+  }
+
+  private fun Dialog.sendOutsideTouch(): Boolean {
+    val time = SystemClock.uptimeMillis()
+    val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_OUTSIDE, -40f, 40f, 0)
+    try {
+      return dispatchTouchEvent(event)
+    } finally {
+      event.recycle()
+    }
   }
 
   @Test

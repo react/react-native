@@ -105,6 +105,14 @@ export interface ModalPropsAndroid {
   contentSized?: boolean | undefined;
 
   /**
+   * Invokes `onRequestClose` when Android detects an outside press on a content-sized window.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   * @platform android
+   */
+  allowOutsidePressDismissal?: boolean | undefined;
+
+  /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */
   hardwareAccelerated?: boolean | undefined;
