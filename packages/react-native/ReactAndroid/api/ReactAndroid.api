@@ -2705,6 +2705,7 @@ public class com/facebook/react/modules/fresco/FrescoModule : com/facebook/react
 	public fun <init> (Lcom/facebook/react/bridge/ReactApplicationContext;Z)V
 	public fun <init> (Lcom/facebook/react/bridge/ReactApplicationContext;ZLcom/facebook/imagepipeline/core/ImagePipelineConfig;)V
 	public synthetic fun <init> (Lcom/facebook/react/bridge/ReactApplicationContext;ZLcom/facebook/imagepipeline/core/ImagePipelineConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/facebook/react/bridge/ReactApplicationContext;ZLcom/facebook/imagepipeline/core/ImagePipelineConfig;Z)V
 	public fun clearSensitiveData ()V
 	public static final fun getDefaultConfigBuilder (Lcom/facebook/react/bridge/ReactContext;)Lcom/facebook/imagepipeline/core/ImagePipelineConfig$Builder;
 	public fun getName ()Ljava/lang/String;
