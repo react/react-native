@@ -7,19 +7,45 @@ permissions:
 on:
   workflow_call:
     inputs:
+      flavors:
+        description: 'JSON array of configurations to test'
+        type: string
+        default: '["Debug", "Release"]'
+      previous-results:
+        description: 'Results retained from an earlier test attempt in this run'
+        type: string
+        default: '{}'
       fail-on-error:
         type: boolean
         default: false
       retry-attempt:
         type: number
         default: 0
+    # Only omitted configurations can reuse a prior pass. Missing results for
+    # configurations attempted in this run remain eligible for retry.
     outputs:
       status:
-        description: 'The result of the E2E tests (success or failure)'
-        value: ${{ jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed' && 'success' || 'failure' }}
-      retryable:
-        description: 'Whether any flows failed or did not finish'
-        value: ${{ !(jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed') }}
+        description: 'Whether both configurations have passed E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') &&
+            'success' || 'failure'
+          }}
+      results:
+        description: 'Test results for both configurations, including earlier attempts'
+        value: >-
+          ${{ format('{{"Debug":"{0}","Release":"{1}"}}',
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') && 'passed' || 'failed',
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && 'passed' || 'failed') }}
+      failed-flavors:
+        description: 'JSON array of configurations that still need successful E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'Debug') && 'failed' || fromJSON(inputs.previous-results).Debug)) == 'passed') &&
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '[]' || '["Release"]') ||
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'Release') && 'failed' || fromJSON(inputs.previous-results).Release)) == 'passed') && '["Debug"]' || '["Debug","Release"]')
+          }}
 
 jobs:
   test:
@@ -37,8 +63,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [Debug, Release]
+        flavor: ${{ fromJSON(inputs.flavors) }}
+    env:
+      TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
+      - name: Validate test configuration
+        id: validate-flavor
+        shell: bash
+        run: |
+          case "$TEST_FLAVOR" in
+            Debug|Release) ;;
+            *) echo '::error::Unsupported test configuration'; exit 1 ;;
+          esac
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download previous per-flow test state
@@ -91,7 +127,7 @@ jobs:
           # Debug, so like on Android they only run against Release.
           exclude-tags: ${{ matrix.flavor == 'Debug' && 'android-only,release-only' || 'android-only' }}
       - name: Store per-flow test state
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: ./.github/actions/upload-artifact
         with:
           name: e2e_ios_rntester_state_${{ matrix.flavor }}_NewArch_${{ github.run_attempt }}
@@ -100,7 +136,7 @@ jobs:
           path: /tmp/maestro-ios-state/results.json
       - name: Classify result
         id: classify
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         shell: bash
         # passed: every flow passed.
         # failed: a flow failed its attempts in this job, or the app to test
@@ -112,24 +148,26 @@ jobs:
           if [[ "${{ steps.test-state.outputs.should-run }}" == "false" || "${{ steps.run-tests.outcome }}" == "success" ]]; then
             RESULT=passed
           elif [[ "${{ steps.download-app.outcome }}" == "failure" ]]; then
-            echo "::error::RNTesterApp-NewArch-${{ matrix.flavor }} is missing. Check the test_rntester (${{ matrix.flavor }}) job."
+            echo "::error::RNTesterApp-NewArch-$TEST_FLAVOR is missing. Check the test_rntester ($TEST_FLAVOR) job."
             RESULT=failed
           elif [[ -f "$STATE" ]] && jq -e 'any(.flows[]; .status == "failed")' "$STATE" > /dev/null; then
             RESULT=failed
           else
             RESULT=incomplete
           fi
-          FLAVOR=$(echo "${{ matrix.flavor }}" | tr '[:upper:]' '[:lower:]')
+          FLAVOR=$(echo "$TEST_FLAVOR" | tr '[:upper:]' '[:lower:]')
           echo "Result: $RESULT"
           echo "$FLAVOR-result=$RESULT" >> "$GITHUB_OUTPUT"
       - name: Report status
         id: report-status
         continue-on-error: ${{ !inputs.fail-on-error }}
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           TEST_RESULT: ${{ steps.classify.outputs.debug-result || steps.classify.outputs.release-result }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          FLAVORS: ${{ inputs.flavors }}
+          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           # Keep step outputs out of the reporting environment.
           STEP_RESULTS: >-
             {
@@ -146,6 +184,8 @@ jobs:
             await reportJobResult({github, context, core,
               passed: process.env.TEST_RESULT === 'passed',
               failOnError: process.env.FAIL_ON_ERROR === 'true',
+              flavors: JSON.parse(process.env.FLAVORS),
+              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,

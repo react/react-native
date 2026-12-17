@@ -8,6 +8,7 @@
  * @format
  */
 
+const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {runInNewContext} = require('node:vm');
@@ -38,8 +39,36 @@ function evaluate(expression, context) {
   });
 }
 
+describe('RNTester iOS reporting failures', () => {
+  it.each([false, true])(
+    'keeps reporting failures soft only before the final attempt (fail-on-error=%s)',
+    failOnError => {
+      const workflow = readWorkflow('e2e-ios-rntester.yml');
+      const reporting = workflow.jobs.test.steps.find(
+        step => step.id === 'report-status',
+      );
+      expect(
+        evaluate(reporting['continue-on-error'], {
+          inputs: {'fail-on-error': failOnError},
+        }),
+      ).toBe(!failOnError);
+    },
+  );
+});
+
 describe.each([
+  ['e2e-ios-rntester.yml', 'test_e2e_ios_rntester', ['Debug', 'Release']],
+  [
+    'e2e-android-rntester.yml',
+    'test_e2e_android_rntester',
+    ['debug', 'release'],
+  ],
   ['e2e-ios-templateapp.yml', 'test_e2e_ios_templateapp', ['Debug', 'Release']],
+  [
+    'e2e-android-templateapp.yml',
+    'test_e2e_android_templateapp',
+    ['debug', 'release'],
+  ],
 ])('%s configuration retries', (filename, family, bothFlavors) => {
   const workflow = readWorkflow(filename);
   const [debug, release] = bothFlavors;
@@ -241,6 +270,32 @@ describe.each([
     }
   });
 
+  it('falls back to a nonempty matrix when a failed job reports all passes and an empty retry list', () => {
+    for (const attempt of [1, 2]) {
+      const predecessor = family + (attempt === 1 ? '' : '_retry_1');
+      const job = caller.jobs[`${family}_retry_${attempt}`];
+      const context = {
+        needs: {
+          [predecessor]: {
+            result: 'failure',
+            outputs: {
+              status: 'success',
+              results: JSON.stringify(passes),
+              'failed-flavors': '[]',
+            },
+          },
+        },
+      };
+      expect(evaluate(job.if, context)).toBe(true);
+      expect(JSON.parse(evaluate(job.with.flavors, context))).toEqual(
+        bothFlavors,
+      );
+      expect(
+        JSON.parse(evaluate(job.with['previous-results'], context)),
+      ).toEqual(passes);
+    }
+  });
+
   it.each([
     ['success', false],
     ['cancellation', true],
@@ -262,3 +317,69 @@ describe.each([
     }
   });
 });
+
+describe.each([
+  'e2e-ios-rntester.yml',
+  'e2e-android-rntester.yml',
+  'e2e-ios-templateapp.yml',
+  'e2e-android-templateapp.yml',
+])('%s input boundary', filename => {
+  const workflow = readWorkflow(filename);
+  const validate = workflow.jobs.test.steps[0];
+  it.each([
+    '$(touch /tmp/rn-flavor-injection)',
+    'debug; exit 0',
+    'Debug\nRelease',
+    '../release',
+    'unknown',
+    '',
+  ])('rejects invalid flavor %s before setup', flavor => {
+    const result = spawnSync('/bin/bash', ['-e', '-c', validate.run], {
+      env: {...process.env, TEST_FLAVOR: flavor},
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(1);
+  });
+  it.each(
+    filename.includes('-ios-') ? ['Debug', 'Release'] : ['debug', 'release'],
+  )('accepts existing flavor %s', flavor => {
+    expect(
+      spawnSync('/bin/bash', ['-e', '-c', validate.run], {
+        env: {...process.env, TEST_FLAVOR: flavor},
+      }).status,
+    ).toBe(0);
+  });
+  it('passes the flavor through env and never interpolates it in shell source', () => {
+    expect(workflow.jobs.test.env.TEST_FLAVOR).toBe('${{ matrix.flavor }}');
+    for (const step of workflow.jobs.test.steps)
+      expect(step.run || '').not.toMatch(/\$\{\{\s*matrix\.flavor/);
+  });
+});
+
+it.each([
+  'e2e-ios-rntester.yml',
+  'e2e-android-rntester.yml',
+  'e2e-ios-templateapp.yml',
+  'e2e-android-templateapp.yml',
+])(
+  'guards flavor-dependent cleanup and reporting after invalid input in %s',
+  filename => {
+    const workflow = readWorkflow(filename);
+    expect(workflow.jobs.test.steps[0].id).toBe('validate-flavor');
+    const cleanup = workflow.jobs.test.steps.filter(step =>
+      step.if?.includes('always()'),
+    );
+    expect(cleanup.length).toBeGreaterThan(0);
+    for (const step of cleanup) {
+      for (const outcome of ['failure', 'skipped', 'success']) {
+        expect(
+          evaluate(step.if, {
+            always: () => true,
+            steps: {'validate-flavor': {outcome}},
+            job: {status: 'failure'},
+          }),
+        ).toBe(outcome === 'success');
+      }
+    }
+  },
+);

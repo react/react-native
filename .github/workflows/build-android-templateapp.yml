@@ -22,7 +22,7 @@ jobs:
         flavor: [debug, release]
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup git safe folders
         run: git config --global --add safe.directory '*'
       - name: Setup node.js
@@ -41,13 +41,15 @@ jobs:
           path: /tmp/react-native-tmp
       - name: Build template app
         shell: bash
+        env:
+          TEMPLATE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           REACT_NATIVE_PKG=$(find /tmp/react-native-tmp -type f -name "*.tgz")
           MAVEN_LOCAL=/tmp/react-native-tmp/maven-local
 
           # Stable branches use their matching template branch. All other
           # builds use the template's main branch.
-          BRANCH=${{ github.base_ref || github.ref_name }}
+          BRANCH="$TEMPLATE_BRANCH"
           if ! [[ $BRANCH == *-stable* ]]; then
             BRANCH=main
           fi

@@ -4,6 +4,7 @@
 # an artifact. It has no secrets and no storage access: comparison and
 # publication happen in visual-compare-rntester.yml, which runs from the
 # default branch when Test All completes.
+# The platform input selects one runner and one set of capture steps.
 name: Visual Capture RNTester
 
 on:
@@ -19,6 +20,8 @@ permissions:
 
 env:
   MAESTRO_VERSION: 2.13.0
+  # Update together with MAESTRO_VERSION; verified against the release archive.
+  MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
   VISUAL_FLOWS: packages/rn-tester/visual-tests/flows
   VISUAL_OUTPUT_DIR: /tmp/visual-capture
   VISUAL_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -30,12 +33,17 @@ env:
   VISUAL_UNSTABLE_PATH: /tmp/visual-unstable.json
 
 jobs:
-  capture_android:
-    if: inputs.platform == 'android'
-    runs-on: ubuntu-latest
+  capture:
+    if: inputs.platform == 'android' || inputs.platform == 'ios'
+    name: Capture ${{ inputs.platform }}
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    env:
+      CAPTURE_PLATFORM: ${{ inputs.platform == 'ios' && 'ios' || 'android' }}
+      DEVICE_MODEL: iPhone-17-Pro
+      DEVICE_OS: iOS-26-2
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           # The manifest records HEAD^1, the commit this capture is based on,
           # and retakes look for a baseline up to 20 commits before it.
@@ -43,24 +51,41 @@ jobs:
       - name: Setup node.js
         uses: ./.github/actions/setup-node
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           java-version: '17'
           distribution: 'zulu'
       - name: Install Maestro
-        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+        run: |
+          curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --retry-all-errors \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip" \
+            --output "$RUNNER_TEMP/maestro.zip"
+          printf '%s  %s\n' "$MAESTRO_SHA256" "$RUNNER_TEMP/maestro.zip" | shasum -a 256 --check -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro"
+          mkdir -p "$HOME/.maestro"
+          cp -R "$RUNNER_TEMP/maestro/maestro/." "$HOME/.maestro/"
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          if [[ "$CAPTURE_PLATFORM" == "ios" ]]; then
+            export HOMEBREW_NO_AUTO_UPDATE=1
+            brew tap facebook/fb
+            git -C "$(brew --repository facebook/fb)" checkout ab35cebf62ec5983606c674bf2bc7158e9aea7d9
+            brew install facebook/fb/idb-companion
+          fi
       - name: Enable KVM group perms
+        if: inputs.platform == 'android'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Download RNTester APK
-        uses: actions/download-artifact@v7
+        if: inputs.platform == 'android'
+        uses: ./.github/actions/download-artifact
         with:
           name: rntester-release
           path: /tmp/rntester-android
       - name: Capture
-        uses: reactivecircus/android-emulator-runner@v2
+        if: inputs.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: google_apis
@@ -88,54 +113,14 @@ jobs:
             mkdir -p "$VISUAL_OUTPUT_DIR"
             node .github/workflow-scripts/visual/capture.js android /tmp/rntester-android/app-arm64-v8a-release.apk com.facebook.react.uiapp "$VISUAL_FLOWS" "$VISUAL_OUTPUT_DIR"
             node .github/workflow-scripts/visual/manifest.js android "$VISUAL_OUTPUT_DIR" "$VISUAL_OUTPUT_DIR/manifest.json"
-      - name: Upload captures
-        uses: ./.github/actions/upload-artifact
-        with:
-          name: visual-capture-android
-          path: ${{ env.VISUAL_OUTPUT_DIR }}
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Maestro logs
-        if: always()
-        uses: ./.github/actions/upload-artifact
-        with:
-          name: visual-maestro-logs-android
-          path: |
-            ~/.maestro/tests
-            visual-capture-report-*.xml
-          if-no-files-found: ignore
-
-  capture_ios:
-    if: inputs.platform == 'ios'
-    runs-on: macos-26
-    env:
-      DEVICE_MODEL: iPhone-17-Pro
-      DEVICE_OS: iOS-26-2
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          # The manifest records HEAD^1, the commit this capture is based on,
-          # and retakes look for a baseline up to 20 commits before it.
-          fetch-depth: 21
-      - name: Setup node.js
-        uses: ./.github/actions/setup-node
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          java-version: '17'
-          distribution: 'zulu'
-      - name: Install Maestro
-        run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
-          brew tap facebook/fb
-          brew install facebook/fb/idb-companion
       - name: Download RNTester app
-        uses: actions/download-artifact@v7
+        if: inputs.platform == 'ios'
+        uses: ./.github/actions/download-artifact
         with:
           name: RNTesterApp-NewArch-Release
           path: /tmp/RNTesterBuild/RNTester.app
       - name: Boot and configure simulator
+        if: inputs.platform == 'ios'
         id: simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r --arg runtime "com.apple.CoreSimulator.SimRuntime.$DEVICE_OS" --arg name "${DEVICE_MODEL//-/ }" '.devices[$runtime][] | select(.name == $name) | .udid' | head -1)
@@ -152,14 +137,17 @@ jobs:
           xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array en
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       - name: Capture
+        if: inputs.platform == 'ios'
+        env:
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: |
           mkdir -p "$VISUAL_OUTPUT_DIR"
-          node .github/workflow-scripts/visual/capture.js ios /tmp/RNTesterBuild/RNTester.app com.meta.RNTester.localDevelopment "$VISUAL_FLOWS" "$VISUAL_OUTPUT_DIR" "${{ steps.simulator.outputs.udid }}"
-          node .github/workflow-scripts/visual/manifest.js ios "$VISUAL_OUTPUT_DIR" "$VISUAL_OUTPUT_DIR/manifest.json" "${{ steps.simulator.outputs.udid }}"
+          node .github/workflow-scripts/visual/capture.js ios /tmp/RNTesterBuild/RNTester.app com.meta.RNTester.localDevelopment "$VISUAL_FLOWS" "$VISUAL_OUTPUT_DIR" "$SIMULATOR_UDID"
+          node .github/workflow-scripts/visual/manifest.js ios "$VISUAL_OUTPUT_DIR" "$VISUAL_OUTPUT_DIR/manifest.json" "$SIMULATOR_UDID"
       - name: Upload captures
         uses: ./.github/actions/upload-artifact
         with:
-          name: visual-capture-ios
+          name: visual-capture-${{ env.CAPTURE_PLATFORM }}
           path: ${{ env.VISUAL_OUTPUT_DIR }}
           if-no-files-found: error
           retention-days: 14
@@ -167,7 +155,7 @@ jobs:
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: visual-maestro-logs-ios
+          name: visual-maestro-logs-${{ env.CAPTURE_PLATFORM }}
           path: |
             ~/.maestro/tests
             visual-capture-report-*.xml

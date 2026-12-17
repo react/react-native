@@ -86,11 +86,12 @@ async function reportJobResult({
   failOnError,
   flavors,
   previousResults,
+  expectedFlavors = ['Debug', 'Release'],
   ...args
 }) {
   const missingPasses =
     failOnError && flavors
-      ? ['Debug', 'Release'].filter(
+      ? expectedFlavors.filter(
           flavor =>
             !flavors.includes(flavor) && previousResults?.[flavor] !== 'passed',
         )
