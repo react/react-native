@@ -624,6 +624,41 @@ describe('<TextInput>', () => {
         );
         expect(TextInput.State.currentlyFocusedInput()).toBe(null);
       });
+
+      it('does NOT blur a focused input when its ref callback changes', () => {
+        const root = Fantom.createRoot();
+        const ref = createRef<HostInstance>();
+
+        // A new ref callback on every render makes React detach and attach
+        // the same host instance again.
+        const render = () => {
+          Fantom.runTask(() => {
+            root.render(
+              <TextInput
+                nativeID="text-input"
+                ref={node => {
+                  ref.current = node;
+                }}
+              />,
+            );
+          });
+        };
+
+        render();
+        const instance = nullthrows(ref.current);
+
+        Fantom.runTask(() => {
+          instance.focus();
+        });
+
+        root.takeMountingManagerLogs();
+
+        render();
+
+        expect(nullthrows(ref.current)).toBe(instance);
+        expect(root.takeMountingManagerLogs()).toEqual([]);
+        expect(TextInput.State.currentlyFocusedInput()).toBe(instance);
+      });
     });
 
     describe('clear()', () => {

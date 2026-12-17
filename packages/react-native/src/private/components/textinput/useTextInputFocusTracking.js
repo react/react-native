@@ -69,31 +69,78 @@ export type TextInputFocusTracking = Readonly<{
  * ```
  */
 export default function useTextInputFocusTracking(): TextInputFocusTracking {
-  // The nodes passed to `setIsFocused`, so they can be cleaned up on unmount.
-  const trackedNodesRef = useRef<Set<HostInstance>>(new Set());
+  const {setIsFocused} = useInternalTextInputFocusTracking();
+  return useMemo(() => ({setIsFocused}), [setIsFocused]);
+}
+
+export type InternalTextInputFocusTracking = Readonly<{
+  ...TextInputFocusTracking,
+  /**
+   * Call with the host instance of the native text input as soon as it is
+   * attached (from the non-null branch of its ref callback), so it counts as a
+   * text input before its first focus or blur event. When the native view is
+   * replaced (for example, when `multiline` changes on iOS), the previous one
+   * is blurred, if focused, and unregistered.
+   */
+  trackAttachedInput: (node: HostInstance) => void,
+}>;
+
+/**
+ * Blurs `node` if it is focused, and unregisters it as a text input.
+ */
+function releaseInput(node: HostInstance): void {
+  // No-op unless `node` is focused.
+  TextInputState.blurTextInput(node);
+  TextInputState.unregisterInput(node);
+}
+
+/**
+ * The implementation of `useTextInputFocusTracking`, which also lets the
+ * built-in `TextInput` track the host instance it renders from the moment it
+ * is attached. Not exported from `react-native/unstable-internals-do-not-use`.
+ */
+export function useInternalTextInputFocusTracking(): InternalTextInputFocusTracking {
+  // The nodes passed to `setIsFocused` or `trackAttachedInput`, so they can be
+  // cleaned up on unmount.
+  const knownInputsRef = useRef<Set<HostInstance>>(new Set());
+  // The last node passed to `trackAttachedInput`.
+  const attachedInputRef = useRef<HostInstance | null>(null);
 
   useLayoutEffect(() => {
-    const trackedNodes = trackedNodesRef.current;
+    const knownInputs = knownInputsRef.current;
     return () => {
-      for (const node of trackedNodes) {
-        if (TextInputState.currentlyFocusedInput() === node) {
-          TextInputState.blurTextInput(node);
-        }
-        TextInputState.unregisterInput(node);
+      for (const node of knownInputs) {
+        releaseInput(node);
       }
-      trackedNodes.clear();
+      knownInputs.clear();
+      attachedInputRef.current = null;
     };
   }, []);
 
-  return useMemo(
-    () => ({
-      setIsFocused: (node: HostInstance | null, isFocused: boolean) => {
+  return useMemo(() => {
+    function track(node: HostInstance): void {
+      knownInputsRef.current.add(node);
+      TextInputState.registerInput(node);
+    }
+
+    return {
+      trackAttachedInput(node: HostInstance): void {
+        const previous = attachedInputRef.current;
+        // A new ref callback for the same native view (which can happen on any
+        // update) must not blur it, or typing could lose focus.
+        if (previous != null && previous !== node) {
+          releaseInput(previous);
+          knownInputsRef.current.delete(previous);
+        }
+        attachedInputRef.current = node;
+        track(node);
+      },
+      setIsFocused(node: HostInstance | null, isFocused: boolean): void {
         if (node == null) {
           return;
         }
 
-        trackedNodesRef.current.add(node);
-        TextInputState.registerInput(node);
+        track(node);
 
         if (isFocused) {
           TextInputState.focusInput(node);
@@ -101,7 +148,6 @@ export default function useTextInputFocusTracking(): TextInputFocusTracking {
           TextInputState.blurInput(node);
         }
       },
-    }),
-    [],
-  );
+    };
+  }, []);
 }

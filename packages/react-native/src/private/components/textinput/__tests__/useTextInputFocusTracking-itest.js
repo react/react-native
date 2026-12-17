@@ -13,6 +13,7 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 import type {HostInstance} from 'react-native';
 import type {TextInputFocusTracking} from 'react-native/unstable-internals-do-not-use';
 
+import {useInternalTextInputFocusTracking} from '../useTextInputFocusTracking';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
@@ -64,6 +65,34 @@ function renderCustomTextInput(): {
   root.takeMountingManagerLogs();
 
   return {root, handle, instance};
+}
+
+// Attaches its host instance through `trackAttachedInput`, like `TextInput`.
+// Changing `variant` replaces the native view, like changing `multiline` on
+// iOS, while this component stays mounted.
+function AttachedTextInput({
+  variant,
+  instanceRef,
+}: {
+  variant: string,
+  instanceRef: {current: HostInstance | null},
+}): React.Node {
+  const {trackAttachedInput} = useInternalTextInputFocusTracking();
+
+  return (
+    <View
+      collapsable={false}
+      key={variant}
+      nativeID={variant}
+      // A new ref callback on every render, like `TextInput` after an edit.
+      ref={node => {
+        instanceRef.current = node;
+        if (node != null) {
+          trackAttachedInput(node);
+        }
+      }}
+    />
+  );
 }
 
 describe('unstable_useTextInputFocusTracking', () => {
@@ -198,6 +227,99 @@ describe('unstable_useTextInputFocusTracking', () => {
       expect(root.takeMountingManagerLogs()).not.toContain(
         'Command {type: "View", nativeID: "custom-input", name: "blur"}',
       );
+    });
+  });
+
+  describe('trackAttachedInput (internal)', () => {
+    function renderAttachedTextInput(): {
+      root: Fantom.Root,
+      instanceRef: {current: HostInstance | null},
+      render: (variant: string) => void,
+    } {
+      const root = Fantom.createRoot();
+      const instanceRef: {current: HostInstance | null} = {current: null};
+      const render = (variant: string) => {
+        Fantom.runTask(() => {
+          root.render(
+            <AttachedTextInput variant={variant} instanceRef={instanceRef} />,
+          );
+        });
+      };
+      return {root, instanceRef, render};
+    }
+
+    it('registers the node as soon as it is attached', () => {
+      const {instanceRef, render} = renderAttachedTextInput();
+
+      render('a');
+
+      expect(TextInputState.isTextInput(nullthrows(instanceRef.current))).toBe(
+        true,
+      );
+    });
+
+    it('does not blur the node when the ref callback changes', () => {
+      const {root, instanceRef, render} = renderAttachedTextInput();
+
+      render('a');
+      const instance = nullthrows(instanceRef.current);
+
+      Fantom.runTask(() => {
+        instance.focus();
+      });
+      root.takeMountingManagerLogs();
+
+      // Re-rendering creates a new ref callback for the same native view.
+      render('a');
+
+      expect(nullthrows(instanceRef.current)).toBe(instance);
+      expect(root.takeMountingManagerLogs()).toEqual([]);
+      expect(TextInputState.currentlyFocusedInput()).toBe(instance);
+      expect(TextInputState.isTextInput(instance)).toBe(true);
+    });
+
+    it('releases the previous node when the native view is replaced', () => {
+      const {instanceRef, render} = renderAttachedTextInput();
+
+      render('a');
+      const previous = nullthrows(instanceRef.current);
+
+      Fantom.runTask(() => {
+        previous.focus();
+      });
+
+      render('b');
+      const replacement = nullthrows(instanceRef.current);
+
+      expect(replacement).not.toBe(previous);
+      expect(TextInputState.isTextInput(previous)).toBe(false);
+      expect(TextInputState.isTextInput(replacement)).toBe(true);
+      expect(TextInputState.currentlyFocusedInput()).toBe(null);
+    });
+
+    it('blurs a replacement focused imperatively when unmounted before its native focus event', () => {
+      const {root, instanceRef, render} = renderAttachedTextInput();
+
+      render('a');
+      render('b');
+      const replacement = nullthrows(instanceRef.current);
+
+      Fantom.runTask(() => {
+        replacement.focus();
+      });
+
+      expect(TextInputState.currentlyFocusedInput()).toBe(replacement);
+      root.takeMountingManagerLogs();
+
+      Fantom.runTask(() => {
+        root.render(<></>);
+      });
+
+      expect(root.takeMountingManagerLogs()).toContain(
+        'Command {type: "View", nativeID: "b", name: "blur"}',
+      );
+      expect(TextInputState.currentlyFocusedInput()).toBe(null);
+      expect(TextInputState.isTextInput(replacement)).toBe(false);
     });
   });
 });

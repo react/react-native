@@ -53,7 +53,7 @@ import type {
   TextInputType,
 } from './TextInput.flow';
 
-import useTextInputFocusTracking from '../../../src/private/components/textinput/useTextInputFocusTracking';
+import {useInternalTextInputFocusTracking} from '../../../src/private/components/textinput/useTextInputFocusTracking';
 import usePressability from '../../Pressability/usePressability';
 import flattenStyle from '../../StyleSheet/flattenStyle';
 import StyleSheet, {type TextStyleProp} from '../../StyleSheet/StyleSheet';
@@ -63,7 +63,6 @@ import Platform from '../../Utilities/Platform';
 import useMergeRefs from '../../Utilities/useMergeRefs';
 import TextInputState from './TextInputState';
 import invariant from 'invariant';
-import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 
@@ -300,23 +299,8 @@ function InternalTextInput(props: TextInputProps): React.Node {
       viewCommands,
     });
 
-  const {setIsFocused} = useTextInputFocusTracking();
-
-  useLayoutEffect(() => {
-    const inputRefValue = inputRef.current;
-
-    if (inputRefValue != null) {
-      TextInputState.registerInput(inputRefValue);
-
-      return () => {
-        if (TextInputState.currentlyFocusedInput() === inputRefValue) {
-          nullthrows(inputRefValue).blur();
-        }
-
-        TextInputState.unregisterInput(inputRefValue);
-      };
-    }
-  }, []);
+  const {setIsFocused, trackAttachedInput} =
+    useInternalTextInputFocusTracking();
 
   const setLocalRef = useCallback(
     (instance: HostInstance | null) => {
@@ -347,10 +331,11 @@ function InternalTextInput(props: TextInputProps): React.Node {
       */
       if (instance != null) {
         // Register the input immediately when the ref is set so that focus()
-        // can be called from ref callbacks
-        // Double registering during useLayoutEffect is fine, because the underlying
-        // state is a Set.
-        TextInputState.registerInput(instance);
+        // can be called from ref callbacks. This also releases the previous
+        // host instance when the native view is replaced (e.g. when
+        // `multiline` changes on iOS), and blurs and unregisters the input on
+        // unmount.
+        trackAttachedInput(instance);
 
         // $FlowFixMe[prop-missing] - See the explanation above.
         // $FlowFixMe[unsafe-object-assign]
@@ -391,7 +376,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
         });
       }
     },
-    [mostRecentEventCount, viewCommands],
+    [mostRecentEventCount, trackAttachedInput, viewCommands],
   );
 
   // $FlowExpectedError[incompatible-type]
