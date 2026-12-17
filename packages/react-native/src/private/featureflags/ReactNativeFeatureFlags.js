@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ee5d7a9bca78949dbec879619e1c66f6>>
+ * @generated SignedSource<<690b5e8bf00270d3a6a47415990d1a76>>
  * @flow strict
  * @noformat
  */
@@ -66,6 +66,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
   enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean>,
+  enableDedicatedInspectorQueueOnIOS: Getter<boolean>,
   enableDestroyShadowTreeRevisionAsync: Getter<boolean>,
   enableDirectSubtreeMutations: Getter<boolean>,
   enableDoubleMeasurementFixAndroid: Getter<boolean>,
@@ -302,6 +303,10 @@ export const enableCppPropsIteratorSetter: Getter<boolean> = createNativeFlagGet
  * This enables the fabric implementation of focus search so that we can focus clipped elements
  */
 export const enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean> = createNativeFlagGetter('enableCustomFocusSearchOnClippedElementsAndroid', true);
+/**
+ * Runs inspector (debugger) related code on a dedicated queue on iOS.
+ */
+export const enableDedicatedInspectorQueueOnIOS: Getter<boolean> = createNativeFlagGetter('enableDedicatedInspectorQueueOnIOS', false);
 /**
  * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<130ba5ae1e7db10d5af4bcadc1abee76>>
+ * @generated SignedSource<<29945cf193b3dce6375a9b7b855c50ce>>
  */
 
 /**
@@ -40,6 +40,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
+  private var enableDedicatedInspectorQueueOnIOSCache: Boolean? = null
   private var enableDestroyShadowTreeRevisionAsyncCache: Boolean? = null
   private var enableDirectSubtreeMutationsCache: Boolean? = null
   private var enableDoubleMeasurementFixAndroidCache: Boolean? = null
@@ -288,6 +289,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableCustomFocusSearchOnClippedElementsAndroid()
       accessedFeatureFlags.add("enableCustomFocusSearchOnClippedElementsAndroid")
       enableCustomFocusSearchOnClippedElementsAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enableDedicatedInspectorQueueOnIOS(): Boolean {
+    var cached = enableDedicatedInspectorQueueOnIOSCache
+    if (cached == null) {
+      cached = currentProvider.enableDedicatedInspectorQueueOnIOS()
+      accessedFeatureFlags.add("enableDedicatedInspectorQueueOnIOS")
+      enableDedicatedInspectorQueueOnIOSCache = cached
     }
     return cached
   }
