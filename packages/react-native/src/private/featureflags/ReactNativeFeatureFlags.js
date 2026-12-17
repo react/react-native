@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ee5d7a9bca78949dbec879619e1c66f6>>
+ * @generated SignedSource<<97fa45c4b49d7e65354ec7784c19552a>>
  * @flow strict
  * @noformat
  */
@@ -135,6 +135,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   preventShadowTreeCommitExhaustion: Getter<boolean>,
   redBoxV2Android: Getter<boolean>,
   redBoxV2IOS: Getter<boolean>,
+  serializeModalPresentationIOS: Getter<boolean>,
   shouldPressibilityUseW3CPointerEventsForHover: Getter<boolean>,
   shouldTriggerResponderTransferOnScrollAndroid: Getter<boolean>,
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
@@ -578,6 +579,10 @@ export const redBoxV2Android: Getter<boolean> = createNativeFlagGetter('redBoxV2
  * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
  */
 export const redBoxV2IOS: Getter<boolean> = createNativeFlagGetter('redBoxV2IOS', false);
+/**
+ * Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.
+ */
+export const serializeModalPresentationIOS: Getter<boolean> = createNativeFlagGetter('serializeModalPresentationIOS', false);
 /**
  * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
  */
