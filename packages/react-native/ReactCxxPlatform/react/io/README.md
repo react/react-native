@@ -30,6 +30,12 @@ without a response handler retains its existing response representation.
 
 - `createFromParts` combines strings and stored blob slices; `release` removes
   stored blobs. Blob descriptors use `{blobId, offset, size}` with byte offsets.
+- `createFromPartsWithBuffer` does the same synchronously, returns the size of
+  the created blob, and also accepts `{type: 'buffer', offset, size}` parts,
+  each a byte range of its `ArrayBuffer` argument. It backs `new Blob([...])`.
+- `getArrayBuffer` returns a copy of a stored byte range, or `null` for an
+  unknown blob or a range outside it. It backs `Blob.prototype.arrayBuffer()`,
+  `bytes()` and `text()`.
 - Networking responses requested as `blob` are stored without text decoding and
   delivered as blob descriptors.
 - `readAsText` uses Folly's UTF-8 decoding and drops a leading UTF-8 byte-order

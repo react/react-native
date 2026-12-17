@@ -325,17 +325,19 @@ declare global {
   interface Blob {
     readonly size: number;
     readonly type: string;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    bytes(): Promise<Uint8Array>;
     slice(start?: number, end?: number, contentType?: string): Blob;
+    text(): Promise<string>;
   }
 
-  interface BlobOptions {
-    type: string;
-    lastModified: number;
+  interface BlobOptions extends BlobPropertyBag {
+    lastModified?: number | undefined;
   }
 
   var Blob: {
     prototype: Blob;
-    new (blobParts?: Array<Blob | string>, options?: BlobOptions): Blob;
+    new (blobParts?: BlobPart[], options?: BlobOptions): Blob;
   };
 
   interface FilePropertyBag extends BlobPropertyBag {

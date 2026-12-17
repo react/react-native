@@ -7,9 +7,11 @@
 
 #import <React/RCTBlobManager.h>
 
+#import <cmath>
 #import <mutex>
 
 #import <FBReactNativeSpec/FBReactNativeSpec.h>
+#import <React/RCTArrayBuffer.h>
 #import <React/RCTConvert.h>
 #import <React/RCTMockDef.h>
 #import <React/RCTNetworking.h>
@@ -25,6 +27,17 @@ RCT_MOCK_DEF(RCTBlobManager, dispatch_async);
 #define dispatch_async RCT_MOCK_USE(RCTBlobManager, dispatch_async)
 
 static NSString *const kBlobURIScheme = @"blob";
+
+static BOOL RCTBlobIsByteRange(double offset, double size, NSUInteger length)
+{
+  return offset >= 0 && size >= 0 && std::trunc(offset) == offset && std::trunc(size) == size &&
+      offset + size <= length;
+}
+
+static double RCTBlobRangeNumber(id value)
+{
+  return [value isKindOfClass:[NSNumber class]] ? [value doubleValue] : NAN;
+}
 
 @interface RCTBlobManager () <
     RCTNetworkingRequestHandler,
@@ -205,6 +218,69 @@ RCT_EXPORT_MODULE(BlobModule)
   dispatch_async(_methodQueue, ^{
     [self store:data withId:blobId];
   });
+}
+
+- (NSNumber *)createFromPartsWithBuffer:(NSArray<NSDictionary<NSString *, id> *> *)parts
+                                 buffer:(RCTArrayBuffer *)buffer
+                                 withId:(NSString *)blobId
+{
+  NSMutableData *data = [NSMutableData new];
+  for (NSDictionary<NSString *, id> *part in parts) {
+    NSString *type = [RCTConvert NSString:part[@"type"]];
+
+    if ([type isEqualToString:@"blob"]) {
+      NSDictionary<NSString *, id> *blob = [RCTConvert NSDictionary:part[@"data"]];
+      double offset = RCTBlobRangeNumber(blob[@"offset"]);
+      double size = RCTBlobRangeNumber(blob[@"size"]);
+      NSData *blobData = [self dataWithId:[RCTConvert NSString:blob[@"blobId"]] containingOffset:offset size:size];
+      if (blobData == nil) {
+        [NSException raise:@"Invalid blob part" format:@"The blob is not stored or the range is outside it"];
+      }
+      if (size > 0) {
+        [data appendBytes:static_cast<const uint8_t *>(blobData.bytes) + static_cast<NSUInteger>(offset)
+                   length:static_cast<NSUInteger>(size)];
+      }
+    } else if ([type isEqualToString:@"string"]) {
+      NSData *partData = [[RCTConvert NSString:part[@"data"]] dataUsingEncoding:NSUTF8StringEncoding];
+      [data appendData:partData];
+    } else if ([type isEqualToString:@"buffer"]) {
+      double offset = RCTBlobRangeNumber(part[@"offset"]);
+      double size = RCTBlobRangeNumber(part[@"size"]);
+      if (!RCTBlobIsByteRange(offset, size, buffer.length)) {
+        [NSException raise:@"Invalid buffer part" format:@"The range is outside the buffer"];
+      }
+      if (size > 0) {
+        [data appendBytes:static_cast<const uint8_t *>(buffer.mutableBytes) + static_cast<NSUInteger>(offset)
+                   length:static_cast<NSUInteger>(size)];
+      }
+    } else {
+      [NSException raise:@"Invalid type for blob" format:@"%@ is invalid", type];
+    }
+  }
+
+  [self store:data withId:blobId];
+  return @(data.length);
+}
+
+- (RCTArrayBuffer *)getArrayBuffer:(NSString *)blobId offset:(double)offset size:(double)size
+{
+  NSData *data = [self dataWithId:blobId containingOffset:offset size:size];
+  if (data == nil) {
+    return nil;
+  }
+  return [RCTArrayBuffer
+      arrayBufferWithCopiedBytes:static_cast<const uint8_t *>(data.bytes) + static_cast<NSUInteger>(offset)
+                          length:static_cast<NSUInteger>(size)];
+}
+
+- (NSData *)dataWithId:(NSString *)blobId containingOffset:(double)offset size:(double)size
+{
+  NSData *data;
+  {
+    std::lock_guard<std::mutex> lock(_blobsMutex);
+    data = _blobs[blobId];
+  }
+  return RCTBlobIsByteRange(offset, size, data.length) ? data : nil;
 }
 
 - (void)release:(NSString *)blobId
