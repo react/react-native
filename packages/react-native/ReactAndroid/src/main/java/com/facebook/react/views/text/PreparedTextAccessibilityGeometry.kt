@@ -40,7 +40,7 @@ internal object PreparedTextAccessibilityGeometry {
         args.getInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, -1)
     // Validate the request against the whole text, which the node exposes, even when the layout
     // draws it trimmed after an ellipsis.
-    val textLength = EllipsisTrimmedLayout.untrimmedText(layout).length
+    val textLength = prepared.sourceText.length
     if (
         start < 0 ||
             start >= textLength ||
