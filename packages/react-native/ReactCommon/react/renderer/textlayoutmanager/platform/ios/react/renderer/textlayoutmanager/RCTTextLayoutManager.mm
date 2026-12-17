@@ -11,6 +11,7 @@
 #import <cmath>
 #import <list>
 #import <mutex>
+#import <optional>
 #import <unordered_map>
 
 #import "RCTAttributedTextUtils.h"
@@ -124,6 +125,14 @@ using namespace facebook::react;
 namespace {
 
 /*
+ * The bounds of the glyphs of text laid out in a frame of `frameSize`, as drawingFrameForAttributedString: needs them.
+ */
+struct RCTTextGlyphBounds {
+  CGSize frameSize;
+  CGRect glyphBounds;
+};
+
+/*
  * Laid-out text storages waiting to be drawn. Each one is handed out once, so that only one thread uses a text
  * storage at a time, and the oldest are evicted first.
  */
@@ -133,14 +142,16 @@ class RCTTextLayoutPool {
       const AttributedString &attributedString,
       const ParagraphAttributes &paragraphAttributes,
       CGSize size,
-      NSTextStorage *textStorage)
+      NSTextStorage *textStorage,
+      std::optional<RCTTextGlyphBounds> glyphBounds = std::nullopt)
   {
     Entry entry{
         .hash = hash_combine(attributedString, paragraphAttributes),
         .attributedString = attributedString,
         .paragraphAttributes = paragraphAttributes,
         .size = size,
-        .textStorage = textStorage};
+        .textStorage = textStorage,
+        .glyphBounds = glyphBounds};
 
     std::lock_guard<std::mutex> lock(mutex_);
     entries_.push_back(std::move(entry));
@@ -173,6 +184,29 @@ class RCTTextLayoutPool {
     return nil;
   }
 
+  /*
+   * Returns the glyph bounds stored with a text storage for a frame of `frameSize`, and leaves the text storage in
+   * the pool.
+   */
+  std::optional<CGRect> glyphBounds(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      CGSize frameSize)
+  {
+    auto hash = hash_combine(attributedString, paragraphAttributes);
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto [begin, end] = index_.equal_range(hash);
+    for (auto it = begin; it != end; ++it) {
+      const auto &entry = *it->second;
+      if (entry.glyphBounds && CGSizeEqualToSize(entry.glyphBounds->frameSize, frameSize) &&
+          entry.paragraphAttributes == paragraphAttributes && entry.attributedString == attributedString) {
+        return entry.glyphBounds->glyphBounds;
+      }
+    }
+    return std::nullopt;
+  }
+
  private:
   static constexpr size_t kCapacity = 512;
 
@@ -182,6 +216,7 @@ class RCTTextLayoutPool {
     ParagraphAttributes paragraphAttributes;
     CGSize size;
     NSTextStorage *textStorage;
+    std::optional<RCTTextGlyphBounds> glyphBounds;
   };
 
   void erase(std::list<Entry>::iterator entry)
@@ -251,6 +286,48 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
     return frameSize;
   }
   return CGSize{frameSize.width, CGFLOAT_MAX};
+}
+
+// Grows `frame` so that glyphs that a line height squeezes past their line fragments aren't clipped.
+static CGRect RCTDrawingFrameForGlyphBounds(CGRect frame, CGRect glyphBounds, CGRect *containerFrame)
+{
+  if (containerFrame != nullptr) {
+    *containerFrame = frame;
+  }
+  if (CGRectIsNull(glyphBounds)) {
+    return frame;
+  }
+
+  CGFloat glyphHeight = CGRectGetMaxY(glyphBounds) - MIN(glyphBounds.origin.y, 0);
+  CGFloat drawingHeight = MAX(frame.size.height, glyphHeight);
+  CGFloat extraHeight = drawingHeight - frame.size.height;
+
+  CGRect localContainerFrame = frame;
+  localContainerFrame.origin.y -= extraHeight / 2.0;
+  localContainerFrame.size.height = drawingHeight;
+  if (containerFrame != nullptr) {
+    *containerFrame = localContainerFrame;
+  }
+
+  CGRect drawingFrame = frame;
+  drawingFrame.size.height = drawingHeight;
+  drawingFrame.origin.y = localContainerFrame.origin.y;
+  if (glyphBounds.origin.y < 0) {
+    drawingFrame.origin.y += (drawingHeight - glyphBounds.size.height) / 2.0 - glyphBounds.origin.y;
+  }
+  return drawingFrame;
+}
+
+// Whether every line of the laid-out `textStorage` fits in a text container `height` tall.
+static BOOL RCTTextStorageLinesFitHeight(NSTextStorage *textStorage, CGFloat height)
+{
+  NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+  NSRange glyphRange = [layoutManager glyphRangeForTextContainer:layoutManager.textContainers.firstObject];
+  if (glyphRange.length == 0) {
+    return YES;
+  }
+  CGRect lastLineRect = [layoutManager lineFragmentRectForGlyphAtIndex:NSMaxRange(glyphRange) - 1 effectiveRange:nil];
+  return CGRectGetMaxY(lastLineRect) <= height;
 }
 
 - (TextMeasurement)measureNSAttributedString:(NSAttributedString *)attributedString
@@ -324,7 +401,36 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
     [layoutManager ensureLayoutForTextContainer:layoutManager.textContainers.firstObject];
   }
 
-  _preparedLayouts.add(attributedString, paragraphAttributes, layoutSize, textStorage);
+  std::optional<RCTTextGlyphBounds> glyphBounds;
+  if (ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment()) {
+    // The same glyph bounds that drawingFrameForAttributedString: gets from a layout in a frame of `size`. A layout
+    // of unbounded height places the same lines when they all fit in that frame.
+    CGRect bounds = [self _drawingGlyphBoundsForTextStorage:textStorage];
+    if (!CGRectIsNull(bounds) && !CGSizeEqualToSize(layoutSize, size) &&
+        !RCTTextStorageLinesFitHeight(textStorage, size.height)) {
+      NSTextStorage *frameTextStorage = [self
+          _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+                                       paragraphAttributes:paragraphAttributes
+                                                      size:size];
+      bounds = [self _drawingGlyphBoundsForTextStorage:frameTextStorage];
+    }
+    glyphBounds = RCTTextGlyphBounds{.frameSize = size, .glyphBounds = bounds};
+
+    // The text is drawn in the grown frame, where font scaling can fit it differently.
+    CGSize drawingSize = RCTDrawingFrameForGlyphBounds(CGRect{CGPointZero, size}, bounds, nullptr).size;
+    CGSize drawingLayoutSize = RCTTextLayoutSizeForFrameSize(drawingSize, paragraphAttributes);
+    if (!CGSizeEqualToSize(drawingLayoutSize, layoutSize)) {
+      layoutSize = drawingLayoutSize;
+      textStorage = [self
+          _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+                                       paragraphAttributes:paragraphAttributes
+                                                      size:layoutSize];
+      NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
+      [layoutManager ensureLayoutForTextContainer:layoutManager.textContainers.firstObject];
+    }
+  }
+
+  _preparedLayouts.add(attributedString, paragraphAttributes, layoutSize, textStorage, glyphBounds);
 }
 
 - (CGRect)drawingFrameForAttributedString:(const AttributedString &)attributedString
@@ -340,10 +446,25 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
     return frame;
   }
 
-  NSTextStorage *textStorage = [self
-      _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
-                                   paragraphAttributes:paragraphAttributes
-                                                  size:frame.size];
+  std::optional<CGRect> glyphBounds = ReactNativeFeatureFlags::enableIOSPreparedTextLayout()
+      ? _preparedLayouts.glyphBounds(attributedString, paragraphAttributes, frame.size)
+      : std::nullopt;
+  if (!glyphBounds) {
+    NSTextStorage *textStorage = [self
+        _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+                                     paragraphAttributes:paragraphAttributes
+                                                    size:frame.size];
+    glyphBounds = [self _drawingGlyphBoundsForTextStorage:textStorage];
+  }
+  return RCTDrawingFrameForGlyphBounds(frame, *glyphBounds, containerFrame);
+}
+
+/*
+ * The bounds of the laid-out glyphs, or CGRectNull when no paragraph limits its line height and the drawing frame
+ * needs no adjustment.
+ */
+- (CGRect)_drawingGlyphBoundsForTextStorage:(NSTextStorage *)textStorage
+{
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
   [layoutManager ensureLayoutForTextContainer:textContainer];
@@ -361,28 +482,10 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                          }
                        }];
   if (maximumLineHeight == 0 || glyphRange.length == 0) {
-    return frame;
+    return CGRectNull;
   }
 
-  CGRect glyphBounds = [layoutManager boundingRectForGlyphRange:glyphRange inTextContainer:textContainer];
-  CGFloat glyphHeight = CGRectGetMaxY(glyphBounds) - MIN(glyphBounds.origin.y, 0);
-  CGFloat drawingHeight = MAX(frame.size.height, glyphHeight);
-  CGFloat extraHeight = drawingHeight - frame.size.height;
-
-  CGRect localContainerFrame = frame;
-  localContainerFrame.origin.y -= extraHeight / 2.0;
-  localContainerFrame.size.height = drawingHeight;
-  if (containerFrame != nullptr) {
-    *containerFrame = localContainerFrame;
-  }
-
-  CGRect drawingFrame = frame;
-  drawingFrame.size.height = drawingHeight;
-  drawingFrame.origin.y = localContainerFrame.origin.y;
-  if (glyphBounds.origin.y < 0) {
-    drawingFrame.origin.y += (drawingHeight - glyphBounds.size.height) / 2.0 - glyphBounds.origin.y;
-  }
-  return drawingFrame;
+  return [layoutManager boundingRectForGlyphRange:glyphRange inTextContainer:textContainer];
 }
 
 - (void)drawAttributedString:(const AttributedString &)attributedString
