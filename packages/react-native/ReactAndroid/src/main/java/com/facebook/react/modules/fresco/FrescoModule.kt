@@ -7,6 +7,8 @@
 
 package com.facebook.react.modules.fresco
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.DraweeConfig
 import com.facebook.drawee.backends.pipeline.Fresco
@@ -49,13 +51,34 @@ constructor(
   private var pipeline: ImagePipeline? = null
 
   /**
+   * Drops decoded images that no view is using once the app's UI is hidden or the system is low on
+   * memory. Without it the bitmap memory cache stays full while the app is in the background (for
+   * example while it plays audio), which makes the process a likelier target for the low memory
+   * killer. Images come back from the disk cache when they are shown again.
+   */
+  private val memoryTrimCallbacks =
+      object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+          if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && hasBeenInitialized()) {
+            imagePipeline?.clearMemoryCaches()
+          }
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration): Unit = Unit
+
+        @Deprecated("onLowMemory is deprecated, use onTrimMemory instead.")
+        override fun onLowMemory(): Unit = Unit
+      }
+
+  /**
    * Create a new Fresco module with a default configuration (or the previously given configuration
    * via [FrescoModule].
    *
    * @param reactContext the context to use
    * @param imagePipeline the Fresco image pipeline to use
-   * @param clearOnDestroy whether to clear the memory cache in onHostDestroy: this should be `true`
-   *   for pure RN apps and `false` for apps that use Fresco outside of RN as well
+   * @param clearOnDestroy whether to clear the memory cache in onHostDestroy and when the system
+   *   trims memory (see [ComponentCallbacks2.onTrimMemory]): this should be `true` for pure RN apps
+   *   and `false` for apps that use Fresco outside of RN as well
    * @param hasBeenInitializedExternally whether Fresco has already been initialized
    */
   @JvmOverloads
@@ -75,6 +98,11 @@ constructor(
     super.initialize()
     val reactContext = reactApplicationContext
     reactContext.addLifecycleEventListener(this)
+    if (clearOnDestroy) {
+      // Apps that share Fresco with non-React Native code pass clearOnDestroy = false and manage its
+      // caches themselves
+      reactContext.applicationContext.registerComponentCallbacks(memoryTrimCallbacks)
+    }
     if (!hasBeenInitialized()) {
       val pipelineConfig = config ?: getDefaultConfig(reactContext)
       val draweeConfigBuilder = DraweeConfig.newBuilder()
@@ -124,6 +152,9 @@ constructor(
 
   override fun invalidate() {
     reactApplicationContext.removeLifecycleEventListener(this)
+    if (clearOnDestroy) {
+      reactApplicationContext.applicationContext.unregisterComponentCallbacks(memoryTrimCallbacks)
+    }
     super.invalidate()
   }
 
