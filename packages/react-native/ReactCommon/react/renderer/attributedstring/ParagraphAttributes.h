@@ -98,6 +98,12 @@ class ParagraphAttributes : public DebugStringConvertible {
    */
   std::optional<TextAlignmentVertical> textAlignVertical{};
 
+  /*
+   * The kinds of data (phone numbers, links, email addresses) to detect in the
+   * text and make tappable.
+   */
+  std::optional<DataDetectorType> dataDetectorType{};
+
   bool operator==(const ParagraphAttributes &rhs) const;
   bool equalsForTextCache(const ParagraphAttributes &rhs) const;
 
@@ -129,7 +135,8 @@ size_t hashParagraphAttributes(const ParagraphAttributes &attributes, FloatProje
       attributes.lineBreak,
       attributes.wordBreak,
       projectFloat(attributes.minimumFontScale),
-      attributes.textAlignVertical);
+      attributes.textAlignVertical,
+      attributes.dataDetectorType);
 }
 
 } // namespace detail

@@ -27,6 +27,8 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.ReactAccessibilityDelegate
 import com.facebook.react.views.text.internal.span.ReactClickableSpan
+import com.facebook.react.views.text.internal.span.ReactLinkSpan
+import com.facebook.react.views.text.internal.span.ReactSpan
 import java.text.BreakIterator
 
 @OptIn(UnstableReactNativeAPI::class)
@@ -118,7 +120,7 @@ internal class ReactTextViewAccessibilityDelegate(
 
     val link = accessibilityLinks?.getLinkById(virtualViewId) ?: return
 
-    val span = getFirstSpan(link.start, link.end, ClickableSpan::class.java) ?: return
+    val span = getLinkSpan(link) ?: return
 
     if (span is ReactClickableSpan && hostView is TextView) {
       span.isKeyboardFocused = hasFocus
@@ -144,7 +146,7 @@ internal class ReactTextViewAccessibilityDelegate(
 
     val link = accessibilityLinks?.getLinkById(virtualViewId) ?: return false
 
-    val span = getFirstSpan(link.start, link.end, ClickableSpan::class.java) ?: return false
+    val span = getLinkSpan(link) ?: return false
 
     if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) {
       span.onClick(hostView)
@@ -205,10 +207,28 @@ internal class ReactTextViewAccessibilityDelegate(
     }
   }
 
+  /**
+   * The span of [link]: the one that covers exactly its range, preferring a native link (e.g. one
+   * found by `dataDetectorType`) over a React link span with the same range, as a tap does.
+   */
+  private fun getLinkSpan(link: AccessibilityLinks.AccessibleLink): ClickableSpan? {
+    val spanned = getSpannedFromHost() ?: return null
+    val spans = spanned.getSpans(link.start, link.end, ClickableSpan::class.java)
+    val exact =
+        spans.filter {
+          spanned.getSpanStart(it) == link.start && spanned.getSpanEnd(it) == link.end
+        }
+    return exact.firstOrNull { it !is ReactLinkSpan }
+        ?: exact.firstOrNull()
+        ?: getFirstSpan(link.start, link.end, ClickableSpan::class.java)
+  }
+
   protected fun <T> getFirstSpan(start: Int, end: Int, classType: Class<T>?): T? {
     val spanned = getSpannedFromHost() ?: return null
     val spans = spanned.getSpans(start, end, classType)
-    return if (spans.isNotEmpty()) spans[0] else null
+    // A native link (e.g. one found by `dataDetectorType`) that overlaps the React link span of a
+    // pressable root Text is the one a tap opens, so it is the one an accessibility action opens.
+    return spans.firstOrNull { it !is ReactLinkSpan } ?: spans.firstOrNull()
   }
 
   private fun getSpannedFromHost(): Spanned? {
@@ -544,6 +564,11 @@ private fun isWholeTextSingleLink(text: Spanned, spans: Array<ClickableSpan>): B
   }
 
   val span = spans[0]
+  // Activating the host runs the Text's own press handler, which a native link (e.g. one found by
+  // `dataDetectorType`) isn't part of. Such a link keeps its own virtual view so it can be opened.
+  if (span !is ReactSpan) {
+    return false
+  }
   val start = text.getSpanStart(span)
   val end = text.getSpanEnd(span)
   return start == 0 && end == text.length

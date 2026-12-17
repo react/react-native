@@ -7,6 +7,7 @@
 
 package com.facebook.react.views.text
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Color
 import android.graphics.RectF
@@ -23,6 +24,8 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.URLSpan
+import android.text.util.Linkify
 import android.util.LayoutDirection
 import android.view.Gravity
 import android.view.View
@@ -107,6 +110,10 @@ internal object TextLayoutManager {
   const val PA_KEY_MINIMUM_FONT_SCALE: Int = 10
   const val PA_KEY_LINE_BREAK: Int = 11
   const val PA_KEY_WORD_BREAK: Int = 12
+  const val PA_KEY_DATA_DETECTOR_TYPE: Int = 13
+
+  // Fewer digits than this can't be a phone number, so Linkify isn't asked to look for one.
+  private const val MIN_PHONE_NUMBER_DIGITS: Int = 3
 
   private val TAG: String = TextLayoutManager::class.java.simpleName
 
@@ -1495,6 +1502,7 @@ internal object TextLayoutManager {
       heightYogaMeasureMode: YogaMeasureMode,
       reactTextViewManagerCallback: ReactTextViewManagerCallback?,
       textEffectRegistry: TextEffectRegistry? = null,
+      linkColorContext: Context? = null,
   ): PreparedLayout {
     val fragments = attributedString.getMapBuffer(AS_KEY_FRAGMENTS)
     val reactTags = IntArray(fragments.count)
@@ -1509,10 +1517,17 @@ internal object TextLayoutManager {
         )
     val baseTextAttributes =
         TextAttributeProps.fromMapBuffer(attributedString.getMapBuffer(AS_KEY_BASE_ATTRIBUTES))
+    val hasDetectedLinks =
+        addDataDetectorLinks(text, paragraphAttributes, fragments, baseTextAttributes)
+    val paint = newPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment)
+    if (hasDetectedLinks) {
+      // URLSpan draws in the paint's link color, which a TextView would take from its theme.
+      paint.linkColor = DefaultStyleValuesUtil.getDefaultTextColorLink(linkColorContext)
+    }
     val result =
         createLayout(
             text,
-            newPaintWithAttributes(baseTextAttributes, assets, fontWeightAdjustment),
+            paint,
             attributedString,
             paragraphAttributes,
             width,
@@ -1546,6 +1561,113 @@ internal object TextLayoutManager {
         // `result.layout.text` may be ellipsized; keep the full text for a11y.
         sourceText = text,
     )
+  }
+
+  /**
+   * Turns the data that the `dataDetectorType` paragraph attribute asks for into
+   * [android.text.style.URLSpan]s. This runs before the layout is built, so the links are part of
+   * the [PreparedLayout] and a change of the attribute makes a new layout.
+   *
+   * Like on iOS, nothing is detected in nested Text that has an accessibility role of its own, such
+   * as a nested Text with `onPress` (which gets the `link` role), so that its own press handling
+   * wins. Nested Text inherits the role of the Text around it, so only a role that differs from the
+   * root Text's counts: a pressable root Text still gets links.
+   *
+   * @return whether any link was added
+   */
+  @VisibleForTesting
+  internal fun addDataDetectorLinks(
+      text: Spannable,
+      paragraphAttributes: MapBuffer,
+      fragments: MapBuffer,
+      baseTextAttributes: TextAttributeProps,
+  ): Boolean {
+    if (!paragraphAttributes.contains(PA_KEY_DATA_DETECTOR_TYPE)) {
+      return false
+    }
+    val mask =
+        dataDetectorLinkifyMask(paragraphAttributes.getString(PA_KEY_DATA_DETECTOR_TYPE), text)
+    // Linkify.addLinks removes any URLSpan already in the text before it adds the links it finds.
+    if (mask == 0 || !Linkify.addLinks(text, mask)) {
+      return false
+    }
+
+    val rootRole = effectiveAccessibilityRole(baseTextAttributes)
+    val fragmentRoles = HashMap<Int, Any?>()
+    var hasLinks = false
+    for (link in text.getSpans(0, text.length, URLSpan::class.java)) {
+      val start = text.getSpanStart(link)
+      val end = text.getSpanEnd(link)
+      val hasOwnRole =
+          text.getSpans(start, end, ReactFragmentIndexSpan::class.java).any { fragmentSpan ->
+            text.getSpanStart(fragmentSpan) < end &&
+                text.getSpanEnd(fragmentSpan) > start &&
+                fragmentRoles
+                    .getOrPut(fragmentSpan.fragmentIndex) {
+                      effectiveAccessibilityRole(
+                          TextAttributeProps.fromMapBuffer(
+                              fragments
+                                  .getMapBuffer(fragmentSpan.fragmentIndex)
+                                  .getMapBuffer(FR_KEY_TEXT_ATTRIBUTES),
+                          ),
+                      )
+                    }
+                    .let { it != null && it != rootRole }
+          }
+      if (hasOwnRole) {
+        text.removeSpan(link)
+      } else {
+        hasLinks = true
+      }
+    }
+    return hasLinks
+  }
+
+  /** The `role`, or else the `accessibilityRole`, of [textAttributes], as one value to compare. */
+  private fun effectiveAccessibilityRole(textAttributes: TextAttributeProps): Any? =
+      textAttributes.role?.let { ReactAccessibilityDelegate.AccessibilityRole.fromRole(it) ?: it }
+          ?: textAttributes.accessibilityRole
+
+  /**
+   * The [Linkify] mask for a `dataDetectorType`, without the kinds of data that [text] cannot hold.
+   * Linkify's matchers are costly (phone numbers most of all), so this skips them for text that has
+   * no digits, dots or `@`. [Linkify.ALL] is not used: it also looks for map addresses, which is
+   * deprecated and slow.
+   */
+  @VisibleForTesting
+  internal fun dataDetectorLinkifyMask(dataDetectorType: String, text: CharSequence): Int {
+    var mask =
+        when (dataDetectorType) {
+          "phoneNumber" -> Linkify.PHONE_NUMBERS
+          "link" -> Linkify.WEB_URLS
+          "email" -> Linkify.EMAIL_ADDRESSES
+          "all" -> Linkify.WEB_URLS or Linkify.EMAIL_ADDRESSES or Linkify.PHONE_NUMBERS
+          else -> 0
+        }
+    if (mask == 0) {
+      return 0
+    }
+    var digits = 0
+    var hasDotOrColon = false
+    var hasAt = false
+    for (i in text.indices) {
+      when (val c = text[i]) {
+        '.',
+        ':' -> hasDotOrColon = true
+        '@' -> hasAt = true
+        else -> if (Character.isDigit(c)) digits++
+      }
+    }
+    if (digits < MIN_PHONE_NUMBER_DIGITS) {
+      mask = mask and Linkify.PHONE_NUMBERS.inv()
+    }
+    if (!hasDotOrColon) {
+      mask = mask and Linkify.WEB_URLS.inv()
+    }
+    if (!hasAt) {
+      mask = mask and Linkify.EMAIL_ADDRESSES.inv()
+    }
+    return mask
   }
 
   /**
