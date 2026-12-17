@@ -32,7 +32,11 @@ describe('complete native release inputs', () => {
           },
         },
       };
-      for (const job of ['build_android', 'prebuild_apple_dependencies']) {
+      for (const job of [
+        'build_android',
+        'prebuild_apple_dependencies',
+        'resolve_hermes_version',
+      ]) {
         expect(runInNewContext(workflow.jobs[job].if, {needs})).toBe(true);
       }
     },
@@ -44,6 +48,7 @@ describe('complete native release inputs', () => {
         'build_android',
         'prebuild_apple_dependencies',
         'prebuild_react_native_core',
+        'resolve_hermes_version',
       ].sort(),
     );
     const packageJobs = Object.entries(workflow.jobs).filter(([, job]) =>
@@ -54,6 +59,7 @@ describe('complete native release inputs', () => {
     expect(packageJobs.map(([name]) => name)).toEqual(['build_npm_package']);
     expect(workflow.jobs.prebuild_react_native_core.needs).toEqual([
       'prebuild_apple_dependencies',
+      'resolve_hermes_version',
     ]);
   });
 });
@@ -61,6 +67,7 @@ describe('complete native release inputs', () => {
 describe('release build gate', () => {
   const script = workflow.jobs.native_builds_gate.steps[0].run;
   const resultVariables = [
+    'HERMES_RESULT',
     'ANDROID_RESULT',
     'APPLE_DEPENDENCIES_RESULT',
     'APPLE_CORE_RESULT',
