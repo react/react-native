@@ -50,6 +50,7 @@ declare var global: {
   readonly alert: typeof alert,
 
   // setUpNavigator
+  readonly Navigator: typeof Navigator,
   readonly navigator: {
     readonly product: 'ReactNative',
     readonly appName?: ?string,

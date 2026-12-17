@@ -57,7 +57,7 @@ function defineLazyObjectProperty<T>(
 
   Object.defineProperty(object, name, {
     get: getValue,
-    set: setValue,
+    set: writable ? setValue : undefined,
     configurable: true,
     enumerable,
   });

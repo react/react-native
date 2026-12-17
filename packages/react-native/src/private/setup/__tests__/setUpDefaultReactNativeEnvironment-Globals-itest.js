@@ -60,7 +60,9 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
     });
 
     it('should define navigator as configurable and enumerable but not writable', () => {
-      expectGlobalDescriptorToMatch('navigator', {
+      const instance = globalThis.navigator;
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'navigator')).toEqual({
+        value: instance,
         enumerable: true,
         configurable: true,
         writable: false,
@@ -206,6 +208,40 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
           value: constructor,
         });
       }
+    });
+
+    describe('navigator', () => {
+      it('should expose navigator as an instance of the global Navigator', () => {
+        expect(globalThis.navigator).toBeInstanceOf(globalThis.Navigator);
+        expect(navigator.constructor).toBe(globalThis.Navigator);
+        expect(String(navigator)).toBe('[object Navigator]');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            globalThis.Navigator.prototype,
+            Symbol.toStringTag,
+          ),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: 'Navigator',
+          writable: false,
+        });
+      });
+
+      it('should not allow constructing a Navigator directly', () => {
+        expect(() => new globalThis.Navigator()).toThrow(
+          "Failed to construct 'Navigator': Illegal constructor",
+        );
+      });
+
+      it('should keep product as a writable own property', () => {
+        expect(Object.getOwnPropertyDescriptor(navigator, 'product')).toEqual({
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: 'ReactNative',
+        });
+      });
     });
 
     describe('Structured data', () => {
