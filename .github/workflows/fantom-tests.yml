@@ -22,7 +22,7 @@ jobs:
       status: ${{ steps.report-status.outputs.status }}
       failure: ${{ steps.report-status.outputs.failure }}
     container:
-      image: reactnativecommunity/react-native-android:latest
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
         TERM: 'dumb'
     steps:
