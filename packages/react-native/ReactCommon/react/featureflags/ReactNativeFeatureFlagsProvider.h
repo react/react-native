@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<66b31dddfbf4cf0c2f7ea118dab3deba>>
+ * @generated SignedSource<<7516d872755e7b4d3ebaa2fbbf2bfa88>>
  */
 
 /**
@@ -21,11 +21,26 @@
 
 #include <react/cxxstableapi/PrivateGuard.h>
 
+#include <string>
+#include <unordered_map>
+#include <variant>
+
 namespace facebook::react {
+
+using ReactNativeFeatureFlagsJsOnlyOverrides =
+    std::unordered_map<std::string, std::variant<bool, double, std::string>>;
 
 class ReactNativeFeatureFlagsProvider {
  public:
   virtual ~ReactNativeFeatureFlagsProvider() = default;
+
+  /**
+   * Values that replace the defaults of JS-only flags in JavaScript, keyed by
+   * flag name.
+   */
+  virtual ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() {
+    return {};
+  }
 
   virtual bool commonTestFlag() = 0;
   virtual bool cdpInteractionMetricsEnabled() = 0;

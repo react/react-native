@@ -42,6 +42,12 @@ ${Object.entries(definitions.common)
       )}`,
   )
   .join('\n\n')}
+
+  /**
+   * Values that replace the defaults of JS-only flags in JavaScript, keyed by flag name. Each value
+   * is a [Boolean], [Double] or [String].
+   */
+  @DoNotStrip public fun jsOnlyFlagOverrides(): Map<String, Any> = emptyMap()
 }
 `);
 }

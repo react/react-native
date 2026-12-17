@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a60b2a2a70c3be27f23a29efd0512d8e>>
+ * @generated SignedSource<<751ec43f614de705acf232f7b7fc25b8>>
  */
 
 /**
@@ -137,6 +137,8 @@ class ReactNativeFeatureFlagsAccessor {
   bool viewTransitionUseHardwareBitmapAndroid();
   double virtualViewPrerenderRatio();
 
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides();
+
   void override(std::unique_ptr<ReactNativeFeatureFlagsProvider> provider);
   std::optional<std::string> getAccessedFeatureFlagNames() const;
 
@@ -147,7 +149,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 102> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 103> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;

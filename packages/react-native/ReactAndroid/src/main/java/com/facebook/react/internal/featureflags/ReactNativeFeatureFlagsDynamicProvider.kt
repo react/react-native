@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f2544b1bdf1a5202e4961aa6c1950220>>
+ * @generated SignedSource<<3aee88cb04321718058dbc609464b9a5>>
  */
 
 /**
@@ -31,10 +31,19 @@ public class ReactNativeFeatureFlagsDynamicProvider(
     private val base: ReactNativeFeatureFlagsProvider = ReactNativeFeatureFlagsDefaults(),
 ) : ReactNativeFeatureFlagsProvider {
   public val unknownFlagNames: Set<String>
-    get() = values.keys - flagTypes.keys
+    get() = values.keys - flagTypes.keys - jsOnlyFlagTypes.keys
 
   public val mistypedFlagNames: Set<String>
-    get() = values.filterKeys { flagTypes[it]?.isInstance(values[it]) == false }.keys
+    get() =
+        values
+            .filterKeys { (flagTypes[it] ?: jsOnlyFlagTypes[it])?.isInstance(values[it]) == false }
+            .keys
+
+  override fun jsOnlyFlagOverrides(): Map<String, Any> =
+      base.jsOnlyFlagOverrides() +
+          values
+              .filterKeys { it in jsOnlyFlagTypes }
+              .mapValues { (_, value) -> if (value is Number) value.toDouble() else value }
 
   override fun commonTestFlag(): Boolean =
       values["commonTestFlag"]?.let { it as Boolean } ?: base.commonTestFlag()
@@ -447,6 +456,25 @@ public class ReactNativeFeatureFlagsDynamicProvider(
             "viewTransitionEnabled" to Boolean::class,
             "viewTransitionUseHardwareBitmapAndroid" to Boolean::class,
             "virtualViewPrerenderRatio" to Number::class,
+        )
+
+    private val jsOnlyFlagTypes: Map<String, KClass<*>> =
+        mapOf(
+            "jsOnlyTestFlag" to Boolean::class,
+            "animatedDeferStartOfTimingAnimations" to Boolean::class,
+            "animatedForceNativeDriver" to Boolean::class,
+            "animatedKeepListenersOnDetach" to Boolean::class,
+            "animatedShouldSyncValueBeforeStartCallback" to Boolean::class,
+            "deferFlatListFocusChangeRenderUpdate" to Boolean::class,
+            "delayPressInInScrollView" to Boolean::class,
+            "enableStableFabricTextIdentity" to Boolean::class,
+            "externalElementInspectionEnabled" to Boolean::class,
+            "fixCrossOrientationNestedListViewability" to Boolean::class,
+            "fixVirtualizeListCollapseWindowSize" to Boolean::class,
+            "isLayoutAnimationEnabled" to Boolean::class,
+            "shouldUseAnimatedObjectForTransform" to Boolean::class,
+            "shouldUseRemoveClippedSubviewsAsDefaultOnIOS" to Boolean::class,
+            "shouldUseSetNativePropsInFabric" to Boolean::class,
         )
   }
 }
