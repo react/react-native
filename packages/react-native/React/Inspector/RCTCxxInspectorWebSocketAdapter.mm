@@ -46,6 +46,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
     [[RCTDevSupportHttpHeaders sharedInstance] applyHeadersToRequest:request];
     _webSocket = [[SRWebSocket alloc] initWithURLRequest:request];
     _webSocket.delegate = self;
+    [_webSocket setDelegateDispatchQueue:RCTGetInspectorOrMainQueue()];
     [_webSocket open];
   }
   return self;
@@ -55,7 +56,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
 {
   __weak RCTCxxInspectorWebSocketAdapter *weakSelf = self;
   NSString *messageStr = NSStringFromUTF8StringView(message);
-  dispatch_async(dispatch_get_main_queue(), ^{
+  dispatch_async(RCTGetInspectorOrMainQueue(), ^{
     RCTCxxInspectorWebSocketAdapter *strongSelf = weakSelf;
     if (strongSelf != nullptr) {
       [strongSelf->_webSocket sendString:messageStr error:NULL];
@@ -70,7 +71,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
 
 - (void)webSocketDidOpen:(__unused SRWebSocket *)webSocket
 {
-  // NOTE: We are on the main queue here, per SRWebSocket's defaults.
+  // NOTE: We are on RCTGetInspectorOrMainQueue() here, per setDelegateDispatchQueue in init.
   if (auto delegate = _delegate.lock()) {
     delegate->didOpen();
   }
@@ -78,7 +79,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
 
 - (void)webSocket:(__unused SRWebSocket *)webSocket didFailWithError:(NSError *)error
 {
-  // NOTE: We are on the main queue here, per SRWebSocket's defaults.
+  // NOTE: We are on RCTGetInspectorOrMainQueue() here, per setDelegateDispatchQueue in init.
   if (auto delegate = _delegate.lock()) {
     delegate->didFailWithError([error code], [error description].UTF8String);
   }
@@ -86,7 +87,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
 
 - (void)webSocket:(__unused SRWebSocket *)webSocket didReceiveMessageWithString:(NSString *)message
 {
-  // NOTE: We are on the main queue here, per SRWebSocket's defaults.
+  // NOTE: We are on RCTGetInspectorOrMainQueue() here, per setDelegateDispatchQueue in init.
   if (auto delegate = _delegate.lock()) {
     delegate->didReceiveMessage([message UTF8String]);
   }
@@ -97,7 +98,7 @@ NSString *NSStringFromUTF8StringView(std::string_view view)
               reason:(__unused NSString *)reason
             wasClean:(__unused BOOL)wasClean
 {
-  // NOTE: We are on the main queue here, per SRWebSocket's defaults.
+  // NOTE: We are on RCTGetInspectorOrMainQueue() here, per setDelegateDispatchQueue in init.
   if (auto delegate = _delegate.lock()) {
     delegate->didClose();
   }
