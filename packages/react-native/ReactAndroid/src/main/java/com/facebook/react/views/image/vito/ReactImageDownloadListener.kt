@@ -7,21 +7,30 @@
 
 package com.facebook.react.views.image.vito
 
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import com.facebook.drawee.drawable.ForwardingDrawable
 import com.facebook.fresco.ui.common.DimensionsInfo
-import com.facebook.fresco.vito.core.NopDrawable
 import com.facebook.fresco.vito.listener.ImageListener
 import com.facebook.imagepipeline.image.ImageInfo
 
 /** Base [ImageListener] and progress drawable for [ReactVitoImageView] image loads. */
-internal open class ReactImageDownloadListener : ForwardingDrawable(NopDrawable), ImageListener {
+internal open class ReactImageDownloadListener : Drawable(), ImageListener {
 
   open fun onProgressChange(loaded: Int, total: Int): Unit = Unit
 
+  override fun draw(canvas: Canvas): Unit = Unit
+
+  override fun setAlpha(alpha: Int): Unit = Unit
+
+  override fun setColorFilter(colorFilter: ColorFilter?): Unit = Unit
+
+  @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.TRANSPARENT
+
   override fun onLevelChange(level: Int): Boolean {
     onProgressChange(level, MAX_LEVEL)
-    return super.onLevelChange(level)
+    return false
   }
 
   override fun onSubmit(id: Long, callerContext: Any?): Unit = Unit

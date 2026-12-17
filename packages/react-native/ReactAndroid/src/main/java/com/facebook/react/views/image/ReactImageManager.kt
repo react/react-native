@@ -11,7 +11,9 @@ import android.graphics.Color
 import android.graphics.PorterDuff
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilderSupplier
 import com.facebook.drawee.controller.AbstractDraweeControllerBuilder
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.react.bridge.Dynamic
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
@@ -44,6 +46,9 @@ public constructor(
   // This is kept for backward compatibility but should eventually be removed together with
   // the constructor.
   private var callerContext: Any? = null
+  private var fallbackDraweeControllerBuilderSupplier: PipelineDraweeControllerBuilderSupplier? =
+      null
+  private var fallbackImagePipelineFactory: ImagePipelineFactory? = null
 
   /**
    * Alternative constructor which allows to provide a callerContext as an [Object]
@@ -92,10 +97,52 @@ public constructor(
             ?: callerContextFactory?.getOrCreateCallerContext(context.moduleName, null)
     return ReactImageView(
         context,
-        draweeControllerBuilder ?: Fresco.newDraweeControllerBuilder(),
+        draweeControllerBuilder ?: getDefaultDraweeControllerBuilder(context),
         globalImageLoadListener,
         callerContext,
     )
+  }
+
+  private fun getDefaultDraweeControllerBuilder(
+      context: ThemedReactContext,
+  ): AbstractDraweeControllerBuilder<*, *, *, *>? {
+    if (Fresco.hasBeenInitialized()) {
+      return try {
+        Fresco.newDraweeControllerBuilder()
+      } catch (e: RuntimeException) {
+        FLog.w(ReactConstants.TAG, "Failed to create Drawee controller builder", e)
+        null
+      }
+    }
+    val currentFactory = ImagePipelineFactory.getInstanceOrNull()
+    if (currentFactory != null) {
+      return try {
+        val supplier =
+            if (fallbackImagePipelineFactory === currentFactory) {
+              fallbackDraweeControllerBuilderSupplier
+            } else {
+              null
+            }
+                ?: PipelineDraweeControllerBuilderSupplier(
+                        context.applicationContext,
+                        currentFactory,
+                        null,
+                    )
+                    .also { newSupplier ->
+                      fallbackImagePipelineFactory = currentFactory
+                      fallbackDraweeControllerBuilderSupplier = newSupplier
+                    }
+        supplier.get()
+      } catch (e: RuntimeException) {
+        FLog.w(ReactConstants.TAG, "Failed to create fallback Drawee controller builder", e)
+        null
+      }
+    }
+    FLog.w(
+        ReactConstants.TAG,
+        "Fresco Drawee is not initialized and no ImagePipelineFactory instance is available; skipping Drawee controller creation.",
+    )
+    return null
   }
 
   public override fun getName(): String = REACT_CLASS

@@ -7,12 +7,13 @@
 
 package com.facebook.react.views.image.vito
 
+import android.graphics.Canvas
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
-import com.facebook.drawee.drawable.RoundedCornersDrawable
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.fresco.vito.options.ImageOptions
 import com.facebook.imagepipeline.common.Priority
@@ -235,8 +236,56 @@ class ImageOptionsBuilderTest {
             progressiveRenderingEnabled = null,
         )
     val overlayDrawable = builder.build().overlayDrawable
-    assertThat(overlayDrawable).isNotNull()
-    assertThat(overlayDrawable is RoundedCornersDrawable).isTrue()
+    assertThat(overlayDrawable).isInstanceOf(OverlayColorDrawable::class.java)
+    assertThat((overlayDrawable as OverlayColorDrawable).overlayColor).isEqualTo(overlayColor)
+  }
+
+  @Test
+  fun `VitoAutoRotateDrawable advances rotation and schedules next frame`() {
+    val child = ColorDrawable(0xFF0000FF.toInt())
+    val drawable = VitoAutoRotateDrawable(child, intervalMs = 1_000)
+    drawable.setBounds(0, 0, 40, 40)
+
+    var scheduleCount = 0
+    var unscheduleCount = 0
+    val callback =
+        object : Drawable.Callback {
+          override fun invalidateDrawable(who: Drawable) = Unit
+
+          override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+            scheduleCount++
+          }
+
+          override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+            unscheduleCount++
+          }
+        }
+
+    // Drawing without a callback must not permanently latch scheduling.
+    drawable.draw(Canvas())
+    assertThat(scheduleCount).isEqualTo(0)
+
+    drawable.callback = callback
+    drawable.draw(Canvas())
+    assertThat(scheduleCount).isEqualTo(1)
+    assertThat(drawable.rotationAngle).isEqualTo(0f)
+
+    drawable.run()
+    assertThat(drawable.rotationAngle).isEqualTo(7.2f)
+
+    // Hiding unschedules and clears pending state; becoming visible with restart resets angle.
+    drawable.draw(Canvas())
+    assertThat(scheduleCount).isEqualTo(2)
+    drawable.setVisible(false, false)
+    assertThat(unscheduleCount).isEqualTo(1)
+
+    drawable.draw(Canvas())
+    assertThat(scheduleCount).isEqualTo(2)
+
+    drawable.setVisible(true, true)
+    assertThat(drawable.rotationAngle).isEqualTo(0f)
+    drawable.draw(Canvas())
+    assertThat(scheduleCount).isEqualTo(3)
   }
 
   @Test
