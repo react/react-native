@@ -172,9 +172,12 @@ static NSDictionary *RCTParseKeyboardNotification(NSNotification *notification)
       static_cast<UIViewAnimationCurve>([userInfo[UIKeyboardAnimationCurveUserInfoKey] integerValue]);
   NSInteger isLocalUserInfoKey = [userInfo[UIKeyboardIsLocalUserInfoKey] integerValue];
 
+  // There is no key window while the app is in the background, and converting with a nil window returns an empty frame.
   UIWindow *window = RCTKeyWindow();
-  beginFrame = [window convertRect:beginFrame fromCoordinateSpace:window.screen.coordinateSpace];
-  endFrame = [window convertRect:endFrame fromCoordinateSpace:window.screen.coordinateSpace];
+  if (window != nil) {
+    beginFrame = [window convertRect:beginFrame fromCoordinateSpace:window.screen.coordinateSpace];
+    endFrame = [window convertRect:endFrame fromCoordinateSpace:window.screen.coordinateSpace];
+  }
 
   return @{
     @"startCoordinates" : RCTRectDictionaryValue(beginFrame),
