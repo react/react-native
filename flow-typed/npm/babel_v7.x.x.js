@@ -66,6 +66,7 @@ declare module '@babel/parser' {
     | 'classProperties'
     | 'decorators'
     | 'decorators-legacy'
+    | 'deferredImportEvaluation'
     | 'doExpressions'
     | 'dynamicImport'
     | 'estree'
