@@ -63,6 +63,10 @@ class EllipsisTrimmedLayoutTest {
   }
 
   private val longText = (1..40).joinToString(" ") { "word$it" }
+  // Not in a companion object: test runners that load the class outside Robolectric would create
+  // these against the Android stubs.
+  private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { textSize = 26f }
+  private val spacedPaint = TextPaint(paint).apply { letterSpacing = 0.1f }
 
   @Test
   fun `one ellipsized line keeps only the text up to the ellipsis`() {
@@ -429,10 +433,5 @@ class EllipsisTrimmedLayoutTest {
 
   private class ColorStatefulSpan : ForegroundColorSpan(Color.BLUE), StatefulSpan {
     override fun clone(): StatefulSpan = ColorStatefulSpan()
-  }
-
-  private companion object {
-    val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { textSize = 26f }
-    val spacedPaint = TextPaint(paint).apply { letterSpacing = 0.1f }
   }
 }
