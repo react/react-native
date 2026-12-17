@@ -61,9 +61,10 @@ bool canUseCachedMeasurement(
     return false;
   }
 
-  const float pointScaleFactor = config->getPointScaleFactor();
+  const float pointScaleFactor =
+      config != nullptr ? config->getPointScaleFactor() : 0.0f;
 
-  bool useRoundedComparison = config != nullptr && pointScaleFactor != 0;
+  const bool useRoundedComparison = pointScaleFactor != 0.0f;
   const float effectiveWidth = useRoundedComparison
       ? roundValueToPixelGrid(availableWidth, pointScaleFactor, false, false)
       : availableWidth;
