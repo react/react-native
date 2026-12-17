@@ -24,6 +24,7 @@ import type {
 import DOMException from '../errors/DOMException';
 import structuredClone from '../structuredClone/structuredClone';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 import {createEventCounts} from './EventTiming';
 import {
@@ -462,3 +463,5 @@ export function createPerformance(): Performance {
 export default withIllegalConstructor(Performance) as typeof Performance;
 
 setPlatformObject(Performance);
+
+setWebInterfaceToStringTag(Performance.prototype, 'Performance');

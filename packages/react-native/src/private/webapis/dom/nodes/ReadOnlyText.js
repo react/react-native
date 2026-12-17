@@ -12,6 +12,7 @@ import type {InstanceHandle} from './internals/NodeInternals';
 import type ReactNativeDocument from './ReactNativeDocument';
 
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../../webidl/withIllegalConstructor';
@@ -70,3 +71,5 @@ if (!ReactNativeFeatureFlags.enableImperativeEvents()) {
     });
   }
 }
+
+setWebInterfaceToStringTag(ReadOnlyText.prototype, 'Text');

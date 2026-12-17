@@ -17,6 +17,7 @@ import type InternalAbortSignal from '../abort-api/AbortSignal';
 import type {EventPhase} from './Event';
 
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import Event from './Event';
 import {
   getStopImmediatePropagationFlag,
@@ -576,3 +577,5 @@ function reportListenerError(error: unknown): void {
     throw error;
   }, 0);
 }
+
+setWebInterfaceToStringTag(EventTarget.prototype, 'EventTarget');

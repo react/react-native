@@ -14,6 +14,7 @@ import type ReactNativeDocument from './ReactNativeDocument';
 import type ReadOnlyElement from './ReadOnlyElement';
 
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 import EventTarget from '../events/EventTarget';
 import {EVENT_TARGET_GET_THE_PARENT_KEY} from '../events/internals/EventTargetInternals';
@@ -443,3 +444,5 @@ function getNodeSiblingsAndPosition(
 
   return [siblings, position];
 }
+
+setWebInterfaceToStringTag(ReadOnlyNode.prototype, 'Node');

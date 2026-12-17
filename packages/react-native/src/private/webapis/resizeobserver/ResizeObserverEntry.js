@@ -14,6 +14,7 @@ import type {NativeResizeObserverEntry} from './specs/NativeResizeObserver';
 
 import DOMRectReadOnly from '../geometry/DOMRectReadOnly';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 import {createResizeObserverSize} from './ResizeObserverSize';
 
@@ -141,3 +142,8 @@ export function createResizeObserverEntry(
 export default withIllegalConstructor(
   ResizeObserverEntry,
 ) as typeof ResizeObserverEntry;
+
+setWebInterfaceToStringTag(
+  ResizeObserverEntry.prototype,
+  'ResizeObserverEntry',
+);

@@ -109,6 +109,68 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
   });
 
   describe('Web APIs', () => {
+    it('should define Web interface brands on their prototypes', () => {
+      for (const [name, constructor] of Object.entries({
+        AbortController,
+        AbortSignal,
+        Blob,
+        CharacterData,
+        CustomEvent,
+        Document,
+        DOMException,
+        DOMRect,
+        DOMRectList,
+        DOMRectReadOnly,
+        Element,
+        Event,
+        EventCounts,
+        EventTarget,
+        File,
+        FormData,
+        Headers,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMark,
+        PerformanceMeasure,
+        PerformanceObserver,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        Request,
+        Response,
+        TaskAttributionTiming,
+        Text,
+        URL,
+        URLSearchParams,
+        WebSocket,
+        XMLHttpRequest,
+      })) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: name,
+          writable: false,
+        });
+      }
+    });
+
+    it('should brand the XMLHttpRequest upload object', () => {
+      expect(String(new XMLHttpRequest().upload)).toBe(
+        '[object XMLHttpRequestUpload]',
+      );
+    });
+
     it('should expose the public constructors on Web API prototypes', () => {
       for (const constructor of [
         AbortSignal,

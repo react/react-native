@@ -15,6 +15,7 @@ import type {
 } from './PerformanceEntry';
 import type {OpaqueNativeObserverHandle} from './specs/NativePerformance';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 import {PerformanceEventTiming} from './EventTiming';
 import {
@@ -267,3 +268,12 @@ export class PerformanceObserver {
 }
 
 export {PerformanceEventTiming};
+
+setWebInterfaceToStringTag(
+  PerformanceObserver.prototype,
+  'PerformanceObserver',
+);
+setWebInterfaceToStringTag(
+  PerformanceObserverEntryList.prototype,
+  'PerformanceObserverEntryList',
+);

@@ -28,6 +28,7 @@ import {create as createAttributePayload} from '../../../../../Libraries/ReactNa
 import warnForStyleProps from '../../../../../Libraries/ReactNative/ReactFabricPublicInstance/warnForStyleProps';
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
 import {getEventTypePropName} from '../../../renderer/events/ReactNativeEventTypeMapping';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../../webidl/withIllegalConstructor';
@@ -391,3 +392,5 @@ if (!ReactNativeFeatureFlags.enableImperativeEvents()) {
     });
   }
 }
+
+setWebInterfaceToStringTag(ReactNativeElement.prototype, 'HTMLElement');

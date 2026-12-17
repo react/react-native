@@ -16,6 +16,7 @@ import {
   createValueIterator,
 } from '../../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 
 // IMPORTANT: The Flow type definition for this module is defined in `NodeList.js.flow`
@@ -108,3 +109,5 @@ export function createNodeList<T>(elements: ReadonlyArray<T>): NodeList<T> {
 }
 
 export default withIllegalConstructor(NodeList) as typeof NodeList;
+
+setWebInterfaceToStringTag(NodeList.prototype, 'NodeList');

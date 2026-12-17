@@ -9,6 +9,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 /**
@@ -65,3 +66,5 @@ export function createResizeObserverSize(
 export default withIllegalConstructor(
   ResizeObserverSize,
 ) as typeof ResizeObserverSize;
+
+setWebInterfaceToStringTag(ResizeObserverSize.prototype, 'ResizeObserverSize');

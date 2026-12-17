@@ -14,6 +14,7 @@ import type {
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../webidl/withIllegalConstructor';
@@ -157,3 +158,9 @@ export function createEventCounts(): EventCounts {
 const PublicEventCounts: typeof EventCounts =
   withIllegalConstructor(EventCounts);
 export {PublicEventCounts as EventCounts};
+
+setWebInterfaceToStringTag(
+  PerformanceEventTiming.prototype,
+  'PerformanceEventTiming',
+);
+setWebInterfaceToStringTag(EventCounts.prototype, 'EventCounts');

@@ -30,6 +30,7 @@
 import type {EventCallback} from '../events/EventTarget';
 
 import DOMException from '../../errors/DOMException';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 import Event from '../events/Event';
 import {
@@ -207,9 +208,6 @@ Object.defineProperties(AbortSignal.prototype, {
 });
 
 // `toString()` should return `"[object AbortSignal]"`
-Object.defineProperty(AbortSignal.prototype, Symbol.toStringTag, {
-  configurable: true,
-  value: 'AbortSignal',
-});
+setWebInterfaceToStringTag(AbortSignal.prototype, 'AbortSignal');
 
 export default withIllegalConstructor(AbortSignal) as typeof AbortSignal;

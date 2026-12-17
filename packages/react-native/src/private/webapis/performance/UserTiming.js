@@ -17,6 +17,7 @@ import type {
   ExtensionTrackEntryPayload,
 } from './UserTimingExtensibility';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../webidl/withIllegalConstructor';
@@ -138,3 +139,6 @@ export function createPerformanceMeasure(
 const PublicPerformanceMeasure: typeof PerformanceMeasure =
   withIllegalConstructor(PerformanceMeasure);
 export {PublicPerformanceMeasure as PerformanceMeasure};
+
+setWebInterfaceToStringTag(PerformanceMark.prototype, 'PerformanceMark');
+setWebInterfaceToStringTag(PerformanceMeasure.prototype, 'PerformanceMeasure');
