@@ -28,6 +28,15 @@ describe('setUpDefaultReactNativeEnvironment (IntersectionObserver globals)', ()
 
       it('should provide IntersectionObserverEntry', () => {
         expect(typeof IntersectionObserverEntry).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(
+              IntersectionObserverEntry,
+              'prototype',
+            )?.value,
+            'constructor',
+          )?.value,
+        ).toBe(IntersectionObserverEntry);
       });
     });
   } else {

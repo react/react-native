@@ -16,6 +16,7 @@ import {
   createValueIterator,
 } from '../../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 
 // IMPORTANT: The Flow type definition for this module is defined in `NodeList.js.flow`
 // because Flow only supports indexers in classes in declaration files.
@@ -25,7 +26,7 @@ const REUSABLE_PROPERTY_DESCRIPTOR: {...PropertyDescriptor, ...} = {
   writable: false,
 };
 
-export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
+class NodeList<T> implements Iterable<T>, ArrayLike<T> {
   _length: number;
 
   /**
@@ -106,11 +107,4 @@ export function createNodeList<T>(elements: ReadonlyArray<T>): NodeList<T> {
   return new NodeList(elements);
 }
 
-export const NodeList_public: typeof NodeList =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function NodeList() {
-    throw new TypeError("Failed to construct 'NodeList': Illegal constructor");
-  };
-
-NodeList_public.prototype = NodeList.prototype;
+export default withIllegalConstructor(NodeList) as typeof NodeList;

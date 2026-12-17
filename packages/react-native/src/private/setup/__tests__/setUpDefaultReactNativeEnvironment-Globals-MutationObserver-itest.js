@@ -28,6 +28,12 @@ describe('setUpDefaultReactNativeEnvironment (MutationObserver globals)', () => 
 
       it('should provide MutationRecord', () => {
         expect(typeof MutationRecord).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(MutationRecord, 'prototype')?.value,
+            'constructor',
+          )?.value,
+        ).toBe(MutationRecord);
       });
     });
   } else {

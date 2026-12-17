@@ -10,7 +10,7 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import {PerformanceObserverEntryList_public} from '../PerformanceObserver';
+import {PerformanceObserverEntryList} from '../PerformanceObserver';
 import * as Fantom from '@react-native/fantom';
 
 describe('PerformanceObserver', () => {
@@ -215,7 +215,7 @@ describe('PerformanceObserver', () => {
   it('does NOT allow creating instances of PerformanceObserverEntryList directly', () => {
     expect(() => {
       // $FlowExpectedError[incompatible-type]
-      return new PerformanceObserverEntryList_public();
+      return new PerformanceObserverEntryList();
     }).toThrow(
       "Failed to construct 'PerformanceObserverEntryList': Illegal constructor",
     );

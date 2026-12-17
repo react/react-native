@@ -9,8 +9,13 @@
  */
 
 import type HTMLCollection from '../oldstylecollections/HTMLCollection';
+import type {InstanceHandle} from './internals/NodeInternals';
+import type ReactNativeDocument from './ReactNativeDocument';
 
 import DOMRect from '../../geometry/DOMRect';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
 import {createHTMLCollection} from '../oldstylecollections/HTMLCollection';
 import {
   getCurrentProps,
@@ -20,7 +25,10 @@ import {getElementSibling} from './internals/Traversal';
 import ReadOnlyNode, {getChildNodes} from './ReadOnlyNode';
 import NativeDOM from './specs/NativeDOM';
 
-export default class ReadOnlyElement extends ReadOnlyNode {
+const ReadOnlyNodeBase: typeof ReadOnlyNode =
+  getInternalConstructor(ReadOnlyNode);
+
+class ReadOnlyElement extends ReadOnlyNodeBase {
   // $FlowFixMe[unsafe-getters-setters]
   get childElementCount(): number {
     return getChildElements(this).length;
@@ -265,10 +273,14 @@ export function getBoundingClientRect(
   return new DOMRect(0, 0, 0, 0);
 }
 
-export const ReadOnlyElement_public: typeof ReadOnlyElement =
-  // $FlowExpectedError[incompatible-type]
-  function Element() {
-    throw new TypeError("Failed to construct 'Element': Illegal constructor");
-  };
+export function createReadOnlyElement(
+  instanceHandle: InstanceHandle,
+  ownerDocument: ReactNativeDocument | null,
+): ReadOnlyElement {
+  return new ReadOnlyElement(instanceHandle, ownerDocument);
+}
 
-ReadOnlyElement_public.prototype = ReadOnlyElement.prototype;
+export default withIllegalConstructor(
+  ReadOnlyElement,
+  'Element',
+) as typeof ReadOnlyElement;

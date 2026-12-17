@@ -13,7 +13,13 @@ import type {
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
-import {PerformanceEntry} from './PerformanceEntry';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../webidl/withIllegalConstructor';
+import PerformanceEntry from './PerformanceEntry';
+
+const PerformanceEntryBase: typeof PerformanceEntry =
+  getInternalConstructor(PerformanceEntry);
 
 export type PerformanceResourceTimingJSON = {
   ...PerformanceEntryJSON,
@@ -46,7 +52,7 @@ export interface PerformanceResourceTimingInit {
   readonly decodedBodySize: number;
 }
 
-export class PerformanceResourceTiming extends PerformanceEntry {
+class PerformanceResourceTiming extends PerformanceEntryBase {
   #fetchStart: DOMHighResTimeStamp;
   #requestStart: DOMHighResTimeStamp;
   #connectStart: DOMHighResTimeStamp;
@@ -140,14 +146,12 @@ export class PerformanceResourceTiming extends PerformanceEntry {
   }
 }
 
-export const PerformanceResourceTiming_public: typeof PerformanceResourceTiming =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceResourceTiming() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceResourceTiming': Illegal constructor",
-    );
-  };
+export function createPerformanceResourceTiming(
+  init: PerformanceResourceTimingInit,
+): PerformanceResourceTiming {
+  return new PerformanceResourceTiming(init);
+}
 
-PerformanceResourceTiming_public.prototype =
-  PerformanceResourceTiming.prototype;
+export default withIllegalConstructor(
+  PerformanceResourceTiming,
+) as typeof PerformanceResourceTiming;

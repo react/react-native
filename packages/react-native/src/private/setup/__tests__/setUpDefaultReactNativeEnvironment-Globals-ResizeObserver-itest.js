@@ -29,10 +29,24 @@ describe('setUpDefaultReactNativeEnvironment (ResizeObserver globals)', () => {
 
       it('should provide ResizeObserverEntry', () => {
         expect(typeof ResizeObserverEntry).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(ResizeObserverEntry, 'prototype')
+              ?.value,
+            'constructor',
+          )?.value,
+        ).toBe(ResizeObserverEntry);
       });
 
       it('should provide ResizeObserverSize', () => {
         expect(typeof ResizeObserverSize).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(ResizeObserverSize, 'prototype')
+              ?.value,
+            'constructor',
+          )?.value,
+        ).toBe(ResizeObserverSize);
       });
     });
   } else {

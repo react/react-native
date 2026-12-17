@@ -13,11 +13,12 @@ import type DOMRectReadOnly from './DOMRectReadOnly';
 
 import {createValueIterator} from '../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 // IMPORTANT: The Flow type definition for this module is defined in `DOMRectList.js.flow`
 // because Flow only supports indexers in classes in declaration files.
 
-export default class DOMRectList implements Iterable<DOMRectReadOnly> {
+class DOMRectList implements Iterable<DOMRectReadOnly> {
   #length: number;
 
   /**
@@ -75,13 +76,4 @@ export function createDOMRectList(
   return new DOMRectList(elements);
 }
 
-export const DOMRectList_public: typeof DOMRectList =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function DOMRectList() {
-    throw new TypeError(
-      "Failed to construct 'DOMRectList': Illegal constructor",
-    );
-  };
-
-DOMRectList_public.prototype = DOMRectList.prototype;
+export default withIllegalConstructor(DOMRectList) as typeof DOMRectList;

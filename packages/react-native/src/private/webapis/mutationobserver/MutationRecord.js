@@ -14,6 +14,7 @@ import type {NativeMutationRecord} from './specs/NativeMutationObserver';
 
 import NodeList, {createNodeList} from '../dom/oldstylecollections/NodeList';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 export type MutationType = 'attributes' | 'characterData' | 'childList';
 
@@ -23,7 +24,7 @@ export type MutationType = 'attributes' | 'characterData' | 'childList';
  *
  * It is the object inside the array passed to the callback of a `MutationObserver`.
  */
-export default class MutationRecord {
+class MutationRecord {
   _target: ReactNativeElement;
   _addedNodes: NodeList<ReadOnlyNode>;
   _removedNodes: NodeList<ReadOnlyNode>;
@@ -90,13 +91,4 @@ export function createMutationRecord(
   return new MutationRecord(entry);
 }
 
-export const MutationRecord_public: typeof MutationRecord =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function MutationRecord() {
-    throw new TypeError(
-      "Failed to construct 'MutationRecord': Illegal constructor",
-    );
-  };
-
-MutationRecord_public.prototype = MutationRecord.prototype;
+export default withIllegalConstructor(MutationRecord) as typeof MutationRecord;

@@ -8,17 +8,18 @@
  * @format
  */
 
+import type PerformanceEntry from '../PerformanceEntry';
 import type {PerformanceEntryType} from '../PerformanceEntry';
 import type {
   RawPerformanceEntry,
   RawPerformanceEntryType,
 } from '../specs/NativePerformance';
 
-import {PerformanceEventTiming} from '../EventTiming';
-import {PerformanceLongTaskTiming} from '../LongTasks';
-import {PerformanceEntry} from '../PerformanceEntry';
-import {PerformanceResourceTiming} from '../ResourceTiming';
-import {PerformanceMark, PerformanceMeasure} from '../UserTiming';
+import {createPerformanceEventTiming} from '../EventTiming';
+import {createPerformanceLongTaskTiming} from '../LongTasks';
+import {createPerformanceEntry} from '../PerformanceEntry';
+import {createPerformanceResourceTiming} from '../ResourceTiming';
+import {PerformanceMark, createPerformanceMeasure} from '../UserTiming';
 
 export const RawPerformanceEntryTypeValues = {
   MARK: 1,
@@ -33,7 +34,7 @@ export function rawToPerformanceEntry(
 ): PerformanceEntry {
   switch (entry.entryType) {
     case RawPerformanceEntryTypeValues.EVENT:
-      return new PerformanceEventTiming({
+      return createPerformanceEventTiming({
         name: entry.name,
         startTime: entry.startTime,
         duration: entry.duration,
@@ -42,7 +43,7 @@ export function rawToPerformanceEntry(
         interactionId: entry.interactionId,
       });
     case RawPerformanceEntryTypeValues.LONGTASK:
-      return new PerformanceLongTaskTiming({
+      return createPerformanceLongTaskTiming({
         name: entry.name,
         startTime: entry.startTime,
         duration: entry.duration,
@@ -52,13 +53,13 @@ export function rawToPerformanceEntry(
         startTime: entry.startTime,
       });
     case RawPerformanceEntryTypeValues.MEASURE:
-      return new PerformanceMeasure({
+      return createPerformanceMeasure({
         name: entry.name,
         startTime: entry.startTime,
         duration: entry.duration,
       });
     case RawPerformanceEntryTypeValues.RESOURCE:
-      return new PerformanceResourceTiming({
+      return createPerformanceResourceTiming({
         name: entry.name,
         startTime: entry.startTime,
         duration: entry.duration,
@@ -74,11 +75,14 @@ export function rawToPerformanceEntry(
         decodedBodySize: entry.decodedBodySize ?? 0,
       });
     default:
-      return new PerformanceEntry(rawToPerformanceEntryType(entry.entryType), {
-        name: entry.name,
-        startTime: entry.startTime,
-        duration: entry.duration,
-      });
+      return createPerformanceEntry(
+        rawToPerformanceEntryType(entry.entryType),
+        {
+          name: entry.name,
+          startTime: entry.startTime,
+          duration: entry.duration,
+        },
+      );
   }
 }
 

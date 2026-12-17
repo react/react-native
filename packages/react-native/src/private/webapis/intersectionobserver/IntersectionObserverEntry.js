@@ -13,6 +13,7 @@ import type {NativeIntersectionObserverEntry} from './specs/NativeIntersectionOb
 
 import DOMRectReadOnly from '../geometry/DOMRectReadOnly';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 /**
  * The [`IntersectionObserverEntry`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserverEntry)
@@ -22,7 +23,7 @@ import {setPlatformObject} from '../webidl/PlatformObjects';
  * An array of `IntersectionObserverEntry` is delivered to
  * `IntersectionObserver` callbacks as the first argument.
  */
-export default class IntersectionObserverEntry {
+class IntersectionObserverEntry {
   // We lazily compute all the properties from the raw entry provided by the
   // native module, so we avoid unnecessary work.
   _nativeEntry: NativeIntersectionObserverEntry;
@@ -172,14 +173,6 @@ export function createIntersectionObserverEntry(
   return new IntersectionObserverEntry(entry, target);
 }
 
-export const IntersectionObserverEntry_public: typeof IntersectionObserverEntry =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function IntersectionObserverEntry() {
-    throw new TypeError(
-      "Failed to construct 'IntersectionObserverEntry': Illegal constructor",
-    );
-  };
-
-IntersectionObserverEntry_public.prototype =
-  IntersectionObserverEntry.prototype;
+export default withIllegalConstructor(
+  IntersectionObserverEntry,
+) as typeof IntersectionObserverEntry;
