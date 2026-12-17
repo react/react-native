@@ -17,7 +17,7 @@ import {useInternalTextInputFocusTracking} from '../useTextInputFocusTracking';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {createRef, useImperativeHandle, useRef} from 'react';
+import {Activity, createRef, useImperativeHandle, useRef} from 'react';
 import {Keyboard, View} from 'react-native';
 import TextInputState from 'react-native/Libraries/Components/TextInput/TextInputState';
 import {unstable_useTextInputFocusTracking} from 'react-native/unstable-internals-do-not-use';
@@ -227,6 +227,74 @@ describe('unstable_useTextInputFocusTracking', () => {
       expect(root.takeMountingManagerLogs()).not.toContain(
         'Command {type: "View", nativeID: "custom-input", name: "blur"}',
       );
+    });
+  });
+
+  describe('<Activity>', () => {
+    function renderInActivity(): {
+      root: Fantom.Root,
+      handle: Handle,
+      instance: HostInstance,
+      render: (mode: 'visible' | 'hidden') => void,
+    } {
+      const root = Fantom.createRoot();
+      const handleRef = createRef<Handle>();
+      const render = (mode: 'visible' | 'hidden') => {
+        Fantom.runTask(() => {
+          root.render(
+            <Activity mode={mode}>
+              <CustomTextInput handleRef={handleRef} />
+            </Activity>,
+          );
+        });
+      };
+
+      render('visible');
+
+      const handle = nullthrows(handleRef.current);
+      const instance = nullthrows(handle.instance());
+
+      root.takeMountingManagerLogs();
+
+      return {root, handle, instance, render};
+    }
+
+    it('blurs and unregisters the node while hidden', () => {
+      const {root, handle, instance, render} = renderInActivity();
+
+      handle.setIsFocused(instance, true);
+
+      render('hidden');
+
+      expect(root.takeMountingManagerLogs()).toContain(
+        'Command {type: "View", nativeID: "custom-input", name: "blur"}',
+      );
+      expect(TextInputState.currentlyFocusedInput()).toBe(null);
+      expect(TextInputState.isTextInput(instance)).toBe(false);
+    });
+
+    it('registers the node again, without focusing it, when shown', () => {
+      const {root, handle, instance, render} = renderInActivity();
+
+      handle.setIsFocused(instance, true);
+
+      render('hidden');
+      render('visible');
+
+      expect(TextInputState.isTextInput(instance)).toBe(true);
+      expect(TextInputState.currentlyFocusedInput()).toBe(null);
+
+      root.takeMountingManagerLogs();
+
+      // No native focus or blur event since it was shown again.
+      Fantom.runTask(() => {
+        instance.focus();
+      });
+
+      expect(root.takeMountingManagerLogs()).toEqual([
+        'Command {type: "View", nativeID: "custom-input", name: "focus"}',
+      ]);
+      expect(TextInputState.currentlyFocusedInput()).toBe(instance);
     });
   });
 

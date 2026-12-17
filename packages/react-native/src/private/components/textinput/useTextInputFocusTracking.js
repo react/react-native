@@ -36,7 +36,10 @@ export type TextInputFocusTracking = Readonly<{
  *   `keyboardDismissMode`.
  * - `focus()` and `blur()` on `node` update the focus state.
  *
- * If a node is focused when the component unmounts, it is blurred.
+ * If a node is focused when the component unmounts, it is blurred. While an
+ * `<Activity>` hides the component, its nodes are blurred and not treated as
+ * text inputs; when it is shown again, they are treated as text inputs again,
+ * without being focused.
  *
  * React Native sends the `focus` and `blur` view commands to the native
  * component, so it must implement both.
@@ -101,19 +104,26 @@ function releaseInput(node: HostInstance): void {
  */
 export function useInternalTextInputFocusTracking(): InternalTextInputFocusTracking {
   // The nodes passed to `setIsFocused` or `trackAttachedInput`, so they can be
-  // cleaned up on unmount.
+  // released when the component unmounts or is hidden by `<Activity>`, and
+  // registered again when it is shown.
   const knownInputsRef = useRef<Set<HostInstance>>(new Set());
   // The last node passed to `trackAttachedInput`.
   const attachedInputRef = useRef<HostInstance | null>(null);
 
   useLayoutEffect(() => {
     const knownInputs = knownInputsRef.current;
+    // Empty on mount. When `<Activity>` shows the component again, this
+    // restores the registration (not the focus) of the nodes it already knows,
+    // without waiting for another native focus or blur event.
+    for (const node of knownInputs) {
+      TextInputState.registerInput(node);
+    }
     return () => {
       for (const node of knownInputs) {
         releaseInput(node);
       }
-      knownInputs.clear();
-      attachedInputRef.current = null;
+      // Keep the nodes, so they can be registered again if `<Activity>` shows
+      // the component again.
     };
   }, []);
 
