@@ -13,6 +13,7 @@ import type IntersectionObserverEntry from './IntersectionObserverEntry';
 
 import ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import * as IntersectionObserverManager from './internals/IntersectionObserverManager';
 
 export type IntersectionObserverCallback = (
@@ -470,3 +471,8 @@ function normalizeMargin(margin: unknown, propertyName: string): string {
 
   return normalized.join(' ');
 }
+
+setWebInterfaceToStringTag(
+  IntersectionObserver.prototype,
+  'IntersectionObserver',
+);

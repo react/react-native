@@ -13,6 +13,7 @@ import type {NativeIntersectionObserverEntry} from './specs/NativeIntersectionOb
 
 import DOMRectReadOnly from '../geometry/DOMRectReadOnly';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 /**
@@ -176,3 +177,8 @@ export function createIntersectionObserverEntry(
 export default withIllegalConstructor(
   IntersectionObserverEntry,
 ) as typeof IntersectionObserverEntry;
+
+setWebInterfaceToStringTag(
+  IntersectionObserverEntry.prototype,
+  'IntersectionObserverEntry',
+);

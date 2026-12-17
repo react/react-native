@@ -12,6 +12,7 @@ import type {InstanceHandle} from './internals/NodeInternals';
 import type ReactNativeDocument from './ReactNativeDocument';
 import type ReadOnlyElement from './ReadOnlyElement';
 
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../../webidl/withIllegalConstructor';
@@ -94,3 +95,5 @@ export default withIllegalConstructor(
   ReadOnlyCharacterData,
   'CharacterData',
 ) as typeof ReadOnlyCharacterData;
+
+setWebInterfaceToStringTag(ReadOnlyCharacterData.prototype, 'CharacterData');

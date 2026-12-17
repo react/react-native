@@ -9,6 +9,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 export type DOMHighResTimeStamp = number;
@@ -90,3 +91,5 @@ export default withIllegalConstructor(
 setPlatformObject(PerformanceEntry);
 
 export type PerformanceEntryList = ReadonlyArray<PerformanceEntry>;
+
+setWebInterfaceToStringTag(PerformanceEntry.prototype, 'PerformanceEntry');

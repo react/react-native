@@ -15,6 +15,7 @@ import type HTMLCollection from '../oldstylecollections/HTMLCollection';
 import type {ReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
 import type ReactNativeElement from './ReactNativeElement';
 
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../../webidl/withIllegalConstructor';
@@ -171,3 +172,5 @@ export default withIllegalConstructor(
   'Document',
   'Nodes cannot be imperatively created in React Native',
 ) as typeof ReactNativeDocument;
+
+setWebInterfaceToStringTag(ReactNativeDocument.prototype, 'Document');

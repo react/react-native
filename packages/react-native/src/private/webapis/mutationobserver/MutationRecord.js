@@ -14,6 +14,7 @@ import type {NativeMutationRecord} from './specs/NativeMutationObserver';
 
 import NodeList, {createNodeList} from '../dom/oldstylecollections/NodeList';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 export type MutationType = 'attributes' | 'characterData' | 'childList';
@@ -92,3 +93,5 @@ export function createMutationRecord(
 }
 
 export default withIllegalConstructor(MutationRecord) as typeof MutationRecord;
+
+setWebInterfaceToStringTag(MutationRecord.prototype, 'MutationRecord');

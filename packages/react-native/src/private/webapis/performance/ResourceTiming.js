@@ -13,6 +13,7 @@ import type {
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../webidl/withIllegalConstructor';
@@ -155,3 +156,8 @@ export function createPerformanceResourceTiming(
 export default withIllegalConstructor(
   PerformanceResourceTiming,
 ) as typeof PerformanceResourceTiming;
+
+setWebInterfaceToStringTag(
+  PerformanceResourceTiming.prototype,
+  'PerformanceResourceTiming',
+);

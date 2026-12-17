@@ -12,6 +12,7 @@ import type {ArrayLike} from '../../utils/ArrayLikeUtils';
 
 import {createValueIterator} from '../../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 
 // IMPORTANT: The type definition for this module is defined in `HTMLCollection.js.flow`
@@ -86,3 +87,5 @@ export function createHTMLCollection<T>(
 }
 
 export default withIllegalConstructor(HTMLCollection) as typeof HTMLCollection;
+
+setWebInterfaceToStringTag(HTMLCollection.prototype, 'HTMLCollection');

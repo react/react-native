@@ -22,6 +22,26 @@ declare var MutationRecord: unknown;
 describe('setUpDefaultReactNativeEnvironment (MutationObserver globals)', () => {
   if (ReactNativeFeatureFlags.enableMutationObserverByDefault()) {
     describe('when enableMutationObserverByDefault is enabled', () => {
+      it('should define the Web interface brands on their prototypes', () => {
+        for (const [name, constructor] of Object.entries({
+          MutationObserver,
+          MutationRecord,
+        })) {
+          const prototype = Object.getOwnPropertyDescriptor(
+            constructor,
+            'prototype',
+          )?.value;
+          expect(
+            Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+          ).toEqual({
+            configurable: true,
+            enumerable: false,
+            value: name,
+            writable: false,
+          });
+        }
+      });
+
       it('should provide MutationObserver', () => {
         expect(typeof MutationObserver).toBe('function');
       });

@@ -13,6 +13,7 @@ import type {
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor, {
   getInternalConstructor,
 } from '../webidl/withIllegalConstructor';
@@ -71,3 +72,12 @@ export function createPerformanceLongTaskTiming(
 const PublicPerformanceLongTaskTiming: typeof PerformanceLongTaskTiming =
   withIllegalConstructor(PerformanceLongTaskTiming);
 export {PublicPerformanceLongTaskTiming as PerformanceLongTaskTiming};
+
+setWebInterfaceToStringTag(
+  TaskAttributionTiming.prototype,
+  'TaskAttributionTiming',
+);
+setWebInterfaceToStringTag(
+  PerformanceLongTaskTiming.prototype,
+  'PerformanceLongTaskTiming',
+);

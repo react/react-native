@@ -13,6 +13,7 @@ import type DOMRectReadOnly from './DOMRectReadOnly';
 
 import {createValueIterator} from '../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 // IMPORTANT: The Flow type definition for this module is defined in `DOMRectList.js.flow`
@@ -77,3 +78,5 @@ export function createDOMRectList(
 }
 
 export default withIllegalConstructor(DOMRectList) as typeof DOMRectList;
+
+setWebInterfaceToStringTag(DOMRectList.prototype, 'DOMRectList');
