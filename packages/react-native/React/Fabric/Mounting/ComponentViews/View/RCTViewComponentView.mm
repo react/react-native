@@ -125,6 +125,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _useCustomContainerView;
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
+  BOOL _useSwiftUIWrapper;
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
@@ -146,6 +147,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
     self.multipleTouchEnabled = YES;
 #endif
     _useCustomContainerView = NO;
+    _useSwiftUIWrapper = NO;
     _removeClippedSubviews = NO;
   }
   return self;
@@ -752,7 +754,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     self.layer.transform = RCTCATransform3DFromTransformMatrix(newTransform);
   }
 
-  if (_swiftUIWrapper != nullptr) {
+  if (_swiftUIWrapper != nullptr && _swiftUIWrapper.hostingView.superview != nil) {
     [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
   }
 }
@@ -854,7 +856,12 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
+  _useSwiftUIWrapper = [self styleNeedsSwiftUIContainer];
   _useCustomContainerView = [self styleWouldClipOverflowInk];
+  if (!_useSwiftUIWrapper && _swiftUIWrapper != nullptr) {
+    [self _detachSwiftUIWrapper];
+    _swiftUIWrapper = nil;
+  }
   if ((updateMask & RNComponentViewUpdateMaskProps) != 0) {
     [self updateBackgroundImageURLRequests];
   }
@@ -900,12 +907,20 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   [self clearExistingBackgroundImageLayers];
   _backgroundImageURLLoader = nil;
 
-  // Drop the clipping container of the previous owner. Fabric mounts a view's
-  // children before it applies that view's props, so a container left in place
-  // would receive the next owner's children. With the flag cleared, this getter
-  // moves any remaining subviews out and removes the container.
+  // Drop the clipping container and detach the SwiftUI filter wrapper of the
+  // previous owner. Fabric mounts a view's children before it applies that
+  // view's props, so an attached wrapper would receive the next owner's
+  // children. Keep `_swiftUIWrapper` alive until `finalizeUpdates:` so a
+  // recycled view reused with a filter can reattach it without rebuilding the
+  // `UIHostingController`.
   _useCustomContainerView = NO;
   [self currentContainerView];
+  _useSwiftUIWrapper = NO;
+  if (_swiftUIWrapper != nullptr && _swiftUIWrapper.hostingView.superview != nil) {
+    [self _detachSwiftUIWrapper];
+    [_swiftUIWrapper resetStyles];
+    _needsInvalidateLayer = YES;
+  }
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1091,6 +1106,28 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       ((!_props->boxShadow.empty() || (clipToPaddingBox && nonZeroBorderWidth)) || _props->outlineWidth != 0);
 }
 
+- (void)_detachSwiftUIWrapper
+{
+  if (_swiftUIWrapper == nullptr || _swiftUIWrapper.hostingView.superview == nil) {
+    return;
+  }
+
+  UIView *swiftUIContentView = _swiftUIWrapper.contentView;
+  NSArray<UIView *> *subviews = swiftUIContentView.subviews;
+  for (NSUInteger index = 0; index < subviews.count; index++) {
+    [self insertSubview:subviews[index] atIndex:static_cast<NSInteger>(index)];
+  }
+  self.clipsToBounds = swiftUIContentView.clipsToBounds;
+  swiftUIContentView.clipsToBounds = NO;
+  CALayer *mask = swiftUIContentView.layer.mask;
+  swiftUIContentView.layer.mask = nil;
+  self.layer.mask = mask;
+
+  [self transferVisualPropertiesFromView:swiftUIContentView toView:self];
+
+  [_swiftUIWrapper.hostingView removeFromSuperview];
+}
+
 // The view that is used as the receiver for all styling (borders, background,
 // etc.). Most of the time, this is just `self`. When a view has a filter like
 // `blur` applied, we need to wrap it in a SwiftUI view to render the effect.
@@ -1104,39 +1141,32 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   UIView *effectiveContentView = self;
 
-  if (self.styleNeedsSwiftUIContainer) {
+  if (_useSwiftUIWrapper) {
     if (_swiftUIWrapper == nullptr) {
       _swiftUIWrapper = [RCTSwiftUIContainerViewWrapper new];
-      UIView *swiftUIContentView = [[UIView alloc] init];
+      UIView *swiftUIContentView = [[UIView alloc] initWithFrame:self.bounds];
+      [_swiftUIWrapper updateContentView:swiftUIContentView];
+    }
+
+    UIView *swiftUIContentView = _swiftUIWrapper.contentView;
+    if (_swiftUIWrapper.hostingView.superview == nil) {
+      [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
       for (UIView *subview in self.subviews) {
         [swiftUIContentView addSubview:subview];
       }
       swiftUIContentView.clipsToBounds = self.clipsToBounds;
       self.clipsToBounds = NO;
-      swiftUIContentView.layer.mask = self.layer.mask;
+      CALayer *mask = self.layer.mask;
       self.layer.mask = nil;
-      [_swiftUIWrapper updateContentView:swiftUIContentView];
-      [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
+      swiftUIContentView.layer.mask = mask;
       [self addSubview:_swiftUIWrapper.hostingView];
 
       [self transferVisualPropertiesFromView:self toView:swiftUIContentView];
     }
 
-    effectiveContentView = _swiftUIWrapper.contentView;
+    effectiveContentView = swiftUIContentView;
   } else {
-    if (_swiftUIWrapper != nullptr) {
-      UIView *swiftUIContentView = _swiftUIWrapper.contentView;
-      for (UIView *subview in swiftUIContentView.subviews) {
-        [self addSubview:subview];
-      }
-      self.clipsToBounds = swiftUIContentView.clipsToBounds;
-      self.layer.mask = swiftUIContentView.layer.mask;
-
-      [self transferVisualPropertiesFromView:swiftUIContentView toView:self];
-
-      [_swiftUIWrapper.hostingView removeFromSuperview];
-      _swiftUIWrapper = nil;
-    }
+    [self _detachSwiftUIWrapper];
   }
 
   return effectiveContentView;
