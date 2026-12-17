@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include <yoga/enums/GridAutoFlow.h>
 #include <yoga/style/GridLine.h>
 #include <yoga/style/GridTrackSize.h>
 
@@ -25,6 +26,7 @@ struct GridStyle {
   GridTrackRepeat templateRowsRepeat{};
   GridTrackList autoColumns{};
   GridTrackList autoRows{};
+  GridAutoFlow autoFlow = GridAutoFlow::Row;
 
   // Grid item properties
   GridLine columnStart{};

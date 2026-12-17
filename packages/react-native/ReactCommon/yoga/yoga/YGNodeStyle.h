@@ -266,4 +266,9 @@ YG_EXPORT void YGNodeStyleSetGridAutoRowMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+YG_EXPORT void YGNodeStyleSetGridAutoFlow(
+    YGNodeRef node,
+    YGGridAutoFlow gridAutoFlow);
+YG_EXPORT YGGridAutoFlow YGNodeStyleGetGridAutoFlow(YGNodeConstRef node);
+
 YG_EXTERN_C_END

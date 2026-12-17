@@ -8125,6 +8125,7 @@ const char* facebook::yoga::toString(facebook::yoga::Display e);
 const char* facebook::yoga::toString(facebook::yoga::Edge e);
 const char* facebook::yoga::toString(facebook::yoga::Errata e);
 const char* facebook::yoga::toString(facebook::yoga::FlexDirection e);
+const char* facebook::yoga::toString(facebook::yoga::GridAutoFlow e);
 const char* facebook::yoga::toString(facebook::yoga::GridAutoRepeat e);
 const char* facebook::yoga::toString(facebook::yoga::GridTrackType e);
 const char* facebook::yoga::toString(facebook::yoga::Gutter e);
@@ -8145,6 +8146,7 @@ constexpr YGDisplay facebook::yoga::unscopedEnum(facebook::yoga::Display scoped)
 constexpr YGEdge facebook::yoga::unscopedEnum(facebook::yoga::Edge scoped);
 constexpr YGErrata facebook::yoga::unscopedEnum(facebook::yoga::Errata scoped);
 constexpr YGFlexDirection facebook::yoga::unscopedEnum(facebook::yoga::FlexDirection scoped);
+constexpr YGGridAutoFlow facebook::yoga::unscopedEnum(facebook::yoga::GridAutoFlow scoped);
 constexpr YGGridAutoRepeat facebook::yoga::unscopedEnum(facebook::yoga::GridAutoRepeat scoped);
 constexpr YGGridTrackType facebook::yoga::unscopedEnum(facebook::yoga::GridTrackType scoped);
 constexpr YGGutter facebook::yoga::unscopedEnum(facebook::yoga::Gutter scoped);
@@ -8172,6 +8174,7 @@ constexpr facebook::yoga::Edge facebook::yoga::scopedEnum(YGEdge unscoped);
 constexpr facebook::yoga::Errata facebook::yoga::scopedEnum(YGErrata unscoped);
 constexpr facebook::yoga::FlexDirection facebook::yoga::scopedEnum(YGFlexDirection unscoped);
 constexpr facebook::yoga::FloatOptional facebook::yoga::maxOrDefined(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
+constexpr facebook::yoga::GridAutoFlow facebook::yoga::scopedEnum(YGGridAutoFlow unscoped);
 constexpr facebook::yoga::GridAutoRepeat facebook::yoga::scopedEnum(YGGridAutoRepeat unscoped);
 constexpr facebook::yoga::GridTrackType facebook::yoga::scopedEnum(YGGridTrackType unscoped);
 constexpr facebook::yoga::Gutter facebook::yoga::scopedEnum(YGGutter unscoped);
@@ -8191,6 +8194,7 @@ constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Direction>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Display>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Edge>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::FlexDirection>();
+constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridAutoFlow>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridAutoRepeat>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::GridTrackType>();
 constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Gutter>();
@@ -8436,6 +8440,7 @@ class facebook::yoga::Style {
   public facebook::yoga::FloatOptional flexShrink() const;
   public facebook::yoga::FloatOptional resolvedMaxDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
   public facebook::yoga::FloatOptional resolvedMinDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
+  public facebook::yoga::GridAutoFlow gridAutoFlow() const;
   public facebook::yoga::Justify justifyContent() const;
   public facebook::yoga::Justify justifyItems() const;
   public facebook::yoga::Justify justifySelf() const;
@@ -8504,6 +8509,7 @@ class facebook::yoga::Style {
   public void setGap(facebook::yoga::Gutter gutter, facebook::yoga::Style::Length value);
   public void setGridAutoColumnAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridAutoColumns(facebook::yoga::GridTrackList value);
+  public void setGridAutoFlow(facebook::yoga::GridAutoFlow value);
   public void setGridAutoRowAt(size_t index, facebook::yoga::GridTrackSize value);
   public void setGridAutoRows(facebook::yoga::GridTrackList value);
   public void setGridColumnEnd(facebook::yoga::GridLine value);
@@ -8694,6 +8700,11 @@ enum facebook::yoga::FlexFactorInUse : uint8_t {
   Grow,
   None,
   Shrink,
+}
+
+enum facebook::yoga::GridAutoFlow : uint8_t {
+  Row,
+  RowDense,
 }
 
 enum facebook::yoga::GridAutoRepeat : uint8_t {
@@ -8962,6 +8973,7 @@ struct facebook::yoga::GridLine {
 
 struct facebook::yoga::GridStyle {
   public bool operator==(const facebook::yoga::GridStyle& other) const = default;
+  public facebook::yoga::GridAutoFlow autoFlow;
   public facebook::yoga::GridLine columnEnd;
   public facebook::yoga::GridLine columnStart;
   public facebook::yoga::GridLine rowEnd;

@@ -91,6 +91,11 @@ YG_ENUM_DECL(
     YGFlexDirectionRowReverse)
 
 YG_ENUM_DECL(
+    YGGridAutoFlow,
+    YGGridAutoFlowRow,
+    YGGridAutoFlowRowDense)
+
+YG_ENUM_DECL(
     YGGridAutoRepeat,
     YGGridAutoRepeatNone,
     YGGridAutoRepeatAutoFill,

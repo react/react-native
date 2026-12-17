@@ -819,3 +819,14 @@ void YGNodeStyleSetGridAutoRowMinMax(
           styleSizeLengthFromTypeAndValue(maxType, maxValue)));
   resolveRef(node)->markDirtyAndPropagate();
 }
+
+// GridAutoFlow
+
+void YGNodeStyleSetGridAutoFlow(YGNodeRef node, YGGridAutoFlow gridAutoFlow) {
+  updateStyle<&Style::gridAutoFlow, &Style::setGridAutoFlow>(
+      node, scopedEnum(gridAutoFlow));
+}
+
+YGGridAutoFlow YGNodeStyleGetGridAutoFlow(YGNodeConstRef node) {
+  return unscopedEnum(resolveRef(node)->style().gridAutoFlow());
+}
