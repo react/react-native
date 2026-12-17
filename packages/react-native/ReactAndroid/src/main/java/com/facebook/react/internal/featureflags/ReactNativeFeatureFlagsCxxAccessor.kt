@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5330a0c929c9d3ce53ac1cade4ee1eff>>
+ * @generated SignedSource<<69f275f668400364bc2f32fa54f9068e>>
  */
 
 /**
@@ -37,6 +37,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
   private var enableDedicatedInspectorQueueOnIOSCache: Boolean? = null
+  private var enableDedicatedInspectorThreadAndroidCache: Boolean? = null
   private var enableDestroyShadowTreeRevisionAsyncCache: Boolean? = null
   private var enableDirectSubtreeMutationsCache: Boolean? = null
   private var enableDoubleMeasurementFixAndroidCache: Boolean? = null
@@ -278,6 +279,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableDedicatedInspectorQueueOnIOS()
       enableDedicatedInspectorQueueOnIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun enableDedicatedInspectorThreadAndroid(): Boolean {
+    var cached = enableDedicatedInspectorThreadAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableDedicatedInspectorThreadAndroid()
+      enableDedicatedInspectorThreadAndroidCache = cached
     }
     return cached
   }

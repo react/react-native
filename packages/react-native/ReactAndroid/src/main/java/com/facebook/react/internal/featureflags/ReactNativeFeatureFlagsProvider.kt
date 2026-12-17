@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<edf8fc2458d61af2913014a0e1836fe2>>
+ * @generated SignedSource<<f5273e449918ed473145358a4bbbcd73>>
  */
 
 /**
@@ -56,6 +56,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean
 
   @DoNotStrip public fun enableDedicatedInspectorQueueOnIOS(): Boolean
+
+  @DoNotStrip public fun enableDedicatedInspectorThreadAndroid(): Boolean
 
   @DoNotStrip public fun enableDestroyShadowTreeRevisionAsync(): Boolean
 

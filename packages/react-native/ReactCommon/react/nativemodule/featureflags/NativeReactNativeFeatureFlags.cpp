@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2c10805deab8ab90158b22988ac4d05f>>
+ * @generated SignedSource<<338577246f9d4f94953656a6992cbdda>>
  */
 
 /**
@@ -127,6 +127,11 @@ bool NativeReactNativeFeatureFlags::enableCustomFocusSearchOnClippedElementsAndr
 bool NativeReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS();
+}
+
+bool NativeReactNativeFeatureFlags::enableDedicatedInspectorThreadAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableDedicatedInspectorThreadAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync(

@@ -233,6 +233,16 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableDedicatedInspectorThreadAndroid: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Runs inspector (debugger) related code on a dedicated thread on Android.',
+        expectedReleaseValue: true,
+        purpose: 'release',
+      },
+      ossReleaseStage: 'none',
+    },
     enableDestroyShadowTreeRevisionAsync: {
       defaultValue: false,
       metadata: {
