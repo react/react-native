@@ -75,6 +75,21 @@ jobs:
           echo "HERMES_VERSION=$hermes_version"
 
   # ─── Apple prebuilds (release + nightly) ─────────────────────────
+  resolve_hermes_version:
+    needs: determine_mode
+    if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Resolve Hermes version
+        id: hermes-version
+        uses: ./.github/actions/resolve-hermes-version
+        with:
+          use-hermes-prebuilt: ${{ needs.determine_mode.outputs.mode == 'nightly' }}
+
   prebuild_apple_dependencies:
     needs: [determine_mode]
     if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
@@ -86,7 +101,7 @@ jobs:
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
 
   prebuild_react_native_core:
-    needs: [determine_mode, prebuild_apple_dependencies]
+    needs: [determine_mode, prebuild_apple_dependencies, resolve_hermes_version]
     if: needs.determine_mode.outputs.mode == 'release' || needs.determine_mode.outputs.mode == 'nightly'
     uses: ./.github/workflows/prebuild-ios-core.yml
     secrets:
@@ -94,8 +109,8 @@ jobs:
       REACT_ORG_CODE_SIGNING_P12_CERT_PWD: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
     with:
       allow-cache: ${{ needs.determine_mode.outputs.mode != 'release' }}
-      use-hermes-prebuilt: ${{ needs.determine_mode.outputs.mode == 'nightly' }}
-      version-type: ${{ needs.determine_mode.outputs.mode == 'nightly' && 'nightly' || '' }}
+      hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
+      version-type: ${{ needs.determine_mode.outputs.mode }}
 
   # ─── Android build (release + nightly) ───────────────────────────
   build_android:
@@ -139,6 +154,7 @@ jobs:
         build_android,
         prebuild_apple_dependencies,
         prebuild_react_native_core,
+        resolve_hermes_version,
       ]
     # Use always() so the explicit status checks below control the gating.
     if: |
@@ -147,7 +163,8 @@ jobs:
       needs.determine_mode.result == 'success' &&
       needs.build_android.result == 'success' &&
       needs.prebuild_apple_dependencies.result == 'success' &&
-      needs.prebuild_react_native_core.result == 'success'
+      needs.prebuild_react_native_core.result == 'success' &&
+      needs.resolve_hermes_version.result == 'success'
     runs-on: ubuntu-latest
     environment: npm-publish
     # `id-token: write` is required so the npm CLI can mint the OIDC
@@ -181,6 +198,7 @@ jobs:
         uses: ./.github/actions/build-npm-package
         with:
           release-type: ${{ needs.determine_mode.outputs.release-type }}
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
           gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
 
   # ─── Release-only: remove an unclosed Android staging repository
