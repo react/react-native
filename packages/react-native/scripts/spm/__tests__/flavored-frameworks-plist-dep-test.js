@@ -10,11 +10,11 @@
 
 'use strict';
 
-// Regression test for the fresh-consumer-app failure: `plist` is NOT a
-// dependency of the react-native package, so it only resolves inside this
-// monorepo via hoisting. A generated app running `spm add` gets
-// "Cannot find module 'plist'". flavored-frameworks.js must therefore never
-// require it — Info.plist parsing goes through plutil instead.
+// Regression test for the fresh-consumer-app failure: `plist` used to resolve
+// only inside this monorepo via hoisting, so a generated app running
+// `spm add` got "Cannot find module 'plist'". react-native now declares it, but
+// flavored-frameworks.js keeps parsing Info.plist through plutil and must keep
+// working without the module.
 jest.mock('plist', () => {
   throw new Error(
     "Cannot find module 'plist' — flavored-frameworks.js must not depend on it",

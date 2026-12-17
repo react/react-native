@@ -25,6 +25,7 @@
  *    framework-aware RCTLocalizedString loader resolves them via bundleForClass:.
  */
 
+const {syncTree, writeTree} = require('./file-tree');
 const fs = require('node:fs');
 const path = require('node:path');
 const plist = require('plist');
@@ -276,6 +277,36 @@ function collectLprojDirs(reactNativePath) {
 }
 
 /**
+ * The contents of `RCTI18nStrings.bundle`, keyed relative to the bundle: the
+ * React i18n .lproj dirs and an Info.plist. Empty when there are no locales.
+ *
+ * @type {(reactNativePath: string) => import('./types').TreeEntries}
+ */
+function i18nBundleEntries(reactNativePath) {
+  /** @type {import('./types').TreeEntries} */
+  const entries = new Map();
+  const lprojDirs = collectLprojDirs(reactNativePath);
+  for (const lproj of lprojDirs) {
+    for (const name of fs.readdirSync(lproj, {recursive: true})) {
+      const source = path.join(lproj, String(name));
+      if (!fs.statSync(source).isDirectory()) {
+        entries.set(path.join(path.basename(lproj), String(name)), {
+          kind: 'copy',
+          source,
+        });
+      }
+    }
+  }
+  if (lprojDirs.length > 0) {
+    entries.set('Info.plist', {
+      kind: 'contents',
+      contents: plist.build(i18nBundleInfoPlist()),
+    });
+  }
+  return entries;
+}
+
+/**
  * Builds `RCTI18nStrings.bundle` at `outBundlePath` from the React i18n .lproj
  * dirs + an Info.plist. Returns the number of locales copied (0 when there are
  * none, in which case nothing is written).
@@ -283,22 +314,54 @@ function collectLprojDirs(reactNativePath) {
  * @type {(reactNativePath: string, outBundlePath: string) => number}
  */
 function buildI18nStringsBundle(reactNativePath, outBundlePath) {
-  const lprojDirs = collectLprojDirs(reactNativePath);
-  if (lprojDirs.length === 0) {
+  const locales = collectLprojDirs(reactNativePath).length;
+  if (locales === 0) {
     return 0;
   }
   fs.rmSync(outBundlePath, {recursive: true, force: true});
-  fs.mkdirSync(outBundlePath, {recursive: true});
-  for (const lproj of lprojDirs) {
-    fs.cpSync(lproj, path.join(outBundlePath, path.basename(lproj)), {
-      recursive: true,
+  writeTree(outBundlePath, i18nBundleEntries(reactNativePath));
+  return locales;
+}
+
+// ---------------------------------------------------------------------------
+// Source builds
+// ---------------------------------------------------------------------------
+
+/**
+ * The resources React.framework carries, keyed relative to the framework
+ * root: PrivacyInfo.xcprivacy and RCTI18nStrings.bundle, each only when the
+ * source tree has something to put in it.
+ *
+ * @type {(reactNativePath: string) => import('./types').TreeEntries}
+ */
+function reactResourceEntries(reactNativePath) {
+  /** @type {import('./types').TreeEntries} */
+  const entries = new Map();
+  const privacyManifest = buildReactPrivacyManifest(reactNativePath);
+  if (privacyManifest != null) {
+    entries.set('PrivacyInfo.xcprivacy', {
+      kind: 'contents',
+      contents: serializePrivacyManifest(privacyManifest),
     });
   }
-  fs.writeFileSync(
-    path.join(outBundlePath, 'Info.plist'),
-    plist.build(i18nBundleInfoPlist()),
-  );
-  return lprojDirs.length;
+  for (const [relPath, entry] of i18nBundleEntries(reactNativePath)) {
+    entries.set(path.join('RCTI18nStrings.bundle', relPath), entry);
+  }
+  return entries;
+}
+
+/**
+ * Stages the resources React.framework carries into `outDir`, for a source
+ * build to bundle. Copies, not symlinks: the app embeds the bundle as it finds
+ * it, and a symlink would point outside the app. `outDir` is owned by this
+ * call: anything else in it is deleted, and unchanged entries are left
+ * untouched.
+ *
+ * @type {(reactNativePath: string, outDir: string) => import('./types').SyncStats}
+ */
+function stageReactResources(reactNativePath, outDir) {
+  const root = path.resolve(reactNativePath);
+  return syncTree(outDir, reactResourceEntries(root), {sourceRoots: [root]});
 }
 
 module.exports = {
@@ -312,4 +375,7 @@ module.exports = {
   i18nBundleInfoPlist,
   collectLprojDirs,
   buildI18nStringsBundle,
+  // source builds
+  reactResourceEntries,
+  stageReactResources,
 };
