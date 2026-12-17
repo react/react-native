@@ -88,6 +88,25 @@ type ModalBasePropsCore = {
   backdropColor?: ColorValue,
 
   /**
+   * Size the modal to its content and center it instead of filling the
+   * screen. The modal is not shown and `onShow` does not fire until the
+   * content measures to a positive width and height. Unless `transparent` is
+   * set, the screen behind the modal is dimmed.
+   *
+   * @default `false`
+   */
+  contentSized?: ?boolean,
+
+  /**
+   * Request closing on a press outside a content-sized modal.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   *
+   * @default `false`
+   */
+  allowOutsidePressDismissal?: ?boolean,
+
+  /**
    * A ref to the native Modal component.
    */
   modalRef?: React.RefSetter<ModalInstance>,
@@ -157,26 +176,6 @@ export type ModalPropsIOS = {
 };
 
 export type ModalPropsAndroid = {
-  /**
-   * Size the native window to its content instead of filling the parent.
-   * The window is not shown and `onShow` does not fire until the content
-   * measures to a positive width and height.
-   *
-   * @default `false`
-   * @platform android
-   */
-  contentSized?: ?boolean,
-
-  /**
-   * Request closing when Android detects an outside press on a content-sized window.
-   * The callback must update `visible` to dismiss the modal. Outside presses
-   * do not reach the presenting screen, even when dismissal is disabled.
-   *
-   * @default `false`
-   * @platform android
-   */
-  allowOutsidePressDismissal?: ?boolean,
-
   /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
@@ -328,8 +327,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
       }
     }
 
-    const isContentSized =
-      Platform.OS === 'android' && this.props.contentSized === true;
+    const isContentSized = this.props.contentSized === true;
     const contentHeight = isContentSized
       ? StyleSheet.flatten(this.props.style)?.height
       : null;
@@ -367,7 +365,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         animationType={animationType}
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
-        contentSized={Platform.OS === 'android' && this.props.contentSized}
+        contentSized={this.props.contentSized}
         allowOutsidePressDismissal={this.props.allowOutsidePressDismissal}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}

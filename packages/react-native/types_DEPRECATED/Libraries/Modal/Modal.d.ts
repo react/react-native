@@ -53,6 +53,21 @@ export interface ModalBaseProps {
    * A ref to the native Modal component.
    */
   modalRef?: React.RefObject<Modal | null> | undefined;
+
+  /**
+   * Sizes the modal to its content and centers it instead of filling the screen.
+   * The modal is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height. Unless `transparent` is set, the
+   * screen behind the modal is dimmed.
+   */
+  contentSized?: boolean | undefined;
+
+  /**
+   * Invokes `onRequestClose` on a press outside a content-sized modal.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   */
+  allowOutsidePressDismissal?: boolean | undefined;
 }
 
 export interface ModalPropsIOS {
@@ -96,22 +111,6 @@ export interface ModalPropsIOS {
 }
 
 export interface ModalPropsAndroid {
-  /**
-   * Sizes the Android window to its content instead of the parent window.
-   * The window is not shown and `onShow` does not fire until the content
-   * measures to a positive width and height.
-   * @platform android
-   */
-  contentSized?: boolean | undefined;
-
-  /**
-   * Invokes `onRequestClose` when Android detects an outside press on a content-sized window.
-   * The callback must update `visible` to dismiss the modal. Outside presses
-   * do not reach the presenting screen, even when dismissal is disabled.
-   * @platform android
-   */
-  allowOutsidePressDismissal?: boolean | undefined;
-
   /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */
