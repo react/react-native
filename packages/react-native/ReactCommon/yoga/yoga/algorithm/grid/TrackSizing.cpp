@@ -1103,18 +1103,26 @@ float TrackSizing::contentBasedMinimum(
     const GridItem& item,
     Dimension dimension,
     const ItemConstraint& itemConstraints) {
+  const float baselineShim =
+      dimension == Dimension::Height ? item.baselineShim : 0.0f;
   float result = measureItem(item, dimension, itemConstraints);
   auto fixedLimit = computeFixedTracksLimit(item, dimension);
   if (yoga::isDefined(fixedLimit)) {
-    // Limit the size to the stretch fit into the grid area when every track
-    // the item spans has a fixed maximum: the tracks less the item's margins
+    // Limit the size to the grid area less the margins and baseline shim when
+    // every track the item spans has a fixed maximum
     const float margin = item.node->style().computeMarginForAxis(
         dimension == Dimension::Width ? FlexDirection::Row
                                       : FlexDirection::Column,
         itemConstraints.containingBlockWidth);
-    result = std::min(result, std::max(0.0f, fixedLimit - margin));
+    const float minimumBorderBoxSize = baselineShim == 0.0f
+        ? 0.0f
+        : item.node->style().computePaddingAndBorderForDimension(
+              direction, dimension, itemConstraints.containingBlockWidth);
+    result = std::min(
+        result,
+        std::max(minimumBorderBoxSize, fixedLimit - margin - baselineShim));
   }
-  return result;
+  return result + baselineShim;
 }
 
 // https://www.w3.org/TR/css-grid-1/#limited-contribution
