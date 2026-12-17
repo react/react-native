@@ -294,7 +294,21 @@ class YG_EXPORT Style {
     grid_.ensure().autoFlow = value;
   }
 
+  const GridTemplateAreas& gridTemplateAreas() const {
+    return grid_.get().templateAreas;
+  }
+  GridTemplateAreas& mutableGridTemplateAreas() {
+    return grid_.ensure().templateAreas;
+  }
+
   // Grid Item Properties
+  const std::string& gridArea() const {
+    return grid_.get().area;
+  }
+  void setGridArea(std::string value) {
+    grid_.ensure().area = std::move(value);
+  }
+
   const GridLine& gridColumnStart() const {
     return grid_.get().columnStart;
   }

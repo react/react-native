@@ -12,6 +12,7 @@
 #include <yoga/enums/GridAutoFlow.h>
 #include <yoga/node/Node.h>
 #include <yoga/style/GridLine.h>
+#include <yoga/style/GridTemplateAreas.h>
 
 #include <algorithm>
 #include <array>
@@ -66,25 +67,59 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   const GridAutoFlow autoFlow = node->style().gridAutoFlow();
   const bool isColumnFlow =
       autoFlow == GridAutoFlow::Column || autoFlow == GridAutoFlow::ColumnDense;
+  // The lines of an item's placement. An item placed by name has the lines of
+  // its area (css-grid-1 §8.3). A name that no area has refers to implicit
+  // lines of that name, which every implicit line is taken to have. The first
+  // one is the line after the explicit grid's last, so the item goes in the
+  // second track past the explicit grid.
+  struct ItemLines {
+    GridLine columnStart;
+    GridLine columnEnd;
+    GridLine rowStart;
+    GridLine rowEnd;
+  };
+  const auto& templateAreas = node->style().gridTemplateAreas();
+  const auto firstImplicitColumnLine =
+      static_cast<int32_t>(explicitColumnCount) + 2;
+  const auto firstImplicitRowLine = static_cast<int32_t>(explicitRowCount) + 2;
+  const auto linesOf = [&](const Node* child) {
+    const auto& style = child->style();
+    ItemLines lines{
+        .columnStart = style.gridColumnStart(),
+        .columnEnd = style.gridColumnEnd(),
+        .rowStart = style.gridRowStart(),
+        .rowEnd = style.gridRowEnd()};
+    if (!style.gridArea().empty()) {
+      const auto* area = templateAreas.find(style.gridArea());
+      lines = area != nullptr
+          ? ItemLines{.columnStart = GridLine::fromInteger(area->columnStart), .columnEnd = GridLine::fromInteger(area->columnEnd), .rowStart = GridLine::fromInteger(area->rowStart), .rowEnd = GridLine::fromInteger(area->rowEnd)}
+          : ItemLines{
+                .columnStart = GridLine::fromInteger(firstImplicitColumnLine),
+                .columnEnd = GridLine::fromInteger(firstImplicitColumnLine + 1),
+                .rowStart = GridLine::fromInteger(firstImplicitRowLine),
+                .rowEnd = GridLine::fromInteger(firstImplicitRowLine + 1)};
+    }
+    if (isColumnFlow) {
+      std::swap(lines.columnStart, lines.rowStart);
+      std::swap(lines.columnEnd, lines.rowEnd);
+    }
+    return lines;
+  };
+  const auto columnStartOf = [&](const Node* child) {
+    return linesOf(child).columnStart;
+  };
+  const auto columnEndOf = [&](const Node* child) {
+    return linesOf(child).columnEnd;
+  };
+  const auto rowStartOf = [&](const Node* child) {
+    return linesOf(child).rowStart;
+  };
+  const auto rowEndOf = [&](const Node* child) {
+    return linesOf(child).rowEnd;
+  };
   if (isColumnFlow) {
     std::swap(explicitColumnCount, explicitRowCount);
   }
-  const auto columnStartOf = [&](const Node* child) -> const GridLine& {
-    return isColumnFlow ? child->style().gridRowStart()
-                        : child->style().gridColumnStart();
-  };
-  const auto columnEndOf = [&](const Node* child) -> const GridLine& {
-    return isColumnFlow ? child->style().gridRowEnd()
-                        : child->style().gridColumnEnd();
-  };
-  const auto rowStartOf = [&](const Node* child) -> const GridLine& {
-    return isColumnFlow ? child->style().gridColumnStart()
-                        : child->style().gridRowStart();
-  };
-  const auto rowEndOf = [&](const Node* child) -> const GridLine& {
-    return isColumnFlow ? child->style().gridColumnEnd()
-                        : child->style().gridRowEnd();
-  };
 
   auto maxColumnEnd = static_cast<int32_t>(explicitColumnCount);
   auto maxRowEnd = static_cast<int32_t>(explicitRowCount);

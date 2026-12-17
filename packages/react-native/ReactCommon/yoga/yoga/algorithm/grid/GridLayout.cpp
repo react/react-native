@@ -164,8 +164,15 @@ void calculateGridLayoutInternal(
       paddingAndBorderBlock,
       ownerHeight,
       ownerWidth);
+  // grid-template-areas can make the explicit grid larger than the track
+  // lists. The rows and columns it adds are sized by grid-auto-rows and
+  // grid-auto-columns, as implicit tracks are.
+  // https://www.w3.org/TR/css-grid-1/#explicit-grids
+  const auto& templateAreas = nodeStyle.gridTemplateAreas();
   auto placement = AutoPlacement::performAutoPlacement(
-      node, explicitColumns.size(), explicitRows.size());
+      node,
+      std::max(explicitColumns.size(), templateAreas.columnCount),
+      std::max(explicitRows.size(), templateAreas.rowCount));
   collapseEmptyAutoFitTracks(
       explicitColumns,
       nodeStyle.gridTemplateColumns(),
