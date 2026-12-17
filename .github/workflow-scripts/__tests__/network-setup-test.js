@@ -123,6 +123,44 @@ describe('network setup retries', () => {
     expect(args[1]).toContain('ReactCoreDebug.xcframework.tar.gz');
   });
 
+  it.each([
+    ['update', 2, 0],
+    ['install', 2, 0],
+    ['update', 3, 73],
+    ['install', 3, 73],
+    ['none', 0, 0],
+  ])('bounds apt %s retries after %s failures', (phase, failures, status) => {
+    executable('sudo', 'exec "$@"');
+    executable(
+      'apt',
+      `
+      count="$CI_TEST_COUNT-$1"
+      attempt=0
+      if [[ -f "$count" ]]; then attempt=$(cat "$count"); fi
+      attempt=$((attempt + 1))
+      echo "$attempt" > "$count"
+      echo "$*" >> "$CI_TEST_ARGS"
+      if [[ "$1" == "$CI_TEST_PHASE" && "$attempt" -le "$CI_TEST_FAILURES" ]]; then exit 73; fi
+      `,
+    );
+    expect(
+      run('build-fantom-runner', failures, {CI_TEST_PHASE: phase}).status,
+    ).toBe(status);
+    const attempts = command => {
+      const file = path.join(directory, `count-${command}`);
+      return fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
+    };
+    expect(attempts('update')).toBe(phase === 'update' ? 3 : 1);
+    expect(attempts('install')).toBe(
+      phase === 'update' && status !== 0 ? 0 : phase === 'install' ? 3 : 1,
+    );
+    if (attempts('install') > 0) {
+      expect(fs.readFileSync(path.join(directory, 'args'), 'utf8')).toContain(
+        'install -y git cmake openssl libssl-dev clang',
+      );
+    }
+  });
+
   it('propagates a downloader failure without repeating its retry budget', () => {
     networkCommand('npx');
     expect(run('setup-spm-artifacts', 3).status).toBe(73);
