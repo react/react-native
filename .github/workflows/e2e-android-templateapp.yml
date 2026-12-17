@@ -7,16 +7,45 @@ permissions:
 on:
   workflow_call:
     inputs:
+      flavors:
+        description: 'JSON array of configurations to test'
+        type: string
+        default: '["debug", "release"]'
+      previous-results:
+        description: 'Results retained from an earlier test attempt in this run'
+        type: string
+        default: '{}'
       fail-on-error:
         type: boolean
         default: false
       retry-attempt:
         type: number
         default: 0
+    # Only omitted configurations can reuse a prior pass. Missing results for
+    # configurations attempted in this run remain eligible for retry.
     outputs:
       status:
-        description: 'The result of the E2E tests (success or failure)'
-        value: ${{ jobs.test.outputs.debug-result == 'passed' && jobs.test.outputs.release-result == 'passed' && 'success' || 'failure' }}
+        description: 'Whether both configurations have passed E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'debug') && 'failed' || fromJSON(inputs.previous-results).debug)) == 'passed') &&
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'release') && 'failed' || fromJSON(inputs.previous-results).release)) == 'passed') &&
+            'success' || 'failure'
+          }}
+      results:
+        description: 'Test results for both configurations, including earlier attempts'
+        value: >-
+          ${{ format('{{"debug":"{0}","release":"{1}"}}',
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'debug') && 'failed' || fromJSON(inputs.previous-results).debug)) == 'passed') && 'passed' || 'failed',
+            ((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'release') && 'failed' || fromJSON(inputs.previous-results).release)) == 'passed') && 'passed' || 'failed') }}
+      failed-flavors:
+        description: 'JSON array of configurations that still need successful E2E'
+        value: >-
+          ${{
+            ((jobs.test.outputs.debug-result || (contains(fromJSON(inputs.flavors), 'debug') && 'failed' || fromJSON(inputs.previous-results).debug)) == 'passed') &&
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'release') && 'failed' || fromJSON(inputs.previous-results).release)) == 'passed') && '[]' || '["release"]') ||
+              (((jobs.test.outputs.release-result || (contains(fromJSON(inputs.flavors), 'release') && 'failed' || fromJSON(inputs.previous-results).release)) == 'passed') && '["debug"]' || '["debug","release"]')
+          }}
 
 jobs:
   test:
@@ -29,8 +58,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [debug, release]
+        flavor: ${{ fromJSON(inputs.flavors) }}
+    env:
+      TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
+      - name: Validate test configuration
+        id: validate-flavor
+        shell: bash
+        run: |
+          case "$TEST_FLAVOR" in
+            debug|release) ;;
+            *) echo '::error::Unsupported test configuration'; exit 1 ;;
+          esac
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup node.js
@@ -101,7 +140,7 @@ jobs:
           emulator-target: google_apis
           emulator-arch: x86_64
       - name: Store per-flow test state
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: ./.github/actions/upload-artifact
         with:
           name: e2e_android_templateapp_state_${{ matrix.flavor }}_arm64-v8a_NewArch
@@ -110,12 +149,14 @@ jobs:
           path: /tmp/maestro-android-state/results.json
       - name: Report status
         id: report-status
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
           TEST_OUTCOME: ${{ steps.run-tests.outcome }}
           FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          FLAVORS: ${{ inputs.flavors }}
+          PREVIOUS_RESULTS: ${{ inputs.previous-results }}
           # Keep step outputs out of the reporting environment.
           STEP_RESULTS: >-
             {
@@ -130,6 +171,9 @@ jobs:
             await reportJobResult({github, context, core,
               passed: process.env.SHOULD_RUN === 'false' || process.env.TEST_OUTCOME === 'success',
               failOnError: process.env.FAIL_ON_ERROR === 'true',
+              expectedFlavors: ['debug', 'release'],
+              flavors: JSON.parse(process.env.FLAVORS),
+              previousResults: JSON.parse(process.env.PREVIOUS_RESULTS),
               steps: JSON.parse(process.env.STEP_RESULTS),
               flavor: process.env.TEST_FLAVOR,
               runnerName: process.env.RUNNER_NAME,

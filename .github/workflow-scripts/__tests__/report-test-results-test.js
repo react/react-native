@@ -655,3 +655,64 @@ it('ignores Fantom failures recovered by a later retry', async () => {
   expect(core.warning).not.toHaveBeenCalled();
   expect(core.setFailed).not.toHaveBeenCalled();
 });
+
+it.each([
+  'e2e-ios-rntester.yml',
+  'e2e-android-rntester.yml',
+  'e2e-android-templateapp.yml',
+])(
+  'enforces final subset completeness through the reporting script in %s',
+  async filename => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const YAML = require('yaml');
+    const {runInNewContext} = require('node:vm');
+    const workflow = YAML.parse(
+      fs.readFileSync(
+        path.join(__dirname, '../../workflows', filename),
+        'utf8',
+      ),
+    );
+    const step = workflow.jobs.test.steps.find(
+      item => item.id === 'report-status',
+    );
+    expect(step.env.FLAVORS).toBe('${{ inputs.flavors }}');
+    expect(step.env.PREVIOUS_RESULTS).toBe('${{ inputs.previous-results }}');
+    const flavors = filename.includes('-ios-')
+      ? ['Debug', 'Release']
+      : ['debug', 'release'];
+    for (const flavor of flavors) {
+      const other = flavors.find(value => value !== flavor);
+      for (const previous of [{}, {[other]: 'passed'}]) {
+        const core = createCore();
+        await runInNewContext(`(async () => {${step.with.script}})()`, {
+          require: () => ({reportJobResult}),
+          core,
+          context,
+          github: createGithub([]),
+          process: {
+            env: {
+              FLAVORS: JSON.stringify([flavor]),
+              PREVIOUS_RESULTS: JSON.stringify(previous),
+              FAIL_ON_ERROR: 'true',
+              TEST_FLAVOR: flavor,
+              TEST_RESULT: 'passed',
+              SHOULD_RUN: 'false',
+              TEST_OUTCOME: 'success',
+              STEP_RESULTS: '{}',
+              JOB_STATUS: 'success',
+              GITHUB_RUN_ATTEMPT: '1',
+            },
+          },
+        });
+        expect(core.setFailed.mock.calls.length > 0).toBe(
+          previous[other] !== 'passed',
+        );
+        expect(core.setOutput).toHaveBeenCalledWith(
+          'status',
+          previous[other] === 'passed' ? 'success' : 'failure',
+        );
+      }
+    }
+  },
+);

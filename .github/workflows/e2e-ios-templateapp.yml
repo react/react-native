@@ -58,7 +58,17 @@ jobs:
       fail-fast: false
       matrix:
         flavor: ${{ fromJSON(inputs.flavors) }}
+    env:
+      TEST_FLAVOR: ${{ matrix.flavor }}
     steps:
+      - name: Validate test configuration
+        id: validate-flavor
+        shell: bash
+        run: |
+          case "$TEST_FLAVOR" in
+            Debug|Release) ;;
+            *) echo '::error::Unsupported test configuration'; exit 1 ;;
+          esac
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup node.js
@@ -140,7 +150,7 @@ jobs:
           path: /tmp/maestro-ios-state/results.json
       - name: Report status
         id: report-status
-        if: always()
+        if: ${{ always() && steps.validate-flavor.outcome == 'success' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           SHOULD_RUN: ${{ steps.test-state.outputs.should-run }}
