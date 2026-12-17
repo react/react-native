@@ -12,8 +12,16 @@ namespace facebook::react {
 void WeakFamilyRegistry::add(
     const ShadowNodeFamily::Shared& shadowNodeFamily) const {
   std::scoped_lock lock(familiesMutex_);
-  ShadowNodeFamily::Weak weakFamily = shadowNodeFamily;
-  families_[shadowNodeFamily->getSurfaceId()].push_back(weakFamily);
+  auto& families = families_[shadowNodeFamily->getSurfaceId()];
+  // A surface can live as long as the app, and an expired entry still holds
+  // the memory of its family, so drop expired entries before growing.
+  if (families.size() == families.capacity()) {
+    std::erase_if(families, [](const ShadowNodeFamily::Weak& family) {
+      return family.expired();
+    });
+    families.reserve(families.size() * 2);
+  }
+  families.push_back(shadowNodeFamily);
 }
 
 void WeakFamilyRegistry::removeFamiliesWithSurfaceId(
