@@ -11685,6 +11685,8 @@ enum facebook::yoga::FlexFactorInUse : uint8_t {
 }
 
 enum facebook::yoga::GridAutoFlow : uint8_t {
+  Column,
+  ColumnDense,
   Row,
   RowDense,
 }

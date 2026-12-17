@@ -60,13 +60,40 @@ AutoPlacement AutoPlacement::performAutoPlacement(
 
   int32_t minColumnStart = 0;
   int32_t minRowStart = 0;
+  // Column flow is row flow with the axes exchanged. In column flow the
+  // algorithm below runs on the transposed grid: what it calls a column is a
+  // row of the grid, and the placements are transposed back at the end.
+  const GridAutoFlow autoFlow = node->style().gridAutoFlow();
+  const bool isColumnFlow =
+      autoFlow == GridAutoFlow::Column || autoFlow == GridAutoFlow::ColumnDense;
+  if (isColumnFlow) {
+    std::swap(explicitColumnCount, explicitRowCount);
+  }
+  const auto columnStartOf = [&](const Node* child) -> const GridLine& {
+    return isColumnFlow ? child->style().gridRowStart()
+                        : child->style().gridColumnStart();
+  };
+  const auto columnEndOf = [&](const Node* child) -> const GridLine& {
+    return isColumnFlow ? child->style().gridRowEnd()
+                        : child->style().gridColumnEnd();
+  };
+  const auto rowStartOf = [&](const Node* child) -> const GridLine& {
+    return isColumnFlow ? child->style().gridColumnStart()
+                        : child->style().gridRowStart();
+  };
+  const auto rowEndOf = [&](const Node* child) -> const GridLine& {
+    return isColumnFlow ? child->style().gridColumnEnd()
+                        : child->style().gridRowEnd();
+  };
+
   auto maxColumnEnd = static_cast<int32_t>(explicitColumnCount);
   auto maxRowEnd = static_cast<int32_t>(explicitRowCount);
 
   // Dense packing places each item in the first free area, and sparse packing
   // in the first one after the items placed before it
   // https://www.w3.org/TR/css-grid-1/#auto-placement-algo
-  const bool isDense = node->style().gridAutoFlow() == GridAutoFlow::RowDense;
+  const bool isDense = autoFlow == GridAutoFlow::RowDense ||
+      autoFlow == GridAutoFlow::ColumnDense;
 
   // Records a placed grid area and updates the running grid bounds.
   const auto recordGridArea = [&](const AutoPlacementItem& area) {
@@ -94,10 +121,10 @@ AutoPlacement AutoPlacement::performAutoPlacement(
       continue;
     }
 
-    const auto& gridItemColumnStart = child->style().gridColumnStart();
-    const auto& gridItemColumnEnd = child->style().gridColumnEnd();
-    const auto& gridItemRowStart = child->style().gridRowStart();
-    const auto& gridItemRowEnd = child->style().gridRowEnd();
+    const auto& gridItemColumnStart = columnStartOf(child);
+    const auto& gridItemColumnEnd = columnEndOf(child);
+    const auto& gridItemRowStart = rowStartOf(child);
+    const auto& gridItemRowEnd = rowEndOf(child);
     const bool hasDefiniteColumn = isDefiniteLine(gridItemColumnStart) ||
         isDefiniteLine(gridItemColumnEnd);
     const bool hasDefiniteRow =
@@ -126,8 +153,8 @@ AutoPlacement AutoPlacement::performAutoPlacement(
     if (!isPlaceable(child)) {
       continue;
     }
-    const auto& gridItemColumnStart = child->style().gridColumnStart();
-    const auto& gridItemColumnEnd = child->style().gridColumnEnd();
+    const auto& gridItemColumnStart = columnStartOf(child);
+    const auto& gridItemColumnEnd = columnEndOf(child);
     if (isDefiniteLine(gridItemColumnStart) ||
         isDefiniteLine(gridItemColumnEnd)) {
       const auto columnPlacement = resolveLinePlacement(
@@ -135,8 +162,7 @@ AutoPlacement AutoPlacement::performAutoPlacement(
       minColumnStart = std::min(minColumnStart, columnPlacement.start);
       maxColumnEnd = std::max(maxColumnEnd, columnPlacement.end);
     } else if (
-        isDefiniteLine(child->style().gridRowStart()) ||
-        isDefiniteLine(child->style().gridRowEnd())) {
+        isDefiniteLine(rowStartOf(child)) || isDefiniteLine(rowEndOf(child))) {
       rowLockedItemCount++;
     }
   }
@@ -152,10 +178,10 @@ AutoPlacement AutoPlacement::performAutoPlacement(
       continue;
     }
 
-    const auto& gridItemColumnStart = child->style().gridColumnStart();
-    const auto& gridItemColumnEnd = child->style().gridColumnEnd();
-    const auto& gridItemRowStart = child->style().gridRowStart();
-    const auto& gridItemRowEnd = child->style().gridRowEnd();
+    const auto& gridItemColumnStart = columnStartOf(child);
+    const auto& gridItemColumnEnd = columnEndOf(child);
+    const auto& gridItemRowStart = rowStartOf(child);
+    const auto& gridItemRowEnd = rowEndOf(child);
     const bool hasDefiniteColumn = isDefiniteLine(gridItemColumnStart) ||
         isDefiniteLine(gridItemColumnEnd);
     const bool hasDefiniteRow =
@@ -206,8 +232,8 @@ AutoPlacement AutoPlacement::performAutoPlacement(
   // item without a definite column
   auto largestColumnSpan = 1;
   for (Node* child : node->getLayoutChildren()) {
-    const auto& gridItemColumnStart = child->style().gridColumnStart();
-    const auto& gridItemColumnEnd = child->style().gridColumnEnd();
+    const auto& gridItemColumnStart = columnStartOf(child);
+    const auto& gridItemColumnEnd = columnEndOf(child);
     if (isPlaceable(child) && !isDefiniteLine(gridItemColumnStart) &&
         !isDefiniteLine(gridItemColumnEnd)) {
       largestColumnSpan = std::max(
@@ -231,10 +257,10 @@ AutoPlacement AutoPlacement::performAutoPlacement(
       continue;
     }
 
-    const auto& gridItemColumnStart = child->style().gridColumnStart();
-    const auto& gridItemColumnEnd = child->style().gridColumnEnd();
-    const auto& gridItemRowStart = child->style().gridRowStart();
-    const auto& gridItemRowEnd = child->style().gridRowEnd();
+    const auto& gridItemColumnStart = columnStartOf(child);
+    const auto& gridItemColumnEnd = columnEndOf(child);
+    const auto& gridItemRowStart = rowStartOf(child);
+    const auto& gridItemRowEnd = rowEndOf(child);
     // Steps 1 and 2 placed every item with a definite row
     if (isDefiniteLine(gridItemRowStart) || isDefiniteLine(gridItemRowEnd)) {
       continue;
@@ -323,6 +349,15 @@ AutoPlacement AutoPlacement::performAutoPlacement(
         }
       }
     }
+  }
+
+  if (isColumnFlow) {
+    for (auto& item : items) {
+      std::swap(item.columnStart, item.rowStart);
+      std::swap(item.columnEnd, item.rowEnd);
+    }
+    std::swap(minColumnStart, minRowStart);
+    std::swap(maxColumnEnd, maxRowEnd);
   }
 
   return AutoPlacement{
