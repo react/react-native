@@ -263,8 +263,15 @@ void calculateGridLayoutInternal(
   auto blockDistribution = trackSizing.calculateContentDistribution(
       Dimension::Height, freeSpaceBlockAxis);
 
-  // The tracks overflow the content box
-  if (freeSpaceInlineAxis < 0.0f || freeSpaceBlockAxis < 0.0f) {
+  // The tracks overflow the content box. Distributing free space can leave the
+  // tracks a rounding error larger than the container they fill. The error
+  // grows with the sizes that are added, so the tolerance does too: 0.01px in a
+  // 1000px container.
+  const auto isOverflow = [](float freeSpace, float containerSize) {
+    return freeSpace < -1e-5f * std::max(1.0f, containerSize);
+  };
+  if (isOverflow(freeSpaceInlineAxis, containerInnerWidth) ||
+      isOverflow(freeSpaceBlockAxis, containerInnerHeight)) {
     node->setLayoutHadOverflow(true);
   }
 
