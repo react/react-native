@@ -116,6 +116,16 @@ class TrackSizing {
   // §11.5.1)
   enum class AffectedSize { BaseSize, GrowthLimit };
 
+  // The tracks that a step of css-grid-1 §11.5.1 distributes extra space to,
+  // among those an item spans, by their sizing function for the affected size
+  enum class AffectedTracks {
+    Intrinsic,
+    MaxContent,
+    // The max-content maximums, without the fit-content() tracks that have
+    // reached their limit
+    MaxContentBelowFitContentLimit,
+  };
+
   // The sizes of the tracks of one axis, as far as they are known while the
   // other axis is being sized, and the gap between them. Sizing the tracks of
   // an axis measures the items, and the size of an item can depend on the size
@@ -155,7 +165,8 @@ class TrackSizing {
   void distributeExtraSpaceAcrossSpannedTracks(
       Dimension dimension,
       const std::vector<ItemSizeContribution>& gridItemSizeContributions,
-      AffectedSize affectedSizeType);
+      AffectedSize affectedSizeType,
+      AffectedTracks affectedTracks);
 
   void distributeSpaceToFlexibleTracksForItems(
       Dimension dimension,
@@ -217,7 +228,13 @@ class TrackSizing {
       Dimension dimension,
       const ItemConstraint& itemConstraints);
 
-  float computeFixedTracksLimit(const GridItem& item, Dimension dimension);
+  // `fitContentIsFixed` counts the argument of a fit-content() maximum as a
+  // fixed limit, which a limited min-content contribution does (css-grid-1
+  // §11.5).
+  float computeFixedTracksLimit(
+      const GridItem& item,
+      Dimension dimension,
+      bool fitContentIsFixed = false);
 
   static bool isFixedSizingFunction(
       const StyleSizeLength& sizingFunction,
@@ -226,6 +243,16 @@ class TrackSizing {
   static bool isIntrinsicSizingFunction(
       const StyleSizeLength& sizingFunction,
       float referenceLength);
+
+  // Whether a max track sizing function takes max-content contributions.
+  // `auto` and `fit-content()` are treated as `max-content` there, which with
+  // no `min-content` is every intrinsic one.
+  static bool isMaxContentMaximum(
+      const StyleSizeLength& sizingFunction,
+      float referenceLength);
+
+  // https://www.w3.org/TR/css-grid-1/#valdef-grid-template-columns-fit-content
+  static void clampGrowthLimitToFitContent(GridTrack& track);
 
   static bool isAutoSizingFunction(
       const StyleSizeLength& sizingFunction,

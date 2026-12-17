@@ -638,6 +638,13 @@ GridTrackSize gridTrackSizeFromTypeAndValue(YGGridTrackType type, float value) {
       return GridTrackSize::auto_();
     case YGGridTrackTypeMinmax:
       return GridTrackSize::auto_();
+    case YGGridTrackTypeMaxContent:
+      return GridTrackSize::maxContent();
+    case YGGridTrackTypeFitContent:
+      // A limit is a length of zero or more
+      return value >= 0.0f && !yoga::isinf(value)
+          ? GridTrackSize::fitContent(value)
+          : GridTrackSize::auto_();
   }
   fatalWithMessage("Unknown YGGridTrackType");
 }
@@ -655,7 +662,10 @@ StyleSizeLength styleSizeLengthFromTypeAndValue(
     case YGGridTrackTypeAuto:
       return StyleSizeLength::ofAuto();
     case YGGridTrackTypeMinmax:
+    case YGGridTrackTypeFitContent:
       return StyleSizeLength::ofAuto();
+    case YGGridTrackTypeMaxContent:
+      return StyleSizeLength::ofMaxContent();
   }
   fatalWithMessage("Unknown YGGridTrackType");
 }
