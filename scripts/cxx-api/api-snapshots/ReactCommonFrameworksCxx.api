@@ -8630,8 +8630,10 @@ class facebook::yoga::TrackSizing {
   public bool hasPercentageTracks(facebook::yoga::Dimension dimension) const;
   public facebook::yoga::TrackSizing::ContentDistribution calculateContentDistribution(facebook::yoga::Dimension dimension, float freeSpace);
   public facebook::yoga::TrackSizing::ItemConstraint calculateItemConstraints(const facebook::yoga::GridItem& item, float containingBlockWidth, float containingBlockHeight);
+  public float getMinContentWidth() const;
   public float getTotalBaseSize(facebook::yoga::Dimension dimension);
   public void runGridSizingAlgorithm();
+  public void setContainerInnerWidth(float width);
 }
 
 struct facebook::yoga::TrackSizing::ContentDistribution {
