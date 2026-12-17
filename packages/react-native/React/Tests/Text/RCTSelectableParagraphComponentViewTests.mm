@@ -84,6 +84,7 @@ using facebook::react::TextShadowNode;
   [view finalizeUpdates:RNComponentViewUpdateMaskAll];
   auto paragraphView = (RCTParagraphComponentView *)view;
 
+  XCTAssertNil(paragraphView.contentView);
   XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
   XCTAssertGreaterThan(paragraphView.bounds.size.height, 0);
   XCTAssertEqualObjects(paragraphView.accessibilityLabel, @"Selectable paragraph link");
@@ -94,6 +95,26 @@ using facebook::react::TextShadowNode;
   XCTAssertEqual([paragraphView canPerformAction:@selector(copy:) withSender:nil], selectable);
   XCTAssertEqual(
       [paragraphView touchEventEmitterAtPoint:CGPointMake(1000, 1000)].get(), paragraph->getEventEmitter().get());
+
+  [paragraphView.layer displayIfNeeded];
+  XCTAssertNotNil(paragraphView.layer.contents);
+
+  // A props-only change can move text between the paragraph and an inner view.
+  auto decoratedProps = std::make_shared<ParagraphProps>(*paragraphProps);
+  decoratedProps->backgroundColor = facebook::react::whiteColor();
+  [view updateProps:decoratedProps oldProps:paragraphProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertNotNil(paragraphView.contentView);
+  [paragraphView.contentView.layer displayIfNeeded];
+  XCTAssertNotNil(paragraphView.contentView.layer.contents);
+  XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
+
+  [view updateProps:paragraphProps oldProps:decoratedProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertNil(paragraphView.contentView);
+  [paragraphView.layer displayIfNeeded];
+  XCTAssertNotNil(paragraphView.layer.contents);
+  XCTAssertEqualObjects(paragraphView.accessibilityLabel, @"Selectable paragraph link");
 
   auto nonSelectableProps = std::make_shared<ParagraphProps>(*paragraphProps);
   nonSelectableProps->isSelectable = false;
