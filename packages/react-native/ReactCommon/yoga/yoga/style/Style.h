@@ -978,14 +978,10 @@ class YG_EXPORT Style {
    * calculations.
    */
   FloatOptional resolve(StyleValueHandle handle, float referenceLength) const {
-    if (handle.isPoint()) {
-      return FloatOptional{pool_.getStoredValue(handle)};
+    if (!handle.isResolvableLength()) {
+      return FloatOptional{};
     }
-    if (handle.isPercent()) {
-      return FloatOptional{
-          pool_.getStoredValue(handle) * referenceLength * 0.01f};
-    }
-    return FloatOptional{};
+    return pool_.resolveLength(handle, referenceLength);
   }
 
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
