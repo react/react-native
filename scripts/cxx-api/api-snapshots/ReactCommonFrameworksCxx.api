@@ -1058,8 +1058,10 @@ class facebook::react::Error {
 
 class facebook::react::EventAnimationDriver {
   protected const facebook::react::Tag animatedValueTag_;
+  protected std::optional<double> constantValue_;
   protected std::vector<std::string> eventPath_;
   public EventAnimationDriver(const std::vector<std::string>& eventPath, facebook::react::Tag animatedValueTag);
+  public EventAnimationDriver(double constantValue, facebook::react::Tag animatedValueTag);
   public facebook::react::Tag getAnimatedNodeTag() const;
   public std::optional<double> getValueFromPayload(const facebook::react::EventPayload& eventPayload);
   public ~EventAnimationDriver() = default;

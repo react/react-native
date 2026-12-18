@@ -434,6 +434,44 @@ describe('Native Animated', () => {
       );
     });
 
+    it('should attach constant event mappings imperatively', () => {
+      const {Animated} = importModules();
+
+      const value = new Animated.Value(0);
+      const attachment = Animated.attachNativeEvent(
+        createViewInstance(),
+        'onTouchMove',
+        {animatedValue: value, constantValue: 9},
+      );
+
+      expect(NativeAnimatedModule.addAnimatedEventToView).toBeCalledWith(
+        1,
+        'onTouchMove',
+        {
+          animatedValueTag: value.__getNativeTag(),
+          constantValue: 9,
+        },
+      );
+
+      attachment.detach();
+      expect(NativeAnimatedModule.removeAnimatedEventFromView).toBeCalledWith(
+        1,
+        'onTouchMove',
+        value.__getNativeTag(),
+      );
+    });
+
+    it('should reject invalid constant event mappings', () => {
+      const {Animated} = importModules();
+
+      expect(() =>
+        Animated.attachNativeEvent(createViewInstance(), 'onTouchMove', {
+          animatedValue: new Animated.Value(0),
+          constantValue: Number.NaN,
+        }),
+      ).toThrowError(/finite constantValue/);
+    });
+
     it('should map AnimatedValueXY', async () => {
       const {Animated} = importModules();
 

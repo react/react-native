@@ -4129,20 +4129,6 @@ struct facebook::react::NativeResizeObserverNativeResizeObserverObserveOptions {
 }
 
 template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedModuleEventMapping& other) const;
-}
-
-template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedTurboModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedTurboModuleEventMapping& other) const;
-}
-
-template <typename P0, typename P1>
 struct facebook::react::NativeBlobModuleConstants {
   public P0 BLOB_URI_SCHEME;
   public P1 BLOB_URI_HOST;
@@ -4684,15 +4670,6 @@ struct facebook::react::NativeAnimatedModuleEndResultBridging {
 }
 
 template <typename T>
-struct facebook::react::NativeAnimatedModuleEventMappingBridging {
-  public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static T types;
-  public static facebook::jsi::Array nativeEventPathToJs(facebook::jsi::Runtime& rt, decltype(types.nativeEventPath) value);
-  public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static std::optional<double> animatedValueTagToJs(facebook::jsi::Runtime& rt, decltype(types.animatedValueTag) value);
-}
-
-template <typename T>
 struct facebook::react::NativeAnimatedTurboModuleEndResultBridging {
   public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
   public static T types;
@@ -4700,15 +4677,6 @@ struct facebook::react::NativeAnimatedTurboModuleEndResultBridging {
   public static double offsetToJs(facebook::jsi::Runtime& rt, decltype(types.offset) value);
   public static double valueToJs(facebook::jsi::Runtime& rt, decltype(types.value) value);
   public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-}
-
-template <typename T>
-struct facebook::react::NativeAnimatedTurboModuleEventMappingBridging {
-  public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static T types;
-  public static facebook::jsi::Array nativeEventPathToJs(facebook::jsi::Runtime& rt, decltype(types.nativeEventPath) value);
-  public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static std::optional<double> animatedValueTagToJs(facebook::jsi::Runtime& rt, decltype(types.animatedValueTag) value);
 }
 
 template <typename T>
