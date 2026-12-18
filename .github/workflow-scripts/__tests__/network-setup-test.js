@@ -53,61 +53,52 @@ describe('network setup retries', () => {
     );
   }
 
-  function run(action, failures = 0, extraEnv = {}) {
-    const definition = YAML.parse(
-      fs.readFileSync(path.join(actions, action, 'action.yml'), 'utf8'),
-    );
-    const script = definition.runs.steps.find(step => step.run).run;
-    return spawnSync(
-      '/bin/bash',
-      [
-        '-eo',
-        'pipefail',
-        '-c',
-        script.replaceAll(
-          '/tmp/spm-artifacts',
-          path.join(directory, 'artifacts'),
-        ),
-      ],
-      {
-        cwd: directory,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-          GITHUB_ACTION_PATH: path.join(actions, action),
-          GITHUB_OUTPUT: path.join(directory, 'output'),
-          CI_TEST_COUNT: path.join(directory, 'count'),
-          CI_TEST_ARGS: path.join(directory, 'args'),
-          CI_TEST_DELAYS: path.join(directory, 'delays'),
-          CI_TEST_FAILURES: String(failures),
-          CI_TEST_RESPONSE: '',
-          ...extraEnv,
-        },
+  function runBash(script, {args = [], failures = 0, actionPath} = {}) {
+    return spawnSync('/bin/bash', ['-eo', 'pipefail', '-s', '--', ...args], {
+      cwd: directory,
+      input: script,
+      encoding: 'utf8',
+      env: {
+        PATH: './bin:/usr/bin:/bin',
+        GITHUB_ACTION_PATH: actionPath,
+        GITHUB_OUTPUT: path.join(directory, 'output'),
+        CI_TEST_COUNT: path.join(directory, 'count'),
+        CI_TEST_ARGS: path.join(directory, 'args'),
+        CI_TEST_DELAYS: path.join(directory, 'delays'),
+        CI_TEST_FAILURES: String(failures),
+        CI_TEST_RESPONSE: '',
       },
-    );
+    });
   }
 
-  it.each([0, 1, 2, 3])(
-    'handles %s failed Yarn attempts inside the install step',
-    failures => {
-      networkCommand('yarn');
-      const result = run('yarn-install', failures);
-      expect(result.status).toBe(failures < 3 ? 0 : 73);
-      expect(
-        Number(fs.readFileSync(path.join(directory, 'count'), 'utf8')),
-      ).toBe(Math.min(failures + 1, 3));
-      const args = fs.readFileSync(path.join(directory, 'args'), 'utf8');
-      expect(args).toContain('install --non-interactive --frozen-lockfile');
-      if (failures > 0) {
-        expect(fs.readFileSync(path.join(directory, 'delays'), 'utf8')).toBe(
-          failures > 1 ? '10\n20\n' : '10\n',
-        );
-      } else {
-        expect(fs.existsSync(path.join(directory, 'delays'))).toBe(false);
-      }
-    },
-  );
+  function run(action, failures = 0) {
+    const actionPath = path.join(actions, action);
+    const definition = YAML.parse(
+      fs.readFileSync(path.join(actionPath, 'action.yml'), 'utf8'),
+    );
+    const script = definition.runs.steps.find(step => step.run).run;
+    return runBash(script.replaceAll('/tmp/spm-artifacts', './artifacts'), {
+      failures,
+      actionPath,
+    });
+  }
+
+  function runRetry(args, failures = 0) {
+    const script = fs.readFileSync(
+      path.join(__dirname, '../retry-command.sh'),
+      'utf8',
+    );
+    return runBash(script, {args, failures});
+  }
+
+  it('retries a transient failure in the Yarn install step', () => {
+    networkCommand('yarn');
+    expect(run('yarn-install', 1).status).toBe(0);
+    expect(fs.readFileSync(path.join(directory, 'count'), 'utf8')).toBe('2\n');
+    expect(fs.readFileSync(path.join(directory, 'args'), 'utf8')).toContain(
+      'install --non-interactive --frozen-lockfile',
+    );
+  });
 
   it('stages both SwiftPM configurations without retrying the downloader', () => {
     networkCommand('npx');
@@ -123,42 +114,27 @@ describe('network setup retries', () => {
     expect(args[1]).toContain('ReactCoreDebug.xcframework.tar.gz');
   });
 
-  it.each([
-    ['update', 2, 0],
-    ['install', 2, 0],
-    ['update', 3, 73],
-    ['install', 3, 73],
-    ['none', 0, 0],
-  ])('bounds apt %s retries after %s failures', (phase, failures, status) => {
-    executable('sudo', 'exec "$@"');
-    executable(
-      'apt',
-      `
-      count="$CI_TEST_COUNT-$1"
-      attempt=0
-      if [[ -f "$count" ]]; then attempt=$(cat "$count"); fi
-      attempt=$((attempt + 1))
-      echo "$attempt" > "$count"
-      echo "$*" >> "$CI_TEST_ARGS"
-      if [[ "$1" == "$CI_TEST_PHASE" && "$attempt" -le "$CI_TEST_FAILURES" ]]; then exit 73; fi
-      `,
+  it.each([0, 1, 2, 3])('retries a command that fails %s times', failures => {
+    networkCommand('download-fixture');
+    const result = runRetry(['download-fixture'], failures);
+    expect(result.status).toBe(failures < 3 ? 0 : 73);
+    expect(fs.readFileSync(path.join(directory, 'count'), 'utf8').trim()).toBe(
+      String(Math.min(failures + 1, 3)),
     );
-    expect(
-      run('build-fantom-runner', failures, {CI_TEST_PHASE: phase}).status,
-    ).toBe(status);
-    const attempts = command => {
-      const file = path.join(directory, `count-${command}`);
-      return fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
-    };
-    expect(attempts('update')).toBe(phase === 'update' ? 3 : 1);
-    expect(attempts('install')).toBe(
-      phase === 'update' && status !== 0 ? 0 : phase === 'install' ? 3 : 1,
-    );
-    if (attempts('install') > 0) {
-      expect(fs.readFileSync(path.join(directory, 'args'), 'utf8')).toContain(
-        'install -y git cmake openssl libssl-dev clang',
+    const delays = path.join(directory, 'delays');
+    if (failures === 0) {
+      expect(fs.existsSync(delays)).toBe(false);
+    } else {
+      expect(fs.readFileSync(delays, 'utf8')).toBe(
+        failures === 1 ? '10\n' : '10\n20\n',
       );
     }
+  });
+
+  it('rejects an empty network command instead of silently succeeding', () => {
+    const result = runRetry([]);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toContain('Usage:');
   });
 
   it('propagates a downloader failure without repeating its retry budget', () => {
@@ -170,14 +146,20 @@ describe('network setup retries', () => {
   });
 });
 
-it('rejects an empty network command instead of silently succeeding', () => {
-  const result = spawnSync(
-    '/bin/bash',
-    [path.join(__dirname, '../retry-command.sh')],
-    {encoding: 'utf8'},
-  );
-  expect(result.status).toBe(64);
-  expect(result.stderr).toContain('Usage:');
+it('uses the same compiler for the Fantom runner and ReactCommon C++ tests', () => {
+  const readYaml = file =>
+    YAML.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
+  const fantom = readYaml('../../actions/build-fantom-runner/action.yml');
+  const workflow = readYaml('../../workflows/test-all.yml');
+  const compilerEnv = steps =>
+    steps.find(step => step.env?.CC && step.env?.CXX)?.env;
+  const cxxEnv = compilerEnv(workflow.jobs.test_react_common_cxx.steps);
+
+  expect(cxxEnv).toBeDefined();
+  expect(compilerEnv(fantom.runs.steps)).toMatchObject({
+    CC: cxxEnv.CC,
+    CXX: cxxEnv.CXX,
+  });
 });
 
 it.each(['HEAD', 'main', '0.89-stable'])(
