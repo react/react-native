@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<36b07d397dc08ee97d3b6d9e29151837>>
+ * @generated SignedSource<<910e3a13a8440f4e822dc1d57b691e91>>
  */
 
 /**
@@ -33,8 +33,6 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool deferPreparedLayoutReactTagsToMountAndroid() = 0;
   virtual bool deferTextInputTruncationIOS() = 0;
   virtual bool disableEarlyViewCommandExecution() = 0;
-  virtual bool disableIdleEventDispatchFrameCallbackRearmAndroid() = 0;
-  virtual bool disableIdleMountItemFrameCallbackRearmAndroid() = 0;
   virtual bool disableMountItemReorderingAndroid() = 0;
   virtual bool enableAccessibilityOrder() = 0;
   virtual bool enableAccumulatedUpdatesInRawPropsAndroid() = 0;
@@ -59,6 +57,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableIOSTextBaselineOffsetPerLine() = 0;
   virtual bool enableIOSTextStorageWithoutNotifications() = 0;
   virtual bool enableIOSViewClipToPaddingBox() = 0;
+  virtual bool enableIdleAnimationFrameStopAndroid() = 0;
   virtual bool enableImagePrefetchingAndroid() = 0;
   virtual bool enableImagePrepareForDisplayIOS() = 0;
   virtual bool enableImageTransparentTintColor() = 0;

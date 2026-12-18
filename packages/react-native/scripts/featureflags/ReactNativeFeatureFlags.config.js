@@ -114,28 +114,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    disableIdleEventDispatchFrameCallbackRearmAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2026-09-07',
-        description:
-          'Make the batched-event-dispatch Choreographer frame callback one-shot on Android instead of re-posting itself every frame',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'experimental',
-    },
-    disableIdleMountItemFrameCallbackRearmAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2026-09-07',
-        description:
-          'Stop re-arming the DISPATCH_UI Choreographer frame callback at vsync rate while no mount items are pending on Android; queueing new items re-arms it',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'experimental',
-    },
     disableMountItemReorderingAndroid: {
       defaultValue: false,
       metadata: {
@@ -389,6 +367,17 @@ const definitions: FeatureFlagDefinitions = {
       metadata: {
         dateAdded: '2024-08-30',
         description: 'iOS Views will clip to their padding box vs border box',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIdleAnimationFrameStopAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-16',
+        description:
+          'Stop the Android Fabric frame callback while the shared animation backend has no running animation, and wake it when one starts, instead of re-posting it every frame.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<10e73a8c2af2027f4bce754c677ad839>>
+ * @generated SignedSource<<cdb631270d057fddc4051965d4e949b0>>
  */
 
 /**
@@ -49,10 +49,6 @@ class NativeReactNativeFeatureFlags
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 
   bool disableEarlyViewCommandExecution(jsi::Runtime& runtime);
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid(jsi::Runtime& runtime);
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime& runtime);
 
   bool disableMountItemReorderingAndroid(jsi::Runtime& runtime);
 
@@ -101,6 +97,8 @@ class NativeReactNativeFeatureFlags
   bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
 
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
+
+  bool enableIdleAnimationFrameStopAndroid(jsi::Runtime& runtime);
 
   bool enableImagePrefetchingAndroid(jsi::Runtime& runtime);
 

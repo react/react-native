@@ -1374,6 +1374,14 @@ void FabricMountingManager::onAllAnimationsComplete() {
   allAnimationsCompleteJNI(javaUIManager_);
 }
 
+void FabricMountingManager::onAnimationBackendResumed() {
+  static auto animationBackendResumedJNI =
+      JFabricUIManager::javaClassStatic()->getMethod<void()>(
+          "onAnimationBackendResumed");
+
+  animationBackendResumedJNI(javaUIManager_);
+}
+
 void FabricMountingManager::synchronouslyUpdateViewOnUIThread(
     Tag viewTag,
     const folly::dynamic& props) {

@@ -115,6 +115,26 @@ TEST_F(AndroidEventBeatTest, testTickConsumesOnlyOnePendingBeat) {
   EXPECT_EQ(beatCallbackCount, 1);
 }
 
+TEST_F(AndroidEventBeatTest, testTickPreservesRequestMadeWhileInducing) {
+  auto owner = std::make_shared<int>(1);
+  auto eventBeat = makeEventBeat(owner);
+  int beatCallbackCount = 0;
+  eventBeat->setBeatCallback(
+      [&beatCallbackCount](jsi::Runtime& /*runtime*/) { ++beatCallbackCount; });
+  eventBeat->unstable_setInduceCallback([&]() {
+    if (beatCallbackCount == 0) {
+      eventBeat->EventBeat::request();
+    }
+  });
+
+  EventBeatTestAccess::markRequested(*eventBeat);
+  eventBeat->tick();
+  EXPECT_EQ(beatCallbackCount, 1);
+
+  eventBeat->tick();
+  EXPECT_EQ(beatCallbackCount, 2);
+}
+
 TEST_F(AndroidEventBeatTest, testTickDoesNotRunBeatCallbackAfterOwnerExpires) {
   auto owner = std::make_shared<int>(1);
   auto eventBeat = makeEventBeat(owner);

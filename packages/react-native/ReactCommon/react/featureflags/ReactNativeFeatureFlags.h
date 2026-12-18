@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e61465736fdceec76487348fc264a0e9>>
+ * @generated SignedSource<<fe82d303949fd764de2342aff331584f>>
  */
 
 /**
@@ -70,16 +70,6 @@ class ReactNativeFeatureFlags {
    * Dispatch view commands in mount item order.
    */
   RN_EXPORT static bool disableEarlyViewCommandExecution();
-
-  /**
-   * Make the batched-event-dispatch Choreographer frame callback one-shot on Android instead of re-posting itself every frame
-   */
-  RN_EXPORT static bool disableIdleEventDispatchFrameCallbackRearmAndroid();
-
-  /**
-   * Stop re-arming the DISPATCH_UI Choreographer frame callback at vsync rate while no mount items are pending on Android; queueing new items re-arms it
-   */
-  RN_EXPORT static bool disableIdleMountItemFrameCallbackRearmAndroid();
 
   /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
@@ -200,6 +190,11 @@ class ReactNativeFeatureFlags {
    * iOS Views will clip to their padding box vs border box
    */
   RN_EXPORT static bool enableIOSViewClipToPaddingBox();
+
+  /**
+   * Stop the Android Fabric frame callback while the shared animation backend has no running animation, and wake it when one starts, instead of re-posting it every frame.
+   */
+  RN_EXPORT static bool enableIdleAnimationFrameStopAndroid();
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

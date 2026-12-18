@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3fb487deb2b0ffd42d5d7a48bbf661b2>>
+ * @generated SignedSource<<934e689d3a73eb0df5753374f9da23dd>>
  */
 
 /**
@@ -99,24 +99,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableEarlyViewCommandExecution();
-  }
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    auto value = values_["disableIdleEventDispatchFrameCallbackRearmAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableIdleEventDispatchFrameCallbackRearmAndroid();
-  }
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid() override {
-    auto value = values_["disableIdleMountItemFrameCallbackRearmAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableIdleMountItemFrameCallbackRearmAndroid();
   }
 
   bool disableMountItemReorderingAndroid() override {
@@ -333,6 +315,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSViewClipToPaddingBox();
+  }
+
+  bool enableIdleAnimationFrameStopAndroid() override {
+    auto value = values_["enableIdleAnimationFrameStopAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIdleAnimationFrameStopAndroid();
   }
 
   bool enableImagePrefetchingAndroid() override {

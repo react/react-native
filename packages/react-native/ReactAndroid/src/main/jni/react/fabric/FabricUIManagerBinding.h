@@ -129,7 +129,7 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
 
   void driveCxxAnimations();
 
-  void driveAnimationBackend(jlong frameTimeNanos);
+  jboolean driveAnimationBackend(jlong frameTimeNanos);
 
   void drainPreallocateViewsQueue();
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bad2942f74d7ba797cc176fedc778b91>>
+ * @generated SignedSource<<62a3b0f7cab9c9d34e415b78215c7077>>
  */
 
 /**
@@ -50,14 +50,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableEarlyViewCommandExecution() override {
-    return false;
-  }
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    return false;
-  }
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid() override {
     return false;
   }
 
@@ -154,6 +146,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSViewClipToPaddingBox() override {
+    return false;
+  }
+
+  bool enableIdleAnimationFrameStopAndroid() override {
     return false;
   }
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<439f14519205273bc19a195ede1ae8b8>>
+ * @generated SignedSource<<f3e2575558c571136a25346e97870c2d>>
  */
 
 /**
@@ -40,8 +40,6 @@ class ReactNativeFeatureFlagsAccessor {
   bool deferPreparedLayoutReactTagsToMountAndroid();
   bool deferTextInputTruncationIOS();
   bool disableEarlyViewCommandExecution();
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid();
-  bool disableIdleMountItemFrameCallbackRearmAndroid();
   bool disableMountItemReorderingAndroid();
   bool enableAccessibilityOrder();
   bool enableAccumulatedUpdatesInRawPropsAndroid();
@@ -66,6 +64,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableIOSTextBaselineOffsetPerLine();
   bool enableIOSTextStorageWithoutNotifications();
   bool enableIOSViewClipToPaddingBox();
+  bool enableIdleAnimationFrameStopAndroid();
   bool enableImagePrefetchingAndroid();
   bool enableImagePrepareForDisplayIOS();
   bool enableImageTransparentTintColor();
@@ -152,7 +151,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 107> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 106> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -160,8 +159,6 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> deferPreparedLayoutReactTagsToMountAndroid_;
   std::atomic<std::optional<bool>> deferTextInputTruncationIOS_;
   std::atomic<std::optional<bool>> disableEarlyViewCommandExecution_;
-  std::atomic<std::optional<bool>> disableIdleEventDispatchFrameCallbackRearmAndroid_;
-  std::atomic<std::optional<bool>> disableIdleMountItemFrameCallbackRearmAndroid_;
   std::atomic<std::optional<bool>> disableMountItemReorderingAndroid_;
   std::atomic<std::optional<bool>> enableAccessibilityOrder_;
   std::atomic<std::optional<bool>> enableAccumulatedUpdatesInRawPropsAndroid_;
@@ -186,6 +183,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableIOSTextBaselineOffsetPerLine_;
   std::atomic<std::optional<bool>> enableIOSTextStorageWithoutNotifications_;
   std::atomic<std::optional<bool>> enableIOSViewClipToPaddingBox_;
+  std::atomic<std::optional<bool>> enableIdleAnimationFrameStopAndroid_;
   std::atomic<std::optional<bool>> enableImagePrefetchingAndroid_;
   std::atomic<std::optional<bool>> enableImagePrepareForDisplayIOS_;
   std::atomic<std::optional<bool>> enableImageTransparentTintColor_;

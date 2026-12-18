@@ -569,6 +569,7 @@ public class FabricUIManager
         && ReactNativeNewArchitectureFeatureFlags.useFabricInterop()) {
       InteropUIBlockListener listener = getInteropUIBlockListener();
       listener.addUIBlock(block);
+      mDispatchUIFrameCallback.schedule();
     }
   }
 
@@ -1229,6 +1230,7 @@ public class FabricUIManager
       }
     } else {
       mPendingReactRevisionMerges.add(surfaceId);
+      mDispatchUIFrameCallback.schedule();
     }
   }
 
@@ -1437,6 +1439,9 @@ public class FabricUIManager
             !canCoalesceEvent
                 || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
         if (shouldDispatch) {
+          if (canCoalesceEvent) {
+            mDispatchUIFrameCallback.schedule();
+          }
           eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         }
         return;
@@ -1636,17 +1641,21 @@ public class FabricUIManager
   @AnyThread
   public void onAnimationStarted() {
     mDriveCxxAnimations = true;
-    if (ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()) {
-      // A C++ animation session may begin while the DISPATCH_UI frame callback is disarmed at
-      // idle and no mount items are pending yet; re-arm it for the first tick.
-      mDispatchUIFrameCallback.schedule();
-    }
+    mDispatchUIFrameCallback.schedule();
   }
 
   // Called from Binding.cpp
   @AnyThread
   public void onAllAnimationsComplete() {
     mDriveCxxAnimations = false;
+  }
+
+  // Called from Binding.cpp
+  @AnyThread
+  public void onAnimationBackendResumed() {
+    if (ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid()) {
+      mDispatchUIFrameCallback.schedule();
+    }
   }
 
   @Override
@@ -1820,6 +1829,16 @@ public class FabricUIManager
       mIsScheduled = false;
     }
 
+    // With the shared animation backend and `enableIdleAnimationFrameStopAndroid`, C++ Native
+    // Animated runs through the backend, which re-arms the callback only while it is active.
+    // Otherwise native animations keep the callback running every frame.
+    private boolean stopFrameAtAnimationIdle() {
+      if (ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+        return ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid();
+      }
+      return !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
+    }
+
     @Override
     @UiThread
     @ThreadConfined(UI)
@@ -1871,23 +1890,20 @@ public class FabricUIManager
         mIsMountingEnabled = false;
         throw ex;
       } finally {
-        // Keep the Choreographer armed while items remain pending or a C++ animation driver
-        // needs per-frame ticks from this callback (driveCxxAnimations and
-        // driveAnimationBackend run here). Queueing new items re-arms it via
-        // MountItemDispatcher.onItemsQueued, and onAnimationStarted re-arms it when the C++
-        // side begins an animation session. The two flags below drive animations from this
-        // callback unconditionally, so they disable the idle optimization entirely.
-        if (!ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()
-            || mMountItemDispatcher.hasPendingItems()
+        // New mount work re-arms the callback. Keep it running while animation drivers
+        // still need per-frame ticks or mount work is pending.
+        if (mMountItemDispatcher.hasPendingItems()
             || mDriveCxxAnimations
-            || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
-            || ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+            || !stopFrameAtAnimationIdle()) {
           schedule();
         }
       }
 
-      if (ReactNativeFeatureFlags.useSharedAnimatedBackend() && mBinding != null) {
-        mBinding.driveAnimationBackend(frameTimeNanos);
+      if (ReactNativeFeatureFlags.useSharedAnimatedBackend()
+          && mBinding != null
+          && mBinding.driveAnimationBackend(frameTimeNanos)
+          && ReactNativeFeatureFlags.enableIdleAnimationFrameStopAndroid()) {
+        schedule();
       }
 
       mSynchronousEvents.clear();

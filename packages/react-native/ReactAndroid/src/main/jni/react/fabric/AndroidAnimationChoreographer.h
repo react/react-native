@@ -9,14 +9,19 @@
 
 #include <react/renderer/animationbackend/AnimationChoreographer.h>
 #include <atomic>
+#include <functional>
 
 namespace facebook::react {
 
 class AndroidAnimationChoreographer : public AnimationChoreographer {
  public:
+  // `onResume` wakes the platform frame callback, which stops while paused.
+  explicit AndroidAnimationChoreographer(std::function<void()> onResume) : onResume_(std::move(onResume)) {}
+
   void resume() override
   {
     active_.store(true);
+    onResume_();
   }
 
   void pause() override
@@ -24,15 +29,18 @@ class AndroidAnimationChoreographer : public AnimationChoreographer {
     active_.store(false);
   }
 
-  void onAnimationFrameIfActive(AnimationTimestamp timestamp) const
+  // Returns whether the backend still needs frames after this one.
+  bool onAnimationFrameIfActive(AnimationTimestamp timestamp) const
   {
     if (active_.load()) {
       onAnimationFrame(timestamp);
     }
+    return active_.load();
   }
 
  private:
   std::atomic_bool active_{false};
+  std::function<void()> onResume_;
 };
 
 } // namespace facebook::react
