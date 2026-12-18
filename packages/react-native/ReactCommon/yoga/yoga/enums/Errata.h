@@ -28,6 +28,7 @@ enum class Errata : uint32_t {
   ContentSizedPercentWidthUnresolved = YGErrataContentSizedPercentWidthUnresolved,
   FlexItemPercentMinMaxAgainstContainerOwner = YGErrataFlexItemPercentMinMaxAgainstContainerOwner,
   FlexAspectRatioUsesBorderBox = YGErrataFlexAspectRatioUsesBorderBox,
+  FlexAspectRatioOverridesCrossSize = YGErrataFlexAspectRatioOverridesCrossSize,
   All = YGErrataAll,
   Classic = YGErrataClassic,
 };

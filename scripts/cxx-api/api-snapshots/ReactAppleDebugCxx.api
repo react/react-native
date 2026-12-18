@@ -8252,8 +8252,11 @@ concept facebook::yoga::Enumeration = std::is_enum_v<EnumT>;
 template <typename EnumT>
 concept facebook::yoga::HasOrdinality = (facebook::yoga::ordinalCount<EnumT>()> 0);
 YGLogger facebook::yoga::getDefaultLogger();
+bool facebook::yoga::aspectRatioRespectsCrossSize(const facebook::yoga::Node* child);
 bool facebook::yoga::calculateLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
 bool facebook::yoga::canSkipHeightFitContent(const facebook::yoga::Node *const root);
+bool facebook::yoga::canStretchAspectRatioItemForBasis(const facebook::yoga::Node* node, facebook::yoga::Node* child, const facebook::yoga::FlexDirection crossAxis, const facebook::yoga::Direction direction, const float ownerCrossSize);
+bool facebook::yoga::canStretchIndefiniteCrossSize(const facebook::yoga::Node* node, const facebook::yoga::Node* child, const facebook::yoga::FlexDirection crossAxis);
 bool facebook::yoga::canUseCachedMeasurement(facebook::yoga::SizingMode widthMode, float availableWidth, facebook::yoga::SizingMode heightMode, float availableHeight, facebook::yoga::SizingMode lastWidthMode, float lastAvailableWidth, facebook::yoga::SizingMode lastHeightMode, float lastAvailableHeight, float lastComputedWidth, float lastComputedHeight, float marginRow, float marginColumn, const facebook::yoga::Config* config);
 bool facebook::yoga::configUpdateInvalidatesLayout(const facebook::yoga::Config& oldConfig, const facebook::yoga::Config& newConfig);
 bool facebook::yoga::hasAutoHorizontalMargin(const facebook::yoga::Style& style);
@@ -8262,12 +8265,14 @@ bool facebook::yoga::hasItemWithConflictingWidthBounds(const facebook::yoga::Nod
 bool facebook::yoga::hasNonZeroFlex(const facebook::yoga::Node& node);
 bool facebook::yoga::hasNonZeroVerticalSpacing(const facebook::yoga::Style& style);
 bool facebook::yoga::hasPercentageLength(const facebook::yoga::Style& style);
-bool facebook::yoga::hasStretchableCrossSize(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const facebook::yoga::FlexDirection crossAxis, const float availableInnerCrossDim);
+bool facebook::yoga::hasStretchableAspectRatioCrossSize(facebook::yoga::Node* child, facebook::yoga::FlexDirection crossAxis, float availableInnerCrossDim);
+bool facebook::yoga::hasStretchableCrossSize(const facebook::yoga::Node* node, facebook::yoga::Node* child, const facebook::yoga::FlexDirection crossAxis, const float availableInnerCrossDim);
 bool facebook::yoga::inexactEquals(const facebook::yoga::StyleLength& a, const facebook::yoga::StyleLength& b);
 bool facebook::yoga::inexactEquals(const facebook::yoga::StyleSizeLength& a, const facebook::yoga::StyleSizeLength& b);
 bool facebook::yoga::inexactEquals(double a, double b);
 bool facebook::yoga::inexactEquals(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
 bool facebook::yoga::inexactEquals(float a, float b);
+bool facebook::yoga::isAutomaticCrossSize(const facebook::yoga::Node* child, facebook::yoga::FlexDirection crossAxis);
 bool facebook::yoga::isBaselineLayout(const facebook::yoga::Node* node);
 bool facebook::yoga::isColumn(const facebook::yoga::FlexDirection flexDirection);
 bool facebook::yoga::isColumnStretchEdge(const facebook::yoga::Node *const owner, const facebook::yoga::Node *const child);
@@ -8859,6 +8864,7 @@ enum facebook::yoga::Errata : uint32_t {
   Classic,
   ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
+  FlexAspectRatioOverridesCrossSize,
   FlexAspectRatioUsesBorderBox,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,

@@ -110,7 +110,8 @@ class YG_EXPORT Config : public ::YGConfig {
       Errata::PercentHeightAgainstIndefiniteOwner |
       Errata::ContentSizedPercentWidthUnresolved |
       Errata::FlexItemPercentMinMaxAgainstContainerOwner |
-      Errata::FlexAspectRatioUsesBorderBox;
+      Errata::FlexAspectRatioUsesBorderBox |
+      Errata::FlexAspectRatioOverridesCrossSize;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };

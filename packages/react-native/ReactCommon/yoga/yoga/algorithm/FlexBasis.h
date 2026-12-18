@@ -88,21 +88,48 @@ inline bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
   return false;
 }
 
+inline bool aspectRatioRespectsCrossSize(const yoga::Node* child) {
+  return child->style().aspectRatio().isDefined() &&
+      !child->hasErrata(Errata::FlexAspectRatioOverridesCrossSize);
+}
+
 // Whether `align-self: stretch` may size `child` in the cross axis, which it
 // does only for a cross size of `auto`. A percentage height that cannot
 // resolve behaves as `auto`, but the item is not stretched (css-flexbox-1
 // §9.4, step 11).
-inline bool hasStretchableCrossSize(
-    const yoga::Node* const node,
-    yoga::Node* const child,
-    const FlexDirection crossAxis,
-    const float availableInnerCrossDim) {
-  if (child->hasDefiniteLength(dimension(crossAxis), availableInnerCrossDim)) {
-    return false;
-  }
+inline bool canStretchIndefiniteCrossSize(
+    const yoga::Node* node,
+    const yoga::Node* child,
+    const FlexDirection crossAxis) {
   return isRow(crossAxis) ||
       node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
       !child->style().dimension(Dimension::Height).isPercent();
+}
+
+inline bool hasStretchableCrossSize(
+    const yoga::Node* node,
+    yoga::Node* child,
+    const FlexDirection crossAxis,
+    const float availableInnerCrossDim) {
+  return !child->hasDefiniteLength(
+             dimension(crossAxis), availableInnerCrossDim) &&
+      canStretchIndefiniteCrossSize(node, child, crossAxis);
+}
+
+inline bool isAutomaticCrossSize(
+    const yoga::Node* child,
+    FlexDirection crossAxis) {
+  const auto size = child->style().dimension(dimension(crossAxis));
+  return size.isAuto() || size.isUndefined();
+}
+
+inline bool hasStretchableAspectRatioCrossSize(
+    yoga::Node* child,
+    FlexDirection crossAxis,
+    float availableInnerCrossDim) {
+  return !child->hasDefiniteLength(
+             dimension(crossAxis), availableInnerCrossDim) &&
+      isAutomaticCrossSize(child, crossAxis);
 }
 
 inline bool isNonZeroLength(const Style::Length& length) {
@@ -313,6 +340,24 @@ inline float transferBoundedContentBoxCrossSize(
       ownerWidth);
   return transferContentBoxAspectRatio(
       style, usedCrossSize, crossDimension, direction, ownerWidth);
+}
+
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+inline bool canStretchAspectRatioItemForBasis(
+    const yoga::Node* node,
+    yoga::Node* child,
+    const FlexDirection crossAxis,
+    const Direction direction,
+    const float ownerCrossSize) {
+  return node->style().flexWrap() == Wrap::NoWrap &&
+      hasStretchableAspectRatioCrossSize(child, crossAxis, ownerCrossSize) &&
+      !child->style().flexStartMarginIsAuto(crossAxis, direction) &&
+      !child->style().flexEndMarginIsAuto(crossAxis, direction);
 }
 
 // Returns whether the flex base size it sets is the item's contribution to the
@@ -573,7 +618,11 @@ inline bool computeFlexBasisForChild(
           resolveChildAlignment(node, child) == Align::Stretch &&
           childWidthSizingMode != SizingMode::StretchFit;
       if (!isMainAxisRow && !isRowStyleDimDefined && hasExactWidth &&
-          childWidthStretch) {
+          childWidthStretch &&
+          (!aspectRatio.isDefined() ||
+           child->hasErrata(Errata::FlexAspectRatioOverridesCrossSize) ||
+           canStretchAspectRatioItemForBasis(
+               node, child, FlexDirection::Row, direction, ownerWidth))) {
         childWidth = width;
         childWidthSizingMode = SizingMode::StretchFit;
         if (aspectRatio.isDefined()) {
@@ -598,7 +647,11 @@ inline bool computeFlexBasisForChild(
           childHeightSizingMode != SizingMode::StretchFit;
       if (isMainAxisRow && hasExactHeight && childHeightStretch &&
           hasStretchableCrossSize(
-              node, child, FlexDirection::Column, ownerHeight)) {
+              node, child, FlexDirection::Column, ownerHeight) &&
+          (!aspectRatio.isDefined() ||
+           child->hasErrata(Errata::FlexAspectRatioOverridesCrossSize) ||
+           canStretchAspectRatioItemForBasis(
+               node, child, FlexDirection::Column, direction, ownerHeight))) {
         childHeight = height;
         childHeightSizingMode = SizingMode::StretchFit;
 
