@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<86063b838da3728055fb2ade8c32ee18>>
+ * @generated SignedSource<<c6616fdd536fba9de25fa08629ea4659>>
  * @flow strict
  * @noformat
  */
@@ -81,6 +81,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
+  enableIdleTimerStopAndroid: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
   enableImageTransparentTintColor: Getter<boolean>,
@@ -106,6 +107,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
   enableSwiftUIBasedFilters: Getter<boolean>,
+  enableTimerSleepAndroid: Getter<boolean>,
   enableViewCulling: Getter<boolean>,
   enableViewRecycling: Getter<boolean>,
   enableViewRecyclingForImage: Getter<boolean>,
@@ -362,6 +364,10 @@ export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createN
  */
 export const enableIOSViewClipToPaddingBox: Getter<boolean> = createNativeFlagGetter('enableIOSViewClipToPaddingBox', false);
 /**
+ * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+ */
+export const enableIdleTimerStopAndroid: Getter<boolean> = createNativeFlagGetter('enableIdleTimerStopAndroid', false);
+/**
  * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
  */
 export const enableImagePrefetchingAndroid: Getter<boolean> = createNativeFlagGetter('enableImagePrefetchingAndroid', false);
@@ -461,6 +467,10 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
 export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', true);
+/**
+ * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
+ */
+export const enableTimerSleepAndroid: Getter<boolean> = createNativeFlagGetter('enableTimerSleepAndroid', false);
 /**
  * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f6caa8397a2f72c290dff4e68870a56c>>
+ * @generated SignedSource<<10bebbc7d15cba675e2b0de0c50ea09b>>
  */
 
 /**
@@ -85,6 +85,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableIOSViewClipToPaddingBox(): Boolean
 
+  @DoNotStrip public fun enableIdleTimerStopAndroid(): Boolean
+
   @DoNotStrip public fun enableImagePrefetchingAndroid(): Boolean
 
   @DoNotStrip public fun enableImagePrepareForDisplayIOS(): Boolean
@@ -134,6 +136,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableResizeObserverByDefault(): Boolean
 
   @DoNotStrip public fun enableSwiftUIBasedFilters(): Boolean
+
+  @DoNotStrip public fun enableTimerSleepAndroid(): Boolean
 
   @DoNotStrip public fun enableViewCulling(): Boolean
 

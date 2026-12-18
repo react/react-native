@@ -383,6 +383,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIdleTimerStopAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImagePrefetchingAndroid: {
       defaultValue: false,
       metadata: {
@@ -650,6 +661,17 @@ const definitions: FeatureFlagDefinitions = {
         purpose: 'experimentation',
       },
       ossReleaseStage: 'stable',
+    },
+    enableTimerSleepAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
     },
     enableViewCulling: {
       defaultValue: false,

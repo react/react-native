@@ -65,6 +65,16 @@ public open class JavaTimerManager(
   private val idleFrameCallback = IdleFrameCallback()
   private var currentIdleCallbackRunnable: IdleCallbackRunnable? = null
   private var frameCallbackPosted = false
+  // Guarded by timerGuard. Identity keeps an already dequeued wake-up from firing after
+  // cancellation.
+  private var pendingSleepTimer: SleepTimer? = null
+
+  private inner class SleepTimer(val targetTimeMs: Long) : Runnable {
+    override fun run() {
+      timerFrameCallback.runTimerFrame(nanoTime(), this)
+    }
+  }
+
   private var frameIdleCallbackPosted = false
   private var sendIdleEvents = false
 
@@ -171,6 +181,9 @@ public open class JavaTimerManager(
   }
 
   private fun setChoreographerCallback() {
+    if (ReactNativeFeatureFlags.enableTimerSleepAndroid()) {
+      synchronized(timerGuard) { cancelSleepTimerLocked() }
+    }
     if (!frameCallbackPosted) {
       reactChoreographer.postFrameCallback(
           ReactChoreographer.CallbackType.TIMERS_EVENTS,
@@ -181,12 +194,17 @@ public open class JavaTimerManager(
   }
 
   private fun clearFrameCallback() {
-    if (frameCallbackPosted && isStopped()) {
-      reactChoreographer.removeFrameCallback(
-          ReactChoreographer.CallbackType.TIMERS_EVENTS,
-          timerFrameCallback,
-      )
-      frameCallbackPosted = false
+    if (isStopped()) {
+      if (ReactNativeFeatureFlags.enableTimerSleepAndroid()) {
+        synchronized(timerGuard) { cancelSleepTimerLocked() }
+      }
+      if (frameCallbackPosted) {
+        reactChoreographer.removeFrameCallback(
+            ReactChoreographer.CallbackType.TIMERS_EVENTS,
+            timerFrameCallback,
+        )
+        frameCallbackPosted = false
+      }
     }
   }
 
@@ -225,9 +243,49 @@ public open class JavaTimerManager(
     val initialTargetTime = nanoTime() / 1000000 + delay
     val timer = Timer(timerId, initialTargetTime, delay.toInt(), repeat)
     synchronized(timerGuard) {
+      val sleepTarget = pendingSleepTimer?.targetTimeMs
+      val queueWasEmpty = timers.isEmpty()
       timers.add(timer)
       timerIdsToTimers.put(timerId, timer)
+      if (isStopped()) return
+      if (!ReactNativeFeatureFlags.enableTimerSleepAndroid()) {
+        if (ReactNativeFeatureFlags.enableIdleTimerStopAndroid() && queueWasEmpty) {
+          requestTimerFrame()
+        }
+        return
+      }
+      if (!queueWasEmpty && sleepTarget == null) return
+
+      // A near-term timer must use a normal frame even if a sleep wake-up is already overdue.
+      if (!maybeScheduleSleepTimerLocked(initialTargetTime)) {
+        cancelSleepTimerLocked()
+        requestTimerFrame()
+      }
     }
+  }
+
+  private fun requestTimerFrame() {
+    UiThreadUtil.runOnUiThread { if (!isStopped()) setChoreographerCallback() }
+  }
+
+  // Caller holds timerGuard. A distant timer only moves an existing wake-up earlier.
+  private fun maybeScheduleSleepTimerLocked(targetTimeMs: Long): Boolean {
+    val delayMs = targetTimeMs - nanoTime() / 1_000_000L
+    if (delayMs <= MINIMUM_SLEEP_INTERVAL_MS) return false
+    if (pendingSleepTimer?.let { it.targetTimeMs <= targetTimeMs } == true) return true
+
+    cancelSleepTimerLocked()
+    val timer = SleepTimer(targetTimeMs)
+    pendingSleepTimer = timer
+    if (UiThreadUtil.runOnUiThread(timer, delayMs)) return true
+    pendingSleepTimer = null
+    return false
+  }
+
+  private fun cancelSleepTimerLocked() {
+    val timer = pendingSleepTimer ?: return
+    pendingSleepTimer = null
+    UiThreadUtil.removeOnUiThread(timer)
   }
 
   /**
@@ -389,38 +447,66 @@ public open class JavaTimerManager(
   }
 
   private inner class TimerFrameCallback : Choreographer.FrameCallback {
-    // Temporary map for constructing the individual arrays of timers to call
-    private var timersToCall: WritableArray? = null
+    override fun doFrame(frameTimeNanos: Long) = runTimerFrame(frameTimeNanos)
 
-    /** Calls all timers that have expired since the last time this frame callback was called. */
-    override fun doFrame(frameTimeNanos: Long) {
-      if (isStopped()) {
-        return
-      }
-      val frameTimeMillis = frameTimeNanos / 1000000
+    fun runTimerFrame(frameTimeNanos: Long, wakeup: SleepTimer? = null) {
+      val frameTimeMillis = frameTimeNanos / 1_000_000L
+      var timersToCall: WritableArray? = null
+      val shouldPostNextFrame: Boolean
       synchronized(timerGuard) {
-        while (!timers.isEmpty() && timers.peek()!!.targetTime < frameTimeMillis) {
-          val timer = timers.poll()
-          if (timer == null) {
+        // Teardown also takes this lock to cancel the pending sleep timer.
+        if (isStopped()) return
+        if (wakeup != null) {
+          if (pendingSleepTimer !== wakeup) return
+          pendingSleepTimer = null
+          if (frameCallbackPosted) return
+          frameCallbackPosted = true
+        }
+
+        // Only a deadline wake may fire at equality. Defer re-inserting its repeats so a
+        // zero-interval timer cannot be consumed twice in the same wake.
+        val deferredRepeats = if (wakeup != null) mutableListOf<Timer>() else null
+        while (true) {
+          val next = timers.peek() ?: break
+          if (
+              next.targetTime > frameTimeMillis ||
+                  (next.targetTime == frameTimeMillis && wakeup == null)
+          ) {
             break
           }
-          if (timersToCall == null) {
-            timersToCall = Arguments.createArray()
-          }
-          timersToCall?.pushInt(timer.timerId)
+          val timer = timers.remove()
+          val dueTimers = timersToCall ?: Arguments.createArray().also { timersToCall = it }
+          dueTimers.pushInt(timer.timerId)
           if (timer.repeat) {
             timer.targetTime = frameTimeMillis + timer.interval
-            timers.add(timer)
+            if (deferredRepeats != null) deferredRepeats.add(timer) else timers.add(timer)
           } else {
             timerIdsToTimers.remove(timer.timerId)
           }
         }
+        if (deferredRepeats != null) timers.addAll(deferredRepeats)
+
+        val next = timers.peek()
+        val stopWhenEmpty =
+            ReactNativeFeatureFlags.enableIdleTimerStopAndroid() ||
+                ReactNativeFeatureFlags.enableTimerSleepAndroid()
+        // A frame that fired timers stays armed; the callbacks may schedule more work (e.g. rAF).
+        shouldPostNextFrame =
+            timersToCall != null ||
+                !stopWhenEmpty ||
+                (next != null &&
+                    (!ReactNativeFeatureFlags.enableTimerSleepAndroid() ||
+                        !maybeScheduleSleepTimerLocked(next.targetTime)))
+        if (!shouldPostNextFrame) frameCallbackPosted = false
       }
-      timersToCall?.let { timers ->
-        javaScriptTimerExecutor.callTimers(timers)
-        timersToCall = null
+      timersToCall?.let { javaScriptTimerExecutor.callTimers(it) }
+      if (
+          (!ReactNativeFeatureFlags.enableIdleTimerStopAndroid() &&
+              !ReactNativeFeatureFlags.enableTimerSleepAndroid()) ||
+              (shouldPostNextFrame && !isStopped())
+      ) {
+        reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
       }
-      reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
     }
   }
 
@@ -482,6 +568,9 @@ public open class JavaTimerManager(
     private const val FRAME_DURATION_MS = 1000f / 60f
 
     private const val TIMER_QUEUE_CAPACITY = 11
+
+    // Same as iOS's kMinimumSleepInterval.
+    private const val MINIMUM_SLEEP_INTERVAL_MS = 1000L
 
     private fun isTimerInRange(timer: Timer, rangeMs: Long): Boolean =
         !timer.repeat && timer.interval < rangeMs

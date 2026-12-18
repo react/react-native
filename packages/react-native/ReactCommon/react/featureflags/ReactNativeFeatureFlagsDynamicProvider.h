@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3af78340a778428f4fcf02cad8f6ca61>>
+ * @generated SignedSource<<f63b710263a4f89a6a815051b4a703b3>>
  */
 
 /**
@@ -326,6 +326,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableIOSViewClipToPaddingBox();
   }
 
+  bool enableIdleTimerStopAndroid() override {
+    auto value = values_["enableIdleTimerStopAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIdleTimerStopAndroid();
+  }
+
   bool enableImagePrefetchingAndroid() override {
     auto value = values_["enableImagePrefetchingAndroid"];
     if (!value.isNull()) {
@@ -549,6 +558,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableSwiftUIBasedFilters();
+  }
+
+  bool enableTimerSleepAndroid() override {
+    auto value = values_["enableTimerSleepAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableTimerSleepAndroid();
   }
 
   bool enableViewCulling() override {
