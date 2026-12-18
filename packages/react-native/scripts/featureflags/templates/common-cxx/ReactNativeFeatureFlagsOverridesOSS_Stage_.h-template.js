@@ -37,6 +37,31 @@ function getParentClassName(ossReleaseStage: OSSReleaseStageValue): string {
   return 'ReactNativeFeatureFlagsProvider';
 }
 
+function getJsOnlyFlagOverrides(
+  definitions: FeatureFlagDefinitions,
+  ossReleaseStage: OSSReleaseStageValue,
+): ?string {
+  const jsOnlyFlags = Object.entries(definitions.jsOnly).filter(
+    ([flagName, flagConfig]) => flagConfig.ossReleaseStage === ossReleaseStage,
+  );
+  if (jsOnlyFlags.length === 0) {
+    return null;
+  }
+
+  return `  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    auto overrides = ${getParentClassName(ossReleaseStage)}::jsOnlyFlagOverrides();
+${jsOnlyFlags
+  .map(
+    ([flagName, flagConfig]) =>
+      `    overrides.${flagName} = ${getCxxValueFromDefaultValue(
+        flagConfig.metadata.expectedReleaseValue,
+      )};`,
+  )
+  .join('\n')}
+    return overrides;
+  }`;
+}
+
 export default function (
   definitions: FeatureFlagDefinitions,
   ossReleaseStage: OSSReleaseStageValue,
@@ -64,8 +89,8 @@ class ${getClassName(ossReleaseStage)} : public ${getParentClassName(ossReleaseS
  public:
     ${getClassName(ossReleaseStage)}() = default;
 
-${Object.entries(definitions.common)
-  .map(([flagName, flagConfig]) => {
+${[
+  ...Object.entries(definitions.common).map(([flagName, flagConfig]) => {
     if (flagConfig.ossReleaseStage === ossReleaseStage) {
       return `  ${getCxxTypeFromDefaultValue(
         flagConfig.metadata.expectedReleaseValue,
@@ -73,7 +98,9 @@ ${Object.entries(definitions.common)
     return ${getCxxValueFromDefaultValue(flagConfig.metadata.expectedReleaseValue)};
   }`;
     }
-  })
+  }),
+  getJsOnlyFlagOverrides(definitions, ossReleaseStage),
+]
   .filter(Boolean)
   .join('\n\n')}
 };

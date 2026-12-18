@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0550cc3b0ad1d3326da4beb3bfd13a4f>>
+ * @generated SignedSource<<4f842e1591f69b5cd73528883dca3fc6>>
  * @flow strict
  * @noformat
  */
@@ -22,6 +22,24 @@
 import type {TurboModule} from '../../../../Libraries/TurboModule/RCTExport';
 
 import * as TurboModuleRegistry from '../../../../Libraries/TurboModule/TurboModuleRegistry';
+
+export type JsOnlyFlagOverrides = {
+  jsOnlyTestFlag?: boolean,
+  animatedDeferStartOfTimingAnimations?: boolean,
+  animatedForceNativeDriver?: boolean,
+  animatedKeepListenersOnDetach?: boolean,
+  animatedShouldSyncValueBeforeStartCallback?: boolean,
+  deferFlatListFocusChangeRenderUpdate?: boolean,
+  delayPressInInScrollView?: boolean,
+  enableStableFabricTextIdentity?: boolean,
+  externalElementInspectionEnabled?: boolean,
+  fixCrossOrientationNestedListViewability?: boolean,
+  fixVirtualizeListCollapseWindowSize?: boolean,
+  isLayoutAnimationEnabled?: boolean,
+  shouldUseAnimatedObjectForTransform?: boolean,
+  shouldUseRemoveClippedSubviewsAsDefaultOnIOS?: boolean,
+  shouldUseSetNativePropsInFabric?: boolean,
+};
 
 export interface Spec extends TurboModule {
   readonly commonTestFlag?: () => boolean;
@@ -132,6 +150,7 @@ export interface Spec extends TurboModule {
   readonly viewTransitionEnabled?: () => boolean;
   readonly viewTransitionUseHardwareBitmapAndroid?: () => boolean;
   readonly virtualViewPrerenderRatio?: () => number;
+  readonly jsOnlyFlagOverrides?: () => JsOnlyFlagOverrides;
 }
 
 const NativeReactNativeFeatureFlags: ?Spec = TurboModuleRegistry.get<Spec>(

@@ -52,6 +52,8 @@ ${Object.entries(definitions.common)
       )} ${flagName}(jsi::Runtime& runtime);`,
   )
   .join('\n\n')}
+
+  jsi::Object jsOnlyFlagOverrides(jsi::Runtime& runtime);
 };
 
 } // namespace facebook::react
