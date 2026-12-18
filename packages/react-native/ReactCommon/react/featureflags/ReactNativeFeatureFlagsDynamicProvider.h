@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<95b5db76fcc97932412713b1e5b54e27>>
+ * @generated SignedSource<<22b6ecf500e8d9a45322f466f6b47cd5>>
  */
 
 /**
@@ -198,6 +198,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableDedicatedInspectorQueueOnIOS();
+  }
+
+  bool enableDedicatedInspectorThreadAndroid() override {
+    auto value = values_["enableDedicatedInspectorThreadAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableDedicatedInspectorThreadAndroid();
   }
 
   bool enableDestroyShadowTreeRevisionAsync() override {

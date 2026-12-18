@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<08bb6b7d76b8b0ef8c31a41b36680d87>>
+ * @generated SignedSource<<8a4421efd4e942be425e5b47e61cbe1f>>
  */
 
 /**
@@ -131,6 +131,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableDedicatedInspectorQueueOnIOS(): Boolean = accessor.enableDedicatedInspectorQueueOnIOS()
+
+  /**
+   * Runs inspector (debugger) related code on a dedicated thread on Android.
+   */
+  @JvmStatic
+  public fun enableDedicatedInspectorThreadAndroid(): Boolean = accessor.enableDedicatedInspectorThreadAndroid()
 
   /**
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.

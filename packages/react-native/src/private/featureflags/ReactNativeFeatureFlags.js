@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<690b5e8bf00270d3a6a47415990d1a76>>
+ * @generated SignedSource<<48474e9092f1c6ca4c3dc94cf8a19d52>>
  * @flow strict
  * @noformat
  */
@@ -67,6 +67,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableCppPropsIteratorSetter: Getter<boolean>,
   enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean>,
   enableDedicatedInspectorQueueOnIOS: Getter<boolean>,
+  enableDedicatedInspectorThreadAndroid: Getter<boolean>,
   enableDestroyShadowTreeRevisionAsync: Getter<boolean>,
   enableDirectSubtreeMutations: Getter<boolean>,
   enableDoubleMeasurementFixAndroid: Getter<boolean>,
@@ -307,6 +308,10 @@ export const enableCustomFocusSearchOnClippedElementsAndroid: Getter<boolean> = 
  * Runs inspector (debugger) related code on a dedicated queue on iOS.
  */
 export const enableDedicatedInspectorQueueOnIOS: Getter<boolean> = createNativeFlagGetter('enableDedicatedInspectorQueueOnIOS', false);
+/**
+ * Runs inspector (debugger) related code on a dedicated thread on Android.
+ */
+export const enableDedicatedInspectorThreadAndroid: Getter<boolean> = createNativeFlagGetter('enableDedicatedInspectorThreadAndroid', false);
 /**
  * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
  */

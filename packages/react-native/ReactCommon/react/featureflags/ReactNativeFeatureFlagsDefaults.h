@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ebbaeb5e71adae593b42dedb515b30d9>>
+ * @generated SignedSource<<cf1725d19f14bb196e1000a01b65e67f>>
  */
 
 /**
@@ -94,6 +94,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableDedicatedInspectorQueueOnIOS() override {
+    return false;
+  }
+
+  bool enableDedicatedInspectorThreadAndroid() override {
     return false;
   }
 
