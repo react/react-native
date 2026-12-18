@@ -31,6 +31,7 @@
 #import <React/RCTRedBox.h>
 #import <React/RCTScheduler.h>
 #import <React/RCTSurfacePresenter.h>
+#import <React/RCTUtils.h>
 #import <ReactCommon/RCTTurboModule.h>
 #import <ReactCommon/RCTTurboModuleManager.h>
 #import <ReactCommon/RuntimeExecutor.h>
@@ -200,9 +201,13 @@ using namespace facebook::react;
 {
   {
     std::lock_guard<std::mutex> lock(_invalidationMutex);
-    _valid = false;
-    if (_reactInstance) {
-      _reactInstance->unregisterFromInspector();
+    if (_valid.exchange(false) && _reactInstance) {
+      // HostTarget is only accessed on the inspector queue. Queued before invalidate returns, so it
+      // runs before a replacement instance registers.
+      ReactInstance *reactInstance = _reactInstance.get();
+      RCTExecuteOnInspectorOrMainQueue(^{
+        reactInstance->unregisterFromInspector();
+      });
     }
   }
   // suspend shouldn't be called under _invalidationMutex: it notifies surface observers,
@@ -212,30 +217,36 @@ using namespace facebook::react;
   // has drained. Release it before the runtime so its queued JSI handles remain valid.
   __block RCTScheduler *scheduler = _surfacePresenter.scheduler;
   [_surfacePresenter suspend];
+  RCTJSThreadManager *jsThreadManager = _jsThreadManager;
+  dispatch_block_t teardown = ^{
+    /**
+     * Every TurboModule is invalidated on its own method queue.
+     * TurboModuleManager invalidate blocks the calling thread until all TurboModules are invalidated.
+     */
+    [self->_turboModuleManager invalidate];
+
+    // Clean up all the Resources
+    scheduler = nil;
+    self->_reactInstance = nullptr;
+    self->_jsRuntimeFactory = nullptr;
+    self->_appTMMDelegate = nil;
+    self->_delegate = nil;
+    [self->_displayLink invalidate];
+    self->_displayLink = nil;
+
+    self->_turboModuleManager = nil;
+    self->_performanceLogger = nil;
+
+    // Terminate the JavaScript thread, so that no other work executes after this block.
+    self->_jsThreadManager = nil;
+  };
   RCTExecuteOnMainQueue(^{
     [scheduler stopObservingLayoutAnimations];
-    [self->_jsThreadManager dispatchToJSThread:^{
-      /**
-       * Every TurboModule is invalidated on its own method queue.
-       * TurboModuleManager invalidate blocks the calling thread until all TurboModules are invalidated.
-       */
-      [self->_turboModuleManager invalidate];
-
-      // Clean up all the Resources
-      scheduler = nil;
-      self->_reactInstance = nullptr;
-      self->_jsRuntimeFactory = nullptr;
-      self->_appTMMDelegate = nil;
-      self->_delegate = nil;
-      [self->_displayLink invalidate];
-      self->_displayLink = nil;
-
-      self->_turboModuleManager = nil;
-      self->_performanceLogger = nil;
-
-      // Terminate the JavaScript thread, so that no other work executes after this block.
-      self->_jsThreadManager = nil;
-    }];
+    // Dispatched from the inspector queue, so the teardown that destroys the ReactInstance runs after
+    // it unregisters.
+    RCTExecuteOnInspectorOrMainQueue(^{
+      [jsThreadManager dispatchToJSThread:teardown];
+    });
   });
 }
 
