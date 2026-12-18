@@ -49,11 +49,7 @@ Ninja. BoringSSL provides SHA-256 for screenshot pixel hashes; the existing
 Boost dependency has SHA-1 and MD5 but no SHA-256 implementation. GN bootstrap
 uses Python 3. The usual JDK, Android SDK, C/C++ compiler and Python build tools
 are required; graphics, crypto and font libraries come from these prepared
-sources or bundled assets. Fantom builds Hermes from the GitHub tag for the
-`hermes-compiler` version selected by `yarn install`, or the exact version
-already resolved by GitHub CI. If the version has no GitHub tag, the build
-stops before downloading Hermes. Local `yarn fantom` and `yarn fantom-cli`
-rebuild the tester when that version changes.
+sources or bundled assets.
 
 The native Gradle task tracks C++ sources so edits rebuild the tester.
 Dependency versions and download locations are defined in
