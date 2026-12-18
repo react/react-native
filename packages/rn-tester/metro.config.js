@@ -27,6 +27,7 @@ const config = {
     path.resolve(__dirname, '../asset-utils'),
     path.resolve(__dirname, '../community-cli-plugin'),
     path.resolve(__dirname, '../dev-middleware'),
+    path.resolve(__dirname, '../flat-list'),
     path.resolve(__dirname, '../new-app-screen'),
     path.resolve(__dirname, '../normalize-color'),
     path.resolve(__dirname, '../polyfills'),

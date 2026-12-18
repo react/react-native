@@ -33,6 +33,7 @@ const transform: BabelTransformer['transform'] = (
                 include: [
                   '**/packages/react-native/Libraries/**/*.js',
                   '**/packages/react-native/src/**/*.js',
+                  '**/packages/flat-list/**/*.js',
                   '**/packages/virtualized-lists/**/*.js',
                 ],
                 exclude: [

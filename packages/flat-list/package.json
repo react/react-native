@@ -1,0 +1,51 @@
+{
+  "name": "@react-native/flat-list",
+  "version": "0.87.0-main",
+  "description": "FlatList component for React Native.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/react/react-native.git",
+    "directory": "packages/flat-list"
+  },
+  "homepage": "https://github.com/react/react-native/tree/HEAD/packages/flat-list#readme",
+  "keywords": [
+    "lists",
+    "flat-list",
+    "react-native"
+  ],
+  "bugs": "https://github.com/react/react-native/issues",
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0 || >= 26.0.0"
+  },
+  "exports": {
+    ".": {
+      "react-native-legacy-deep-imports": "./index.d.ts",
+      "types": "./types_generated/index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "FlatList.js",
+    "FlatList.d.ts",
+    "README.md",
+    "types_generated"
+  ],
+  "dependencies": {
+    "invariant": "^2.2.4",
+    "memoize-one": "^6.0.0"
+  },
+  "peerDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "*",
+    "react-native": "1000.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}
