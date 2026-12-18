@@ -333,10 +333,7 @@ internal object TextLayoutManager {
       role: ReactAccessibilityDelegate.Role?,
       accessibilityRole: ReactAccessibilityDelegate.AccessibilityRole?,
   ): Boolean {
-    val effectiveRole =
-        if (role != null) ReactAccessibilityDelegate.AccessibilityRole.fromRole(role)
-        else accessibilityRole
-    return when (effectiveRole) {
+    return when (effectiveAccessibilityRole(role, accessibilityRole)) {
       ReactAccessibilityDelegate.AccessibilityRole.LINK -> true
       ReactAccessibilityDelegate.AccessibilityRole.BUTTON ->
           ReactNativeFeatureFlags.enableInteractiveInlineButtons()
@@ -1625,8 +1622,18 @@ internal object TextLayoutManager {
 
   /** The `role`, or else the `accessibilityRole`, of [textAttributes], as one value to compare. */
   private fun effectiveAccessibilityRole(textAttributes: TextAttributeProps): Any? =
-      textAttributes.role?.let { ReactAccessibilityDelegate.AccessibilityRole.fromRole(it) ?: it }
-          ?: textAttributes.accessibilityRole
+      effectiveAccessibilityRole(textAttributes.role, textAttributes.accessibilityRole)
+
+  /**
+   * The `role` mapped to an [ReactAccessibilityDelegate.AccessibilityRole] (or the `role` itself
+   * when it has no such mapping), or else the `accessibilityRole`.
+   */
+  private fun effectiveAccessibilityRole(
+      role: ReactAccessibilityDelegate.Role?,
+      accessibilityRole: ReactAccessibilityDelegate.AccessibilityRole?,
+  ): Any? =
+      role?.let { ReactAccessibilityDelegate.AccessibilityRole.fromRole(it) ?: it }
+          ?: accessibilityRole
 
   /**
    * The [Linkify] mask for a `dataDetectorType`, without the kinds of data that [text] cannot hold.

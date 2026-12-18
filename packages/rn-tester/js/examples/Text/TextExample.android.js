@@ -283,6 +283,7 @@ function TextLinkifyInteractionExample(props: {}): React.Node {
   const [presses, setPresses] = React.useState(0);
   const [nestedPresses, setNestedPresses] = React.useState(0);
   const [pressablePresses, setPressablePresses] = React.useState(0);
+  const [sameTextPresses, setSameTextPresses] = React.useState(0);
   const dataDetectorType = DATA_DETECTOR_TYPES[typeIndex];
   return (
     <View testID="text-linkify-interaction">
@@ -319,6 +320,18 @@ function TextLinkifyInteractionExample(props: {}): React.Node {
       </Pressable>
       <RNTesterText dataDetectorType={dataDetectorType}>
         https://reactnative.dev
+      </RNTesterText>
+      <RNTesterText>
+        Same text, root onPress vs nested onPress (nested pressed{' '}
+        {sameTextPresses} times):
+      </RNTesterText>
+      <RNTesterText dataDetectorType={dataDetectorType} onPress={() => {}}>
+        https://example.com
+      </RNTesterText>
+      <RNTesterText dataDetectorType={dataDetectorType}>
+        <RNTesterText onPress={() => setSameTextPresses(count => count + 1)}>
+          https://example.com
+        </RNTesterText>
       </RNTesterText>
     </View>
   );
