@@ -43,7 +43,10 @@ Object.defineProperties(global, {
     configurable: true,
     enumerable: true,
     value: {
-      now: jest.fn(Date.now),
+      // Not a `jest.fn()`: React's scheduler keeps a reference to this object
+      // and calls `now()` on every work loop iteration, so a mock would retain
+      // every call until the test file ends. Use `jest.spyOn` to mock it.
+      now: Date.now,
     },
     writable: true,
   },
