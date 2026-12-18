@@ -145,6 +145,73 @@ ReactNativeFeatureFlags.override({
 });
 ```
 
+#### Framework overrides
+
+A framework is the layer that starts React Native on behalf of an app, such as
+Expo. A framework can choose the values of the flags React Native defines, to
+run an experiment or prove a feature ahead of the release levels. It cannot
+define flags of its own.
+
+The framework owns a single provider, which React Native sets as the flags of
+the app. The provider is typed: removing or renaming a flag in React Native
+breaks the build of a framework that still overrides it. To keep the values of
+the release level the app developer chose, the provider extends the provider for
+that level. A value the framework overrides then takes precedence at every
+release level.
+
+These APIs are for frameworks only and are excluded from the public API.
+
+On iOS, pass the provider to `RCTReactNativeFactory`:
+
+```objc
+#if __has_include(<React_RCTAppDelegate/RCTReactNativeFactory+Internal.h>)
+#import <React_RCTAppDelegate/RCTReactNativeFactory+Internal.h>
+#elif __has_include(<React/RCTReactNativeFactory+Internal.h>)
+#import <React/RCTReactNativeFactory+Internal.h>
+#else
+#import <React-RCTAppDelegate/RCTReactNativeFactory+Internal.h>
+#endif
+#import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSCanary.h>
+#import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSExperimental.h>
+#import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
+
+template <typename ReleaseLevelFeatureFlags>
+class FrameworkFeatureFlags : public ReleaseLevelFeatureFlags {
+ public:
+  bool enableNativeBehavior() override {
+    return true;
+  }
+};
+
+static std::unique_ptr<ReactNativeFeatureFlagsProvider> featureFlagsProvider(RCTReleaseLevel releaseLevel) {
+  switch (releaseLevel) {
+    case Canary:
+      return std::make_unique<FrameworkFeatureFlags<ReactNativeFeatureFlagsOverridesOSSCanary>>();
+    case Experimental:
+      return std::make_unique<FrameworkFeatureFlags<ReactNativeFeatureFlagsOverridesOSSExperimental>>();
+    case Stable:
+      return std::make_unique<FrameworkFeatureFlags<ReactNativeFeatureFlagsOverridesOSSStable>>();
+  }
+}
+
+RCTReactNativeFactory *factory =
+    [[RCTReactNativeFactory alloc] initWithDelegate:delegate
+                               featureFlagsProvider:featureFlagsProvider(releaseLevel)];
+```
+
+On Android, set `featureFlagsProviderFactory` before the app loads React Native.
+It receives the provider for the release level:
+
+```kotlin
+class FrameworkFeatureFlags(releaseLevelProvider: ReactNativeFeatureFlagsProvider) :
+    ReactNativeFeatureFlagsProvider by releaseLevelProvider {
+  override fun enableNativeBehavior(): Boolean = true
+}
+
+@OptIn(FrameworkAPI::class)
+DefaultNewArchitectureEntryPoint.featureFlagsProviderFactory = ::FrameworkFeatureFlags
+```
+
 ### Reviewing feature flags
 
 You can find the list of feature flags with their configuration in

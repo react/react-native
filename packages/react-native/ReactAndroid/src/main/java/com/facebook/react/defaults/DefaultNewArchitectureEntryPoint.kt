@@ -8,6 +8,7 @@
 package com.facebook.react.defaults
 
 import com.facebook.react.common.ReleaseLevel
+import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android
@@ -27,6 +28,15 @@ public object DefaultNewArchitectureEntryPoint {
 
   public var releaseLevel: ReleaseLevel = ReleaseLevel.STABLE
 
+  /**
+   * For frameworks only. Returns the provider that [load] sets as the app's
+   * [ReactNativeFeatureFlags], given the provider for [releaseLevel]. Set before [load].
+   */
+  @FrameworkAPI
+  public var featureFlagsProviderFactory:
+      ((ReactNativeFeatureFlagsProvider) -> ReactNativeFeatureFlagsProvider)? =
+      null
+
   /** Loads the React Native New Architecture entry point for the configured [releaseLevel]. */
   @JvmStatic
   public fun load() {
@@ -42,10 +52,14 @@ public object DefaultNewArchitectureEntryPoint {
     DefaultSoLoader.maybeLoadSoLibrary()
   }
 
-  internal fun getDefaultFeatureFlagsProvider(): ReactNativeFeatureFlagsProvider =
-      when (releaseLevel) {
-        ReleaseLevel.EXPERIMENTAL -> ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android()
-        ReleaseLevel.CANARY -> ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android()
-        ReleaseLevel.STABLE -> ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android()
-      }
+  @OptIn(FrameworkAPI::class)
+  internal fun getDefaultFeatureFlagsProvider(): ReactNativeFeatureFlagsProvider {
+    val releaseLevelProvider =
+        when (releaseLevel) {
+          ReleaseLevel.EXPERIMENTAL -> ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android()
+          ReleaseLevel.CANARY -> ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android()
+          ReleaseLevel.STABLE -> ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android()
+        }
+    return featureFlagsProviderFactory?.invoke(releaseLevelProvider) ?: releaseLevelProvider
+  }
 }
