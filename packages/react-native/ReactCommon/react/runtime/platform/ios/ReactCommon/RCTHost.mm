@@ -24,15 +24,35 @@
 #import <React/RCTPerformanceLogger.h>
 #import <React/RCTReloadCommand.h>
 #import <React/RCTUtils.h>
+#import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #import <jsinspector-modern/InspectorFlags.h>
 #import <jsinspector-modern/InspectorInterfaces.h>
 #import <jsinspector-modern/ReactCdp.h>
+#import <chrono>
 #import <optional>
 
 RCT_MOCK_DEF(RCTHost, _RCTLogNativeInternal);
 #define _RCTLogNativeInternal RCT_MOCK_USE(RCTHost, _RCTLogNativeInternal)
 
 using namespace facebook::react;
+
+/**
+ * Runs work on the main thread and waits for it for at most the timeout, as `executeOnMainThreadSyncWithTimeout` does.
+ * Builds whose `RuntimeExecutorSyncUIThreadUtils` has no main thread coordinator, as on tvOS, wait without a bound,
+ * as `RCTUnsafeExecuteOnMainQueueSync` does there.
+ */
+static bool RCTExecuteOnMainThreadWithTimeout(std::function<void()> work, std::chrono::milliseconds timeout)
+{
+#if TARGET_OS_TV
+  (void)timeout;
+  RCTUnsafeExecuteOnMainQueueSync(^{
+    work();
+  });
+  return true;
+#else
+  return executeOnMainThreadSyncWithTimeout(std::move(work), timeout);
+#endif
+}
 
 @interface RCTHost () <RCTReloadListener, RCTInstanceDelegate>
 @property (nonatomic, readonly) jsinspector_modern::HostTarget *inspectorTarget;
@@ -75,6 +95,10 @@ class RCTHostTracingDelegate : public jsinspector_modern::HostTargetTracingDeleg
 #endif
 
 class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::HostTargetDelegate {
+  // How long the inspector waits for the main thread to start work it needs there. The main thread can be blocked by
+  // JS paused in the debugger, which only the inspector can resume.
+  static constexpr std::chrono::milliseconds kMainThreadTimeout{2000};
+
  public:
   RCTHostHostTargetDelegate(RCTHost *host)
       : host_(host)
@@ -106,8 +130,10 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 
   void onReload(const PageReloadRequest &request) override
   {
-    RCTAssertMainQueue();
-    [static_cast<id<RCTReloadListener>>(host_) didReceiveReloadCommand];
+    __weak RCTHost *hostWeak = host_;
+    RCTExecuteOnMainQueue(^{
+      [static_cast<id<RCTReloadListener>>(hostWeak) didReceiveReloadCommand];
+    });
   }
 
   void onSetPausedInDebuggerMessage(const OverlaySetPausedInDebuggerMessageRequest &request) override
@@ -148,6 +174,15 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 #if TARGET_OS_IPHONE
   bool onSetEmulatedMedia(const SetEmulatedMediaRequest &request) override
   {
+    bool result = false;
+    // Waits because the CDP response needs the result and UIKit is main-queue only. Fails if the main thread is
+    // blocked, e.g. by JS paused on it.
+    RCTExecuteOnMainThreadWithTimeout([&]() { result = setEmulatedMediaOnMainQueue(request); }, kMainThreadTimeout);
+    return result;
+  }
+
+  bool setEmulatedMediaOnMainQueue(const SetEmulatedMediaRequest &request)
+  {
     RCTAssertMainQueue();
     UIWindow *keyWindow = nil;
     for (UIScene *scene in RCTSharedApplication().connectedScenes) {
@@ -185,6 +220,15 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 #if TARGET_OS_IPHONE && defined(REACT_NATIVE_DEBUGGER_ENABLED)
   std::optional<std::string> captureScreenshot(const PageCaptureScreenshotRequest &request) override
   {
+    std::optional<std::string> result;
+    // Waits, and fails if the main thread is blocked, as in onSetEmulatedMedia.
+    RCTExecuteOnMainThreadWithTimeout([&]() { result = captureScreenshotOnMainQueue(request); }, kMainThreadTimeout);
+    return result;
+  }
+
+  std::optional<std::string> captureScreenshotOnMainQueue(const PageCaptureScreenshotRequest &request)
+  {
+    RCTAssertMainQueue();
     UIWindow *keyWindow = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
       if (scene.activationState == UISceneActivationStateForegroundActive &&
