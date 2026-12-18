@@ -34,7 +34,8 @@ Pod::Spec.new do |s|
   # There is no clang VFS overlay.
   s.vendored_frameworks    = "React.xcframework"
 
-  s.preserve_paths       = '**/*.*'
+  # Keep the configuration marker when CocoaPods cleans an unchanged pod.
+  s.preserve_paths       = ['**/*.*', '.last_build_configuration']
   s.header_mappings_dir  = 'Headers'
   s.source_files         = 'Headers/**/*.{h,hpp}'
   s.public_header_files  = 'Headers/**/*.h'
