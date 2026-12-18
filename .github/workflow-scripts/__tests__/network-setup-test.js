@@ -64,10 +64,9 @@ describe('network setup retries', () => {
         '-eo',
         'pipefail',
         '-c',
-        script.replaceAll(
-          '/tmp/spm-artifacts',
-          path.join(directory, 'artifacts'),
-        ),
+        script
+          .replaceAll('/tmp/spm-artifacts', path.join(directory, 'artifacts'))
+          .replaceAll('/etc/os-release', path.join(directory, 'os-release')),
       ],
       {
         cwd: directory,
@@ -123,41 +122,84 @@ describe('network setup retries', () => {
     expect(args[1]).toContain('ReactCoreDebug.xcframework.tar.gz');
   });
 
+  const aptPhases = [
+    ['update', 'update'],
+    ['install', 'install -y git cmake openssl libssl-dev curl gnupg'],
+    ['llvm-update', 'update'],
+    ['llvm-install', 'install -y clang-18'],
+  ];
+
   it.each([
-    ['update', 2, 0],
-    ['install', 2, 0],
-    ['update', 3, 73],
-    ['install', 3, 73],
-    ['none', 0, 0],
-  ])('bounds apt %s retries after %s failures', (phase, failures, status) => {
+    ['none', 0],
+    ...aptPhases.flatMap(([phase]) =>
+      [2, 3].map(failures => [phase, failures]),
+    ),
+  ])('bounds apt %s retries after %s failures', (phase, failures) => {
+    fs.writeFileSync(
+      path.join(directory, 'os-release'),
+      'VERSION_CODENAME=jammy\n',
+    );
     executable('sudo', 'exec "$@"');
+    executable(
+      'curl',
+      'echo "curl $*" >> "$CI_TEST_ARGS"; echo "mock LLVM key"',
+    );
+    executable(
+      'tee',
+      `
+      case "$1" in
+        /etc/apt/trusted.gpg.d/apt.llvm.org.asc|/etc/apt/sources.list.d/llvm-18.list)
+          cat > "$(dirname "$CI_TEST_ARGS")/$(basename "$1")"
+          ;;
+        *) exit 1 ;;
+      esac
+      `,
+    );
     executable(
       'apt',
       `
-      count="$CI_TEST_COUNT-$1"
+      phase="$1"
+      if [[ -f "$(dirname "$CI_TEST_ARGS")/llvm-18.list" ]]; then phase="llvm-$phase"; fi
+      count="$CI_TEST_COUNT-$phase"
       attempt=0
       if [[ -f "$count" ]]; then attempt=$(cat "$count"); fi
       attempt=$((attempt + 1))
       echo "$attempt" > "$count"
-      echo "$*" >> "$CI_TEST_ARGS"
-      if [[ "$1" == "$CI_TEST_PHASE" && "$attempt" -le "$CI_TEST_FAILURES" ]]; then exit 73; fi
+      echo "apt $*" >> "$CI_TEST_ARGS"
+      if [[ "$phase" == "$CI_TEST_PHASE" && "$attempt" -le "$CI_TEST_FAILURES" ]]; then exit 73; fi
       `,
     );
+    const exhausted = failures === 3;
     expect(
       run('build-fantom-runner', failures, {CI_TEST_PHASE: phase}).status,
-    ).toBe(status);
-    const attempts = command => {
-      const file = path.join(directory, `count-${command}`);
-      return fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
-    };
-    expect(attempts('update')).toBe(phase === 'update' ? 3 : 1);
-    expect(attempts('install')).toBe(
-      phase === 'update' && status !== 0 ? 0 : phase === 'install' ? 3 : 1,
+    ).toBe(exhausted ? 73 : 0);
+
+    const failedIndex = aptPhases.findIndex(([name]) => name === phase);
+    const expectedAptCalls = aptPhases.flatMap(([name, args], index) => {
+      if (exhausted && index > failedIndex) {
+        return [];
+      }
+      return Array(name === phase ? 3 : 1).fill(`apt ${args}`);
+    });
+    const args = fs
+      .readFileSync(path.join(directory, 'args'), 'utf8')
+      .trim()
+      .split('\n');
+    expect(args.filter(line => line.startsWith('apt '))).toEqual(
+      expectedAptCalls,
     );
-    if (attempts('install') > 0) {
-      expect(fs.readFileSync(path.join(directory, 'args'), 'utf8')).toContain(
-        'install -y git cmake openssl libssl-dev clang',
+    if (!exhausted || failedIndex >= 2) {
+      expect(args).toContain(
+        'curl --retry 3 -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key',
       );
+      expect(
+        fs.readFileSync(path.join(directory, 'apt.llvm.org.asc'), 'utf8'),
+      ).toBe('mock LLVM key\n');
+      expect(
+        fs.readFileSync(path.join(directory, 'llvm-18.list'), 'utf8'),
+      ).toBe('deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main\n');
+    } else {
+      expect(fs.existsSync(path.join(directory, 'llvm-18.list'))).toBe(false);
     }
   });
 
