@@ -3,6 +3,9 @@ inputs:
   release-type:
     required: true
     description: The type of release we are building. It could be nightly, release or dry-run
+  hermes-version:
+    required: true
+    description: Hermes version resolved for the React Native package
   gradle-cache-encryption-key:
     description: 'The encryption key needed to store the Gradle Configuration cache'
 
@@ -27,6 +30,8 @@ runs:
       uses: ./.github/actions/setup-node
     - name: Install node dependencies
       uses: ./.github/actions/yarn-install
+      env:
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
     - name: Setup gradle
       uses: ./.github/actions/setup-gradle
       with:
@@ -37,7 +42,8 @@ runs:
       uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: /github/home/.cache/ccache
-        key: v3-ccache-fantom-${{ github.job }}-${{ github.ref }}-${{ hashFiles(
+        key:
+          v3-ccache-fantom-${{ github.job }}-${{ github.ref }}-${{ inputs.hermes-version }}-${{ hashFiles(
           'packages/react-native/ReactAndroid/**/*.cpp',
           'packages/react-native/ReactAndroid/**/*.h',
           'packages/react-native/ReactAndroid/**/CMakeLists.txt',
@@ -63,6 +69,7 @@ runs:
       env:
         CC: clang-18
         CXX: clang++-18
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
     - name: Upload Fantom build logs
       if: ${{ always() }}
       uses: ./.github/actions/upload-artifact

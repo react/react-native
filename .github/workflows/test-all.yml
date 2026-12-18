@@ -438,7 +438,7 @@ jobs:
 
   build_fantom_runner:
     runs-on: 8-core-ubuntu
-    needs: [check_code_changes, lint]
+    needs: [check_code_changes, lint, resolve_hermes_version]
     if: needs.check_code_changes.outputs.should_test_fantom == 'true'
     container:
       image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
@@ -456,6 +456,7 @@ jobs:
         uses: ./.github/actions/build-fantom-runner
         with:
           release-type: dry-run
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
 
   run_fantom_tests:
     needs: build_fantom_runner
