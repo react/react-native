@@ -9,7 +9,8 @@
 
 @interface RCTPausedInDebuggerOverlayController : NSObject
 
-// Without onResume, the banner asks to resume from the debugger and ignores taps.
+// Without onResume, for when the main thread is blocked, the banner asks to resume from the debugger, is drawn without
+// the main thread and takes no taps.
 - (void)showWithMessage:(NSString *)message onResume:(void (^)(void))onResume;
 - (void)hide;
 

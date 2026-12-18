@@ -109,6 +109,9 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
         tracingDelegate_(host)
 #endif
   {
+    // With the host rather than at the first pause, when the main thread may already be blocked: creating it gets the
+    // app's windows ready to show its banner then.
+    pauseOverlayController_ = [RCTPausedInDebuggerOverlayController new];
   }
 
   jsinspector_modern::HostTargetMetadata getMetadata() override
@@ -140,9 +143,6 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 
   void onSetPausedInDebuggerMessage(const OverlaySetPausedInDebuggerMessageRequest &request) override
   {
-    if (pauseOverlayController_ == nil) {
-      pauseOverlayController_ = [[RCTPausedInDebuggerOverlayController alloc] init];
-    }
     RCTPausedInDebuggerOverlayController *pauseOverlayController = pauseOverlayController_;
     if (!request.message.has_value()) {
       RCTExecuteOnMainQueue(^{
