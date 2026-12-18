@@ -279,6 +279,18 @@ void ParagraphShadowNode::updateStateIfNeeded(const Content& content) {
           .paragraphAttributes = content.paragraphAttributes,
           .layoutManager = textLayoutManager_,
           .layoutSize = layoutSize});
+
+  if constexpr (TextLayoutManagerExtended::supportsPrepareForDrawing()) {
+    // The view redraws for the new state, which otherwise lays the text out
+    // again on the main thread.
+    if (ReactNativeFeatureFlags::enableIOSPreparedTextLayout()) {
+      TextLayoutManagerExtended(*textLayoutManager_)
+          .prepareForDrawing(
+              content.attributedString,
+              content.paragraphAttributes,
+              layoutSize);
+    }
+  }
 #endif
 }
 

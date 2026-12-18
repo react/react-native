@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<439f14519205273bc19a195ede1ae8b8>>
+ * @generated SignedSource<<6c39e6b4073f6e91d5f9ad301add662c>>
  */
 
 /**
@@ -63,6 +63,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableFlushSync();
   bool enableFollowUpMountItemDispatchAndroid();
   bool enableIOSCompressedTextFrameAdjustment();
+  bool enableIOSPreparedTextLayout();
   bool enableIOSTextBaselineOffsetPerLine();
   bool enableIOSTextStorageWithoutNotifications();
   bool enableIOSViewClipToPaddingBox();
@@ -152,7 +153,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 107> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 108> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -183,6 +184,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableFlushSync_;
   std::atomic<std::optional<bool>> enableFollowUpMountItemDispatchAndroid_;
   std::atomic<std::optional<bool>> enableIOSCompressedTextFrameAdjustment_;
+  std::atomic<std::optional<bool>> enableIOSPreparedTextLayout_;
   std::atomic<std::optional<bool>> enableIOSTextBaselineOffsetPerLine_;
   std::atomic<std::optional<bool>> enableIOSTextStorageWithoutNotifications_;
   std::atomic<std::optional<bool>> enableIOSViewClipToPaddingBox_;

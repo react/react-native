@@ -58,6 +58,15 @@ class TextLayoutManager {
       const Size &size) const;
 
   /*
+   * Lays out `attributedString` for a paragraph whose content frame has
+   * `size`, so that drawing it at that size can reuse the layout.
+   */
+  void prepareForDrawing(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      const Size &size) const;
+
+  /*
    * Returns an opaque pointer to platform-specific TextLayoutManager.
    * Is used on a native views layer to delegate text rendering to the manager.
    */

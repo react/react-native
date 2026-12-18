@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e61465736fdceec76487348fc264a0e9>>
+ * @generated SignedSource<<93598314148aa9feb977343919e78cf0>>
  */
 
 /**
@@ -185,6 +185,11 @@ class ReactNativeFeatureFlags {
    * Adjusts iOS Text drawing frames for compressed explicit line heights.
    */
   RN_EXPORT static bool enableIOSCompressedTextFrameAdjustment();
+
+  /**
+   * Lays out iOS Text off the main thread when its paragraph state changes, so that its next draw reuses that layout instead of laying the text out again on the main thread.
+   */
+  RN_EXPORT static bool enableIOSPreparedTextLayout();
 
   /**
    * Applies base offset for each line of text separately on iOS.
