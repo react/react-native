@@ -29,9 +29,7 @@ if (global?.HermesInternal?.hasPromise?.()) {
     if (typeof HermesPromise !== 'function') {
       console.error('HermesPromise does not exist');
     }
-    global.HermesInternal?.enablePromiseRejectionTracker?.(
-      require('../promiseRejectionTrackingOptions').default,
-    );
+    require('../../src/private/errorreporting/LegacyPromiseRejectionDiagnostics').enableHermesPromiseRejectionDiagnostics();
   }
 } else {
   polyfillGlobal('Promise', () => require('../Promise').default);

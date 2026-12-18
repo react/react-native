@@ -87,16 +87,18 @@ declare type $HermesInternalType = {
 
   /**
    * Enable promise rejection tracking with the given options.
-   * The API mirrored the `promise` npm package, therefore it's typed same as
-   * the `enable` function of module `promise/setimmediate/rejection-tracking`
-   * declared in ./flow-typed/npm/promise_v8.x.x.js.
+   * When `onReject` and `onHandle` are both provided, Hermes notifies the
+   * host synchronously. Otherwise it uses the timer-based
+   * `onUnhandled` and `onHandled` callbacks.
    */
   readonly enablePromiseRejectionTracker?: (
     options: ?{
-      whitelist?: ?Array<unknown>,
-      allRejections?: ?boolean,
-      onUnhandled?: ?(v0: number, v1: unknown) => void,
-      onHandled?: ?(v0: number, v1: unknown) => void,
+      readonly whitelist?: ?Array<unknown>,
+      readonly allRejections?: ?boolean,
+      readonly onReject?: (promise: Promise<unknown>, reason: unknown) => void,
+      readonly onHandle?: (promise: Promise<unknown>) => void,
+      readonly onUnhandled?: ?(id: number, reason: unknown) => void,
+      readonly onHandled?: ?(id: number, reason: unknown) => void,
     },
   ) => void,
 
