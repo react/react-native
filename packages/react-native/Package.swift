@@ -482,6 +482,7 @@ let reactFabric = RNTarget(
   excludedPaths: [
     "animated/tests",
     "animationbackend/tests",
+    "animationbackend/iostests",
     "animations/tests",
     "attributedstring/tests",
     "core/tests",
