@@ -168,6 +168,16 @@ export type ModalPropsAndroid = {
   contentSized?: ?boolean,
 
   /**
+   * Request closing when Android detects an outside press on a content-sized window.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   *
+   * @default `false`
+   * @platform android
+   */
+  allowOutsidePressDismissal?: ?boolean,
+
+  /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
    * @default `false`
@@ -358,6 +368,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
         contentSized={Platform.OS === 'android' && this.props.contentSized}
+        allowOutsidePressDismissal={this.props.allowOutsidePressDismissal}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
