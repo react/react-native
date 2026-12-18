@@ -372,6 +372,20 @@ internal class MountItemDispatcher(
     dispatchPreMountItemsImpl(deadline)
   }
 
+  /**
+   * Executes pre-mount items outside of a frame callback, in what is left of the budget of the
+   * last frame. Items that do not fit stay queued for the next frame callback.
+   */
+  @UiThread
+  @ThreadConfined(UI)
+  fun dispatchPreMountItemsBetweenFrames() {
+    if (preMountItems.isEmpty()) {
+      return
+    }
+
+    dispatchPreMountItemsImpl(lastFrameTimeNanos + FRAME_TIME_NS / 2)
+  }
+
   private fun dispatchPreMountItemsImpl(deadline: Long) {
     Systrace.beginSection(Systrace.TRACE_TAG_REACT, "MountItemDispatcher::premountViews")
 
