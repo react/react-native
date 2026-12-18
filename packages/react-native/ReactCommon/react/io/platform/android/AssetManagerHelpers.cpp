@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include "AssetManagerHelpers.h"
+#include <react/io/AssetManagerHelpers.h>
 
 #include <android/asset_manager_jni.h>
 #include <react/jni/JniHelper.h>
