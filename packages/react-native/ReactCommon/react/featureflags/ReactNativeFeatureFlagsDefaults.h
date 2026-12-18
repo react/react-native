@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bad2942f74d7ba797cc176fedc778b91>>
+ * @generated SignedSource<<2e7ee6d915468cd1eff0e1b43de6b7a0>>
  */
 
 /**
@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include <react/cxxstableapi/PrivateGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <react/featureflags/ReactNativeFeatureFlagsProvider.h>
 
