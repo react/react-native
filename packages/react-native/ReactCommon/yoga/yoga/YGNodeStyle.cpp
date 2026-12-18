@@ -40,8 +40,17 @@ void YGNodeCopyStyle(YGNodeRef dstNode, YGNodeConstRef srcNode) {
   auto src = resolveRef(srcNode);
 
   if (dst->style() != src->style()) {
+    const bool wasContents = dst->style().display() == Display::Contents;
     dst->setStyle(src->style());
     dst->markDirtyAndPropagate();
+
+    // Recount the owner's display: contents children when the copy switches
+    // this node to or from it, as YGNodeStyleSetDisplay does
+    auto owner = dst->getOwner();
+    if (owner != nullptr &&
+        wasContents != (dst->style().display() == Display::Contents)) {
+      owner->setChildren(owner->getChildren());
+    }
   }
 }
 
