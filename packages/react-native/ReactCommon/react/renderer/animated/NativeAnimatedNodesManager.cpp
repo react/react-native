@@ -17,6 +17,7 @@
 #include <react/renderer/animated/drivers/DecayAnimationDriver.h>
 #include <react/renderer/animated/drivers/FrameAnimationDriver.h>
 #include <react/renderer/animated/drivers/SpringAnimationDriver.h>
+#include <react/renderer/animated/internal/NativeAnimatedAllowlist.h>
 #include <react/renderer/animated/nodes/AdditionAnimatedNode.h>
 #include <react/renderer/animated/nodes/AnimatedNode.h>
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
@@ -50,6 +51,42 @@ struct NodesQueueItem {
   AnimatedNode* node;
   bool connectedToFinishedAnimation;
 };
+
+// Whether this batch of animated props carries any prop the mounted view
+// cannot apply without a commit (see `getCommitOnlyProps()`). Such a batch
+// goes to the Fabric commit path *only*: writing it through direct
+// manipulation as well would paint nothing, and on Android would record a
+// synchronous-mount override that every later commit has to merge back in.
+bool requiresFabricCommit(const folly::dynamic& props) noexcept {
+  if (!props.isObject()) {
+    return false;
+  }
+  const auto& commitOnlyProps = getCommitOnlyProps();
+  for (const auto& prop : props.items()) {
+    if (commitOnlyProps.contains(prop.first.asString())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+folly::dynamic synchronousMountOverrideProps(
+    const folly::dynamic& props) noexcept {
+  folly::dynamic result = folly::dynamic::object();
+  if (!props.isObject()) {
+    return result;
+  }
+  static const std::unordered_set<std::string> overrideProps{
+      "opacity",
+      "transform",
+  };
+  for (const auto& prop : props.items()) {
+    if (overrideProps.contains(prop.first.asString())) {
+      result[prop.first] = prop.second;
+    }
+  }
+  return result;
+}
 
 // Whether `type` is backed by a `ValueAnimatedNode` subclass, i.e. whether the
 // node holds a number that can be observed. Kept exhaustive (no `default`) so
@@ -982,13 +1019,17 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
     bool layoutStyleUpdated,
     bool forceFabricCommit,
     ShadowNodeFamily::Weak shadowNodeFamily) noexcept {
+  const auto commitOnly =
+      ReactNativeFeatureFlags::fabricCommitOnlyAnimatedProps() &&
+      requiresFabricCommit(props);
+
   if (useSharedAnimatedBackend_) {
     if (forceFabricCommit) {
       shouldRequestAsyncFlush_.insert(viewTag);
     }
-    auto& current = layoutStyleUpdated
-        ? updateViewPropsForBackend_[viewTag]
-        : updateViewPropsDirectForBackend_[viewTag];
+    auto& current = commitOnly ? updateViewPropsCommitOnlyForBackend_[viewTag]
+        : layoutStyleUpdated   ? updateViewPropsForBackend_[viewTag]
+                               : updateViewPropsDirectForBackend_[viewTag];
     current.first = std::move(shadowNodeFamily);
     mergeObjects(current.second, props);
     return;
@@ -999,13 +1040,28 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
   // manipulation. If only fabricCommitCallback_ is available, we commit all
   // props using that; if only directManipulationCallback_ is available, we
   // commit all except for layout props.
+  //
+  // Props the mounted view cannot apply without regenerating its component
+  // state (`color` on text) belong to the commit path alone: a direct write
+  // of them is dropped by the view, so pairing one with a commit only buys
+  // tearing against the props that *are* applied directly, and an Android
+  // synchronous-mount override that outlives the animation.
   if (fabricCommitCallback_ != nullptr &&
-      (layoutStyleUpdated || forceFabricCommit ||
+      (commitOnly || layoutStyleUpdated || forceFabricCommit ||
        directManipulationCallback_ == nullptr)) {
     mergeObjects(updateViewProps_[viewTag], props);
 
-    // Must call direct manipulation to set final values on components.
-    mergeObjects(updateViewPropsDirect_[viewTag], props);
+    if (commitOnly) {
+      // The commit keeps the view batch together. Refresh only props whose
+      // earlier direct values can be re-applied by the mounting layer.
+      auto overrideProps = synchronousMountOverrideProps(props);
+      if (!overrideProps.empty()) {
+        mergeObjects(updateViewPropsDirect_[viewTag], overrideProps);
+      }
+    } else {
+      // Must call direct manipulation to set final values on components.
+      mergeObjects(updateViewPropsDirect_[viewTag], props);
+    }
   } else if (!layoutStyleUpdated && directManipulationCallback_ != nullptr) {
     mergeObjects(updateViewPropsDirect_[viewTag], props);
     if (!ReactNativeFeatureFlags::
@@ -1021,7 +1077,8 @@ void NativeAnimatedNodesManager::insertMutations(
         updates,
     AnimationMutations& mutations,
     AnimatedPropsBuilder& propsBuilder,
-    bool hasLayoutUpdates) {
+    bool hasLayoutUpdates,
+    bool commitOnly) {
   for (auto& [tag, update] : updates) {
     auto weakFamily = update.first;
 
@@ -1036,6 +1093,7 @@ void NativeAnimatedNodesManager::insertMutations(
               .family = family,
               .props = propsBuilder.get(),
               .hasLayoutUpdates = hasLayoutUpdates,
+              .commitOnly = commitOnly,
           });
     }
   }
@@ -1083,8 +1141,15 @@ AnimationMutations NativeAnimatedNodesManager::onAnimationFrameForBackend(
 
   insertMutations(updateViewPropsDirectForBackend_, mutations, propsBuilder);
   insertMutations(updateViewPropsForBackend_, mutations, propsBuilder, true);
+  insertMutations(
+      updateViewPropsCommitOnlyForBackend_,
+      mutations,
+      propsBuilder,
+      false,
+      true);
 
   updateViewPropsForBackend_.clear();
+  updateViewPropsCommitOnlyForBackend_.clear();
   updateViewPropsDirectForBackend_.clear();
 
   return mutations;
@@ -1154,7 +1219,15 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
       insertMutations(
           updateViewPropsForBackend_, mutations, propsBuilder, true);
 
+      insertMutations(
+          updateViewPropsCommitOnlyForBackend_,
+          mutations,
+          propsBuilder,
+          false,
+          true);
+
       updateViewPropsForBackend_.clear();
+      updateViewPropsCommitOnlyForBackend_.clear();
       updateViewPropsDirectForBackend_.clear();
     }
   } else {

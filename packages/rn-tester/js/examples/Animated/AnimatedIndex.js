@@ -22,6 +22,7 @@ import MovingBoxExample from './MovingBoxExample';
 import PanGestureExample from './PanGestureExample';
 import PressabilityWithNativeDrivers from './PressabilityWithNativeDrivers';
 import RotatingImagesExample from './RotatingImagesExample';
+import TextColorExample from './TextColorExample';
 import TransformBounceExample from './TransformBounceExample';
 import TransformStylesExample from './TransformStylesExample';
 
@@ -37,6 +38,7 @@ export default {
   examples: [
     TransformStylesExample,
     ColorStylesExample,
+    TextColorExample,
     FadeInViewExample,
     ComposingExample,
     EasingExample,

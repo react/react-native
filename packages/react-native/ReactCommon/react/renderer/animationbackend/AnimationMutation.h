@@ -22,6 +22,7 @@ struct AnimationMutation {
   std::shared_ptr<const ShadowNodeFamily> family;
   AnimatedProps props;
   bool hasLayoutUpdates{false};
+  bool commitOnly{false};
 };
 
 struct AnimationMutations {
