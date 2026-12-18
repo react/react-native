@@ -14,6 +14,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 
 const ERROR_NAME_TO_ERROR_CODE_MAP: {[key: string]: number} = {
   IndexSizeError: 1,
@@ -164,3 +165,5 @@ for (const code in ERROR_CODES) {
 setPlatformObject(DOMException, {
   clone: exception => new DOMException(exception.message, exception.name),
 });
+
+setWebInterfaceToStringTag(DOMException.prototype, 'DOMException');

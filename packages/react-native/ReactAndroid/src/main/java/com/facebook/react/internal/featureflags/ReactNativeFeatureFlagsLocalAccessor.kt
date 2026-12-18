@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<73f15b23b0c515244d91cecaf6425a4a>>
+ * @generated SignedSource<<130ba5ae1e7db10d5af4bcadc1abee76>>
  */
 
 /**
@@ -48,11 +48,13 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
+  private var enableIOSTextStorageWithoutNotificationsCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImagePrepareForDisplayIOSCache: Boolean? = null
@@ -72,7 +74,9 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
+  private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
+  private var enablePreparedTextAccessibilityCharacterLocationsCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
@@ -116,6 +120,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitThreadCache: Boolean? = null
   private var useFabricInteropCache: Boolean? = null
+  private var useJavaPreparedLayoutCacheAndroidCache: Boolean? = null
   private var useNativeViewConfigsInBridgelessModeCache: Boolean? = null
   private var useNestedScrollViewAndroidCache: Boolean? = null
   private var useSharedAnimatedBackendCache: Boolean? = null
@@ -367,6 +372,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean {
+    var cached = enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache
+    if (cached == null) {
+      cached = currentProvider.enableFlexItemPercentMinMaxAgainstContainerInStrictMode()
+      accessedFeatureFlags.add("enableFlexItemPercentMinMaxAgainstContainerInStrictMode")
+      enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache = cached
+    }
+    return cached
+  }
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean {
     var cached = enableFlexboxAutoMinSizeInStrictModeCache
     if (cached == null) {
@@ -413,6 +428,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSTextBaselineOffsetPerLine()
       accessedFeatureFlags.add("enableIOSTextBaselineOffsetPerLine")
       enableIOSTextBaselineOffsetPerLineCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSTextStorageWithoutNotifications(): Boolean {
+    var cached = enableIOSTextStorageWithoutNotificationsCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSTextStorageWithoutNotifications()
+      accessedFeatureFlags.add("enableIOSTextStorageWithoutNotifications")
+      enableIOSTextStorageWithoutNotificationsCache = cached
     }
     return cached
   }
@@ -607,12 +632,32 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean {
+    var cached = enablePercentHeightAgainstDefiniteOwnerInStrictModeCache
+    if (cached == null) {
+      cached = currentProvider.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
+      accessedFeatureFlags.add("enablePercentHeightAgainstDefiniteOwnerInStrictMode")
+      enablePercentHeightAgainstDefiniteOwnerInStrictModeCache = cached
+    }
+    return cached
+  }
+
   override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean {
     var cached = enablePreallocatedPropsDiffOnInsertAndroidCache
     if (cached == null) {
       cached = currentProvider.enablePreallocatedPropsDiffOnInsertAndroid()
       accessedFeatureFlags.add("enablePreallocatedPropsDiffOnInsertAndroid")
       enablePreallocatedPropsDiffOnInsertAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean {
+    var cached = enablePreparedTextAccessibilityCharacterLocationsCache
+    if (cached == null) {
+      cached = currentProvider.enablePreparedTextAccessibilityCharacterLocations()
+      accessedFeatureFlags.add("enablePreparedTextAccessibilityCharacterLocations")
+      enablePreparedTextAccessibilityCharacterLocationsCache = cached
     }
     return cached
   }
@@ -1043,6 +1088,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.useFabricInterop()
       accessedFeatureFlags.add("useFabricInterop")
       useFabricInteropCache = cached
+    }
+    return cached
+  }
+
+  override fun useJavaPreparedLayoutCacheAndroid(): Boolean {
+    var cached = useJavaPreparedLayoutCacheAndroidCache
+    if (cached == null) {
+      cached = currentProvider.useJavaPreparedLayoutCacheAndroid()
+      accessedFeatureFlags.add("useJavaPreparedLayoutCacheAndroid")
+      useJavaPreparedLayoutCacheAndroidCache = cached
     }
     return cached
   }

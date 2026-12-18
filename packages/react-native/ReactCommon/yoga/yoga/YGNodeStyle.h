@@ -199,6 +199,20 @@ YG_EXPORT void YGNodeStyleSetGridTemplateColumnMinMax(
     YGGridTrackType maxType,
     float maxValue);
 
+/**
+ * Marks `trackCount` tracks of grid-template-columns, from `startIndex`, as
+ * the track list of a `repeat(auto-fill, ...)` or `repeat(auto-fit, ...)`. Set
+ * them once: layout repeats them as often as the container has room for.
+ *
+ * `10px repeat(auto-fill, 100px 50px)` is three tracks, with the repeat at
+ * `startIndex` 1 and `trackCount` 2.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateColumnsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount);
+
 YG_EXPORT void YGNodeStyleSetGridTemplateRowsCount(
     YGNodeRef node,
     size_t count);
@@ -214,6 +228,15 @@ YG_EXPORT void YGNodeStyleSetGridTemplateRowMinMax(
     float minValue,
     YGGridTrackType maxType,
     float maxValue);
+
+/**
+ * Like YGNodeStyleSetGridTemplateColumnsAutoRepeat, for grid-template-rows.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateRowsAutoRepeat(
+    YGNodeRef node,
+    YGGridAutoRepeat autoRepeat,
+    size_t startIndex,
+    size_t trackCount);
 
 YG_EXPORT void YGNodeStyleSetGridAutoColumnsCount(YGNodeRef node, size_t count);
 YG_EXPORT void YGNodeStyleSetGridAutoColumn(
@@ -242,5 +265,46 @@ YG_EXPORT void YGNodeStyleSetGridAutoRowMinMax(
     float minValue,
     YGGridTrackType maxType,
     float maxValue);
+
+/**
+ * grid-template-areas, as the size of the template and the number of named
+ * areas in it. Set each area with YGNodeStyleSetGridTemplateArea.
+ *
+ * `"header header" "sidebar main"` has two rows, two columns and three areas.
+ * The caller checks that the template is valid: that its rows are equally
+ * long and every area is a rectangle.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateAreasCount(
+    YGNodeRef node,
+    size_t rowCount,
+    size_t columnCount,
+    size_t areaCount);
+
+/**
+ * A named area of grid-template-areas, as the grid lines that bound it, which
+ * are numbered from 1 as in grid-row-start. In the template above "header" is
+ * rows 1 to 2 and columns 1 to 3. The caller makes sure the lines are within
+ * the template and each end is after its start.
+ */
+YG_EXPORT void YGNodeStyleSetGridTemplateArea(
+    YGNodeRef node,
+    size_t index,
+    const char* name,
+    int rowStart,
+    int rowEnd,
+    int columnStart,
+    int columnEnd);
+
+/**
+ * Places a grid item in a named area of its container's grid-template-areas,
+ * as `grid-area: <name>` does, in place of its grid-row and grid-column lines.
+ * NULL or "" places it by its lines again.
+ */
+YG_EXPORT void YGNodeStyleSetGridArea(YGNodeRef node, const char* name);
+
+YG_EXPORT void YGNodeStyleSetGridAutoFlow(
+    YGNodeRef node,
+    YGGridAutoFlow gridAutoFlow);
+YG_EXPORT YGGridAutoFlow YGNodeStyleGetGridAutoFlow(YGNodeConstRef node);
 
 YG_EXTERN_C_END

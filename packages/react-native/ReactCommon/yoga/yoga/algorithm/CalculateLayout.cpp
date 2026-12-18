@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstring>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 #include <yoga/Yoga.h>
@@ -23,11 +24,13 @@
 #include <yoga/algorithm/BoundAxis.h>
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
+#include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
 #include <yoga/event/event.h>
@@ -39,170 +42,28 @@ namespace facebook::yoga {
 
 constinit std::atomic<uint32_t> gCurrentGenerationCount(0);
 
-static bool hasAutoHorizontalMargin(const Style& style) {
-  for (const auto direction : {Direction::LTR, Direction::RTL}) {
-    if (style.flexStartMarginIsAuto(FlexDirection::Row, direction) ||
-        style.flexEndMarginIsAuto(FlexDirection::Row, direction)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool isColumnStretchEdge(
-    const yoga::Node* const owner,
-    const yoga::Node* const child) {
-  if (owner == nullptr || child == nullptr) {
+// Whether the exact height `node` is laid out at is the main size of an item
+// that is not definite: the container is a column whose own height is
+// indefinite, and the item has no definite height, no definite flex basis
+// (css-flexbox-1 §9.8) and no aspect ratio to take a height from its width.
+// Yoga's `flex: <number>` is not a definite flex basis here: it stands for the
+// web's, whose basis is `0%`, which an indefinite container cannot resolve.
+static bool isIndefiniteMainSizeOfColumnItem(
+    const yoga::Node* const node,
+    const float ownerHeight) {
+  if (yoga::isDefined(ownerHeight)) {
     return false;
   }
-  const auto& ownerStyle = owner->style();
-  const auto& childStyle = child->style();
-  const auto childWidth = child->getProcessedDimension(Dimension::Width);
-  return ownerStyle.display() == Display::Flex &&
-      isColumn(ownerStyle.flexDirection()) &&
-      ownerStyle.flexWrap() == Wrap::NoWrap &&
-      childStyle.positionType() != PositionType::Absolute &&
-      !childStyle.aspectRatio().isDefined() &&
-      (childWidth.isAuto() || childWidth.isUndefined()) &&
-      !hasAutoHorizontalMargin(childStyle) &&
-      resolveChildAlignment(owner, child) == Align::Stretch;
-}
-
-static bool isInColumnStretchScrollSubtree(const yoga::Node* const node) {
-  auto current = node;
-  while (current != nullptr) {
-    auto owner = current->getOwner();
-    while (owner != nullptr && owner->style().display() == Display::Contents) {
-      owner = owner->getOwner();
-    }
-    if (owner == nullptr || !isColumnStretchEdge(owner, current)) {
-      return false;
-    }
-    if (owner->style().overflow() == Overflow::Scroll) {
-      return true;
-    }
-    current = owner;
+  auto owner = node->getOwner();
+  while (owner != nullptr && owner->style().display() == Display::Contents) {
+    owner = owner->getOwner();
   }
-  return false;
-}
-
-static bool isNonZeroLength(const Style::Length& length) {
-  return length.isAuto() ||
-      (length.value().isDefined() && length.value().unwrap() != 0.0f);
-}
-
-static bool hasNonZeroVerticalSpacing(const Style& style) {
-  constexpr std::array<Edge, 4> verticalEdges = {
-      Edge::Top, Edge::Bottom, Edge::Vertical, Edge::All};
-  for (const auto edge : verticalEdges) {
-    if (isNonZeroLength(style.margin(edge)) ||
-        isNonZeroLength(style.padding(edge)) ||
-        isNonZeroLength(style.border(edge))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool hasPercentageLength(const Style& style) {
-  constexpr std::array<Edge, 9> edges = {
-      Edge::Left,
-      Edge::Top,
-      Edge::Right,
-      Edge::Bottom,
-      Edge::Start,
-      Edge::End,
-      Edge::Horizontal,
-      Edge::Vertical,
-      Edge::All};
-  for (const auto edge : edges) {
-    if (style.margin(edge).isPercent() || style.position(edge).isPercent() ||
-        style.padding(edge).isPercent() || style.border(edge).isPercent()) {
-      return true;
-    }
-  }
-
-  constexpr std::array<Dimension, 2> dimensions = {
-      Dimension::Width, Dimension::Height};
-  for (const auto dimension : dimensions) {
-    if (style.dimension(dimension).isPercent() ||
-        style.minDimension(dimension).isPercent() ||
-        style.maxDimension(dimension).isPercent()) {
-      return true;
-    }
-  }
-
-  return style.flexBasis().isPercent() ||
-      style.gap(Gutter::Column).isPercent() ||
-      style.gap(Gutter::Row).isPercent() || style.gap(Gutter::All).isPercent();
-}
-
-static bool hasNonZeroFlex(const yoga::Node& node) {
-  const auto& style = node.style();
-  const auto flex = style.flex();
-  const auto flexGrow = style.flexGrow();
-  const auto flexShrink = style.flexShrink();
-  const auto config = node.getConfig();
-  const bool canGrow = flexGrow.isDefined()
-      ? flexGrow.unwrap() != 0.0f
-      : flex.isDefined() && flex.unwrap() > 0.0f;
-  const bool canShrink = flexShrink.isDefined()
-      ? flexShrink.unwrap() != 0.0f
-      : (config != nullptr && config->useWebDefaults()) ||
-          (flex.isDefined() && flex.unwrap() < 0.0f);
-  return canGrow || canShrink;
-}
-
-static bool isHeightFitContentIndependent(const yoga::Node& node) {
-  const auto& style = node.style();
-  const auto height = style.dimension(Dimension::Height);
-  const auto flexBasis = style.flexBasis();
-  const bool hasRelativePercentPosition =
-      style.position(Edge::Top).isPercent() ||
-      style.position(Edge::Bottom).isPercent() ||
-      style.position(Edge::Vertical).isPercent() ||
-      style.position(Edge::All).isPercent();
-  return !node.hasMeasureFunc() && !node.hasMinContentMeasureFunc() &&
-      !node.hasBaselineFunc() && !node.isReferenceBaseline() &&
-      (height.isAuto() || height.isUndefined()) &&
-      style.minDimension(Dimension::Height).isUndefined() &&
-      style.maxDimension(Dimension::Height).isUndefined() &&
-      (flexBasis.isAuto() || flexBasis.isUndefined()) &&
-      !hasNonZeroFlex(node) && style.boxSizing() == BoxSizing::BorderBox &&
-      !style.aspectRatio().isDefined() &&
-      style.positionType() != PositionType::Absolute &&
-      style.overflow() != Overflow::Scroll &&
-      style.display() == Display::Flex && isColumn(style.flexDirection()) &&
-      style.alignItems() == Align::Stretch &&
-      (style.alignSelf() == Align::Auto ||
-       style.alignSelf() == Align::Stretch) &&
-      style.justifyContent() == Justify::FlexStart &&
-      style.flexWrap() == Wrap::NoWrap && !style.gap(Gutter::All).isDefined() &&
-      !style.gap(Gutter::Row).isDefined() && !hasRelativePercentPosition &&
-      !hasNonZeroVerticalSpacing(style) && !hasPercentageLength(style);
-}
-
-static bool canSkipHeightFitContent(const yoga::Node* const root) {
-  if (root == nullptr) {
-    return false;
-  }
-
-  constexpr std::size_t maxPendingNodes = 64;
-  std::array<const yoga::Node*, maxPendingNodes> stack{root};
-  std::size_t stackSize = 1;
-  while (stackSize > 0) {
-    const auto node = stack[--stackSize];
-    if (node == nullptr || !isHeightFitContentIndependent(*node)) {
-      return false;
-    }
-    for (const auto child : node->getLayoutChildren()) {
-      if (stackSize == stack.size()) {
-        return false;
-      }
-      stack[stackSize++] = child;
-    }
-  }
-  return true;
+  return owner != nullptr && isColumn(owner->style().flexDirection()) &&
+      node->getProcessedDimension(Dimension::Height)
+          .resolve(ownerHeight)
+          .isUndefined() &&
+      node->style().flexBasis().resolve(ownerHeight).isUndefined() &&
+      node->style().aspectRatio().isUndefined();
 }
 
 void constrainMaxSizeForMode(
@@ -213,9 +74,12 @@ void constrainMaxSizeForMode(
     float ownerWidth,
     /*in_out*/ SizingMode* mode,
     /*in_out*/ float* size) {
-  const FloatOptional maxSize =
-      node->style().resolvedMaxDimension(
-          direction, dimension(axis), ownerAxisSize, ownerWidth) +
+  const auto maxDimension = node->style().resolvedMaxDimension(
+      direction, dimension(axis), ownerAxisSize, ownerWidth);
+  if (maxDimension.isUndefined()) {
+    return;
+  }
+  const FloatOptional maxSize = maxDimension +
       FloatOptional(node->style().computeMarginForAxis(axis, ownerWidth));
   switch (*mode) {
     case SizingMode::StretchFit:
@@ -231,271 +95,6 @@ void constrainMaxSizeForMode(
       }
       break;
   }
-}
-
-static void computeFlexBasisForChild(
-    const yoga::Node* const node,
-    yoga::Node* const child,
-    const float width,
-    const SizingMode widthMode,
-    const float height,
-    const float ownerWidth,
-    const float ownerHeight,
-    const SizingMode heightMode,
-    const Direction direction,
-    LayoutData& layoutMarkerData,
-    const uint32_t depth,
-    const uint32_t generationCount) {
-  const FlexDirection mainAxis =
-      resolveDirection(node->style().flexDirection(), direction);
-  const bool isMainAxisRow = isRow(mainAxis);
-  const float mainAxisSize = isMainAxisRow ? width : height;
-  const float mainAxisOwnerSize = isMainAxisRow ? ownerWidth : ownerHeight;
-
-  float childWidth = YGUndefined;
-  float childHeight = YGUndefined;
-  SizingMode childWidthSizingMode;
-  SizingMode childHeightSizingMode;
-
-  const FloatOptional resolvedFlexBasis = child->resolveFlexBasis(
-      direction, mainAxis, mainAxisOwnerSize, ownerWidth);
-  const bool isRowStyleDimDefined =
-      child->hasDefiniteLength(Dimension::Width, ownerWidth);
-  const bool isColumnStyleDimDefined =
-      child->hasDefiniteLength(Dimension::Height, ownerHeight);
-
-  const bool fixFlexBasisFitContent =
-      node->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::FixFlexBasisFitContent);
-
-  const bool useResolvedFlexBasis =
-      resolvedFlexBasis.isDefined() && yoga::isDefined(mainAxisSize);
-
-  if (useResolvedFlexBasis) {
-    // A basis computed earlier in this layout may come from the item's
-    // content, if the container was first measured with no main size. Replace
-    // it once the container has an exact main size, where the items flex from
-    // their flex bases. A container sized by its content within an available
-    // size keeps it, as the item's contribution to that size.
-    const bool hasExactMainSize =
-        (isMainAxisRow ? widthMode : heightMode) == SizingMode::StretchFit;
-    if (child->getLayout().computedFlexBasis.isUndefined() ||
-        (child->getConfig()->isExperimentalFeatureEnabled(
-             ExperimentalFeature::WebFlexBasis) &&
-         (hasExactMainSize ||
-          child->getLayout().computedFlexBasisGeneration != generationCount))) {
-      const FloatOptional paddingAndBorder = FloatOptional(
-          paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
-      child->setLayoutComputedFlexBasis(
-          yoga::maxOrDefined(resolvedFlexBasis, paddingAndBorder));
-    }
-  } else if (isMainAxisRow && isRowStyleDimDefined) {
-    // The width is definite, so use that as the flex basis.
-    const FloatOptional paddingAndBorder =
-        FloatOptional(paddingAndBorderForAxis(
-            child, FlexDirection::Row, direction, ownerWidth));
-
-    child->setLayoutComputedFlexBasis(
-        yoga::maxOrDefined(
-            child->getResolvedDimension(
-                direction, Dimension::Width, ownerWidth, ownerWidth),
-            paddingAndBorder));
-  } else if (!isMainAxisRow && isColumnStyleDimDefined) {
-    // The height is definite, so use that as the flex basis.
-    const FloatOptional paddingAndBorder =
-        FloatOptional(paddingAndBorderForAxis(
-            child, FlexDirection::Column, direction, ownerWidth));
-    child->setLayoutComputedFlexBasis(
-        yoga::maxOrDefined(
-            child->getResolvedDimension(
-                direction, Dimension::Height, ownerHeight, ownerWidth),
-            paddingAndBorder));
-  } else {
-    // Compute the flex basis and hypothetical main size (i.e. the clamped flex
-    // basis).
-    childWidthSizingMode = SizingMode::MaxContent;
-    childHeightSizingMode = SizingMode::MaxContent;
-
-    auto marginRow =
-        child->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
-    auto marginColumn =
-        child->style().computeMarginForAxis(FlexDirection::Column, ownerWidth);
-
-    if (isRowStyleDimDefined) {
-      childWidth = child
-                       ->getResolvedDimension(
-                           direction, Dimension::Width, ownerWidth, ownerWidth)
-                       .unwrap() +
-          marginRow;
-      childWidthSizingMode = SizingMode::StretchFit;
-    }
-    if (isColumnStyleDimDefined) {
-      childHeight =
-          child
-              ->getResolvedDimension(
-                  direction, Dimension::Height, ownerHeight, ownerWidth)
-              .unwrap() +
-          marginColumn;
-      childHeightSizingMode = SizingMode::StretchFit;
-    }
-
-    // The W3C spec doesn't say anything about the 'overflow' property, but all
-    // major browsers appear to implement the following logic.
-    // A row that shrinks its items to fit the space available would do so in
-    // this measure too, and its flex base size in a row is its max-content
-    // width (css-flexbox-1 §9.2, step 3E), so measure it without that space.
-    // Other items keep the space, so that text in them wraps to it.
-    const bool isRowThatShrinksToFit = isMainAxisRow &&
-        isRow(child->style().flexDirection()) && !child->hasMeasureFunc() &&
-        !child->hasErrata(Errata::StretchFlexBasis) &&
-        !child->hasErrata(Errata::FitContentRowKeepsMaxContentWidth);
-    if (!isRowThatShrinksToFit &&
-        ((!isMainAxisRow && node->style().overflow() == Overflow::Scroll) ||
-         node->style().overflow() != Overflow::Scroll)) {
-      if (yoga::isUndefined(childWidth) && yoga::isDefined(width)) {
-        childWidth = width;
-        childWidthSizingMode = SizingMode::FitContent;
-      }
-    }
-
-    // A zero-intrinsic-height column subtree has the same layout with an
-    // unbounded height, allowing its measurement cache to survive unrelated
-    // size changes elsewhere in a vertical scroll subtree.
-    const bool parentDoesNotScroll =
-        node != nullptr && node->style().overflow() != Overflow::Scroll;
-    bool applyHeightFitContent = isMainAxisRow || parentDoesNotScroll;
-    if (fixFlexBasisFitContent) {
-      const bool childHadOverflow = child != nullptr && child->isDirty() &&
-          child->getLayout().hadOverflow();
-      const bool hasHeightIndependentSubtree = node != nullptr &&
-          child != nullptr && !isMainAxisRow && parentDoesNotScroll &&
-          yoga::isUndefined(childHeight) && yoga::isDefined(height) &&
-          isColumnStretchEdge(node, child) &&
-          isInColumnStretchScrollSubtree(node) &&
-          canSkipHeightFitContent(child);
-      if (hasHeightIndependentSubtree && childHadOverflow) {
-        child->setLayoutHadOverflow(false);
-      }
-      if (hasHeightIndependentSubtree) {
-        applyHeightFitContent = false;
-      }
-    }
-    if (applyHeightFitContent && yoga::isUndefined(childHeight) &&
-        yoga::isDefined(height)) {
-      childHeight = height;
-      childHeightSizingMode = SizingMode::FitContent;
-    }
-
-    const auto& childStyle = child->style();
-    if (childStyle.aspectRatio().isDefined()) {
-      if (!isMainAxisRow && childWidthSizingMode == SizingMode::StretchFit) {
-        childHeight = marginColumn +
-            (childWidth - marginRow) / childStyle.aspectRatio().unwrap();
-        childHeightSizingMode = SizingMode::StretchFit;
-      } else if (
-          isMainAxisRow && childHeightSizingMode == SizingMode::StretchFit) {
-        childWidth = marginRow +
-            (childHeight - marginColumn) * childStyle.aspectRatio().unwrap();
-        childWidthSizingMode = SizingMode::StretchFit;
-      }
-    }
-
-    // If child has no defined size in the cross axis and is set to stretch, set
-    // the cross axis to be measured exactly with the available inner width
-
-    const bool hasExactWidth =
-        yoga::isDefined(width) && widthMode == SizingMode::StretchFit;
-    const bool childWidthStretch =
-        resolveChildAlignment(node, child) == Align::Stretch &&
-        childWidthSizingMode != SizingMode::StretchFit;
-    if (!isMainAxisRow && !isRowStyleDimDefined && hasExactWidth &&
-        childWidthStretch) {
-      childWidth = width;
-      childWidthSizingMode = SizingMode::StretchFit;
-      if (childStyle.aspectRatio().isDefined()) {
-        childHeight =
-            (childWidth - marginRow) / childStyle.aspectRatio().unwrap();
-        childHeightSizingMode = SizingMode::StretchFit;
-      }
-    }
-
-    const bool hasExactHeight =
-        yoga::isDefined(height) && heightMode == SizingMode::StretchFit;
-    const bool childHeightStretch =
-        resolveChildAlignment(node, child) == Align::Stretch &&
-        childHeightSizingMode != SizingMode::StretchFit;
-    if (isMainAxisRow && !isColumnStyleDimDefined && hasExactHeight &&
-        childHeightStretch) {
-      childHeight = height;
-      childHeightSizingMode = SizingMode::StretchFit;
-
-      if (childStyle.aspectRatio().isDefined()) {
-        childWidth =
-            (childHeight - marginColumn) * childStyle.aspectRatio().unwrap();
-        childWidthSizingMode = SizingMode::StretchFit;
-      }
-    }
-
-    constrainMaxSizeForMode(
-        child,
-        direction,
-        FlexDirection::Row,
-        ownerWidth,
-        ownerWidth,
-        &childWidthSizingMode,
-        &childWidth);
-    constrainMaxSizeForMode(
-        child,
-        direction,
-        FlexDirection::Column,
-        ownerHeight,
-        ownerWidth,
-        &childHeightSizingMode,
-        &childHeight);
-
-    // Measure the child
-    calculateLayoutInternal(
-        child,
-        childWidth,
-        childHeight,
-        direction,
-        childWidthSizingMode,
-        childHeightSizingMode,
-        ownerWidth,
-        ownerHeight,
-        false,
-        LayoutPassReason::kMeasureChild,
-        layoutMarkerData,
-        depth,
-        generationCount);
-
-    child->setLayoutComputedFlexBasis(FloatOptional(
-        yoga::maxOrDefined(
-            child->getLayout().measuredDimension(dimension(mainAxis)),
-            paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth))));
-  }
-
-  // A container sized by its content counts each item's max-content
-  // contribution: its content size, capped by a flex basis that is a length if
-  // the item cannot grow and floored by it if the item cannot shrink
-  // (css-flexbox-1 §9.9.3). Yoga does not flex the items of such a container,
-  // so the contribution is also the item's flex base size.
-  if (yoga::isUndefined(mainAxisSize) && child->processFlexBasis().isPoints() &&
-      child->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::WebFlexBasis)) {
-    const float flexBasis = yoga::maxOrDefined(
-        resolvedFlexBasis.unwrap(),
-        paddingAndBorderForAxis(child, mainAxis, direction, ownerWidth));
-    float flexBaseSize = child->getLayout().computedFlexBasis.unwrap();
-    if (child->resolveFlexGrow() == 0) {
-      flexBaseSize = yoga::minOrDefined(flexBaseSize, flexBasis);
-    }
-    if (child->resolveFlexShrink() == 0) {
-      flexBaseSize = yoga::maxOrDefined(flexBaseSize, flexBasis);
-    }
-    child->setLayoutComputedFlexBasis(FloatOptional(flexBaseSize));
-  }
-  child->setLayoutComputedFlexBasisGeneration(generationCount);
 }
 
 static void measureNodeWithMeasureFunc(
@@ -623,6 +222,19 @@ static void measureNodeWithoutChildren(
     const float ownerHeight) {
   const auto& layout = node->getLayout();
 
+  const auto bound = [&](FlexDirection axis, float size, float ownerSize) {
+    const auto start = flexStartEdge(axis);
+    const auto end = flexEndEdge(axis);
+    const float paddingAndBorder =
+        (layout.padding(start) + layout.border(start)) +
+        (layout.padding(end) + layout.border(end));
+    return yoga::maxOrDefined(
+        boundAxisWithinMinAndMax(
+            node, direction, axis, FloatOptional{size}, ownerSize, ownerWidth)
+            .unwrap(),
+        paddingAndBorder);
+  };
+
   float width = availableWidth;
   if (widthSizingMode == SizingMode::MaxContent ||
       widthSizingMode == SizingMode::FitContent) {
@@ -631,9 +243,7 @@ static void measureNodeWithoutChildren(
         layout.border(PhysicalEdge::Left) + layout.border(PhysicalEdge::Right);
   }
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node, FlexDirection::Row, direction, width, ownerWidth, ownerWidth),
-      Dimension::Width);
+      bound(FlexDirection::Row, width, ownerWidth), Dimension::Width);
 
   float height = availableHeight;
   if (heightSizingMode == SizingMode::MaxContent ||
@@ -643,14 +253,7 @@ static void measureNodeWithoutChildren(
         layout.border(PhysicalEdge::Top) + layout.border(PhysicalEdge::Bottom);
   }
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node,
-          FlexDirection::Column,
-          direction,
-          height,
-          ownerHeight,
-          ownerWidth),
-      Dimension::Height);
+      bound(FlexDirection::Column, height, ownerHeight), Dimension::Height);
 }
 
 inline bool isFixedSize(float dim, SizingMode sizingMode) {
@@ -670,32 +273,47 @@ static bool measureNodeWithFixedSize(
     const float ownerHeight) {
   if (isFixedSize(availableWidth, widthSizingMode) &&
       isFixedSize(availableHeight, heightSizingMode)) {
+    const auto& layout = node->getLayout();
+    const auto paddingAndBorder = [&layout](PhysicalEdge edge) {
+      return layout.padding(edge) + layout.border(edge);
+    };
+
     node->setLayoutMeasuredDimension(
-        boundAxis(
-            node,
-            FlexDirection::Row,
-            direction,
-            yoga::isUndefined(availableWidth) ||
-                    (widthSizingMode == SizingMode::FitContent &&
-                     availableWidth < 0.0f)
-                ? 0.0f
-                : availableWidth,
-            ownerWidth,
-            ownerWidth),
+        yoga::maxOrDefined(
+            boundAxisWithinMinAndMax(
+                node,
+                direction,
+                FlexDirection::Row,
+                FloatOptional{
+                    yoga::isUndefined(availableWidth) ||
+                            (widthSizingMode == SizingMode::FitContent &&
+                             availableWidth < 0.0f)
+                        ? 0.0f
+                        : availableWidth},
+                ownerWidth,
+                ownerWidth)
+                .unwrap(),
+            paddingAndBorder(PhysicalEdge::Left) +
+                paddingAndBorder(PhysicalEdge::Right)),
         Dimension::Width);
 
     node->setLayoutMeasuredDimension(
-        boundAxis(
-            node,
-            FlexDirection::Column,
-            direction,
-            yoga::isUndefined(availableHeight) ||
-                    (heightSizingMode == SizingMode::FitContent &&
-                     availableHeight < 0.0f)
-                ? 0.0f
-                : availableHeight,
-            ownerHeight,
-            ownerWidth),
+        yoga::maxOrDefined(
+            boundAxisWithinMinAndMax(
+                node,
+                direction,
+                FlexDirection::Column,
+                FloatOptional{
+                    yoga::isUndefined(availableHeight) ||
+                            (heightSizingMode == SizingMode::FitContent &&
+                             availableHeight < 0.0f)
+                        ? 0.0f
+                        : availableHeight},
+                ownerHeight,
+                ownerWidth)
+                .unwrap(),
+            paddingAndBorder(PhysicalEdge::Top) +
+                paddingAndBorder(PhysicalEdge::Bottom)),
         Dimension::Height);
     return true;
   }
@@ -803,99 +421,6 @@ float calculateAvailableInnerDimension(
   return availableInnerDim;
 }
 
-static float computeFlexBasisForChildren(
-    yoga::Node* const node,
-    const float availableInnerWidth,
-    const float availableInnerHeight,
-    const float ownerWidth,
-    const float ownerHeight,
-    SizingMode widthSizingMode,
-    SizingMode heightSizingMode,
-    Direction direction,
-    FlexDirection mainAxis,
-    bool performLayout,
-    LayoutData& layoutMarkerData,
-    const uint32_t depth,
-    const uint32_t generationCount) {
-  float totalOuterFlexBasis = 0.0f;
-  YGNodeRef singleFlexChild = nullptr;
-  auto children = node->getLayoutChildren();
-  SizingMode sizingModeMainDim =
-      isRow(mainAxis) ? widthSizingMode : heightSizingMode;
-  // If there is only one child with flexGrow + flexShrink it means we can set
-  // the computedFlexBasis to 0 instead of measuring and shrinking / flexing the
-  // child to exactly match the remaining space
-  if (sizingModeMainDim == SizingMode::StretchFit) {
-    for (auto child : children) {
-      if (child->isNodeFlexible()) {
-        if (singleFlexChild != nullptr ||
-            yoga::inexactEquals(child->resolveFlexGrow(), 0.0f) ||
-            yoga::inexactEquals(child->resolveFlexShrink(), 0.0f)) {
-          // There is already a flexible child, or this flexible child doesn't
-          // have flexGrow and flexShrink, abort
-          singleFlexChild = nullptr;
-          break;
-        } else {
-          singleFlexChild = child;
-        }
-      }
-    }
-  }
-
-  for (auto child : children) {
-    child->processDimensions();
-    if (child->style().display() == Display::None) {
-      // Only mutate display: none children during layout passes. Zeroing them
-      // out during measure-only passes contributes nothing to the measurement,
-      // but sets `hasNewLayout` on nodes the parent's layout pass may never
-      // visit (e.g. when its layout is restored from cache, skipping
-      // `cloneChildrenIfNeeded()`). Such a leaked flag survives the commit and
-      // is copied into lazily-shared clones, later tripping the ownership
-      // assertion in `YogaLayoutableShadowNode::layout`.
-      if (performLayout) {
-        zeroOutLayoutRecursively(child);
-        child->setHasNewLayout(true);
-        child->setDirty(false);
-      }
-      continue;
-    }
-    if (performLayout) {
-      // Set the initial position (relative to the owner).
-      const Direction childDirection = child->resolveDirection(direction);
-      child->setPosition(
-          childDirection, availableInnerWidth, availableInnerHeight);
-    }
-
-    if (child->style().positionType() == PositionType::Absolute) {
-      continue;
-    }
-    if (child == singleFlexChild) {
-      child->setLayoutComputedFlexBasisGeneration(generationCount);
-      child->setLayoutComputedFlexBasis(FloatOptional(0));
-    } else {
-      computeFlexBasisForChild(
-          node,
-          child,
-          availableInnerWidth,
-          widthSizingMode,
-          availableInnerHeight,
-          ownerWidth,
-          ownerHeight,
-          heightSizingMode,
-          direction,
-          layoutMarkerData,
-          depth,
-          generationCount);
-    }
-
-    totalOuterFlexBasis +=
-        (child->getLayout().computedFlexBasis.unwrap() +
-         child->style().computeMarginForAxis(mainAxis, availableInnerWidth));
-  }
-
-  return totalOuterFlexBasis;
-}
-
 // Whether what an earlier layout cached for `node` no longer holds: the node or
 // a descendant changed and has not been visited in this layout yet, or its
 // config or the direction it inherits changed.
@@ -997,7 +522,9 @@ static std::optional<MinContentSize> readMinContentMainSize(
       layout.minContentResolvesAgainstOwnerWidth(axisDimension)};
 }
 
-static MinContentSize computeChildMinContentContribution(
+template <bool trackOwnerWidth>
+static std::conditional_t<trackOwnerWidth, MinContentSize, float>
+computeChildMinContentContribution(
     yoga::Node* node,
     size_t index,
     FlexDirection axis,
@@ -1069,30 +596,22 @@ static MinContentSize measureOrWalkMinContentMainSize(
     // 2. Dynamic min-content callback if set (for Primitives whose
     // min-content depends on state). Otherwise fall back to the regular
     // measure function. A width is probed with `AtMost 0`, which text
-    // measurers naturally answer with longest-word width. A height is probed
-    // the same way unless `MinContentHeightAtGivenWidth` is on: a text
-    // measurer answers `AtMost 0` with no height at all, where a min-content
+    // measurers naturally answer with longest-word width. A min-content
     // height is the height the content takes at the box's width (css-sizing-3
     // §2.1), so the leaf is measured at its width with no limit on its height.
-    const bool heightAtGivenWidth = !wantRow &&
-        node->getConfig()->isExperimentalFeatureEnabled(
-            ExperimentalFeature::MinContentHeightAtGivenWidth);
-    float width = wantRow ? 0.0f : YGUndefined;
-    if (heightAtGivenWidth) {
-      width = contentWidthUnderOwner(node, ownerDirection, ownerWidth);
-    }
+    const float width = wantRow
+        ? 0.0f
+        : contentWidthUnderOwner(node, ownerDirection, ownerWidth);
     const MeasureMode widthMode =
         yoga::isDefined(width) ? MeasureMode::AtMost : MeasureMode::Undefined;
-    const float height = wantRow || heightAtGivenWidth ? YGUndefined : 0.0f;
-    const MeasureMode heightMode =
-        yoga::isDefined(height) ? MeasureMode::AtMost : MeasureMode::Undefined;
     const YGSize size = node->hasMinContentMeasureFunc()
-        ? node->measureMinContent(width, widthMode, height, heightMode)
-        : node->measure(width, widthMode, height, heightMode);
+        ? node->measureMinContent(
+              width, widthMode, YGUndefined, MeasureMode::Undefined)
+        : node->measure(width, widthMode, YGUndefined, MeasureMode::Undefined);
     layout.minContent[axisIndex] = wantRow ? size.width : size.height;
     layout.minContentOwnerWidth[axisIndex] = ownerWidth;
     layout.setMinContentResolvesAgainstOwnerWidth(
-        dimension(requestedAxis), heightAtGivenWidth);
+        dimension(requestedAxis), !wantRow);
     layout.minContentGeneration[axisIndex] = generationCount;
     return leafMinContentSize(node, requestedAxis, ownerDirection, ownerWidth);
   }
@@ -1112,9 +631,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
   // which the walk does not know, so they are walked against no width and
   // their text is as tall as it is unwrapped, the least it can be.
   float childOwnerWidth = ownerWidth;
-  if (!wantRow &&
-      node->getConfig()->isExperimentalFeatureEnabled(
-          ExperimentalFeature::MinContentHeightAtGivenWidth)) {
+  if (!wantRow) {
     childOwnerWidth = childrenAddUp
         ? contentWidthUnderOwner(node, ownerDirection, ownerWidth)
         : YGUndefined;
@@ -1132,7 +649,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
     }
     itemCount++;
 
-    const MinContentSize child = computeChildMinContentContribution(
+    const MinContentSize child = computeChildMinContentContribution<true>(
         node,
         i,
         requestedAxis,
@@ -1218,7 +735,9 @@ static FloatOptional statedSize(
 // its aspect ratio transfers from the size it states on the other axis
 // (css-sizing-4), within the minimum and maximum it states. A child that states
 // its size on `axis` is not measured, walked or cloned for it.
-static MinContentSize computeChildMinContentContribution(
+template <bool trackOwnerWidth>
+static std::conditional_t<trackOwnerWidth, MinContentSize, float>
+computeChildMinContentContribution(
     yoga::Node* const node,
     const size_t index,
     const FlexDirection axis,
@@ -1232,7 +751,8 @@ static MinContentSize computeChildMinContentContribution(
   const FloatOptional stated =
       statedSize(style, direction, dimension(axis), ownerWidth);
   if (stated.isDefined()) {
-    contribution = {stated.unwrap(), style.hasPercentPadding()};
+    contribution = {
+        stated.unwrap(), trackOwnerWidth && style.hasPercentPadding()};
   } else {
     contribution = computeChildMinContentMainSize(
         node, index, axis, direction, ownerWidth, ownerHeight, generationCount);
@@ -1243,22 +763,36 @@ static MinContentSize computeChildMinContentContribution(
         isRow(axis) ? Dimension::Height : Dimension::Width,
         ownerWidth);
     if (aspectRatio.isDefined() && statedAcross.isDefined()) {
+      // Leave percentage bounds unresolved while walking intrinsic sizes
       contribution.size = std::max(
           contribution.size,
-          isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
-                      : statedAcross.unwrap() / aspectRatio.unwrap());
+          usesContentBoxAspectRatio(node->getChild(index))
+              ? transferBoundedContentBoxCrossSize(
+                    node->getChild(index),
+                    statedAcross.unwrap(),
+                    isRow(axis) ? FlexDirection::Column : FlexDirection::Row,
+                    direction,
+                    YGUndefined,
+                    ownerWidth)
+              : (isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
+                             : statedAcross.unwrap() / aspectRatio.unwrap()));
     }
   }
 
-  return {
-      boundAxis(
-          node->getChild(index),
-          axis,
-          direction,
-          contribution.size,
-          YGUndefined,
-          ownerWidth),
-      contribution.resolvesAgainstOwnerWidth || style.hasPercentPadding()};
+  const float size = boundAxis(
+      node->getChild(index),
+      axis,
+      direction,
+      contribution.size,
+      YGUndefined,
+      ownerWidth);
+  if constexpr (trackOwnerWidth) {
+    return MinContentSize{
+        size,
+        contribution.resolvesAgainstOwnerWidth || style.hasPercentPadding()};
+  } else {
+    return size;
+  }
 }
 
 // Returns the min-content size of `node` along `requestedAxis`, used by CSS
@@ -1272,10 +806,12 @@ static MinContentSize computeChildMinContentContribution(
 // directly into containers rather than going through a measure callback.
 //
 // Algorithm:
-//   * Leaf with measure function: invoke it with `AtMost 0` on the
-//     requested axis and `Undefined` on the other. Text measure-funcs
-//     respond with longest-word width; image/collection-like measures
-//     respond with 0 along their scroll axis.
+//   * Leaf with measure function: invoke it with no limit on its height,
+//     and with an `AtMost 0` width when probing a width or the leaf's
+//     content width when probing a height. Text measure-funcs respond with
+//     longest-word width and with the height of their wrapped lines;
+//     image/collection-like measures respond with 0 along their scroll
+//     axis.
 //   * Empty leaf: return 0.
 //   * Container: iterate in-flow children. For each, take its
 //     min-content contribution along `requestedAxis` plus its margins:
@@ -1295,9 +831,10 @@ static MinContentSize computeChildMinContentContribution(
 // Results are memoized per node and axis (see `LayoutResults::minContent`) for
 // as long as the node's cached measurements hold, so a later layout walks only
 // the subtrees that changed: a leaf's measure callback runs again only once the
-// leaf is marked dirty, and a container is walked again for a new `ownerWidth`
-// only when its own percentage padding, or a percentage padding or margin
-// below it, resolves against it.
+// leaf is marked dirty or, for its height, given a new `ownerWidth`, and a
+// container is walked again for a new `ownerWidth` only when a percentage
+// padding or margin in it or below it resolves against it or, for its height,
+// when a measured leaf below it is measured at it.
 static MinContentSize computeMinContentMainSize(
     yoga::Node* const node,
     const FlexDirection requestedAxis,
@@ -1317,6 +854,102 @@ static MinContentSize computeMinContentMainSize(
       ownerWidth,
       ownerHeight,
       generationCount);
+}
+
+// Sum each in-flow item at its bounded outer size, including the gaps between
+// items. A wrapping row needs the contributions across all of its lines.
+static float wrappingRowContentWidth(
+    const yoga::Node* node,
+    FlexDirection mainAxis,
+    Direction direction,
+    float itemOwnerMainSize,
+    float itemOwnerWidth,
+    float availableInnerWidth,
+    float availableInnerMainDim) {
+  float width = 0;
+  size_t itemCount = 0;
+  for (const yoga::Node* const child : node->getLayoutChildren()) {
+    if (child->style().display() == Display::None ||
+        child->style().positionType() == PositionType::Absolute) {
+      continue;
+    }
+    width += boundAxisWithinMinAndMax(
+                 child,
+                 direction,
+                 mainAxis,
+                 child->getLayout().computedFlexBasis,
+                 itemOwnerMainSize,
+                 itemOwnerWidth)
+                 .unwrap() +
+        child->style().computeMarginForAxis(mainAxis, availableInnerWidth);
+    itemCount++;
+  }
+  if (itemCount > 1) {
+    width += node->style().computeGapForAxis(mainAxis, availableInnerMainDim) *
+        static_cast<float>(itemCount - 1);
+  }
+  return width;
+}
+
+// The min-content inner width of a single-line row whose items take
+// contributions: the sum of its items' min-content contributions, each capped
+// and floored by a length flex basis as its max-content contribution is, with
+// their margins and the gaps between them. Yoga's general min-content width
+// does not apply the cap and the floor. Undefined where the row states its
+// own min-content width.
+static float computeMinContentInnerWidthOfFlexedRow(
+    yoga::Node* const node,
+    const FlexDirection mainAxis,
+    const Direction direction,
+    const float ownerWidth,
+    const float ownerHeight,
+    const float availableInnerWidth,
+    const uint32_t generationCount) {
+  if (node->getMinContentWidth().isDefined()) {
+    return YGUndefined;
+  }
+  float minContentInnerWidth = 0;
+  size_t itemCount = 0;
+  for (size_t i = 0; i < node->getChildCount(); i++) {
+    const Style& childStyle = node->getChild(i)->style();
+    if (childStyle.display() == Display::None ||
+        childStyle.positionType() == PositionType::Absolute) {
+      continue;
+    }
+    float contribution = computeChildMinContentContribution<false>(
+        node, i, mainAxis, direction, ownerWidth, ownerHeight, generationCount);
+    // Read the child again because measuring it may have cloned it
+    const yoga::Node* const child = node->getChild(i);
+    const auto styleFlexBasis = child->processFlexBasis();
+    if (styleFlexBasis.isPoints() && child->getConfig()->useWebFlexBasis()) {
+      const float flexBasis = child
+                                  ->resolveProcessedFlexBasis(
+                                      styleFlexBasis,
+                                      direction,
+                                      mainAxis,
+                                      availableInnerWidth,
+                                      availableInnerWidth)
+                                  .unwrap();
+      if (child->resolveFlexGrow() == 0) {
+        contribution = yoga::minOrDefined(contribution, flexBasis);
+      }
+      if (child->resolveFlexShrink() == 0) {
+        contribution = yoga::maxOrDefined(contribution, flexBasis);
+      }
+      contribution = boundAxis(
+          child, mainAxis, direction, contribution, YGUndefined, ownerWidth);
+    }
+    minContentInnerWidth += contribution +
+        child->style().computeMarginForAxis(mainAxis, ownerWidth);
+    itemCount++;
+  }
+  // A percentage gap resolves against the size being found, so it counts as
+  // zero (css-sizing-3 §5.2.1)
+  if (itemCount > 1) {
+    minContentInnerWidth += node->style().computeGapForAxis(mainAxis, 0.0f) *
+        static_cast<float>(itemCount - 1);
+  }
+  return minContentInnerWidth;
 }
 
 // Computes the CSS Flexbox §4.5 automatic minimum main-axis size for
@@ -1377,7 +1010,15 @@ static FloatOptional computeAutoMinMainSize(
       const float ratio = aspectRatio.unwrap();
       const float crossValue = crossResolved.unwrap();
       transferredMain = FloatOptional{
-          isMainAxisRow ? crossValue * ratio : crossValue / ratio};
+          usesContentBoxAspectRatio(child)
+              ? transferBoundedContentBoxCrossSize(
+                    child,
+                    crossValue,
+                    isMainAxisRow ? FlexDirection::Column : FlexDirection::Row,
+                    direction,
+                    crossOwner,
+                    ownerWidth)
+              : (isMainAxisRow ? crossValue * ratio : crossValue / ratio)};
     }
   }
 
@@ -1520,6 +1161,56 @@ static float flexStartSize(
   return isFrozen ? hypotheticalMainSize.unwrap() : flexBaseSize.unwrap();
 }
 
+// Return whether a definite or stretched cross size takes precedence over the
+// ratio
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+static bool resolveCrossSizeBeforeAspectRatio(
+    const yoga::Node* node,
+    yoga::Node* child,
+    const FlexDirection crossAxis,
+    const Direction direction,
+    const float ownerCrossSize,
+    const float availableInnerCrossDim,
+    const float availableInnerWidth,
+    const float marginCross,
+    const bool isNodeFlexWrap,
+    const SizingMode sizingModeCrossDim,
+    float& childCrossSize,
+    SizingMode& childCrossSizingMode) {
+  const auto& style = child->style();
+  if (!isNodeFlexWrap && yoga::isDefined(availableInnerCrossDim) &&
+      sizingModeCrossDim == SizingMode::StretchFit &&
+      hasStretchableAspectRatioCrossSize(child, crossAxis, ownerCrossSize) &&
+      resolveChildAlignment(node, child) == Align::Stretch &&
+      !style.flexStartMarginIsAuto(crossAxis, direction) &&
+      !style.flexEndMarginIsAuto(crossAxis, direction)) {
+    childCrossSize = availableInnerCrossDim;
+    childCrossSizingMode = SizingMode::StretchFit;
+    return true;
+  }
+  const auto crossDimension = dimension(crossAxis);
+  if (!child->hasDefiniteLength(crossDimension, ownerCrossSize) ||
+      (child->getProcessedDimension(crossDimension).isPercent() &&
+       sizingModeCrossDim != SizingMode::StretchFit)) {
+    return false;
+  }
+  childCrossSize =
+      child
+          ->getResolvedDimension(
+              direction, crossDimension, ownerCrossSize, availableInnerWidth)
+          .unwrap() +
+      marginCross;
+  childCrossSizingMode = yoga::isUndefined(childCrossSize)
+      ? SizingMode::MaxContent
+      : SizingMode::StretchFit;
+  return true;
+}
+
 // It distributes the free space to the flexible items and ensures that the size
 // of the flex items abide the min and max constraints. At the end of this
 // function the child nodes would have proper size. Prior using this function
@@ -1530,12 +1221,12 @@ static float distributeFreeSpaceSecondPass(
     const FlexDirection mainAxis,
     const FlexDirection crossAxis,
     const Direction direction,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerCrossDim,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const bool mainAxisOverflows,
     const SizingMode sizingModeCrossDim,
     const bool performLayout,
@@ -1548,6 +1239,8 @@ static float distributeFreeSpaceSecondPass(
   float deltaFreeSpace = 0;
   const bool isMainAxisRow = isRow(mainAxis);
   const bool isNodeFlexWrap = node->style().flexWrap() != Wrap::NoWrap;
+  const float ownerCrossDimForChildren =
+      isMainAxisRow ? ownerHeightForChildren : availableInnerCrossDim;
 
   for (auto currentLineChild : flexLine.itemsInFlow) {
     childFlexBasis = flexStartSize(
@@ -1556,11 +1249,21 @@ static float distributeFreeSpaceSecondPass(
         mainAxis,
         direction,
         flexLine.layout.flexFactorInUse,
-        mainAxisOwnerSize,
-        ownerWidth);
+        itemOwnerMainSize,
+        itemOwnerWidth);
     float updatedMainSize = childFlexBasis;
 
-    if (yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
+    // An initially frozen item has already left the totals. Its percentage
+    // bound may resolve differently here than during line collection.
+    const bool startsFrozen = startsFrozenWithFlexFactor(
+        node,
+        currentLineChild,
+        mainAxis,
+        direction,
+        flexLine.layout.flexFactorInUse,
+        itemOwnerMainSize,
+        itemOwnerWidth);
+    if (!startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace < 0) {
       flexShrinkScaledFactor =
           -currentLineChild->resolveFlexShrink() * childFlexBasis;
@@ -1594,14 +1297,14 @@ static float distributeFreeSpaceSecondPass(
             mainAxis,
             direction,
             childSize,
-            availableInnerMainDim,
-            mainAxisOwnerSize,
+            ownerMainDimForChildren,
+            itemOwnerMainSize,
             availableInnerWidth,
-            availableInnerHeight,
+            ownerHeightForChildren,
             generationCount);
       }
     } else if (
-        yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
+        !startsFrozen && yoga::isDefined(flexLine.layout.remainingFreeSpace) &&
         flexLine.layout.remainingFreeSpace > 0) {
       flexGrowFactor = currentLineChild->resolveFlexGrow();
 
@@ -1614,10 +1317,10 @@ static float distributeFreeSpaceSecondPass(
             childFlexBasis +
                 flexLine.layout.remainingFreeSpace /
                     flexLine.layout.totalFlexGrowFactors * flexGrowFactor,
-            availableInnerMainDim,
-            mainAxisOwnerSize,
+            ownerMainDimForChildren,
+            itemOwnerMainSize,
             availableInnerWidth,
-            availableInnerHeight,
+            ownerHeightForChildren,
             generationCount);
       }
     }
@@ -1635,27 +1338,52 @@ static float distributeFreeSpaceSecondPass(
     SizingMode childMainSizingMode = SizingMode::StretchFit;
 
     const auto& childStyle = currentLineChild->style();
-    if (childStyle.aspectRatio().isDefined()) {
-      childCrossSize = isMainAxisRow
-          ? (childMainSize - marginMain) / childStyle.aspectRatio().unwrap()
-          : (childMainSize - marginMain) * childStyle.aspectRatio().unwrap();
-      childCrossSizingMode = SizingMode::StretchFit;
-
-      childCrossSize += marginCross;
+    const Align alignItem = resolveChildAlignment(node, currentLineChild);
+    const bool hasDefiniteCrossSize = currentLineChild->hasDefiniteLength(
+        dimension(crossAxis), availableInnerCrossDim);
+    const FloatOptional aspectRatio = childStyle.aspectRatio();
+    const bool respectCrossSize = aspectRatio.isDefined() &&
+        !currentLineChild->hasErrata(Errata::FlexAspectRatioOverridesCrossSize);
+    if (aspectRatio.isDefined()) {
+      if (!respectCrossSize ||
+          !resolveCrossSizeBeforeAspectRatio(
+              node,
+              currentLineChild,
+              crossAxis,
+              direction,
+              ownerCrossDimForChildren,
+              availableInnerCrossDim,
+              availableInnerWidth,
+              marginCross,
+              isNodeFlexWrap,
+              sizingModeCrossDim,
+              childCrossSize,
+              childCrossSizingMode)) {
+        if (usesContentBoxAspectRatio(currentLineChild)) [[unlikely]] {
+          childCrossSize = transferContentBoxAspectRatio(
+              childStyle,
+              childMainSize - marginMain,
+              dimension(mainAxis),
+              direction,
+              availableInnerWidth);
+        } else {
+          childCrossSize = isMainAxisRow
+              ? (childMainSize - marginMain) / aspectRatio.unwrap()
+              : (childMainSize - marginMain) * aspectRatio.unwrap();
+        }
+        childCrossSizingMode = SizingMode::StretchFit;
+        childCrossSize += marginCross;
+      }
     } else if (
-        !std::isnan(availableInnerCrossDim) &&
-        !currentLineChild->hasDefiniteLength(
-            dimension(crossAxis), availableInnerCrossDim) &&
+        !std::isnan(availableInnerCrossDim) && !hasDefiniteCrossSize &&
         sizingModeCrossDim == SizingMode::StretchFit &&
-        !(isNodeFlexWrap && mainAxisOverflows) &&
-        resolveChildAlignment(node, currentLineChild) == Align::Stretch &&
+        !(isNodeFlexWrap && mainAxisOverflows) && alignItem == Align::Stretch &&
         !currentLineChild->style().flexStartMarginIsAuto(
             crossAxis, direction) &&
         !currentLineChild->style().flexEndMarginIsAuto(crossAxis, direction)) {
       childCrossSize = availableInnerCrossDim;
       childCrossSizingMode = SizingMode::StretchFit;
-    } else if (!currentLineChild->hasDefiniteLength(
-                   dimension(crossAxis), availableInnerCrossDim)) {
+    } else if (!hasDefiniteCrossSize) {
       childCrossSize = availableInnerCrossDim;
       childCrossSizingMode = yoga::isUndefined(childCrossSize)
           ? SizingMode::MaxContent
@@ -1665,7 +1393,7 @@ static float distributeFreeSpaceSecondPass(
                            ->getResolvedDimension(
                                direction,
                                dimension(crossAxis),
-                               availableInnerCrossDim,
+                               ownerCrossDimForChildren,
                                availableInnerWidth)
                            .unwrap() +
           marginCross;
@@ -1683,7 +1411,7 @@ static float distributeFreeSpaceSecondPass(
         currentLineChild,
         direction,
         mainAxis,
-        availableInnerMainDim,
+        ownerMainDimForChildren,
         availableInnerWidth,
         &childMainSizingMode,
         &childMainSize);
@@ -1691,15 +1419,16 @@ static float distributeFreeSpaceSecondPass(
         currentLineChild,
         direction,
         crossAxis,
-        availableInnerCrossDim,
+        ownerCrossDimForChildren,
         availableInnerWidth,
         &childCrossSizingMode,
         &childCrossSize);
 
-    const bool requiresStretchLayout =
-        !currentLineChild->hasDefiniteLength(
-            dimension(crossAxis), availableInnerCrossDim) &&
-        resolveChildAlignment(node, currentLineChild) == Align::Stretch &&
+    const bool requiresStretchLayout = !hasDefiniteCrossSize &&
+        (respectCrossSize ? isAutomaticCrossSize(currentLineChild, crossAxis)
+                          : canStretchIndefiniteCrossSize(
+                                node, currentLineChild, crossAxis)) &&
+        alignItem == Align::Stretch &&
         !currentLineChild->style().flexStartMarginIsAuto(
             crossAxis, direction) &&
         !currentLineChild->style().flexEndMarginIsAuto(crossAxis, direction);
@@ -1719,8 +1448,7 @@ static float distributeFreeSpaceSecondPass(
     // layout and visits the item again. A clean node may never get one, so its
     // items keep the layout, and the baselines, they have.
     const bool needsLayoutForBaseline = node->isDirty() &&
-        resolveChildAlignment(node, currentLineChild) == Align::Baseline &&
-        !currentLineChild->hasBaselineFunc() &&
+        alignItem == Align::Baseline && !currentLineChild->hasBaselineFunc() &&
         currentLineChild->getLayoutChildCount() != 0;
     const bool isLayoutPass =
         (performLayout && !requiresStretchLayout) || needsLayoutForBaseline;
@@ -1734,7 +1462,7 @@ static float distributeFreeSpaceSecondPass(
         childWidthSizingMode,
         childHeightSizingMode,
         availableInnerWidth,
-        availableInnerHeight,
+        ownerHeightForChildren,
         isLayoutPass,
         isLayoutPass ? LayoutPassReason::kFlexLayout
                      : LayoutPassReason::kFlexMeasure,
@@ -1756,11 +1484,11 @@ static void distributeFreeSpaceFirstPass(
     FlexLine& flexLine,
     const Direction direction,
     const FlexDirection mainAxis,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const uint32_t generationCount) {
   float deltaFreeSpace = 0;
 
@@ -1800,8 +1528,8 @@ static void distributeFreeSpaceFirstPass(
             mainAxis,
             direction,
             flexLine.layout.flexFactorInUse,
-            mainAxisOwnerSize,
-            ownerWidth)) {
+            itemOwnerMainSize,
+            itemOwnerWidth)) {
       return std::nullopt;
     }
     if (shrinks) {
@@ -1820,10 +1548,10 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               baseMainSize,
-              availableInnerMainDim,
-              mainAxisOwnerSize,
+              ownerMainDimForChildren,
+              itemOwnerMainSize,
               availableInnerWidth,
-              availableInnerHeight,
+              ownerHeightForChildren,
               generationCount)};
     }
     if (grows) {
@@ -1840,7 +1568,7 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               baseMainSize,
-              availableInnerMainDim,
+              ownerMainDimForChildren,
               availableInnerWidth)};
     }
     return std::nullopt;
@@ -1863,8 +1591,8 @@ static void distributeFreeSpaceFirstPass(
               mainAxis,
               direction,
               flexLine.layout.flexFactorInUse,
-              mainAxisOwnerSize,
-              ownerWidth),
+              itemOwnerMainSize,
+              itemOwnerWidth),
           originalTotalFlexGrowFactors,
           originalTotalFlexShrinkScaledFactors);
       // Two infinite sizes are equal, and their difference is NaN
@@ -1889,8 +1617,8 @@ static void distributeFreeSpaceFirstPass(
         mainAxis,
         direction,
         flexLine.layout.flexFactorInUse,
-        mainAxisOwnerSize,
-        ownerWidth);
+        itemOwnerMainSize,
+        itemOwnerWidth);
     const auto sizes = flexedSizes(
         currentLineChild,
         childFlexBasis,
@@ -1954,12 +1682,12 @@ static void resolveFlexibleLength(
     const FlexDirection mainAxis,
     const FlexDirection crossAxis,
     const Direction direction,
-    const float ownerWidth,
-    const float mainAxisOwnerSize,
-    const float availableInnerMainDim,
+    const float itemOwnerWidth,
+    const float itemOwnerMainSize,
     const float availableInnerCrossDim,
+    const float ownerMainDimForChildren,
     const float availableInnerWidth,
-    const float availableInnerHeight,
+    const float ownerHeightForChildren,
     const bool mainAxisOverflows,
     const SizingMode sizingModeCrossDim,
     const bool performLayout,
@@ -1967,6 +1695,8 @@ static void resolveFlexibleLength(
     const uint32_t depth,
     const uint32_t generationCount) {
   const float originalFreeSpace = flexLine.layout.remainingFreeSpace;
+  const float originalTotalFlexGrowFactors =
+      flexLine.layout.totalFlexGrowFactors;
 
   // CSS Flexbox §4.5: `boundAxisWithAutoMin` computes each item's automatic
   // minimum main size the first time the item flexes on this line. With the
@@ -1986,12 +1716,23 @@ static void resolveFlexibleLength(
       flexLine,
       direction,
       mainAxis,
-      ownerWidth,
-      mainAxisOwnerSize,
-      availableInnerMainDim,
+      itemOwnerWidth,
+      itemOwnerMainSize,
+      ownerMainDimForChildren,
       availableInnerWidth,
-      availableInnerHeight,
+      ownerHeightForChildren,
       generationCount);
+
+  // If the single distribution of the first pass froze every growing item, no
+  // grow factor is left for the second pass to divide the free space by, and an
+  // item with no maximum would get an infinite size. Repeat the first pass's
+  // distribution instead, which gives each item the size it was frozen at.
+  if (originalTotalFlexGrowFactors != 0 &&
+      flexLine.layout.totalFlexGrowFactors == 0 &&
+      !node->hasErrata(Errata::FlexFirstPassUsesRunningTotals)) {
+    flexLine.layout.remainingFreeSpace = originalFreeSpace;
+    flexLine.layout.totalFlexGrowFactors = originalTotalFlexGrowFactors;
+  }
 
   // Second pass: resolve the sizes of the flexible items
   const float distributedFreeSpace = distributeFreeSpaceSecondPass(
@@ -2000,12 +1741,12 @@ static void resolveFlexibleLength(
       mainAxis,
       crossAxis,
       direction,
-      ownerWidth,
-      mainAxisOwnerSize,
-      availableInnerMainDim,
+      itemOwnerWidth,
+      itemOwnerMainSize,
       availableInnerCrossDim,
+      ownerMainDimForChildren,
       availableInnerWidth,
-      availableInnerHeight,
+      ownerHeightForChildren,
       mainAxisOverflows,
       sizingModeCrossDim,
       performLayout,
@@ -2029,6 +1770,8 @@ static void justifyMainAxis(
     const float availableInnerMainDim,
     const float availableInnerCrossDim,
     const float availableInnerWidth,
+    const float itemOwnerMainSize,
+    const float itemOwnerWidth,
     const bool performLayout,
     const bool isNodeBaselineLayout) {
   const auto& style = node->style();
@@ -2163,8 +1906,8 @@ static void justifyMainAxis(
               direction,
               mainAxis,
               childLayout.computedFlexBasis,
-              mainAxisOwnerSize,
-              ownerWidth)
+              itemOwnerMainSize,
+              itemOwnerWidth)
               .unwrap();
       flexLine.layout.crossDim = availableInnerCrossDim;
     } else {
@@ -2212,6 +1955,184 @@ static void justifyMainAxis(
 }
 
 //
+// Update the space a line can fill. Return whether the line sizes itself from
+// its content when distributing free space.
+template <bool useRowContributions>
+static bool sizeFlexLine(
+    yoga::Node* node,
+    Direction direction,
+    FlexDirection mainAxis,
+    float mainAxisOwnerSize,
+    float ownerWidth,
+    float paddingAndBorderAxisMain,
+    SizingMode sizingModeMainDim,
+    float contentMainDim,
+    float totalFlexGrowFactors,
+    float& availableInnerMainDim,
+    Direction ownerDirection,
+    float ownerHeight,
+    float availableInnerWidth,
+    uint32_t generationCount) {
+  if (sizingModeMainDim == SizingMode::StretchFit) {
+    return false;
+  }
+  const auto& style = node->style();
+  const Dimension mainDimension = dimension(mainAxis);
+  const float minInnerMainDim =
+      style
+          .resolvedMinDimension(
+              direction, mainDimension, mainAxisOwnerSize, ownerWidth)
+          .unwrap() -
+      paddingAndBorderAxisMain;
+  const float maxInnerMainDim =
+      style
+          .resolvedMaxDimension(
+              direction, mainDimension, mainAxisOwnerSize, ownerWidth)
+          .unwrap() -
+      paddingAndBorderAxisMain;
+
+  if (yoga::isDefined(minInnerMainDim) && contentMainDim < minInnerMainDim) {
+    availableInnerMainDim = minInnerMainDim;
+    return false;
+  }
+  if (yoga::isDefined(maxInnerMainDim) && contentMainDim > maxInnerMainDim) {
+    availableInnerMainDim = maxInnerMainDim;
+    return false;
+  }
+  if (node->hasErrata(Errata::StretchFlexBasis)) {
+    return false;
+  }
+  if (isRow(mainAxis) && sizingModeMainDim == SizingMode::FitContent &&
+      contentMainDim > availableInnerMainDim &&
+      !node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth)) {
+    // A row sized to fit content that is wider than the space available
+    // is as wide as that space, or as its min-content width if that is
+    // larger, and its items shrink to fit (css-sizing-3 §2.1). A column
+    // keeps its content's height, as it does in browsers.
+    float minContentInnerWidth = YGUndefined;
+    if constexpr (useRowContributions) {
+      minContentInnerWidth = computeMinContentInnerWidthOfFlexedRow(
+          node,
+          mainAxis,
+          direction,
+          ownerWidth,
+          ownerHeight,
+          availableInnerWidth,
+          generationCount);
+    }
+    if (yoga::isUndefined(minContentInnerWidth)) {
+      minContentInnerWidth = computeMinContentMainSize(
+                                 node,
+                                 mainAxis,
+                                 ownerDirection,
+                                 ownerWidth,
+                                 ownerHeight,
+                                 generationCount)
+                                 .size -
+          paddingAndBorderAxisMain;
+    }
+    availableInnerMainDim =
+        yoga::maxOrDefined(availableInnerMainDim, minContentInnerWidth);
+    return false;
+  }
+  if (totalFlexGrowFactors == 0 || node->resolveFlexGrow() == 0) {
+    // A line with no growing items or a container that cannot grow uses its
+    // content size
+    availableInnerMainDim = contentMainDim;
+  }
+  return true;
+}
+
+static float contentSizedRowWidth(
+    yoga::Node* node,
+    Direction direction,
+    Direction ownerDirection,
+    FlexDirection mainAxis,
+    SizingMode widthSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    float itemOwnerMainSize,
+    float itemOwnerWidth,
+    float availableInnerWidth,
+    float paddingAndBorderAxisMain,
+    float marginAxisRow,
+    bool isNodeFlexWrap,
+    uint32_t generationCount) {
+  auto sizingModeMainDim = widthSizingMode;
+  auto availableInnerMainDim = availableInnerWidth;
+  const float contentMainDimOfWrappingRow = isNodeFlexWrap
+      ? wrappingRowContentWidth(
+            node,
+            mainAxis,
+            direction,
+            itemOwnerMainSize,
+            itemOwnerWidth,
+            availableInnerWidth,
+            availableInnerMainDim)
+      : YGUndefined;
+  if (isNodeFlexWrap && sizingModeMainDim == SizingMode::FitContent &&
+      contentMainDimOfWrappingRow > availableInnerMainDim) {
+    sizingModeMainDim = SizingMode::StretchFit;
+  }
+  const OrderedChildren children{node};
+  auto first = children.begin();
+  const auto flexLine = calculateFlexLine(
+      node,
+      ownerDirection,
+      itemOwnerWidth,
+      itemOwnerMainSize,
+      availableInnerWidth,
+      availableInnerMainDim,
+      first,
+      children.end(),
+      0);
+  const float contentMainDim = yoga::isDefined(contentMainDimOfWrappingRow)
+      ? contentMainDimOfWrappingRow
+      : flexLine.sizeConsumed;
+  const bool sizeBasedOnContent = sizeFlexLine<true>(
+      node,
+      direction,
+      mainAxis,
+      ownerWidth,
+      ownerWidth,
+      paddingAndBorderAxisMain,
+      sizingModeMainDim,
+      contentMainDim,
+      flexLine.layout.totalFlexGrowFactors,
+      availableInnerMainDim,
+      ownerDirection,
+      ownerHeight,
+      availableInnerWidth,
+      generationCount);
+  // Flex from the item bases at the exact width their contributions give the
+  // row (css-flexbox-1 §9.7)
+  float innerWidth = contentMainDim;
+  if (!sizeBasedOnContent && yoga::isDefined(availableInnerMainDim)) {
+    innerWidth = availableInnerMainDim;
+  }
+  if (node->style().overflow() == Overflow::Scroll) {
+    // A scroll container is no wider than the inner width found above,
+    // which the last step of the layout caps it at
+    innerWidth = yoga::minOrDefined(innerWidth, availableInnerMainDim);
+  }
+  if (isNodeFlexWrap && widthSizingMode == SizingMode::FitContent) {
+    // A wrapping row is no narrower than its min-content width, the width
+    // of its widest item, as in browsers
+    innerWidth = yoga::maxOrDefined(
+        innerWidth,
+        computeMinContentMainSize(
+            node,
+            mainAxis,
+            ownerDirection,
+            ownerWidth,
+            ownerHeight,
+            generationCount)
+                .size -
+            paddingAndBorderAxisMain);
+  }
+  return innerWidth + paddingAndBorderAxisMain + marginAxisRow;
+}
+
 // This is the main routine that implements a subset of the flexbox layout
 // algorithm described in the W3C CSS documentation:
 // https://www.w3.org/TR/CSS3-flexbox/.
@@ -2267,7 +2188,7 @@ static void justifyMainAxis(
 //    caller passes an available size of undefined then it must also pass a
 //    measure mode of SizingMode::MaxContent in that dimension.
 //
-static void calculateLayoutImpl(
+static std::optional<float> calculateLayoutImpl(
     yoga::Node* const node,
     const float availableWidth,
     const float availableHeight,
@@ -2276,6 +2197,7 @@ static void calculateLayoutImpl(
     const SizingMode heightSizingMode,
     const float ownerWidth,
     const float ownerHeight,
+    const bool hasDefiniteHeight,
     const bool performLayout,
     const LayoutPassReason reason,
     LayoutData& layoutMarkerData,
@@ -2380,11 +2302,12 @@ static void calculateLayoutImpl(
     // Clean and update all display: contents nodes with a direct path to the
     // current node as they will not be traversed
     cleanupContentsNodesRecursively(node, performLayout);
-    return;
+    return std::nullopt;
   }
 
   const auto childCount = node->getLayoutChildCount();
-  if (childCount == 0) {
+  // A grid container without children still has the size of its tracks
+  if (childCount == 0 && node->style().display() != Display::Grid) {
     measureNodeWithoutChildren(
         node,
         direction,
@@ -2398,7 +2321,7 @@ static void calculateLayoutImpl(
     // Clean and update all display: contents nodes with a direct path to the
     // current node as they will not be traversed
     cleanupContentsNodesRecursively(node, performLayout);
-    return;
+    return std::nullopt;
   }
 
   // If we're not being asked to perform a full layout we can skip the algorithm
@@ -2416,7 +2339,7 @@ static void calculateLayoutImpl(
     // Clean and update all display: contents nodes with a direct path to the
     // current node as they will not be traversed
     cleanupContentsNodesRecursively(node, /* didPerformLayout */ false);
-    return;
+    return std::nullopt;
   }
 
   // At this point we know we're going to perform work. Ensure that each child
@@ -2428,6 +2351,24 @@ static void calculateLayoutImpl(
   // Clean and update all display: contents nodes with a direct path to the
   // current node as they will not be traversed
   cleanupContentsNodesRecursively(node, performLayout);
+
+  if (node->style().display() == Display::Grid) {
+    calculateGridLayoutInternal(
+        node,
+        availableWidth,
+        availableHeight,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        performLayout,
+        reason,
+        layoutMarkerData,
+        depth,
+        generationCount);
+    return std::nullopt;
+  }
 
   // STEP 1: CALCULATE VALUES FOR REMAINDER OF ALGORITHM
   const FlexDirection mainAxis =
@@ -2441,10 +2382,11 @@ static void calculateLayoutImpl(
 
   const float paddingAndBorderAxisMain =
       paddingAndBorderForAxis(node, mainAxis, direction, ownerWidth);
-  const float paddingAndBorderAxisCross =
-      paddingAndBorderForAxis(node, crossAxis, direction, ownerWidth);
   const float leadingPaddingAndBorderCross =
       node->style().computeFlexStartPaddingAndBorder(
+          crossAxis, direction, ownerWidth);
+  const float paddingAndBorderAxisCross = leadingPaddingAndBorderCross +
+      node->style().computeFlexEndPaddingAndBorder(
           crossAxis, direction, ownerWidth);
 
   SizingMode sizingModeMainDim =
@@ -2481,24 +2423,84 @@ static void calculateLayoutImpl(
   const float availableInnerCrossDim =
       isMainAxisRow ? availableInnerHeight : availableInnerWidth;
 
+  // The height the children's percentages resolve against. Against an
+  // indefinite height, a percentage height behaves as `auto` (CSS 2.1 §10.5).
+  const float ownerHeightForChildren =
+      hasDefiniteHeight ? availableInnerHeight : YGUndefined;
+  const float ownerCrossDimForChildren =
+      isMainAxisRow ? ownerHeightForChildren : availableInnerWidth;
+
+  // The sizes that the percentages in an item's minimum and maximum main sizes
+  // resolve against: the ones its own layout resolves them against. These are
+  // not availableInnerMainDim, which becomes the size to fill with the items
+  // when the node is sized by its content.
+  float itemOwnerMainSize =
+      isMainAxisRow ? availableInnerWidth : ownerHeightForChildren;
+  float itemOwnerWidth = availableInnerWidth;
+  const bool useLegacyItemOwnerSize =
+      node->hasErrata(Errata::FlexItemPercentMinMaxAgainstContainerOwner);
+  if (useLegacyItemOwnerSize) {
+    itemOwnerMainSize = mainAxisOwnerSize;
+    itemOwnerWidth = ownerWidth;
+  }
+
   // STEP 3: DETERMINE FLEX BASIS FOR EACH ITEM
 
-  // Computed basis + margins + gap
-  float totalMainDim = 0;
-  totalMainDim += computeFlexBasisForChildren(
-      node,
-      availableInnerWidth,
-      availableInnerHeight,
-      availableInnerWidth,
-      availableInnerHeight,
-      widthSizingMode,
-      heightSizingMode,
-      direction,
-      mainAxis,
-      performLayout,
-      layoutMarkerData,
-      depth,
-      generationCount);
+  // Check the row config after cloning because a clone callback can change it.
+  // A row whose own minimum width is above its maximum width keeps its items'
+  // flex bases, as a row with such an item does. So does a row with a
+  // display: contents child, whose min-content width Yoga does not find from
+  // its flattened items.
+  // Keep the previous row-sizing behavior when web defaults (including
+  // implicit shrink) are combined with legacy fit-content row sizing.
+  const bool keepsLegacyRowSizing = node->getConfig()->useWebDefaults() &&
+      node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth);
+  const bool canTakeRowContributions = node->getConfig()->useWebFlexBasis() &&
+      !keepsLegacyRowSizing && isMainAxisRow &&
+      sizingModeMainDim != SizingMode::StretchFit &&
+      !node->hasContentsChildren() &&
+      !hasConflictingWidthBounds(node, direction, ownerWidth);
+  const auto computeBases = [&](auto& compute) {
+    return compute(
+        node,
+        availableInnerWidth,
+        availableInnerHeight,
+        availableInnerWidth,
+        ownerHeightForChildren,
+        widthSizingMode,
+        heightSizingMode,
+        direction,
+        mainAxis,
+        performLayout,
+        layoutMarkerData,
+        depth,
+        generationCount);
+  };
+  float totalMainDim;
+  if (canTakeRowContributions) {
+    const auto bases = computeBases(computeContentSizedRowFlexBases);
+    if (bases.hasRowContribution) {
+      return contentSizedRowWidth(
+          node,
+          direction,
+          ownerDirection,
+          mainAxis,
+          widthSizingMode,
+          ownerWidth,
+          ownerHeight,
+          itemOwnerMainSize,
+          itemOwnerWidth,
+          availableInnerWidth,
+          paddingAndBorderAxisMain,
+          marginAxisRow,
+          isNodeFlexWrap,
+          generationCount);
+    }
+    totalMainDim = bases.totalOuterFlexBasis;
+  } else {
+    totalMainDim =
+        computeBases(computeFlexBasisForChildren<false>).totalOuterFlexBasis;
+  }
 
   if (childCount > 1) {
     totalMainDim +=
@@ -2537,8 +2539,8 @@ static void calculateLayoutImpl(
     auto flexLine = calculateFlexLine(
         node,
         ownerDirection,
-        ownerWidth,
-        mainAxisOwnerSize,
+        itemOwnerWidth,
+        itemOwnerMainSize,
         availableInnerWidth,
         availableInnerMainDim,
         startOfLineIterator,
@@ -2555,88 +2557,21 @@ static void calculateLayoutImpl(
     // the main dimension size isn't known, it is computed based on the line
     // length, so there's no more space left to distribute.
 
-    bool sizeBasedOnContent = false;
-    // If we don't measure with exact main dimension we want to ensure we don't
-    // violate min and max
-    if (sizingModeMainDim != SizingMode::StretchFit) {
-      const auto& style = node->style();
-      const float minInnerWidth =
-          style
-              .resolvedMinDimension(
-                  direction, Dimension::Width, ownerWidth, ownerWidth)
-              .unwrap() -
-          paddingAndBorderAxisRow;
-      const float maxInnerWidth =
-          style
-              .resolvedMaxDimension(
-                  direction, Dimension::Width, ownerWidth, ownerWidth)
-              .unwrap() -
-          paddingAndBorderAxisRow;
-      const float minInnerHeight =
-          style
-              .resolvedMinDimension(
-                  direction, Dimension::Height, ownerHeight, ownerWidth)
-              .unwrap() -
-          paddingAndBorderAxisColumn;
-      const float maxInnerHeight =
-          style
-              .resolvedMaxDimension(
-                  direction, Dimension::Height, ownerHeight, ownerWidth)
-              .unwrap() -
-          paddingAndBorderAxisColumn;
-
-      const float minInnerMainDim =
-          isMainAxisRow ? minInnerWidth : minInnerHeight;
-      const float maxInnerMainDim =
-          isMainAxisRow ? maxInnerWidth : maxInnerHeight;
-
-      if (yoga::isDefined(minInnerMainDim) &&
-          flexLine.sizeConsumed < minInnerMainDim) {
-        availableInnerMainDim = minInnerMainDim;
-      } else if (
-          yoga::isDefined(maxInnerMainDim) &&
-          flexLine.sizeConsumed > maxInnerMainDim) {
-        availableInnerMainDim = maxInnerMainDim;
-      } else {
-        bool useLegacyStretchBehaviour =
-            node->hasErrata(Errata::StretchFlexBasis);
-
-        if (!useLegacyStretchBehaviour && isMainAxisRow &&
-            sizingModeMainDim == SizingMode::FitContent &&
-            flexLine.sizeConsumed > availableInnerMainDim &&
-            !node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth)) {
-          // A row sized to fit content that is wider than the space available
-          // is as wide as that space, or as its min-content width if that is
-          // larger, and its items shrink to fit (css-sizing-3 §2.1). A column
-          // keeps its content's height, as it does in browsers.
-          availableInnerMainDim = yoga::maxOrDefined(
-              availableInnerMainDim,
-              computeMinContentMainSize(
-                  node,
-                  mainAxis,
-                  ownerDirection,
-                  ownerWidth,
-                  ownerHeight,
-                  generationCount)
-                      .size -
-                  paddingAndBorderAxisMain);
-        } else {
-          if (!useLegacyStretchBehaviour &&
-              ((yoga::isDefined(flexLine.layout.totalFlexGrowFactors) &&
-                flexLine.layout.totalFlexGrowFactors == 0) ||
-               (yoga::isDefined(node->resolveFlexGrow()) &&
-                node->resolveFlexGrow() == 0))) {
-            // If we don't have any children to flex or we can't flex the node
-            // itself, space we've used is all space we need. Root node also
-            // should be shrunk to minimum
-            availableInnerMainDim = flexLine.sizeConsumed;
-          }
-
-          sizeBasedOnContent = !useLegacyStretchBehaviour;
-        }
-      }
-    }
-
+    const bool sizeBasedOnContent = sizeFlexLine<false>(
+        node,
+        direction,
+        mainAxis,
+        mainAxisOwnerSize,
+        ownerWidth,
+        paddingAndBorderAxisMain,
+        sizingModeMainDim,
+        flexLine.sizeConsumed,
+        flexLine.layout.totalFlexGrowFactors,
+        availableInnerMainDim,
+        ownerDirection,
+        ownerHeight,
+        availableInnerWidth,
+        generationCount);
     if (!sizeBasedOnContent && yoga::isDefined(availableInnerMainDim)) {
       flexLine.layout.remainingFreeSpace =
           availableInnerMainDim - flexLine.sizeConsumed;
@@ -2664,8 +2599,8 @@ static void calculateLayoutImpl(
                 mainAxis,
                 direction,
                 flexLine.layout.flexFactorInUse,
-                mainAxisOwnerSize,
-                ownerWidth)) {
+                itemOwnerMainSize,
+                itemOwnerWidth)) {
           if (flexLine.layout.flexFactorInUse == FlexFactorInUse::Grow) {
             flexLine.layout.totalFlexGrowFactors -= child->resolveFlexGrow();
           } else {
@@ -2680,16 +2615,16 @@ static void calculateLayoutImpl(
             mainAxis,
             direction,
             FlexFactorInUse::None,
-            mainAxisOwnerSize,
-            ownerWidth);
+            itemOwnerMainSize,
+            itemOwnerWidth);
         const float startSize = flexStartSize(
             node,
             child,
             mainAxis,
             direction,
             flexLine.layout.flexFactorInUse,
-            mainAxisOwnerSize,
-            ownerWidth);
+            itemOwnerMainSize,
+            itemOwnerWidth);
         // Compare the sizes, not their difference to zero: two infinite sizes
         // are equal, and their difference is NaN
         if (startSize != hypotheticalMainSize) {
@@ -2699,6 +2634,13 @@ static void calculateLayoutImpl(
       }
     }
 
+    // Keep percentage bounds on the container's original inner size, even
+    // when the line's size has since been derived from its items
+    const float ownerMainDimForChildren = useLegacyItemOwnerSize
+        ? (isMainAxisRow || hasDefiniteHeight ? availableInnerMainDim
+                                              : YGUndefined)
+        : itemOwnerMainSize;
+
     if (!canSkipFlex) {
       resolveFlexibleLength(
           node,
@@ -2706,12 +2648,12 @@ static void calculateLayoutImpl(
           mainAxis,
           crossAxis,
           direction,
-          ownerWidth,
-          mainAxisOwnerSize,
-          availableInnerMainDim,
+          itemOwnerWidth,
+          itemOwnerMainSize,
           availableInnerCrossDim,
+          ownerMainDimForChildren,
           availableInnerWidth,
-          availableInnerHeight,
+          ownerHeightForChildren,
           mainAxisOverflows,
           sizingModeCrossDim,
           performLayout,
@@ -2744,6 +2686,8 @@ static void calculateLayoutImpl(
         availableInnerMainDim,
         availableInnerCrossDim,
         availableInnerWidth,
+        itemOwnerMainSize,
+        itemOwnerWidth,
         performLayout,
         isNodeBaselineLayout);
 
@@ -2752,35 +2696,36 @@ static void calculateLayoutImpl(
         sizingModeCrossDim == SizingMode::FitContent) {
       // Compute the cross axis from the max cross dimension of the children.
       containerCrossAxis =
-          boundAxis(
-              node,
-              crossAxis,
-              direction,
-              flexLine.layout.crossDim + paddingAndBorderAxisCross,
-              crossAxisOwnerSize,
-              ownerWidth) -
+          yoga::maxOrDefined(
+              boundAxisWithinMinAndMax(
+                  node,
+                  direction,
+                  crossAxis,
+                  FloatOptional{
+                      flexLine.layout.crossDim + paddingAndBorderAxisCross},
+                  crossAxisOwnerSize,
+                  ownerWidth)
+                  .unwrap(),
+              paddingAndBorderAxisCross) -
           paddingAndBorderAxisCross;
     }
 
-    // If there's no flex wrap, the cross dimension is defined by the container.
-    if (!isNodeFlexWrap && sizingModeCrossDim == SizingMode::StretchFit) {
-      flexLine.layout.crossDim = availableInnerCrossDim;
-    }
-
-    // As-per https://www.w3.org/TR/css-flexbox-1/#cross-sizing, the
-    // cross-size of the line within a single-line container should be bound to
-    // min/max constraints before alignment within the line. In a multi-line
-    // container, affecting alignment between the lines.
+    // A single line uses the same clamped cross size as its container
     if (!isNodeFlexWrap) {
-      flexLine.layout.crossDim =
-          boundAxis(
-              node,
-              crossAxis,
-              direction,
-              flexLine.layout.crossDim + paddingAndBorderAxisCross,
-              crossAxisOwnerSize,
-              ownerWidth) -
-          paddingAndBorderAxisCross;
+      flexLine.layout.crossDim = sizingModeCrossDim == SizingMode::StretchFit
+          ? yoga::maxOrDefined(
+                boundAxisWithinMinAndMax(
+                    node,
+                    direction,
+                    crossAxis,
+                    FloatOptional{
+                        availableInnerCrossDim + paddingAndBorderAxisCross},
+                    crossAxisOwnerSize,
+                    ownerWidth)
+                    .unwrap(),
+                paddingAndBorderAxisCross) -
+              paddingAndBorderAxisCross
+          : containerCrossAxis;
     }
 
     // STEP 7: CROSS-AXIS ALIGNMENT
@@ -2802,18 +2747,42 @@ static void calculateLayoutImpl(
             !child->style().flexEndMarginIsAuto(crossAxis, direction)) {
           // If the child defines a definite size for its cross axis, there's
           // no need to stretch.
-          if (!child->hasDefiniteLength(
-                  dimension(crossAxis), availableInnerCrossDim)) {
+          const bool canStretch = hasStretchableCrossSize(
+              node, child, crossAxis, availableInnerCrossDim);
+          const auto& childStyle = child->style();
+          const FloatOptional aspectRatio =
+              canStretch ? childStyle.aspectRatio() : FloatOptional{};
+          const bool respectCrossSize = aspectRatio.isDefined() &&
+              !child->hasErrata(Errata::FlexAspectRatioOverridesCrossSize);
+          if (canStretch &&
+              (!respectCrossSize || isAutomaticCrossSize(child, crossAxis))) {
             float childMainSize =
                 child->getLayout().measuredDimension(dimension(mainAxis));
-            const auto& childStyle = child->style();
-            float childCrossSize = childStyle.aspectRatio().isDefined()
-                ? child->style().computeMarginForAxis(
-                      crossAxis, availableInnerWidth) +
-                    (isMainAxisRow
-                         ? childMainSize / childStyle.aspectRatio().unwrap()
-                         : childMainSize * childStyle.aspectRatio().unwrap())
-                : flexLine.layout.crossDim;
+            float childCrossSize = flexLine.layout.crossDim;
+            if (respectCrossSize) [[unlikely]] {
+              if (isNodeFlexWrap) {
+                childCrossSize =
+                    child->getLayout().measuredDimension(dimension(crossAxis)) +
+                    childStyle.computeMarginForAxis(
+                        crossAxis, availableInnerWidth);
+              }
+            } else if (aspectRatio.isDefined()) {
+              const float margin = childStyle.computeMarginForAxis(
+                  crossAxis, availableInnerWidth);
+              if (usesContentBoxAspectRatio(child)) [[unlikely]] {
+                childCrossSize = margin +
+                    transferContentBoxAspectRatio(
+                                     childStyle,
+                                     childMainSize,
+                                     dimension(mainAxis),
+                                     direction,
+                                     availableInnerWidth);
+              } else {
+                childCrossSize = margin +
+                    (isMainAxisRow ? childMainSize / aspectRatio.unwrap()
+                                   : childMainSize * aspectRatio.unwrap());
+              }
+            }
 
             childMainSize += child->style().computeMarginForAxis(
                 mainAxis, availableInnerWidth);
@@ -2824,7 +2793,7 @@ static void calculateLayoutImpl(
                 child,
                 direction,
                 mainAxis,
-                availableInnerMainDim,
+                ownerMainDimForChildren,
                 availableInnerWidth,
                 &childMainSizingMode,
                 &childMainSize);
@@ -2832,7 +2801,7 @@ static void calculateLayoutImpl(
                 child,
                 direction,
                 crossAxis,
-                availableInnerCrossDim,
+                ownerCrossDimForChildren,
                 availableInnerWidth,
                 &childCrossSizingMode,
                 &childCrossSize);
@@ -2843,8 +2812,8 @@ static void calculateLayoutImpl(
                 !isMainAxisRow ? childMainSize : childCrossSize;
 
             auto alignContent = node->style().alignContent();
-            auto crossAxisDoesNotGrow =
-                alignContent != Align::Stretch && isNodeFlexWrap;
+            auto crossAxisDoesNotGrow = alignContent != Align::Stretch &&
+                isNodeFlexWrap && !respectCrossSize;
             const SizingMode childWidthSizingMode =
                 yoga::isUndefined(childWidth) ||
                     (!isMainAxisRow && crossAxisDoesNotGrow)
@@ -2864,7 +2833,7 @@ static void calculateLayoutImpl(
                 childWidthSizingMode,
                 childHeightSizingMode,
                 availableInnerWidth,
-                availableInnerHeight,
+                ownerHeightForChildren,
                 true,
                 LayoutPassReason::kStretch,
                 layoutMarkerData,
@@ -3036,6 +3005,25 @@ static void calculateLayoutImpl(
           const float lineStart = currentLead +
               child->relativePosition(
                   crossAxis, direction, availableInnerCrossDim);
+          const bool respectCrossSize = aspectRatioRespectsCrossSize(child);
+          if (respectCrossSize) {
+            const bool autoStart =
+                child->style().flexStartMarginIsAuto(crossAxis, direction);
+            const bool autoEnd =
+                child->style().flexEndMarginIsAuto(crossAxis, direction);
+            if (autoStart || autoEnd) {
+              const float freeSpace = yoga::maxOrDefined(
+                  0.0f,
+                  lineHeight -
+                      child->dimensionWithMargin(
+                          crossAxis, availableInnerWidth));
+              const float offset =
+                  autoStart ? (autoEnd ? freeSpace / 2 : freeSpace) : 0.0f;
+              child->setLayoutPosition(
+                  lineStart + marginStart + offset, flexStartEdge(crossAxis));
+              continue;
+            }
+          }
           switch (resolveChildAlignment(node, child)) {
             case Align::Start:
             case Align::End:
@@ -3069,19 +3057,24 @@ static void calculateLayoutImpl(
 
               // Remeasure child with the line height as it as been only
               // measured with the owners height yet.
-              if (!child->hasDefiniteLength(
-                      dimension(crossAxis), availableInnerCrossDim)) {
+              if (hasStretchableCrossSize(
+                      node, child, crossAxis, availableInnerCrossDim) &&
+                  (!respectCrossSize ||
+                   isAutomaticCrossSize(child, crossAxis))) {
+                const float stretchedCrossSize =
+                    respectCrossSize ? lineHeight : leadPerLine + lineHeight;
                 const float childWidth = isMainAxisRow
                     ? (child->getLayout().measuredDimension(Dimension::Width) +
                        child->style().computeMarginForAxis(
                            mainAxis, availableInnerWidth))
-                    : leadPerLine + lineHeight;
+                    : stretchedCrossSize;
 
                 const float childHeight = !isMainAxisRow
                     ? (child->getLayout().measuredDimension(Dimension::Height) +
                        child->style().computeMarginForAxis(
-                           crossAxis, availableInnerWidth))
-                    : leadPerLine + lineHeight;
+                           respectCrossSize ? mainAxis : crossAxis,
+                           availableInnerWidth))
+                    : stretchedCrossSize;
 
                 if (!(yoga::inexactEquals(
                           childWidth,
@@ -3099,7 +3092,7 @@ static void calculateLayoutImpl(
                       SizingMode::StretchFit,
                       SizingMode::StretchFit,
                       availableInnerWidth,
-                      availableInnerHeight,
+                      ownerHeightForChildren,
                       true,
                       LayoutPassReason::kMultilineStretch,
                       layoutMarkerData,
@@ -3131,25 +3124,32 @@ static void calculateLayoutImpl(
   }
 
   // STEP 9: COMPUTING FINAL DIMENSIONS
+  // Reuse the padding and border resolved for these axes above
 
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node,
-          FlexDirection::Row,
-          direction,
-          availableWidth - marginAxisRow,
-          ownerWidth,
-          ownerWidth),
+      yoga::maxOrDefined(
+          boundAxisWithinMinAndMax(
+              node,
+              direction,
+              FlexDirection::Row,
+              FloatOptional{availableWidth - marginAxisRow},
+              ownerWidth,
+              ownerWidth)
+              .unwrap(),
+          paddingAndBorderAxisRow),
       Dimension::Width);
 
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node,
-          FlexDirection::Column,
-          direction,
-          availableHeight - marginAxisColumn,
-          ownerHeight,
-          ownerWidth),
+      yoga::maxOrDefined(
+          boundAxisWithinMinAndMax(
+              node,
+              direction,
+              FlexDirection::Column,
+              FloatOptional{availableHeight - marginAxisColumn},
+              ownerHeight,
+              ownerWidth)
+              .unwrap(),
+          paddingAndBorderAxisColumn),
       Dimension::Height);
 
   // If the user didn't specify a width or height for the node, set the
@@ -3160,13 +3160,16 @@ static void calculateLayoutImpl(
     // Clamp the size to the min/max size, if specified, and make sure it
     // doesn't go below the padding and border amount.
     node->setLayoutMeasuredDimension(
-        boundAxis(
-            node,
-            mainAxis,
-            direction,
-            maxLineMainDim,
-            mainAxisOwnerSize,
-            ownerWidth),
+        yoga::maxOrDefined(
+            boundAxisWithinMinAndMax(
+                node,
+                direction,
+                mainAxis,
+                FloatOptional{maxLineMainDim},
+                mainAxisOwnerSize,
+                ownerWidth)
+                .unwrap(),
+            paddingAndBorderAxisMain),
         dimension(mainAxis));
 
   } else if (
@@ -3194,13 +3197,16 @@ static void calculateLayoutImpl(
     // Clamp the size to the min/max size, if specified, and make sure it
     // doesn't go below the padding and border amount.
     node->setLayoutMeasuredDimension(
-        boundAxis(
-            node,
-            crossAxis,
-            direction,
-            totalLineCrossDim + paddingAndBorderAxisCross,
-            crossAxisOwnerSize,
-            ownerWidth),
+        yoga::maxOrDefined(
+            boundAxisWithinMinAndMax(
+                node,
+                direction,
+                crossAxis,
+                FloatOptional{totalLineCrossDim + paddingAndBorderAxisCross},
+                crossAxisOwnerSize,
+                ownerWidth)
+                .unwrap(),
+            paddingAndBorderAxisCross),
         dimension(crossAxis));
 
   } else if (
@@ -3294,6 +3300,7 @@ static void calculateLayoutImpl(
           availableInnerHeight);
     }
   }
+  return std::nullopt;
 }
 
 //
@@ -3305,16 +3312,21 @@ static void calculateLayoutImpl(
 //  Return parameter is true if layout was performed, false if skipped
 //
 // A cached result holds only for the owner size it was computed against when
-// the node's style resolves a percentage against that size.
+// the node's style resolves a percentage against that size. If the node has
+// children, it also holds only while the node's height is as definite as it
+// was, which their percentage heights depend on.
 static bool isCachedForOwnerSize(
     const yoga::Node* const node,
     const CachedMeasurement& cachedMeasurement,
     const float ownerWidth,
-    const float ownerHeight) {
+    const float ownerHeight,
+    const bool hasDefiniteHeight) {
   return (!node->style().resolvesAgainstOwnerWidth() ||
           yoga::inexactEquals(cachedMeasurement.ownerWidth, ownerWidth)) &&
       (!node->style().resolvesAgainstOwnerHeight() ||
-       yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight));
+       yoga::inexactEquals(cachedMeasurement.ownerHeight, ownerHeight)) &&
+      (node->getChildCount() == 0 ||
+       cachedMeasurement.hasDefiniteHeight == hasDefiniteHeight);
 }
 
 bool calculateLayoutInternal(
@@ -3335,6 +3347,25 @@ bool calculateLayoutInternal(
 
   depth++;
 
+  // Whether the node's height is definite, so that its children's percentage
+  // heights resolve against it: the node is laid out at an exact height, which
+  // is its own definite height, its stretched cross size, or its flexed main
+  // size if that is definite (css-flexbox-1 §9.8).
+  const bool hasDefiniteHeight =
+      node->hasErrata(Errata::PercentHeightAgainstIndefiniteOwner) ||
+      (heightSizingMode == SizingMode::StretchFit &&
+       !isIndefiniteMainSizeOfColumnItem(node, ownerHeight));
+
+  CachedMeasurement* cachedResults = nullptr;
+
+  // Determine whether the results are already cached. We maintain a separate
+  // cache for layouts and measurements. A layout operation modifies the
+  // positions and dimensions for nodes in the subtree. The algorithm assumes
+  // that each node gets laid out a maximum of one time per tree layout, but
+  // multiple measurements may be required to resolve all of the flex
+  // dimensions. We handle nodes with measure functions specially here because
+  // they are the most expensive to measure, so it's worth avoiding redundant
+  // measurements if at all possible.
   const bool needToVisitNode =
       isCacheStale(node, ownerDirection, generationCount);
 
@@ -3356,19 +3387,7 @@ bool calculateLayoutInternal(
         minContentGeneration = 0;
       }
     }
-  }
-
-  CachedMeasurement* cachedResults = nullptr;
-
-  // Determine whether the results are already cached. We maintain a separate
-  // cache for layouts and measurements. A layout operation modifies the
-  // positions and dimensions for nodes in the subtree. The algorithm assumes
-  // that each node gets laid out a maximum of one time per tree layout, but
-  // multiple measurements may be required to resolve all of the flex
-  // dimensions. We handle nodes with measure functions specially here because
-  // they are the most expensive to measure, so it's worth avoiding redundant
-  // measurements if at all possible.
-  if (node->hasMeasureFunc()) {
+  } else if (node->hasMeasureFunc()) {
     const float marginAxisRow =
         node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
     const float marginAxisColumn =
@@ -3390,7 +3409,11 @@ bool calculateLayoutInternal(
             marginAxisColumn,
             node->getConfig()) &&
         isCachedForOwnerSize(
-            node, layout->cachedLayout, ownerWidth, ownerHeight)) {
+            node,
+            layout->cachedLayout,
+            ownerWidth,
+            ownerHeight,
+            hasDefiniteHeight)) {
       cachedResults = &layout->cachedLayout;
     } else {
       // Try to use the measurement cache.
@@ -3410,40 +3433,47 @@ bool calculateLayoutInternal(
                 marginAxisColumn,
                 node->getConfig()) &&
             isCachedForOwnerSize(
-                node, layout->cachedMeasurements[i], ownerWidth, ownerHeight)) {
+                node,
+                layout->cachedMeasurements[i],
+                ownerWidth,
+                ownerHeight,
+                hasDefiniteHeight)) {
           cachedResults = &layout->cachedMeasurements[i];
           break;
         }
       }
     }
   } else if (performLayout) {
-    if (yoga::inexactEquals(
+    if (layout->cachedLayout.widthSizingMode == widthSizingMode &&
+        layout->cachedLayout.heightSizingMode == heightSizingMode &&
+        yoga::inexactEquals(
             layout->cachedLayout.availableWidth, availableWidth) &&
         yoga::inexactEquals(
             layout->cachedLayout.availableHeight, availableHeight) &&
-        layout->cachedLayout.widthSizingMode == widthSizingMode &&
-        layout->cachedLayout.heightSizingMode == heightSizingMode &&
         isCachedForOwnerSize(
-            node, layout->cachedLayout, ownerWidth, ownerHeight)) {
+            node,
+            layout->cachedLayout,
+            ownerWidth,
+            ownerHeight,
+            hasDefiniteHeight)) {
       cachedResults = &layout->cachedLayout;
     }
   } else {
     for (uint32_t i = 0; i < layout->nextCachedMeasurementsIndex; i++) {
-      if (yoga::inexactEquals(
-              layout->cachedMeasurements[i].availableWidth, availableWidth) &&
-          yoga::inexactEquals(
-              layout->cachedMeasurements[i].availableHeight, availableHeight) &&
-          layout->cachedMeasurements[i].widthSizingMode == widthSizingMode &&
-          layout->cachedMeasurements[i].heightSizingMode == heightSizingMode &&
+      auto& measurement = layout->cachedMeasurements[i];
+      if (measurement.widthSizingMode == widthSizingMode &&
+          measurement.heightSizingMode == heightSizingMode &&
+          yoga::inexactEquals(measurement.availableWidth, availableWidth) &&
+          yoga::inexactEquals(measurement.availableHeight, availableHeight) &&
           isCachedForOwnerSize(
-              node, layout->cachedMeasurements[i], ownerWidth, ownerHeight)) {
-        cachedResults = &layout->cachedMeasurements[i];
+              node, measurement, ownerWidth, ownerHeight, hasDefiniteHeight)) {
+        cachedResults = &measurement;
         break;
       }
     }
   }
 
-  if (!needToVisitNode && cachedResults != nullptr) {
+  if (cachedResults != nullptr) {
     layout->setMeasuredDimension(
         Dimension::Width, cachedResults->computedWidth);
     layout->setMeasuredDimension(
@@ -3452,56 +3482,61 @@ bool calculateLayoutInternal(
     (performLayout ? layoutMarkerData.cachedLayouts
                    : layoutMarkerData.cachedMeasures) += 1;
   } else {
-    calculateLayoutImpl(
-        node,
-        availableWidth,
-        availableHeight,
-        ownerDirection,
-        widthSizingMode,
-        heightSizingMode,
-        ownerWidth,
-        ownerHeight,
-        performLayout,
-        reason,
-        layoutMarkerData,
-        depth,
-        generationCount);
-
+    // Cache the result of the exact pass under the constraints that requested
+    // it
+    float passWidth = availableWidth;
+    auto passWidthMode = widthSizingMode;
+    while (const auto exactWidth = calculateLayoutImpl(
+               node,
+               passWidth,
+               availableHeight,
+               ownerDirection,
+               passWidthMode,
+               heightSizingMode,
+               ownerWidth,
+               ownerHeight,
+               hasDefiniteHeight,
+               performLayout,
+               reason,
+               layoutMarkerData,
+               depth,
+               generationCount)) {
+      passWidth = *exactWidth;
+      passWidthMode = SizingMode::StretchFit;
+    }
     layout->lastOwnerDirection = ownerDirection;
     layout->configVersion = node->getConfig()->getVersion();
 
-    if (cachedResults == nullptr) {
-      layoutMarkerData.maxMeasureCache = std::max(
-          layoutMarkerData.maxMeasureCache,
-          layout->nextCachedMeasurementsIndex + 1u);
+    layoutMarkerData.maxMeasureCache = std::max(
+        layoutMarkerData.maxMeasureCache,
+        layout->nextCachedMeasurementsIndex + 1u);
 
-      if (layout->nextCachedMeasurementsIndex ==
-          LayoutResults::MaxCachedMeasurements) {
-        layout->nextCachedMeasurementsIndex = 0;
-      }
-
-      CachedMeasurement* newCacheEntry = nullptr;
-      if (performLayout) {
-        // Use the single layout cache entry.
-        newCacheEntry = &layout->cachedLayout;
-      } else {
-        // Allocate a new measurement cache entry.
-        newCacheEntry =
-            &layout->cachedMeasurements[layout->nextCachedMeasurementsIndex];
-        layout->nextCachedMeasurementsIndex++;
-      }
-
-      newCacheEntry->availableWidth = availableWidth;
-      newCacheEntry->availableHeight = availableHeight;
-      newCacheEntry->widthSizingMode = widthSizingMode;
-      newCacheEntry->heightSizingMode = heightSizingMode;
-      newCacheEntry->computedWidth =
-          layout->measuredDimension(Dimension::Width);
-      newCacheEntry->computedHeight =
-          layout->measuredDimension(Dimension::Height);
-      newCacheEntry->ownerWidth = ownerWidth;
-      newCacheEntry->ownerHeight = ownerHeight;
+    if (layout->nextCachedMeasurementsIndex ==
+        LayoutResults::MaxCachedMeasurements) {
+      layout->nextCachedMeasurementsIndex = 0;
     }
+
+    CachedMeasurement* newCacheEntry = nullptr;
+    if (performLayout) {
+      // Use the single layout cache entry.
+      newCacheEntry = &layout->cachedLayout;
+    } else {
+      // Allocate a new measurement cache entry.
+      newCacheEntry =
+          &layout->cachedMeasurements[layout->nextCachedMeasurementsIndex];
+      layout->nextCachedMeasurementsIndex++;
+    }
+
+    newCacheEntry->availableWidth = availableWidth;
+    newCacheEntry->availableHeight = availableHeight;
+    newCacheEntry->widthSizingMode = widthSizingMode;
+    newCacheEntry->heightSizingMode = heightSizingMode;
+    newCacheEntry->computedWidth = layout->measuredDimension(Dimension::Width);
+    newCacheEntry->computedHeight =
+        layout->measuredDimension(Dimension::Height);
+    newCacheEntry->ownerWidth = ownerWidth;
+    newCacheEntry->ownerHeight = ownerHeight;
+    newCacheEntry->hasDefiniteHeight = hasDefiniteHeight;
   }
 
   if (performLayout) {
@@ -3520,7 +3555,7 @@ bool calculateLayoutInternal(
 
   LayoutType layoutType;
   if (performLayout) {
-    layoutType = !needToVisitNode && cachedResults == &layout->cachedLayout
+    layoutType = cachedResults == &layout->cachedLayout
         ? LayoutType::kCachedLayout
         : LayoutType::kLayout;
   } else {
@@ -3529,7 +3564,7 @@ bool calculateLayoutInternal(
   }
   Event::publish<Event::NodeLayout>(node, {layoutType});
 
-  return (needToVisitNode || cachedResults == nullptr);
+  return cachedResults == nullptr;
 }
 
 // Generation 0 stands for none in `LayoutResults`, so the count skips it when
@@ -3542,6 +3577,21 @@ static uint32_t nextGenerationCount() {
   } while (!gCurrentGenerationCount.compare_exchange_weak(
       current, next, std::memory_order_relaxed));
   return next;
+}
+
+// Whether an in-flow child of `node` has a size, margin, padding or horizontal
+// offset that is a percentage of the node's width.
+static bool hasChildWithPercentageOfWidth(const yoga::Node* const node) {
+  for (const auto child : node->getLayoutChildren()) {
+    const auto& style = child->style();
+    if (style.display() != Display::None &&
+        style.positionType() != PositionType::Absolute &&
+        (style.resolvesAgainstOwnerWidth() ||
+         style.hasPercentHorizontalPosition())) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void calculateLayout(
@@ -3617,6 +3667,33 @@ void calculateLayout(
           ExperimentalFeature::FixFlexBasisFitContent)
       ? currentGenerationCount
       : gCurrentGenerationCount.load(std::memory_order_relaxed);
+  // A root with no width to fill takes its width from its content, to which
+  // the children's percentages contribute as `auto`. The percentages then
+  // resolve against that width (css-sizing-3 §5.2.1). So measure the root at
+  // its max-content width first, which its own minimum and maximum bound, and
+  // lay it out at the width the measurement finds, as a node inside a tree is.
+  // Measuring within a maximum width would resolve the percentages against it.
+  if (widthSizingMode != SizingMode::StretchFit &&
+      !node->hasErrata(Errata::ContentSizedPercentWidthUnresolved) &&
+      hasChildWithPercentageOfWidth(node)) {
+    calculateLayoutInternal(
+        node,
+        YGUndefined,
+        height,
+        ownerDirection,
+        SizingMode::MaxContent,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        false,
+        LayoutPassReason::kInitial,
+        markerData,
+        0, // tree root
+        generationCount);
+    width = node->getLayout().measuredDimension(Dimension::Width) +
+        node->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
+    widthSizingMode = SizingMode::StretchFit;
+  }
   const bool didLayout = calculateLayoutInternal(
       node,
       width,

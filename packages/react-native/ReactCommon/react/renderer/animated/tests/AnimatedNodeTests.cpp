@@ -334,6 +334,32 @@ TEST_F(AnimatedNodeTests, StartListeningToNonValueNodeIsIgnored) {
   EXPECT_FALSE(called);
 }
 
+TEST_F(AnimatedNodeTests, InterpolationAnimatedNodeWithoutOutputType) {
+  initNodesManager();
+
+  auto rootTag = getNextRootViewTag();
+
+  auto valueTag = ++rootTag;
+  auto interpolationTag = ++rootTag;
+
+  nodesManager_->createAnimatedNode(
+      valueTag,
+      folly::dynamic::object("type", "value")("value", 0)("offset", 0));
+  nodesManager_->createAnimatedNode(
+      interpolationTag,
+      folly::dynamic::object("type", "interpolation")(
+          "inputRange", folly::dynamic::array(0, 1))(
+          "outputRange", folly::dynamic::array(0, 10))(
+          "extrapolateLeft", "extend")("extrapolateRight", "extend"));
+  nodesManager_->connectAnimatedNodes(valueTag, interpolationTag);
+
+  nodesManager_->setAnimatedNodeValue(valueTag, 0.5);
+
+  runAnimationFrame(0);
+
+  EXPECT_EQ(nodesManager_->getValue(interpolationTag), 5);
+}
+
 TEST_F(AnimatedNodeTests, SetOffsetReturnsFalseWhenUnchanged) {
   // This test verifies that setAnimatedNodeOffset doesn't trigger unnecessary
   // updates when the offset value hasn't changed.

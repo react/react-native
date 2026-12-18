@@ -138,6 +138,7 @@ class NewArchitectureHelper
         spec.dependency "React-featureflags"
         spec.dependency "React-debug"
         spec.dependency "React-ImageManager"
+        spec.dependency "React-FabricImage"
         spec.dependency "React-rendererdebug"
         spec.dependency 'React-jsi'
         spec.dependency 'React-renderercss'

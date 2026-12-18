@@ -10,6 +10,7 @@
 
 import type Blob from './Blob';
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import NativeBlobModule from './NativeBlobModule';
 
 let BLOB_URL_PREFIX = null;
@@ -239,3 +240,5 @@ export class URL {
     return usernameMatch ? usernameMatch[1] : '';
   }
 }
+
+setWebInterfaceToStringTag(URL.prototype, 'URL');

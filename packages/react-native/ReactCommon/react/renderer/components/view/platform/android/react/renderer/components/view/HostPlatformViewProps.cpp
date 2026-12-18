@@ -42,12 +42,6 @@ HostPlatformViewProps::HostPlatformViewProps(
           "nativeForegroundAndroid",
           sourceProps.nativeForeground,
           {})),
-      focusable(convertRawProp(
-          context,
-          rawProps,
-          "focusable",
-          sourceProps.focusable,
-          {})),
       needsOffscreenAlphaCompositing(convertRawProp(
           context,
           rawProps,
@@ -119,7 +113,6 @@ void HostPlatformViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(elevation);
     RAW_SET_PROP_SWITCH_CASE(nativeBackground, "nativeBackgroundAndroid");
     RAW_SET_PROP_SWITCH_CASE(nativeForeground, "nativeForegroundAndroid");
-    RAW_SET_PROP_SWITCH_CASE_BASIC(focusable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(needsOffscreenAlphaCompositing);
     RAW_SET_PROP_SWITCH_CASE_BASIC(renderToHardwareTextureAndroid);
     RAW_SET_PROP_SWITCH_CASE_BASIC(removeClippedSubviewsMargin);

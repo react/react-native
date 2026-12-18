@@ -12,28 +12,23 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 import logError from '../logError';
 
 describe('logError', () => {
-  const originalConsoleError = console.error;
+  let mockConsoleError: JestMockFn<Array<unknown>, void>;
 
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.error = originalConsoleError;
+  beforeEach(() => {
+    mockConsoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
   });
 
-  it('logs error messages to the console', () => {
-    const mockConsoleError = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.error = mockConsoleError;
+  afterEach(() => jest.restoreAllMocks());
 
+  it('logs error messages to the console', () => {
     logError('This is a log message');
 
     expect(mockConsoleError).toHaveBeenCalledWith('This is a log message');
   });
 
   it('logs error messages with multiple arguments to the console', () => {
-    const mockConsoleError = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.error = mockConsoleError;
-
     const data = 'log';
     logError('This is a', data, 'message');
 
@@ -45,10 +40,6 @@ describe('logError', () => {
   });
 
   it('logs errors to the console', () => {
-    const mockConsoleError = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.error = mockConsoleError;
-
     logError(new Error('The error message'));
 
     expect(mockConsoleError.mock.calls[0][0]).toContain(

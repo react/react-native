@@ -65,13 +65,21 @@ class TextInputEventEmitter : public ViewEventEmitter {
   void onScroll(const Metrics &textInputMetrics) const;
   void onInsertInputSuggestion(const InputSuggestionMetrics &inputSuggestionMetrics) const;
 
- private:
+ protected:
+  /*
+   * For a platform's text input event emitter that adds its own events. They
+   * dispatch the shared text input payload, and can build on it with
+   * `textInputMetricsPayload`.
+   */
   void dispatchTextInputEvent(
       const std::string &name,
       const Metrics &textInputMetrics,
       bool includeSelectionState = false) const;
 
   void dispatchTextInputContentSizeChangeEvent(const std::string &name, const Metrics &textInputMetrics) const;
+
+  static jsi::Value
+  textInputMetricsPayload(jsi::Runtime &runtime, const Metrics &textInputMetrics, bool includeSelectionState);
 };
 
 } // namespace facebook::react

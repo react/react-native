@@ -86,6 +86,9 @@ void NetworkReporter::reportServedFromCache(
   // Debugger enabled: CDP event handling
   jsinspector_modern::NetworkHandler::getInstance().onRequestServedFromCache(
       requestId);
+
+  jsinspector_modern::tracing::PerformanceTracer::getInstance()
+      .reportResourceMarkAsCached(requestId, HighResTimeStamp::now());
 #endif
 }
 
@@ -170,7 +173,8 @@ void NetworkReporter::reportResponseStart(
             responseInfo.statusCode,
             headers,
             encodedDataLength,
-            std::move(timingData));
+            std::move(timingData),
+            responseInfo.fromDiskCache);
   }
 #endif
 }

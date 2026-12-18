@@ -97,6 +97,22 @@ export interface ModalPropsIOS {
 
 export interface ModalPropsAndroid {
   /**
+   * Sizes the Android window to its content instead of the parent window.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   * @platform android
+   */
+  contentSized?: boolean | undefined;
+
+  /**
+   * Invokes `onRequestClose` when Android detects an outside press on a content-sized window.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   * @platform android
+   */
+  allowOutsidePressDismissal?: boolean | undefined;
+
+  /**
    *  Controls whether to force hardware acceleration for the underlying window.
    */
   hardwareAccelerated?: boolean | undefined;

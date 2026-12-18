@@ -10,7 +10,7 @@
 
 /* BOM */
 
-declare var window: typeof globalThis;
+declare var window: typeof globalThis & EventTarget;
 
 type DevToolsColor =
   | 'primary'
@@ -72,6 +72,7 @@ declare var console: Console;
 
 declare class Navigator {
   product: 'ReactNative';
+  userAgent: string;
   appName?: ?string;
 }
 

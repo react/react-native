@@ -27,11 +27,8 @@ const BUG_WITH_COMPONENT_FRAMES: [] = [];
 Fantom.setLogBoxCheckEnabled(false);
 
 describe('LogBox', () => {
-  let defaultConsoleError: typeof console.error;
-
   beforeAll(() => {
     LogBox.install();
-    defaultConsoleError = console.error;
   });
 
   beforeEach(() => {
@@ -40,20 +37,13 @@ describe('LogBox', () => {
     LogBox.ignoreAllLogs(false);
   });
 
-  afterEach(() => {
-    // $FlowExpectedError[cannot-write] - Restore the console if a test wrapped it.
-    console.error = defaultConsoleError;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   function installForwardingConsoleError(): JestMockFn<Array<unknown>, void> {
-    const forward: (...args: Array<unknown>) => void =
-      console.error.bind(console);
-    const print = jest.fn((...args: Array<unknown>) => forward(...args));
-    // $FlowExpectedError[cannot-write] - Install an app console wrapper.
-    console.error = print;
+    const consoleErrorSpy = jest.spyOn(console, 'error');
     // $FlowExpectedError[prop-missing] - Name the wrapper in stack traces.
     console.error.displayName = 'MockConsoleErrorForTesting';
-    return print;
+    return consoleErrorSpy;
   }
 
   // These UI checks should not depend on the logging wrappers' stack frames.
@@ -137,6 +127,48 @@ describe('LogBox', () => {
       // All logs should be cleared.
       expect(logBox.getInspectorUI()).toBe(null);
       expect(logBox.getNotificationUI()).toBe(null);
+    });
+
+    it('shows a console wrapper failure in the inspector and still forwards later diagnostics', () => {
+      const print = installForwardingConsoleError();
+      const logBox = renderLogBox(null);
+      const failure = new Error('app stack getter failed');
+      const value = Object.defineProperty({}, 'stack', {
+        get() {
+          throw failure;
+        },
+      });
+
+      Fantom.runTask(() => {
+        console.error(value);
+        console.error('diagnostic after the failed report');
+      });
+
+      expect(print.mock.calls).toEqual([
+        [value],
+        [failure],
+        ['diagnostic after the failed report'],
+      ]);
+      expect(logBox.isOpen()).toBe(true);
+      expect(logBox.getInspectorUI()?.message).toContain(failure.message);
+    });
+
+    it('reports a throwing warning filter without trying to capture the warning again', () => {
+      const logBox = renderLogBox(null);
+      const failure = new Error('warning conversion failed');
+      const toJSON = jest.fn(() => 'warning should not be captured');
+      const warning = {
+        toString() {
+          throw failure;
+        },
+        toJSON,
+      };
+
+      Fantom.runTask(() => console.warn(warning));
+
+      expect(toJSON).not.toHaveBeenCalled();
+      expect(logBox.getInspectorUI()?.message).toContain(failure.message);
+      expect(logBox.getInspectorUI()?.header).toBe('Log 1 of 1');
     });
 
     it('dedupes soft errors', () => {

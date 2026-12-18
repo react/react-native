@@ -28,8 +28,10 @@
   "dependencies": {
     "@babel/core": "^7.25.2",
     "@babel/plugin-proposal-export-default-from": "^7.24.7",
+    "@babel/plugin-proposal-import-defer": "^7.27.1",
     "@babel/plugin-syntax-dynamic-import": "^7.8.3",
     "@babel/plugin-syntax-export-default-from": "^7.24.7",
+    "@babel/plugin-syntax-import-defer": "^7.28.6",
     "@babel/plugin-syntax-nullish-coalescing-operator": "^7.8.3",
     "@babel/plugin-syntax-optional-chaining": "^7.8.3",
     "@babel/plugin-transform-async-generator-functions": "^7.25.4",
@@ -51,7 +53,7 @@
     "@babel/plugin-transform-unicode-property-regex": "^7.25.9",
     "@babel/plugin-transform-unicode-regex": "^7.24.7",
     "@react-native/babel-plugin-codegen": "0.87.0-main",
-    "flow-parser": "0.346.0",
+    "flow-parser": "0.347.0",
     "babel-plugin-transform-flow-enums": "^0.0.2",
     "react-refresh": "^0.14.0"
   },

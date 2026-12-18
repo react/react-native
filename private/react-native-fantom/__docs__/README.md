@@ -143,6 +143,96 @@ Similar to Jest, you can also run Fantom in watch mode using `--watch`:
 yarn fantom <regexForTestFiles> --watch
 ```
 
+### Test structure
+
+When testing a public API, name the outer `describe` after that API. Inside it,
+use a `describe` for each sub-API under test, such as a method, property, or
+event. Use `it` blocks to name the individual behaviors.
+
+If several behaviors share a condition, name the condition once in a nested
+`describe` such as `when no platform-specific value is provided`. Keep the
+individual `it` names focused on what happens under that condition:
+
+```javascript
+describe('Platform', () => {
+  describe('select', () => {
+    describe('when no platform-specific value is provided', () => {
+      it('uses the native value if provided', () => {
+        expect(Platform.select({native: 'native', default: 'default'})).toBe(
+          'native',
+        );
+      });
+
+      it('uses the default value otherwise', () => {
+        expect(Platform.select({default: 'default'})).toBe('default');
+      });
+    });
+  });
+});
+```
+
+#### React components
+
+Use the JSX component name for the outer `describe`, for example
+`describe('<TouchableHighlight>', ...)`. Group component tests by how callers
+use the API: use `describe('props', ...)` for prop-driven behavior and
+`describe('ref', ...)` for the instance and its imperative API. Within those
+sections, group by the prop, related props, or ref member under test. An `it`
+can sit directly in the component suite for a standalone behavior, such as its
+`displayName`. Keep shared conditions and their hooks in the narrowest group
+that needs them.
+
+[`TouchableHighlight-itest.js`](../../../packages/react-native/Libraries/Components/Touchable/__tests__/TouchableHighlight-itest.js)
+shows this structure: prop groups such as `activeOpacity` and `children` live
+under `props`, while checks for the public instance live under `ref`.
+
+### Test setup and cleanup
+
+Keep test bodies focused on the behavior being tested. Put `beforeEach` and
+`afterEach` in the narrowest `describe` that needs them. If only a few tests in
+a large suite need the same setup or cleanup, group those tests in a nested
+`describe`; don't run the hooks for unrelated tests.
+
+Use `afterEach` to release resources and restore shared state (for example, stop
+animations, destroy roots, disconnect observers, and uninstall mocks). Fantom
+runs these hooks even if setup or an assertion fails, so only clean up resources
+that were actually acquired. Use `beforeEach` alone when giving each test fresh
+state, such as a new call log, is enough to isolate the tests.
+
+Avoid `try`/`finally` for test teardown. When a reset or release is itself part
+of the behavior under test, keep that step in the test and use `afterEach` for
+any cleanup still needed if the test fails.
+
+### Mock functions and properties
+
+Use `jest.fn(implementation?)` to create a standalone mock and
+`jest.isMockFunction(value)` to check whether a value is a mock or spy.
+
+Use `jest.spyOn(object, 'method')` to record calls without changing the method's
+behavior. Pass `'get'` or `'set'` as the third argument to spy on a property
+accessor instead. Fantom forwards a constructor spy called with `new` and
+preserves the instance's prototype. For a derived constructor that relies on
+inspecting `new.target` inside its base class, inject a mock at the call site
+instead: Fantom does not preserve the derived value of `new.target`.
+
+Use `mockImplementation` or `mockReturnValue` to override the original behavior.
+Use `jest.replaceProperty(object, 'property', value)` to replace an existing,
+writable, configurable data property. Its handle has `replaceValue(value)` and
+`restore()` methods. Use the handle or call `jest.replaceProperty` again to
+update an active replacement, including one that currently holds a function.
+After restoring it, call `jest.replaceProperty` again to start a new
+replacement. Use `jest.spyOn` instead for original functions and accessors.
+
+Use `jest.clearAllMocks()` to clear call history without changing
+implementations. `jest.resetAllMocks()` also clears implementations, but does
+not uninstall spies or undo replaced properties. `mockClear()` and `mockReset()`
+do the same for an individual mock.
+
+Call `mockRestore()` to restore one spy or `jest.restoreAllMocks()` to restore
+all active spies and replaced properties. Use
+`afterEach(() => jest.restoreAllMocks())` to keep changes to shared objects from
+leaking into other tests.
+
 ### PNG screenshots
 
 `root.takeScreenshot()` captures the currently mounted Fabric revision into an
@@ -638,18 +728,30 @@ with `Fantom.installTimerMock()`. While installed, you advance a virtual clock
 to fire them, similar to `jest.useFakeTimers()`:
 
 ```javascript
-const timers = Fantom.installTimerMock();
+describe('timer-driven behavior', () => {
+  let timers;
 
-const callback = jest.fn();
-setTimeout(callback, 100);
+  beforeEach(() => {
+    timers = Fantom.installTimerMock();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(0);
+  afterEach(() => {
+    const mock = timers;
+    timers = null;
+    mock?.uninstall();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(1);
+  it('runs a callback only when it is due', () => {
+    const callback = jest.fn();
+    setTimeout(callback, 100);
 
-timers.uninstall();
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(0);
+
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+});
 ```
 
 `advanceTimersByTime`/`runAllTimers` run the work loop internally, so callbacks

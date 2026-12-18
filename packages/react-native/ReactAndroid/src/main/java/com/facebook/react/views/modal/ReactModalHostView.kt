@@ -14,8 +14,10 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
+import android.graphics.Rect
 import android.os.Build
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -28,6 +30,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.UiThread
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.facebook.common.logging.FLog
@@ -57,6 +60,20 @@ import com.facebook.react.views.view.enableEdgeToEdge
 import com.facebook.react.views.view.isEdgeToEdgeFeatureFlagOn
 import com.facebook.react.views.view.setStatusBarTranslucency
 
+internal fun getContentSizedPresentingBounds(decor: View): Rect {
+  val insets =
+      ViewCompat.getRootWindowInsets(decor)
+          ?.getInsets(
+              WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+          )
+  return Rect(
+      insets?.left ?: 0,
+      insets?.top ?: 0,
+      decor.width - (insets?.right ?: 0),
+      decor.height - (insets?.bottom ?: 0),
+  )
+}
+
 /**
  * ReactModalHostView is a view that sits in the view hierarchy representing a Modal view.
  *
@@ -80,6 +97,17 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public var transparent: Boolean = false
   public var onShowListener: DialogInterface.OnShowListener? = null
   public var onRequestCloseListener: OnRequestCloseListener? = null
+
+  internal var contentSized: Boolean = false
+    set(value) {
+      if (field != value) {
+        field = value
+        dialogRootViewGroup.isContentSized = value
+        createNewDialog = true
+      }
+    }
+
+  internal var allowOutsidePressDismissal: Boolean = false
 
   public var statusBarTranslucent: Boolean = false
     get() = field || isEdgeToEdgeFeatureFlagOn
@@ -126,6 +154,23 @@ public class ReactModalHostView(context: ThemedReactContext) :
   // creation through the theme
   // but transparency does not since we can access the window to update the property.
   private var createNewDialog = false
+  private var presentingDecorView: View? = null
+  private var lastPresentingSize: Pair<Int, Int>? = null
+  private var presentingHorizontalOffset = 0
+
+  private val contentLayoutListener =
+      View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        if (contentSized && hasContentSizedBounds()) {
+          if (dialog == null || createNewDialog) {
+            showOrUpdate()
+          } else {
+            resizeContentSizedDialog()
+          }
+        }
+      }
+
+  private val presentingLayoutListener =
+      View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> updatePresentingSize(view) }
 
   init {
     dialogRootViewGroup = DialogRootViewGroup(context)
@@ -138,7 +183,76 @@ public class ReactModalHostView(context: ThemedReactContext) :
   override fun shouldDelayChildPressedState(): Boolean = false
 
   protected override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    // Do nothing as we are laid out by UIManager
+    // Fabric lays out the modal content directly.
+  }
+
+  private val modalContent: View?
+    get() = dialogRootViewGroup.getChildAt(0)
+
+  private fun hasContentSizedBounds(): Boolean =
+      isAttachedToWindow && modalContent?.let { it.width > 0 && it.height > 0 } == true
+
+  private fun resizeContentSizedDialog() {
+    val content = modalContent ?: return
+    val currentDialog = dialog ?: return
+    val window = currentDialog.window ?: return
+    if (!currentDialog.isShowing) {
+      return
+    }
+    val horizontalOffset = if (navigationBarTranslucent) presentingHorizontalOffset else 0
+    val attributes = window.attributes
+    if (
+        attributes.width == content.width &&
+            attributes.height == content.height &&
+            attributes.x == horizontalOffset
+    ) {
+      return
+    }
+    // Fabric can deliver bounds before the dialog decor attaches.
+    try {
+      attributes.width = content.width
+      attributes.height = content.height
+      attributes.x = horizontalOffset
+      window.attributes = attributes
+    } catch (e: IllegalArgumentException) {
+      FLog.e(TAG, "ReactModalHostView: error while resizing dialog: ", e.message)
+    }
+  }
+
+  private fun observePresentingWindow(activity: Activity?) {
+    val decor = if (contentSized && isAttachedToWindow) activity?.window?.decorView else null
+    if (decor !== presentingDecorView) {
+      presentingDecorView?.removeOnLayoutChangeListener(presentingLayoutListener)
+      presentingDecorView = decor
+      lastPresentingSize = null
+      presentingHorizontalOffset = 0
+      decor?.addOnLayoutChangeListener(presentingLayoutListener)
+    }
+    decor?.let(::updatePresentingSize)
+  }
+
+  private fun updatePresentingSize(decor: View) {
+    if (stateWrapper == null) {
+      return
+    }
+    val bounds = getContentSizedPresentingBounds(decor)
+    val width = bounds.width()
+    val height = bounds.height()
+    if (width <= 0 || height <= 0) {
+      return
+    }
+    // Edge-to-edge dialogs are centered on the full window unless explicitly offset.
+    val horizontalOffset = (bounds.left - (decor.width - bounds.right)) / 2
+    if (presentingHorizontalOffset != horizontalOffset) {
+      presentingHorizontalOffset = horizontalOffset
+      if (hasContentSizedBounds()) {
+        resizeContentSizedDialog()
+      }
+    }
+    if (lastPresentingSize != (width to height)) {
+      lastPresentingSize = width to height
+      dialogRootViewGroup.updateState(width, height)
+    }
   }
 
   override fun setId(id: Int) {
@@ -150,7 +264,11 @@ public class ReactModalHostView(context: ThemedReactContext) :
 
   protected override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    modalContent?.addOnLayoutChangeListener(contentLayoutListener)
     (context as ThemedReactContext).addLifecycleEventListener(this)
+    if (contentSized) {
+      showOrUpdate()
+    }
   }
 
   protected override fun onDetachedFromWindow() {
@@ -161,6 +279,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public override fun addView(child: View?, index: Int) {
     UiThreadUtil.assertOnUiThread()
     dialogRootViewGroup.addView(child, index)
+    if (isAttachedToWindow) {
+      child?.addOnLayoutChangeListener(contentLayoutListener)
+    }
   }
 
   public override fun getChildCount(): Int = dialogRootViewGroup.childCount
@@ -171,14 +292,13 @@ public class ReactModalHostView(context: ThemedReactContext) :
     UiThreadUtil.assertOnUiThread()
 
     if (child != null) {
+      child.removeOnLayoutChangeListener(contentLayoutListener)
       dialogRootViewGroup.removeView(child)
     }
   }
 
   public override fun removeViewAt(index: Int) {
-    UiThreadUtil.assertOnUiThread()
-    val child = getChildAt(index)
-    dialogRootViewGroup.removeView(child)
+    removeView(getChildAt(index))
   }
 
   public override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
@@ -191,6 +311,8 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent): Boolean = false
 
   public fun onDropInstance() {
+    modalContent?.removeOnLayoutChangeListener(contentLayoutListener)
+    observePresentingWindow(null)
     (context as ThemedReactContext).removeLifecycleEventListener(this)
     dismiss()
   }
@@ -258,18 +380,23 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public fun showOrUpdate() {
     UiThreadUtil.assertOnUiThread()
 
-    // If the existing Dialog is currently up, we may need to redraw it or we may be able to update
-    // the property without having to recreate the dialog
+    val currentActivity = getCurrentActivity()
+    val activityCanShow =
+        currentActivity != null && !currentActivity.isFinishing && !currentActivity.isDestroyed
+    observePresentingWindow(if (activityCanShow) currentActivity else null)
+
     if (createNewDialog) {
       dismiss()
-    } else {
-      // With Props 2.0 the view creation could include initial props. This means the dialog might
-      // still have to be created before the properties can be set. We only update properties if the
-      // dialog was already initialized.
-      dialog?.let {
-        updateProperties()
-        return
+    } else if (dialog != null) {
+      updateProperties()
+      if (contentSized && hasContentSizedBounds()) {
+        resizeContentSizedDialog()
       }
+      return
+    }
+
+    if (contentSized && (!activityCanShow || !hasContentSizedBounds())) {
+      return
     }
 
     // Reset the flag since we are going to create a new dialog
@@ -281,8 +408,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
           else -> R.style.Theme_FullScreenDialog
         }
 
-    val currentActivity = getCurrentActivity()
-    val newDialog = ComponentDialog(currentActivity ?: context, theme)
+    val newDialog =
+        if (contentSized) ReactModalDialog(currentActivity ?: context, theme)
+        else ComponentDialog(currentActivity ?: context, theme)
     dialog = newDialog
     val window = requireNotNull(newDialog.window)
     window.setFlags(
@@ -291,6 +419,16 @@ public class ReactModalHostView(context: ThemedReactContext) :
     )
 
     newDialog.setContentView(contentView)
+    if (contentSized) {
+      val content = checkNotNull(modalContent)
+      window.setGravity(Gravity.CENTER)
+      window.attributes =
+          window.attributes.apply {
+            width = content.width
+            height = content.height
+            x = if (navigationBarTranslucent) presentingHorizontalOffset else 0
+          }
+    }
     updateProperties()
 
     newDialog.setOnShowListener(onShowListener)
@@ -349,7 +487,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
           WindowManager.LayoutParams.FLAG_SECURE,
       )
     }
-    if (currentActivity?.isFinishing == false) {
+    if (activityCanShow) {
       newDialog.show()
       updateSystemAppearance()
       window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
@@ -389,6 +527,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
       return
     }
     try {
+      if (contentSized) {
+        dialog.setCanceledOnTouchOutside(allowOutsidePressDismissal)
+      }
       val activityWindow = currentActivity.window
       if (activityWindow != null) {
         val activityWindowFlags = activityWindow.attributes.flags
@@ -517,6 +658,14 @@ public class ReactModalHostView(context: ThemedReactContext) :
     private const val DEFAULT_DIM_AMOUNT = 0.5f
   }
 
+  private inner class ReactModalDialog(context: Context, theme: Int) :
+      ComponentDialog(context, theme) {
+    override fun cancel() {
+      // An outside press requests closure; JS owns whether the modal is visible.
+      onRequestCloseListener?.onRequestClose(this)
+    }
+  }
+
   /**
    * DialogRootViewGroup is the ViewGroup which contains all the children of a Modal. It gets all
    * child information forwarded from [ReactModalHostView] and uses that to create children. It is
@@ -531,6 +680,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public class DialogRootViewGroup internal constructor(context: Context) :
       ReactViewGroup(context), RootView {
 
+    internal var isContentSized: Boolean = false
     internal var stateWrapper: StateWrapper? = null
     internal var eventDispatcher: EventDispatcher? = null
 
@@ -562,7 +712,10 @@ public class ReactModalHostView(context: ThemedReactContext) :
       viewWidth = w
       viewHeight = h
 
-      updateState(viewWidth, viewHeight)
+      // Content-sized windows must not feed their own size back into Fabric's screen bounds.
+      if (!isContentSized) {
+        updateState(viewWidth, viewHeight)
+      }
     }
 
     @UiThread

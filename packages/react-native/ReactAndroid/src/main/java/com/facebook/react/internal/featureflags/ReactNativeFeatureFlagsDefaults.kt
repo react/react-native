@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<964eaea2b2046554ae2188b42b1d8f2e>>
+ * @generated SignedSource<<c366b28d2bc754cc83a4c14abf2ad9c9>>
  */
 
 /**
@@ -71,6 +71,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableFabricLogs(): Boolean = false
 
+  override fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean = false
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
 
   override fun enableFlushSync(): Boolean = false
@@ -80,6 +82,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableIOSCompressedTextFrameAdjustment(): Boolean = false
 
   override fun enableIOSTextBaselineOffsetPerLine(): Boolean = false
+
+  override fun enableIOSTextStorageWithoutNotifications(): Boolean = true
 
   override fun enableIOSViewClipToPaddingBox(): Boolean = false
 
@@ -93,7 +97,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableImmediateUpdateModeForScrollContentView(): Boolean = false
 
-  override fun enableImperativeEvents(): Boolean = false
+  override fun enableImperativeEvents(): Boolean = true
 
   override fun enableImperativeFocus(): Boolean = false
 
@@ -119,7 +123,11 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableNativeCSSParsing(): Boolean = false
 
+  override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = false
+
   override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = false
+
+  override fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = false
 
   override fun enablePreparedTextLayout(): Boolean = true
 
@@ -206,6 +214,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun updateRuntimeShadowNodeReferencesOnCommitThread(): Boolean = false
 
   override fun useFabricInterop(): Boolean = true
+
+  override fun useJavaPreparedLayoutCacheAndroid(): Boolean = false
 
   override fun useNativeViewConfigsInBridgelessMode(): Boolean = false
 

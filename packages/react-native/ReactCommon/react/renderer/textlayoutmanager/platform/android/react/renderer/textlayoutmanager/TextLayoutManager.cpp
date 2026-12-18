@@ -5,11 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <span>
 #include <utility>
 
 #include <react/common/mapbuffer/JReadableMapBuffer.h>
 #include <react/debug/react_native_assert.h>
+#include <react/fabric/JFabricUIManager.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/jni/NativeArray.h>
 #include <react/renderer/attributedstring/conversions.h>
@@ -26,6 +30,65 @@ static_assert(TextLayoutManagerExtended::supportsLineMeasurement());
 static_assert(TextLayoutManagerExtended::supportsPreparedTextLayout());
 
 namespace {
+
+jni::local_ref<jni::JArrayInt> makeReactTagsArray(
+    const AttributedString& attributedString) {
+  const auto& fragments = attributedString.getFragments();
+  constexpr size_t kInlineTagCapacity = 8;
+  std::array<int, kInlineTagCapacity> inlineTags{};
+  std::vector<int> heapTags;
+  std::span<int> tagSpan{inlineTags};
+  if (fragments.size() > kInlineTagCapacity) {
+    heapTags.resize(fragments.size());
+    tagSpan = heapTags;
+  }
+  for (size_t i = 0; i < fragments.size(); i++) {
+    tagSpan[i] = fragments[i].parentShadowView.tag;
+  }
+
+  auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
+  javaReactTags->setRegion(
+      0, static_cast<jsize>(fragments.size()), tagSpan.data());
+  return javaReactTags;
+}
+
+TextMeasurement parseMeasurementsArray(
+    jni::alias_ref<jni::JArrayFloat> measurementsArr) {
+  react_native_assert(measurementsArr != nullptr);
+  auto measurements = measurementsArr->getRegion(
+      0, static_cast<jsize>(measurementsArr->size()));
+
+  react_native_assert(measurementsArr->size() >= 2);
+  react_native_assert((measurementsArr->size() - 2) % 4 == 0);
+
+  TextMeasurement textMeasurement;
+  textMeasurement.size.width = measurements[0];
+  textMeasurement.size.height = measurements[1];
+
+  if (measurementsArr->size() > 2) {
+    textMeasurement.attachments.reserve((measurementsArr->size() - 2) / 4);
+    for (size_t i = 2; i < measurementsArr->size(); i += 4) {
+      auto top = measurements[i];
+      auto left = measurements[i + 1];
+      auto width = measurements[i + 2];
+      auto height = measurements[i + 3];
+
+      if (std::isnan(top) || std::isnan(left)) {
+        textMeasurement.attachments.push_back(
+            TextMeasurement::Attachment{.frame = Rect{}, .isClipped = true});
+      } else {
+        textMeasurement.attachments.push_back(
+            TextMeasurement::Attachment{
+                .frame =
+                    {.origin = {.x = left, .y = top},
+                     .size = {.width = width, .height = height}},
+                .isClipped = false});
+      }
+    }
+  }
+
+  return textMeasurement;
+}
 
 int countAttachments(const AttributedString& attributedString) {
   int count = 0;
@@ -51,16 +114,15 @@ Size measureText(
   auto fabricUIManager =
       contextContainer->at<jni::alias_ref<jobject>>("FabricUIManager");
 
-  static auto measure =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<jlong(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloatArray)>("measureText");
+  static auto measure = JFabricUIManager::javaClassStatic()
+                            ->getMethod<jlong(
+                                JReadableMapBuffer::javaobject,
+                                JReadableMapBuffer::javaobject,
+                                jfloat,
+                                jfloat,
+                                jfloat,
+                                jfloat,
+                                jfloatArray)>("measureText");
 
   auto attributedStringBuffer =
       JReadableMapBuffer::createWithContents(std::move(attributedString));
@@ -152,14 +214,26 @@ TextMeasurement doMeasure(
 
 } // namespace
 
+TextLayoutManager::PreparedTextCacheVariant
+TextLayoutManager::makePreparedTextCache() {
+  const auto cacheSize = static_cast<size_t>(
+      std::max(0.0, ReactNativeFeatureFlags::preparedTextCacheSize()));
+  if (ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid()) {
+    return PreparedTextCacheVariant{std::in_place_index<1>, cacheSize};
+  }
+  return PreparedTextCacheVariant{std::in_place_index<0>, cacheSize};
+}
+
 TextLayoutManager::TextLayoutManager(
     const std::shared_ptr<const ContextContainer>& contextContainer)
     : contextContainer_(std::move(contextContainer)),
       textMeasureCache_(kSimpleThreadSafeCacheSizeCap),
       lineMeasureCache_(kSimpleThreadSafeCacheSizeCap),
-      preparedTextCache_(
-          static_cast<size_t>(
-              ReactNativeFeatureFlags::preparedTextCacheSize())) {}
+      preparedTextCache_(makePreparedTextCache()),
+      pendingReleaseQueue_(
+          std::holds_alternative<JavaPreparedTextCache>(preparedTextCache_)
+              ? std::make_shared<PreparedTextLayout::PendingReleaseQueue>()
+              : nullptr) {}
 
 TextMeasurement TextLayoutManager::measure(
     const AttributedStringBox& attributedStringBox,
@@ -241,13 +315,12 @@ LinesMeasurements TextLayoutManager::measureLines(
   auto doMeasureLines = [&]() {
     auto fabricUIManager =
         contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
-    static auto measureLines =
-        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-            ->getMethod<NativeArray::javaobject(
-                JReadableMapBuffer::javaobject,
-                JReadableMapBuffer::javaobject,
-                jfloat,
-                jfloat)>("measureLines");
+    static auto measureLines = JFabricUIManager::javaClassStatic()
+                                   ->getMethod<NativeArray::javaobject(
+                                       JReadableMapBuffer::javaobject,
+                                       JReadableMapBuffer::javaobject,
+                                       jfloat,
+                                       jfloat)>("measureLines");
 
     auto attributedStringMB =
         JReadableMapBuffer::createWithContents(toMapBuffer(attributedString));
@@ -284,52 +357,142 @@ LinesMeasurements TextLayoutManager::measureLines(
       std::move(doMeasureLines));
 }
 
+jni::local_ref<jni::JArrayLong> TextLayoutManager::drainPendingEvictions()
+    const {
+  if (!pendingReleaseQueue_ ||
+      !pendingReleaseQueue_->hasPending.load(std::memory_order_acquire)) {
+    return nullptr;
+  }
+
+  std::vector<jlong> ids;
+  {
+    std::lock_guard<std::mutex> lock(pendingReleaseQueue_->mutex);
+    if (pendingReleaseQueue_->ids.empty()) {
+      pendingReleaseQueue_->hasPending.store(false, std::memory_order_release);
+      return nullptr;
+    }
+    ids.swap(pendingReleaseQueue_->ids);
+    pendingReleaseQueue_->hasPending.store(false, std::memory_order_release);
+  }
+
+  auto javaIds = jni::JArrayLong::newArray(ids.size());
+  javaIds->setRegion(0, static_cast<jsize>(ids.size()), ids.data());
+  return javaIds;
+}
+
 TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
     const AttributedString& attributedString,
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
-  static auto prepareTextLayout =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<JPreparedLayout::javaobject(
-              JReadableMapBuffer::javaobject,
-              JReadableMapBuffer::javaobject,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloat)>("prepareTextLayout");
+  if (const auto* javaCache =
+          std::get_if<JavaPreparedTextCache>(&preparedTextCache_)) {
+    static auto prepareAndMeasureTextLayoutToCache =
+        JFabricUIManager::javaClassStatic()
+            ->getMethod<jni::JArrayFloat(
+                jlong,
+                JReadableMapBuffer::javaobject,
+                JReadableMapBuffer::javaobject,
+                jfloat,
+                jfloat,
+                jfloat,
+                jfloat,
+                jlongArray)>("prepareAndMeasureTextLayoutToCache");
+
+    static std::atomic<jlong> nextPreparedLayoutCacheId{0};
+
+    const auto [key, preparedText] = javaCache->getOrCreate(
+        attributedString,
+        paragraphAttributes,
+        layoutConstraints,
+        layoutContext.pointScaleFactor,
+        [&]() {
+          auto fabricUIManager =
+              contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
+          auto attributedStringMB = JReadableMapBuffer::createWithContents(
+              toMapBuffer(attributedString));
+          auto paragraphAttributesMB = JReadableMapBuffer::createWithContents(
+              toMapBuffer(paragraphAttributes));
+          auto evictIds = drainPendingEvictions();
+
+          auto minimumSize = layoutConstraints.minimumSize;
+          auto maximumSize = layoutConstraints.maximumSize;
+          const auto cacheId = nextPreparedLayoutCacheId.fetch_add(
+                                   1, std::memory_order_relaxed) +
+              1;
+          auto measurementsArr = prepareAndMeasureTextLayoutToCache(
+              fabricUIManager,
+              cacheId,
+              attributedStringMB.get(),
+              paragraphAttributesMB.get(),
+              minimumSize.width,
+              maximumSize.width,
+              minimumSize.height,
+              maximumSize.height,
+              evictIds.get());
+          return PreparedTextLayout{
+              cacheId,
+              layoutConstraints,
+              parseMeasurementsArray(measurementsArr),
+              pendingReleaseQueue_};
+        });
+
+    const auto& fragments = attributedString.getFragments();
+    const auto& cacheKeyFragments = key->attributedString.getFragments();
+    for (size_t i = 0; i < fragments.size(); i++) {
+      if (fragments[i].parentShadowView.tag !=
+          cacheKeyFragments[i].parentShadowView.tag) {
+        return preparedText.withDivergentReactTags();
+      }
+    }
+    return preparedText;
+  }
+
+  static auto prepareTextLayout = JFabricUIManager::javaClassStatic()
+                                      ->getMethod<JPreparedLayout::javaobject(
+                                          JReadableMapBuffer::javaobject,
+                                          JReadableMapBuffer::javaobject,
+                                          jfloat,
+                                          jfloat,
+                                          jfloat,
+                                          jfloat)>("prepareTextLayout");
 
   static auto reusePreparedLayoutWithNewReactTags =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+      JFabricUIManager::javaClassStatic()
           ->getMethod<JPreparedLayout::javaobject(
               JPreparedLayout::javaobject, jintArray)>(
               "reusePreparedLayoutWithNewReactTags");
 
-  const auto [key, preparedText] = preparedTextCache_.getWithKey(
-      {.attributedString = attributedString,
-       .paragraphAttributes = paragraphAttributes,
-       .layoutConstraints = layoutConstraints,
-       .pointScaleFactor = layoutContext.pointScaleFactor},
-      [&]() {
-        auto fabricUIManager =
-            contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
-        auto attributedStringMB = JReadableMapBuffer::createWithContents(
-            toMapBuffer(attributedString));
-        auto paragraphAttributesMB = JReadableMapBuffer::createWithContents(
-            toMapBuffer(paragraphAttributes));
+  const auto [key, preparedText] =
+      std::get<0>(preparedTextCache_)
+          .getWithKey(
+              {.attributedString = attributedString,
+               .paragraphAttributes = paragraphAttributes,
+               .layoutConstraints = layoutConstraints,
+               .pointScaleFactor = layoutContext.pointScaleFactor},
+              [&]() {
+                auto fabricUIManager =
+                    contextContainer_->at<jni::alias_ref<jobject>>(
+                        "FabricUIManager");
+                auto attributedStringMB =
+                    JReadableMapBuffer::createWithContents(
+                        toMapBuffer(attributedString));
+                auto paragraphAttributesMB =
+                    JReadableMapBuffer::createWithContents(
+                        toMapBuffer(paragraphAttributes));
 
-        auto minimumSize = layoutConstraints.minimumSize;
-        auto maximumSize = layoutConstraints.maximumSize;
+                auto minimumSize = layoutConstraints.minimumSize;
+                auto maximumSize = layoutConstraints.maximumSize;
 
-        return PreparedTextLayout{jni::make_global(prepareTextLayout(
-            fabricUIManager,
-            attributedStringMB.get(),
-            paragraphAttributesMB.get(),
-            minimumSize.width,
-            maximumSize.width,
-            minimumSize.height,
-            maximumSize.height))};
-      });
+                return PreparedTextLayout{jni::make_global(prepareTextLayout(
+                    fabricUIManager,
+                    attributedStringMB.get(),
+                    paragraphAttributesMB.get(),
+                    minimumSize.width,
+                    maximumSize.width,
+                    minimumSize.height,
+                    maximumSize.height))};
+              });
 
   // PreparedTextCacheKey allows equality of layouts which are the same
   // display-wise, but ShadowView fragments (and thus react tags) may have
@@ -351,14 +514,7 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
       return preparedText->withDivergentReactTags();
     }
 
-    std::vector<int> reactTags(fragments.size());
-    for (size_t i = 0; i < reactTags.size(); i++) {
-      reactTags[i] = fragments[i].parentShadowView.tag;
-    }
-
-    auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
-    javaReactTags->setRegion(
-        0, static_cast<jsize>(reactTags.size()), reactTags.data());
+    auto javaReactTags = makeReactTagsArray(attributedString);
 
     auto fabricUIManager =
         contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
@@ -374,17 +530,42 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
     const PreparedTextLayout& preparedLayout,
     const TextLayoutContext& /*layoutContext*/,
     const LayoutConstraints& layoutConstraints) const {
+  if (const auto* cached =
+          preparedLayout.cachedMeasurementFor(layoutConstraints)) {
+    return *cached;
+  }
+
   auto fabricUIManager =
       contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
+  auto minimumSize = layoutConstraints.minimumSize;
+  auto maximumSize = layoutConstraints.maximumSize;
+
+  if (preparedLayout.isCachedInJava()) {
+    static auto measurePreparedLayoutById =
+        JFabricUIManager::javaClassStatic()
+            ->getMethod<jni::JArrayFloat(
+                jlong, jfloat, jfloat, jfloat, jfloat)>(
+                "measurePreparedLayoutById");
+
+    auto measurementsArr = measurePreparedLayoutById(
+        fabricUIManager,
+        preparedLayout.cacheId(),
+        minimumSize.width,
+        maximumSize.width,
+        minimumSize.height,
+        maximumSize.height);
+    if (measurementsArr == nullptr) {
+      return {};
+    }
+    return parseMeasurementsArray(measurementsArr);
+  }
+
   static auto measurePreparedLayout =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+      JFabricUIManager::javaClassStatic()
           ->getMethod<jni::JArrayFloat(
               JPreparedLayout::javaobject, jfloat, jfloat, jfloat, jfloat)>(
               "measurePreparedLayout");
-
-  auto minimumSize = layoutConstraints.minimumSize;
-  auto maximumSize = layoutConstraints.maximumSize;
 
   auto measurementsArr = measurePreparedLayout(
       fabricUIManager,
@@ -393,40 +574,32 @@ TextMeasurement TextLayoutManager::measurePreparedLayout(
       maximumSize.width,
       minimumSize.height,
       maximumSize.height);
-  auto measurements = measurementsArr->getRegion(
-      0, static_cast<jsize>(measurementsArr->size()));
+  return parseMeasurementsArray(measurementsArr);
+}
 
-  react_native_assert(measurementsArr->size() >= 2);
-  react_native_assert((measurementsArr->size() - 2) % 4 == 0);
+jni::local_ref<JPreparedLayout>
+TextLayoutManager::resolvePreparedLayoutForMount(
+    const PreparedTextLayout& preparedLayout,
+    const AttributedString& attributedString) const {
+  auto fabricUIManager =
+      contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
-  TextMeasurement textMeasurement;
+  static auto getPreparedLayoutFromCache =
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<JPreparedLayout::javaobject(
+              jlong, jintArray, jlongArray)>("getPreparedLayoutFromCache");
 
-  textMeasurement.size.width = measurements[0];
-  textMeasurement.size.height = measurements[1];
-
-  if (measurementsArr->size() > 2) {
-    textMeasurement.attachments.reserve((measurementsArr->size() - 2) / 4);
-    for (size_t i = 2; i < measurementsArr->size(); i += 4) {
-      auto top = measurements[i];
-      auto left = measurements[i + 1];
-      auto width = measurements[i + 2];
-      auto height = measurements[i + 3];
-
-      if (std::isnan(top) || std::isnan(left)) {
-        textMeasurement.attachments.push_back(
-            TextMeasurement::Attachment{.frame = Rect{}, .isClipped = true});
-      } else {
-        textMeasurement.attachments.push_back(
-            TextMeasurement::Attachment{
-                .frame =
-                    {.origin = {.x = left, .y = top},
-                     .size = {.width = width, .height = height}},
-                .isClipped = false});
-      }
-    }
+  jni::local_ref<jni::JArrayInt> javaReactTags;
+  if (preparedLayout.hasDivergentReactTags()) {
+    javaReactTags = makeReactTagsArray(attributedString);
   }
+  auto evictIds = drainPendingEvictions();
 
-  return textMeasurement;
+  return getPreparedLayoutFromCache(
+      fabricUIManager,
+      preparedLayout.cacheId(),
+      javaReactTags.get(),
+      evictIds.get());
 }
 
 } // namespace facebook::react

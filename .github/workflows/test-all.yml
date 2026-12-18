@@ -25,13 +25,11 @@ jobs:
     if: github.repository == 'react/react-native'
     outputs:
       any_code_change: ${{ steps.filter_exclusions.outputs.any_code_change == 'true' || github.event_name != 'pull_request' }}
-      should_test_android: ${{ steps.filter_exclusions.outputs.should_test_android == 'true' || github.event_name != 'pull_request' }}
-      should_test_ios: ${{ steps.filter_exclusions.outputs.should_test_ios == 'true' || github.event_name != 'pull_request' }}
       should_test_fantom: ${{ steps.filter_exclusions.outputs.should_test_fantom == 'true' || github.event_name != 'pull_request' }}
       debugger_shell: ${{ steps.filter_inclusions.outputs.debugger_shell }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Check for code changes (exclusion patterns)
         uses: dorny/paths-filter@209e61402dbca8aa44f967535da6666b284025ed
         id: filter_exclusions
@@ -43,34 +41,14 @@ jobs:
               - '!**/__docs__/**'
               - '!**/*.md'
               - '!**/LICENSE'
-            should_test_android:
-              # Not an isolated iOS change
-              - '**'
-              - '!packages/react-native/React/**'
-              - '!packages/react-native/ReactApple/**'
-              - '!packages/react-native/**/*.m'
-              - '!packages/react-native/**/*.mm'
-              - '!packages/react-native/**/*.podspec'
-              - '!packages/rn-tester/RNTester/**'
-              - '!packages/rn-tester/RNTesterPods*/**'
-              - '!packages/rn-tester/Podfile*'
-            should_test_ios:
-              # Not an isolated Android change
-              - '**'
-              - '!gradle/**'
-              - '!gradle*'
-              - '!packages/gradle-plugin/**'
-              - '!packages/react-native/ReactAndroid/**'
-              - '!packages/react-native/**/*.java'
-              - '!packages/react-native/**/*.kt'
-              - '!packages/react-native/**/*.gradle*'
-              - '!packages/react-native-popup-menu-android/**'
-              - '!packages/rn-tester/android/**'
+              # Generated snapshots have their own validation workflow.
+              - '!scripts/cxx-api/api-snapshots/*.api'
             should_test_fantom:
               - '**'
               - '!**/__docs__/**'
               - '!**/*.md'
               - '!**/LICENSE'
+              - '!scripts/cxx-api/api-snapshots/*.api'
               - '!gradle/**'
               - '!gradle*'
               - '!packages/gradle-plugin/**'
@@ -93,73 +71,414 @@ jobs:
               - 'packages/debugger-shell/**'
               - 'scripts/debugger-shell/**'
 
-  test_android:
-    name: Android
+  # Build complete native release inputs before packaging once for both platforms.
+  resolve_hermes_version:
     needs: check_code_changes
-    if: |
-      needs.check_code_changes.outputs.any_code_change == 'true' &&
-      needs.check_code_changes.outputs.should_test_android == 'true'
-    uses: ./.github/workflows/test-android.yml
-    secrets: inherit
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.hermes-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Resolve Hermes version
+        id: hermes-version
+        uses: ./.github/actions/resolve-hermes-version
+        with:
+          use-hermes-prebuilt: ${{ !endsWith(github.base_ref || github.ref_name, '-stable') }}
 
-  test_ios:
-    name: iOS
+  prebuild_apple_dependencies:
     needs: check_code_changes
-    if: |
-      needs.check_code_changes.outputs.any_code_change == 'true' &&
-      needs.check_code_changes.outputs.should_test_ios == 'true'
-    uses: ./.github/workflows/test-ios.yml
-    secrets: inherit
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    uses: ./.github/workflows/prebuild-ios-dependencies.yml
+
+  prebuild_react_native_core:
+    uses: ./.github/workflows/prebuild-ios-core.yml
+    with:
+      hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
+    needs: [prebuild_apple_dependencies, resolve_hermes_version]
+
+  test_ios_rntester:
+    runs-on: xcode-27
+    needs: [prebuild_apple_dependencies, prebuild_react_native_core]
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [Debug, Release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Run it
+        uses: ./.github/actions/test-ios-rntester
+        with:
+          flavor: ${{ matrix.flavor }}
+
+  # The CocoaPods opt-out stays supported, so CI keeps one CocoaPods build per test app.
+  test_ios_rntester_cocoapods:
+    runs-on: xcode-27
+    needs: [prebuild_apple_dependencies, prebuild_react_native_core]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Run it
+        uses: ./.github/actions/test-ios-rntester
+        with:
+          flavor: Debug
+          dependency-manager: cocoapods
+
+  test_e2e_ios_rntester:
+    needs: test_ios_rntester
+    uses: ./.github/workflows/e2e-ios-rntester.yml
+
+  # Retry failed or unfinished flows on fresh runners, preserving the flows
+  # that already passed in each configuration.
+  test_e2e_ios_rntester_retry_1:
+    needs: test_e2e_ios_rntester
+    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester.outputs.status == 'failure' || needs.test_e2e_ios_rntester.result == 'failure') }}
+    uses: ./.github/workflows/e2e-ios-rntester.yml
+    with:
+      flavors: ${{ needs.test_e2e_ios_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_rntester.outputs.results || '{}' }}
+      retry-attempt: 1
+
+  test_e2e_ios_rntester_retry_2:
+    needs: test_e2e_ios_rntester_retry_1
+    if: ${{ !cancelled() && (needs.test_e2e_ios_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_rntester_retry_1.result == 'failure') }}
+    uses: ./.github/workflows/e2e-ios-rntester.yml
+    with:
+      flavors: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_rntester_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_rntester_retry_1.outputs.results || '{}' }}
+      fail-on-error: true
+      retry-attempt: 2
+
+  test_visual_ios_rntester:
+    needs: test_ios_rntester
+    uses: ./.github/workflows/visual-capture-rntester.yml
+    with:
+      platform: ios
+
+  build_npm_package:
+    runs-on: 8-core-ubuntu
+    needs:
+      [
+        build_android,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+        resolve_hermes_version,
+      ]
+    container:
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
+      env:
+        TERM: 'dumb'
+        # Set the encoding to resolve a known character encoding issue with decompressing tar.gz files in containers
+        # via Gradle: https://github.com/gradle/gradle/issues/23391#issuecomment-1878979127
+        LC_ALL: C.UTF8
+        GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+        REACT_NATIVE_DOWNLOADS_DIR: /opt/react-native-downloads
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build NPM Package
+        uses: ./.github/actions/build-npm-package
+        with:
+          release-type: dry-run
+          hermes-version: ${{ needs.resolve_hermes_version.outputs.version }}
+
+  build_ios_templateapp:
+    needs:
+      [
+        build_npm_package,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+      ]
+    uses: ./.github/workflows/build-ios-templateapp.yml
+
+  test_e2e_ios_templateapp:
+    needs: build_ios_templateapp
+    if: needs.build_ios_templateapp.outputs.status == 'success'
+    uses: ./.github/workflows/e2e-ios-templateapp.yml
+
+  test_e2e_ios_templateapp_retry_1:
+    needs: test_e2e_ios_templateapp
+    if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp.outputs.status == 'failure' || needs.test_e2e_ios_templateapp.result == 'failure') }}
+    uses: ./.github/workflows/e2e-ios-templateapp.yml
+    with:
+      flavors: ${{ needs.test_e2e_ios_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_templateapp.outputs.results || '{}' }}
+      retry-attempt: 1
+
+  test_e2e_ios_templateapp_retry_2:
+    needs: test_e2e_ios_templateapp_retry_1
+    if: ${{ !cancelled() && (needs.test_e2e_ios_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_ios_templateapp_retry_1.result == 'failure') }}
+    uses: ./.github/workflows/e2e-ios-templateapp.yml
+    with:
+      flavors: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_ios_templateapp_retry_1.outputs.failed-flavors || '["Debug", "Release"]' }}
+      previous-results: ${{ needs.test_e2e_ios_templateapp_retry_1.outputs.results || '{}' }}
+      retry-attempt: 2
+      fail-on-error: true
+
+  test_ios_spm_newapp:
+    needs:
+      [
+        build_npm_package,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+      ]
+    uses: ./.github/workflows/test-ios-spm-newapp.yml
+
+  test_ios_helloworld:
+    runs-on: xcode-27
+    needs: [prebuild_apple_dependencies, prebuild_react_native_core]
+    strategy:
+      matrix:
+        flavor: [Debug, Release]
+    env:
+      PROJECT_NAME: iOSTemplateProject
+      YARN_ENABLE_IMMUTABLE_INSTALLS: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/test-ios-helloworld
+        with:
+          flavor: ${{ matrix.flavor }}
+
+  # The CocoaPods opt-out stays supported, so CI keeps one CocoaPods build per test app.
+  test_ios_helloworld_cocoapods:
+    runs-on: xcode-27
+    needs: [prebuild_apple_dependencies, prebuild_react_native_core]
+    env:
+      PROJECT_NAME: iOSTemplateProject
+      YARN_ENABLE_IMMUTABLE_INSTALLS: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/test-ios-helloworld
+        with:
+          flavor: Debug
+          dependency-manager: cocoapods
+
+  build_android:
+    needs: check_code_changes
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    runs-on: 8-core-ubuntu
+    container:
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
+      env:
+        # Set the encoding to resolve a known character encoding issue with decompressing tar.gz files in containers
+        # via Gradle: https://github.com/gradle/gradle/issues/23391#issuecomment-1878979127
+        LC_ALL: C.UTF8
+        TERM: 'dumb'
+        GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+        REACT_NATIVE_DOWNLOADS_DIR: /opt/react-native-downloads
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build Android
+        uses: ./.github/actions/build-android
+        with:
+          release-type: dry-run
+
+  test_android_okhttp:
+    needs: check_code_changes
+    if: needs.check_code_changes.outputs.any_code_change == 'true'
+    runs-on: 8-core-ubuntu
+    strategy:
+      fail-fast: false
+      matrix:
+        # OkHttp 3 for downstream builds from source, OkHttp 5 for apps that
+        # depend on it.
+        okhttp: ['3.14.9', '5.5.1']
+    container:
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
+      env:
+        LC_ALL: C.UTF8
+        TERM: 'dumb'
+        GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup node.js
+        uses: ./.github/actions/setup-node
+      - name: Install node dependencies
+        uses: ./.github/actions/yarn-install
+      - name: Setup gradle
+        uses: ./.github/actions/setup-gradle
+      - name: Compile and test ReactAndroid with OkHttp ${{ matrix.okhttp }}
+        run: |
+          ./gradlew --init-script .github/workflow-scripts/okhttp-compat.gradle \
+            -PokhttpCompatVersion=${{ matrix.okhttp }} \
+            -PenableWarningsAsErrors=true \
+            :packages:react-native:ReactAndroid:verifyOkHttpCompatibility
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: ./.github/actions/upload-artifact
+        with:
+          name: android-okhttp-${{ matrix.okhttp }}-results
+          path: packages/react-native/ReactAndroid/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+  test_e2e_android_rntester:
+    needs: build_android
+    uses: ./.github/workflows/e2e-android-rntester.yml
+
+  test_e2e_android_rntester_retry_1:
+    needs: test_e2e_android_rntester
+    if: ${{ !cancelled() && (needs.test_e2e_android_rntester.outputs.status == 'failure' || needs.test_e2e_android_rntester.result == 'failure') }}
+    uses: ./.github/workflows/e2e-android-rntester.yml
+    with:
+      flavors: ${{ needs.test_e2e_android_rntester.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_rntester.outputs.results || '{}' }}
+      retry-attempt: 1
+
+  test_e2e_android_rntester_retry_2:
+    needs: test_e2e_android_rntester_retry_1
+    if: ${{ !cancelled() && (needs.test_e2e_android_rntester_retry_1.outputs.status == 'failure' || needs.test_e2e_android_rntester_retry_1.result == 'failure') }}
+    uses: ./.github/workflows/e2e-android-rntester.yml
+    with:
+      flavors: ${{ needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_rntester_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_rntester_retry_1.outputs.results || '{}' }}
+      fail-on-error: true
+      retry-attempt: 2
+
+  test_visual_android_rntester:
+    needs: build_android
+    uses: ./.github/workflows/visual-capture-rntester.yml
+    with:
+      platform: android
+
+  build_android_templateapp:
+    needs: [build_npm_package, build_android]
+    uses: ./.github/workflows/build-android-templateapp.yml
+
+  test_e2e_android_templateapp:
+    needs: build_android_templateapp
+    uses: ./.github/workflows/e2e-android-templateapp.yml
+
+  test_e2e_android_templateapp_retry_1:
+    needs: test_e2e_android_templateapp
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp.outputs.status == 'failure' || needs.test_e2e_android_templateapp.result == 'failure') }}
+    uses: ./.github/workflows/e2e-android-templateapp.yml
+    with:
+      flavors: ${{ needs.test_e2e_android_templateapp.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_templateapp.outputs.results || '{}' }}
+      retry-attempt: 1
+
+  test_e2e_android_templateapp_retry_2:
+    needs: test_e2e_android_templateapp_retry_1
+    if: ${{ !cancelled() && (needs.test_e2e_android_templateapp_retry_1.outputs.status == 'failure' || needs.test_e2e_android_templateapp_retry_1.result == 'failure') }}
+    uses: ./.github/workflows/e2e-android-templateapp.yml
+    with:
+      flavors: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors != '[]' && needs.test_e2e_android_templateapp_retry_1.outputs.failed-flavors || '["debug", "release"]' }}
+      previous-results: ${{ needs.test_e2e_android_templateapp_retry_1.outputs.results || '{}' }}
+      fail-on-error: true
+      retry-attempt: 2
+
+  test_android_helloworld:
+    runs-on: ubuntu-latest
+    needs: [build_npm_package, build_android]
+    container:
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
+    env:
+      # Set the encoding to resolve a known character encoding issue with decompressing tar.gz files in conatiners
+      # via Gradle: https://github.com/gradle/gradle/issues/23391#issuecomment-1878979127
+      LC_ALL: C.UTF8
+      YARN_ENABLE_IMMUTABLE_INSTALLS: false
+      TERM: 'dumb'
+      GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+      TARGET_ARCHITECTURE: 'arm64-v8a'
+      REACT_NATIVE_DOWNLOADS_DIR: /opt/react-native-downloads
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [Debug, Release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup git safe folders
+        run: git config --global --add safe.directory '*'
+      - name: Download npm package artifact
+        uses: ./.github/actions/download-artifact
+        with:
+          name: react-native-package
+          path: build
+      - name: Download maven-local artifact
+        uses: ./.github/actions/download-artifact
+        with:
+          name: maven-local
+          path: /tmp/maven-local
+      - name: Setup gradle
+        uses: ./.github/actions/setup-gradle
+      - name: Run yarn install
+        uses: ./.github/actions/yarn-install
+      - name: Set Hermes prebuilt version
+        shell: bash
+        run: |
+          node ./scripts/releases/use-hermes-prebuilt.js
+      - name: Run yarn install again, with the correct hermes version
+        uses: ./.github/actions/yarn-install
+      - name: Prepare the Helloworld application
+        shell: bash
+        run: node ./scripts/e2e/init-project-e2e.js --useHelloWorld --pathToLocalReactNative "$GITHUB_WORKSPACE/build/$(cat build/react-native-package-version)"
+      - name: Build the Helloworld application for ${{ matrix.flavor }} with Architecture set to New Architecture.
+        shell: bash
+        run: |
+          cd private/helloworld/android
+          args=()
+          if [[ ${{ matrix.flavor }} == "Release" ]]; then
+            args+=(--prod)
+          fi
+          yarn build android "${args[@]}" -P reactNativeArchitectures="$TARGET_ARCHITECTURE" -P react.internal.mavenLocalRepo="/tmp/maven-local"
+      - name: Upload artifact
+        uses: ./.github/actions/upload-artifact
+        with:
+          name: helloworld-apk-${{ matrix.flavor }}-NewArch-hermes
+          path: ./private/helloworld/android/app/build/outputs/apk/
+          compression-level: 0
 
   build_fantom_runner:
     runs-on: 8-core-ubuntu
     needs: [check_code_changes, lint]
     if: needs.check_code_changes.outputs.should_test_fantom == 'true'
     container:
-      image: reactnativecommunity/react-native-android:latest
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
         # Set the encoding to resolve a known character encoding issue with decompressing tar.gz files in containers
         # via Gradle: https://github.com/gradle/gradle/issues/23391#issuecomment-1878979127
         LC_ALL: C.UTF8
         TERM: 'dumb'
         GRADLE_OPTS: '-Dorg.gradle.daemon=false'
-        ORG_GRADLE_PROJECT_SIGNING_PWD: ${{ secrets.ORG_GRADLE_PROJECT_SIGNING_PWD }}
-        ORG_GRADLE_PROJECT_SIGNING_KEY: ${{ secrets.ORG_GRADLE_PROJECT_SIGNING_KEY }}
         REACT_NATIVE_DOWNLOADS_DIR: /opt/react-native-downloads
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Build Fantom Runner
         uses: ./.github/actions/build-fantom-runner
         with:
           release-type: dry-run
-          gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
 
   run_fantom_tests:
     needs: build_fantom_runner
     uses: ./.github/workflows/fantom-tests.yml
-    secrets: inherit
 
   run_fantom_tests_retry_1:
     needs: run_fantom_tests
-    if: ${{ always() && needs.run_fantom_tests.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests.outputs.status == 'failure' || needs.run_fantom_tests.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
-    secrets: inherit
 
   run_fantom_tests_retry_2:
     needs: run_fantom_tests_retry_1
-    if: ${{ always() && needs.run_fantom_tests_retry_1.outputs.status == 'failure' }}
+    if: ${{ !cancelled() && (needs.run_fantom_tests_retry_1.outputs.status == 'failure' || needs.run_fantom_tests_retry_1.result == 'failure') }}
     uses: ./.github/workflows/fantom-tests.yml
     with:
       fail-on-error: true
-    secrets: inherit
 
   test_react_common_cxx:
     runs-on: 8-core-ubuntu
     needs: [check_code_changes, lint]
     if: needs.check_code_changes.outputs.any_code_change == 'true'
     container:
-      image: reactnativecommunity/react-native-android:latest
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
         # Set the encoding to resolve a known character encoding issue with decompressing tar.gz files in containers
         # via Gradle: https://github.com/gradle/gradle/issues/23391#issuecomment-1878979127
@@ -169,7 +488,7 @@ jobs:
         REACT_NATIVE_DOWNLOADS_DIR: /opt/react-native-downloads
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       # The tests use C++20 features newer than the image's clang 14, such as
       # std::source_location and parenthesised aggregate initialisation.
       - name: Install dependencies
@@ -191,8 +510,6 @@ jobs:
         uses: ./.github/actions/yarn-install
       - name: Setup gradle
         uses: ./.github/actions/setup-gradle
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
       - name: Run ReactCommon C++ tests
         shell: bash
         run: ./gradlew :private:react-native-fantom:testReactCommon
@@ -213,7 +530,7 @@ jobs:
     if: github.repository == 'react/react-native'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup Node.js
         uses: ./.github/actions/setup-node
       - name: Install dependencies
@@ -244,7 +561,7 @@ jobs:
         node-version: ['24', '22.13.0']
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Test JS
         uses: ./.github/actions/test-js
         with:
@@ -256,7 +573,7 @@ jobs:
     if: needs.check_code_changes.outputs.any_code_change == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup Node.js
         uses: ./.github/actions/setup-node
       - name: Install dependencies
@@ -274,7 +591,7 @@ jobs:
     if: needs.check_code_changes.outputs.debugger_shell == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup Node.js
         uses: ./.github/actions/setup-node
       - name: Install dependencies
@@ -286,51 +603,89 @@ jobs:
         shell: bash
         run: node scripts/debugger-shell/build-binary.js
 
-  # Require this job in branch protection instead of a platform-specific build.
-  # Unlike the builds, it reports a result even when a platform is intentionally skipped.
+  # Require this stable check in branch protection. Every code PR must produce
+  # Android artifacts, Apple dependencies/core, the npm package and RNTester.
+  # Final test-chain diagnostics are warnings and do not broaden this gate.
   native_builds_gate:
     runs-on: ubuntu-latest
-    needs: [check_code_changes, test_android, test_ios]
+    needs:
+      [
+        check_code_changes,
+        resolve_hermes_version,
+        build_android,
+        prebuild_apple_dependencies,
+        prebuild_react_native_core,
+        build_npm_package,
+        test_ios_rntester,
+        run_fantom_tests,
+        run_fantom_tests_retry_1,
+        run_fantom_tests_retry_2,
+        test_e2e_ios_rntester,
+        test_e2e_ios_rntester_retry_1,
+        test_e2e_ios_rntester_retry_2,
+        test_e2e_ios_templateapp,
+        test_e2e_ios_templateapp_retry_1,
+        test_e2e_ios_templateapp_retry_2,
+        test_e2e_android_rntester,
+        test_e2e_android_rntester_retry_1,
+        test_e2e_android_rntester_retry_2,
+        test_e2e_android_templateapp,
+        test_e2e_android_templateapp_retry_1,
+        test_e2e_android_templateapp_retry_2,
+        build_ios_templateapp,
+      ]
     if: ${{ always() && github.repository == 'react/react-native' }}
     steps:
-      - name: Verify required native builds
+      - name: Verify release build inputs
         shell: bash
         env:
           CODE_CHANGES_RESULT: ${{ needs.check_code_changes.result }}
           ANY_CODE_CHANGE: ${{ needs.check_code_changes.outputs.any_code_change }}
-          SHOULD_TEST_ANDROID: ${{ needs.check_code_changes.outputs.should_test_android }}
-          SHOULD_TEST_IOS: ${{ needs.check_code_changes.outputs.should_test_ios }}
-          # A skipped caller job has no outputs, so fall back to its own result.
-          ANDROID_RESULT: ${{ needs.test_android.outputs.build-result || needs.test_android.result }}
-          IOS_RESULT: ${{ needs.test_ios.outputs.rntester-result || needs.test_ios.result }}
+          HERMES_RESULT: ${{ needs.resolve_hermes_version.result }}
+          ANDROID_RESULT: ${{ needs.build_android.result }}
+          APPLE_DEPENDENCIES_RESULT: ${{ needs.prebuild_apple_dependencies.result }}
+          APPLE_CORE_RESULT: ${{ needs.prebuild_react_native_core.result }}
+          PACKAGE_RESULT: ${{ needs.build_npm_package.result }}
+          IOS_RESULT: ${{ needs.test_ios_rntester.result }}
         run: |
           set -e
-
           if [[ "$CODE_CHANGES_RESULT" != success ]]; then
-            echo "::error::Could not determine which native builds are required ($CODE_CHANGES_RESULT)"
+            echo "::error::Could not determine whether release builds are required ($CODE_CHANGES_RESULT)"
             exit 1
           fi
-
           check_build() {
-            local platform="$1" required="$2" result="$3"
-            if [[ "$required" == true ]]; then
+            local name="$1" result="$2"
+            if [[ "$ANY_CODE_CHANGE" == true ]]; then
               if [[ "$result" != success ]]; then
-                echo "::error::$platform build required but finished with $result"
+                echo "::error::$name required but finished with $result"
                 return 1
               fi
             elif [[ "$result" != skipped && "$result" != success ]]; then
-              echo "::error::$platform build was not required but finished with $result"
+              echo "::error::$name finished with $result"
               return 1
             fi
-            echo "$platform build: $result (required: $required)"
+            echo "$name: $result"
           }
-
-          android_required=false
-          ios_required=false
-          if [[ "$ANY_CODE_CHANGE" == true ]]; then
-            android_required="$SHOULD_TEST_ANDROID"
-            ios_required="$SHOULD_TEST_IOS"
-          fi
-
-          check_build Android "$android_required" "$ANDROID_RESULT"
-          check_build iOS "$ios_required" "$IOS_RESULT"
+          check_build Hermes "$HERMES_RESULT"
+          check_build Android "$ANDROID_RESULT"
+          check_build 'Apple dependencies' "$APPLE_DEPENDENCIES_RESULT"
+          check_build 'Apple core' "$APPLE_CORE_RESULT"
+          check_build 'npm package' "$PACKAGE_RESULT"
+          check_build 'iOS RNTester' "$IOS_RESULT"
+      - name: Checkout for final diagnostics
+        id: diagnostics-checkout
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Report final test attempts
+        if: ${{ !cancelled() && steps.diagnostics-checkout.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          FINAL_ATTEMPTS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const {reportFinalAttemptResults} = require('./.github/workflow-scripts/report-test-results');
+            await reportFinalAttemptResults({context, core,
+              needs: JSON.parse(process.env.FINAL_ATTEMPTS),
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

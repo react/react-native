@@ -11,25 +11,36 @@ package com.facebook.react.fabric
 
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyArray
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.fabric.events.EventEmitterWrapper
+import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.events.BatchEventDispatchedListener
+import com.facebook.react.uimanager.events.EventCategoryDef
 import com.facebook.react.views.text.TextLayoutManager
 import com.facebook.testutils.fakes.FakeBatchEventDispatchedListener
+import com.facebook.testutils.shadows.ShadowNativeLoader
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [ShadowSoLoader::class])
+@Config(shadows = [ShadowSoLoader::class, ShadowNativeLoader::class])
 class FabricUIManagerTest {
 
   private lateinit var reactContext: ReactApplicationContext
@@ -77,5 +88,70 @@ class FabricUIManagerTest {
     } finally {
       ReactChoreographer.overrideInstanceForTest(originalChoreographer)
     }
+  }
+
+  @Test
+  fun receiveEvent_coalescableSynchronousEvents_deduplicatesWithinSameFrame() {
+    val mountingManager = mock<MountingManager>()
+    val eventEmitter = mock<EventEmitterWrapper>()
+    whenever(mountingManager.getEventEmitter(1, 10)).thenReturn(eventEmitter)
+    ReflectionHelpers.setField(underTest, "mMountingManager", mountingManager)
+
+    underTest.receiveEvent(
+        1,
+        10,
+        "topScroll",
+        true,
+        JavaOnlyMap.of("offset", 1),
+        EventCategoryDef.CONTINUOUS,
+        true,
+        100L,
+    )
+    underTest.receiveEvent(
+        1,
+        10,
+        "topScroll",
+        true,
+        JavaOnlyMap.of("offset", 2),
+        EventCategoryDef.CONTINUOUS,
+        true,
+        101L,
+    )
+
+    verify(eventEmitter, times(1)).dispatchEventSynchronously(eq("topScroll"), any(), any())
+  }
+
+  @Test
+  fun receiveEvent_nonCoalescableSynchronousEvents_dispatchesEveryEventInSameFrame() {
+    val mountingManager = mock<MountingManager>()
+    val eventEmitter = mock<EventEmitterWrapper>()
+    whenever(mountingManager.getEventEmitter(1, 10)).thenReturn(eventEmitter)
+    ReflectionHelpers.setField(underTest, "mMountingManager", mountingManager)
+
+    val firstPayload = JavaOnlyMap.of("slot", 0)
+    val secondPayload = JavaOnlyMap.of("slot", 1)
+    underTest.receiveEvent(
+        1,
+        10,
+        "topCustomSync",
+        false,
+        firstPayload,
+        EventCategoryDef.DISCRETE,
+        true,
+        100L,
+    )
+    underTest.receiveEvent(
+        1,
+        10,
+        "topCustomSync",
+        false,
+        secondPayload,
+        EventCategoryDef.DISCRETE,
+        true,
+        101L,
+    )
+
+    verify(eventEmitter, times(1)).dispatchEventSynchronously("topCustomSync", firstPayload, 100L)
+    verify(eventEmitter, times(1)).dispatchEventSynchronously("topCustomSync", secondPayload, 101L)
   }
 }

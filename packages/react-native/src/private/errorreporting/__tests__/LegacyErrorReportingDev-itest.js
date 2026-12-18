@@ -97,21 +97,13 @@ it('uses app metadata and decoration when reporting a soft error', () => {
 });
 
 describe('when an app installs a forwarding console.error wrapper', () => {
-  const originalConsoleError = console.error;
   let print: JestMockFn<Array<unknown>, void>;
 
   beforeEach(() => {
-    const forward: (...args: Array<unknown>) => void =
-      console.error.bind(console);
-    print = jest.fn((...args: Array<unknown>) => forward(...args));
-    // $FlowExpectedError[cannot-write] - Install an app console wrapper.
-    console.error = print;
+    print = jest.spyOn(console, 'error');
   });
 
-  afterEach(() => {
-    // $FlowExpectedError[cannot-write] - Restore the console method.
-    console.error = originalConsoleError;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('uses the default report when a custom handler forwards an annotated fatal error', () => {
     const error = new Error('original error');
