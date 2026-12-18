@@ -143,9 +143,7 @@ void ViewShadowNode::updateStateIfNeeded() {
     }
   };
 
-  // `background-image` and `mask-image` share the same image loading pipeline.
   collectRequests(viewProps.backgroundImage);
-  collectRequests(viewProps.maskImage);
 
   if (newRequests.empty()) {
     return;

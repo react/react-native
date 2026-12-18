@@ -140,7 +140,6 @@ static CALayer *RCTIntersectMaskLayers(CALayer *maskImageLayer, CALayer *clippin
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
-  RCTMaskImageURLLoader *_maskImageLoader;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -725,13 +724,6 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   _eventEmitter = std::static_pointer_cast<const ViewEventEmitter>(eventEmitter);
 }
 
-- (void)updateState:(const State::Shared &)state oldState:(const State::Shared &)oldState
-{
-  auto newViewState = std::static_pointer_cast<const ViewShadowNode::ConcreteState>(state);
-  auto oldViewState = oldState ? std::static_pointer_cast<const ViewShadowNode::ConcreteState>(oldState) : nullptr;
-  [_maskImageLoader updateStateWithNewState:newViewState oldState:oldViewState];
-}
-
 - (void)updateLayoutMetrics:(const LayoutMetrics &)layoutMetrics
            oldLayoutMetrics:(const LayoutMetrics &)oldLayoutMetrics
 {
@@ -934,9 +926,6 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   // moves any remaining subviews out and removes the container.
   _useCustomContainerView = NO;
   [self currentContainerView];
-
-  // Clean up background image observers
-  [_maskImageLoader reset];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1580,21 +1569,22 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   // clipping
   CALayer *maskImageLayer = [self createMaskImageLayer];
-  self.currentContainerView.layer.mask = maskImageLayer;
-  if (self.currentContainerView.clipsToBounds) {
+  UIView *containerView = self.currentContainerView;
+  containerView.layer.mask = maskImageLayer;
+  if (containerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     if (!clipToPaddingBox) {
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
-        self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+        containerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
       } else {
         CALayer *maskLayer =
             [self createMaskLayer:self.bounds
                      cornerInsets:RCTGetCornerInsets(
                                       RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero)];
-        self.currentContainerView.layer.mask = RCTIntersectMaskLayers(maskImageLayer, maskLayer);
+        containerView.layer.mask = RCTIntersectMaskLayers(maskImageLayer, maskLayer);
       }
 
-      for (UIView *subview in self.currentContainerView.subviews) {
+      for (UIView *subview in containerView.subviews) {
         if ([subview isKindOfClass:[UIImageView class]]) {
           RCTCornerInsets cornerInsets = RCTGetCornerInsets(
               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
@@ -1612,9 +1602,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                                     cornerInsets:RCTGetCornerInsets(
                                                      RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
                                                      RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths))];
-      self.currentContainerView.layer.mask = RCTIntersectMaskLayers(maskImageLayer, maskLayer);
+      containerView.layer.mask = RCTIntersectMaskLayers(maskImageLayer, maskLayer);
     } else {
-      self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+      containerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
     }
   }
 }
@@ -1655,26 +1645,29 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
 - (void)updateBackgroundImageURLRequests
 {
-  bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
-    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
-  });
-  if (!hasURLBackgroundImage || !_imageManager) {
-    // Releasing it cancels all loads
-    _backgroundImageURLLoader = nil;
-    return;
-  }
-
-  if (_backgroundImageURLLoader == nil) {
-    __weak RCTViewComponentView *weakSelf = self;
-    _backgroundImageURLLoader = [[RCTBackgroundImageURLLoader alloc] initWithImageManager:_imageManager
-                                                                                   onLoad:^{
-                                                                                     [weakSelf invalidateLayer];
-                                                                                   }];
-  }
-
   const auto &eventTarget = _eventEmitter ? _eventEmitter->getEventTarget() : nullptr;
-  [_backgroundImageURLLoader loadBackgroundImages:_props->backgroundImage
-                                        surfaceId:eventTarget ? eventTarget->getSurfaceId() : -1];
+  SurfaceId surfaceId = eventTarget ? eventTarget->getSurfaceId() : -1;
+
+  auto hasURLImage = [](const BackgroundImage &image) {
+    return std::holds_alternative<URLBackgroundImage>(image);
+  };
+  bool hasURLImages = std::ranges::any_of(_props->backgroundImage, hasURLImage) ||
+      std::ranges::any_of(_props->maskImage, hasURLImage);
+  if (!hasURLImages || !_imageManager) {
+    _backgroundImageURLLoader = nil;
+  } else {
+    if (_backgroundImageURLLoader == nil) {
+      __weak RCTViewComponentView *weakSelf = self;
+      _backgroundImageURLLoader = [[RCTBackgroundImageURLLoader alloc] initWithImageManager:_imageManager
+                                                                                     onLoad:^{
+                                                                                       [weakSelf invalidateLayer];
+                                                                                     }];
+    }
+    std::vector<BackgroundImage> allImages;
+    allImages.insert(allImages.end(), _props->backgroundImage.begin(), _props->backgroundImage.end());
+    allImages.insert(allImages.end(), _props->maskImage.begin(), _props->maskImage.end());
+    [_backgroundImageURLLoader loadBackgroundImages:allImages surfaceId:surfaceId];
+  }
 }
 
 // Builds the layer used as `self.currentContainerView.layer.mask` for the
@@ -1732,11 +1725,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       itemLayer = [RCTRadialGradient gradientLayerWithSize:itemSize gradient:std::get<RadialGradient>(maskImage)];
     } else if (std::holds_alternative<URLBackgroundImage>(maskImage)) {
       const auto &urlMaskImage = std::get<URLBackgroundImage>(maskImage);
-      NSString *uri = RCTNSStringFromString(urlMaskImage.uri);
-      // Loaded asynchronously by `RCTMaskImageURLLoader`, which triggers
-      // another `invalidateLayer` once the image is available.
-      UIImage *loadedImage = [_maskImageLoader loadedImageForUri:uri];
+      UIImage *loadedImage = [_backgroundImageURLLoader imageForURI:urlMaskImage.uri];
       if (loadedImage != nil) {
+        CGImageRef cgImage = loadedImage.CGImage;
         CGSize itemSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:positioningArea
                                                               itemIntrinsicSize:loadedImage.size
                                                           itemHasIntrinsicRatio:YES
@@ -1744,7 +1735,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                                                                backgroundRepeat:maskRepeat];
         CALayer *imageLayer = [CALayer layer];
         imageLayer.frame = CGRectMake(0, 0, itemSize.width, itemSize.height);
-        imageLayer.contents = (__bridge id)loadedImage.CGImage;
+        imageLayer.contents = (__bridge id)cgImage;
+        imageLayer.contentsScale = loadedImage.scale;
         // `itemSize` already resolves `mask-size`, so the image stretches to
         // fill it rather than preserving its intrinsic aspect ratio.
         imageLayer.contentsGravity = kCAGravityResize;
@@ -1769,7 +1761,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     imageIndex--;
   }
 
-  return containerLayer;
+  // No layers were added (all images still loading) — return nil so the view
+  // is unmasked rather than hidden by an empty transparent mask layer.
+  if (containerLayer.sublayers.count == 0) {
+    return nil;
+  } else {
+    return containerLayer;
+  }
 }
 
 - (void)clearExistingBackgroundImageLayers
@@ -1782,13 +1780,6 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [backgroundImageLayer removeFromSuperlayer];
   }
   [_backgroundImageLayers removeAllObjects];
-}
-
-#pragma mark - RCTMaskImageURLLoaderDelegate
-
-- (void)maskImagesDidLoad
-{
-  [self invalidateLayer];
 }
 
 #pragma mark - Accessibility

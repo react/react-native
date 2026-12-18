@@ -14,7 +14,6 @@
 #import <React/UIView+ComponentViewProtocol.h>
 #import <React/View.h>
 
-#import "RCTMaskImageURLLoader.h"
 
 #include <memory>
 
@@ -28,7 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
  * UIView class for <View> component.
  */
 @interface RCTViewComponentView
-    : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol, RCTMaskImageURLLoaderDelegate> {
+    : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol> {
  @protected
   facebook::react::LayoutMetrics _layoutMetrics;
   facebook::react::SharedViewProps _props;
