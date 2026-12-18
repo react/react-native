@@ -219,6 +219,9 @@ RCT_EXPORT_MODULE();
   if (eventMapping.animatedValueTag()) {
     eventMappingDict[@"animatedValueTag"] = @(*eventMapping.animatedValueTag());
   }
+  if (eventMapping.constantValue()) {
+    eventMappingDict[@"constantValue"] = @(*eventMapping.constantValue());
+  }
 
   [self queueOperationBlock:^(RCTNativeAnimatedNodesManager *nodesManager) {
     [nodesManager addAnimatedEventToView:@(viewTag) eventName:eventName eventMapping:eventMappingDict];

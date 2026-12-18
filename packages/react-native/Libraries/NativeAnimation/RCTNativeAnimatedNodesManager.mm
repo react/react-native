@@ -349,8 +349,10 @@ static NSString *RCTNormalizeAnimatedEventName(NSString *eventName)
   }
 
   NSArray<NSString *> *eventPath = [RCTConvert NSStringArray:eventMapping[@"nativeEventPath"]];
+  NSNumber *constantValue = [RCTConvert NSNumber:eventMapping[@"constantValue"]];
 
   RCTEventAnimation *driver = [[RCTEventAnimation alloc] initWithEventPath:eventPath
+                                                             constantValue:constantValue
                                                                  valueNode:(RCTValueAnimatedNode *)node];
 
   NSString *key = [NSString stringWithFormat:@"%@%@", viewTag, RCTNormalizeAnimatedEventName(eventName)];

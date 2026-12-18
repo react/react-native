@@ -1802,8 +1802,10 @@ class facebook::react::Error {
 
 class facebook::react::EventAnimationDriver {
   protected const facebook::react::Tag animatedValueTag_;
+  protected std::optional<double> constantValue_;
   protected std::vector<std::string> eventPath_;
   public EventAnimationDriver(const std::vector<std::string>& eventPath, facebook::react::Tag animatedValueTag);
+  public EventAnimationDriver(double constantValue, facebook::react::Tag animatedValueTag);
   public facebook::react::Tag getAnimatedNodeTag() const;
   public std::optional<double> getValueFromPayload(const facebook::react::EventPayload& eventPayload);
   public ~EventAnimationDriver() = default;
@@ -7306,11 +7308,27 @@ struct facebook::react::NativeAnimatedModuleEndResult {
 }
 
 template <typename P0, typename P1, typename P2>
+struct facebook::react::NativeAnimatedModuleEventMapping {
+  public P0 nativeEventPath;
+  public P1 animatedValueTag;
+  public P2 constantValue;
+  public bool operator==(const facebook::react::NativeAnimatedModuleEventMapping& other) const;
+}
+
+template <typename P0, typename P1, typename P2>
 struct facebook::react::NativeAnimatedTurboModuleEndResult {
   public P0 finished;
   public P1 value;
   public P2 offset;
   public bool operator==(const facebook::react::NativeAnimatedTurboModuleEndResult& other) const;
+}
+
+template <typename P0, typename P1, typename P2>
+struct facebook::react::NativeAnimatedTurboModuleEventMapping {
+  public P0 nativeEventPath;
+  public P1 animatedValueTag;
+  public P2 constantValue;
+  public bool operator==(const facebook::react::NativeAnimatedTurboModuleEventMapping& other) const;
 }
 
 template <typename P0, typename P1, typename P2>
@@ -7343,20 +7361,6 @@ struct facebook::react::NativeResizeObserverNativeResizeObserverObserveOptions {
   public P1 targetShadowNode;
   public P2 box;
   public bool operator==(const facebook::react::NativeResizeObserverNativeResizeObserverObserveOptions& other) const;
-}
-
-template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedModuleEventMapping& other) const;
-}
-
-template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedTurboModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedTurboModuleEventMapping& other) const;
 }
 
 template <typename P0, typename P1>
