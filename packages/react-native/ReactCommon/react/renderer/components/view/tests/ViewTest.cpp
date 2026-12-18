@@ -48,6 +48,80 @@ TEST(ViewTest, constexprBaseTraits) {
           rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
 }
 
+TEST(ViewTest, cloningPreservesOrRecomputesTraits) {
+  auto builder = simpleComponentBuilder();
+
+  // clang-format off
+  auto element =
+      Element<ViewShadowNode>()
+        .tag(1)
+        .props([] {
+          auto viewProps = std::make_shared<ViewProps>();
+          viewProps->opacity = 0.5;
+          viewProps->collapsableChildren = false;
+          return viewProps;
+        })
+        .children({
+          Element<ViewShadowNode>().tag(2)
+        });
+  // clang-format on
+
+  auto viewShadowNode = builder.build(element);
+
+  auto expectTraits = [](const ShadowNode& node,
+                         bool formsView,
+                         bool formsStackingContext,
+                         bool childrenFormStackingContext) {
+    auto traits = node.getTraits();
+    EXPECT_EQ(traits.check(ShadowNodeTraits::Trait::FormsView), formsView);
+    EXPECT_EQ(
+        traits.check(ShadowNodeTraits::Trait::FormsStackingContext),
+        formsStackingContext);
+    EXPECT_EQ(
+        traits.check(ShadowNodeTraits::Trait::ChildrenFormStackingContext),
+        childrenFormStackingContext);
+  };
+
+  expectTraits(*viewShadowNode, true, true, true);
+
+  // Children-only clone (`fragment.props == nullptr`) preserves traits.
+  auto childrenOnlyClone = viewShadowNode->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = ShadowNode::emptySharedShadowNodeSharedList()});
+  expectTraits(*childrenOnlyClone, true, true, true);
+
+  // Cloning with new props recomputes traits accurately.
+  auto backgroundProps = std::make_shared<ViewProps>();
+  backgroundProps->backgroundColor = blackColor();
+  auto backgroundClone = childrenOnlyClone->clone({.props = backgroundProps});
+  expectTraits(*backgroundClone, true, false, false);
+
+  // Children-only clone preserves the mixed traits.
+  auto backgroundChildrenClone = backgroundClone->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = std::make_shared<
+           const std::vector<std::shared_ptr<const ShadowNode>>>(
+           viewShadowNode->getChildren())});
+  expectTraits(*backgroundChildrenClone, true, false, false);
+
+  // Cloning with default props unsets all three traits.
+  auto defaultClone =
+      backgroundChildrenClone->clone({.props = std::make_shared<ViewProps>()});
+  expectTraits(*defaultClone, false, false, false);
+
+  // Empty-fragment clone (`fragment.props == nullptr`) preserves unset traits.
+  auto emptyClone = defaultClone->clone({});
+  expectTraits(*emptyClone, false, false, false);
+
+  // Cloning with stacking-context and non-collapsable-children props sets them
+  // again.
+  auto stackingProps = std::make_shared<ViewProps>();
+  stackingProps->opacity = 0.5;
+  stackingProps->collapsableChildren = false;
+  auto stackingClone = emptyClone->clone({.props = stackingProps});
+  expectTraits(*stackingClone, true, true, true);
+}
+
 class YogaDirtyFlagTest : public ::testing::Test {
  protected:
   ComponentBuilder builder_;
