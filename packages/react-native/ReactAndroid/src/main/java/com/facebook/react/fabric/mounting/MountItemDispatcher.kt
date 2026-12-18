@@ -141,6 +141,34 @@ internal class MountItemDispatcher(
     itemDispatchListener.didDispatchMountItems()
   }
 
+  /**
+   * Executes only the queued view commands, not the other queued mount items.
+   *
+   * A view command that is sent on the UI thread (for example, from JS that runs in a synchronous
+   * event) runs at once, as on iOS. The other mount items wait for [tryDispatchMountItems], because
+   * the caller can be at any point of the UI thread call stack, for example while a view is drawn.
+   */
+  @UiThread
+  @ThreadConfined(UI)
+  fun dispatchViewCommandMountItems() {
+    // As in [tryDispatchMountItems]: during a dispatch, the command runs in the follow-up pass.
+    if (inDispatch) {
+      if (ReactNativeFeatureFlags.enableFollowUpMountItemDispatchAndroid()) {
+        followUpDispatchRequired = true
+      }
+      return
+    }
+    val commands = getAndResetViewCommandMountItems() ?: return
+    inDispatch = true
+    try {
+      for (command in commands) {
+        dispatchViewCommand(command)
+      }
+    } finally {
+      inDispatch = false
+    }
+  }
+
   @UiThread
   @ThreadConfined(UI)
   fun dispatchMountItems(mountItems: Queue<MountItem?>) {
@@ -163,6 +191,41 @@ internal class MountItemDispatcher(
           printMountItem(item, "dispatchExternalMountItems: mounting failed with ${e.message}")
         }
       }
+    }
+  }
+
+  @UiThread
+  @ThreadConfined(UI)
+  private fun dispatchViewCommand(command: DispatchCommandMountItem) {
+    if (ReactNativeFeatureFlags.enableFabricLogs()) {
+      printMountItem(command, "dispatchMountItems: Executing viewCommandMountItem")
+    }
+    try {
+      executeOrEnqueue(command)
+    } catch (e: RetryableMountingLayerException) {
+      // If the exception is marked as Retryable, we retry the viewcommand exactly once, after
+      // the current batch of mount items has finished executing.
+      if (command.getRetries() == 0) {
+        command.incrementRetries()
+        addViewCommandMountItem(command)
+      } else {
+        // It's very common for commands to be executed on views that no longer exist - for
+        // example, a blur event on TextInput being fired because of a navigation event away
+        // from the current screen. If the exception is marked as Retryable, we log a soft
+        // exception but never crash in debug.
+        // It's not clear that logging this is even useful, because these events are very
+        // common, mundane, and there's not much we can do about them currently.
+        ReactSoftExceptionLogger.logSoftException(
+            TAG,
+            ReactNoCrashSoftException("Caught exception executing ViewCommand: $command", e),
+        )
+      }
+    } catch (e: Throwable) {
+      // Non-retryable exceptions are logged as soft exceptions in prod, but crash in Debug.
+      ReactSoftExceptionLogger.logSoftException(
+          TAG,
+          RuntimeException("Caught exception executing ViewCommand: $command", e),
+      )
     }
   }
 
@@ -195,39 +258,6 @@ internal class MountItemDispatcher(
     }
 
     itemDispatchListener.willMountItems(mountItemsToDispatch)
-
-    val dispatchViewCommand: (command: DispatchCommandMountItem) -> Unit = { command ->
-      if (ReactNativeFeatureFlags.enableFabricLogs()) {
-        printMountItem(command, "dispatchMountItems: Executing viewCommandMountItem")
-      }
-      try {
-        executeOrEnqueue(command)
-      } catch (e: RetryableMountingLayerException) {
-        // If the exception is marked as Retryable, we retry the viewcommand exactly once, after
-        // the current batch of mount items has finished executing.
-        if (command.getRetries() == 0) {
-          command.incrementRetries()
-          addViewCommandMountItem(command)
-        } else {
-          // It's very common for commands to be executed on views that no longer exist - for
-          // example, a blur event on TextInput being fired because of a navigation event away
-          // from the current screen. If the exception is marked as Retryable, we log a soft
-          // exception but never crash in debug.
-          // It's not clear that logging this is even useful, because these events are very
-          // common, mundane, and there's not much we can do about them currently.
-          ReactSoftExceptionLogger.logSoftException(
-              TAG,
-              ReactNoCrashSoftException("Caught exception executing ViewCommand: $command", e),
-          )
-        }
-      } catch (e: Throwable) {
-        // Non-retryable exceptions are logged as soft exceptions in prod, but crash in Debug.
-        ReactSoftExceptionLogger.logSoftException(
-            TAG,
-            RuntimeException("Caught exception executing ViewCommand: $command", e),
-        )
-      }
-    }
 
     // As an optimization, execute all ViewCommands first
     // This should be:

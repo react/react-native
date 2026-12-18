@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b0752eb03cef1be5e575a7c89bb2d198>>
+ * @generated SignedSource<<82c75f145b389ffb884980d6f133eb72>>
  */
 
 /**
@@ -371,6 +371,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
+
+  /**
+   * When enabled, a controlled TextInput dispatches onChange as a synchronous event, so a value that JavaScript changes or rejects is drawn in the same frame as the keystroke.
+   */
+  @JvmStatic
+  public fun enableSynchronousTextInputChange(): Boolean = accessor.enableSynchronousTextInputChange()
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

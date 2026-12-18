@@ -415,6 +415,7 @@ folly::dynamic AndroidTextInputProps::getDynamic() const {
       : folly::dynamic(nullptr);
   props["cursorColor"] = toAndroidRepr(cursorColor);
   props["mostRecentEventCount"] = mostRecentEventCount;
+  props["isControlled"] = isControlled;
   props["text"] = text;
 
   props["hasPadding"] = hasPadding;
@@ -541,6 +542,10 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   if (mostRecentEventCount != oldProps->mostRecentEventCount) {
     result["mostRecentEventCount"] = mostRecentEventCount;
+  }
+
+  if (isControlled != oldProps->isControlled) {
+    result["isControlled"] = isControlled;
   }
 
   if (autoFocus != oldProps->autoFocus) {

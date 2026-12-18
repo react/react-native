@@ -386,6 +386,36 @@ describe('<TextInput>', () => {
         );
       });
     });
+
+    describe('isControlled', () => {
+      it('is true only when value is set', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(<TextInput defaultValue="uncontrolled" />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['isControlled']}).toJSX(),
+        ).toEqual(<rn-androidTextInput />);
+
+        Fantom.runTask(() => {
+          root.render(<TextInput value="controlled" />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['isControlled']}).toJSX(),
+        ).toEqual(<rn-androidTextInput isControlled="true" />);
+
+        Fantom.runTask(() => {
+          root.render(<TextInput value="" />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['isControlled']}).toJSX(),
+        ).toEqual(<rn-androidTextInput isControlled="true" />);
+      });
+    });
   });
 
   describe('ref', () => {

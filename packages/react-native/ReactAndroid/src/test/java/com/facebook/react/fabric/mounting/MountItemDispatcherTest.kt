@@ -8,6 +8,7 @@
 package com.facebook.react.fabric.mounting
 
 import com.facebook.react.fabric.mounting.MountItemDispatcher.ItemDispatchListener
+import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -141,6 +142,66 @@ class MountItemDispatcherTest {
     assertThat(followUpItem.executed).isTrue()
   }
 
+  @Test
+  fun dispatchViewCommandMountItems_executesOnlyViewCommands() {
+    val mountItem = RecordingMountItem()
+    val command = RecordingCommandMountItem()
+    dispatcher.addMountItem(mountItem)
+    dispatcher.addViewCommandMountItem(command)
+
+    dispatcher.dispatchViewCommandMountItems()
+
+    assertThat(command.executed).isTrue()
+    assertThat(mountItem.executed).isFalse()
+    assertThat(dispatchListener.didDispatchCount).isEqualTo(0)
+
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(mountItem.executed).isTrue()
+  }
+
+  @Test
+  fun dispatchViewCommandMountItems_duringDispatch_leavesCommandQueued() {
+    val command = RecordingCommandMountItem()
+    var commandExecutedDuringDispatch = true
+    val mountItem =
+        RecordingMountItem(
+            onExecute = {
+              dispatcher.addViewCommandMountItem(command)
+              dispatcher.dispatchViewCommandMountItems()
+              commandExecutedDuringDispatch = command.executed
+            }
+        )
+
+    dispatcher.addMountItem(mountItem)
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(commandExecutedDuringDispatch).isFalse()
+    assertThat(dispatcher.hasPendingItems()).isTrue()
+  }
+
+  @Test
+  fun dispatchViewCommandMountItems_duringDispatch_executesCommandInFollowUpPass() {
+    enableFollowUpMountItemDispatch()
+    val command = RecordingCommandMountItem()
+    var commandExecutedDuringDispatch = true
+    val mountItem =
+        RecordingMountItem(
+            onExecute = {
+              dispatcher.addViewCommandMountItem(command)
+              dispatcher.dispatchViewCommandMountItems()
+              commandExecutedDuringDispatch = command.executed
+            }
+        )
+
+    dispatcher.addMountItem(mountItem)
+    dispatcher.tryDispatchMountItems()
+
+    assertThat(commandExecutedDuringDispatch).isFalse()
+    assertThat(command.executed).isTrue()
+    assertThat(dispatcher.hasPendingItems()).isFalse()
+  }
+
   private fun enableFollowUpMountItemDispatch() {
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
@@ -159,6 +220,18 @@ class MountItemDispatcherTest {
     override fun execute(mountingManager: MountingManager) {
       executed = true
       onExecute()
+    }
+
+    override fun getSurfaceId(): Int = surfaceId
+  }
+
+  private class RecordingCommandMountItem(private val surfaceId: Int = 1) :
+      DispatchCommandMountItem() {
+    var executed: Boolean = false
+      private set
+
+    override fun execute(mountingManager: MountingManager) {
+      executed = true
     }
 
     override fun getSurfaceId(): Int = surfaceId

@@ -128,6 +128,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   /** A count of events sent to JS or C++. */
   protected var nativeEventCount: Int
 
+  private var isInitialized = false
   private var listeners: CopyOnWriteArrayList<TextWatcher>?
 
   public var stagedInputType: Int
@@ -164,6 +165,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   private var wasMultiline = false
 
   public var stateWrapper: StateWrapper? = null
+  internal var isControlled: Boolean = false
   internal var disableTextDiffing: Boolean = false
   protected var isSettingTextFromState: Boolean = false
 
@@ -308,6 +310,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         }
     customSelectionActionModeCallback = customActionModeCallback
     customInsertionActionModeCallback = customActionModeCallback
+    isInitialized = true
   }
 
   @SuppressLint("ClassImplementsFinalize")
@@ -481,6 +484,11 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   }
 
   override fun addTextChangedListener(watcher: TextWatcher) {
+    if (!isInitialized) {
+      // The AppCompat constructor adds a watcher before `listeners` is reset by init. That watcher
+      // was always lost there; drop it here so textWatcherDelegator is not registered twice.
+      return
+    }
     if (listeners == null) {
       listeners = CopyOnWriteArrayList()
       super.addTextChangedListener(textWatcherDelegator)

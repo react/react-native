@@ -133,6 +133,7 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     selection: true,
     returnKeyType: true,
     submitBehavior: true,
+    isControlled: true,
     mostRecentEventCount: true,
     scrollEnabled: true,
     selectionColor: colorAttribute,
