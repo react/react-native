@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<db582cc953d2e47285454b322f7cb68d>>
+ * @generated SignedSource<<a2f4751d262d9e6c1cd93fe59412c41c>>
  */
 
 /**
@@ -55,6 +55,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
   private var enableIOSTextStorageWithoutNotificationsCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
+  private var enableIdleTimerStopAndroidCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImagePrepareForDisplayIOSCache: Boolean? = null
   private var enableImageTransparentTintColorCache: Boolean? = null
@@ -437,6 +438,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSViewClipToPaddingBox()
       accessedFeatureFlags.add("enableIOSViewClipToPaddingBox")
       enableIOSViewClipToPaddingBoxCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIdleTimerStopAndroid(): Boolean {
+    var cached = enableIdleTimerStopAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableIdleTimerStopAndroid()
+      accessedFeatureFlags.add("enableIdleTimerStopAndroid")
+      enableIdleTimerStopAndroidCache = cached
     }
     return cached
   }
