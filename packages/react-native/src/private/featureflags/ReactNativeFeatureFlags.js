@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ee5d7a9bca78949dbec879619e1c66f6>>
+ * @generated SignedSource<<f7a6dd2c1ec4ffb8922b692d0366895e>>
  * @flow strict
  * @noformat
  */
@@ -289,7 +289,7 @@ export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFla
 /**
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */
-export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean> = createNativeFlagGetter('enableAsyncDiskCacheCheckInMultiSourceImageAndroid', false);
+export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean> = createNativeFlagGetter('enableAsyncDiskCacheCheckInMultiSourceImageAndroid', true);
 /**
  * Feature flag to enable the new bridgeless architecture.
  */
