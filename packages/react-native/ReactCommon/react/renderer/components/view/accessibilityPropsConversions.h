@@ -136,12 +136,12 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
 {
   auto map = (std::unordered_map<std::string, RawValue>)value;
   auto selected = map.find("selected");
-  if (selected != map.end()) {
-    fromRawValue(context, selected->second, result.selected);
+  if (selected != map.end() && selected->second.hasType<bool>()) {
+    result.selected = (bool)selected->second;
   }
   auto disabled = map.find("disabled");
-  if (disabled != map.end()) {
-    fromRawValue(context, disabled->second, result.disabled);
+  if (disabled != map.end() && disabled->second.hasType<bool>()) {
+    result.disabled = (bool)disabled->second;
   }
   auto checked = map.find("checked");
   if (checked != map.end()) {
@@ -162,12 +162,12 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
     }
   }
   auto busy = map.find("busy");
-  if (busy != map.end()) {
-    fromRawValue(context, busy->second, result.busy);
+  if (busy != map.end() && busy->second.hasType<bool>()) {
+    result.busy = (bool)busy->second;
   }
   auto expanded = map.find("expanded");
-  if (expanded != map.end()) {
-    fromRawValue(context, expanded->second, result.expanded);
+  if (expanded != map.end() && expanded->second.hasType<bool>()) {
+    result.expanded = (bool)expanded->second;
   }
 }
 
