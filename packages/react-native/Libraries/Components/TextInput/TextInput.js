@@ -926,7 +926,9 @@ const TextInput: component(
         inputMode ? inputModeToKeyboardTypeMap[inputMode] : keyboardType
       }
       showSoftInputOnFocus={
-        inputMode == null ? showSoftInputOnFocus : inputMode !== 'none'
+        inputMode == null
+          ? showSoftInputOnFocus
+          : inputMode !== 'none' && showSoftInputOnFocus !== false
       }
       autoComplete={
         Platform.OS === 'android'
