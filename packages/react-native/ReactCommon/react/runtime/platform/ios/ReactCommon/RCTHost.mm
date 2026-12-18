@@ -138,28 +138,27 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 
   void onSetPausedInDebuggerMessage(const OverlaySetPausedInDebuggerMessageRequest &request) override
   {
-    RCTAssertMainQueue();
     if (pauseOverlayController_ == nil) {
       pauseOverlayController_ = [[RCTPausedInDebuggerOverlayController alloc] init];
     }
-    if (!request.message.has_value()) {
-      [pauseOverlayController_ hide];
-    } else {
-      __weak RCTHost *hostWeak = host_;
-      [pauseOverlayController_
-          showWithMessage:@(request.message.value().c_str())
+    __weak RCTHost *hostWeak = host_;
+    RCTPausedInDebuggerOverlayController *pauseOverlayController = pauseOverlayController_;
+    NSString *message = request.message.has_value() ? @(request.message->c_str()) : nil;
+    RCTExecuteOnMainQueue(^{
+      if (message == nil) {
+        [pauseOverlayController hide];
+        return;
+      }
+      [pauseOverlayController
+          showWithMessage:message
                  onResume:^{
-                   RCTAssertMainQueue();
                    RCTHost *hostStrong = hostWeak;
-                   if (!hostStrong) {
-                     return;
-                   }
-                   if (!hostStrong.inspectorTarget) {
+                   if (hostStrong == nil || hostStrong.inspectorTarget == nullptr) {
                      return;
                    }
                    hostStrong.inspectorTarget->sendCommand(jsinspector_modern::HostCommand::DebuggerResume);
                  }];
-    }
+    });
   }
 
   void loadNetworkResource(const RCTInspectorLoadNetworkResourceRequest &params, RCTInspectorNetworkExecutor executor)
