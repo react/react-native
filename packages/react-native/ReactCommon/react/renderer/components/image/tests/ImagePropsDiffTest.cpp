@@ -57,6 +57,17 @@ TEST(ImagePropsDiffTest, clearsHeadersWhenTheNewSourceHasNone) {
   });
 }
 
+// ReactVitoImageView sends any non-null headers, even an empty map, through a
+// separate network request, so a source without headers must not get them.
+TEST(ImagePropsDiffTest, sendsNoHeadersForSourcesWithoutThem) {
+  expectPayloads({
+      {dynamic::object(
+          "source", dynamic::array(dynamic::object("uri", "https://a")))},
+      {dynamic::object(
+          "source", dynamic::array(dynamic::object("uri", "https://b")))},
+  });
+}
+
 // ReactImageManager clears the tint only for null; 0 is a transparent SRC_IN
 // tint that hides the image.
 TEST(ImagePropsDiffTest, removingTintColorEmitsNull) {
