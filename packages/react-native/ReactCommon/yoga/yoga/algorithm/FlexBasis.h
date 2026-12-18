@@ -845,6 +845,16 @@ template <bool useRowContributions>
     if (child->style().positionType() == PositionType::Absolute) {
       continue;
     }
+    // Flex a sole item whose grow or shrink factor is below one from its flex
+    // basis, as it takes only that fraction of the free space. Recompute the
+    // basis in case a preceding layout took the zero shortcut or the owner's
+    // width changed the percentage basis or padding.
+    if (child == singleFlexChild &&
+        !node->hasErrata(Errata::FlexFactorSumBelowOneIgnored) &&
+        (child->resolveFlexGrow() < 1 || child->resolveFlexShrink() < 1)) {
+      child->setLayoutComputedFlexBasis(FloatOptional{});
+      singleFlexChild = nullptr;
+    }
     if (child == singleFlexChild) {
       child->setLayoutComputedFlexBasisGeneration(generationCount);
       child->setLayoutComputedFlexBasis(FloatOptional(0));

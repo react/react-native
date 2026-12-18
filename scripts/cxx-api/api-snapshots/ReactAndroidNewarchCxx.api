@@ -6969,6 +6969,7 @@ enum facebook::yoga::Errata : uint32_t {
   FitContentRowKeepsMaxContentWidth,
   FlexAspectRatioOverridesCrossSize,
   FlexAspectRatioUsesBorderBox,
+  FlexFactorSumBelowOneIgnored,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,
   FlexItemPercentMinMaxAgainstContainerOwner,
@@ -6989,6 +6990,12 @@ enum facebook::yoga::FlexFactorInUse : uint8_t {
   Grow,
   None,
   Shrink,
+}
+
+enum facebook::yoga::FlexFreeze : uint8_t {
+  AtMaximum,
+  AtMinimum,
+  None,
 }
 
 enum facebook::yoga::GridAutoFlow : uint8_t {
@@ -7353,6 +7360,7 @@ struct facebook::yoga::LayoutResults {
   public facebook::yoga::CachedMeasurement cachedLayout;
   public facebook::yoga::Direction direction() const;
   public facebook::yoga::Direction lastOwnerDirection;
+  public facebook::yoga::FlexFreeze flexFreeze() const;
   public facebook::yoga::FloatOptional computedAutoMinMainSize;
   public facebook::yoga::FloatOptional computedFlexBasis;
   public float border(facebook::yoga::PhysicalEdge physicalEdge) const;
@@ -7375,6 +7383,7 @@ struct facebook::yoga::LayoutResults {
   public void setComputedAutoMinMainSizeResolved(bool resolved);
   public void setDimension(facebook::yoga::Dimension axis, float dimension);
   public void setDirection(facebook::yoga::Direction direction);
+  public void setFlexFreeze(facebook::yoga::FlexFreeze flexFreeze);
   public void setHadOverflow(bool hadOverflow);
   public void setMargin(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setMeasuredDimension(facebook::yoga::Dimension axis, float dimension);

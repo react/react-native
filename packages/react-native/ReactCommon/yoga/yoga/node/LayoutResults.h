@@ -20,6 +20,10 @@
 
 namespace facebook::yoga {
 
+// The bound that a flex distribution froze an item at (css-flexbox-1 §9.7,
+// "Freeze over-flexed items")
+enum class FlexFreeze : uint8_t { None, AtMinimum, AtMaximum };
+
 struct LayoutResults {
   // This value was chosen based on empirical data:
   // 98% of analyzed layouts require less than 8 entries.
@@ -82,6 +86,15 @@ struct LayoutResults {
 
   void setComputedAutoMinMainSizeResolved(bool resolved) {
     computedAutoMinMainSizeResolved_ = resolved;
+  }
+
+  // Set by the first pass of a flex distribution and reset for each line
+  FlexFreeze flexFreeze() const {
+    return flexFreeze_;
+  }
+
+  void setFlexFreeze(FlexFreeze flexFreeze) {
+    flexFreeze_ = flexFreeze;
   }
 
   bool minContentResolvesAgainstOwnerWidth(Dimension axis) const {
@@ -162,6 +175,7 @@ struct LayoutResults {
   bool computedAutoMinMainSizeResolved_ : 1 = false;
   bool minContentWidthResolvesAgainstOwnerWidth_ : 1 = false;
   bool minContentHeightResolvesAgainstOwnerWidth_ : 1 = false;
+  FlexFreeze flexFreeze_ : 2 = FlexFreeze::None;
 
   std::array<float, 2> dimensions_ = {{YGUndefined, YGUndefined}};
   std::array<float, 2> measuredDimensions_ = {{YGUndefined, YGUndefined}};
