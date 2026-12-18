@@ -15,9 +15,28 @@
 #include <react/renderer/graphics/Color.h>
 #include <algorithm>
 #include <chrono>
+#include <unordered_set>
 #include <utility>
 
 namespace facebook::react {
+
+static folly::dynamic synchronousMountOverrideProps(
+    const folly::dynamic& props) {
+  folly::dynamic result = folly::dynamic::object();
+  if (!props.isObject()) {
+    return result;
+  }
+  static const std::unordered_set<std::string> overrideProps{
+      "opacity",
+      "transform",
+  };
+  for (const auto& prop : props.items()) {
+    if (overrideProps.contains(prop.first.asString())) {
+      result[prop.first] = prop.second;
+    }
+  }
+  return result;
+}
 
 static inline Props::Shared cloneProps(
     AnimatedProps& animatedProps,
@@ -72,6 +91,7 @@ static void mergeMutation(
     props.text = std::move(incoming.props.text);
   }
   existing.hasLayoutUpdates |= incoming.hasLayoutUpdates;
+  existing.commitOnly |= incoming.commitOnly;
 }
 
 AnimationBackend::AnimationBackend(
@@ -134,7 +154,8 @@ void AnimationBackend::applySurfaceUpdates(
     SurfaceUpdates layoutUpdates;
     std::unordered_map<Tag, AnimatedProps> directProps;
     for (auto& [tag, mutation] : updates) {
-      if (mutation.hasLayoutUpdates || mutation.props.text) {
+      if (mutation.hasLayoutUpdates || mutation.commitOnly ||
+          mutation.props.text) {
         layoutUpdates.emplace(tag, std::move(mutation));
       } else {
         directProps.emplace(tag, std::move(mutation.props));
@@ -142,17 +163,30 @@ void AnimationBackend::applySurfaceUpdates(
     }
     if (!layoutUpdates.empty()) {
       // A platform may re-apply a view's earlier direct writes when mounting
-      // it, so committed views are written directly too. A mutation that only
-      // carries text has nothing to write directly.
+      // it, so committed views are written directly too. Commit-only batches
+      // keep ordinary view props on the commit path, but their opacity and
+      // transform values still need to refresh the mounting layer's preserved
+      // direct values after the commit.
+      std::unordered_map<Tag, folly::dynamic> commitOnlyOverrideProps;
       if (auto uiManager = uiManager_.lock()) {
         for (const auto& [tag, mutation] : layoutUpdates) {
           auto props = animationbackend::packAnimatedProps(mutation.props);
-          if (!props.empty()) {
+          if (mutation.commitOnly) {
+            auto overrideProps = synchronousMountOverrideProps(props);
+            if (!overrideProps.empty()) {
+              commitOnlyOverrideProps.emplace(tag, std::move(overrideProps));
+            }
+          } else if (!props.empty()) {
             uiManager->synchronouslyUpdateViewOnUIThread(tag, props);
           }
         }
       }
       commitUpdates(surfaceId, layoutUpdates);
+      if (auto uiManager = uiManager_.lock()) {
+        for (const auto& [tag, props] : commitOnlyOverrideProps) {
+          uiManager->synchronouslyUpdateViewOnUIThread(tag, props);
+        }
+      }
     }
     if (!directProps.empty()) {
       synchronouslyUpdateProps(directProps);

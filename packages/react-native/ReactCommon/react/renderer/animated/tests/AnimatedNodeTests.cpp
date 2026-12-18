@@ -126,12 +126,12 @@ TEST_F(AnimatedNodeTests, updatePropsNode) {
 
     // Check props commit done via MountingManager
     auto color =
-        static_cast<Color>(lastCommittedProps["backgroundColor"].asInt());
+        static_cast<Color>(lastCommittedPropsDirect["backgroundColor"].asInt());
     EXPECT_EQ(redFromColor({color}), 0);
     EXPECT_EQ(greenFromColor({color}), 255);
     EXPECT_EQ(blueFromColor({color}), 100);
     EXPECT_EQ(alphaFromColor({color}), static_cast<uint8_t>(0.3 * 255));
-    EXPECT_EQ(lastUpdatedNodeTag, viewTag);
+    EXPECT_EQ(lastUpdatedNodeTagDirect, viewTag);
   }
 
   // Step 3: Update opacity
@@ -153,8 +153,8 @@ TEST_F(AnimatedNodeTests, updatePropsNode) {
     runAnimationFrame(0);
 
     // Check props commit done via MountingManager
-    EXPECT_EQ(lastCommittedProps["opacity"], 0.1f);
-    EXPECT_EQ(lastUpdatedNodeTag, viewTag);
+    EXPECT_EQ(lastCommittedPropsDirect["opacity"], 0.1f);
+    EXPECT_EQ(lastUpdatedNodeTagDirect, viewTag);
   }
 }
 
@@ -485,7 +485,7 @@ TEST_F(AnimatedNodeTests, TransformNodeSkipsStaticEntryWithoutNumericValue) {
   nodesManager_->setAnimatedNodeValue(valueTag, 20);
   runAnimationFrame(0);
 
-  const auto& transforms = lastCommittedProps["transform"];
+  const auto& transforms = lastCommittedPropsDirect["transform"];
   ASSERT_EQ(transforms.size(), 2u);
   EXPECT_EQ(transforms[0]["translateX"].asDouble(), 20);
   EXPECT_EQ(transforms[1]["translateY"].asDouble(), 5);

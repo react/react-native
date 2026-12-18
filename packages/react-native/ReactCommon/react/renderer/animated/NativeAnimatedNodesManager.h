@@ -132,7 +132,8 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
       std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> &updates,
       AnimationMutations &mutations,
       AnimatedPropsBuilder &propsBuilder,
-      bool hasLayoutUpdates = false);
+      bool hasLayoutUpdates = false,
+      bool commitOnly = false);
   AnimationMutations onAnimationFrameForBackend(
       AnimatedPropsBuilder &propsBuilder,
       AnimationTimestamp timestamp,
@@ -285,6 +286,7 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
   std::unordered_map<Tag, folly::dynamic> updateViewProps_{};
   std::unordered_map<Tag, folly::dynamic> updateViewPropsDirect_{};
   std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsForBackend_{};
+  std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsCommitOnlyForBackend_{};
   std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsDirectForBackend_{};
   std::unordered_set<Tag> shouldRequestAsyncFlush_{};
   /*

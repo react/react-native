@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
+ * @generated SignedSource<<c0a8cebbfce48dc579abd7edd96eee22>>
  */
 
 /**
@@ -280,6 +280,10 @@ bool ReactNativeFeatureFlags::enableViewRecyclingForView() {
 
 bool ReactNativeFeatureFlags::enableVirtualViewContainerStateExperimental() {
   return getAccessor().enableVirtualViewContainerStateExperimental();
+}
+
+bool ReactNativeFeatureFlags::fabricCommitOnlyAnimatedProps() {
+  return getAccessor().fabricCommitOnlyAnimatedProps();
 }
 
 bool ReactNativeFeatureFlags::fixBorderlessRippleAndroid() {

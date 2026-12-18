@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b2eceaa6809baccf427b415b87832976>>
+ * @generated SignedSource<<2898d73906c60fd63946ac8fff4fc6fb>>
  */
 
 /**
@@ -420,6 +420,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableVirtualViewContainerStateExperimental() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableVirtualViewContainerStateExperimental");
+    return method(javaProvider_);
+  }
+
+  bool fabricCommitOnlyAnimatedProps() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("fabricCommitOnlyAnimatedProps");
     return method(javaProvider_);
   }
 
@@ -1005,6 +1011,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperime
   return ReactNativeFeatureFlags::enableVirtualViewContainerStateExperimental();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::fabricCommitOnlyAnimatedProps(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::fabricCommitOnlyAnimatedProps();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::fixBorderlessRippleAndroid();
@@ -1443,6 +1454,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableVirtualViewContainerStateExperimental",
         JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperimental),
+      makeNativeMethod(
+        "fabricCommitOnlyAnimatedProps",
+        JReactNativeFeatureFlagsCxxInterop::fabricCommitOnlyAnimatedProps),
       makeNativeMethod(
         "fixBorderlessRippleAndroid",
         JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid),
