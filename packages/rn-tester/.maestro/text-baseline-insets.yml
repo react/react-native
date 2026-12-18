@@ -1,0 +1,9 @@
+appId: ${APP_ID}
+---
+- launchApp
+- stopApp
+- openLink: rntester://example/Text/paddedTextBaseline
+- runFlow: ./helpers/confirm-open-link.yml
+- extendedWaitUntil:
+    visible: 'Top edge difference: 24 dp'
+    timeout: 30000
