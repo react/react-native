@@ -286,6 +286,34 @@ without your shell's environment. Unlike the pins above, every `add`/`update`
 reads the variables again: run `update` without one to turn it off. `deinit`
 removes the app-target definitions with the rest of the injection.
 
+### Perfetto traces
+
+The published `React.xcframework` is built without React Native's Perfetto
+integration. To record [Perfetto](https://perfetto.dev) traces from the dev
+menu, build a Debug `React.xcframework` with it from a checkout of the React
+Native version your app uses (see
+[iOS prebuild](../../ios-prebuild/__docs__/README.md#perfetto-tracing)), then
+point `spm` at its tarball:
+
+```bash
+# In the React Native checkout
+cd packages/react-native
+RCT_ENABLE_PERFETTO=1 node scripts/ios-prebuild -f Debug
+
+# In your app's ios/ directory
+RN_CORE_TARBALL_PATH=<checkout>/packages/react-native/.build/output/xcframeworks/Debug/React.xcframework.tar.gz \
+  npx react-native spm update --artifacts build/perfetto-artifacts
+```
+
+`--artifacts` keeps this build out of the shared cache, which other apps on the
+machine use. The tarball fills both the Debug and Release slots, so build the
+Debug configuration. Run `npx react-native spm update` without `--artifacts` to
+go back to the published framework.
+
+Open the dev menu and tap **Start Perfetto Trace**. Tap **Stop Perfetto Trace**
+to save the trace and share the `.pftrace` file. Open it in
+[ui.perfetto.dev](https://ui.perfetto.dev).
+
 ## Files the tool touches
 
 Paths are relative to the Xcode project directory (`ios/`) unless noted.
