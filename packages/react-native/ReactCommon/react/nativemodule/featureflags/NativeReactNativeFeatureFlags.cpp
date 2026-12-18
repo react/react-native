@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<006dd65acba163776bbba720092f1e0a>>
+ * @generated SignedSource<<8d4d559177b8055a127db5750eebba36>>
  */
 
 /**
@@ -72,16 +72,6 @@ bool NativeReactNativeFeatureFlags::deferTextInputTruncationIOS(
 bool NativeReactNativeFeatureFlags::disableEarlyViewCommandExecution(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::disableEarlyViewCommandExecution();
-}
-
-bool NativeReactNativeFeatureFlags::disableIdleEventDispatchFrameCallbackRearmAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableIdleEventDispatchFrameCallbackRearmAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::disableMountItemReorderingAndroid(

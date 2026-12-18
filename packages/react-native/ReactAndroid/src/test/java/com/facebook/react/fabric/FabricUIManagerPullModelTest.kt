@@ -10,12 +10,17 @@
 package com.facebook.react.fabric
 
 import android.os.Looper
+import android.view.Choreographer
 import com.facebook.react.ReactRootView
+import com.facebook.react.animated.NativeAnimatedModule
+import com.facebook.react.animated.NativeAnimatedNodesManager
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.UIManager
 import com.facebook.react.bridge.UIManagerListener
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.MountItemDispatcher
 import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.mountitems.DispatchCommandMountItem
@@ -27,6 +32,8 @@ import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.GuardedFrameCallback
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManagerRegistry
+import com.facebook.react.uimanager.events.EventCategoryDef
+import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.fakes.FakeBatchEventDispatchedListener
 import com.facebook.testutils.shadows.ShadowFabricUIManagerBinding
 import com.facebook.testutils.shadows.ShadowNativeLoader
@@ -37,7 +44,11 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -109,16 +120,19 @@ class FabricUIManagerPullModelTest {
   }
 
   private fun overrideFeatureFlags(
-      disableIdleMountItemFrameCallbackRearm: Boolean = false,
       disableEarlyViewCommandExecution: Boolean = false,
+      enableCommitBranchingMergeOnMainThread: Boolean = false,
+      enableFabricInterop: Boolean = false,
   ) {
     ReactNativeFeatureFlags.dangerouslyReset()
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
           override fun enableMountingCoordinatorPullModelAndroid(): Boolean = true
 
-          override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean =
-              disableIdleMountItemFrameCallbackRearm
+          override fun enableFabricCommitBranchingMergeOnMainThread(): Boolean =
+              enableCommitBranchingMergeOnMainThread
+
+          override fun useFabricInterop(): Boolean = enableFabricInterop
 
           override fun disableEarlyViewCommandExecution(): Boolean =
               disableEarlyViewCommandExecution
@@ -135,7 +149,6 @@ class FabricUIManagerPullModelTest {
    * mocked Choreographer only records that one is scheduled.
    */
   private fun withIdleFrameCallback(block: (frameCallback: GuardedFrameCallback) -> Unit) {
-    overrideFeatureFlags(disableIdleMountItemFrameCallbackRearm = true)
     val originalChoreographer = ReactChoreographer.overrideInstanceForTest(mock())
     try {
       val frameCallback: GuardedFrameCallback =
@@ -377,6 +390,171 @@ class FabricUIManagerPullModelTest {
       frameCallback.doFrame(System.nanoTime())
 
       assertThat(log).containsExactly("preallocate", "0->1")
+    }
+  }
+
+  @Test
+  fun backgroundPreallocation_rearmsIdleFrameWithoutAMount() {
+    withIdleFrameCallback { frameCallback ->
+      frameCallback.doFrame(System.nanoTime())
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+
+      runOnBackgroundThread {
+        ReflectionHelpers.callInstanceMethod<Unit>(underTest, "onPreallocationQueued")
+      }
+      shadowOf(Looper.getMainLooper()).idle()
+
+      assertThat(shadowBinding.preallocationDrainCount).isEqualTo(1)
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.preallocationDrainCount).isEqualTo(2)
+      assertThat(shadowBinding.pulledSurfaceIds).isEmpty()
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+    }
+  }
+
+  @Test
+  fun backgroundRevisionMerge_rearmsIdleFrameCallback() {
+    overrideFeatureFlags(enableCommitBranchingMergeOnMainThread = true)
+    withIdleFrameCallback { frameCallback ->
+      frameCallback.doFrame(System.nanoTime())
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+
+      runOnBackgroundThread {
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            underTest,
+            "scheduleReactRevisionMerge",
+            ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 11),
+        )
+      }
+      shadowOf(Looper.getMainLooper()).idle()
+
+      assertThat(shadowBinding.mergedSurfaceIds).isEmpty()
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(shadowBinding.mergedSurfaceIds).containsExactly(11)
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+    }
+  }
+
+  private fun withNativeAnimatedFrame(
+      block: (NativeAnimatedModule, Choreographer.FrameCallback) -> Unit
+  ) {
+    val choreographer: ReactChoreographer = mock()
+    val originalChoreographer = ReactChoreographer.overrideInstanceForTest(choreographer)
+    try {
+      val module = NativeAnimatedModule(reactContext)
+      module.onHostResume()
+      val frame = argumentCaptor<Choreographer.FrameCallback>()
+      verify(choreographer)
+          .postFrameCallback(
+              eq(ReactChoreographer.CallbackType.NATIVE_ANIMATED_MODULE),
+              frame.capture(),
+          )
+      block(module, frame.firstValue)
+    } finally {
+      ReactChoreographer.overrideInstanceForTest(originalChoreographer)
+    }
+  }
+
+  @Test
+  fun nativeAnimatedOperationsDrainWithoutMountFrames() {
+    withNativeAnimatedFrame { module, frame ->
+      val nodesManager: NativeAnimatedNodesManager = mock()
+      module.nodesManager = nodesManager
+      // Frame 1 drains without a Fabric callback. With no completed JS batch, the fallback
+      // waits until the third tick to execute the operation.
+      module.setAnimatedNodeValue(7.0, 42.0)
+      frame.doFrame(1L)
+      frame.doFrame(2L)
+      verify(nodesManager, never()).setAnimatedNodeValue(7, 42.0)
+      frame.doFrame(3L)
+      verify(nodesManager).setAnimatedNodeValue(7, 42.0)
+    }
+  }
+
+  @Test
+  fun nativeAnimatedFrameSkipsPendingBatchWhenReactInstanceIsInactive() {
+    withNativeAnimatedFrame { module, frame ->
+      module.startOperationBatch()
+      module.setAnimatedNodeValue(7.0, 42.0)
+      module.finishOperationBatch()
+      assertThat(reactContext.hasActiveReactInstance()).isFalse()
+
+      frame.doFrame(1L)
+
+      val nodesManager: NativeAnimatedNodesManager = mock()
+      module.nodesManager = nodesManager
+      module.onHostResume()
+      frame.doFrame(2L)
+      verify(nodesManager).setAnimatedNodeValue(7, 42.0)
+    }
+  }
+
+  @Test
+  fun addUIBlock_runsWithoutMountItems() {
+    overrideFeatureFlags(enableFabricInterop = true)
+    withIdleFrameCallback { frameCallback ->
+      val calls = mutableListOf<String>()
+      underTest.addUIBlock { calls.add("block") }
+
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+      assertThat(calls).isEmpty()
+      frameCallback.doFrame(System.nanoTime())
+
+      assertThat(calls).containsExactly("block")
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+    }
+  }
+
+  @Test
+  fun synchronousEvents_deduplicateOnlyUntilTheNextFrame() {
+    val surfaceId = 11
+    val viewTag = 42
+    val context = ThemedReactContext(reactContext, reactContext, "TestModule", surfaceId)
+    underTest =
+        FabricUIManager(
+            reactContext,
+            ViewManagerRegistry(listOf(ReactViewManager())),
+            FakeBatchEventDispatchedListener(),
+        )
+    val surface = mountingManager.startSurface(surfaceId, context, ReactRootView(context))
+    surface.preallocateView("RCTView", viewTag, JavaOnlyMap.of(), null, true)
+    val emitter: EventEmitterWrapper = mock()
+    surface.updateEventEmitter(viewTag, emitter)
+
+    withIdleFrameCallback { frameCallback ->
+      fun dispatch(timestamp: Long, canCoalesce: Boolean = true) {
+        underTest.receiveEvent(
+            surfaceId,
+            viewTag,
+            "topChange",
+            canCoalesce,
+            null,
+            EventCategoryDef.UNSPECIFIED,
+            true,
+            timestamp,
+        )
+      }
+
+      dispatch(1L, canCoalesce = false)
+      dispatch(2L, canCoalesce = false)
+      verify(emitter).dispatchEventSynchronously("topChange", null, 1L)
+      verify(emitter).dispatchEventSynchronously("topChange", null, 2L)
+      assertThat(isFrameScheduled(frameCallback)).isFalse()
+
+      dispatch(3L)
+      dispatch(4L)
+      verify(emitter).dispatchEventSynchronously("topChange", null, 3L)
+      verify(emitter, never()).dispatchEventSynchronously("topChange", null, 4L)
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
+      frameCallback.doFrame(System.nanoTime())
+
+      dispatch(5L)
+      verify(emitter).dispatchEventSynchronously("topChange", null, 5L)
     }
   }
 

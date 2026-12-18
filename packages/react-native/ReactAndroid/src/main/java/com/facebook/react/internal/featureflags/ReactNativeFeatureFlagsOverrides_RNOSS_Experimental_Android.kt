@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d5a27cf5db5bc3d3a0dd8b40d0fbe9a7>>
+ * @generated SignedSource<<11f65df140f2afcd219da4913a73167a>>
  */
 
 /**
@@ -22,10 +22,6 @@ package com.facebook.react.internal.featureflags
 public open class ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android : ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android() {
   // We could use JNI to get the defaults from C++,
   // but that is more expensive than just duplicating the defaults here.
-
-  override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean = true
-
-  override fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = true
 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = true
 

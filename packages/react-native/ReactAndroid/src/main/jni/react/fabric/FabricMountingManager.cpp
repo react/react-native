@@ -1243,12 +1243,21 @@ void FabricMountingManager::maybePreallocateShadowNode(
   }
 
   auto shadowView = ShadowView(shadowNode);
-
+  bool wasEmpty;
   {
     std::lock_guard lock(preallocateMutex_);
+    wasEmpty = preallocatedViewsQueue_.empty();
     preallocatedViewsQueue_.push_back(
         {.shadowView = std::move(shadowView),
          .family = shadowNode.getFamilyShared()});
+  }
+
+  // An idle mount callback won't drain this queue until a frame is requested.
+  if (wasEmpty) {
+    static auto onPreallocationQueued =
+        JFabricUIManager::javaClassStatic()->getMethod<void()>(
+            "onPreallocationQueued");
+    onPreallocationQueued(javaUIManager_);
   }
 }
 
