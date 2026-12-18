@@ -614,7 +614,7 @@ describe('terminal gate diagnostics', () => {
 });
 
 it.each([{}, {status: 'success'}])(
-  'warns for a final Fantom loss without changing the release gate (%s)',
+  'warns for a final Fantom loss without failing the reporting job (%s)',
   async outputs => {
     const core = createCore();
     await reportFinalAttemptResults({
