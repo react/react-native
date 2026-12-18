@@ -143,11 +143,11 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
     }
 
     @UiThread
-    fun executeBatch(maxBatchNumber: Long, nodesManager: NativeAnimatedNodesManager?) {
+    fun executeBatch(maxBatchNumber: Long, nodesManager: NativeAnimatedNodesManager) {
       val operations = drainQueueIntoList(maxBatchNumber)
       if (operations != null) {
         for (operation in operations) {
-          operation.execute(checkNotNull(nodesManager))
+          operation.execute(nodesManager)
         }
       }
     }
@@ -198,6 +198,8 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
   private val nodesManagerRef = AtomicReference<NativeAnimatedNodesManager?>()
 
   private var batchingControlledByJS = false // TODO T71377544: delete
+
+  private var dispatchedMountItemsSinceLastFrame = false
 
   @Volatile private var currentFrameNumber: Long = 0 // TODO T71377544: delete
 
@@ -277,6 +279,13 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
   // For FabricUIManager only
   @UiThread
   override fun didDispatchMountItems(uiManager: UIManager) {
+    val nodesManager = nodesManager ?: return
+    dispatchedMountItemsSinceLastFrame = true
+    drainOperations(nodesManager)
+  }
+
+  @UiThread
+  private fun drainOperations(nodesManager: NativeAnimatedNodesManager) {
     var batchNumber = currentBatchNumber - 1
 
     // TODO T71377544: delete this when the JS method is confirmed safe
@@ -346,6 +355,15 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
           try {
             enqueuedAnimationOnFrame = false
             val nodesManager = nodesManager ?: return
+            if (
+                !dispatchedMountItemsSinceLastFrame &&
+                    (!preOperations.isEmpty || !operations.isEmpty)
+            ) {
+              // Fabric can stop posting mount frames at idle. Drain pending operations before
+              // ticking animations, while still letting mount dispatch run first when scheduled.
+              drainOperations(nodesManager)
+            }
+            dispatchedMountItemsSinceLastFrame = false
             if (nodesManager.hasActiveAnimations()) {
               nodesManager.runUpdates(frameTimeNanos)
             }

@@ -6,6 +6,7 @@
  */
 
 #include <jsi/jsi.h>
+#include <react/debug/react_native_assert.h>
 #include <react/renderer/core/EventBeat.h>
 #include <react/renderer/uimanager/primitives.h>
 
@@ -34,9 +35,10 @@ void AndroidEventBeat::tick() const {
 }
 
 void AndroidEventBeat::request() const {
-  bool alreadyRequested = isEventBeatRequested_;
-  EventBeat::request();
-  if (!alreadyRequested) {
+  react_native_assert(
+      beatCallback_ &&
+      "Unexpected state: EventBeat::setBeatCallback was not called before EventBeat::request.");
+  if (!isEventBeatRequested_.exchange(true)) {
     // Notifies java side that an event will be dispatched (e.g. LayoutEvent)
     static auto onRequestEventBeat =
         JFabricUIManager::javaClassStatic()->getMethod<void()>(

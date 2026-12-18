@@ -569,6 +569,7 @@ public class FabricUIManager
         && ReactNativeNewArchitectureFeatureFlags.useFabricInterop()) {
       InteropUIBlockListener listener = getInteropUIBlockListener();
       listener.addUIBlock(block);
+      mDispatchUIFrameCallback.schedule();
     }
   }
 
@@ -1229,6 +1230,7 @@ public class FabricUIManager
       }
     } else {
       mPendingReactRevisionMerges.add(surfaceId);
+      mDispatchUIFrameCallback.schedule();
     }
   }
 
@@ -1431,14 +1433,14 @@ public class FabricUIManager
       UiThreadUtil.assertOnUiThread();
       EventEmitterWrapper eventEmitter = mMountingManager.getEventEmitter(surfaceId, reactTag);
       if (eventEmitter != null) {
-        // Deduplicate coalescable events within the same frame, but never drop non-coalescable
-        // ones.
-        boolean shouldDispatch =
-            !canCoalesceEvent
-                || mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName));
-        if (shouldDispatch) {
-          eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
+        if (canCoalesceEvent) {
+          if (!mSynchronousEvents.add(new SynchronousEvent(surfaceId, reactTag, eventName))) {
+            return;
+          }
+          // Schedule the next frame to clear the deduplication set, not to deliver the event.
+          mDispatchUIFrameCallback.schedule();
         }
+        eventEmitter.dispatchEventSynchronously(eventName, params, eventTimestamp);
         return;
       }
     }
@@ -1636,11 +1638,7 @@ public class FabricUIManager
   @AnyThread
   public void onAnimationStarted() {
     mDriveCxxAnimations = true;
-    if (ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()) {
-      // A C++ animation session may begin while the DISPATCH_UI frame callback is disarmed at
-      // idle and no mount items are pending yet; re-arm it for the first tick.
-      mDispatchUIFrameCallback.schedule();
-    }
+    mDispatchUIFrameCallback.schedule();
   }
 
   // Called from Binding.cpp
@@ -1871,14 +1869,9 @@ public class FabricUIManager
         mIsMountingEnabled = false;
         throw ex;
       } finally {
-        // Keep the Choreographer armed while items remain pending or a C++ animation driver
-        // needs per-frame ticks from this callback (driveCxxAnimations and
-        // driveAnimationBackend run here). Queueing new items re-arms it via
-        // MountItemDispatcher.onItemsQueued, and onAnimationStarted re-arms it when the C++
-        // side begins an animation session. The two flags below drive animations from this
-        // callback unconditionally, so they disable the idle optimization entirely.
-        if (!ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()
-            || mMountItemDispatcher.hasPendingItems()
+        // New mount work re-arms the callback. Keep it running while animation drivers
+        // still need per-frame ticks or mount work is pending.
+        if (mMountItemDispatcher.hasPendingItems()
             || mDriveCxxAnimations
             || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
             || ReactNativeFeatureFlags.useSharedAnimatedBackend()) {

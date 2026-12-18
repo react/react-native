@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7ab782a8fdd8d14812708959ed8eb11f>>
+ * @generated SignedSource<<320ec0e7c1a3aa46b42683f5ab3323a1>>
  */
 
 /**
@@ -28,14 +28,6 @@ namespace facebook::react {
 class ReactNativeFeatureFlagsOverridesOSSExperimental : public ReactNativeFeatureFlagsOverridesOSSCanary {
  public:
     ReactNativeFeatureFlagsOverridesOSSExperimental() = default;
-
-  bool disableIdleEventDispatchFrameCallbackRearmAndroid() override {
-    return true;
-  }
-
-  bool disableIdleMountItemFrameCallbackRearmAndroid() override {
-    return true;
-  }
 
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     return true;

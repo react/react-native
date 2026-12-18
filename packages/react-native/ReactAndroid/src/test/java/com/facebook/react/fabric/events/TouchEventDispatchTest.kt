@@ -8,6 +8,7 @@
 package com.facebook.react.fabric.events
 
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
@@ -21,6 +22,7 @@ import com.facebook.react.bridge.queue.ReactQueueConfiguration
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.events.BatchEventDispatchedListener
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.events.FabricEventDispatcher
 import com.facebook.react.uimanager.events.TouchEvent
@@ -39,6 +41,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.*
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -521,6 +525,7 @@ class TouchEventDispatchTest {
 
   private lateinit var eventDispatcher: EventDispatcher
   private lateinit var eventEmitter: FabricEventEmitter
+  private lateinit var reactChoreographerMock: ReactChoreographer
   private var reactChoreographerOriginal: ReactChoreographer? = null
 
   @Before
@@ -545,14 +550,34 @@ class TouchEventDispatchTest {
     eventEmitter = mock()
     eventDispatcher = FabricEventDispatcher(reactContext, eventEmitter)
 
-    // Ignore scheduled choreographer work
-    val reactChoreographerMock: ReactChoreographer = mock()
+    reactChoreographerMock = mock()
     reactChoreographerOriginal = ReactChoreographer.overrideInstanceForTest(reactChoreographerMock)
   }
 
   @After
   fun tearDown() {
     ReactChoreographer.overrideInstanceForTest(reactChoreographerOriginal)
+  }
+
+  @Test
+  fun batchDispatch_postsOneFrameUntilNewWorkArrives() {
+    val listener = mock<BatchEventDispatchedListener>()
+    val frame = argumentCaptor<Choreographer.FrameCallback>()
+    val callbackType = ReactChoreographer.CallbackType.TIMERS_EVENTS
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    eventDispatcher.dispatchAllEvents()
+    eventDispatcher.dispatchAllEvents()
+    verify(reactChoreographerMock).postFrameCallback(eq(callbackType), frame.capture())
+    frame.firstValue.doFrame(0L)
+
+    verify(listener).onBatchEventDispatched()
+    verify(reactChoreographerMock).postFrameCallback(eq(callbackType), frame.capture())
+
+    eventDispatcher.dispatchAllEvents()
+    verify(reactChoreographerMock, times(2)).postFrameCallback(eq(callbackType), frame.capture())
+    frame.lastValue.doFrame(1L)
+    verify(listener, times(2)).onBatchEventDispatched()
   }
 
   @Test
