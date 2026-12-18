@@ -937,6 +937,7 @@ interface RCTDevBanner : public NSObject {
   public virtual void dismissImmediately();
   public virtual void hide();
   public virtual void showMessage:color:backgroundColor:dismissButton:(NSString* message, UIColor* color, UIColor* backgroundColor, BOOL dismissButton);
+  public virtual void showSnapshotOfMessage:color:backgroundColor:(NSString* message, UIColor* color, UIColor* backgroundColor);
   public virtual void updateMessage:(NSString* message);
 }
 
