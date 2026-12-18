@@ -318,7 +318,10 @@ val configureFantomTester by
       dependsOn(prepareAllDependencies)
       workingDir(testerDir)
       inputs.dir(testerDir)
-      inputs.property("hermesSourceTag", providers.gradleProperty("react.internal.fantomHermesTag").orElse(""))
+      inputs.property(
+          "hermesSourceTag",
+          providers.gradleProperty("react.internal.fantomHermesTag").orElse(""),
+      )
       outputs.files(testerBuildOutputFileTree)
       val cmdArgs =
           mutableListOf(
