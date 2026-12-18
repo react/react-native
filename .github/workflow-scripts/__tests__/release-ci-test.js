@@ -35,7 +35,7 @@ function reportJobs(filename, prefix = '') {
 }
 
 describe('complete native release inputs', () => {
-  it('has no reporting jobs in the complete expanded Test All graph', () => {
+  it('has no per-suite reporting jobs in the expanded Test All graph', () => {
     expect(reportJobs('test-all.yml')).toEqual([]);
   });
 
@@ -84,8 +84,15 @@ describe('complete native release inputs', () => {
   });
 });
 
-describe('release build gate', () => {
-  const script = workflow.jobs.native_builds_gate.steps[0].run;
+const fantomAttempts = {
+  FANTOM: 'run_fantom_tests',
+  FANTOM_RETRY_1: 'run_fantom_tests_retry_1',
+  FANTOM_RETRY_2: 'run_fantom_tests_retry_2',
+};
+
+describe('native builds gate', () => {
+  const gateJob = workflow.jobs.native_builds_gate;
+  const [releaseStep, fantomStep] = gateJob.steps;
   const resultVariables = [
     'HERMES_RESULT',
     'ANDROID_RESULT',
@@ -95,29 +102,40 @@ describe('release build gate', () => {
     'IOS_RESULT',
   ];
 
-  it('maps every release prerequisite to its own job result', () => {
-    const gateJob = workflow.jobs.native_builds_gate;
+  it('waits for release prerequisites and Fantom but not E2E', () => {
     const jobs = {
       CODE_CHANGES_RESULT: 'check_code_changes',
+      HERMES_RESULT: 'resolve_hermes_version',
       ANDROID_RESULT: 'build_android',
       APPLE_DEPENDENCIES_RESULT: 'prebuild_apple_dependencies',
       APPLE_CORE_RESULT: 'prebuild_react_native_core',
       PACKAGE_RESULT: 'build_npm_package',
       IOS_RESULT: 'test_ios_rntester',
     };
-    expect(gateJob.needs).toEqual(expect.arrayContaining(Object.values(jobs)));
+    expect([...gateJob.needs].sort()).toEqual(
+      [...Object.values(jobs), ...Object.values(fantomAttempts)].sort(),
+    );
     for (const [variable, job] of Object.entries(jobs)) {
-      expect(gateJob.steps[0].env[variable]).toBe(
-        `\${{ needs.${job}.result }}`,
-      );
+      expect(releaseStep.env[variable]).toBe(`\${{ needs.${job}.result }}`);
     }
-    expect(gateJob.steps[0].env.ANY_CODE_CHANGE).toBe(
+    expect(releaseStep.env.ANY_CODE_CHANGE).toBe(
       '${{ needs.check_code_changes.outputs.any_code_change }}',
     );
+    expect(fantomStep.env.SHOULD_TEST_FANTOM).toBe(
+      '${{ needs.check_code_changes.outputs.should_test_fantom }}',
+    );
+    for (const [variable, job] of Object.entries(fantomAttempts)) {
+      expect(fantomStep.env[`${variable}_RESULT`]).toBe(
+        `\${{ needs.${job}.result }}`,
+      );
+      expect(fantomStep.env[`${variable}_STATUS`]).toBe(
+        `\${{ needs.${job}.outputs.status }}`,
+      );
+    }
   });
 
   function gate(overrides = {}) {
-    return spawnSync('/bin/bash', ['-e', '-c', script], {
+    return spawnSync('/bin/bash', ['-e', '-c', releaseStep.run], {
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -158,6 +176,53 @@ describe('release build gate', () => {
       expect(gate({CODE_CHANGES_RESULT: result}).status).toBe(1);
     },
   );
+
+  function fantomGate(attempts, required = 'true') {
+    const env = {SHOULD_TEST_FANTOM: required};
+    Object.keys(fantomAttempts).forEach((key, index) => {
+      const [result, status] = attempts[index] ?? ['skipped', ''];
+      env[`${key}_RESULT`] = result;
+      env[`${key}_STATUS`] = status;
+    });
+    return spawnSync('/bin/bash', ['-e', '-c', fantomStep.run], {
+      encoding: 'utf8',
+      env: {...process.env, ...env},
+    });
+  }
+
+  it('allows Fantom to be intentionally skipped by the path filter', () => {
+    expect(fantomGate([], 'false').status).toBe(0);
+  });
+
+  it('rejects a missing Fantom path-filter result', () => {
+    expect(fantomGate([], '').status).toBe(1);
+  });
+
+  it('rejects missing attempts when Fantom is required', () => {
+    expect(fantomGate([]).stdout).toContain('Fantom was required');
+    expect(fantomGate([]).status).toBe(1);
+  });
+
+  it.each([0, 1, 2])('accepts a pass on Fantom attempt %i', retry => {
+    const attempts = Array.from({length: retry}, () => ['success', 'failure']);
+    expect(fantomGate([...attempts, ['success', 'success']]).status).toBe(0);
+  });
+
+  it.each([
+    ['failure', 'failure'],
+    ['success', 'failure'],
+    ['success', ''],
+    ['failure', 'success'],
+    ['cancelled', 'success'],
+  ])('rejects final Fantom job %s with test status %s', (result, status) => {
+    const final = fantomGate([
+      ['success', 'failure'],
+      ['failure', 'failure'],
+      [result, status],
+    ]);
+    expect(final.status).toBe(1);
+    expect(final.stdout).toContain('Fantom did not pass');
+  });
 });
 
 describe('CI credential isolation', () => {
@@ -251,40 +316,81 @@ it.each(['prebuild-ios-dependencies.yml', 'prebuild-ios-core.yml'])(
   },
 );
 
-it('waits for every Fantom attempt before final fallback diagnostics', () => {
-  expect(workflow.jobs.native_builds_gate.needs).toEqual(
-    expect.arrayContaining([
-      'run_fantom_tests',
-      'run_fantom_tests_retry_1',
-      'run_fantom_tests_retry_2',
-    ]),
+describe('advisory native test reporting', () => {
+  const reportJob = workflow.jobs.report_native_test_results;
+
+  it('reports all attempts without making E2E a gate dependency', () => {
+    const e2eFamilies = [
+      'test_e2e_ios_rntester',
+      'test_e2e_ios_templateapp',
+      'test_e2e_android_rntester',
+      'test_e2e_android_templateapp',
+    ];
+    const advisoryJobs = [
+      'build_ios_templateapp',
+      ...e2eFamilies.flatMap(name => [
+        name,
+        `${name}_retry_1`,
+        `${name}_retry_2`,
+      ]),
+    ];
+    expect([...reportJob.needs].sort()).toEqual(
+      [...Object.values(fantomAttempts), ...advisoryJobs].sort(),
+    );
+
+    const gateDependencies = new Set();
+    function collectNeeds(name) {
+      for (const dependency of [workflow.jobs[name].needs ?? []].flat()) {
+        if (!gateDependencies.has(dependency)) {
+          gateDependencies.add(dependency);
+          collectNeeds(dependency);
+        }
+      }
+    }
+    collectNeeds('native_builds_gate');
+    for (const name of ['report_native_test_results', ...advisoryJobs]) {
+      expect(gateDependencies.has(name)).toBe(false);
+    }
+  });
+
+  it('can report after failed dependencies unless the workflow was cancelled', () => {
+    const source = reportJob.if.slice(3, -2);
+    const github = {repository: 'react/react-native'};
+    expect(runInNewContext(source, {github, cancelled: () => false})).toBe(
+      true,
+    );
+    expect(runInNewContext(source, {github, cancelled: () => true})).toBe(
+      false,
+    );
+  });
+
+  it.each(['success', 'failure', 'skipped', 'cancelled'])(
+    'keeps terminal diagnostics best effort after checkout %s',
+    outcome => {
+      const checkout = reportJob.steps.find(
+        step => step.id === 'diagnostics-checkout',
+      );
+      const report = reportJob.steps.find(
+        step => step.name === 'Report final test attempts',
+      );
+      expect(checkout['continue-on-error']).toBe(true);
+      expect(report['continue-on-error']).toBe(true);
+      expect(report.env.FINAL_ATTEMPTS).toBe('${{ toJSON(needs) }}');
+      const source = report.if
+        .slice(3, -2)
+        .replace('steps.diagnostics-checkout', 'steps.checkout');
+      expect(
+        runInNewContext(source, {
+          cancelled: () => false,
+          steps: {checkout: {outcome}},
+        }),
+      ).toBe(outcome === 'success');
+      expect(
+        runInNewContext(source, {
+          cancelled: () => true,
+          steps: {checkout: {outcome}},
+        }),
+      ).toBe(false);
+    },
   );
 });
-
-it.each(['success', 'failure', 'skipped', 'cancelled'])(
-  'keeps terminal diagnostics best effort after checkout %s',
-  outcome => {
-    const steps = workflow.jobs.native_builds_gate.steps;
-    const checkout = steps.find(step => step.id === 'diagnostics-checkout');
-    const report = steps.find(
-      step => step.name === 'Report final test attempts',
-    );
-    expect(checkout['continue-on-error']).toBe(true);
-    expect(report['continue-on-error']).toBe(true);
-    const source = report.if
-      .slice(3, -2)
-      .replace('steps.diagnostics-checkout', 'steps.checkout');
-    expect(
-      runInNewContext(source, {
-        cancelled: () => false,
-        steps: {checkout: {outcome}},
-      }),
-    ).toBe(outcome === 'success');
-    expect(
-      runInNewContext(source, {
-        cancelled: () => true,
-        steps: {checkout: {outcome}},
-      }),
-    ).toBe(false);
-  },
-);
