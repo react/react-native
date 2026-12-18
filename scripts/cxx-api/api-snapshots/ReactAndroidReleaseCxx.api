@@ -6531,6 +6531,7 @@ void facebook::yoga::log(const facebook::yoga::Config* config, facebook::yoga::L
 void facebook::yoga::log(const facebook::yoga::Node* node, facebook::yoga::LogLevel level, const char* format, ...) noexcept;
 void facebook::yoga::log(facebook::yoga::LogLevel level, const char* format, ...) noexcept;
 void facebook::yoga::roundLayoutResultsToPixelGrid(facebook::yoga::Node* node, double absoluteLeft, double absoluteTop);
+void facebook::yoga::roundNodeToPixelGrid(facebook::yoga::Node* node);
 void facebook::yoga::setChildTrailingPosition(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const facebook::yoga::FlexDirection axis);
 void facebook::yoga::zeroOutLayoutRecursively(facebook::yoga::Node *const node);
 constexpr bool facebook::yoga::operator<(facebook::yoga::FloatOptional lhs, facebook::yoga::FloatOptional rhs);
