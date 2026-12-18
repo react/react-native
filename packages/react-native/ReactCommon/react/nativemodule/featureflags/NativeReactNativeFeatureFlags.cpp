@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5f8c77ac166222996c484181887b0362>>
+ * @generated SignedSource<<fbbb6848669e95b6c462183b9eb0525d>>
  */
 
 /**
@@ -197,6 +197,11 @@ bool NativeReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications(
 bool NativeReactNativeFeatureFlags::enableIOSViewClipToPaddingBox(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+}
+
+bool NativeReactNativeFeatureFlags::enableIdleTimerStopAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIdleTimerStopAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableImagePrefetchingAndroid(

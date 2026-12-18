@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
+ * @generated SignedSource<<09eeaae941bdb020eb1825a06e5d76e3>>
  */
 
 /**
@@ -195,6 +195,11 @@ class ReactNativeFeatureFlags {
    * iOS Views will clip to their padding box vs border box
    */
   RN_EXPORT static bool enableIOSViewClipToPaddingBox();
+
+  /**
+   * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+   */
+  RN_EXPORT static bool enableIdleTimerStopAndroid();
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

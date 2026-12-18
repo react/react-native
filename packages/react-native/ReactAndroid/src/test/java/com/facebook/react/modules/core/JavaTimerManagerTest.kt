@@ -12,6 +12,7 @@ import android.os.Looper
 import android.view.Choreographer
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.common.LifecycleState
+import com.facebook.react.common.SystemClock.nanoTime
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -58,10 +59,13 @@ class JavaTimerManagerTest {
   private fun newTimerManager(
       keepTimersRunningWhileHostPaused: Boolean,
       reactApplicationContext: ReactApplicationContext = mock(),
+      enableIdleTimerStop: Boolean = false,
   ): JavaTimerManager {
     ReactNativeFeatureFlags.dangerouslyReset()
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
+          override fun enableIdleTimerStopAndroid(): Boolean = enableIdleTimerStop
+
           override fun keepTimersRunningWhileHostPausedAndroid(): Boolean =
               keepTimersRunningWhileHostPaused
         }
@@ -235,6 +239,97 @@ class JavaTimerManagerTest {
   @Test
   fun `timers wait for host resume without the flag`() {
     newTimerManager(keepTimersRunningWhileHostPaused = false)
+
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+  }
+
+  @Test
+  fun `empty timer queue keeps frame polling when idle timer stop is disabled`() {
+    val timerManager = newTimerManager(keepTimersRunningWhileHostPaused = false)
+    timerManager.onHostResume()
+    val frameCallback = postedTimerCallback()
+    clearInvocations(reactChoreographer)
+
+    frameCallback.doFrame(1_000_000_000L)
+    verify(reactChoreographer, times(1))
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+  }
+
+  @Test
+  fun `empty timer queue stops vsync polling and createTimer rearms`() {
+    val timerManager =
+        newTimerManager(keepTimersRunningWhileHostPaused = false, enableIdleTimerStop = true)
+    timerManager.onHostResume()
+    val frameCallback = postedTimerCallback()
+    clearInvocations(reactChoreographer)
+
+    // Empty queue: doFrame must not re-post Choreographer.
+    frameCallback.doFrame(1_000_000_000L)
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+
+    // Creating a new timer immediately re-arms Choreographer on the UI thread.
+    timerManager.createTimer(timerId = 42, delay = 0, repeat = false)
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(reactChoreographer, times(1))
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+  }
+
+  @Test
+  fun `firing the last timer keeps polling until the next quiet frame`() {
+    val timerManager =
+        newTimerManager(keepTimersRunningWhileHostPaused = false, enableIdleTimerStop = true)
+    timerManager.onHostResume()
+    val frameCallback = postedTimerCallback()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    shadowOf(Looper.getMainLooper()).idle()
+    clearInvocations(reactChoreographer)
+
+    val firstFrameTime = nanoTime() + 16_000_000L
+    frameCallback.doFrame(firstFrameTime)
+    verify(timerExecutor).callTimers(any())
+    verify(reactChoreographer)
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+
+    clearInvocations(reactChoreographer)
+    frameCallback.doFrame(firstFrameTime + 16_000_000L)
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+  }
+
+  @Test
+  fun `a future timer retains frame polling until deleted`() {
+    val timerManager =
+        newTimerManager(keepTimersRunningWhileHostPaused = false, enableIdleTimerStop = true)
+    timerManager.onHostResume()
+    val frameCallback = postedTimerCallback()
+    timerManager.createTimer(timerId = 1, delay = 1_000, repeat = false)
+    clearInvocations(reactChoreographer)
+
+    frameCallback.doFrame(nanoTime())
+    verify(reactChoreographer, times(1))
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+
+    clearInvocations(reactChoreographer)
+    timerManager.deleteTimer(1)
+    frameCallback.doFrame(nanoTime())
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+  }
+
+  @Test
+  fun `createTimer does not rearm Choreographer if host pauses before UI runnable runs`() {
+    val timerManager =
+        newTimerManager(keepTimersRunningWhileHostPaused = false, enableIdleTimerStop = true)
+    timerManager.onHostResume()
+    val frameCallback = postedTimerCallback()
+    clearInvocations(reactChoreographer)
+
+    frameCallback.doFrame(1_000_000_000L)
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    timerManager.onHostPause()
+    shadowOf(Looper.getMainLooper()).idle()
 
     verify(reactChoreographer, never())
         .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
