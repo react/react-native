@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<841a915ed3c346c2ccee167da6b61572>>
+ * @generated SignedSource<<c5d5c47490b7aa272be6ce39f2cb13dd>>
  */
 
 /**
@@ -236,4 +236,9 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun viewTransitionUseHardwareBitmapAndroid(): Boolean
 
   @DoNotStrip public fun virtualViewPrerenderRatio(): Double
+
+  /** Values that replace the defaults of JS-only flags in JavaScript. */
+  @DoNotStrip
+  public fun jsOnlyFlagOverrides(): ReactNativeFeatureFlagsJsOnlyOverrides =
+      ReactNativeFeatureFlagsJsOnlyOverrides()
 }

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<006dd65acba163776bbba720092f1e0a>>
+ * @generated SignedSource<<382fd84f5b1e5b7e2a96e6a641ddafec>>
  */
 
 /**
@@ -577,6 +577,73 @@ bool NativeReactNativeFeatureFlags::viewTransitionUseHardwareBitmapAndroid(
 double NativeReactNativeFeatureFlags::virtualViewPrerenderRatio(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::virtualViewPrerenderRatio();
+}
+
+jsi::Object NativeReactNativeFeatureFlags::jsOnlyFlagOverrides(
+    jsi::Runtime& runtime) {
+  auto overrides = ReactNativeFeatureFlags::jsOnlyFlagOverrides();
+  jsi::Object result(runtime);
+  if (overrides.jsOnlyTestFlag.has_value()) {
+    result.setProperty(
+        runtime, "jsOnlyTestFlag", bridging::toJs(runtime, *overrides.jsOnlyTestFlag));
+  }
+  if (overrides.animatedDeferStartOfTimingAnimations.has_value()) {
+    result.setProperty(
+        runtime, "animatedDeferStartOfTimingAnimations", bridging::toJs(runtime, *overrides.animatedDeferStartOfTimingAnimations));
+  }
+  if (overrides.animatedForceNativeDriver.has_value()) {
+    result.setProperty(
+        runtime, "animatedForceNativeDriver", bridging::toJs(runtime, *overrides.animatedForceNativeDriver));
+  }
+  if (overrides.animatedKeepListenersOnDetach.has_value()) {
+    result.setProperty(
+        runtime, "animatedKeepListenersOnDetach", bridging::toJs(runtime, *overrides.animatedKeepListenersOnDetach));
+  }
+  if (overrides.animatedShouldSyncValueBeforeStartCallback.has_value()) {
+    result.setProperty(
+        runtime, "animatedShouldSyncValueBeforeStartCallback", bridging::toJs(runtime, *overrides.animatedShouldSyncValueBeforeStartCallback));
+  }
+  if (overrides.deferFlatListFocusChangeRenderUpdate.has_value()) {
+    result.setProperty(
+        runtime, "deferFlatListFocusChangeRenderUpdate", bridging::toJs(runtime, *overrides.deferFlatListFocusChangeRenderUpdate));
+  }
+  if (overrides.delayPressInInScrollView.has_value()) {
+    result.setProperty(
+        runtime, "delayPressInInScrollView", bridging::toJs(runtime, *overrides.delayPressInInScrollView));
+  }
+  if (overrides.enableStableFabricTextIdentity.has_value()) {
+    result.setProperty(
+        runtime, "enableStableFabricTextIdentity", bridging::toJs(runtime, *overrides.enableStableFabricTextIdentity));
+  }
+  if (overrides.externalElementInspectionEnabled.has_value()) {
+    result.setProperty(
+        runtime, "externalElementInspectionEnabled", bridging::toJs(runtime, *overrides.externalElementInspectionEnabled));
+  }
+  if (overrides.fixCrossOrientationNestedListViewability.has_value()) {
+    result.setProperty(
+        runtime, "fixCrossOrientationNestedListViewability", bridging::toJs(runtime, *overrides.fixCrossOrientationNestedListViewability));
+  }
+  if (overrides.fixVirtualizeListCollapseWindowSize.has_value()) {
+    result.setProperty(
+        runtime, "fixVirtualizeListCollapseWindowSize", bridging::toJs(runtime, *overrides.fixVirtualizeListCollapseWindowSize));
+  }
+  if (overrides.isLayoutAnimationEnabled.has_value()) {
+    result.setProperty(
+        runtime, "isLayoutAnimationEnabled", bridging::toJs(runtime, *overrides.isLayoutAnimationEnabled));
+  }
+  if (overrides.shouldUseAnimatedObjectForTransform.has_value()) {
+    result.setProperty(
+        runtime, "shouldUseAnimatedObjectForTransform", bridging::toJs(runtime, *overrides.shouldUseAnimatedObjectForTransform));
+  }
+  if (overrides.shouldUseRemoveClippedSubviewsAsDefaultOnIOS.has_value()) {
+    result.setProperty(
+        runtime, "shouldUseRemoveClippedSubviewsAsDefaultOnIOS", bridging::toJs(runtime, *overrides.shouldUseRemoveClippedSubviewsAsDefaultOnIOS));
+  }
+  if (overrides.shouldUseSetNativePropsInFabric.has_value()) {
+    result.setProperty(
+        runtime, "shouldUseSetNativePropsInFabric", bridging::toJs(runtime, *overrides.shouldUseSetNativePropsInFabric));
+  }
+  return result;
 }
 
 } // namespace facebook::react

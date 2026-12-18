@@ -8,7 +8,7 @@
  * @format
  */
 
-import type {FeatureFlagDefinitions} from '../../types';
+import type {FeatureFlagDefinitions, FeatureFlagValue} from '../../types';
 
 import {
   DO_NOT_MODIFY_COMMENT,
@@ -16,6 +16,34 @@ import {
   getCxxTypeFromDefaultValue,
 } from '../../utils';
 import signedsource from 'signedsource';
+
+function getJNIBoxedTypeFromDefaultValue(
+  defaultValue: FeatureFlagValue,
+): string {
+  switch (typeof defaultValue) {
+    case 'boolean':
+      return 'jni::JBoolean';
+    case 'number':
+      return 'jni::JDouble';
+    case 'string':
+      return 'jni::JString';
+    default:
+      throw new Error(`Unsupported default value type: ${typeof defaultValue}`);
+  }
+}
+
+function getCxxValueFromJNIBoxedValue(defaultValue: FeatureFlagValue): string {
+  switch (typeof defaultValue) {
+    case 'boolean':
+      return 'value->value() != 0u';
+    case 'number':
+      return 'value->value()';
+    case 'string':
+      return 'value->toStdString()';
+    default:
+      throw new Error(`Unsupported default value type: ${typeof defaultValue}`);
+  }
+}
 
 export default function (definitions: FeatureFlagDefinitions): string {
   return signedsource.signFile(`/*
@@ -33,6 +61,12 @@ ${DO_NOT_MODIFY_COMMENT}
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 
 namespace facebook::react {
+
+struct JReactNativeFeatureFlagsJsOnlyOverrides
+    : jni::JavaClass<JReactNativeFeatureFlagsJsOnlyOverrides> {
+  static constexpr auto kJavaDescriptor =
+      "Lcom/facebook/react/internal/featureflags/ReactNativeFeatureFlagsJsOnlyOverrides;";
+};
 
 static jni::alias_ref<jni::JClass> getReactNativeFeatureFlagsProviderJavaClass() {
   static const auto jClass = facebook::jni::findClassStatic(
@@ -63,6 +97,31 @@ ${Object.entries(definitions.common)
   }`,
   )
   .join('\n\n')}
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()
+            ->getMethod<JReactNativeFeatureFlagsJsOnlyOverrides::javaobject()>(
+                "jsOnlyFlagOverrides");
+    static const auto javaClass =
+        JReactNativeFeatureFlagsJsOnlyOverrides::javaClassStatic();
+    auto javaOverrides = method(javaProvider_);
+
+    ReactNativeFeatureFlagsJsOnlyOverrides overrides;
+${Object.entries(definitions.jsOnly)
+  .map(
+    ([flagName, flagConfig]) =>
+      `    {
+      static const auto field =
+          javaClass->getField<${getJNIBoxedTypeFromDefaultValue(flagConfig.defaultValue)}::javaobject>("${flagName}");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.${flagName} = ${getCxxValueFromJNIBoxedValue(flagConfig.defaultValue)};
+      }
+    }`,
+  )
+  .join('\n')}
+    return overrides;
+  }
 
  private:
   jni::global_ref<jobject> javaProvider_;
