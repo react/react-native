@@ -58,6 +58,7 @@ import typeof DevLoadingView from '../Libraries/Utilities/DevLoadingView';
 import typeof insetsDiffer from '../Libraries/Utilities/differ/insetsDiffer';
 import typeof pointsDiffer from '../Libraries/Utilities/differ/pointsDiffer';
 import typeof HMRClient from '../Libraries/Utilities/HMRClient';
+import typeof useTextInputFocusTracking from './private/components/textinput/useTextInputFocusTracking';
 
 // eslint-disable-next-line @react-native/monorepo/no-commonjs-exports
 module.exports = {
@@ -144,5 +145,10 @@ module.exports = {
   // $FlowFixMe[unsafe-getters-setters]
   get Renderer(): Renderer {
     return require('../Libraries/ReactNative/RendererProxy');
+  },
+  // $FlowFixMe[unsafe-getters-setters]
+  get unstable_useTextInputFocusTracking(): useTextInputFocusTracking {
+    return require('./private/components/textinput/useTextInputFocusTracking')
+      .default;
   },
 };
