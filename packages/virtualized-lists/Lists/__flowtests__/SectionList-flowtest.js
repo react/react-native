@@ -8,7 +8,7 @@
  * @format
  */
 
-import SectionList from '../SectionList';
+import {SectionList} from '../SectionList';
 import * as React from 'react';
 
 function renderMyListItem(info: {
