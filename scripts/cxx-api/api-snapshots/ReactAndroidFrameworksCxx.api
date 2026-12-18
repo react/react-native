@@ -5751,7 +5751,6 @@ struct facebook::react::AnimationMutations {
 }
 
 struct facebook::react::BackgroundPosition {
-  public BackgroundPosition();
   public bool operator==(const facebook::react::BackgroundPosition& other) const = default;
   public std::optional<facebook::react::ValueUnit> bottom;
   public std::optional<facebook::react::ValueUnit> left;

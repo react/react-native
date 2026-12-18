@@ -149,6 +149,39 @@ TEST(ConversionsTest, accessibility_roles_round_trip) {
   }
 }
 
+TEST(ConversionsTest, background_position_edges) {
+  RawValue value{folly::dynamic::array(
+      folly::dynamic::object("right", 10)("bottom", 20),
+      folly::dynamic::object("left", 10)("bottom", "50%"),
+      folly::dynamic::object("top", 5)("right", 10),
+      folly::dynamic::object())};
+
+  std::vector<BackgroundPosition> positions;
+  fromRawValue(PropsParserContext{-1, ContextContainer{}}, value, positions);
+
+  ASSERT_EQ(positions.size(), 4);
+
+  EXPECT_FALSE(positions[0].top.has_value());
+  EXPECT_FALSE(positions[0].left.has_value());
+  EXPECT_EQ(positions[0].right, (ValueUnit{10, UnitType::Point}));
+  EXPECT_EQ(positions[0].bottom, (ValueUnit{20, UnitType::Point}));
+
+  EXPECT_FALSE(positions[1].top.has_value());
+  EXPECT_EQ(positions[1].left, (ValueUnit{10, UnitType::Point}));
+  EXPECT_EQ(positions[1].bottom, (ValueUnit{50, UnitType::Percent}));
+  EXPECT_FALSE(positions[1].right.has_value());
+
+  EXPECT_EQ(positions[2].top, (ValueUnit{5, UnitType::Point}));
+  EXPECT_FALSE(positions[2].left.has_value());
+  EXPECT_EQ(positions[2].right, (ValueUnit{10, UnitType::Point}));
+  EXPECT_FALSE(positions[2].bottom.has_value());
+
+  EXPECT_FALSE(positions[3].top.has_value());
+  EXPECT_FALSE(positions[3].left.has_value());
+  EXPECT_FALSE(positions[3].right.has_value());
+  EXPECT_FALSE(positions[3].bottom.has_value());
+}
+
 TEST_F(NativeCSSConversionsTest, unprocessed_box_shadow_string) {
   RawValue value{
       folly::dynamic("10px 2px 0 5px #fff, inset 20px 10px 5px 0 #000")};
