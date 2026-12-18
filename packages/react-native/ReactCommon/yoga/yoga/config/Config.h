@@ -39,6 +39,12 @@ class YG_EXPORT Config : public ::YGConfig {
 
   void setExperimentalFeatureEnabled(ExperimentalFeature feature, bool enabled);
   bool isExperimentalFeatureEnabled(ExperimentalFeature feature) const;
+
+  bool useWebFlexBasis() const {
+    return experimentalFeatures_.test(
+        static_cast<size_t>(ExperimentalFeature::WebFlexBasis));
+  }
+
   ExperimentalFeatureSet getEnabledExperiments() const;
 
   void setErrata(Errata errata);
