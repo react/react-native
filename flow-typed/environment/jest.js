@@ -900,6 +900,11 @@ type JestObjectType = {
    */
   isMockFunction(fn: unknown): boolean,
   /**
+   * Returns `source`, typed as a mock function. Use it for a function that
+   * jest.mock() or jest.spyOn() already replaced with a mock.
+   */
+  mocked(source: any): JestMockFn<ReadonlyArray<any>, any>,
+  /**
    * Alias of `createMockFromModule`.
    */
   genMockFromModule(moduleName: string): any,
