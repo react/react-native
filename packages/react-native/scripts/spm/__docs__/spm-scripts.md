@@ -377,6 +377,7 @@ value, so **members you added to it by hand are lost**.
 | `RN_SPM_REMOTE_URL`, `RN_SPM_REMOTE_VERSION` | Reserved for the planned remote-package mode. Not supported. See [Remote-package mode (planned)](./spm-header-paths-contract.md#remote-package-mode-planned).                                                                 |
 | `RN_DEP_VERSION`                             | Version of the `ReactNativeDependencies` artifact, or `nightly`. Defaults to the React Native version.                                                                                                                        |
 | `HERMES_VERSION`                             | Version of the Hermes artifact, `nightly`, or `latest-v1`. Defaults to the locally pinned `hermes-compiler` version, else `latest-v1`.                                                                                        |
+| `RCT_SPM_SKIP_COMPILATION_CACHE_SETTING`     | `1` stops the Sync build phase from turning on [compilation caching](#auto-sync) in your per-user workspace settings, and sets a missing or `Enable` key to `Disable`.                                                        |
 
 A tarball path that does not exist fails the download. Each tarball override
 applies to both flavors, so the Debug and Release slots get the same file.
@@ -854,6 +855,25 @@ create the first one: see [Fresh clones & CI](#fresh-clones--ci).
    and writes the stamp file. It does not download artifacts or regenerate
    `build/xcframeworks/`.
 4. If all inputs are fresh: exits immediately (~1ms).
+
+**Compilation caching.** Xcode applies its compilation cache to Swift package
+targets only through the per-user setting `CompilationCachingSetting` in
+`MyApp.xcodeproj/project.xcworkspace/xcuserdata/<user>.xcuserdatad/WorkspaceSettings.xcsettings`.
+On every build, the phase sets it to `Enable` when the key is missing. It keeps
+any value already set, and `deinit` leaves it. Xcode reads it from the next
+build on. To opt out, set the key to `Disable` or set
+`RCT_SPM_SKIP_COMPILATION_CACHE_SETTING=1`, which also sets a missing or
+`Enable` value to `Disable`.
+
+Compilation caching does not work with a compiler launcher (ccache, sccache,
+`C_COMPILER_LAUNCHER`) or with `*_ENABLE_EXPLICIT_MODULES=NO`: Xcode warns and
+does not cache. A custom toolchain without clang-cache can fail the build. Opt
+out in these cases.
+
+If builds fail with CAS errors (for example "corrupt internal reference" or
+"missing CAS object") or the disk fills up, delete
+`DerivedData/<…>/CompilationCache.noindex` or use Product > Clean Build Folder.
+The cache can use up to 50% of the free disk space.
 
 **Ordering.** As observed in an `xcodebuild -scheme … build` log on Xcode 26.6:
 
