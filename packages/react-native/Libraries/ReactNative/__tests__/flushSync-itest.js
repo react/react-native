@@ -145,17 +145,12 @@ describe('flushSync', () => {
       });
 
       describe('when called during commit', () => {
-        const originalConsoleError = console.error;
-
-        afterEach(() => {
-          Object.defineProperty(console, 'error', {
-            value: originalConsoleError,
-          });
-        });
+        afterEach(() => jest.restoreAllMocks());
 
         it('warns and defers the update', () => {
-          const consoleErrorSpy = jest.fn();
-          Object.defineProperty(console, 'error', {value: consoleErrorSpy});
+          const consoleErrorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => {});
 
           let didFlush = false;
           function App(): React.Node {

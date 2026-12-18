@@ -17,20 +17,6 @@ import ExceptionsManager from '../../../../Libraries/Core/ExceptionsManager';
 import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 
-const originalConsoleError = console.error;
-
-function restoreConsoleError(): void {
-  Object.defineProperty(console, 'error', {value: originalConsoleError});
-}
-
-function mockConsoleError(): JestMockFn<Array<unknown>, void> {
-  const forward: (...args: Array<unknown>) => void =
-    console.error.bind(console);
-  const print = jest.fn((...args: Array<unknown>) => forward(...args));
-  Object.defineProperty(console, 'error', {value: print});
-  return print;
-}
-
 describe('console.error', () => {
   describe('with default handling', () => {
     it('reports an ordinary error as nonfatal', () => {
@@ -60,7 +46,7 @@ describe('console.error', () => {
   });
 
   describe('when capturing console output', () => {
-    afterEach(restoreConsoleError);
+    afterEach(() => jest.restoreAllMocks());
 
     describe('when native reporting is disabled', () => {
       const testConsole: interface {reportErrorsAsExceptions?: boolean} =
@@ -84,7 +70,7 @@ describe('console.error', () => {
 
       it('forwards output without reporting to native', () => {
         const error = new Error('console output only');
-        const print = mockConsoleError();
+        const print = jest.spyOn(console, 'error');
         testConsole.reportErrorsAsExceptions = false;
 
         const reports = Fantom.captureNativeErrors(() => {
@@ -104,7 +90,7 @@ describe('console.error', () => {
         Symbol('value'),
         {x: undefined, y: null},
       ];
-      const print = mockConsoleError();
+      const print = jest.spyOn(console, 'error');
       const reports = Fantom.captureNativeErrors(() => {
         Fantom.runTask(() => console.error(...args));
       });
@@ -124,7 +110,7 @@ describe('console.error', () => {
         self: null as unknown,
       };
       circular.self = circular;
-      const print = mockConsoleError();
+      const print = jest.spyOn(console, 'error');
       const reports = Fantom.captureNativeErrors(() => {
         Fantom.runTask(() => {
           console.error('Warning: diagnostic', 42);
@@ -210,7 +196,7 @@ describe('ExceptionsManager.unstable_setExceptionDecorator', () => {
   });
 
   describe('when the decorator logs to the console', () => {
-    afterEach(restoreConsoleError);
+    afterEach(() => jest.restoreAllMocks());
 
     it('does not re-enter the decorator', () => {
       const error = new Error('outer diagnostic');
@@ -219,7 +205,7 @@ describe('ExceptionsManager.unstable_setExceptionDecorator', () => {
         return {...data, message: `Decorated: ${data.message}`};
       });
       ExceptionsManager.unstable_setExceptionDecorator(decorate);
-      const print = mockConsoleError();
+      const print = jest.spyOn(console, 'error');
       const reports = Fantom.captureNativeErrors(() => {
         Fantom.runTask(() => console.error(error));
       });
@@ -235,7 +221,7 @@ describe('ExceptionsManager.unstable_setExceptionDecorator', () => {
 });
 
 describe('caught render errors', () => {
-  afterEach(restoreConsoleError);
+  afterEach(() => jest.restoreAllMocks());
 
   for (const {value, message, hasComponentStack} of [
     {value: 'thrown text', message: 'thrown text', hasComponentStack: true},
@@ -265,7 +251,7 @@ describe('caught render errors', () => {
         }
       }
       const root = Fantom.createRoot();
-      const print = mockConsoleError();
+      const print = jest.spyOn(console, 'error');
       const reports = Fantom.captureNativeErrors(() => {
         Fantom.runTask(() => {
           root.render(

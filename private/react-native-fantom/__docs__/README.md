@@ -203,6 +203,36 @@ Avoid `try`/`finally` for test teardown. When a reset or release is itself part
 of the behavior under test, keep that step in the test and use `afterEach` for
 any cleanup still needed if the test fails.
 
+### Mock functions and properties
+
+Use `jest.fn(implementation?)` to create a standalone mock and
+`jest.isMockFunction(value)` to check whether a value is a mock or spy.
+
+Use `jest.spyOn(object, 'method')` to record calls without changing the method's
+behavior. Pass `'get'` or `'set'` as the third argument to spy on a property
+accessor instead. Fantom forwards a constructor spy called with `new` and
+preserves the instance's prototype. For a derived constructor that relies on
+inspecting `new.target` inside its base class, inject a mock at the call site
+instead: Fantom does not preserve the derived value of `new.target`.
+
+Use `mockImplementation` or `mockReturnValue` to override the original behavior.
+Use `jest.replaceProperty(object, 'property', value)` to replace an existing,
+writable, configurable data property. Its handle has `replaceValue(value)` and
+`restore()` methods. Use the handle or call `jest.replaceProperty` again to
+update an active replacement, including one that currently holds a function.
+After restoring it, call `jest.replaceProperty` again to start a new
+replacement. Use `jest.spyOn` instead for original functions and accessors.
+
+Use `jest.clearAllMocks()` to clear call history without changing
+implementations. `jest.resetAllMocks()` also clears implementations, but does
+not uninstall spies or undo replaced properties. `mockClear()` and `mockReset()`
+do the same for an individual mock.
+
+Call `mockRestore()` to restore one spy or `jest.restoreAllMocks()` to restore
+all active spies and replaced properties. Use
+`afterEach(() => jest.restoreAllMocks())` to keep changes to shared objects from
+leaking into other tests.
+
 ### PNG screenshots
 
 `root.takeScreenshot()` captures the currently mounted Fabric revision into an

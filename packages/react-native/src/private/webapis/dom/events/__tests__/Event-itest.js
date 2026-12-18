@@ -248,20 +248,15 @@ describe('Event', () => {
   });
 
   describe('preventDefault', () => {
-    let originalConsoleError;
     let consoleErrorMock;
 
     beforeEach(() => {
-      originalConsoleError = console.error;
-      consoleErrorMock = jest.fn();
-      // $FlowExpectedError[cannot-write]
-      console.error = consoleErrorMock;
+      consoleErrorMock = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
     });
 
-    afterEach(() => {
-      // $FlowExpectedError[cannot-write]
-      console.error = originalConsoleError;
-    });
+    afterEach(() => jest.restoreAllMocks());
 
     it('does nothing with non-cancelable events', () => {
       const event = new Event('custom', {

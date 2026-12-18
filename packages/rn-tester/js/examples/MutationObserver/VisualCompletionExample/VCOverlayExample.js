@@ -8,7 +8,8 @@
  * @format
  */
 
-import type VCTracker, {VisualElement} from './VCTrackerExample';
+import type VCTracker from './VCTrackerExample';
+import type {VisualElement} from './VCTrackerExample';
 
 import * as React from 'react';
 import {useEffect, useState} from 'react';

@@ -143,6 +143,24 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   XCTAssertNil(child2.superview);
 }
 
+- (void)testReactSubviewsAllocatedOnFirstClippedMountAndReleasedOnRecycle
+{
+  auto parent = [RCTViewComponentView new];
+  auto child = [RCTViewComponentView new];
+  [parent mountChildComponentView:child index:0];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent mountChildComponentView:child index:0];
+  XCTAssertEqualObjects([parent valueForKey:@"_reactSubviews"], @[ child ]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent prepareForRecycle];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+}
+
 - (void)testRemoveClippedSubviewsIsKeptOnRecycledView
 {
   RCTViewComponentView *view = [RCTViewComponentView new];

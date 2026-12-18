@@ -14,7 +14,8 @@
  * (only with public exports).
  */
 
-import type Event, {EventInit, EventPhase} from '../Event';
+import type Event from '../Event';
+import type {EventInit, EventPhase} from '../Event';
 import type EventTarget from '../EventTarget';
 
 export const COMPOSED_PATH_KEY = Symbol('composedPath');

@@ -476,19 +476,16 @@ describe('<TouchableHighlight>', () => {
       });
 
       describe('unsupported Fragment children', () => {
-        const originalConsoleWarn = console.warn;
-
-        afterEach(() => {
-          Object.defineProperty(console, 'warn', {value: originalConsoleWarn});
-        });
+        afterEach(() => jest.restoreAllMocks());
 
         // Regression test for #54933: a `React.Fragment` cannot accept the
         // underlay style applied via `cloneElement`, so the highlight effect
         // is silently broken. Render the Fragment unchanged and surface an
         // actionable dev warning pointing the user at wrapping in <View>.
         it('logs a dev warning when given a React.Fragment as a child', () => {
-          const mockConsoleWarn = jest.fn();
-          Object.defineProperty(console, 'warn', {value: mockConsoleWarn});
+          const mockConsoleWarn = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => {});
 
           const root = Fantom.createRoot();
 

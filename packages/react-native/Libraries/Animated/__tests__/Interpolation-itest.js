@@ -35,12 +35,7 @@ function createInterpolation<T extends InterpolationConfigSupportedOutputType>(
 }
 
 describe('Interpolation', () => {
-  const originalConsoleWarn = console.warn;
-
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('should work with defaults', () => {
     const interpolation = createInterpolation({
@@ -407,9 +402,7 @@ describe('Interpolation', () => {
   });
 
   it('should work with PlatformColor', () => {
-    const mockWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockWarn;
+    const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
     const interpolation = createInterpolation({
       inputRange: [0, 1],

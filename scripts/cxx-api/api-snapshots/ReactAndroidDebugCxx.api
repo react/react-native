@@ -1849,6 +1849,7 @@ struct facebook::react::ModalHostViewEventEmitter::OnShow {
 class facebook::react::ModalHostViewProps : public facebook::react::HostPlatformViewProps {
   public ModalHostViewProps() = default;
   public ModalHostViewProps(const facebook::react::PropsParserContext& context, const facebook::react::ModalHostViewProps& sourceProps, const facebook::react::RawProps& rawProps);
+  public bool allowOutsidePressDismissal;
   public bool allowSwipeDismissal;
   public bool contentSized;
   public bool hardwareAccelerated;
@@ -6507,8 +6508,16 @@ template <typename EnumT>
 concept facebook::yoga::HasOrdinality = (facebook::yoga::ordinalCount<EnumT>()> 0);
 YGLogger facebook::yoga::getDefaultLogger();
 bool facebook::yoga::calculateLayoutInternal(facebook::yoga::Node* node, float availableWidth, float availableHeight, facebook::yoga::Direction ownerDirection, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, float ownerWidth, float ownerHeight, bool performLayout, facebook::yoga::LayoutPassReason reason, facebook::yoga::LayoutData& layoutMarkerData, uint32_t depth, uint32_t generationCount);
+bool facebook::yoga::canSkipHeightFitContent(const facebook::yoga::Node *const root);
 bool facebook::yoga::canUseCachedMeasurement(facebook::yoga::SizingMode widthMode, float availableWidth, facebook::yoga::SizingMode heightMode, float availableHeight, facebook::yoga::SizingMode lastWidthMode, float lastAvailableWidth, facebook::yoga::SizingMode lastHeightMode, float lastAvailableHeight, float lastComputedWidth, float lastComputedHeight, float marginRow, float marginColumn, const facebook::yoga::Config* config);
 bool facebook::yoga::configUpdateInvalidatesLayout(const facebook::yoga::Config& oldConfig, const facebook::yoga::Config& newConfig);
+bool facebook::yoga::hasAutoHorizontalMargin(const facebook::yoga::Style& style);
+bool facebook::yoga::hasConflictingWidthBounds(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const float ownerWidth);
+bool facebook::yoga::hasItemWithConflictingWidthBounds(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const float availableInnerWidth);
+bool facebook::yoga::hasNonZeroFlex(const facebook::yoga::Node& node);
+bool facebook::yoga::hasNonZeroVerticalSpacing(const facebook::yoga::Style& style);
+bool facebook::yoga::hasPercentageLength(const facebook::yoga::Style& style);
+bool facebook::yoga::hasStretchableCrossSize(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const facebook::yoga::FlexDirection crossAxis, const float availableInnerCrossDim);
 bool facebook::yoga::inexactEquals(const facebook::yoga::StyleLength& a, const facebook::yoga::StyleLength& b);
 bool facebook::yoga::inexactEquals(const facebook::yoga::StyleSizeLength& a, const facebook::yoga::StyleSizeLength& b);
 bool facebook::yoga::inexactEquals(double a, double b);
@@ -6516,7 +6525,11 @@ bool facebook::yoga::inexactEquals(facebook::yoga::FloatOptional lhs, facebook::
 bool facebook::yoga::inexactEquals(float a, float b);
 bool facebook::yoga::isBaselineLayout(const facebook::yoga::Node* node);
 bool facebook::yoga::isColumn(const facebook::yoga::FlexDirection flexDirection);
+bool facebook::yoga::isColumnStretchEdge(const facebook::yoga::Node *const owner, const facebook::yoga::Node *const child);
 bool facebook::yoga::isDefiniteLine(const facebook::yoga::GridLine& line);
+bool facebook::yoga::isHeightFitContentIndependent(const facebook::yoga::Node& node);
+bool facebook::yoga::isInColumnStretchScrollSubtree(const facebook::yoga::Node *const node);
+bool facebook::yoga::isNonZeroLength(const facebook::yoga::Style::Length& length);
 bool facebook::yoga::isRow(const facebook::yoga::FlexDirection flexDirection);
 bool facebook::yoga::layoutAbsoluteDescendants(facebook::yoga::Node* containingNode, facebook::yoga::Node* currentNode, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::Direction currentNodeDirection, facebook::yoga::LayoutData& layoutMarkerData, uint32_t currentDepth, uint32_t generationCount, float currentNodeMainOffsetFromContainingBlock, float currentNodeCrossOffsetFromContainingBlock, float containingNodeAvailableInnerWidth, float containingNodeAvailableInnerHeight);
 bool facebook::yoga::needsTrailingPosition(const facebook::yoga::FlexDirection axis);
@@ -6613,6 +6626,7 @@ constexpr int32_t facebook::yoga::ordinalCount<facebook::yoga::Wrap>();
 facebook::yoga::Align facebook::yoga::resolveChildAlignment(const facebook::yoga::Node* node, const facebook::yoga::Node* child);
 facebook::yoga::Config* facebook::yoga::resolveRef(const YGConfigRef ref);
 facebook::yoga::Dimension facebook::yoga::dimension(facebook::yoga::FlexDirection flexDirection);
+facebook::yoga::FlexBasisResult facebook::yoga::computeContentSizedRowFlexBases(facebook::yoga::Node *const node, const float availableInnerWidth, const float availableInnerHeight, const float ownerWidth, const float ownerHeight, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, facebook::yoga::Direction direction, facebook::yoga::FlexDirection mainAxis, bool performLayout, facebook::yoga::LayoutData& layoutMarkerData, const uint32_t depth, const uint32_t generationCount);
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float itemOwnerWidth, float itemOwnerMainSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
@@ -6640,8 +6654,13 @@ template <HasOrdinality EnumT>
 auto facebook::yoga::ordinals();
 template <HasOrdinality EnumT>
 constexpr int32_t facebook::yoga::bitCount();
+template <bool useRowContributions>
+bool facebook::yoga::computeFlexBasisForChild(const facebook::yoga::Node *const node, facebook::yoga::Node *const child, const float width, const facebook::yoga::SizingMode widthMode, const float height, const float ownerWidth, const float ownerHeight, const facebook::yoga::SizingMode heightMode, const facebook::yoga::Direction direction, facebook::yoga::LayoutData& layoutMarkerData, const uint32_t depth, const uint32_t generationCount, const facebook::yoga::Style::SizeLength styleFlexBasis, const bool takesRowContributions);
+template <bool useRowContributions>
+facebook::yoga::FlexBasisResult facebook::yoga::computeFlexBasisForChildren(facebook::yoga::Node *const node, const float availableInnerWidth, const float availableInnerHeight, const float ownerWidth, const float ownerHeight, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, facebook::yoga::Direction direction, facebook::yoga::FlexDirection mainAxis, bool performLayout, facebook::yoga::LayoutData& layoutMarkerData, const uint32_t depth, const uint32_t generationCount);
 template <std::size_t Size, typename ElementT>
 bool facebook::yoga::inexactEquals(const std::array<ElementT, Size>& val1, const std::array<ElementT, Size>& val2);
+template facebook::yoga::FlexBasisResult facebook::yoga::computeFlexBasisForChildren<false>(facebook::yoga::Node *const node, const float availableInnerWidth, const float availableInnerHeight, const float ownerWidth, const float ownerHeight, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::SizingMode heightSizingMode, facebook::yoga::Direction direction, facebook::yoga::FlexDirection mainAxis, bool performLayout, facebook::yoga::LayoutData& layoutMarkerData, const uint32_t depth, const uint32_t generationCount);
 void facebook::yoga::assertFatal(bool condition, const char* message);
 void facebook::yoga::assertFatalWithConfig(const facebook::yoga::Config* config, bool condition, const char* message);
 void facebook::yoga::assertFatalWithNode(const facebook::yoga::Node* node, bool condition, const char* message);
@@ -6671,6 +6690,7 @@ class facebook::yoga::Config : public YGConfig {
   public YGNodeRef cloneNode(YGNodeConstRef node, YGNodeConstRef owner, size_t childIndex) const;
   public bool hasErrata(facebook::yoga::Errata errata) const;
   public bool useWebDefaults() const;
+  public bool useWebFlexBasis() const;
   public constexpr Config(YGLogger logger);
   public facebook::yoga::Errata getErrata() const;
   public float getPointScaleFactor() const;
@@ -7329,6 +7349,11 @@ struct facebook::yoga::Event::TypedData<facebook::yoga::Event::NodeDeallocation>
 
 struct facebook::yoga::Event::TypedData<facebook::yoga::Event::NodeLayout> {
   public facebook::yoga::LayoutType layoutType;
+}
+
+struct facebook::yoga::FlexBasisResult {
+  public bool hasRowContribution;
+  public float totalOuterFlexBasis;
 }
 
 struct facebook::yoga::FlexLine {

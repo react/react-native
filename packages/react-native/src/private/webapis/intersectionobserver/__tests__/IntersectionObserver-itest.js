@@ -750,13 +750,12 @@ describe('IntersectionObserver', () => {
     });
 
     describe('callback errors', () => {
-      const originalConsoleError = console.error;
       let rootToDestroy: ?Fantom.Root;
       let firstObserver: ?IntersectionObserver;
       let secondObserver: ?IntersectionObserver;
 
       afterEach(() => {
-        Object.defineProperty(console, 'error', {value: originalConsoleError});
+        jest.restoreAllMocks();
         Fantom.runTask(() => {
           firstObserver?.disconnect();
           secondObserver?.disconnect();
@@ -788,8 +787,9 @@ describe('IntersectionObserver', () => {
         firstObserver = observer1;
         const observer2 = new IntersectionObserver(callback);
         secondObserver = observer2;
-        const errorSpy = jest.fn();
-        Object.defineProperty(console, 'error', {value: errorSpy});
+        const errorSpy = jest
+          .spyOn(console, 'error')
+          .mockImplementation(() => {});
 
         Fantom.runTask(() => {
           observer1.observe(node);

@@ -311,22 +311,18 @@ describe('Fantom', () => {
       });
 
       describe('when LogBox is installed', () => {
-        let originalConsoleError;
+        let consoleErrorSpy: JestMockFn<Array<unknown>, void>;
 
         beforeEach(() => {
           LogBox.install();
-
-          originalConsoleError = console.error;
-
-          // $FlowExpectedError[cannot-write]
-          console.error = jest.fn();
+          consoleErrorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => {});
         });
 
         afterEach(() => {
+          jest.restoreAllMocks();
           LogBox.uninstall();
-
-          // $FlowExpectedError[cannot-write]
-          console.error = originalConsoleError;
         });
 
         it('should throw an error when running a task', () => {
@@ -338,10 +334,11 @@ describe('Fantom', () => {
             Fantom.runTask(() => {});
           }).toThrow(expectedErrorMessage);
 
-          expect(console.error).toHaveBeenCalledTimes(1);
-          expect(console.error).toHaveBeenCalledWith(expectedErrorMessage);
+          expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+          expect(consoleErrorSpy).toHaveBeenCalledWith(expectedErrorMessage);
 
           // We need to do this cleanup or Fantom will fail the test for us.
+          jest.restoreAllMocks();
           LogBox.uninstall();
           Fantom.runWorkLoop();
         });
@@ -353,7 +350,7 @@ describe('Fantom', () => {
             Fantom.runTask(() => {});
           }).not.toThrow();
 
-          expect(console.error).not.toHaveBeenCalled();
+          expect(consoleErrorSpy).not.toHaveBeenCalled();
         });
       });
     });
