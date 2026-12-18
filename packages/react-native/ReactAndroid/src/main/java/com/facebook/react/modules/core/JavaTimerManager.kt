@@ -225,6 +225,16 @@ public open class JavaTimerManager(
     val initialTargetTime = nanoTime() / 1000000 + delay
     val timer = Timer(timerId, initialTargetTime, delay.toInt(), repeat)
     synchronized(timerGuard) {
+      // The frame callback stops once the queue is empty, so the first timer restarts it.
+      if (
+          ReactNativeFeatureFlags.enableIdleTimerStopAndroid() && !isStopped() && timers.isEmpty()
+      ) {
+        UiThreadUtil.runOnUiThread {
+          if (!isStopped()) {
+            setChoreographerCallback()
+          }
+        }
+      }
       timers.add(timer)
       timerIdsToTimers.put(timerId, timer)
     }
@@ -398,6 +408,7 @@ public open class JavaTimerManager(
         return
       }
       val frameTimeMillis = frameTimeNanos / 1000000
+      val shouldPostNextFrame: Boolean
       synchronized(timerGuard) {
         while (!timers.isEmpty() && timers.peek()!!.targetTime < frameTimeMillis) {
           val timer = timers.poll()
@@ -415,12 +426,25 @@ public open class JavaTimerManager(
             timerIdsToTimers.remove(timer.timerId)
           }
         }
+        // Keep polling when disabled, when timers remain, or after firing timers (their callbacks
+        // can enqueue more work such as rAF).
+        shouldPostNextFrame =
+            !ReactNativeFeatureFlags.enableIdleTimerStopAndroid() ||
+                timers.isNotEmpty() ||
+                timersToCall != null
       }
       timersToCall?.let { timers ->
         javaScriptTimerExecutor.callTimers(timers)
         timersToCall = null
       }
-      reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
+      if (
+          !ReactNativeFeatureFlags.enableIdleTimerStopAndroid() ||
+              (shouldPostNextFrame && !isStopped())
+      ) {
+        reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
+      } else {
+        frameCallbackPosted = false
+      }
     }
   }
 
