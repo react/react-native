@@ -19,7 +19,9 @@
 #import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSExperimental.h>
 #import <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
 #import <react/renderer/graphics/ColorComponents.h>
+#import <mutex>
 #import "RCTAppSetupUtils.h"
+#import "RCTReactNativeFactory+Internal.h"
 
 #if RN_DISABLE_OSS_PLUGIN_HEADER
 #import <RCTTurboModulePlugin/RCTTurboModulePlugin.h>
@@ -69,6 +71,37 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
   return launchOptions;
 }
 
+static std::unique_ptr<ReactNativeFeatureFlagsProvider> RCTFeatureFlagsProviderForReleaseLevel(
+    RCTReleaseLevel releaseLevel)
+{
+  switch (releaseLevel) {
+    case Canary:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSCanary>();
+    case Experimental:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSExperimental>();
+    case Stable:
+    default:
+      return std::make_unique<ReactNativeFeatureFlagsOverridesOSSStable>();
+  }
+}
+
+static void RCTAssertReleaseLevelIsUnchanged(RCTReleaseLevel releaseLevel)
+{
+  static BOOL initialized = NO;
+  static RCTReleaseLevel chosenReleaseLevel;
+  NSLog(@"_setUpFeatureFlags called with release level %li", releaseLevel);
+  if (!initialized) {
+    chosenReleaseLevel = releaseLevel;
+    initialized = YES;
+  } else if (chosenReleaseLevel != releaseLevel) {
+    [NSException
+         raise:@"RCTReactNativeFactory::_setUpFeatureFlags releaseLevel mismatch between React Native instances"
+        format:@"The releaseLevel (%li) of the new instance does not match the previous instance's releaseLevel (%li)",
+               releaseLevel,
+               chosenReleaseLevel];
+  }
+}
+
 @implementation RCTReactNativeFactory
 
 @synthesize bundleConfiguration = _bundleConfiguration;
@@ -80,9 +113,18 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
 
 - (instancetype)initWithDelegate:(id<RCTReactNativeFactoryDelegate>)delegate releaseLevel:(RCTReleaseLevel)releaseLevel
 {
+  RCTAssertReleaseLevelIsUnchanged(releaseLevel);
+  return [self initWithDelegate:delegate featureFlagsProvider:RCTFeatureFlagsProviderForReleaseLevel(releaseLevel)];
+}
+
+- (instancetype)initWithDelegate:(id<RCTReactNativeFactoryDelegate>)delegate
+            featureFlagsProvider:(std::unique_ptr<ReactNativeFeatureFlagsProvider>)featureFlagsProvider
+{
   if (self = [super init]) {
     self.delegate = delegate;
-    [self _setUpFeatureFlags:releaseLevel];
+
+    static std::once_flag setUpFeatureFlagsFlag;
+    std::call_once(setUpFeatureFlagsFlag, [&] { ReactNativeFeatureFlags::override(std::move(featureFlagsProvider)); });
 
     [RCTColorSpaceUtils applyDefaultColorSpace:[self defaultColorSpace]];
 
@@ -298,41 +340,6 @@ static NSDictionary *RCTConvertConnectionOptionsToLaunchOptions(UISceneConnectio
   configuration.jsRuntimeConfiguratorDelegate = self;
 
   return [[RCTRootViewFactory alloc] initWithTurboModuleDelegate:self hostDelegate:self configuration:configuration];
-}
-
-#pragma mark - Feature Flags
-
-- (void)_setUpFeatureFlags:(RCTReleaseLevel)releaseLevel
-{
-  static BOOL initialized = NO;
-  static RCTReleaseLevel chosenReleaseLevel;
-  NSLog(@"_setUpFeatureFlags called with release level %li", releaseLevel);
-  if (!initialized) {
-    chosenReleaseLevel = releaseLevel;
-    initialized = YES;
-  } else if (chosenReleaseLevel != releaseLevel) {
-    [NSException
-         raise:@"RCTReactNativeFactory::_setUpFeatureFlags releaseLevel mismatch between React Native instances"
-        format:@"The releaseLevel (%li) of the new instance does not match the previous instance's releaseLevel (%li)",
-               releaseLevel,
-               chosenReleaseLevel];
-  }
-
-  static dispatch_once_t setupFeatureFlagsToken;
-  dispatch_once(&setupFeatureFlagsToken, ^{
-    switch (releaseLevel) {
-      case Canary:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSCanary>());
-        break;
-      case Experimental:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSExperimental>());
-        break;
-      case Stable:
-      default:
-        ReactNativeFeatureFlags::override(std::make_unique<ReactNativeFeatureFlagsOverridesOSSStable>());
-        break;
-    }
-  });
 }
 
 @end
