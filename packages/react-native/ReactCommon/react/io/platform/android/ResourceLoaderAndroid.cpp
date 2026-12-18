@@ -5,13 +5,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include "ResourceLoader.h"
-#include "AssetManagerHelpers.h"
+#include <react/io/ResourceLoader.h>
 
 #include <android/asset_manager.h>
 #include <android/asset_manager_jni.h>
 #include <cxxreact/JSBigString.h>
 #include <fbjni/fbjni.h>
+#include <react/io/AssetManagerHelpers.h>
 #include <react/jni/JSLoader.h>
 #include <react/jni/JniHelper.h>
 

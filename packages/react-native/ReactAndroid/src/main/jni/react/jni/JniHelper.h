@@ -7,15 +7,15 @@
 
 #pragma once
 
-#include <android/asset_manager.h>
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <fbjni/Context.h>
 #include <fbjni/fbjni.h>
-#include <string>
 
 namespace facebook::react {
 
-AAssetManager *getJavaAssetManager();
+jobject getApplication(JNIEnv *env);
 
-bool isDirectoryNotEmpty(const std::string &path);
+jni::alias_ref<jni::AContext> getContext();
 
 } // namespace facebook::react
