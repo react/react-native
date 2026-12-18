@@ -53,20 +53,20 @@ describe('network setup retries', () => {
     );
   }
 
-  function runBash(args, failures, extraEnv = {}) {
-    return spawnSync('/bin/bash', args, {
+  function runBash(script, {args = [], failures = 0, actionPath} = {}) {
+    return spawnSync('/bin/bash', ['-eo', 'pipefail', '-s', '--', ...args], {
       cwd: directory,
+      input: script,
       encoding: 'utf8',
       env: {
-        ...process.env,
-        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        PATH: './bin:/usr/bin:/bin',
+        GITHUB_ACTION_PATH: actionPath,
         GITHUB_OUTPUT: path.join(directory, 'output'),
         CI_TEST_COUNT: path.join(directory, 'count'),
         CI_TEST_ARGS: path.join(directory, 'args'),
         CI_TEST_DELAYS: path.join(directory, 'delays'),
         CI_TEST_FAILURES: String(failures),
         CI_TEST_RESPONSE: '',
-        ...extraEnv,
       },
     });
   }
@@ -77,19 +77,18 @@ describe('network setup retries', () => {
       fs.readFileSync(path.join(actionPath, 'action.yml'), 'utf8'),
     );
     const script = definition.runs.steps.find(step => step.run).run;
-    return runBash(
-      [
-        '-eo',
-        'pipefail',
-        '-c',
-        script.replaceAll(
-          '/tmp/spm-artifacts',
-          path.join(directory, 'artifacts'),
-        ),
-      ],
+    return runBash(script.replaceAll('/tmp/spm-artifacts', './artifacts'), {
       failures,
-      {GITHUB_ACTION_PATH: actionPath},
+      actionPath,
+    });
+  }
+
+  function runRetry(args, failures = 0) {
+    const script = fs.readFileSync(
+      path.join(__dirname, '../retry-command.sh'),
+      'utf8',
     );
+    return runBash(script, {args, failures});
   }
 
   it('retries a transient failure in the Yarn install step', () => {
@@ -117,10 +116,7 @@ describe('network setup retries', () => {
 
   it.each([0, 1, 2, 3])('retries a command that fails %s times', failures => {
     networkCommand('download-fixture');
-    const result = runBash(
-      [path.join(__dirname, '../retry-command.sh'), 'download-fixture'],
-      failures,
-    );
+    const result = runRetry(['download-fixture'], failures);
     expect(result.status).toBe(failures < 3 ? 0 : 73);
     expect(fs.readFileSync(path.join(directory, 'count'), 'utf8').trim()).toBe(
       String(Math.min(failures + 1, 3)),
@@ -133,6 +129,12 @@ describe('network setup retries', () => {
         failures === 1 ? '10\n' : '10\n20\n',
       );
     }
+  });
+
+  it('rejects an empty network command instead of silently succeeding', () => {
+    const result = runRetry([]);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toContain('Usage:');
   });
 
   it('propagates a downloader failure without repeating its retry budget', () => {
@@ -158,16 +160,6 @@ it('uses the same compiler for the Fantom runner and ReactCommon C++ tests', () 
     CC: cxxEnv.CC,
     CXX: cxxEnv.CXX,
   });
-});
-
-it('rejects an empty network command instead of silently succeeding', () => {
-  const result = spawnSync(
-    '/bin/bash',
-    [path.join(__dirname, '../retry-command.sh')],
-    {encoding: 'utf8'},
-  );
-  expect(result.status).toBe(64);
-  expect(result.stderr).toContain('Usage:');
 });
 
 it.each(['HEAD', 'main', '0.89-stable'])(
