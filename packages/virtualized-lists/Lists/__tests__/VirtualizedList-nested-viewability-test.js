@@ -760,4 +760,91 @@ describe('VirtualizedList nested viewability', () => {
       ref: childInstance,
     });
   });
+
+  test('ignores a parent list from another Modal layer', async () => {
+    const registerAsNestedChild = jest.fn();
+    const unregisterAsNestedChild = jest.fn();
+    const getCellVisibilityByKey = jest.fn(() => false);
+    const getOutermostParentListRef = jest.fn();
+    const onViewableItemsChanged = jest.fn();
+    let headerCellKey: ?string = null;
+    function HeaderProbe(): React.Node {
+      headerCellKey = React.useContext(VirtualizedListContext)?.cellKey;
+      return null;
+    }
+    const contextValue = {
+      cellKey: 'parent-cell',
+      getCellVisibilityByKey,
+      getOutermostParentListRef,
+      getScrollMetrics: () => ({
+        contentLength: 100,
+        dOffset: 0,
+        dt: 1,
+        offset: 0,
+        timestamp: 0,
+        velocity: 0,
+        visibleLength: 100,
+        zoomScale: 1,
+      }),
+      horizontal: false,
+      modalLayer: 0,
+      registerAsNestedChild,
+      unregisterAsNestedChild,
+    };
+
+    const renderList = (horizontal: boolean): React.MixedElement => (
+      <VirtualizedListContext.Provider value={contextValue}>
+        <VirtualizedList
+          testID="child-list"
+          data={[{key: 'child'}]}
+          getItem={(items, index) => items[index]}
+          getItemCount={items => items.length}
+          getItemLayout={(_data, index) => ({
+            index,
+            length: 50,
+            offset: index * 50,
+          })}
+          horizontal={horizontal}
+          ListHeaderComponent={HeaderProbe}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={{itemVisiblePercentThreshold: 50}}
+          renderItem={({item}) => <View testID={item.key} />}
+        />
+      </VirtualizedListContext.Provider>
+    );
+
+    // Cross-orientation: does not register or let the parent suppress viewability
+    await renderAsync(renderList(true));
+    fireListLayout(
+      'child-list',
+      {height: 100, width: 100, x: 0, y: 0},
+      {height: 100, width: 50},
+    );
+    act(() => {
+      jest.runAllTimers();
+    });
+
+    expect(registerAsNestedChild).not.toHaveBeenCalled();
+    expect(getCellVisibilityByKey).not.toHaveBeenCalled();
+    expect(headerCellKey).toBe('rootList-header');
+    expect(onViewableItemsChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewableItems: [expect.objectContaining({key: 'child'})],
+      }),
+    );
+
+    // Same-orientation: does not register or measure against the parent list
+    await rerenderAsync(renderList(false));
+    fireListLayout(
+      'child-list',
+      {height: 100, width: 100, x: 0, y: 0},
+      {height: 50, width: 100},
+    );
+
+    expect(registerAsNestedChild).not.toHaveBeenCalled();
+    expect(getOutermostParentListRef).not.toHaveBeenCalled();
+
+    await unmountAsync();
+    expect(unregisterAsNestedChild).not.toHaveBeenCalled();
+  });
 });
