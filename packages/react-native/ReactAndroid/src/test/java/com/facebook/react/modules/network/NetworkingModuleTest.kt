@@ -20,17 +20,25 @@ import com.facebook.react.common.network.OkHttpCallUtil
 import com.facebook.testutils.shadows.ShadowArguments
 import com.facebook.testutils.shadows.ShadowInspectorNetworkReporter
 import com.facebook.testutils.shadows.ShadowSoLoader
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Headers
 import okhttp3.MediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody
 import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.Okio
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -42,9 +50,11 @@ import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -823,6 +833,184 @@ class NetworkingModuleTest {
       verify(httpClient).newCall(capture())
       assertThat(firstValue.header("User-Agent")).isEqualTo("MyApp/1.2.3")
     }
+  }
+
+  private fun createInvalidatingResponse(
+      content: String = "stale body",
+      throwOnRead: Boolean = false,
+  ): Response {
+    val bytes = content.toByteArray(StandardCharsets.UTF_8)
+    val baseSource = Okio.source(ByteArrayInputStream(bytes))
+    val bufferedSource =
+        Okio.buffer(
+            object : ForwardingSource(baseSource) {
+              private var invalidated = false
+
+              @Throws(IOException::class)
+              override fun read(sink: Buffer, byteCount: Long): Long {
+                if (!invalidated) {
+                  invalidated = true
+                  networkingModule.invalidate()
+                }
+                if (throwOnRead) {
+                  throw IOException("Canceled")
+                }
+                return super.read(sink, byteCount)
+              }
+            },
+        )
+    val responseBody =
+        object : ResponseBody() {
+          override fun contentType(): MediaType? = MediaType.parse("text/plain")
+
+          override fun contentLength(): Long = bytes.size.toLong()
+
+          override fun source(): BufferedSource = bufferedSource
+        }
+    return Response.Builder()
+        .request(Request.Builder().url("http://somedomain/foo").build())
+        .protocol(Protocol.HTTP_1_1)
+        .code(200)
+        .message("OK")
+        .body(responseBody)
+        .build()
+  }
+
+  @Test
+  fun testInvalidateDuringResponseBodyDownloadCancelsAndSuppressesEvents() {
+    val call = mock<Call>()
+    whenever(httpClient.newCall(any())).thenReturn(call)
+
+    networkingModule.sendRequest(
+        "GET",
+        "http://somedomain/foo",
+        1.0,
+        JavaOnlyArray.of(),
+        null,
+        "text",
+        false,
+        0.0,
+        false,
+    )
+
+    val callbackCaptor = argumentCaptor<Callback>()
+    verify(call).enqueue(callbackCaptor.capture())
+
+    callbackCaptor.firstValue.onResponse(call, createInvalidatingResponse())
+
+    okHttpCallUtil.verify { OkHttpCallUtil.cancelTag(any(), eq(1)) }
+    verify(context, times(1)).emitDeviceEvent(eq("didReceiveNetworkResponse"), anyOrNull())
+    verify(context, never()).emitDeviceEvent(eq("didReceiveNetworkData"), anyOrNull())
+    verify(context, never()).emitDeviceEvent(eq("didCompleteNetworkResponse"), anyOrNull())
+  }
+
+  @Test
+  fun testInvalidateDuringResponseBodyIOExceptionSuppressesErrorEvent() {
+    val call = mock<Call>()
+    whenever(httpClient.newCall(any())).thenReturn(call)
+
+    networkingModule.sendRequest(
+        "GET",
+        "http://somedomain/foo",
+        1.0,
+        JavaOnlyArray.of(),
+        null,
+        "text",
+        false,
+        0.0,
+        false,
+    )
+
+    val callbackCaptor = argumentCaptor<Callback>()
+    verify(call).enqueue(callbackCaptor.capture())
+
+    callbackCaptor.firstValue.onResponse(call, createInvalidatingResponse(throwOnRead = true))
+
+    okHttpCallUtil.verify { OkHttpCallUtil.cancelTag(any(), eq(1)) }
+    verify(context, never()).emitDeviceEvent(eq("didReceiveNetworkData"), anyOrNull())
+    verify(context, never()).emitDeviceEvent(eq("didCompleteNetworkResponse"), anyOrNull())
+  }
+
+  @Test
+  fun testInvalidateDuringIncrementalTextResponseSuppressesRemainingEvents() {
+    val call = mock<Call>()
+    whenever(httpClient.newCall(any())).thenReturn(call)
+
+    networkingModule.sendRequest(
+        "GET",
+        "http://somedomain/foo",
+        1.0,
+        JavaOnlyArray.of(),
+        null,
+        "text",
+        true,
+        0.0,
+        false,
+    )
+
+    val callbackCaptor = argumentCaptor<Callback>()
+    verify(call).enqueue(callbackCaptor.capture())
+
+    callbackCaptor.firstValue.onResponse(call, createInvalidatingResponse())
+
+    okHttpCallUtil.verify { OkHttpCallUtil.cancelTag(any(), eq(1)) }
+    verify(context, never()).emitDeviceEvent(eq("didReceiveNetworkIncrementalData"), anyOrNull())
+    verify(context, never()).emitDeviceEvent(eq("didCompleteNetworkResponse"), anyOrNull())
+  }
+
+  @Test
+  fun testInvalidateDuringResponseHandlerDownloadSuppressesEvents() {
+    val call = mock<Call>()
+    whenever(httpClient.newCall(any())).thenReturn(call)
+
+    val blobHandler =
+        object : NetworkingModule.ResponseHandler {
+          override fun supports(responseType: String): Boolean = responseType == "blob"
+
+          override fun toResponseData(data: ByteArray): WritableMap = JavaOnlyMap()
+        }
+    networkingModule.addResponseHandler(blobHandler)
+
+    networkingModule.sendRequest(
+        "GET",
+        "http://somedomain/foo",
+        1.0,
+        JavaOnlyArray.of(),
+        null,
+        "blob",
+        false,
+        0.0,
+        false,
+    )
+
+    val callbackCaptor = argumentCaptor<Callback>()
+    verify(call).enqueue(callbackCaptor.capture())
+
+    callbackCaptor.firstValue.onResponse(call, createInvalidatingResponse())
+
+    okHttpCallUtil.verify { OkHttpCallUtil.cancelTag(any(), eq(1)) }
+    verify(context, never()).emitDeviceEvent(eq("didReceiveNetworkData"), anyOrNull())
+    verify(context, never()).emitDeviceEvent(eq("didCompleteNetworkResponse"), anyOrNull())
+  }
+
+  @Test
+  fun testSendRequestAfterInvalidateDoesNotEnqueueCall() {
+    networkingModule.invalidate()
+
+    networkingModule.sendRequest(
+        "GET",
+        "http://somedomain/foo",
+        1.0,
+        JavaOnlyArray.of(),
+        null,
+        "text",
+        false,
+        0.0,
+        false,
+    )
+
+    verify(httpClient, never()).newCall(any())
+    verify(context, never()).emitDeviceEvent(any(), anyOrNull())
   }
 }
 

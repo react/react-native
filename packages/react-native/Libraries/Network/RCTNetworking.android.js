@@ -33,9 +33,20 @@ function convertHeadersMapToArray(headers: HeadersMap): Array<Header> {
   return headerArray;
 }
 
-let _requestId = 1;
+// Maximum positive signed 32-bit integer (matches Java `int` in NetworkingModule
+// and fits in `uint32_t` in ReactCxxPlatform).
+const MAX_REQUEST_ID = 0x7fffffff;
+
+// Start at a random offset in [1, MAX_REQUEST_ID] instead of 1 so a newly
+// created JS runtime (e.g. after reload) does not immediately reuse request IDs
+// that may still be in flight from a previous runtime.
+let _requestId: number =
+  (Math.floor(Math.random() * MAX_REQUEST_ID) % MAX_REQUEST_ID) + 1;
+
 function generateRequestId(): number {
-  return _requestId++;
+  const requestId = _requestId;
+  _requestId = _requestId >= MAX_REQUEST_ID ? 1 : _requestId + 1;
+  return requestId;
 }
 
 const emitter = new NativeEventEmitter<RCTNetworkingEventDefinitions>(
