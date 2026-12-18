@@ -25,6 +25,7 @@ const {
   quoteIfNeeded,
   removeArrayMembersByUuid,
   removeArrayStringValues,
+  removeCocoaPodsIntegration,
   removeDanglingJavaScriptCoreRef,
   removeEmptyPodsGroup,
   removeField,
@@ -740,5 +741,172 @@ describe('removeDanglingJavaScriptCoreRef', () => {
     const once = removeDanglingJavaScriptCoreRef(WITH_DANGLING_JSC);
     const twice = removeDanglingJavaScriptCoreRef(once);
     expect(twice).toBe(once);
+  });
+});
+
+describe('removeCocoaPodsIntegration', () => {
+  // private/helloworld's project after `pod install`: two targets, six [CP]
+  // phases, two libPods archives and four Pods xcconfigs.
+  const COCOAPODS_PBXPROJ = fs.readFileSync(
+    path.join(__dirname, '__fixtures__', 'cocoapods-app.pbxproj'),
+    'utf8',
+  );
+  const COCOAPODS_UUIDS = [
+    // [CP] shell script phases
+    'A55EABD7B0C7F3A422A6CC61',
+    'F6A41C54EA430FDDC6A6ED99',
+    'A44ED3CC3037C88F69E3AF15',
+    'C38B50BA6285516D6DCD4F65',
+    'E235C05ADACE081382539298',
+    'D32CB2BA406E97DB62F51C6B',
+    // libPods build files and file references
+    'C5E681697D864CB241D83EFA',
+    'F139D3B2B0DB3E81C6EC8497',
+    '7A8E5ECDA77F0C61C263AE4C',
+    '3E4454510AD252A40B7E239F',
+    // Pods xcconfig file references
+    '3B4392A12AC88292D35C810B',
+    '5709B34CF0A7D63546082F79',
+    '5B7EB9410499542E8C5724F5',
+    '89C6BE57DB24E9ADA2F236DE',
+    // Pods group
+    'BBD78D7AC51CEA395F1C20DB',
+  ];
+
+  // The input minus every line that names one of `uuids`, and minus the body
+  // of every multi-line object those lines open.
+  function withoutLinesNaming(text, uuids) {
+    const kept = [];
+    let inRemovedObject = false;
+    for (const line of text.split('\n')) {
+      if (inRemovedObject) {
+        inRemovedObject = line !== '\t\t};';
+      } else if (uuids.some(uuid => line.includes(uuid))) {
+        inRemovedObject = line.endsWith('= {');
+      } else {
+        kept.push(line);
+      }
+    }
+    return kept.join('\n');
+  }
+
+  let deintegrated;
+  beforeAll(() => {
+    deintegrated = removeCocoaPodsIntegration(COCOAPODS_PBXPROJ);
+  });
+
+  it('removes the CocoaPods build integration', () => {
+    expect(deintegrated).not.toContain('[CP]');
+    expect(deintegrated).not.toContain('libPods');
+    expect(deintegrated).not.toContain('Pods-');
+    expect(deintegrated).not.toContain('/* Pods */');
+    expect(deintegrated).not.toContain('baseConfigurationReference');
+    expect(deintegrated).not.toMatch(/\bPods[-/][^\n]*\.xcconfig\b/);
+  });
+
+  it('keeps the other build phases of both targets', () => {
+    const phases = targetUuid => {
+      const target = findObjectByUuid(deintegrated, targetUuid);
+      return findField(deintegrated, target, 'buildPhases').value;
+    };
+    expect(phases('00E356ED1AD99517003FC87E')).toBe(
+      [
+        '(',
+        '\t\t\t\t00E356EA1AD99517003FC87E /* Sources */,',
+        '\t\t\t\t00E356EB1AD99517003FC87E /* Frameworks */,',
+        '\t\t\t\t00E356EC1AD99517003FC87E /* Resources */,',
+        '\t\t\t)',
+      ].join('\n'),
+    );
+    expect(phases('13B07F861A680F5B00A75B9A')).toBe(
+      [
+        '(',
+        '\t\t\t\t13B07F871A680F5B00A75B9A /* Sources */,',
+        '\t\t\t\t13B07F8C1A680F5B00A75B9A /* Frameworks */,',
+        '\t\t\t\t13B07F8E1A680F5B00A75B9A /* Resources */,',
+        '\t\t\t\t00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,',
+        '\t\t\t)',
+      ].join('\n'),
+    );
+  });
+
+  it('removes only the CocoaPods objects and the lines that reference them', () => {
+    expect(deintegrated).toBe(
+      withoutLinesNaming(COCOAPODS_PBXPROJ, COCOAPODS_UUIDS),
+    );
+  });
+
+  it('is idempotent', () => {
+    expect(removeCocoaPodsIntegration(deintegrated)).toBe(deintegrated);
+  });
+
+  it('returns a project without CocoaPods unchanged', () => {
+    expect(removeCocoaPodsIntegration(PLAIN_PBXPROJ)).toBe(PLAIN_PBXPROJ);
+  });
+
+  it('removes [CP-User] phases and the unprefixed phase names of old CocoaPods versions', () => {
+    const variant = COCOAPODS_PBXPROJ.replaceAll(
+      '[CP] Check Pods Manifest.lock',
+      'Check Pods Manifest.lock',
+    ).replaceAll(
+      '[CP] Embed Pods Frameworks',
+      '[CP-User] Embed Pods Frameworks',
+    );
+
+    expect(removeCocoaPodsIntegration(variant)).toBe(deintegrated);
+  });
+
+  it('removes Pods frameworks linked under use_frameworks!', () => {
+    const variant = COCOAPODS_PBXPROJ.replaceAll(
+      'libPods-HelloWorld.a',
+      'Pods_HelloWorld.framework',
+    );
+
+    expect(removeCocoaPodsIntegration(variant)).toBe(deintegrated);
+  });
+
+  it('keeps a [CP]-looking name on an object that is not a shell script phase', () => {
+    const variant = COCOAPODS_PBXPROJ.replace(
+      'name = Libraries;',
+      'name = "[CP] Libraries";',
+    );
+
+    expect(removeCocoaPodsIntegration(variant)).toContain(
+      'name = "[CP] Libraries";',
+    );
+  });
+
+  it("keeps the app's own xcconfigs", () => {
+    const fileRef = (uuid, file) =>
+      `\t\t${uuid} /* ${file} */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ${file}; sourceTree = "<group>"; };`;
+    const configRef = fileRef('CC0000000000000000000001', 'Config.xcconfig');
+    const spmRef = fileRef(
+      'CC0000000000000000000002',
+      'ReactNativeSPM.xcconfig',
+    );
+    const variant = COCOAPODS_PBXPROJ.replace(
+      '/* End PBXFileReference section */',
+      `${configRef}\n${spmRef}\n/* End PBXFileReference section */`,
+    )
+      .replace(
+        '5B7EB9410499542E8C5724F5 /* Pods-HelloWorld-HelloWorldTests.debug.xcconfig */;',
+        'CC0000000000000000000001 /* Config.xcconfig */;',
+      )
+      .replace(
+        '3B4392A12AC88292D35C810B /* Pods-HelloWorld.debug.xcconfig */;',
+        'CC0000000000000000000002 /* ReactNativeSPM.xcconfig */;',
+      );
+
+    const result = removeCocoaPodsIntegration(variant);
+
+    expect(result).toContain(configRef);
+    expect(result).toContain(spmRef);
+    expect(result).toContain(
+      'baseConfigurationReference = CC0000000000000000000001 /* Config.xcconfig */;',
+    );
+    expect(result).toContain(
+      'baseConfigurationReference = CC0000000000000000000002 /* ReactNativeSPM.xcconfig */;',
+    );
+    expect(result).not.toMatch(/\bPods[-/][^\n]*\.xcconfig\b/);
   });
 });

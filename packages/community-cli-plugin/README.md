@@ -112,7 +112,7 @@ npx @react-native-community/cli spm [action] [options]
 | `--yes` | Skip the dirty-pbxproj confirmation prompt. |
 | `--xcodeproj <path>` | **[add]** Path to the `.xcodeproj` to inject SPM packages into (disambiguates when several exist). |
 | `--productName <string>` | **[add]** App target to inject into (disambiguates when several exist). |
-| `--deintegrate` | **[add]** Run `pod deintegrate` and strip React Native from the Podfile before injecting (CocoaPods → SwiftPM migration). |
+| `--deintegrate` | **[add]** Remove the CocoaPods integration from the `.xcodeproj` before injecting (CocoaPods → SwiftPM migration). Uses `pod deintegrate` when CocoaPods is installed; CocoaPods is not required. The Podfile is kept. |
 | `--artifacts <path>` | **[advanced]** Local artifact root containing complete `debug/` and `release/` slots. |
 | `--download <string>` | **[advanced]** Artifact download policy: `auto` (default), `skip`, or `force`. |
 | `--skipCodegen` | **[advanced]** Skip the react-native codegen step. |

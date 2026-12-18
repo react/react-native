@@ -14,9 +14,11 @@
 // and the autolinking config command (spawnSync → npx) fails fast instead of
 // reaching the network. A test that sets mockAutolinkingSourceDir lets the
 // config command succeed instead, so `main` gets far enough to write
-// build/generated/ — what "refuses before any change" has to rule out. git and
+// build/generated/ — what "refuses before any change" has to rule out. A test
+// that sets mockPodMissing runs as if CocoaPods were not installed. git and
 // everything else run for real.
 const mockPodCalls = [];
+let mockPodMissing = false;
 let mockAutolinkingSourceDir = null;
 jest.mock('node:child_process', () => {
   const actual = jest.requireActual('node:child_process');
@@ -25,6 +27,11 @@ jest.mock('node:child_process', () => {
     execFileSync: (command, args, options) => {
       if (command === 'pod') {
         mockPodCalls.push(args);
+        if (mockPodMissing) {
+          throw Object.assign(new Error('spawnSync pod ENOENT'), {
+            code: 'ENOENT',
+          });
+        }
         return '';
       }
       return actual.execFileSync(command, args, options);
@@ -812,6 +819,7 @@ describe('CocoaPods conversion', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     process.exitCode = undefined;
+    mockPodMissing = false;
     mockAutolinkingSourceDir = null;
     mockInjectorCalls = null;
     mockInjectorRefusal = null;
@@ -876,8 +884,11 @@ describe('CocoaPods conversion', () => {
   describe('add --deintegrate', () => {
     it('runs `pod deintegrate` and leaves the Podfile byte-identical, with no Podfile.bak', () => {
       fs.writeFileSync(podfilePath, STOCK_PODFILE);
+      const xcodeproj = mkXcodeproj(appRoot, 'MyApp.xcodeproj', {
+        cocoapods: true,
+      });
 
-      runDeintegrate(appRoot);
+      runDeintegrate(appRoot, xcodeproj);
 
       expect(mockPodCalls).toContainEqual(['deintegrate']);
       expect(fs.readFileSync(podfilePath, 'utf8')).toBe(STOCK_PODFILE);
@@ -932,6 +943,114 @@ describe('CocoaPods conversion', () => {
 
       expect(process.exitCode).toBe(1);
       expectCocoaPodsAdvice();
+    });
+
+    describe('without CocoaPods installed', () => {
+      const COCOAPODS_PBXPROJ = fs.readFileSync(
+        path.join(__dirname, '__fixtures__', 'cocoapods-app.pbxproj'),
+        'utf8',
+      );
+
+      beforeEach(() => {
+        mockPodMissing = true;
+      });
+
+      function mkCocoaPodsXcodeproj(pbxproj = COCOAPODS_PBXPROJ) {
+        const xcodeproj = path.join(appRoot, 'MyApp.xcodeproj');
+        fs.mkdirSync(xcodeproj);
+        fs.writeFileSync(path.join(xcodeproj, 'project.pbxproj'), pbxproj);
+        return xcodeproj;
+      }
+
+      it('removes the CocoaPods references from the project itself and leaves every CocoaPods file on disk', () => {
+        const xcodeproj = mkCocoaPodsXcodeproj();
+        fs.writeFileSync(podfilePath, STOCK_PODFILE);
+        fs.writeFileSync(path.join(appRoot, 'Podfile.lock'), 'PODS:\n');
+        fs.mkdirSync(path.join(appRoot, 'Pods'));
+        fs.mkdirSync(path.join(appRoot, 'MyApp.xcworkspace'));
+
+        runDeintegrate(appRoot, xcodeproj);
+
+        const pbxproj = fs.readFileSync(
+          path.join(xcodeproj, 'project.pbxproj'),
+          'utf8',
+        );
+        expect(pbxproj).not.toContain('[CP]');
+        expect(pbxproj).not.toMatch(/\bPods[-/][^\n]*\.xcconfig\b/);
+        expect(output(logSpy)).toMatch(/CocoaPods is not installed/);
+        expect(mockPodCalls).not.toContainEqual(['deintegrate']);
+        expect(fs.readFileSync(podfilePath, 'utf8')).toBe(STOCK_PODFILE);
+        expect(fs.existsSync(path.join(appRoot, 'Podfile.lock'))).toBe(true);
+        expect(fs.existsSync(path.join(appRoot, 'Pods'))).toBe(true);
+        expect(fs.existsSync(path.join(appRoot, 'MyApp.xcworkspace'))).toBe(
+          true,
+        );
+      });
+
+      it('converts a CocoaPods-integrated project', async () => {
+        mkCocoaPodsXcodeproj();
+        fs.writeFileSync(podfilePath, STOCK_PODFILE);
+
+        await runAdd('--deintegrate');
+
+        expect(process.exitCode).toBeUndefined();
+        expect(mockInjectorCalls).toHaveLength(1);
+        expect(mockPodCalls).not.toContainEqual(['deintegrate']);
+        expect(fs.readFileSync(podfilePath, 'utf8')).toBe(STOCK_PODFILE);
+      });
+
+      it('changes nothing and says how to finish by hand when references it does not know remain', async () => {
+        // CocoaPods 1.16 points a build configuration at its xcconfig through a
+        // synchronized folder (Xcode 16) instead of a file reference.
+        const pbxproj = COCOAPODS_PBXPROJ.replace(
+          '\t\t\tbaseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-HelloWorld.debug.xcconfig */;\n',
+          '\t\t\tbaseConfigurationReferenceAnchor = DD0000000000000000000001 /* Pods */;\n' +
+            '\t\t\tbaseConfigurationReferenceRelativePath = "Target Support Files/Pods-HelloWorld/Pods-HelloWorld.debug.xcconfig";\n',
+        );
+        const xcodeproj = mkCocoaPodsXcodeproj(pbxproj);
+        fs.writeFileSync(podfilePath, STOCK_PODFILE);
+
+        await runAdd('--deintegrate');
+
+        expect(process.exitCode).toBe(1);
+        expect(
+          fs.readFileSync(path.join(xcodeproj, 'project.pbxproj'), 'utf8'),
+        ).toBe(pbxproj);
+        expect(errors()).toMatch(/[Ii]nstall CocoaPods/);
+        expect(errors()).toMatch(/by hand/);
+        expect(errors()).not.toContain('--deintegrate');
+        expect(output(logSpy)).not.toMatch(/CocoaPods is not installed/);
+        expect(mockInjectorCalls).toEqual([]);
+      });
+
+      it('changes nothing and says nothing about CocoaPods on a project without it', () => {
+        const xcodeproj = mkXcodeproj(appRoot, 'MyApp.xcodeproj');
+        const pbxprojPath = path.join(xcodeproj, 'project.pbxproj');
+        const pbxproj = fs.readFileSync(pbxprojPath, 'utf8');
+
+        runDeintegrate(appRoot, xcodeproj);
+
+        expect(fs.readFileSync(pbxprojPath, 'utf8')).toBe(pbxproj);
+        expect(output(logSpy)).not.toMatch(/CocoaPods is not installed/);
+        expect(process.exitCode).toBeUndefined();
+      });
+    });
+
+    it('leaves the project to `pod deintegrate` when CocoaPods is installed', () => {
+      const xcodeproj = path.join(appRoot, 'MyApp.xcodeproj');
+      const pbxprojPath = path.join(xcodeproj, 'project.pbxproj');
+      const pbxproj = fs.readFileSync(
+        path.join(__dirname, '__fixtures__', 'cocoapods-app.pbxproj'),
+        'utf8',
+      );
+      fs.mkdirSync(xcodeproj);
+      fs.writeFileSync(pbxprojPath, pbxproj);
+
+      runDeintegrate(appRoot, xcodeproj);
+
+      expect(mockPodCalls).toContainEqual(['deintegrate']);
+      expect(fs.readFileSync(pbxprojPath, 'utf8')).toBe(pbxproj);
+      expect(output(logSpy)).not.toMatch(/CocoaPods is not installed/);
     });
 
     describe('on a project with uncommitted changes', () => {

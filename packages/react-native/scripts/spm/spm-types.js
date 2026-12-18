@@ -26,7 +26,8 @@ export type SetupArgs = {
   // `add` target selection: which app target (when several) and which project.
   productName: string | null,
   xcodeprojPath: string | null,
-  // `add`: run `pod deintegrate` before injecting. The Podfile is kept.
+  // `add`: remove the CocoaPods integration before injecting, with
+  // `pod deintegrate` when CocoaPods is installed. The Podfile is kept.
   deintegrate: boolean,
   // Skip the single remaining confirmation (the add/update dirty-pbxproj
   // warning). Non-TTY auto-proceeds regardless (git is the safety net).
