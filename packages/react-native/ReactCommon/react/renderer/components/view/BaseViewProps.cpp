@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/view/BackgroundImagePropsConversions.h>
 #include <react/renderer/components/view/BoxShadowPropsConversions.h>
 #include <react/renderer/components/view/FilterPropsConversions.h>
@@ -253,6 +254,42 @@ BaseViewProps::BaseViewProps(
               sourceProps.backgroundRepeat,
               {}),
           {})),
+      maskImage(
+          ReactNativeFeatureFlags::enableCppPropsIteratorSetter()
+              ? sourceProps.maskImage
+              : convertRawProp(
+                    context,
+                    rawProps,
+                    "maskImage",
+                    sourceProps.maskImage,
+                    {})),
+      maskSize(
+          ReactNativeFeatureFlags::enableCppPropsIteratorSetter()
+              ? sourceProps.maskSize
+              : convertRawProp(
+                    context,
+                    rawProps,
+                    "maskSize",
+                    sourceProps.maskSize,
+                    {})),
+      maskPosition(
+          ReactNativeFeatureFlags::enableCppPropsIteratorSetter()
+              ? sourceProps.maskPosition
+              : convertRawProp(
+                    context,
+                    rawProps,
+                    "maskPosition",
+                    sourceProps.maskPosition,
+                    {})),
+      maskRepeat(
+          ReactNativeFeatureFlags::enableCppPropsIteratorSetter()
+              ? sourceProps.maskRepeat
+              : convertRawProp(
+                    context,
+                    rawProps,
+                    "maskRepeat",
+                    sourceProps.maskRepeat,
+                    {})),
       mixBlendMode(convertRawProp(
           context,
           rawProps,
@@ -405,6 +442,10 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(filter);
     RAW_SET_PROP_SWITCH_CASE_BASIC(boxShadow);
     RAW_SET_PROP_SWITCH_CASE_BASIC(mixBlendMode);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(maskImage);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(maskSize);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(maskPosition);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(maskRepeat);
     // events field
     VIEW_EVENT_CASE(PointerEnter);
     VIEW_EVENT_CASE(PointerEnterCapture);
@@ -635,6 +676,8 @@ SharedDebugStringConvertibleList BaseViewProps::getDebugProps() const {
               "backgroundImage",
               backgroundImage,
               defaultBaseViewProps.backgroundImage),
+          debugStringConvertibleItem(
+              "maskImage", maskImage, defaultBaseViewProps.maskImage),
           debugStringConvertibleItem(
               "experimental_onSafeAreaInsetsChange",
               onSafeAreaInsetsChange,

@@ -129,6 +129,7 @@ using facebook::react::TelemetryDuration = std::chrono::nanoseconds;
 using facebook::react::TelemetryTimePoint = facebook::react::TelemetryClock::time_point;
 using facebook::react::Touch = HostPlatformTouch;
 using facebook::react::Touches = std::unordered_set<facebook::react::Touch, facebook::react::Touch::Hasher, facebook::react::Touch::Comparator>;
+using facebook::react::TurboModuleProviderFunctionType = std::function<std::shared_ptr<facebook::react::TurboModule>(const std::string& name)>;
 using facebook::react::TurboModuleProviderFunctionTypeWithRuntime = std::function<std::shared_ptr<facebook::react::TurboModule>(facebook::jsi::Runtime& runtime, const std::string& name)>;
 using facebook::react::ValueFactory = std::function<facebook::jsi::Value(facebook::jsi::Runtime& runtime)>;
 using facebook::react::ViewEventEmitter = HostPlatformViewEventEmitter;
@@ -403,9 +404,13 @@ class facebook::react::BaseViewProps : public facebook::react::YogaStylableProps
   public static facebook::react::Transform resolveTransform(const facebook::react::Size& frameSize, const facebook::react::Transform& transform, const facebook::react::TransformOrigin& transformOrigin);
   public std::optional<int> zIndex;
   public std::vector<facebook::react::BackgroundImage> backgroundImage;
+  public std::vector<facebook::react::BackgroundImage> maskImage;
   public std::vector<facebook::react::BackgroundPosition> backgroundPosition;
+  public std::vector<facebook::react::BackgroundPosition> maskPosition;
   public std::vector<facebook::react::BackgroundRepeat> backgroundRepeat;
+  public std::vector<facebook::react::BackgroundRepeat> maskRepeat;
   public std::vector<facebook::react::BackgroundSize> backgroundSize;
+  public std::vector<facebook::react::BackgroundSize> maskSize;
   public std::vector<facebook::react::BoxShadow> boxShadow;
   public std::vector<facebook::react::FilterFunction> filter;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
@@ -1047,6 +1052,9 @@ class facebook::react::ShadowNode : public facebook::react::Sealable, public fac
   public std::shared_ptr<facebook::react::ShadowNode> cloneMultiple(const std::unordered_set<std::shared_ptr<const facebook::react::ShadowNodeFamily>>& familiesToUpdate, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode, const facebook::react::ShadowNodeFragment& fragment)>& callback) const;
   public std::shared_ptr<facebook::react::ShadowNode> cloneTree(const facebook::react::ShadowNodeFamily& shadowNodeFamily, const std::function<std::shared_ptr<facebook::react::ShadowNode>(const facebook::react::ShadowNode& oldShadowNode)>& callback) const;
   public using AncestorList = std::vector<std::pair<std::reference_wrapper<const facebook::react::ShadowNode>, int>>;
+  public using SharedListOfShared = std::shared_ptr<const std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>;
+  public using UnsharedListOfShared = std::shared_ptr<std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>;
+  public using UnsharedListOfWeak = std::shared_ptr<std::vector<std::weak_ptr<const facebook::react::ShadowNode>>>;
   public virtual const facebook::react::LayoutableShadowNode* asLayoutable() const;
   public virtual void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& child);
   public virtual void completeClone(const facebook::react::ShadowNode&, const facebook::react::ShadowNodeFragment&);
@@ -1184,7 +1192,7 @@ class facebook::react::TurboModule : public facebook::jsi::HostObject {
 }
 
 struct facebook::react::TurboModule::MethodMetadata {
-  public facebook::jsi::Value(*invoker)(facebook::jsi::Runtime &rt, facebook::react::TurboModule &turboModule, const facebook::jsi::Value *args, size_t count);
+  public facebook::jsi::Value(*) invoker(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value *args, size_t count);
   public size_t argCount;
 }
 
@@ -1201,11 +1209,19 @@ class facebook::react::ValueFactoryEventPayload : public facebook::react::EventP
 
 class facebook::react::ViewComponentDescriptor : public facebook::react::ConcreteComponentDescriptor<facebook::react::ViewShadowNode> {
   public ViewComponentDescriptor(const facebook::react::ComponentDescriptorParameters& parameters);
+  public virtual void adopt(facebook::react::ShadowNode& shadowNode) const override;
 }
 
-class facebook::react::ViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ViewComponentName, facebook::react::ViewProps, facebook::react::ViewEventEmitter> {
+class facebook::react::ViewShadowNode : public facebook::react::ConcreteViewShadowNode<facebook::react::ViewComponentName, facebook::react::ViewProps, facebook::react::ViewEventEmitter, facebook::react::ViewState> {
   public ViewShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ViewShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
+  public void setImageManager(const std::shared_ptr<facebook::react::ImageManager>& imageManager);
+}
+
+class facebook::react::ViewState {
+  public ViewState() = default;
+  public ViewState(std::vector<facebook::react::BackgroundImageURLRequest> backgroundImageRequests);
+  public const std::vector<facebook::react::BackgroundImageURLRequest>& getBackgroundImageRequests() const;
 }
 
 class facebook::react::YogaLayoutableShadowNode : public facebook::react::LayoutableShadowNode {
@@ -1219,7 +1235,7 @@ class facebook::react::YogaLayoutableShadowNode : public facebook::react::Layout
   public using Shared = std::shared_ptr<const facebook::react::YogaLayoutableShadowNode>;
   public virtual bool getIsLayoutClean() const override;
   public virtual void appendChild(const std::shared_ptr<const facebook::react::ShadowNode>& child) override;
-  public virtual void completeClone(const facebook::react::ShadowNode&, const facebook::react::ShadowNodeFragment&) override;
+  public virtual void completeClone(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment) override;
   public virtual void dirtyLayout() override;
   public virtual void layout(facebook::react::LayoutContext layoutContext) override;
   public virtual void layoutTree(facebook::react::LayoutContext layoutContext, facebook::react::LayoutConstraints layoutConstraints) override;
@@ -1667,6 +1683,12 @@ struct facebook::react::AccessibilityValue {
   public std::optional<int> min;
   public std::optional<int> now;
   public std::optional<std::string> text;
+}
+
+struct facebook::react::BackgroundImageURLRequest {
+  public bool operator==(const facebook::react::BackgroundImageURLRequest& rhs) const;
+  public facebook::react::ImageSource imageSource;
+  public std::shared_ptr<facebook::react::ImageRequest> imageRequest;
 }
 
 struct facebook::react::BackgroundPosition {
