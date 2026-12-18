@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b0752eb03cef1be5e575a7c89bb2d198>>
+ * @generated SignedSource<<08bb6b7d76b8b0ef8c31a41b36680d87>>
  */
 
 /**
@@ -125,6 +125,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = accessor.enableCustomFocusSearchOnClippedElementsAndroid()
+
+  /**
+   * Runs inspector (debugger) related code on a dedicated queue on iOS.
+   */
+  @JvmStatic
+  public fun enableDedicatedInspectorQueueOnIOS(): Boolean = accessor.enableDedicatedInspectorQueueOnIOS()
 
   /**
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.

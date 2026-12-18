@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
+ * @generated SignedSource<<cfbe8db550c0588583a565d09302d260>>
  */
 
 /**
@@ -88,6 +88,10 @@ bool ReactNativeFeatureFlags::enableCppPropsIteratorSetter() {
 
 bool ReactNativeFeatureFlags::enableCustomFocusSearchOnClippedElementsAndroid() {
   return getAccessor().enableCustomFocusSearchOnClippedElementsAndroid();
+}
+
+bool ReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS() {
+  return getAccessor().enableDedicatedInspectorQueueOnIOS();
 }
 
 bool ReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync() {

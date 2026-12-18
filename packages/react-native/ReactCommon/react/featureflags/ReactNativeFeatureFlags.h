@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e61465736fdceec76487348fc264a0e9>>
+ * @generated SignedSource<<d6f09e3934b9c00f351a8f430d9254ea>>
  */
 
 /**
@@ -120,6 +120,11 @@ class ReactNativeFeatureFlags {
    * This enables the fabric implementation of focus search so that we can focus clipped elements
    */
   RN_EXPORT static bool enableCustomFocusSearchOnClippedElementsAndroid();
+
+  /**
+   * Runs inspector (debugger) related code on a dedicated queue on iOS.
+   */
+  RN_EXPORT static bool enableDedicatedInspectorQueueOnIOS();
 
   /**
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
