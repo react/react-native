@@ -14,6 +14,7 @@ const {
   buildPhaseOrder,
   buildSyncAutolinkingScript,
   generateReactNativeXcconfig,
+  injectOrCreateScheme,
   injectSpmIntoPbxproj,
   planInjection,
 } = require('../generate-spm-xcodeproj');
@@ -1569,5 +1570,132 @@ describe('injectSpmIntoPbxproj — invariants', () => {
     }
     // Deterministic across runs.
     expect(inject(PLAIN).injectedUuids).toEqual(injectedUuids);
+  });
+});
+
+describe('injectOrCreateScheme', () => {
+  let tmpDir;
+  let xcodeprojDir;
+  let schemesDir;
+
+  function minimalSchemeXml(targetUuid, name) {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<Scheme version = "1.7">
+   <BuildAction>
+      <BuildActionEntries>
+         <BuildActionEntry>
+            <BuildableReference
+               BlueprintIdentifier = "${targetUuid}"
+               BlueprintName = "${name}">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+</Scheme>
+`;
+  }
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-scheme-test-'));
+    xcodeprojDir = path.join(tmpDir, 'Example.xcodeproj');
+    schemesDir = path.join(xcodeprojDir, 'xcshareddata', 'xcschemes');
+    fs.mkdirSync(schemesDir, {recursive: true});
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  });
+
+  it('prefers the same-named app scheme over a companion scheme referencing the same target', () => {
+    const companionPath = path.join(schemesDir, 'Companion.xcscheme');
+    const appSchemePath = path.join(schemesDir, 'Example.xcscheme');
+    const companionXml = minimalSchemeXml('APP_TARGET_UUID', 'Companion');
+    const appXml = minimalSchemeXml('APP_TARGET_UUID', 'Example');
+    fs.writeFileSync(companionPath, companionXml, 'utf8');
+    fs.writeFileSync(appSchemePath, appXml, 'utf8');
+
+    // Pin directory order across filesystems so Companion.xcscheme comes first.
+    const readdirSpy = jest
+      .spyOn(fs, 'readdirSync')
+      .mockReturnValue(['Companion.xcscheme', 'Example.xcscheme']);
+    try {
+      const result = injectOrCreateScheme(xcodeprojDir, {
+        appName: 'Example',
+        targetUuid: 'APP_TARGET_UUID',
+        projName: 'Example',
+        syncScript: 'SYNC_SCRIPT',
+      });
+
+      expect(result).toEqual({status: 'updated', file: 'Example.xcscheme'});
+      expect(fs.readFileSync(appSchemePath, 'utf8')).toContain('SYNC_SCRIPT');
+      expect(fs.readFileSync(companionPath, 'utf8')).toBe(companionXml);
+
+      const second = injectOrCreateScheme(xcodeprojDir, {
+        appName: 'Example',
+        targetUuid: 'APP_TARGET_UUID',
+        projName: 'Example',
+        syncScript: 'SYNC_SCRIPT',
+      });
+      expect(second).toEqual({status: 'unchanged', file: 'Example.xcscheme'});
+      expect(fs.readFileSync(companionPath, 'utf8')).toBe(companionXml);
+    } finally {
+      readdirSpy.mockRestore();
+    }
+  });
+
+  it('falls back to a custom-named scheme when the same-named scheme does not exist', () => {
+    const customPath = path.join(schemesDir, 'CustomApp.xcscheme');
+    fs.writeFileSync(
+      customPath,
+      minimalSchemeXml('APP_TARGET_UUID', 'Example'),
+      'utf8',
+    );
+
+    const result = injectOrCreateScheme(xcodeprojDir, {
+      appName: 'Example',
+      targetUuid: 'APP_TARGET_UUID',
+      projName: 'Example',
+      syncScript: 'SYNC_SCRIPT',
+    });
+
+    expect(result).toEqual({status: 'updated', file: 'CustomApp.xcscheme'});
+    expect(fs.readFileSync(customPath, 'utf8')).toContain('SYNC_SCRIPT');
+  });
+
+  it('falls back to another matching scheme if the same-named scheme does not reference the target', () => {
+    const unrelatedAppPath = path.join(schemesDir, 'Example.xcscheme');
+    const unrelatedXml = minimalSchemeXml('OTHER_TARGET_UUID', 'Other');
+    const customPath = path.join(schemesDir, 'Staging.xcscheme');
+    fs.writeFileSync(unrelatedAppPath, unrelatedXml, 'utf8');
+    fs.writeFileSync(
+      customPath,
+      minimalSchemeXml('APP_TARGET_UUID', 'Example'),
+      'utf8',
+    );
+
+    const result = injectOrCreateScheme(xcodeprojDir, {
+      appName: 'Example',
+      targetUuid: 'APP_TARGET_UUID',
+      projName: 'Example',
+      syncScript: 'SYNC_SCRIPT',
+    });
+
+    expect(result).toEqual({status: 'updated', file: 'Staging.xcscheme'});
+    expect(fs.readFileSync(customPath, 'utf8')).toContain('SYNC_SCRIPT');
+    expect(fs.readFileSync(unrelatedAppPath, 'utf8')).toBe(unrelatedXml);
+  });
+
+  it('creates a new shared scheme when no existing scheme references the target', () => {
+    const result = injectOrCreateScheme(xcodeprojDir, {
+      appName: 'Example',
+      targetUuid: 'APP_TARGET_UUID',
+      projName: 'Example',
+      syncScript: 'SYNC_SCRIPT',
+    });
+
+    expect(result).toEqual({status: 'created', file: 'Example.xcscheme'});
+    expect(
+      fs.readFileSync(path.join(schemesDir, 'Example.xcscheme'), 'utf8'),
+    ).toContain('SYNC_SCRIPT');
   });
 });
