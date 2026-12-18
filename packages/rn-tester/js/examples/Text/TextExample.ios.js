@@ -15,6 +15,7 @@ import type {RNTesterModule} from '../../types/RNTesterTypes';
 import hotdog from '../../assets/hotdog.jpg';
 import RNTesterText from '../../components/RNTesterText';
 import TextLegend from '../../components/TextLegend';
+import TextCompressedLineHeightExample from './TextCompressedLineHeightExample';
 import {TextInlineViewBaselineExample} from './TextInlineViewBaselineExample';
 import TextSharedExamples from './TextSharedExamples';
 import TextWidthModeExample from './TextWidthModeExample';
@@ -1163,6 +1164,11 @@ const examples = [
         </RNTesterText>
       );
     },
+  },
+  {
+    title: 'Compressed Line Height',
+    name: 'compressedLineHeight',
+    render: (): React.Node => <TextCompressedLineHeightExample />,
   },
   {
     title: 'Toggling Attributes',

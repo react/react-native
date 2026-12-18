@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3fb487deb2b0ffd42d5d7a48bbf661b2>>
+ * @generated SignedSource<<14acf22477023edfdedb43e252b62dd9>>
  */
 
 /**
@@ -306,6 +306,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSCompressedTextFrameAdjustment();
+  }
+
+  bool enableIOSPreparedTextLayout() override {
+    auto value = values_["enableIOSPreparedTextLayout"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSPreparedTextLayout();
   }
 
   bool enableIOSTextBaselineOffsetPerLine() override {

@@ -362,6 +362,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSPreparedTextLayout: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-13',
+        description:
+          'Lays out iOS Text off the main thread when its paragraph state changes, so that its next draw reuses that layout instead of laying the text out again on the main thread.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSTextBaselineOffsetPerLine: {
       defaultValue: false,
       metadata: {
