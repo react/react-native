@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a02ab010580558a417278fc07b511999>>
+ * @generated SignedSource<<4a2befcf0aa497cfb683bc6d5b400831>>
  */
 
 /**
@@ -31,8 +31,6 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun commonTestFlag(): Boolean
 
   @DoNotStrip @JvmStatic public external fun cdpInteractionMetricsEnabled(): Boolean
-
-  @DoNotStrip @JvmStatic public external fun cxxNativeAnimatedEnabled(): Boolean
 
   @DoNotStrip @JvmStatic public external fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean
 

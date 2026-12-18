@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<10e73a8c2af2027f4bce754c677ad839>>
+ * @generated SignedSource<<d57d7a839ca98ae467cb0641402dda4a>>
  */
 
 /**
@@ -41,8 +41,6 @@ class NativeReactNativeFeatureFlags
   bool commonTestFlagWithoutNativeImplementation(jsi::Runtime& runtime);
 
   bool cdpInteractionMetricsEnabled(jsi::Runtime& runtime);
-
-  bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
 
   bool deferPreparedLayoutReactTagsToMountAndroid(jsi::Runtime& runtime);
 

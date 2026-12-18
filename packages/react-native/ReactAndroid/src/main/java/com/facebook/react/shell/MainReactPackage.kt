@@ -9,7 +9,6 @@ package com.facebook.react.shell
 
 import android.annotation.SuppressLint
 import com.facebook.fbreact.specs.NativeAccessibilityInfoSpec
-import com.facebook.fbreact.specs.NativeAnimatedModuleSpec
 import com.facebook.fbreact.specs.NativeAppStateSpec
 import com.facebook.fbreact.specs.NativeAppearanceSpec
 import com.facebook.fbreact.specs.NativeBlobModuleSpec
@@ -32,7 +31,6 @@ import com.facebook.fbreact.specs.NativeToastAndroidSpec
 import com.facebook.fbreact.specs.NativeVibrationSpec
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.ViewManagerOnDemandReactPackage
-import com.facebook.react.animated.NativeAnimatedModule
 import com.facebook.react.bridge.ModuleSpec
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
@@ -107,7 +105,6 @@ import com.facebook.react.views.virtual.view.ReactVirtualViewManager
             ImageLoaderModule::class,
             ImageStoreManager::class,
             IntentModule::class,
-            NativeAnimatedModule::class,
             NetworkingModule::class,
             PermissionsModule::class,
             ReactDevToolsSettingsManagerModule::class,
@@ -141,9 +138,6 @@ constructor(private val config: MainPackageConfig? = null) :
         ImageLoaderModule.NAME -> ImageLoaderModule(reactContext)
         ImageStoreManager.NAME -> ImageStoreManager(reactContext)
         IntentModule.NAME -> IntentModule(reactContext)
-        NativeAnimatedModule.NAME ->
-            if (ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()) null
-            else NativeAnimatedModule(reactContext)
         NetworkingModule.NAME -> NetworkingModule(reactContext)
         PermissionsModule.NAME -> PermissionsModule(reactContext)
         ShareModule.NAME -> ShareModule(reactContext)
@@ -277,7 +271,7 @@ constructor(private val config: MainPackageConfig? = null) :
     // so that startup does not load each module class and read its annotation by reflection.
     // ReactModuleInfoProviderTest checks them against the @ReactModule annotations.
     val moduleMap =
-        listOfNotNull(
+        listOf(
                 turboModuleInfo(
                     NativeAccessibilityInfoSpec.NAME,
                     "com.facebook.react.modules.accessibilityinfo.AccessibilityInfoModule",
@@ -331,12 +325,6 @@ constructor(private val config: MainPackageConfig? = null) :
                     NativeIntentAndroidSpec.NAME,
                     "com.facebook.react.modules.intent.IntentModule",
                 ),
-                if (ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()) null
-                else
-                    turboModuleInfo(
-                        NativeAnimatedModuleSpec.NAME,
-                        "com.facebook.react.animated.NativeAnimatedModule",
-                    ),
                 turboModuleInfo(
                     NativeNetworkingAndroidSpec.NAME,
                     "com.facebook.react.modules.network.NetworkingModule",

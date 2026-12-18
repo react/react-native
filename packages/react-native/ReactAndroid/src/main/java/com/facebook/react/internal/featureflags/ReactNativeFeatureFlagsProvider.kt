@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<841a915ed3c346c2ccee167da6b61572>>
+ * @generated SignedSource<<f6caa8397a2f72c290dff4e68870a56c>>
  */
 
 /**
@@ -26,8 +26,6 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun commonTestFlag(): Boolean
 
   @DoNotStrip public fun cdpInteractionMetricsEnabled(): Boolean
-
-  @DoNotStrip public fun cxxNativeAnimatedEnabled(): Boolean
 
   @DoNotStrip public fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean
 

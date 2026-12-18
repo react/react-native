@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
+ * @generated SignedSource<<da2b631b6c3ab9148da2c1ab2d10978c>>
  */
 
 /**
@@ -32,10 +32,6 @@ bool ReactNativeFeatureFlags::commonTestFlag() {
 
 bool ReactNativeFeatureFlags::cdpInteractionMetricsEnabled() {
   return getAccessor().cdpInteractionMetricsEnabled();
-}
-
-bool ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() {
-  return getAccessor().cxxNativeAnimatedEnabled();
 }
 
 bool ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid() {

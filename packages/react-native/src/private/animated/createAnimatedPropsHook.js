@@ -72,12 +72,6 @@ export default function createAnimatedPropsHook(
     );
 
     useEffect(() => {
-      // With the C++ animated backend, the queue is flushed in a microtask.
-      if (!NativeAnimatedHelper.shouldSignalBatch) {
-        // If multiple components call `flushQueue`, the first one will flush the
-        // queue and subsequent ones will do nothing.
-        NativeAnimatedHelper.API.flushQueue();
-      }
       let drivenAnimationEndedListener: ?EventSubscription = null;
       if (node.__isNative) {
         drivenAnimationEndedListener =
@@ -136,13 +130,6 @@ export default function createAnimatedPropsHook(
           if (node.__isNative) {
             // Check 2: this is an animation driven by native.
             // In native driven animations, this callback is only called once the animation completes.
-            const shouldRemoveJsSync =
-              ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
-            if (isFabricNode && !shouldRemoveJsSync) {
-              // Call `scheduleUpdate` to synchronise Fiber and Shadow tree.
-              // Must not be called in Paper.
-              scheduleUpdate();
-            }
             return;
           }
 

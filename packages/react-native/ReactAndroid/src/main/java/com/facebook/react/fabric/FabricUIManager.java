@@ -226,8 +226,6 @@ public class FabricUIManager
    */
   private volatile boolean mDestroyed = false;
 
-  private volatile boolean mDriveCxxAnimations = false;
-
   private @Nullable ViewTransitionSnapshotManager mViewTransitionSnapshotManager;
 
   private long mDispatchViewUpdatesTime = 0l;
@@ -1635,7 +1633,6 @@ public class FabricUIManager
   // Called from Binding.cpp
   @AnyThread
   public void onAnimationStarted() {
-    mDriveCxxAnimations = true;
     if (ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()) {
       // A C++ animation session may begin while the DISPATCH_UI frame callback is disarmed at
       // idle and no mount items are pending yet; re-arm it for the first tick.
@@ -1645,9 +1642,7 @@ public class FabricUIManager
 
   // Called from Binding.cpp
   @AnyThread
-  public void onAllAnimationsComplete() {
-    mDriveCxxAnimations = false;
-  }
+  public void onAllAnimationsComplete() {}
 
   @Override
   public Map<String, Long> getPerformanceCounters() {
@@ -1848,14 +1843,12 @@ public class FabricUIManager
         }
       }
 
-      // Drive any animations from C++.
-      if ((mDriveCxxAnimations || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled())
-          && mBinding != null) {
-        mBinding.driveCxxAnimations();
-      }
-
-      if (mBinding != null) {
-        mBinding.drainPreallocateViewsQueue();
+      // Read mBinding once: invalidate() can null it from the ReactHost thread mid-frame.
+      FabricUIManagerBinding binding = mBinding;
+      if (binding != null) {
+        // Drive any animations from C++.
+        binding.driveCxxAnimations();
+        binding.drainPreallocateViewsQueue();
       }
 
       try {
@@ -1871,19 +1864,9 @@ public class FabricUIManager
         mIsMountingEnabled = false;
         throw ex;
       } finally {
-        // Keep the Choreographer armed while items remain pending or a C++ animation driver
-        // needs per-frame ticks from this callback (driveCxxAnimations and
-        // driveAnimationBackend run here). Queueing new items re-arms it via
-        // MountItemDispatcher.onItemsQueued, and onAnimationStarted re-arms it when the C++
-        // side begins an animation session. The two flags below drive animations from this
-        // callback unconditionally, so they disable the idle optimization entirely.
-        if (!ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()
-            || mMountItemDispatcher.hasPendingItems()
-            || mDriveCxxAnimations
-            || ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
-            || ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
-          schedule();
-        }
+        // C++ Native Animated drives animations from this callback every frame
+        // (driveCxxAnimations above), so keep the Choreographer armed.
+        schedule();
       }
 
       if (ReactNativeFeatureFlags.useSharedAnimatedBackend() && mBinding != null) {

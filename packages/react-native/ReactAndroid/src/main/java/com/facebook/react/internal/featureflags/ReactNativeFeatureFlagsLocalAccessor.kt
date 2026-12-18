@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<130ba5ae1e7db10d5af4bcadc1abee76>>
+ * @generated SignedSource<<db582cc953d2e47285454b322f7cb68d>>
  */
 
 /**
@@ -26,7 +26,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
 
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
-  private var cxxNativeAnimatedEnabledCache: Boolean? = null
   private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
@@ -148,16 +147,6 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.cdpInteractionMetricsEnabled()
       accessedFeatureFlags.add("cdpInteractionMetricsEnabled")
       cdpInteractionMetricsEnabledCache = cached
-    }
-    return cached
-  }
-
-  override fun cxxNativeAnimatedEnabled(): Boolean {
-    var cached = cxxNativeAnimatedEnabledCache
-    if (cached == null) {
-      cached = currentProvider.cxxNativeAnimatedEnabled()
-      accessedFeatureFlags.add("cxxNativeAnimatedEnabled")
-      cxxNativeAnimatedEnabledCache = cached
     }
     return cached
   }

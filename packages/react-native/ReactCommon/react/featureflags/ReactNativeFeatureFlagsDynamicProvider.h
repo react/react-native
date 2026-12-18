@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c3086d6b10a3b1682d96d7d3c1ccd392>>
+ * @generated SignedSource<<3af78340a778428f4fcf02cad8f6ca61>>
  */
 
 /**
@@ -63,15 +63,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::cdpInteractionMetricsEnabled();
-  }
-
-  bool cxxNativeAnimatedEnabled() override {
-    auto value = values_["cxxNativeAnimatedEnabled"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
   }
 
   bool deferPreparedLayoutReactTagsToMountAndroid() override {

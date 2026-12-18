@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e61465736fdceec76487348fc264a0e9>>
+ * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
  */
 
 /**
@@ -50,11 +50,6 @@ class ReactNativeFeatureFlags {
    * Enable emitting of InteractionEntry live metrics to the debugger. Requires `enableBridgelessArchitecture`.
    */
   RN_EXPORT static bool cdpInteractionMetricsEnabled();
-
-  /**
-   * Use a C++ implementation of Native Animated instead of the platform implementation.
-   */
-  RN_EXPORT static bool cxxNativeAnimatedEnabled();
 
   /**
    * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.

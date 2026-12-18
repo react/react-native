@@ -40,8 +40,6 @@ describe('AnimatedValue', () => {
       'createAnimatedNode',
       'dropAnimatedNode',
       'startListeningToAnimatedNodeValue',
-      'setWaitingForIdentifier',
-      'unsetWaitingForIdentifier',
     ]) {
       jest.spyOn(NativeAnimatedHelper.API, method);
     }
@@ -161,41 +159,6 @@ describe('AnimatedValue', () => {
 
       expect(
         NativeAnimatedHelper.API.startListeningToAnimatedNodeValue,
-      ).toBeCalledTimes(0);
-    });
-  });
-
-  describe('when extractOffset is called', () => {
-    it('flushes changes to native immediately when native', () => {
-      const node = new AnimatedValue(0, {useNativeDriver: true});
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        0,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
-      ).toBeCalledTimes(0);
-
-      node.extractOffset();
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        1,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
-      ).toBeCalledTimes(1);
-    });
-
-    it('does not flush changes when not native', () => {
-      const node = new AnimatedValue(0, {useNativeDriver: false});
-
-      node.extractOffset();
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        0,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
       ).toBeCalledTimes(0);
     });
   });

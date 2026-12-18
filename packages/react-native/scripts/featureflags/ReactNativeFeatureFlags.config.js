@@ -71,17 +71,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    cxxNativeAnimatedEnabled: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2025-03-14',
-        description:
-          'Use a C++ implementation of Native Animated instead of the platform implementation.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'stable',
-    },
     deferPreparedLayoutReactTagsToMountAndroid: {
       defaultValue: false,
       metadata: {

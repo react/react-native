@@ -122,19 +122,12 @@ class FabricUIManagerPullModelTest {
 
           override fun disableEarlyViewCommandExecution(): Boolean =
               disableEarlyViewCommandExecution
-
-          // C++ Native Animated keeps the frame callback armed every frame, which disables the
-          // idle disarm these tests cover.
-          override fun cxxNativeAnimatedEnabled(): Boolean = false
         },
     )
   }
 
-  /**
-   * Runs [block] with the frame callback that disarms at idle. The test drives its frames; the
-   * mocked Choreographer only records that one is scheduled.
-   */
-  private fun withIdleFrameCallback(block: (frameCallback: GuardedFrameCallback) -> Unit) {
+  /** The test drives the frames; the mocked Choreographer only records that one is scheduled. */
+  private fun withFrameCallback(block: (frameCallback: GuardedFrameCallback) -> Unit) {
     overrideFeatureFlags(disableIdleMountItemFrameCallbackRearm = true)
     val originalChoreographer = ReactChoreographer.overrideInstanceForTest(mock())
     try {
@@ -350,28 +343,25 @@ class FabricUIManagerPullModelTest {
 
   @Test
   fun pullWaitingForRootAttach_isMountedByTheFrameAfterTheAttach() {
-    // With the idle frame callback, nothing may keep frames running while the root is detached, so
-    // the attach must schedule the frame that mounts the surface.
-    withIdleFrameCallback { frameCallback ->
-      val surfaceId = 12
-      val themedReactContext =
-          ThemedReactContext(reactContext, reactContext, "TestModule", surfaceId)
-      mountingManager.startSurface(surfaceId, themedReactContext, null)
-      val log = mutableListOf<String>()
-      val surface = PulledSurface(surfaceId, log)
-      shadowBinding.onPull = { surface.pull() }
+    val surfaceId = 12
+    val themedReactContext = ThemedReactContext(reactContext, reactContext, "TestModule", surfaceId)
+    mountingManager.startSurface(surfaceId, themedReactContext, null)
+    val log = mutableListOf<String>()
+    val surface = PulledSurface(surfaceId, log)
+    shadowBinding.onPull = { surface.pull() }
 
-      surface.commit()
-      runOnBackgroundThread {
-        dispatcher.addPreAllocateMountItem(recordingMountItem(surfaceId, "preallocate", log))
-      }
-      frameCallback.doFrame(System.nanoTime())
+    surface.commit()
+    runOnBackgroundThread {
+      dispatcher.addPreAllocateMountItem(recordingMountItem(surfaceId, "preallocate", log))
+    }
+    // Dispatch without running a frame: Native Animated would already schedule the next one.
+    dispatcher.dispatchPreMountItems(System.nanoTime())
+    dispatcher.tryDispatchMountItems()
+    assertThat(log).isEmpty()
 
-      assertThat(log).isEmpty()
+    withFrameCallback { frameCallback ->
       assertThat(isFrameScheduled(frameCallback)).isFalse()
-
       mountingManager.attachRootView(surfaceId, ReactRootView(reactContext), themedReactContext)
-
       assertThat(isFrameScheduled(frameCallback)).isTrue()
 
       frameCallback.doFrame(System.nanoTime())
@@ -382,7 +372,7 @@ class FabricUIManagerPullModelTest {
 
   @Test
   fun rootAttachWithoutPendingPull_doesNotScheduleFrame() {
-    withIdleFrameCallback { frameCallback ->
+    withFrameCallback { frameCallback ->
       val surfaceId = 12
       val themedReactContext =
           ThemedReactContext(reactContext, reactContext, "TestModule", surfaceId)
@@ -395,8 +385,8 @@ class FabricUIManagerPullModelTest {
   }
 
   @Test
-  fun pendingPull_keepsTheIdleFrameCallbackArmed() {
-    withIdleFrameCallback { frameCallback ->
+  fun commitFromBackgroundThreadDuringPull_isMountedByTheNextFrame() {
+    withFrameCallback { frameCallback ->
       val firstLog = mutableListOf<String>()
       val secondLog = mutableListOf<String>()
       val surfaces = mapOf(11 to PulledSurface(11, firstLog), 12 to PulledSurface(12, secondLog))
@@ -418,14 +408,12 @@ class FabricUIManagerPullModelTest {
 
       assertThat(firstLog).containsExactly("0->1")
       assertThat(secondLog).containsExactly("0->1")
-      assertThat(isFrameScheduled(frameCallback)).isFalse()
     }
   }
 
   @Test
   fun commitFromUiThreadDuringPull_isMountedByTheNextFrame() {
-    // The nested dispatch returns early, so the pending pull alone must schedule the next frame.
-    withIdleFrameCallback { frameCallback ->
+    withFrameCallback { frameCallback ->
       val log = mutableListOf<String>()
       val surface = PulledSurface(11, log)
       var committedDuringPull = false
@@ -446,7 +434,8 @@ class FabricUIManagerPullModelTest {
       frameCallback.doFrame(System.nanoTime())
 
       assertThat(log).containsExactly("0->1", "1->2")
-      assertThat(isFrameScheduled(frameCallback)).isFalse()
+      // Native Animated still needs a tick even when no mounts are pending.
+      assertThat(isFrameScheduled(frameCallback)).isTrue()
     }
   }
 
