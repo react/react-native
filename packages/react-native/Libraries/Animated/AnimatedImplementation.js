@@ -21,7 +21,11 @@ import type {SpringAnimationConfig} from './animations/SpringAnimation';
 import type {TimingAnimationConfig} from './animations/TimingAnimation';
 
 import NativeAnimatedHelper from '../../src/private/animated/NativeAnimatedHelper';
-import {AnimatedEvent, attachNativeEventImpl} from './AnimatedEvent';
+import {
+  AnimatedEvent,
+  AnimatedSetValueOnEvent,
+  attachNativeEventImpl,
+} from './AnimatedEvent';
 import DecayAnimation from './animations/DecayAnimation';
 import SpringAnimation from './animations/SpringAnimation';
 import TimingAnimation from './animations/TimingAnimation';
@@ -595,6 +599,20 @@ const eventImpl: <T>(
   }
 };
 
+const setValueOnEventImpl = function <T>(
+  target: AnimatedValue,
+  value: number,
+  listener?: EventConfig<T>['listener'],
+): (...args: Array<unknown>) => void {
+  return eventImpl(
+    [{nativeEvent: new AnimatedSetValueOnEvent(target, value)}],
+    {
+      listener,
+      useNativeDriver: true,
+    },
+  );
+};
+
 // All types of animated nodes that represent scalar numbers and can be interpolated (etc)
 type AnimatedNumeric =
   | AnimatedAddition
@@ -744,6 +762,12 @@ export default {
    *```
    */
   event: eventImpl,
+  /**
+   * Creates a native-driven event handler that writes a fixed numeric value to
+   * an `Animated.Value` whenever the event fires. An optional listener receives
+   * the original event on the JavaScript thread.
+   */
+  setValueOnEvent: setValueOnEventImpl,
   /**
    * Make any React component Animatable.  Used to create `Animated.View`, etc.
    */

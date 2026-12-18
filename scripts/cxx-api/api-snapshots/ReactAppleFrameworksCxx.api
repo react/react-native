@@ -130,14 +130,6 @@ category RCTCxxConvert(NativeAlertManager_Args) {
   public virtual static RCTManagedPointer* JS_NativeAlertManager_Args:(id json);
 }
 
-category RCTCxxConvert(NativeAnimatedModule_EventMapping) {
-  public virtual static RCTManagedPointer* JS_NativeAnimatedModule_EventMapping:(id json);
-}
-
-category RCTCxxConvert(NativeAnimatedTurboModule_EventMapping) {
-  public virtual static RCTManagedPointer* JS_NativeAnimatedTurboModule_EventMapping:(id json);
-}
-
 category RCTCxxConvert(NativeExceptionsManager_ExceptionData) {
   public virtual static RCTManagedPointer* JS_NativeExceptionsManager_ExceptionData:(id json);
 }
@@ -1046,6 +1038,7 @@ interface RCTErrorInfo : public NSObject {
 
 interface RCTEventAnimation : public NSObject {
   public @property (weak, readonly) RCTValueAnimatedNode* valueNode;
+  public virtual instancetype initWithEventPath:constantValue:valueNode:(NSArray<NSString*>* eventPath, NSNumber* constantValue, RCTValueAnimatedNode* valueNode);
   public virtual instancetype initWithEventPath:valueNode:(NSArray<NSString*>* eventPath, RCTValueAnimatedNode* valueNode);
   public virtual void updateWithEvent:(id<RCTEvent> event);
 }
@@ -2227,7 +2220,7 @@ protocol NativeAlertManagerSpec : public NSObjectRCTBridgeModule, public RCTTurb
 }
 
 protocol NativeAnimatedModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
-  public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, JS::NativeAnimatedModule::EventMapping& eventMapping);
+  public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, NSDictionary* eventMapping);
   public virtual void addListener:(NSString* eventName);
   public virtual void connectAnimatedNodeToShadowNodeFamily:shadowNode:(double nodeTag, NSDictionary* shadowNode);
   public virtual void connectAnimatedNodeToView:viewTag:(double nodeTag, double viewTag);
@@ -2255,7 +2248,7 @@ protocol NativeAnimatedModuleSpec : public NSObjectRCTBridgeModule, public RCTTu
 }
 
 protocol NativeAnimatedTurboModuleSpec : public NSObjectRCTBridgeModule, public RCTTurboModule {
-  public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, JS::NativeAnimatedTurboModule::EventMapping& eventMapping);
+  public virtual void addAnimatedEventToView:eventName:eventMapping:(double viewTag, NSString* eventName, NSDictionary* eventMapping);
   public virtual void addListener:(NSString* eventName);
   public virtual void connectAnimatedNodeToView:viewTag:(double nodeTag, double viewTag);
   public virtual void connectAnimatedNodes:childTag:(double parentTag, double childTag);
@@ -4306,8 +4299,10 @@ class facebook::react::Error {
 
 class facebook::react::EventAnimationDriver {
   protected const facebook::react::Tag animatedValueTag_;
+  protected std::optional<double> constantValue_;
   protected std::vector<std::string> eventPath_;
   public EventAnimationDriver(const std::vector<std::string>& eventPath, facebook::react::Tag animatedValueTag);
+  public EventAnimationDriver(double constantValue, facebook::react::Tag animatedValueTag);
   public facebook::react::Tag getAnimatedNodeTag() const;
   public std::optional<double> getValueFromPayload(const facebook::react::EventPayload& eventPayload);
   public ~EventAnimationDriver() = default;
@@ -9248,20 +9243,6 @@ struct facebook::react::NativeResizeObserverNativeResizeObserverObserveOptions {
 }
 
 template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedModuleEventMapping& other) const;
-}
-
-template <typename P0, typename P1>
-struct facebook::react::NativeAnimatedTurboModuleEventMapping {
-  public P0 nativeEventPath;
-  public P1 animatedValueTag;
-  public bool operator==(const facebook::react::NativeAnimatedTurboModuleEventMapping& other) const;
-}
-
-template <typename P0, typename P1>
 struct facebook::react::NativeBlobModuleConstants {
   public P0 BLOB_URI_SCHEME;
   public P1 BLOB_URI_HOST;
@@ -9761,21 +9742,7 @@ struct facebook::react::NativeAnimatedModuleEndResultBridging {
 }
 
 template <typename T>
-struct facebook::react::NativeAnimatedModuleEventMappingBridging {
-  public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static T types;
-  public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-}
-
-template <typename T>
 struct facebook::react::NativeAnimatedTurboModuleEndResultBridging {
-  public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-  public static T types;
-  public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
-}
-
-template <typename T>
-struct facebook::react::NativeAnimatedTurboModuleEventMappingBridging {
   public static T fromJs(facebook::jsi::Runtime& rt, const facebook::jsi::Object& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
   public static T types;
   public static facebook::jsi::Object toJs(facebook::jsi::Runtime& rt, const T& value, const std::shared_ptr<facebook::react::CallInvoker>& jsInvoker);
@@ -13988,20 +13955,6 @@ struct JS::NativeAlertManager::Args {
   protected NSString* type() const;
   protected NSString* userInterfaceStyle() const;
   protected std::optional<facebook::react::LazyVector<id<NSObject>>> buttons() const;
-}
-
-
-struct JS::NativeAnimatedModule::EventMapping {
-  protected EventMapping(NSDictionary* const v);
-  protected facebook::react::LazyVector<NSString*> nativeEventPath() const;
-  protected std::optional<double> animatedValueTag() const;
-}
-
-
-struct JS::NativeAnimatedTurboModule::EventMapping {
-  protected EventMapping(NSDictionary* const v);
-  protected facebook::react::LazyVector<NSString*> nativeEventPath() const;
-  protected std::optional<double> animatedValueTag() const;
 }
 
 

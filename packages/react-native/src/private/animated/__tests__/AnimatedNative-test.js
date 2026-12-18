@@ -434,6 +434,91 @@ describe('Native Animated', () => {
       );
     });
 
+    it('should attach constant event mappings imperatively', () => {
+      const {Animated} = importModules();
+
+      const value = new Animated.Value(0);
+      const attachment = Animated.attachNativeEvent(
+        createViewInstance(),
+        'onTouchMove',
+        {animatedValue: value, constantValue: 9},
+      );
+
+      expect(NativeAnimatedModule.addAnimatedEventToView).toBeCalledWith(
+        1,
+        'onTouchMove',
+        {
+          animatedValueTag: value.__getNativeTag(),
+          constantValue: 9,
+        },
+      );
+
+      attachment.detach();
+      expect(NativeAnimatedModule.removeAnimatedEventFromView).toBeCalledWith(
+        1,
+        'onTouchMove',
+        value.__getNativeTag(),
+      );
+    });
+
+    it('should reject invalid constant event mappings', () => {
+      const {Animated} = importModules();
+
+      expect(() =>
+        Animated.attachNativeEvent(createViewInstance(), 'onTouchMove', {
+          animatedValue: new Animated.Value(0),
+          constantValue: Number.NaN,
+        }),
+      ).toThrowError(/finite constantValue/);
+    });
+
+    it('should map fixed values from events', async () => {
+      const {Animated} = importModules();
+
+      const value = new Animated.Value(0);
+      const event = Animated.setValueOnEvent(value, 7);
+
+      const root = await create(<Animated.View onTouchMove={event} />);
+      expect(NativeAnimatedModule.addAnimatedEventToView).toBeCalledWith(
+        expect.any(Number),
+        'onTouchMove',
+        {
+          animatedValueTag: value.__getNativeTag(),
+          constantValue: 7,
+        },
+      );
+
+      await unmount(root);
+      expect(NativeAnimatedModule.removeAnimatedEventFromView).toBeCalledWith(
+        expect.any(Number),
+        'onTouchMove',
+        value.__getNativeTag(),
+      );
+    });
+
+    it('should reject invalid fixed values', () => {
+      const {Animated} = importModules();
+
+      const value = new Animated.Value(0);
+      for (const invalidValue of [
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        JSON.parse('null'),
+      ]) {
+        expect(() =>
+          Animated.setValueOnEvent(value, invalidValue),
+        ).toThrowError(/finite numeric value/);
+      }
+    });
+
+    it('should reject non-Animated.Value targets', () => {
+      const {Animated} = importModules();
+
+      expect(() => Animated.setValueOnEvent(JSON.parse('{}'), 7)).toThrowError(
+        /Animated.Value target/,
+      );
+    });
+
     it('should map AnimatedValueXY', async () => {
       const {Animated} = importModules();
 
