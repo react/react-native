@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d57d7a839ca98ae467cb0641402dda4a>>
+ * @generated SignedSource<<74df464e497350d899885965928e7a46>>
  */
 
 /**
@@ -205,6 +205,8 @@ class NativeReactNativeFeatureFlags
   bool redBoxV2Android(jsi::Runtime& runtime);
 
   bool redBoxV2IOS(jsi::Runtime& runtime);
+
+  bool scheduleTimersFrameCallbackByDueTimeAndroid(jsi::Runtime& runtime);
 
   bool shouldPressibilityUseW3CPointerEventsForHover(jsi::Runtime& runtime);
 

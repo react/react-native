@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
+ * @generated SignedSource<<3f27e708bb12a4c1689de1b8747acb9a>>
  */
 
 /**
@@ -460,6 +460,11 @@ class ReactNativeFeatureFlags {
    * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
    */
   RN_EXPORT static bool redBoxV2IOS();
+
+  /**
+   * Post the TIMERS_EVENTS Choreographer frame callback on Android only while a JS timer is due within two frames, and otherwise schedule one wake-up shortly before the earliest timer, instead of re-posting the callback every frame
+   */
+  RN_EXPORT static bool scheduleTimersFrameCallbackByDueTimeAndroid();
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks

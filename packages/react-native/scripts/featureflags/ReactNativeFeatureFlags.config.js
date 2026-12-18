@@ -955,6 +955,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    scheduleTimersFrameCallbackByDueTimeAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-19',
+        description:
+          'Post the TIMERS_EVENTS Choreographer frame callback on Android only while a JS timer is due within two frames, and otherwise schedule one wake-up shortly before the earliest timer, instead of re-posting the callback every frame',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'experimental',
+    },
     shouldPressibilityUseW3CPointerEventsForHover: {
       defaultValue: false,
       metadata: {

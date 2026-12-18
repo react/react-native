@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f6caa8397a2f72c290dff4e68870a56c>>
+ * @generated SignedSource<<9ac2d2e23fc1a4f6ee1876d2650e2b21>>
  */
 
 /**
@@ -190,6 +190,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun redBoxV2Android(): Boolean
 
   @DoNotStrip public fun redBoxV2IOS(): Boolean
+
+  @DoNotStrip public fun scheduleTimersFrameCallbackByDueTimeAndroid(): Boolean
 
   @DoNotStrip public fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean
 

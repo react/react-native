@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<576ba9d36415b6398cb7fc90affc40a8>>
+ * @generated SignedSource<<7c06e628aef91a2a7d835cd85a07c2c3>>
  */
 
 /**
@@ -533,6 +533,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun redBoxV2IOS(): Boolean = accessor.redBoxV2IOS()
+
+  /**
+   * Post the TIMERS_EVENTS Choreographer frame callback on Android only while a JS timer is due within two frames, and otherwise schedule one wake-up shortly before the earliest timer, instead of re-posting the callback every frame
+   */
+  @JvmStatic
+  public fun scheduleTimersFrameCallbackByDueTimeAndroid(): Boolean = accessor.scheduleTimersFrameCallbackByDueTimeAndroid()
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
