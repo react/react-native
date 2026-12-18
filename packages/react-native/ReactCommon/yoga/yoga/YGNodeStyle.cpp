@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+
 #include <yoga/Yoga.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/node/Node.h>
@@ -551,9 +553,20 @@ YGValue YGNodeStyleGetMaxHeight(const YGNodeConstRef node) {
 
 // Grid Item Placement Properties
 
+namespace {
+
+// Clamps a line number or span to the range that css-grid-1 §5.4 asks
+// implementations to support, so that one extreme value cannot overflow
+// placement arithmetic
+int32_t clampGridLine(int32_t value) {
+  return std::clamp(value, -10000, 10000);
+}
+
+} // namespace
+
 void YGNodeStyleSetGridColumnStart(YGNodeRef node, int32_t gridColumnStart) {
   updateStyle<&Style::gridColumnStart, &Style::setGridColumnStart>(
-      node, GridLine::fromInteger(gridColumnStart));
+      node, GridLine::fromInteger(clampGridLine(gridColumnStart)));
 }
 
 void YGNodeStyleSetGridColumnStartAuto(YGNodeRef node) {
@@ -563,7 +576,7 @@ void YGNodeStyleSetGridColumnStartAuto(YGNodeRef node) {
 
 void YGNodeStyleSetGridColumnStartSpan(YGNodeRef node, int32_t span) {
   updateStyle<&Style::gridColumnStart, &Style::setGridColumnStart>(
-      node, GridLine::span(span));
+      node, GridLine::span(clampGridLine(span)));
 }
 
 int32_t YGNodeStyleGetGridColumnStart(YGNodeConstRef node) {
@@ -573,7 +586,7 @@ int32_t YGNodeStyleGetGridColumnStart(YGNodeConstRef node) {
 
 void YGNodeStyleSetGridColumnEnd(YGNodeRef node, int32_t gridColumnEnd) {
   updateStyle<&Style::gridColumnEnd, &Style::setGridColumnEnd>(
-      node, GridLine::fromInteger(gridColumnEnd));
+      node, GridLine::fromInteger(clampGridLine(gridColumnEnd)));
 }
 
 void YGNodeStyleSetGridColumnEndAuto(YGNodeRef node) {
@@ -583,7 +596,7 @@ void YGNodeStyleSetGridColumnEndAuto(YGNodeRef node) {
 
 void YGNodeStyleSetGridColumnEndSpan(YGNodeRef node, int32_t span) {
   updateStyle<&Style::gridColumnEnd, &Style::setGridColumnEnd>(
-      node, GridLine::span(span));
+      node, GridLine::span(clampGridLine(span)));
 }
 
 int32_t YGNodeStyleGetGridColumnEnd(YGNodeConstRef node) {
@@ -593,7 +606,7 @@ int32_t YGNodeStyleGetGridColumnEnd(YGNodeConstRef node) {
 
 void YGNodeStyleSetGridRowStart(YGNodeRef node, int32_t gridRowStart) {
   updateStyle<&Style::gridRowStart, &Style::setGridRowStart>(
-      node, GridLine::fromInteger(gridRowStart));
+      node, GridLine::fromInteger(clampGridLine(gridRowStart)));
 }
 
 void YGNodeStyleSetGridRowStartAuto(YGNodeRef node) {
@@ -603,7 +616,7 @@ void YGNodeStyleSetGridRowStartAuto(YGNodeRef node) {
 
 void YGNodeStyleSetGridRowStartSpan(YGNodeRef node, int32_t span) {
   updateStyle<&Style::gridRowStart, &Style::setGridRowStart>(
-      node, GridLine::span(span));
+      node, GridLine::span(clampGridLine(span)));
 }
 
 int32_t YGNodeStyleGetGridRowStart(YGNodeConstRef node) {
@@ -613,7 +626,7 @@ int32_t YGNodeStyleGetGridRowStart(YGNodeConstRef node) {
 
 void YGNodeStyleSetGridRowEnd(YGNodeRef node, int32_t gridRowEnd) {
   updateStyle<&Style::gridRowEnd, &Style::setGridRowEnd>(
-      node, GridLine::fromInteger(gridRowEnd));
+      node, GridLine::fromInteger(clampGridLine(gridRowEnd)));
 }
 
 void YGNodeStyleSetGridRowEndAuto(YGNodeRef node) {
@@ -623,7 +636,7 @@ void YGNodeStyleSetGridRowEndAuto(YGNodeRef node) {
 
 void YGNodeStyleSetGridRowEndSpan(YGNodeRef node, int32_t span) {
   updateStyle<&Style::gridRowEnd, &Style::setGridRowEnd>(
-      node, GridLine::span(span));
+      node, GridLine::span(clampGridLine(span)));
 }
 
 int32_t YGNodeStyleGetGridRowEnd(YGNodeConstRef node) {
