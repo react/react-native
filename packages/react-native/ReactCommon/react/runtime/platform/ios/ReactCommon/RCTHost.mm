@@ -28,7 +28,9 @@
 #import <jsinspector-modern/InspectorFlags.h>
 #import <jsinspector-modern/InspectorInterfaces.h>
 #import <jsinspector-modern/ReactCdp.h>
+#import <atomic>
 #import <chrono>
+#import <memory>
 #import <optional>
 
 RCT_MOCK_DEF(RCTHost, _RCTLogNativeInternal);
@@ -141,23 +143,49 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
     if (pauseOverlayController_ == nil) {
       pauseOverlayController_ = [[RCTPausedInDebuggerOverlayController alloc] init];
     }
-    __weak RCTHost *hostWeak = host_;
     RCTPausedInDebuggerOverlayController *pauseOverlayController = pauseOverlayController_;
-    NSString *message = request.message.has_value() ? @(request.message->c_str()) : nil;
-    RCTExecuteOnMainQueue(^{
-      if (message == nil) {
+    if (!request.message.has_value()) {
+      RCTExecuteOnMainQueue(^{
         [pauseOverlayController hide];
+      });
+      return;
+    }
+
+    __weak RCTHost *hostWeak = host_;
+    NSString *message = @(request.message->c_str());
+    void (^onResume)(void) = ^{
+      RCTHost *hostStrong = hostWeak;
+      if (hostStrong == nil || hostStrong.inspectorTarget == nullptr) {
         return;
       }
-      [pauseOverlayController
-          showWithMessage:message
-                 onResume:^{
-                   RCTHost *hostStrong = hostWeak;
-                   if (hostStrong == nil || hostStrong.inspectorTarget == nullptr) {
-                     return;
-                   }
-                   hostStrong.inspectorTarget->sendCommand(jsinspector_modern::HostCommand::DebuggerResume);
-                 }];
+      hostStrong.inspectorTarget->sendCommand(jsinspector_modern::HostCommand::DebuggerResume);
+    };
+
+    auto didShow = std::make_shared<std::atomic<bool>>(false);
+    RCTExecuteOnMainQueue(^{
+      if (!didShow->exchange(true)) {
+        [pauseOverlayController showWithMessage:message onResume:onResume];
+      }
+    });
+    // With the inspector on the main queue, this isn't called while the main thread is blocked.
+    if (RCTGetInspectorOrMainQueue() == dispatch_get_main_queue()) {
+      return;
+    }
+    // The main queue is blocked while JS is paused on the main thread, or while the main thread waits for the
+    // paused JS thread. Debugger interrupts still run on the paused thread.
+    request.scheduleDebuggerInterrupt(^{
+      // Runs inline when JS is paused on the main thread, and inside the main thread's wait when it waits for this
+      // runtime. Bounded, so a main thread blocked by anything else doesn't keep the paused runtime from handling the
+      // debugger's resume; the main queue then shows the banner once it's free.
+      RCTExecuteOnMainThreadWithTimeout(
+          [didShow, pauseOverlayController, message]() {
+            if (didShow->exchange(true)) {
+              return;
+            }
+            // No resume on tap: the main thread is blocked, so it can't receive taps.
+            [pauseOverlayController showWithMessage:message onResume:nil];
+          },
+          kMainThreadTimeout);
     });
   }
 

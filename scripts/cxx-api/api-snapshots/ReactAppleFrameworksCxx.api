@@ -11104,6 +11104,7 @@ class facebook::react::jsinspector_modern::HostTargetDelegate : public facebook:
 
 struct facebook::react::jsinspector_modern::HostTargetDelegate::OverlaySetPausedInDebuggerMessageRequest {
   public bool operator==(const facebook::react::jsinspector_modern::HostTargetDelegate::OverlaySetPausedInDebuggerMessageRequest& rhs) const;
+  public std::function<void(std::function<void()>)> scheduleDebuggerInterrupt;
   public std::optional<std::string> message;
 }
 
@@ -11280,6 +11281,7 @@ class facebook::react::jsinspector_modern::RuntimeAgent {
   public facebook::react::jsinspector_modern::RuntimeAgent::ExportedState getExportedState();
   public void notifyBindingCalled(const std::string& bindingName, const std::string& payload);
   public void notifyFastRefreshComplete();
+  public void scheduleDebuggerInterrupt(std::function<void()> callback);
   public ~RuntimeAgent();
 }
 
@@ -11317,6 +11319,7 @@ class facebook::react::jsinspector_modern::RuntimeTargetController {
   public void installBindingHandler(const std::string& bindingName);
   public void installScriptToEvaluateOnNewDocument(const std::string& source);
   public void notifyDomainStateChanged(facebook::react::jsinspector_modern::RuntimeTargetController::Domain domain, bool enabled, const facebook::react::jsinspector_modern::RuntimeAgent& notifyingAgent);
+  public void scheduleDebuggerInterrupt(std::function<void()> callback);
 }
 
 enum facebook::react::jsinspector_modern::RuntimeTargetController::Domain {
@@ -11335,6 +11338,7 @@ class facebook::react::jsinspector_modern::RuntimeTargetDelegate {
   public virtual void addConsoleMessage(facebook::jsi::Runtime& runtime, facebook::react::jsinspector_modern::ConsoleMessage message) = 0;
   public virtual void disableSamplingProfiler() = 0;
   public virtual void enableSamplingProfiler() = 0;
+  public virtual void scheduleDebuggerInterrupt(std::function<void()>);
   public virtual ~RuntimeTargetDelegate() = default;
 }
 

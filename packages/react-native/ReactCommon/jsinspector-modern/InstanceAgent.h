@@ -59,6 +59,12 @@ class InstanceAgent final {
    */
   void sendConsoleMessage(SimpleConsoleMessage message);
 
+  /**
+   * See \c RuntimeTargetDelegate::scheduleDebuggerInterrupt. Does nothing if
+   * there's no current runtime.
+   */
+  void scheduleDebuggerInterrupt(std::function<void()> callback);
+
  private:
   void maybeSendExecutionContextCreatedNotification();
   void sendConsoleMessageImmediately(SimpleConsoleMessage message);

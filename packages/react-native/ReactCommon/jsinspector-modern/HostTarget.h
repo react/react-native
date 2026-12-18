@@ -130,6 +130,13 @@ class HostTargetDelegate : public LoadNetworkResourceDelegate {
     std::optional<std::string> message;
 
     /**
+     * Schedules a callback to run on the thread executing JS while it is paused
+     * in the debugger. See \c RuntimeTargetDelegate::scheduleDebuggerInterrupt.
+     * Only valid during the \c onSetPausedInDebuggerMessage call.
+     */
+    std::function<void(std::function<void()>)> scheduleDebuggerInterrupt;
+
+    /**
      * Equality operator, useful for unit tests
      */
     inline bool operator==(const OverlaySetPausedInDebuggerMessageRequest &rhs) const

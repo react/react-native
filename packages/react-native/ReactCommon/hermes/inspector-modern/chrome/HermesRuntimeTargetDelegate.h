@@ -56,6 +56,8 @@ class HermesRuntimeTargetDelegate : public RuntimeTargetDelegate {
 
   std::optional<folly::dynamic> serializeStackTrace(const StackTrace &stackTrace) override;
 
+  void scheduleDebuggerInterrupt(std::function<void()> callback) override;
+
  private:
   // We use the private implementation idiom to ensure this class has the same
   // layout regardless of whether HERMES_ENABLE_DEBUGGER is defined. The net
