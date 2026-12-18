@@ -22,6 +22,13 @@ const action = YAML.parse(
     'utf8',
   ),
 );
+const fantomAction = YAML.parse(
+  fs.readFileSync(
+    path.join(root, '.github/actions/build-fantom-runner/action.yml'),
+    'utf8',
+  ),
+);
+const fantomBuild = path.join(root, 'private/react-native-fantom/build.sh');
 
 describe('Hermes resolution', () => {
   let directory;
@@ -253,6 +260,145 @@ echo "$CI_TEST_RESPONSE"
       expect(fs.existsSync(requests)).toBe(false);
     },
   );
+
+  it('uses the same resolved Hermes version for Fantom and React Native', () => {
+    const workflow = YAML.parse(
+      fs.readFileSync(
+        path.join(root, '.github/workflows/test-all.yml'),
+        'utf8',
+      ),
+    );
+    const fantomJob = workflow.jobs.build_fantom_runner;
+    expect(fantomJob.needs).toContain('resolve_hermes_version');
+    expect(
+      fantomJob.steps.find(
+        step => step.uses === './.github/actions/build-fantom-runner',
+      ).with['hermes-version'],
+    ).toBe('${{ needs.resolve_hermes_version.outputs.version }}');
+
+    for (const stepName of [
+      'Install node dependencies',
+      'Build Fantom Runner',
+    ]) {
+      expect(
+        fantomAction.runs.steps.find(step => step.name === stepName).env
+          .REACT_NATIVE_CI_HERMES_VERSION,
+      ).toBe('${{ inputs.hermes-version }}');
+    }
+  });
+
+  function prepareFantomBuild() {
+    const workspace = path.join(directory, 'private/react-native-fantom');
+    const tester = path.join(workspace, 'build/tester');
+    const validator =
+      'packages/react-native/scripts/ios-prebuild/hermes-version.js';
+    fs.mkdirSync(path.dirname(path.join(directory, validator)), {
+      recursive: true,
+    });
+    fs.copyFileSync(
+      path.join(root, validator),
+      path.join(directory, validator),
+    );
+    fs.mkdirSync(tester, {recursive: true});
+    fs.writeFileSync(
+      path.join(directory, 'git'),
+      '#!/bin/bash\nprintf "%s\\n" "$@" >> "$CI_TEST_REQUESTS"\nexit "$CI_TEST_GIT_STATUS"\n',
+      {mode: 0o755},
+    );
+    fs.writeFileSync(
+      path.join(directory, 'gradlew'),
+      '#!/bin/bash\nprintf "%s\\n" "$@" >> "$CI_TEST_GRADLE_ARGS"\ntouch private/react-native-fantom/build/tester/fantom_tester\nchmod +x private/react-native-fantom/build/tester/fantom_tester\n',
+      {mode: 0o755},
+    );
+    const gradleArgs = path.join(directory, 'gradle-args');
+    const stamp = path.join(tester, '.hermes-source-tag');
+    return {
+      gradleArgs,
+      stamp,
+      build(ciVersion = '', gitStatus = 0) {
+        const env = {
+          ...process.env,
+          PATH: `${directory}${path.delimiter}${process.env.PATH}`,
+          REACT_NATIVE_CI_HERMES_VERSION: ciVersion,
+          RUNNER_TEMP: directory,
+          CI_TEST_REQUESTS: requests,
+          CI_TEST_GIT_STATUS: String(gitStatus),
+          CI_TEST_GRADLE_ARGS: gradleArgs,
+        };
+        delete env.REACT_NATIVE_OVERRIDE_HERMES_DIR;
+        return spawnSync('/bin/bash', [fantomBuild, '--if-needed'], {
+          cwd: workspace,
+          encoding: 'utf8',
+          env,
+        });
+      },
+    };
+  }
+
+  it.each(['', '260318099.0.9'])(
+    'builds Fantom from the required GitHub tag (CI version %s)',
+    ciVersion => {
+      const {build, gradleArgs, stamp} = prepareFantomBuild();
+      setCompilerVersion('260318099.0.8');
+      const tag = `hermes-v${ciVersion || '260318099.0.8'}`;
+      expect(build(ciVersion).status).toBe(0);
+      expect(fs.readFileSync(requests, 'utf8').trimEnd().split('\n')).toEqual([
+        '-C',
+        directory,
+        'ls-remote',
+        '--exit-code',
+        '--refs',
+        'https://github.com/meta/hermes.git',
+        `refs/tags/${tag}`,
+      ]);
+      expect(fs.readFileSync(gradleArgs, 'utf8')).toContain(
+        `-Preact.internal.fantomHermesTag=${tag}\n`,
+      );
+      expect(fs.readFileSync(stamp, 'utf8').trim()).toBe(tag);
+    },
+  );
+
+  it('reuses a local Fantom tester only while its Hermes version matches', () => {
+    const {build, gradleArgs, stamp} = prepareFantomBuild();
+    setCompilerVersion('260318099.0.8');
+    expect(build().status).toBe(0);
+    fs.unlinkSync(requests);
+    fs.unlinkSync(gradleArgs);
+    expect(build().status).toBe(0);
+    expect(fs.existsSync(requests)).toBe(false);
+    expect(fs.existsSync(gradleArgs)).toBe(false);
+    setCompilerVersion('260318099.0.9');
+    expect(build().status).toBe(0);
+    expect(fs.readFileSync(gradleArgs, 'utf8')).toContain(
+      'hermes-v260318099.0.9',
+    );
+    expect(fs.readFileSync(stamp, 'utf8').trim()).toBe('hermes-v260318099.0.9');
+  });
+
+  it.each([
+    [2, 'has no matching GitHub tag'],
+    [128, 'Could not verify Hermes source tag'],
+  ])(
+    'does not start Gradle if Git cannot verify the tag (exit %s)',
+    (status, message) => {
+      const {build, gradleArgs, stamp} = prepareFantomBuild();
+      setCompilerVersion('260318099.0.9');
+      const result = build('', status);
+      expect(result.status).toBe(status);
+      expect(result.stderr).toContain(message);
+      expect(fs.existsSync(gradleArgs)).toBe(false);
+      expect(fs.existsSync(stamp)).toBe(false);
+    },
+  );
+
+  it('requires yarn install before a local source build has a version', () => {
+    const {build, gradleArgs} = prepareFantomBuild();
+    const result = build();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Run yarn install');
+    expect(fs.existsSync(requests)).toBe(false);
+    expect(fs.existsSync(gradleArgs)).toBe(false);
+  });
 
   it.each(['test-all.yml', 'publish-npm.yml'])(
     '%s resolves Hermes alongside Apple dependencies',

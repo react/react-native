@@ -37,6 +37,7 @@ runs:
         echo "All 3 attempts failed."
         exit 1
       env:
+        FANTOM_USE_PREBUILT_TESTER: '1'
         LD_LIBRARY_PATH: ${{ github.workspace }}/private/react-native-fantom/build/tester
     - name: Upload failed screenshot comparisons
       if: ${{ always() }}

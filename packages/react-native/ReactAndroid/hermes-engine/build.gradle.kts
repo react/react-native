@@ -78,19 +78,13 @@ val hermesBuildOutputFileTree =
     fileTree(hermesBuildDir.toString())
         .include("**/*.cmake", "**/*.marks", "**/compiler_depends.ts", "**/Makefile", "**/link.txt")
 
-val hermesVersionProvider: Provider<String> = providers.provider {
-  var hermesVersion = "250829098.0.0-stable"
-  val hermesVersionFile = File(
-      reactNativeRootDir,
-      "sdks/.hermesv1version",
-  )
-
-  if (hermesVersionFile.exists()) {
-    hermesVersion = hermesVersionFile.readText()
-  }
-
-  hermesVersion
-}
+val hermesVersionProvider: Provider<String> =
+    providers.gradleProperty("react.internal.fantomHermesTag").orElse(
+        providers.provider {
+          val hermesVersionFile = File(reactNativeRootDir, "sdks/.hermesv1version")
+          if (hermesVersionFile.exists()) hermesVersionFile.readText() else "250829098.0.0-stable"
+        }
+    )
 
 val ndkBuildJobs = Runtime.getRuntime().availableProcessors().toString()
 val prefabHeadersDir = File("$buildDir/prefab-headers")
@@ -120,7 +114,7 @@ val downloadHermes by
     }
 
 val unzipHermes by
-    tasks.registering(Copy::class) {
+    tasks.registering(Sync::class) {
       dependsOn(downloadHermes)
       from(tarTree(downloadHermesDest)) {
         eachFile { path = path.substringAfter("/") }
@@ -260,7 +254,7 @@ val buildHermesCWithDebugger by
     }
 
 val prepareHeadersForPrefabWithDebugger by
-    tasks.registering(Copy::class) {
+    tasks.registering(Sync::class) {
       dependsOn(buildHermesCWithDebugger)
       from("$hermesDir/API")
       from("$hermesDir/public")
