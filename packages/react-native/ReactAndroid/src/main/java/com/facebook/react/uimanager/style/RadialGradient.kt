@@ -141,7 +141,14 @@ internal class RadialGradient(
                 stops
               }
 
-      if (shape != null && size != null && position != null && colorStops != null) {
+      // Android's gradient shaders need at least two colors.
+      if (
+          shape != null &&
+              size != null &&
+              position != null &&
+              colorStops != null &&
+              colorStops.count { it.color != null } >= 2
+      ) {
         return RadialGradient(shape, size, position, colorStops)
       }
 
