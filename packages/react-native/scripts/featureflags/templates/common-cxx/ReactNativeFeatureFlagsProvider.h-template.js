@@ -27,7 +27,7 @@ ${DO_NOT_MODIFY_COMMENT}
 
 #pragma once
 
-#include <react/cxxstableapi/PrivateGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
 
 namespace facebook::react {
 
