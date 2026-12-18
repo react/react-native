@@ -18,6 +18,9 @@ const PACKAGE_SWIFT_TEMPLATE_PATH = path.join(
   TEMPLATES_FOLDER_PATH,
   'Package.swift.template',
 );
+// A line of Package.swift.spm-template, the manifest the SwiftPM scripts install.
+const SPM_TEMPLATE_MARKER =
+  'This SPM-specific template replaces the CocoaPods codegen template';
 
 function generatePackageSwift(
   projectRoot /*: string */,
@@ -35,6 +38,15 @@ function generatePackageSwift(
       path.relative(fullOutputPath, reactNativePath),
     );
   const finalPathH = path.join(outputDir, 'Package.swift');
+  // The SwiftPM scripts own this file in a SwiftPM app. Overwriting it, even
+  // until they restore it, lets an open Xcode cache a broken package graph.
+  if (
+    fs.existsSync(finalPathH) &&
+    fs.readFileSync(finalPathH, 'utf8').includes(SPM_TEMPLATE_MARKER)
+  ) {
+    codegenLog(`Kept the SwiftPM ${finalPathH}`);
+    return;
+  }
   writeFileSyncIfChanged(finalPathH, templateH);
   codegenLog(`Generated artifact: ${finalPathH}`);
 }
