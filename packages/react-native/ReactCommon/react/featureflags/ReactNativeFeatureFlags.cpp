@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ecf2b534d51033052a4280e1c56cec3>>
+ * @generated SignedSource<<ffe2f65442bf599fab83a9133cca009b>>
  */
 
 /**
@@ -48,14 +48,6 @@ bool ReactNativeFeatureFlags::deferTextInputTruncationIOS() {
 
 bool ReactNativeFeatureFlags::disableEarlyViewCommandExecution() {
   return getAccessor().disableEarlyViewCommandExecution();
-}
-
-bool ReactNativeFeatureFlags::disableIdleEventDispatchFrameCallbackRearmAndroid() {
-  return getAccessor().disableIdleEventDispatchFrameCallbackRearmAndroid();
-}
-
-bool ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid() {
-  return getAccessor().disableIdleMountItemFrameCallbackRearmAndroid();
 }
 
 bool ReactNativeFeatureFlags::disableMountItemReorderingAndroid() {
@@ -152,6 +144,10 @@ bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
   return getAccessor().enableIOSViewClipToPaddingBox();
+}
+
+bool ReactNativeFeatureFlags::enableIdleAnimationFrameStopAndroid() {
+  return getAccessor().enableIdleAnimationFrameStopAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {
