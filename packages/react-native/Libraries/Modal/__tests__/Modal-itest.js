@@ -16,7 +16,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {Modal, View} from 'react-native';
+import {FlatList, Modal, View} from 'react-native';
 
 const DEFAULT_MODAL_CHILD_VIEW = (
   <rn-view backgroundColor="rgba(255, 255, 255, 1)" flex="1" left="0" top="0" />
@@ -561,6 +561,105 @@ describe('<Modal>', () => {
     });
     // ... more props
   });
+  describe('with <FlatList>', () => {
+    const innerList = (
+      <FlatList data={[{key: 'inner'}]} renderItem={() => <View />} />
+    );
+
+    function renderInListItem(children: React.Node): void {
+      Fantom.runTask(() => {
+        root.render(
+          <FlatList data={[{key: 'outer'}]} renderItem={() => children} />,
+        );
+      });
+    }
+
+    it('nests a list in an outer list when no Modal separates them', () => {
+      renderInListItem(innerList);
+
+      // A nested list with the outer list's orientation renders a View instead
+      // of a ScrollView of its own
+      expect(root.getRenderedOutput({props: []}).toJSX()).toEqual(
+        <rn-scrollView>
+          <rn-view>
+            <rn-view />
+          </rn-view>
+        </rn-scrollView>,
+      );
+    });
+
+    it('does not nest a list inside a Modal in a list behind it', () => {
+      renderInListItem(<Modal>{innerList}</Modal>);
+
+      expect(root.getRenderedOutput({props: []}).toJSX()).toEqual(
+        <rn-scrollView>
+          <rn-view>
+            <rn-modalHostView>
+              <rn-view>
+                <rn-scrollView>
+                  <rn-view />
+                </rn-scrollView>
+              </rn-view>
+            </rn-modalHostView>
+          </rn-view>
+        </rn-scrollView>,
+      );
+    });
+
+    it('nests a list in an outer list inside the same Modal', () => {
+      Fantom.runTask(() => {
+        root.render(
+          <Modal>
+            <FlatList data={[{key: 'outer'}]} renderItem={() => innerList} />
+          </Modal>,
+        );
+      });
+
+      expect(root.getRenderedOutput({props: []}).toJSX()).toEqual(
+        <rn-modalHostView>
+          <rn-view>
+            <rn-scrollView>
+              <rn-view>
+                <rn-view />
+              </rn-view>
+            </rn-scrollView>
+          </rn-view>
+        </rn-modalHostView>,
+      );
+    });
+
+    it('does not nest a list inside a nested Modal in a list in an outer Modal', () => {
+      Fantom.runTask(() => {
+        root.render(
+          <Modal>
+            <FlatList
+              data={[{key: 'outer'}]}
+              renderItem={() => <Modal>{innerList}</Modal>}
+            />
+          </Modal>,
+        );
+      });
+
+      expect(root.getRenderedOutput({props: []}).toJSX()).toEqual(
+        <rn-modalHostView>
+          <rn-view>
+            <rn-scrollView>
+              <rn-view>
+                <rn-modalHostView>
+                  <rn-view>
+                    <rn-scrollView>
+                      <rn-view />
+                    </rn-scrollView>
+                  </rn-view>
+                </rn-modalHostView>
+              </rn-view>
+            </rn-scrollView>
+          </rn-view>
+        </rn-modalHostView>,
+      );
+    });
+  });
+
   describe('ref', () => {
     describe('exampleMethod()', () => {
       // more describe('<context>') or tests with it('<behaviour>')

@@ -15,6 +15,7 @@ import type {DirectEventHandler} from '../Types/CodegenTypes';
 
 import {type ColorValue} from '../StyleSheet/StyleSheet';
 import Platform from '../Utilities/Platform';
+import {ModalLayerContext} from './ModalLayer';
 import RCTModalHostView from './RCTModalHostViewNativeComponent';
 import VirtualizedLists from '@react-native/virtualized-lists';
 import * as React from 'react';
@@ -386,7 +387,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         onOrientationChange={this.props.onOrientationChange}
         allowSwipeDismissal={this.props.allowSwipeDismissal}
         testID={this.props.testID}>
-        <VirtualizedListContextResetter>
+        <ModalLayerContext.Provider value={this._identifier}>
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
@@ -402,7 +403,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
               {innerChildren}
             </View>
           </ScrollView.Context.Provider>
-        </VirtualizedListContextResetter>
+        </ModalLayerContext.Provider>
       </RCTModalHostView>
     );
   }
@@ -465,6 +466,7 @@ function Wrapper({
 }
 
 Wrapper.displayName = 'Modal';
+// Keep `Context` for callers that read it even though `Modal` no longer renders it
 Wrapper.Context = VirtualizedListContextResetter;
 
 export default Wrapper;
