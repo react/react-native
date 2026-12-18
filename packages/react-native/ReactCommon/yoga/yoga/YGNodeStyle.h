@@ -160,6 +160,8 @@ YG_EXPORT void YGNodeStyleSetAspectRatio(YGNodeRef node, float aspectRatio);
 YG_EXPORT float YGNodeStyleGetAspectRatio(YGNodeConstRef node);
 
 // Grid Item Properties
+// Line numbers and spans are clamped to [-10000, 10000]. Line getters
+// return the clamped line number, or 0 for auto and spans.
 YG_EXPORT void YGNodeStyleSetGridColumnStart(
     YGNodeRef node,
     int gridColumnStart);
