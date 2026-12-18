@@ -3812,12 +3812,17 @@ void calculateLayout(
       0, // tree root
       generationCount);
 
-  // Round even when a root was answered from its cache: that also resets its
-  // layout size to the measured, unrounded size. A node with an owner that was
-  // answered from its cache keeps the position its owner's layout gave it.
-  if (didLayout || node->getOwner() == nullptr) {
+  if (didLayout) {
     node->setPosition(node->getLayout().direction(), ownerWidth, ownerHeight);
     roundLayoutResultsToPixelGrid(node, 0.0f, 0.0f);
+  } else if (node->getOwner() == nullptr) {
+    // Round only the root when it was answered from its cache: the cache hit
+    // reset its layout size to the measured, unrounded size, and its subtree,
+    // which was not laid out, keeps the rounded layout it has. A node with an
+    // owner that was answered from its cache keeps the position its owner's
+    // layout gave it.
+    node->setPosition(node->getLayout().direction(), ownerWidth, ownerHeight);
+    roundNodeToPixelGrid(node);
   }
 
   Event::publish<Event::LayoutPassEnd>(node, {&markerData});
