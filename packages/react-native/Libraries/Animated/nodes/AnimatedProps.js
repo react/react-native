@@ -299,11 +299,8 @@ export default class AnimatedProps extends AnimatedNode {
   }
 
   #connectShadowNode(target: TargetView): void {
-    if (
-      !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() ||
-      //eslint-disable-next-line
-      !ReactNativeFeatureFlags.useSharedAnimatedBackend()
-    ) {
+    //eslint-disable-next-line
+    if (!ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
       return;
     }
 

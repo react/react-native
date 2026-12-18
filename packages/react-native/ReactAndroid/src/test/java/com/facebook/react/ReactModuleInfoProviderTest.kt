@@ -7,10 +7,8 @@
 
 package com.facebook.react
 
-import com.facebook.react.animated.NativeAnimatedModule
 import com.facebook.react.devsupport.LogBoxModule
 import com.facebook.react.devsupport.interfaces.DevSupportManager
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.module.model.ReactModuleInfo
@@ -72,35 +70,30 @@ class ReactModuleInfoProviderTest {
   fun mainReactPackage_moduleInfosMatchAnnotations() {
     val modules =
         listOf(
-                AccessibilityInfoModule::class.java,
-                AppearanceModule::class.java,
-                AppStateModule::class.java,
-                BlobModule::class.java,
-                DevLoadingModule::class.java,
-                FileReaderModule::class.java,
-                ClipboardModule::class.java,
-                DialogModule::class.java,
-                FrescoModule::class.java,
-                I18nManagerModule::class.java,
-                ImageLoaderModule::class.java,
-                ImageStoreManager::class.java,
-                IntentModule::class.java,
-                NativeAnimatedModule::class.java,
-                NetworkingModule::class.java,
-                PermissionsModule::class.java,
-                ReactDevToolsSettingsManagerModule::class.java,
-                ReactDevToolsRuntimeSettingsModule::class.java,
-                ShareModule::class.java,
-                StatusBarModule::class.java,
-                SoundManagerModule::class.java,
-                ToastModule::class.java,
-                VibrationModule::class.java,
-                WebSocketModule::class.java,
-            )
-            .filterNot {
-              it == NativeAnimatedModule::class.java &&
-                  ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()
-            }
+            AccessibilityInfoModule::class.java,
+            AppearanceModule::class.java,
+            AppStateModule::class.java,
+            BlobModule::class.java,
+            DevLoadingModule::class.java,
+            FileReaderModule::class.java,
+            ClipboardModule::class.java,
+            DialogModule::class.java,
+            FrescoModule::class.java,
+            I18nManagerModule::class.java,
+            ImageLoaderModule::class.java,
+            ImageStoreManager::class.java,
+            IntentModule::class.java,
+            NetworkingModule::class.java,
+            PermissionsModule::class.java,
+            ReactDevToolsSettingsManagerModule::class.java,
+            ReactDevToolsRuntimeSettingsModule::class.java,
+            ShareModule::class.java,
+            StatusBarModule::class.java,
+            SoundManagerModule::class.java,
+            ToastModule::class.java,
+            VibrationModule::class.java,
+            WebSocketModule::class.java,
+        )
     assertMatchesAnnotations(MainReactPackage().fallbackForMissingClass(), modules)
   }
 

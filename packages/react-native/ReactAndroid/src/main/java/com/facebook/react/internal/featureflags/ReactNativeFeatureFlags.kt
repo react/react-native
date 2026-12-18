@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b0752eb03cef1be5e575a7c89bb2d198>>
+ * @generated SignedSource<<576ba9d36415b6398cb7fc90affc40a8>>
  */
 
 /**
@@ -41,12 +41,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun cdpInteractionMetricsEnabled(): Boolean = accessor.cdpInteractionMetricsEnabled()
-
-  /**
-   * Use a C++ implementation of Native Animated instead of the platform implementation.
-   */
-  @JvmStatic
-  public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
 
   /**
    * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.

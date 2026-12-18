@@ -427,13 +427,11 @@ using namespace facebook::react;
   contextContainer->insert(
       "RCTEventDispatcher",
       facebook::react::wrapManagedObject([_turboModuleManager moduleForName:"RCTEventDispatcher"]));
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled()) {
-    // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
-    // observers, outside Fabric event emitters.
-    _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
-    contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
-    [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
-  }
+  // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
+  // observers, outside Fabric event emitters.
+  _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
+  contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
+  [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
   contextContainer->insert("RCTBridgeModuleDecorator", facebook::react::wrapManagedObject(_bridgeModuleDecorator));
   contextContainer->insert(RuntimeSchedulerKey, std::weak_ptr<RuntimeScheduler>(_reactInstance->getRuntimeScheduler()));
   contextContainer->insert("RCTBridgeProxy", facebook::react::wrapManagedObject(bridgeProxy));

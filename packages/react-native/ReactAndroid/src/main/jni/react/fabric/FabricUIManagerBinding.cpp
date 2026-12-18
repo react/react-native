@@ -845,15 +845,19 @@ void FabricUIManagerBinding::schedulerDidSetIsJSResponder(
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateViewOnUIThread(
     Tag tag,
     const folly::dynamic& props) {
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
-    mountingManager_->synchronouslyUpdateViewOnUIThread(tag, props);
+  auto mountingManager =
+      getMountingManager("schedulerShouldSynchronouslyUpdateViewOnUIThread");
+  if (mountingManager) {
+    mountingManager->synchronouslyUpdateViewOnUIThread(tag, props);
   }
 }
 
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
-    mountingManager_->synchronouslyUpdateAnimatedProps(updates);
+  auto mountingManager =
+      getMountingManager("schedulerShouldSynchronouslyUpdateAnimatedProps");
+  if (mountingManager) {
+    mountingManager->synchronouslyUpdateAnimatedProps(updates);
   }
 }
 
