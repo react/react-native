@@ -432,8 +432,8 @@ public class ReactHostImpl(
           message,
           object : PausedInDebuggerOverlayCommandListener {
             override fun onResume() {
-              UiThreadUtil.assertOnUiThread()
-              reactHostInspectorTarget?.sendDebuggerResumeCommand()
+              // Runs on the inspector thread, which frees a closed target after this.
+              reactHostInspectorTarget?.takeIf { it.isValid() }?.sendDebuggerResumeCommand()
             }
           },
       )
