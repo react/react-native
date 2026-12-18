@@ -39,6 +39,7 @@ import com.facebook.react.views.text.internal.span.ReactAbsoluteSizeSpan
 import com.facebook.react.views.text.internal.span.ReactBackgroundColorSpan
 import com.facebook.react.views.text.internal.span.ReactClickableSpan
 import com.facebook.react.views.text.internal.span.ReactForegroundColorSpan
+import com.facebook.react.views.text.internal.span.ReactLinkSpan
 import com.facebook.react.views.textinput.ReactEditText
 import com.facebook.testutils.shadows.ShadowSoLoader
 import java.util.Locale
@@ -178,6 +179,37 @@ class ReactTextViewAccessibilityDelegateTest {
   }
 
   @Test
+  fun `a whole text detected link has a virtual view that opens it`() {
+    val text = SpannableString("https://reactnative.dev")
+    val link = CountingClickableSpan()
+    text.setSpan(link, 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    val view = preparedLayoutTextView(text)
+
+    assertThat(clickVirtualView(view, 0)).isTrue()
+    assertThat(link.clicks).isEqualTo(1)
+  }
+
+  @Test
+  fun `a whole text React link has no virtual view`() {
+    val text = SpannableString("Read the docs")
+    text.setSpan(ReactClickableSpan(1), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+    assertThat(ReactTextViewAccessibilityDelegate.AccessibilityLinks(text).size()).isZero()
+  }
+
+  @Test
+  fun `a detected link opens instead of the React link of the pressable root Text`() {
+    val text = SpannableString("https://reactnative.dev")
+    val detected = CountingClickableSpan()
+    text.setSpan(ReactLinkSpan(0), 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+    text.setSpan(detected, 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    val view = preparedLayoutTextView(text)
+
+    assertThat(clickVirtualView(view, 0)).isTrue()
+    assertThat(detected.clicks).isEqualTo(1)
+  }
+
+  @Test
   fun `tts and locale spans are kept`() {
     val text = styledText("12 km")
     val ttsSpan = TtsSpan.MeasureBuilder().setNumber(12).setUnit("kilometer").build()
@@ -217,6 +249,20 @@ class ReactTextViewAccessibilityDelegateTest {
 
     assertThat(steps)
         .containsExactly("Hello", "big", "world", "world", "w", "Hello", "Read", "Read", "Delete")
+  }
+
+  private class CountingClickableSpan : ClickableSpan() {
+    var clicks = 0
+
+    override fun onClick(widget: View) {
+      clicks++
+    }
+  }
+
+  private fun clickVirtualView(view: View, virtualViewId: Int): Boolean {
+    val delegate = ViewCompat.getAccessibilityDelegate(view) as ReactTextViewAccessibilityDelegate
+    val provider = checkNotNull(delegate.getAccessibilityNodeProvider(view))
+    return provider.performAction(virtualViewId, AccessibilityNodeInfoCompat.ACTION_CLICK, null)
   }
 
   private fun delegate(): AccessibilityDelegateCompat? = ViewCompat.getAccessibilityDelegate(view)

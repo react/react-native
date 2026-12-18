@@ -364,6 +364,7 @@ std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::AttributedString::Range& range);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
+std::string facebook::react::toString(const facebook::react::DataDetectorType& value);
 std::string facebook::react::toString(const facebook::react::DisplayType& displayType);
 std::string facebook::react::toString(const facebook::react::DynamicTypeRamp& dynamicTypeRamp);
 std::string facebook::react::toString(const facebook::react::EllipsizeMode& ellipsisMode);
@@ -501,6 +502,7 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext& co
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::BlendMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::CornerInsets& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::DataDetectorType& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::EdgeInsets& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageResizeMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageSource& result);
@@ -1818,6 +1820,7 @@ class facebook::react::ParagraphAttributes : public facebook::react::DebugString
   public facebook::react::TextWidthMode textWidthMode;
   public facebook::react::WordBreak wordBreak;
   public int maximumNumberOfLines;
+  public std::optional<facebook::react::DataDetectorType> dataDetectorType;
   public std::optional<facebook::react::TextAlignmentVertical> textAlignVertical;
 }
 
@@ -3411,6 +3414,14 @@ enum facebook::react::Cursor : uint8_t {
   Wait,
   ZoomIn,
   ZoomOut,
+}
+
+enum facebook::react::DataDetectorType {
+  All,
+  Email,
+  Link,
+  None,
+  PhoneNumber,
 }
 
 enum facebook::react::DisplayMode {

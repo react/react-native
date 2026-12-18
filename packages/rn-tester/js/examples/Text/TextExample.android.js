@@ -25,6 +25,7 @@ const {
   Image,
   LayoutAnimation,
   PixelRatio,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -268,7 +269,58 @@ function TextLinkifyExample(props: {}): React.Node {
         Phone number: 123-123-1234 Link: https://www.facebook.com Email:
         employee@facebook.com
       </RNTesterText>
+      <TextLinkifyInteractionExample />
     </>
+  );
+}
+
+const DATA_DETECTOR_TYPES: ReadonlyArray<
+  'all' | 'link' | 'phoneNumber' | 'email' | 'none',
+> = ['all', 'link', 'phoneNumber', 'email', 'none'];
+
+function TextLinkifyInteractionExample(props: {}): React.Node {
+  const [typeIndex, setTypeIndex] = React.useState(0);
+  const [presses, setPresses] = React.useState(0);
+  const [nestedPresses, setNestedPresses] = React.useState(0);
+  const [pressablePresses, setPressablePresses] = React.useState(0);
+  const dataDetectorType = DATA_DETECTOR_TYPES[typeIndex];
+  return (
+    <View testID="text-linkify-interaction">
+      <RNTesterText
+        style={styles.linkifyToggle}
+        onPress={() =>
+          setTypeIndex(index => (index + 1) % DATA_DETECTOR_TYPES.length)
+        }>
+        dataDetectorType: {dataDetectorType} (tap to change)
+      </RNTesterText>
+      <RNTesterText dataDetectorType={dataDetectorType}>
+        Call 650-555-1234, open https://reactnative.dev or mail
+        hello@example.com
+      </RNTesterText>
+      <RNTesterText
+        dataDetectorType={dataDetectorType}
+        onPress={() => setPresses(count => count + 1)}>
+        Text with onPress (pressed {presses} times): https://reactnative.dev
+      </RNTesterText>
+      <RNTesterText dataDetectorType={dataDetectorType}>
+        Nested Text with onPress (pressed {nestedPresses} times):{' '}
+        <RNTesterText
+          style={styles.linkifyNested}
+          onPress={() => setNestedPresses(count => count + 1)}>
+          https://reactnative.dev/nested
+        </RNTesterText>{' '}
+        and a detected https://reactnative.dev
+      </RNTesterText>
+      <Pressable onPress={() => setPressablePresses(count => count + 1)}>
+        <RNTesterText dataDetectorType={dataDetectorType}>
+          Inside a Pressable (pressed {pressablePresses} times):
+          https://reactnative.dev
+        </RNTesterText>
+      </Pressable>
+      <RNTesterText dataDetectorType={dataDetectorType}>
+        https://reactnative.dev
+      </RNTesterText>
+    </View>
   );
 }
 
@@ -2098,6 +2150,13 @@ const examples = [
 ];
 
 const styles = StyleSheet.create({
+  linkifyNested: {
+    fontWeight: 'bold',
+  },
+  linkifyToggle: {
+    fontWeight: 'bold',
+    marginTop: 8,
+  },
   overhangBubble: {
     alignSelf: 'flex-start',
     maxWidth: '48%',
