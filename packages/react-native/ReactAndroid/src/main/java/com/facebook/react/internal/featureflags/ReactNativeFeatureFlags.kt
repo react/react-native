@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b0752eb03cef1be5e575a7c89bb2d198>>
+ * @generated SignedSource<<8d7e078ae7d0fd1b96ce414aadeac5cf>>
  */
 
 /**
@@ -539,6 +539,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun redBoxV2IOS(): Boolean = accessor.redBoxV2IOS()
+
+  /**
+   * Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.
+   */
+  @JvmStatic
+  public fun serializeModalPresentationIOS(): Boolean = accessor.serializeModalPresentationIOS()
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks

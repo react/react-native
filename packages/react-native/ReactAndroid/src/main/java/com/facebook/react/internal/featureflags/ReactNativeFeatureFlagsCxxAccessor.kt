@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0a31059d9beb5a639411277a756e507a>>
+ * @generated SignedSource<<a65713b00ecfda3e27cdae4e30d422f2>>
  */
 
 /**
@@ -105,6 +105,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var preventShadowTreeCommitExhaustionCache: Boolean? = null
   private var redBoxV2AndroidCache: Boolean? = null
   private var redBoxV2IOSCache: Boolean? = null
+  private var serializeModalPresentationIOSCache: Boolean? = null
   private var shouldPressibilityUseW3CPointerEventsForHoverCache: Boolean? = null
   private var shouldTriggerResponderTransferOnScrollAndroidCache: Boolean? = null
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
@@ -889,6 +890,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.redBoxV2IOS()
       redBoxV2IOSCache = cached
+    }
+    return cached
+  }
+
+  override fun serializeModalPresentationIOS(): Boolean {
+    var cached = serializeModalPresentationIOSCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.serializeModalPresentationIOS()
+      serializeModalPresentationIOSCache = cached
     }
     return cached
   }

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b2eceaa6809baccf427b415b87832976>>
+ * @generated SignedSource<<c94a7ebd77cef363ceb6ca1b04a5c07b>>
  */
 
 /**
@@ -546,6 +546,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool redBoxV2IOS() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("redBoxV2IOS");
+    return method(javaProvider_);
+  }
+
+  bool serializeModalPresentationIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("serializeModalPresentationIOS");
     return method(javaProvider_);
   }
 
@@ -1110,6 +1116,11 @@ bool JReactNativeFeatureFlagsCxxInterop::redBoxV2IOS(
   return ReactNativeFeatureFlags::redBoxV2IOS();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::serializeModalPresentationIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::serializeModalPresentationIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::shouldPressibilityUseW3CPointerEventsForHover(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover();
@@ -1506,6 +1517,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "redBoxV2IOS",
         JReactNativeFeatureFlagsCxxInterop::redBoxV2IOS),
+      makeNativeMethod(
+        "serializeModalPresentationIOS",
+        JReactNativeFeatureFlagsCxxInterop::serializeModalPresentationIOS),
       makeNativeMethod(
         "shouldPressibilityUseW3CPointerEventsForHover",
         JReactNativeFeatureFlagsCxxInterop::shouldPressibilityUseW3CPointerEventsForHover),
