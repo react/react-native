@@ -10,6 +10,7 @@
 
 import type {CellMetricProps, ListOrientation} from './ListMetricsAggregator';
 import type {ViewToken} from './ViewabilityHelper';
+import type {Context as ListContext} from './VirtualizedListContext.js';
 import type {
   Item,
   ListRenderItem,
@@ -355,7 +356,7 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   _getCellKey(): string {
-    return this.context?.cellKey || 'rootList';
+    return this._getParentListContext()?.cellKey || 'rootList';
   }
 
   // $FlowFixMe[missing-local-annot]
@@ -369,8 +370,9 @@ class VirtualizedList extends StateSafePureComponent<
 
   // $FlowFixMe[missing-local-annot]
   _getOutermostParentListRef = () => {
-    if (this._isNestedWithSameOrientation()) {
-      return this.context.getOutermostParentListRef();
+    const parentList = this._getParentListContext();
+    if (parentList != null && this._isNestedWithSameOrientation()) {
+      return parentList.getOutermostParentListRef();
     } else {
       return this;
     }
@@ -523,14 +525,15 @@ class VirtualizedList extends StateSafePureComponent<
     if (this._isAncestorSuppressed) {
       return true;
     }
-    const context = this.context;
-    if (context?.cellKey == null) {
+    const context = this._getParentListContext();
+    const cellKey = context?.cellKey;
+    if (context == null || cellKey == null) {
       return false;
     }
     if (!!context.horizontal === horizontalOrDefault(this.props.horizontal)) {
       return false;
     }
-    return context.getCellVisibilityByKey?.(context.cellKey) === false;
+    return context.getCellVisibilityByKey?.(cellKey) === false;
   }
 
   state: State;
@@ -1063,8 +1066,16 @@ class VirtualizedList extends StateSafePureComponent<
     });
   };
 
+  // Ignore a parent list from another `Modal` layer
+  _getParentListContext(): ?ListContext {
+    const context: ?ListContext = this.context;
+    return context != null && context.modalLayer === this._modalLayer
+      ? context
+      : null;
+  }
+
   _isNestedWithSameOrientation(): boolean {
-    const nestedContext = this.context;
+    const nestedContext = this._getParentListContext();
     return !!(
       nestedContext &&
       !!nestedContext.horizontal === horizontalOrDefault(this.props.horizontal)
@@ -1072,7 +1083,7 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   _reconcileParentRegistration(): void {
-    const context = this.context;
+    const context = this._getParentListContext();
     const cellKey = context?.cellKey;
     if (context == null || cellKey == null) {
       this._unregisterFromParent();
@@ -1163,6 +1174,29 @@ class VirtualizedList extends StateSafePureComponent<
   }
 
   render(): React.Node {
+    return (
+      <VirtualizedListContextProvider
+        value={{
+          cellKey: null,
+          getScrollMetrics: this._getScrollMetrics,
+          horizontal: horizontalOrDefault(this.props.horizontal),
+          getOutermostParentListRef: this._getOutermostParentListRef,
+          registerAsNestedChild: this._registerAsNestedChild,
+          unregisterAsNestedChild: this._unregisterAsNestedChild,
+          getCellVisibilityByKey:
+            ReactNativeFeatureFlags.fixCrossOrientationNestedListViewability()
+              ? this._getCellVisibilityByKey
+              : undefined,
+        }}
+        renderContents={this._renderContents}
+      />
+    );
+  }
+
+  // Render inside the context provider so it supplies the enclosing `Modal`
+  // layer before we read the parent list context
+  _renderContents = (modalLayer: unknown): React.Node => {
+    this._modalLayer = modalLayer;
     this._checkProps(this.props);
     const {ListEmptyComponent, ListFooterComponent, ListHeaderComponent} =
       this.props;
@@ -1367,34 +1401,15 @@ class VirtualizedList extends StateSafePureComponent<
 
     this._hasMore = this.state.cellsAroundViewport.last < itemCount - 1;
 
-    const innerRet = (
-      <VirtualizedListContextProvider
-        value={{
-          cellKey: null,
-          getScrollMetrics: this._getScrollMetrics,
-          horizontal: horizontalOrDefault(this.props.horizontal),
-          getOutermostParentListRef: this._getOutermostParentListRef,
-          registerAsNestedChild: this._registerAsNestedChild,
-          unregisterAsNestedChild: this._unregisterAsNestedChild,
-          getCellVisibilityByKey:
-            ReactNativeFeatureFlags.fixCrossOrientationNestedListViewability()
-              ? this._getCellVisibilityByKey
-              : undefined,
-        }}>
-        {cloneElement(
-          (
-            this.props.renderScrollComponent ||
-            this._defaultRenderScrollComponent
-          )(
-            // $FlowExpectedError[incompatible-type] scrollProps is a superset of ScrollViewProps
-            scrollProps,
-          ) as React.JSX.Element,
-          {
-            ref: this._captureScrollRef,
-          },
-          cells,
-        )}
-      </VirtualizedListContextProvider>
+    const innerRet = cloneElement(
+      (this.props.renderScrollComponent || this._defaultRenderScrollComponent)(
+        // $FlowExpectedError[incompatible-type] scrollProps is a superset of ScrollViewProps
+        scrollProps,
+      ) as React.JSX.Element,
+      {
+        ref: this._captureScrollRef,
+      },
+      cells,
     );
     let ret: React.Node = innerRet;
     if (__DEV__) {
@@ -1406,7 +1421,7 @@ class VirtualizedList extends StateSafePureComponent<
               !scrollContext.horizontal ===
                 !horizontalOrDefault(this.props.horizontal) &&
               !this._hasWarned.nesting &&
-              this.context == null &&
+              this._getParentListContext() == null &&
               this.props.scrollEnabled !== false
             ) {
               console.error(
@@ -1431,7 +1446,7 @@ class VirtualizedList extends StateSafePureComponent<
     } else {
       return ret;
     }
-  }
+  };
 
   componentDidUpdate(prevProps: VirtualizedListProps) {
     this._reconcileParentRegistration();
@@ -1489,6 +1504,9 @@ class VirtualizedList extends StateSafePureComponent<
     VirtualizedList,
     CrossOrientationChildRegistration,
   > = null;
+  // Updated in `_renderContents`; initialized to `null` so it does not match
+  // the `undefined` root layer before the first render
+  _modalLayer: unknown = null;
   _parentRegistration: ?ParentRegistration = null;
   _offsetFromParentVirtualizedList: number = 0;
   // Whether a state update is queued that React hasn't processed yet. While
@@ -1626,13 +1644,14 @@ class VirtualizedList extends StateSafePureComponent<
     // TODO (T35574538): findNodeHandle sometimes crashes with "Unable to find
     // node on an unmounted component" during scrolling
     try {
-      if (!this._scrollRef) {
+      const parentList = this._getParentListContext();
+      if (!this._scrollRef || parentList == null) {
         return;
       }
       // We are assuming that getOutermostParentListRef().getScrollRef()
       // is a non-null reference to a ScrollView
       this._scrollRef.measureLayout(
-        this.context.getOutermostParentListRef().getScrollRef(),
+        nullthrows(parentList.getOutermostParentListRef().getScrollRef()),
         (x, y, width, height) => {
           this._offsetFromParentVirtualizedList = this._selectOffset({x, y});
           const crossAxisLength = this._selectCrossAxisLength({width, height});
@@ -1641,7 +1660,7 @@ class VirtualizedList extends StateSafePureComponent<
             orientation: this._orientation(),
           });
           const scrollMetrics = this._convertParentScrollMetrics(
-            this.context.getScrollMetrics(),
+            parentList.getScrollMetrics(),
           );
 
           const metricsChanged =
