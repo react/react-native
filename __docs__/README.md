@@ -51,6 +51,7 @@ TODO: Explain the different components of React Native at a high level.
         - [passChildrenWhenCloningPersistedNodes](../packages/react-native/ReactCommon/react/renderer/core/__docs__/passChildrenWhenCloning.md)
       - Layout
       - Mounting
+      - [Host Platform Color Contract](../packages/react-native/ReactCommon/react/renderer/graphics/__docs__/HostPlatformColorContract.md)
       - [Animation Backend](../packages/react-native/ReactCommon/react/renderer/animationbackend/__docs__/AnimationBackend.md)
       - [Native Animated](../packages/react-native/ReactCommon/react/renderer/animated/__docs__/NativeAnimated.md)
     - Native Modules / TurboModules
