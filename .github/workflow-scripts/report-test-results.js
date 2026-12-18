@@ -198,7 +198,7 @@ async function reportTestResults({
   }
 }
 
-// The existing terminal gate sees losses and post-job failures after inline reporting.
+// The advisory reporting job sees losses and post-job failures after inline reporting.
 async function reportFinalAttemptResults({needs, ...args}) {
   const finalAttempts = new Map();
   for (const [name, job] of Object.entries(needs)) {
