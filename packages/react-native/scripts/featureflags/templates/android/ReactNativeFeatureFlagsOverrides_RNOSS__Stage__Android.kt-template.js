@@ -27,6 +27,30 @@ function getClassSignature(ossReleaseStage: OSSReleaseStageValue): string {
   return 'ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android : ReactNativeFeatureFlagsProvider';
 }
 
+function getJsOnlyFlagOverrides(
+  definitions: FeatureFlagDefinitions,
+  ossReleaseStage: OSSReleaseStageValue,
+): ?string {
+  const jsOnlyFlags = Object.entries(definitions.jsOnly).filter(
+    ([flagName, flagConfig]) => flagConfig.ossReleaseStage === ossReleaseStage,
+  );
+  if (jsOnlyFlags.length === 0) {
+    return null;
+  }
+
+  return `  override fun jsOnlyFlagOverrides(): ReactNativeFeatureFlagsJsOnlyOverrides =
+      super.jsOnlyFlagOverrides().apply {
+${jsOnlyFlags
+  .map(
+    ([flagName, flagConfig]) =>
+      `        ${flagName} = ${getKotlinValueFromDefaultValue(
+        flagConfig.metadata.expectedReleaseValue,
+      )}`,
+  )
+  .join('\n')}
+      }`;
+}
+
 export default function (
   definitions: FeatureFlagDefinitions,
   ossReleaseStage: OSSReleaseStageValue,
@@ -48,14 +72,16 @@ public open class ${getClassSignature(ossReleaseStage)} {
   // We could use JNI to get the defaults from C++,
   // but that is more expensive than just duplicating the defaults here.
 
-${Object.entries(definitions.common)
-  .map(([flagName, flagConfig]) => {
+${[
+  ...Object.entries(definitions.common).map(([flagName, flagConfig]) => {
     if (flagConfig.ossReleaseStage === ossReleaseStage) {
       return `  override fun ${flagName}(): ${getKotlinTypeFromDefaultValue(
         flagConfig.metadata.expectedReleaseValue,
       )} = ${getKotlinValueFromDefaultValue(flagConfig.metadata.expectedReleaseValue)}`;
     }
-  })
+  }),
+  getJsOnlyFlagOverrides(definitions, ossReleaseStage),
+]
   .filter(Boolean)
   .join('\n\n')}
 }

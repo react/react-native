@@ -31,6 +31,15 @@ import type {TurboModule} from '../../../../Libraries/TurboModule/RCTExport';
 
 import * as TurboModuleRegistry from '../../../../Libraries/TurboModule/TurboModuleRegistry';
 
+export type JsOnlyFlagOverrides = {
+${Object.entries(definitions.jsOnly)
+  .map(
+    ([flagName, flagConfig]) =>
+      `  ${flagName}?: ${typeof flagConfig.defaultValue},`,
+  )
+  .join('\n')}
+};
+
 export interface Spec extends TurboModule {
 ${Object.entries(definitions.common)
   .map(
@@ -38,6 +47,7 @@ ${Object.entries(definitions.common)
       `  readonly ${flagName}?: () => ${typeof flagConfig.defaultValue};`,
   )
   .join('\n')}
+  readonly jsOnlyFlagOverrides?: () => JsOnlyFlagOverrides;
 }
 
 const NativeReactNativeFeatureFlags: ?Spec = TurboModuleRegistry.get<Spec>(

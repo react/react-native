@@ -21,6 +21,12 @@ class ReactNativeFeatureFlagsTestOverrides
     overrideAccessCount++;
     return true;
   }
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    auto overrides = ReactNativeFeatureFlagsDefaults::jsOnlyFlagOverrides();
+    overrides.jsOnlyTestFlag = true;
+    return overrides;
+  }
 };
 
 class ReactNativeFeatureFlagsTest : public testing::Test {
@@ -61,6 +67,35 @@ TEST_F(ReactNativeFeatureFlagsTest, preventsOverridingAfterAccess) {
 
   // Overrides shouldn't be applied after they've been accessed
   EXPECT_EQ(ReactNativeFeatureFlags::commonTestFlag(), false);
+}
+
+TEST_F(ReactNativeFeatureFlagsTest, providesJsOnlyFlagOverrides) {
+  ReactNativeFeatureFlags::override(
+      std::make_unique<ReactNativeFeatureFlagsTestOverrides>());
+
+  auto overrides = ReactNativeFeatureFlags::jsOnlyFlagOverrides();
+
+  EXPECT_EQ(overrides.jsOnlyTestFlag, true);
+  EXPECT_FALSE(overrides.animatedForceNativeDriver.has_value());
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsTest,
+    preventsOverridingAfterJsOnlyFlagOverridesAccess) {
+  EXPECT_FALSE(
+      ReactNativeFeatureFlags::jsOnlyFlagOverrides()
+          .jsOnlyTestFlag.has_value());
+
+  try {
+    ReactNativeFeatureFlags::override(
+        std::make_unique<ReactNativeFeatureFlagsTestOverrides>());
+    FAIL()
+        << "Expected ReactNativeFeatureFlags::override() to throw an exception";
+  } catch (const std::runtime_error& e) {
+    EXPECT_STREQ(
+        "Feature flags were accessed before being overridden: jsOnlyFlagOverrides",
+        e.what());
+  }
 }
 
 TEST_F(ReactNativeFeatureFlagsTest, preventsOverridingAfterOverride) {
