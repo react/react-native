@@ -262,12 +262,15 @@ internal object TextLayoutManager {
     }
   }
 
+  fun getTextJustificationMode(attributedString: MapBuffer): Int =
+      getTextJustificationMode(getTextAlignmentAttr(attributedString))
+
   private fun getTextJustificationMode(alignmentAttr: String?): Int {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       return -1
     }
 
-    if (alignmentAttr != null && alignmentAttr == "justified") {
+    if (alignmentAttr != null && alignmentAttr == "justify") {
       return Layout.JUSTIFICATION_MODE_INTER_WORD
     }
 

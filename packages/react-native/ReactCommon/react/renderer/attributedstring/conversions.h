@@ -699,7 +699,7 @@ inline std::string toString(const TextAlignment &textAlignment)
     case TextAlignment::Right:
       return "right";
     case TextAlignment::Justified:
-      return "justified";
+      return "justify";
     case TextAlignment::Start:
       return "start";
     case TextAlignment::End:
