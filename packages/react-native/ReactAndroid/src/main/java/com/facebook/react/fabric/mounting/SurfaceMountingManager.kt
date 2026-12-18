@@ -20,6 +20,7 @@ import androidx.core.graphics.drawable.toDrawable
 import com.facebook.common.logging.FLog
 import com.facebook.infer.annotation.ThreadConfined
 import com.facebook.react.bridge.GuardedRunnable
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactNoCrashSoftException
 import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.bridge.ReadableArray
@@ -608,27 +609,46 @@ internal constructor(
         "SurfaceMountingManager::createViewUnsafe($componentName)",
     )
     try {
-      val propMap = ReactStylesDiffMap(props)
+      val registeredViewManager =
+          if (isLayoutable) viewManagerRegistry?.getViewManagerIfExists(componentName) else null
+      val isUnimplementedView = isLayoutable && registeredViewManager == null
+      @Suppress("UNCHECKED_CAST")
+      val viewManager: ViewManager<View, *>? =
+          if (!isLayoutable) {
+            null
+          } else {
+            (registeredViewManager
+                ?: viewManagerRegistry?.getViewManagerIfExists(UNIMPLEMENTED_NATIVE_VIEW))
+                as? ViewManager<View, *>
+                ?: viewManagerRegistry?.get(componentName) as ViewManager<View, *>
+          }
+      val propsForViewManager =
+          if (isUnimplementedView) {
+            JavaOnlyMap.deepClone(props).apply { putString("name", componentName) }
+          } else {
+            props
+          }
+      val propMap = ReactStylesDiffMap(propsForViewManager)
       val viewState =
           ViewState(reactTag).apply {
             this.currentProps = propMap
             this.stateWrapper = stateWrapper
             this.eventEmitter = eventEmitterWrapper
+            this.unimplementedViewName = if (isUnimplementedView) componentName else null
           }
       registryLock.write { tagToViewState[reactTag] = viewState }
 
       if (isLayoutable) {
-        @Suppress("UNCHECKED_CAST")
-        val viewManager = viewManagerRegistry?.get(componentName) as ViewManager<View, *>
         // View Managers are responsible for dealing with inital state and props.
         viewState.view =
-            viewManager.createView(
-                reactTag,
-                checkNotNull(context),
-                propMap,
-                stateWrapper,
-                jsResponderHandler,
-            )
+            checkNotNull(viewManager)
+                .createView(
+                    reactTag,
+                    checkNotNull(context),
+                    propMap,
+                    stateWrapper,
+                    jsResponderHandler,
+                )
         viewState.viewManager = viewManager
       }
     } finally {
@@ -752,13 +772,17 @@ internal constructor(
             !shouldSkipSynchronousMountPropsOverride &&
             tagToSynchronousMountProps.containsKey(reactTag)
     ) {
-      val modifiedProps = WritableNativeMap()
-      modifiedProps.merge(props)
+      val modifiedProps: WritableMap =
+          if (viewState.unimplementedViewName != null) {
+            JavaOnlyMap.deepClone(propsForViewManager(viewState, props))
+          } else {
+            WritableNativeMap().apply { merge(propsForViewManager(viewState, props)) }
+          }
       val directPropsMap = checkNotNull(tagToSynchronousMountProps[reactTag])
       overridePropsReadableMap(directPropsMap, modifiedProps)
       viewState.currentProps = ReactStylesDiffMap(modifiedProps)
     } else {
-      viewState.currentProps = ReactStylesDiffMap(props)
+      viewState.currentProps = ReactStylesDiffMap(propsForViewManager(viewState, props))
     }
 
     val view: View = viewState.view ?: return
@@ -1328,6 +1352,7 @@ internal constructor(
       val isRoot: Boolean = false,
   ) {
     var currentProps: ReactStylesDiffMap? = null
+    var unimplementedViewName: String? = null
     var stateWrapper: StateWrapper? = null
     @Volatile var eventEmitter: EventEmitterWrapper? = null
     @Volatile var pendingEventQueue: Queue<PendingViewEvent>? = null
@@ -1360,6 +1385,12 @@ internal constructor(
     private val SHOW_CHANGED_VIEW_HIERARCHIES = ReactBuildConfig.DEBUG && false
     private const val PROP_TRANSFORM = "transform"
     private const val PROP_OPACITY = "opacity"
+    private const val UNIMPLEMENTED_NATIVE_VIEW = "UnimplementedNativeView"
+
+    private fun propsForViewManager(viewState: ViewState, props: ReadableMap): ReadableMap {
+      val unimplementedViewName = viewState.unimplementedViewName ?: return props
+      return JavaOnlyMap.deepClone(props).apply { putString("name", unimplementedViewName) }
+    }
 
     private fun logViewHierarchy(parent: ViewGroup, recurse: Boolean) {
       val parentTag = parent.id
