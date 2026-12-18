@@ -7,12 +7,15 @@
 
 package com.facebook.react.devsupport
 
+import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
 
 /**
  * The thread that inspector (debugger) code runs on: a dedicated thread if
@@ -45,6 +48,25 @@ internal object InspectorThread {
       block()
     } else {
       handler.post(block)
+    }
+  }
+
+  /**
+   * Runs the block on the inspector thread and waits for its result: immediately if already on it.
+   * The inspector thread waits for the main thread only for a bounded time, so the main thread may
+   * call this.
+   */
+  @SuppressLint("BadMethodUse-java.util.concurrent.Future.get")
+  fun <T> runOnInspectorThreadSync(block: () -> T): T {
+    if (isOnInspectorThread()) {
+      return block()
+    }
+    val task = FutureTask(block)
+    handler.post(task)
+    try {
+      return task.get()
+    } catch (e: ExecutionException) {
+      throw e.cause ?: e
     }
   }
 }

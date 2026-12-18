@@ -74,8 +74,12 @@ import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.views.imagehelper.ResourceDrawableIdHelper
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.Unit
@@ -460,6 +464,24 @@ public class ReactHostImpl(
 
   @DoNotStrip
   private fun captureScreenshot(format: String, quality: Int): String? {
+    if (UiThreadUtil.isOnUiThread()) {
+      return captureScreenshotOnUiThread(format, quality)
+    }
+    // Called on the inspector thread. Gives up after a timeout, so a blocked UI thread (e.g. with
+    // JavaScript paused on it) doesn't also block the inspector.
+    val screenshot = FutureTask { captureScreenshotOnUiThread(format, quality) }
+    UiThreadUtil.runOnUiThread(screenshot)
+    return try {
+      screenshot.get(SCREENSHOT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    } catch (e: TimeoutException) {
+      screenshot.cancel(false)
+      null
+    } catch (e: ExecutionException) {
+      throw e.cause ?: e
+    }
+  }
+
+  private fun captureScreenshotOnUiThread(format: String, quality: Int): String? {
     val activity = currentActivity ?: return null
     val window = activity.window ?: return null
     val decorView = window.decorView.rootView
@@ -1612,26 +1634,29 @@ public class ReactHostImpl(
     // NOTE: ReactHostInspectorTarget only retains a weak reference to `this`.
     val inspectorTarget = ReactHostInspectorTarget(this)
     inspectorTarget.registerTracingStateListener(
-        TracingStateListener { state: TracingState, _screenshotsEnabled: Boolean ->
-          when (state) {
-            TracingState.ENABLED_IN_BACKGROUND_MODE,
-            TracingState.ENABLED_IN_CDP_MODE -> {
-              if (InspectorFlags.getFrameRecordingEnabled()) {
-                val observer =
-                    FrameTimingsObserver(
-                        _screenshotsEnabled,
-                        { frameTimingsSequence ->
-                          inspectorTarget.recordFrameTimings(frameTimingsSequence)
-                        },
-                    )
-                observer.setCurrentWindow(currentActivity?.window)
-                observer.start()
-                frameTimingsObserver = observer
+        TracingStateListener { state: TracingState, screenshotsEnabled: Boolean ->
+          runOnUiThreadIfNeeded {
+            when (state) {
+              TracingState.ENABLED_IN_BACKGROUND_MODE,
+              TracingState.ENABLED_IN_CDP_MODE -> {
+                // The target may have been closed while this block was queued.
+                if (inspectorTarget.isValid() && InspectorFlags.getFrameRecordingEnabled()) {
+                  val observer =
+                      FrameTimingsObserver(
+                          screenshotsEnabled,
+                          { frameTimingsSequence ->
+                            inspectorTarget.recordFrameTimings(frameTimingsSequence)
+                          },
+                      )
+                  observer.setCurrentWindow(currentActivity?.window)
+                  observer.start()
+                  frameTimingsObserver = observer
+                }
               }
-            }
-            TracingState.DISABLED -> {
-              frameTimingsObserver?.stop()
-              frameTimingsObserver = null
+              TracingState.DISABLED -> {
+                frameTimingsObserver?.stop()
+                frameTimingsObserver = null
+              }
             }
           }
         },
@@ -1670,6 +1695,7 @@ public class ReactHostImpl(
   private companion object {
     private const val TAG = "ReactHost"
     private const val BRIDGELESS_MARKER_INSTANCE_KEY = 1
+    private const val SCREENSHOT_TIMEOUT_MS = 2000L
     private val counter = AtomicInteger(0)
   }
 }
