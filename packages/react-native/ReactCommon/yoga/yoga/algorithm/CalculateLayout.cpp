@@ -222,6 +222,19 @@ static void measureNodeWithoutChildren(
     const float ownerHeight) {
   const auto& layout = node->getLayout();
 
+  const auto bound = [&](FlexDirection axis, float size, float ownerSize) {
+    const auto start = flexStartEdge(axis);
+    const auto end = flexEndEdge(axis);
+    const float paddingAndBorder =
+        (layout.padding(start) + layout.border(start)) +
+        (layout.padding(end) + layout.border(end));
+    return yoga::maxOrDefined(
+        boundAxisWithinMinAndMax(
+            node, direction, axis, FloatOptional{size}, ownerSize, ownerWidth)
+            .unwrap(),
+        paddingAndBorder);
+  };
+
   float width = availableWidth;
   if (widthSizingMode == SizingMode::MaxContent ||
       widthSizingMode == SizingMode::FitContent) {
@@ -230,9 +243,7 @@ static void measureNodeWithoutChildren(
         layout.border(PhysicalEdge::Left) + layout.border(PhysicalEdge::Right);
   }
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node, FlexDirection::Row, direction, width, ownerWidth, ownerWidth),
-      Dimension::Width);
+      bound(FlexDirection::Row, width, ownerWidth), Dimension::Width);
 
   float height = availableHeight;
   if (heightSizingMode == SizingMode::MaxContent ||
@@ -242,14 +253,7 @@ static void measureNodeWithoutChildren(
         layout.border(PhysicalEdge::Top) + layout.border(PhysicalEdge::Bottom);
   }
   node->setLayoutMeasuredDimension(
-      boundAxis(
-          node,
-          FlexDirection::Column,
-          direction,
-          height,
-          ownerHeight,
-          ownerWidth),
-      Dimension::Height);
+      bound(FlexDirection::Column, height, ownerHeight), Dimension::Height);
 }
 
 inline bool isFixedSize(float dim, SizingMode sizingMode) {
