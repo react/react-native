@@ -35,7 +35,6 @@ import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.getDisplayMetricDensity
 import com.facebook.react.uimanager.PointerEvents.Companion.parsePointerEvents
 import com.facebook.react.uimanager.ReactClippingViewGroupHelper
-import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewGroupManager
@@ -404,7 +403,6 @@ constructor(private val fpsListener: FpsListener? = null) :
 
   override fun updateState(
       view: ReactNestedScrollView,
-      props: ReactStylesDiffMap,
       stateWrapper: StateWrapper,
   ): Any? {
     view.stateWrapper = stateWrapper
