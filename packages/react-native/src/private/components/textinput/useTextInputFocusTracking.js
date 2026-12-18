@@ -39,7 +39,7 @@ export type TextInputFocusTracking = Readonly<{
  * If a node is focused when the component unmounts, it is blurred. While an
  * `<Activity>` hides the component, its nodes are blurred and not treated as
  * text inputs; when it is shown again, they are treated as text inputs again,
- * without being focused.
+ * without being focused, unless their native view was replaced while hidden.
  *
  * React Native sends the `focus` and `blur` view commands to the native
  * component, so it must implement both.
@@ -112,11 +112,21 @@ export function useInternalTextInputFocusTracking(): InternalTextInputFocusTrack
 
   useLayoutEffect(() => {
     const knownInputs = knownInputsRef.current;
-    // Empty on mount. When `<Activity>` shows the component again, this
-    // restores the registration (not the focus) of the nodes it already knows,
-    // without waiting for another native focus or blur event.
+    // When `<Activity>` shows the component again, this restores the
+    // registration (not the focus) of the nodes it already knows, without
+    // waiting for another native focus or blur event. On mount, any node here
+    // came from `trackAttachedInput` and is already registered.
     for (const node of knownInputs) {
-      TextInputState.registerInput(node);
+      if (node.isConnected) {
+        TextInputState.registerInput(node);
+      } else {
+        // The native view was replaced while hidden, so `node` is no longer
+        // in the tree and must not be treated as a text input again.
+        knownInputs.delete(node);
+        if (attachedInputRef.current === node) {
+          attachedInputRef.current = null;
+        }
+      }
     }
     return () => {
       for (const node of knownInputs) {

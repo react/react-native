@@ -29,8 +29,11 @@ type Handle = Readonly<{
 
 function CustomTextInput({
   handleRef,
+  variant = 'a',
 }: {
   handleRef: React.RefSetter<Handle>,
+  // Changing it replaces the native view while this component stays mounted.
+  variant?: string,
 }): React.Node {
   const nativeRef = useRef<HostInstance | null>(null);
   const {setIsFocused} = unstable_useTextInputFocusTracking();
@@ -44,7 +47,14 @@ function CustomTextInput({
     [setIsFocused],
   );
 
-  return <View collapsable={false} nativeID="custom-input" ref={nativeRef} />;
+  return (
+    <View
+      collapsable={false}
+      key={variant}
+      nativeID="custom-input"
+      ref={nativeRef}
+    />
+  );
 }
 
 function renderCustomTextInput(): {
@@ -235,15 +245,15 @@ describe('unstable_useTextInputFocusTracking', () => {
       root: Fantom.Root,
       handle: Handle,
       instance: HostInstance,
-      render: (mode: 'visible' | 'hidden') => void,
+      render: (mode: 'visible' | 'hidden', variant?: string) => void,
     } {
       const root = Fantom.createRoot();
       const handleRef = createRef<Handle>();
-      const render = (mode: 'visible' | 'hidden') => {
+      const render = (mode: 'visible' | 'hidden', variant?: string) => {
         Fantom.runTask(() => {
           root.render(
             <Activity mode={mode}>
-              <CustomTextInput handleRef={handleRef} />
+              <CustomTextInput handleRef={handleRef} variant={variant} />
             </Activity>,
           );
         });
@@ -295,6 +305,26 @@ describe('unstable_useTextInputFocusTracking', () => {
         'Command {type: "View", nativeID: "custom-input", name: "focus"}',
       ]);
       expect(TextInputState.currentlyFocusedInput()).toBe(instance);
+    });
+
+    it('does not register a node again when its native view was replaced while hidden', () => {
+      const {handle, instance, render} = renderInActivity();
+
+      handle.setIsFocused(instance, true);
+
+      render('hidden');
+      // Replace the native view while hidden.
+      render('hidden', 'b');
+      render('visible', 'b');
+
+      expect(instance.isConnected).toBe(false);
+      expect(TextInputState.isTextInput(instance)).toBe(false);
+
+      Fantom.runTask(() => {
+        instance.focus();
+      });
+
+      expect(TextInputState.currentlyFocusedInput()).toBe(null);
     });
   });
 
