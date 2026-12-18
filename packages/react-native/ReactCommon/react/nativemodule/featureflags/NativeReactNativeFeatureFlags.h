@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<10e73a8c2af2027f4bce754c677ad839>>
+ * @generated SignedSource<<6a0fbd38d6dcd0d57677f3edae45876b>>
  */
 
 /**
@@ -251,6 +251,8 @@ class NativeReactNativeFeatureFlags
   bool viewTransitionUseHardwareBitmapAndroid(jsi::Runtime& runtime);
 
   double virtualViewPrerenderRatio(jsi::Runtime& runtime);
+
+  jsi::Object jsOnlyFlagOverrides(jsi::Runtime& runtime);
 };
 
 } // namespace facebook::react

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b2eceaa6809baccf427b415b87832976>>
+ * @generated SignedSource<<96ff5580c491a39e2c48e6418a758a34>>
  */
 
 /**
@@ -21,6 +21,12 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 
 namespace facebook::react {
+
+struct JReactNativeFeatureFlagsJsOnlyOverrides
+    : jni::JavaClass<JReactNativeFeatureFlagsJsOnlyOverrides> {
+  static constexpr auto kJavaDescriptor =
+      "Lcom/facebook/react/internal/featureflags/ReactNativeFeatureFlagsJsOnlyOverrides;";
+};
 
 static jni::alias_ref<jni::JClass> getReactNativeFeatureFlagsProviderJavaClass() {
   static const auto jClass = facebook::jni::findClassStatic(
@@ -679,6 +685,124 @@ class ReactNativeFeatureFlagsJavaProvider
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jdouble()>("virtualViewPrerenderRatio");
     return method(javaProvider_);
+  }
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()
+            ->getMethod<JReactNativeFeatureFlagsJsOnlyOverrides::javaobject()>(
+                "jsOnlyFlagOverrides");
+    static const auto javaClass =
+        JReactNativeFeatureFlagsJsOnlyOverrides::javaClassStatic();
+    auto javaOverrides = method(javaProvider_);
+
+    ReactNativeFeatureFlagsJsOnlyOverrides overrides;
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("jsOnlyTestFlag");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.jsOnlyTestFlag = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("animatedDeferStartOfTimingAnimations");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.animatedDeferStartOfTimingAnimations = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("animatedForceNativeDriver");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.animatedForceNativeDriver = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("animatedKeepListenersOnDetach");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.animatedKeepListenersOnDetach = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("animatedShouldSyncValueBeforeStartCallback");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.animatedShouldSyncValueBeforeStartCallback = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("deferFlatListFocusChangeRenderUpdate");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.deferFlatListFocusChangeRenderUpdate = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("delayPressInInScrollView");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.delayPressInInScrollView = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("enableStableFabricTextIdentity");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.enableStableFabricTextIdentity = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("externalElementInspectionEnabled");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.externalElementInspectionEnabled = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("fixCrossOrientationNestedListViewability");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.fixCrossOrientationNestedListViewability = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("fixVirtualizeListCollapseWindowSize");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.fixVirtualizeListCollapseWindowSize = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("isLayoutAnimationEnabled");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.isLayoutAnimationEnabled = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("shouldUseAnimatedObjectForTransform");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.shouldUseAnimatedObjectForTransform = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("shouldUseRemoveClippedSubviewsAsDefaultOnIOS");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.shouldUseRemoveClippedSubviewsAsDefaultOnIOS = value->value() != 0u;
+      }
+    }
+    {
+      static const auto field =
+          javaClass->getField<jni::JBoolean::javaobject>("shouldUseSetNativePropsInFabric");
+      if (auto value = javaOverrides->getFieldValue(field)) {
+        overrides.shouldUseSetNativePropsInFabric = value->value() != 0u;
+      }
+    }
+    return overrides;
   }
 
  private:

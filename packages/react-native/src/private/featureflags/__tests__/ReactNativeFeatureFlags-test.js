@@ -53,6 +53,50 @@ describe('ReactNativeFeatureFlags', () => {
     expect(commonTestFlagFn).toHaveBeenCalledTimes(1);
   });
 
+  it('should provide values for JS-only flags from the native module and read them once', () => {
+    const jsOnlyFlagOverridesFn = jest.fn(() => ({jsOnlyTestFlag: true}));
+
+    jest.doMock('../specs/NativeReactNativeFeatureFlags', () => ({
+      __esModule: true,
+      default: {
+        jsOnlyFlagOverrides: jsOnlyFlagOverridesFn,
+      },
+    }));
+
+    const ReactNativeFeatureFlags = require('../ReactNativeFeatureFlags');
+
+    expect(jsOnlyFlagOverridesFn).toHaveBeenCalledTimes(0);
+
+    expect(ReactNativeFeatureFlags.jsOnlyTestFlag()).toBe(true);
+    expect(ReactNativeFeatureFlags.animatedForceNativeDriver()).toBe(false);
+    expect(jsOnlyFlagOverridesFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('should prefer JavaScript overrides to values for JS-only flags from the native module', () => {
+    jest.doMock('../specs/NativeReactNativeFeatureFlags', () => ({
+      __esModule: true,
+      default: {
+        jsOnlyFlagOverrides: () => ({jsOnlyTestFlag: true}),
+      },
+    }));
+
+    const ReactNativeFeatureFlags = require('../ReactNativeFeatureFlags');
+    ReactNativeFeatureFlags.override({jsOnlyTestFlag: () => false});
+
+    expect(ReactNativeFeatureFlags.jsOnlyTestFlag()).toBe(false);
+  });
+
+  it('should provide default values for JS-only flags if the native module does NOT define values for them', () => {
+    jest.doMock('../specs/NativeReactNativeFeatureFlags', () => ({
+      __esModule: true,
+      default: {},
+    }));
+
+    const ReactNativeFeatureFlags = require('../ReactNativeFeatureFlags');
+
+    expect(ReactNativeFeatureFlags.jsOnlyTestFlag()).toBe(false);
+  });
+
   describe('when the native module is NOT available', () => {
     let originalBridgelessValue;
 

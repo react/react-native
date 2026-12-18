@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a2d8cccf07112b88bef3c235e3625435>>
+ * @generated SignedSource<<6d65535bc91b56c95b7780e9bb9d7cc3>>
  */
 
 /**
@@ -21,11 +21,39 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <optional>
+#include <string>
+
 namespace facebook::react {
+
+struct ReactNativeFeatureFlagsJsOnlyOverrides {
+  std::optional<bool> jsOnlyTestFlag;
+  std::optional<bool> animatedDeferStartOfTimingAnimations;
+  std::optional<bool> animatedForceNativeDriver;
+  std::optional<bool> animatedKeepListenersOnDetach;
+  std::optional<bool> animatedShouldSyncValueBeforeStartCallback;
+  std::optional<bool> deferFlatListFocusChangeRenderUpdate;
+  std::optional<bool> delayPressInInScrollView;
+  std::optional<bool> enableStableFabricTextIdentity;
+  std::optional<bool> externalElementInspectionEnabled;
+  std::optional<bool> fixCrossOrientationNestedListViewability;
+  std::optional<bool> fixVirtualizeListCollapseWindowSize;
+  std::optional<bool> isLayoutAnimationEnabled;
+  std::optional<bool> shouldUseAnimatedObjectForTransform;
+  std::optional<bool> shouldUseRemoveClippedSubviewsAsDefaultOnIOS;
+  std::optional<bool> shouldUseSetNativePropsInFabric;
+};
 
 class ReactNativeFeatureFlagsProvider {
  public:
   virtual ~ReactNativeFeatureFlagsProvider() = default;
+
+  /**
+   * Values that replace the defaults of JS-only flags in JavaScript.
+   */
+  virtual ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() {
+    return {};
+  }
 
   virtual bool commonTestFlag() = 0;
   virtual bool cdpInteractionMetricsEnabled() = 0;

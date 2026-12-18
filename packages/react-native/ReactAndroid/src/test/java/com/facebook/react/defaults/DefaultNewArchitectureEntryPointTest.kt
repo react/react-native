@@ -9,6 +9,7 @@ package com.facebook.react.defaults
 
 import com.facebook.react.common.ReleaseLevel
 import com.facebook.react.common.annotations.FrameworkAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsJsOnlyOverrides
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsProvider
 import org.assertj.core.api.Assertions.assertThat
@@ -18,9 +19,13 @@ import org.junit.Test
 @OptIn(FrameworkAPI::class)
 class DefaultNewArchitectureEntryPointTest {
 
-  private class FrameworkFeatureFlags(releaseLevelProvider: ReactNativeFeatureFlagsProvider) :
-      ReactNativeFeatureFlagsProvider by releaseLevelProvider {
+  private class FrameworkFeatureFlags(
+      private val releaseLevelProvider: ReactNativeFeatureFlagsProvider
+  ) : ReactNativeFeatureFlagsProvider by releaseLevelProvider {
     override fun commonTestFlag(): Boolean = true
+
+    override fun jsOnlyFlagOverrides(): ReactNativeFeatureFlagsJsOnlyOverrides =
+        releaseLevelProvider.jsOnlyFlagOverrides().apply { jsOnlyTestFlag = true }
   }
 
   @After
@@ -51,5 +56,16 @@ class DefaultNewArchitectureEntryPointTest {
       assertThat(provider.commonTestFlag()).isTrue()
       assertThat(provider.useTurboModuleInterop()).isTrue()
     }
+  }
+
+  @Test
+  fun getDefaultFeatureFlagsProvider_withFactory_providesJsOnlyFlagOverrides() {
+    DefaultNewArchitectureEntryPoint.featureFlagsProviderFactory = ::FrameworkFeatureFlags
+
+    val overrides =
+        DefaultNewArchitectureEntryPoint.getDefaultFeatureFlagsProvider().jsOnlyFlagOverrides()
+
+    assertThat(overrides.jsOnlyTestFlag).isTrue()
+    assertThat(overrides.animatedForceNativeDriver).isNull()
   }
 }

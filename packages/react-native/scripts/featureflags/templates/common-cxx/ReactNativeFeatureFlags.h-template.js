@@ -60,6 +60,11 @@ ${Object.entries(definitions.common)
   .join('\n\n')}
 
   /**
+   * Values that replace the defaults of JS-only flags in JavaScript.
+   */
+  RN_EXPORT static ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides();
+
+  /**
    * Overrides the feature flags with the ones provided by the given provider
    * (generally one that extends \`ReactNativeFeatureFlagsDefaults\`).
    *

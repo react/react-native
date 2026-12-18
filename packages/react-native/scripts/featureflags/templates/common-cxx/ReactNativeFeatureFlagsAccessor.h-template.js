@@ -49,6 +49,8 @@ ${Object.entries(definitions.common)
   )
   .join('\n')}
 
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides();
+
   void override(std::unique_ptr<ReactNativeFeatureFlagsProvider> provider);
   std::optional<std::string> getAccessedFeatureFlagNames() const;
 
@@ -60,7 +62,7 @@ ${Object.entries(definitions.common)
   bool wasOverridden_;
 
   std::array<std::atomic<const char*>, ${
-    Object.keys(definitions.common).length
+    Object.keys(definitions.common).length + 1
   }> accessedFeatureFlags_;
 
 ${Object.entries(definitions.common)

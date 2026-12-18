@@ -45,6 +45,11 @@ ${Object.entries(definitions.common)
   )
   .join('\n\n')}
 
+ReactNativeFeatureFlagsJsOnlyOverrides
+ReactNativeFeatureFlags::jsOnlyFlagOverrides() {
+  return getAccessor().jsOnlyFlagOverrides();
+}
+
 void ReactNativeFeatureFlags::override(
     std::unique_ptr<ReactNativeFeatureFlagsProvider> provider) {
   getAccessor().override(std::move(provider));
