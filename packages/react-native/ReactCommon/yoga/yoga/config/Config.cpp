@@ -24,10 +24,6 @@ void Config::setUseWebDefaults(bool useWebDefaults) {
   useWebDefaults_ = useWebDefaults;
 }
 
-bool Config::useWebDefaults() const {
-  return useWebDefaults_;
-}
-
 void Config::setExperimentalFeatureEnabled(
     ExperimentalFeature feature,
     bool enabled) {
@@ -35,10 +31,6 @@ void Config::setExperimentalFeatureEnabled(
     experimentalFeatures_.set(static_cast<size_t>(feature), enabled);
     version_++;
   }
-}
-
-bool Config::isExperimentalFeatureEnabled(ExperimentalFeature feature) const {
-  return experimentalFeatures_.test(static_cast<size_t>(feature));
 }
 
 ExperimentalFeatureSet Config::getEnabledExperiments() const {
@@ -66,23 +58,11 @@ void Config::removeErrata(Errata errata) {
   }
 }
 
-Errata Config::getErrata() const {
-  return errata_;
-}
-
-bool Config::hasErrata(Errata errata) const {
-  return (errata_ & errata) != Errata::None;
-}
-
 void Config::setPointScaleFactor(float pointScaleFactor) {
   if (pointScaleFactor_ != pointScaleFactor) {
     pointScaleFactor_ = pointScaleFactor;
     version_++;
   }
-}
-
-float Config::getPointScaleFactor() const {
-  return pointScaleFactor_;
 }
 
 void Config::setContext(void* context) {
