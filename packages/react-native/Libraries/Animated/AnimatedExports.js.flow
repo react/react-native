@@ -15,14 +15,26 @@ export type {DecayAnimationConfig} from './animations/DecayAnimation';
 export type {SpringAnimationConfig} from './animations/SpringAnimation';
 export type {TimingAnimationConfig} from './animations/TimingAnimation';
 
-/** @deprecated Use `AnimatedFlatList` instead. */
-export {default as FlatList} from './components/AnimatedFlatList';
+export {
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.FlatList`. No other changes are needed.
+   */
+  default as FlatList,
+} from './components/AnimatedFlatList';
 /** @deprecated Use `AnimatedImage` instead. */
 export {default as Image} from './components/AnimatedImage';
 /** @deprecated Use `AnimatedScrollView` instead. */
 export {default as ScrollView} from './components/AnimatedScrollView';
-/** @deprecated Use `AnimatedSectionList` instead. */
-export {default as SectionList} from './components/AnimatedSectionList';
+export {
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.SectionList`. No other changes are needed.
+   */
+  default as SectionList,
+} from './components/AnimatedSectionList';
 /** @deprecated Use `AnimatedText` instead. */
 export {default as Text} from './components/AnimatedText';
 /** @deprecated Use `AnimatedView` instead. */

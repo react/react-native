@@ -38,8 +38,25 @@ export type {
 } from './Libraries/Components/DrawerAndroid/DrawerLayoutAndroidTypes';
 export {default as DrawerLayoutAndroid} from './Libraries/Components/DrawerAndroid/DrawerLayoutAndroid';
 
-export type {FlatListInstance, FlatListProps} from './Libraries/Lists/FlatList';
-export {default as FlatList} from './Libraries/Lists/FlatList';
+export type {
+  /**
+   * @deprecated Import `FlatListInstance` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  FlatListInstance,
+  /**
+   * @deprecated Import `FlatListProps` from `@react-native/virtualized-lists`.
+   * No other changes are needed.
+   */
+  FlatListProps,
+} from './Libraries/Lists/FlatList';
+export {
+  /**
+   * @deprecated Import `FlatList` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
+  default as FlatList,
+} from './Libraries/Lists/FlatList';
 
 export type {ImageInstance} from './Libraries/Image/ImageTypes.flow';
 export type {
@@ -123,13 +140,39 @@ export type {
 export {default as ScrollView} from './Libraries/Components/ScrollView/ScrollView';
 
 export type {
+  /**
+   * @deprecated Import `SectionListInstance` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   SectionListInstance,
+  /**
+   * @deprecated Import `SectionListProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   SectionListProps,
+  /**
+   * @deprecated Import `SectionListRenderItem` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   SectionListRenderItem,
+  /**
+   * @deprecated Import `SectionListRenderItemInfo` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   SectionListRenderItemInfo,
+  /**
+   * @deprecated Import `SectionListData` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   SectionListData,
 } from './Libraries/Lists/SectionList';
-export {default as SectionList} from './Libraries/Lists/SectionList';
+export {
+  /**
+   * @deprecated Import `SectionList` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
+  default as SectionList,
+} from './Libraries/Lists/SectionList';
 
 export type {
   StatusBarAnimation,
@@ -220,27 +263,91 @@ export {default as View} from './Libraries/Components/View/View';
 export {default as unstable_NativeView} from './Libraries/Components/View/ViewNativeComponent';
 
 export type {
+  /**
+   * @deprecated Import `ListRenderItemInfo` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   ListRenderItemInfo,
+  /**
+   * @deprecated Import `ListRenderItem` from `@react-native/virtualized-lists`.
+   * No other changes are needed.
+   */
   ListRenderItem,
+  /**
+   * @deprecated Import `ListViewToken` from `@react-native/virtualized-lists`.
+   * No other changes are needed.
+   */
   ListViewToken,
+  /**
+   * @deprecated Import `Separators` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
   Separators,
+  /**
+   * @deprecated Import `VirtualizedListProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   VirtualizedListProps,
 } from './Libraries/Lists/VirtualizedList';
-export type {VirtualizedListInstance} from './Libraries/Lists/VirtualizedList';
-export {default as VirtualizedList} from './Libraries/Lists/VirtualizedList';
+export type {
+  /**
+   * @deprecated Import `VirtualizedListInstance` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  VirtualizedListInstance,
+} from './Libraries/Lists/VirtualizedList';
+export {
+  /**
+   * @deprecated Import `VirtualizedList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  default as VirtualizedList,
+} from './Libraries/Lists/VirtualizedList';
 
 export type {
+  /**
+   * @deprecated Import `ViewabilityConfig` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   ViewabilityConfig,
+  /**
+   * @deprecated Import `ViewabilityConfigCallbackPair` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   ViewabilityConfigCallbackPair,
 } from './Libraries/Lists/ViewabilityHelper';
 
 export type {
+  /**
+   * @deprecated Import `ScrollToLocationParamsType` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   ScrollToLocationParamsType,
+  /**
+   * @deprecated Import `SectionBase` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
   SectionBase,
+  /**
+   * @deprecated Import `VirtualizedSectionListProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   VirtualizedSectionListProps,
 } from './Libraries/Lists/VirtualizedSectionList';
-export type {VirtualizedSectionListInstance} from './Libraries/Lists/VirtualizedSectionList';
-export {default as VirtualizedSectionList} from './Libraries/Lists/VirtualizedSectionList';
+export type {
+  /**
+   * @deprecated Import `VirtualizedSectionListInstance` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  VirtualizedSectionListInstance,
+} from './Libraries/Lists/VirtualizedSectionList';
+export {
+  /**
+   * @deprecated Import `VirtualizedSectionList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  default as VirtualizedSectionList,
+} from './Libraries/Lists/VirtualizedSectionList';
 
 // #endregion
 // #region APIs
@@ -263,10 +370,22 @@ export type {
 export {default as Alert} from './Libraries/Alert/Alert';
 
 export {default as Animated} from './Libraries/Animated/Animated';
-export {default as AnimatedFlatList} from './Libraries/Animated/components/AnimatedFlatList';
+export {
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  default as AnimatedFlatList,
+} from './Libraries/Animated/components/AnimatedFlatList';
 export {default as AnimatedImage} from './Libraries/Animated/components/AnimatedImage';
 export {default as AnimatedScrollView} from './Libraries/Animated/components/AnimatedScrollView';
-export {default as AnimatedSectionList} from './Libraries/Animated/components/AnimatedSectionList';
+export {
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  default as AnimatedSectionList,
+} from './Libraries/Animated/components/AnimatedSectionList';
 export {default as AnimatedText} from './Libraries/Animated/components/AnimatedText';
 export {default as AnimatedView} from './Libraries/Animated/components/AnimatedView';
 
