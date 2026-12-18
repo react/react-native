@@ -338,8 +338,8 @@ public class ReactImageView(
             ImageSource(
                 context,
                 source.getString("uri"),
-                source.getDouble("width"),
-                source.getDouble("height"),
+                source.getDoubleOrZero("width"),
+                source.getDoubleOrZero("height"),
                 cacheControl,
             )
         if (Uri.EMPTY == imageSource.uri) {
@@ -359,6 +359,10 @@ public class ReactImageView(
     this.sources.addAll(tmpSources)
     isDirty = true
   }
+
+  // `width` and `height` are optional, e.g. an `srcSet` without `width`/`height` props.
+  private fun ReadableMap.getDoubleOrZero(key: String): Double =
+      if (hasKey(key) && !isNull(key)) getDouble(key) else 0.0
 
   private fun computeCacheControl(cacheControl: String?): ImageCacheControl {
     return when (cacheControl) {
