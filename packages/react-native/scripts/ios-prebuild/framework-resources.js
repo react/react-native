@@ -24,9 +24,32 @@
  *    framework-aware RCTLocalizedString loader resolves them via bundleForClass:.
  */
 
+/*:: import type {SyncStats, TreeEntries} from './file-tree'; */
+
+const {syncTree, writeTree} = require('./file-tree');
+const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const plist = require('plist');
+
+// Plists go through macOS's plutil so react-native ships no plist parser.
+// `-convert json` rejects <date> and <data>; the plists read here have neither.
+function readPlist /*:: <T> */(filePath /*: string */) /*: T */ {
+  return JSON.parse(
+    execFileSync('plutil', [
+      '-convert',
+      'json',
+      '-o',
+      '-',
+      filePath,
+    ]).toString(),
+  );
+}
+
+function buildPlist(value /*: {...} */) /*: string */ {
+  return execFileSync('plutil', ['-convert', 'xml1', '-o', '-', '-'], {
+    input: JSON.stringify(value),
+  }).toString();
+}
 
 // Source roots whose pods compile into React.framework. third-party-podspecs is
 // intentionally excluded — those (boost/glog/RCT-Folly) live in
@@ -171,7 +194,7 @@ function mergePrivacyManifests(
 
 /** Parses a single `PrivacyInfo.xcprivacy` (plist) file into an object. */
 function readPrivacyManifest(filePath /*: string */) /*: PrivacyManifest */ {
-  return plist.parse(fs.readFileSync(filePath, 'utf8'));
+  return readPlist(filePath);
 }
 
 /**
@@ -230,7 +253,7 @@ function buildReactPrivacyManifest(
 function serializePrivacyManifest(
   manifest /*: PrivacyManifest */,
 ) /*: string */ {
-  return plist.build(manifest);
+  return buildPlist(manifest);
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +288,33 @@ function collectLprojDirs(reactNativePath /*: string */) /*: Array<string> */ {
 }
 
 /**
+ * The contents of `RCTI18nStrings.bundle`, keyed relative to the bundle: the
+ * React i18n .lproj dirs and an Info.plist. Empty when there are no locales.
+ */
+function i18nBundleEntries(reactNativePath /*: string */) /*: TreeEntries */ {
+  const entries /*: TreeEntries */ = new Map();
+  const lprojDirs = collectLprojDirs(reactNativePath);
+  for (const lproj of lprojDirs) {
+    for (const name of fs.readdirSync(lproj, {recursive: true})) {
+      const source = path.join(lproj, String(name));
+      if (!fs.statSync(source).isDirectory()) {
+        entries.set(path.join(path.basename(lproj), String(name)), {
+          kind: 'copy',
+          source,
+        });
+      }
+    }
+  }
+  if (lprojDirs.length > 0) {
+    entries.set('Info.plist', {
+      kind: 'contents',
+      contents: buildPlist(i18nBundleInfoPlist()),
+    });
+  }
+  return entries;
+}
+
+/**
  * Builds `RCTI18nStrings.bundle` at `outBundlePath` from the React i18n .lproj
  * dirs + an Info.plist. Returns the number of locales copied (0 when there are
  * none, in which case nothing is written).
@@ -273,22 +323,54 @@ function buildI18nStringsBundle(
   reactNativePath /*: string */,
   outBundlePath /*: string */,
 ) /*: number */ {
-  const lprojDirs = collectLprojDirs(reactNativePath);
-  if (lprojDirs.length === 0) {
+  const locales = collectLprojDirs(reactNativePath).length;
+  if (locales === 0) {
     return 0;
   }
   fs.rmSync(outBundlePath, {recursive: true, force: true});
-  fs.mkdirSync(outBundlePath, {recursive: true});
-  for (const lproj of lprojDirs) {
-    fs.cpSync(lproj, path.join(outBundlePath, path.basename(lproj)), {
-      recursive: true,
+  writeTree(outBundlePath, i18nBundleEntries(reactNativePath));
+  return locales;
+}
+
+// ---------------------------------------------------------------------------
+// Source builds
+// ---------------------------------------------------------------------------
+
+/**
+ * The resources React.framework carries, keyed relative to the framework
+ * root: PrivacyInfo.xcprivacy and RCTI18nStrings.bundle, each only when the
+ * source tree has something to put in it.
+ */
+function reactResourceEntries(
+  reactNativePath /*: string */,
+) /*: TreeEntries */ {
+  const entries /*: TreeEntries */ = new Map();
+  const privacyManifest = buildReactPrivacyManifest(reactNativePath);
+  if (privacyManifest != null) {
+    entries.set('PrivacyInfo.xcprivacy', {
+      kind: 'contents',
+      contents: serializePrivacyManifest(privacyManifest),
     });
   }
-  fs.writeFileSync(
-    path.join(outBundlePath, 'Info.plist'),
-    plist.build(i18nBundleInfoPlist()),
-  );
-  return lprojDirs.length;
+  for (const [relPath, entry] of i18nBundleEntries(reactNativePath)) {
+    entries.set(path.join('RCTI18nStrings.bundle', relPath), entry);
+  }
+  return entries;
+}
+
+/**
+ * Stages the resources React.framework carries into `outDir`, for a source
+ * build to bundle. Copies, not symlinks: the app embeds the bundle as it finds
+ * it, and a symlink would point outside the app. `outDir` is owned by this
+ * call: anything else in it is deleted, and unchanged entries are left
+ * untouched.
+ */
+function stageReactResources(
+  reactNativePath /*: string */,
+  outDir /*: string */,
+) /*: SyncStats */ {
+  const root = path.resolve(reactNativePath);
+  return syncTree(outDir, reactResourceEntries(root), {sourceRoots: [root]});
 }
 
 module.exports = {
@@ -302,4 +384,7 @@ module.exports = {
   i18nBundleInfoPlist,
   collectLprojDirs,
   buildI18nStringsBundle,
+  // source builds
+  reactResourceEntries,
+  stageReactResources,
 };
