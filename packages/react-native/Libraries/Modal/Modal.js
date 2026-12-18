@@ -392,10 +392,11 @@ class Modal extends React.Component<ModalProps, ModalState> {
               // $FlowFixMe[incompatible-type]
               style={[
                 isContentSized
-                  ? styles.contentSizedContainer
+                  ? styles.contentSizedWindowBounds
                   : styles.container,
                 this.props.style,
                 containerStyles,
+                isContentSized ? styles.contentSizedWindow : null,
               ]}
               collapsable={false}>
               {innerChildren}
@@ -420,6 +421,14 @@ const styles = StyleSheet.create({
   // Let the debug wrappers fill explicit bounds without expanding an intrinsic modal.
   contentSizedAppContainerFill: {
     flexGrow: 1,
+  },
+  // Measure against the Modal host, not the declaring view's flex bounds.
+  contentSizedWindow: {
+    position: 'absolute',
+  },
+  contentSizedWindowBounds: {
+    maxWidth: '100%',
+    maxHeight: '100%',
   },
   contentSizedContainer: {
     alignSelf: 'flex-start',
