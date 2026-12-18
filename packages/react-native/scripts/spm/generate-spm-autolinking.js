@@ -710,7 +710,16 @@ function linkHeaderTree(
     for (const entry of entries) {
       const {name} = entry;
       if (entry.isDirectory()) {
-        if (SKIP_DIRS_DEFAULT.has(name) || skipDirNames.has(name)) continue;
+        // Skip vendored .xcframework bundles: SwiftPM's .binaryTarget already
+        // selects and exposes headers from the active SDK slice, whereas
+        // descending here would stage headers from every slice at once.
+        if (
+          SKIP_DIRS_DEFAULT.has(name) ||
+          skipDirNames.has(name) ||
+          name.toLowerCase().endsWith('.xcframework')
+        ) {
+          continue;
+        }
         collect(path.join(dir, name), path.join(relBase, name));
       } else if (entry.isFile() && HEADER_EXTENSIONS.has(path.extname(name))) {
         headers.push({

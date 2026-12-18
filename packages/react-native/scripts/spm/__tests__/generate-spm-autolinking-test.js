@@ -696,6 +696,69 @@ describe('linkHeaderTree', () => {
 
     expect(fs.existsSync(dest)).toBe(false);
   });
+
+  it('skips vendored .xcframework bundles and their slice headers', () => {
+    const {src, dest} = makeTmpDirs();
+    fs.writeFileSync(path.join(src, 'Public.h'), '// public source header\n');
+
+    const deviceHeaders = path.join(
+      src,
+      'Vendor.xcframework',
+      'ios-arm64',
+      'Vendor.framework',
+      'Headers',
+    );
+    const simulatorHeaders = path.join(
+      src,
+      'Vendor.xcframework',
+      'ios-arm64_x86_64-simulator',
+      'Vendor.framework',
+      'Headers',
+    );
+    const nestedHeaders = path.join(
+      src,
+      'Frameworks',
+      'Nested.XCFramework',
+      'ios-arm64',
+      'Headers',
+    );
+    fs.mkdirSync(deviceHeaders, {recursive: true});
+    fs.mkdirSync(simulatorHeaders, {recursive: true});
+    fs.mkdirSync(nestedHeaders, {recursive: true});
+    fs.writeFileSync(path.join(deviceHeaders, 'Vendor.h'), '// device\n');
+    fs.writeFileSync(
+      path.join(simulatorHeaders, 'Vendor.h'),
+      '// simulator\n',
+    );
+    fs.writeFileSync(path.join(nestedHeaders, 'Nested.h'), '// nested\n');
+
+    linkHeaderTree(src, dest);
+
+    expect(fs.readdirSync(dest)).toEqual(['Public.h']);
+    expect(fs.existsSync(path.join(dest, 'Vendor.xcframework'))).toBe(false);
+    expect(fs.existsSync(path.join(dest, 'Frameworks'))).toBe(false);
+  });
+
+  it('prunes previously staged .xcframework headers and removes destDir if only xcframework headers exist', () => {
+    const {src, dest} = makeTmpDirs();
+    const sliceHeaders = path.join(
+      src,
+      'Vendor.xcframework',
+      'ios-arm64',
+      'Vendor.framework',
+      'Headers',
+    );
+    fs.mkdirSync(sliceHeaders, {recursive: true});
+    fs.writeFileSync(path.join(sliceHeaders, 'Vendor.h'), '// slice\n');
+
+    const staleDir = path.join(dest, 'Vendor.xcframework', 'ios-arm64');
+    fs.mkdirSync(staleDir, {recursive: true});
+    fs.writeFileSync(path.join(staleDir, 'Vendor.h'), '// stale\n');
+
+    linkHeaderTree(src, dest);
+
+    expect(fs.existsSync(dest)).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------
