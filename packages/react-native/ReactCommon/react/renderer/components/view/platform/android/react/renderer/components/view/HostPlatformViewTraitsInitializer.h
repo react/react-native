@@ -23,7 +23,7 @@ inline bool formsView(const ViewProps &viewProps)
 {
   return viewProps.nativeBackground.has_value() || viewProps.nativeForeground.has_value() || viewProps.focusable ||
       viewProps.needsOffscreenAlphaCompositing || viewProps.renderToHardwareTextureAndroid ||
-      viewProps.screenReaderFocusable;
+      viewProps.screenReaderFocusable || !viewProps.touchDelegateTarget.empty();
 }
 
 inline bool isKeyboardFocusable(const ViewProps &viewProps)

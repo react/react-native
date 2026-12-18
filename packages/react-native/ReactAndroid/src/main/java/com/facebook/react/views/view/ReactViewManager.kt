@@ -353,6 +353,11 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
 
   private fun ReadableMap.px(key: String) = if (hasKey(key)) getDouble(key).dpToPx().toInt() else 0
 
+  @ReactProp(name = "touchDelegateTarget")
+  public open fun setTouchDelegateTarget(view: ReactViewGroup, nativeId: String?) {
+    view.setTouchDelegateTargetNativeId(nativeId)
+  }
+
   @ReactProp(name = ViewProps.POINTER_EVENTS)
   public open fun setPointerEvents(view: ReactViewGroup, pointerEventsStr: String?) {
     view.pointerEvents = PointerEvents.parsePointerEvents(pointerEventsStr)
