@@ -537,6 +537,17 @@ export namespace Animated {
     config?: EventConfig<T>,
   ): (...args: any[]) => void;
 
+  /**
+   * Creates a native-driven event handler that writes `value` to `target`
+   * whenever the event fires. If provided, `listener` receives the original
+   * event on the JavaScript thread.
+   */
+  export function setValueOnEvent<T>(
+    target: AnimatedValue,
+    value: number,
+    listener?: (event: NativeSyntheticEvent<T>) => void,
+  ): (...args: unknown[]) => void;
+
   export type ComponentProps<T> = T extends
     React.ComponentType<infer P> | React.Component<infer P>
     ? P
