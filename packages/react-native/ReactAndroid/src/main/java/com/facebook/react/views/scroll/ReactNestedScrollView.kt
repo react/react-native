@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e146f813f1f08934a92690e6894b2142>>
+ * @generated SignedSource<<275d2ae66221d3e5c28c0491cf97dc08>>
  */
 
 /**
@@ -39,6 +39,7 @@ import com.facebook.react.common.ReactConstants
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.HasChildPressedStateDelay
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.MeasureSpecAssertions
@@ -65,7 +66,6 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
 import com.facebook.react.views.scroll.ReactScrollViewHelper.isVerticallyInverted
-import com.facebook.react.views.view.ImportantForInteractionHelper
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
