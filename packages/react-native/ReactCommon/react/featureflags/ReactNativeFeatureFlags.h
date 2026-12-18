@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<09eeaae941bdb020eb1825a06e5d76e3>>
+ * @generated SignedSource<<b446568744f854ec139edf7da99f3d7f>>
  */
 
 /**
@@ -325,6 +325,11 @@ class ReactNativeFeatureFlags {
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.
    */
   RN_EXPORT static bool enableSwiftUIBasedFilters();
+
+  /**
+   * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
+   */
+  RN_EXPORT static bool enableTimerSleepAndroid();
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

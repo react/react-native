@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4922d437359521f41b017c5dc7b677d4>>
+ * @generated SignedSource<<15eacb16f49ce3d79b613ed21a20a5c5>>
  */
 
 /**
@@ -252,6 +252,10 @@ bool ReactNativeFeatureFlags::enableResizeObserverByDefault() {
 
 bool ReactNativeFeatureFlags::enableSwiftUIBasedFilters() {
   return getAccessor().enableSwiftUIBasedFilters();
+}
+
+bool ReactNativeFeatureFlags::enableTimerSleepAndroid() {
+  return getAccessor().enableTimerSleepAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableViewCulling() {

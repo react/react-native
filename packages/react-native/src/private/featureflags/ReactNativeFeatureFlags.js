@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<831e986cba5465bfe4024da53f9f8491>>
+ * @generated SignedSource<<c6616fdd536fba9de25fa08629ea4659>>
  * @flow strict
  * @noformat
  */
@@ -107,6 +107,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
   enableSwiftUIBasedFilters: Getter<boolean>,
+  enableTimerSleepAndroid: Getter<boolean>,
   enableViewCulling: Getter<boolean>,
   enableViewRecycling: Getter<boolean>,
   enableViewRecyclingForImage: Getter<boolean>,
@@ -466,6 +467,10 @@ export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGe
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
 export const enableSwiftUIBasedFilters: Getter<boolean> = createNativeFlagGetter('enableSwiftUIBasedFilters', true);
+/**
+ * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
+ */
+export const enableTimerSleepAndroid: Getter<boolean> = createNativeFlagGetter('enableTimerSleepAndroid', false);
 /**
  * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
  */
