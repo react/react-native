@@ -603,9 +603,8 @@ jobs:
         shell: bash
         run: node scripts/debugger-shell/build-binary.js
 
-  # Require this stable check in branch protection. Every code PR must produce
-  # Android artifacts, Apple dependencies/core, the npm package and RNTester.
-  # Final test-chain diagnostics are warnings and do not broaden this gate.
+  # Branch protection requires this check for native release inputs and Fantom.
+  # Keep advisory E2E reporting out of this check's dependency chain.
   native_builds_gate:
     runs-on: ubuntu-latest
     needs:
@@ -620,19 +619,6 @@ jobs:
         run_fantom_tests,
         run_fantom_tests_retry_1,
         run_fantom_tests_retry_2,
-        test_e2e_ios_rntester,
-        test_e2e_ios_rntester_retry_1,
-        test_e2e_ios_rntester_retry_2,
-        test_e2e_ios_templateapp,
-        test_e2e_ios_templateapp_retry_1,
-        test_e2e_ios_templateapp_retry_2,
-        test_e2e_android_rntester,
-        test_e2e_android_rntester_retry_1,
-        test_e2e_android_rntester_retry_2,
-        test_e2e_android_templateapp,
-        test_e2e_android_templateapp_retry_1,
-        test_e2e_android_templateapp_retry_2,
-        build_ios_templateapp,
       ]
     if: ${{ always() && github.repository == 'react/react-native' }}
     steps:
@@ -672,6 +658,65 @@ jobs:
           check_build 'Apple core' "$APPLE_CORE_RESULT"
           check_build 'npm package' "$PACKAGE_RESULT"
           check_build 'iOS RNTester' "$IOS_RESULT"
+      - name: Verify Fantom tests
+        shell: bash
+        env:
+          SHOULD_TEST_FANTOM: ${{ needs.check_code_changes.outputs.should_test_fantom }}
+          FANTOM_RESULT: ${{ needs.run_fantom_tests.result }}
+          FANTOM_STATUS: ${{ needs.run_fantom_tests.outputs.status }}
+          FANTOM_RETRY_1_RESULT: ${{ needs.run_fantom_tests_retry_1.result }}
+          FANTOM_RETRY_1_STATUS: ${{ needs.run_fantom_tests_retry_1.outputs.status }}
+          FANTOM_RETRY_2_RESULT: ${{ needs.run_fantom_tests_retry_2.result }}
+          FANTOM_RETRY_2_STATUS: ${{ needs.run_fantom_tests_retry_2.outputs.status }}
+        run: |
+          case "$SHOULD_TEST_FANTOM" in
+            false) exit 0 ;;
+            true) ;;
+            *) echo '::error::Could not determine whether Fantom is required'; exit 1 ;;
+          esac
+
+          # Use the last attempt that ran, not an earlier failure a retry fixed.
+          for attempt in FANTOM_RETRY_2 FANTOM_RETRY_1 FANTOM; do
+            result_var="${attempt}_RESULT"
+            status_var="${attempt}_STATUS"
+            result="${!result_var}"
+            status="${!status_var}"
+            if [[ "$result" == skipped ]]; then
+              continue
+            fi
+            if [[ "$result" == success && "$status" == success ]]; then
+              exit 0
+            fi
+            echo "::error::Fantom did not pass ($attempt: job ${result:-missing}, tests ${status:-missing})"
+            exit 1
+          done
+          echo '::error::Fantom was required but no attempt ran'
+          exit 1
+
+  # Advisory check: do not require it in branch protection or via the build gate.
+  report_native_test_results:
+    runs-on: ubuntu-latest
+    needs:
+      [
+        run_fantom_tests,
+        run_fantom_tests_retry_1,
+        run_fantom_tests_retry_2,
+        test_e2e_ios_rntester,
+        test_e2e_ios_rntester_retry_1,
+        test_e2e_ios_rntester_retry_2,
+        test_e2e_ios_templateapp,
+        test_e2e_ios_templateapp_retry_1,
+        test_e2e_ios_templateapp_retry_2,
+        test_e2e_android_rntester,
+        test_e2e_android_rntester_retry_1,
+        test_e2e_android_rntester_retry_2,
+        test_e2e_android_templateapp,
+        test_e2e_android_templateapp_retry_1,
+        test_e2e_android_templateapp_retry_2,
+        build_ios_templateapp,
+      ]
+    if: ${{ !cancelled() && github.repository == 'react/react-native' }}
+    steps:
       - name: Checkout for final diagnostics
         id: diagnostics-checkout
         if: ${{ !cancelled() }}
