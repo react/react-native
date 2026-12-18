@@ -2355,8 +2355,13 @@ static std::optional<float> calculateLayoutImpl(
   // flex bases, as a row with such an item does. So does a row with a
   // display: contents child, whose min-content width Yoga does not find from
   // its flattened items.
+  // Keep the previous row-sizing behavior when web defaults (including
+  // implicit shrink) are combined with legacy fit-content row sizing.
+  const bool keepsLegacyRowSizing = node->getConfig()->useWebDefaults() &&
+      node->hasErrata(Errata::FitContentRowKeepsMaxContentWidth);
   const bool canTakeRowContributions = node->getConfig()->useWebFlexBasis() &&
-      isMainAxisRow && sizingModeMainDim != SizingMode::StretchFit &&
+      !keepsLegacyRowSizing && isMainAxisRow &&
+      sizingModeMainDim != SizingMode::StretchFit &&
       !node->hasContentsChildren() &&
       !hasConflictingWidthBounds(node, direction, ownerWidth);
   const auto computeBases = [&](auto& compute) {
