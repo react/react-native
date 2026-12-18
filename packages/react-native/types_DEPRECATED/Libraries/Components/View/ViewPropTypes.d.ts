@@ -109,6 +109,15 @@ export interface ViewPropsAndroid {
   removeClippedSubviewsMargin?: number | undefined;
 
   /**
+   * The `nativeID` of a descendant that takes this view's touches, such as the
+   * text field inside a larger search field. This view gets an Android
+   * `TouchDelegate` that covers it and points at that descendant.
+   *
+   * @platform android
+   */
+  touchDelegateTarget?: string | undefined;
+
+  /**
    * Whether this `View` should be focusable with a non-touch input device, eg. receive focus with a hardware keyboard.
    */
   focusable?: boolean | undefined;

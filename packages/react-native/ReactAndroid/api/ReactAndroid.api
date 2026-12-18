@@ -6492,6 +6492,7 @@ public class com/facebook/react/views/view/ReactViewGroup : android/view/ViewGro
 	public fun getOverflowInset ()Landroid/graphics/Rect;
 	public fun getPointerEvents ()Lcom/facebook/react/uimanager/PointerEvents;
 	public fun getRemoveClippedSubviews ()Z
+	public fun getTouchDelegate ()Landroid/view/TouchDelegate;
 	public fun hasOverlappingRendering ()Z
 	public fun invalidateElevatedDescendantCache ()Z
 	protected fun onAttachedToWindow ()V
@@ -6582,6 +6583,7 @@ public class com/facebook/react/views/view/ReactViewManager : com/facebook/react
 	public fun setPointerEvents (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
 	public fun setRemoveClippedSubviewsMargin (Lcom/facebook/react/views/view/ReactViewGroup;F)V
 	public fun setTVPreferredFocus (Lcom/facebook/react/views/view/ReactViewGroup;Z)V
+	public fun setTouchDelegateTarget (Lcom/facebook/react/views/view/ReactViewGroup;Ljava/lang/String;)V
 	public synthetic fun setTransformProperty (Landroid/view/View;Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableArray;)V
 	protected fun setTransformProperty (Lcom/facebook/react/views/view/ReactViewGroup;Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableArray;)V
 }

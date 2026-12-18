@@ -66,6 +66,12 @@ HostPlatformViewProps::HostPlatformViewProps(
           "screenReaderFocusable",
           sourceProps.screenReaderFocusable,
           {})),
+      touchDelegateTarget(convertRawProp(
+          context,
+          rawProps,
+          "touchDelegateTarget",
+          sourceProps.touchDelegateTarget,
+          {})),
       nextFocusDown(convertRawProp(
           context,
           rawProps,
@@ -117,6 +123,7 @@ void HostPlatformViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(renderToHardwareTextureAndroid);
     RAW_SET_PROP_SWITCH_CASE_BASIC(removeClippedSubviewsMargin);
     RAW_SET_PROP_SWITCH_CASE_BASIC(screenReaderFocusable);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(touchDelegateTarget);
     RAW_SET_PROP_SWITCH_CASE_BASIC(nextFocusDown);
     RAW_SET_PROP_SWITCH_CASE_BASIC(nextFocusForward);
     RAW_SET_PROP_SWITCH_CASE_BASIC(nextFocusLeft);
@@ -547,6 +554,10 @@ folly::dynamic HostPlatformViewProps::getDiffProps(
 
   if (screenReaderFocusable != oldProps->screenReaderFocusable) {
     result["screenReaderFocusable"] = screenReaderFocusable;
+  }
+
+  if (touchDelegateTarget != oldProps->touchDelegateTarget) {
+    result["touchDelegateTarget"] = touchDelegateTarget;
   }
 
   if (role != oldProps->role) {

@@ -232,6 +232,7 @@ const validAttributesForNonEventProps = {
   zIndex: true,
   renderToHardwareTextureAndroid: true,
   removeClippedSubviewsMargin: true,
+  touchDelegateTarget: true,
   testID: true,
   nativeID: true,
   id: true,
