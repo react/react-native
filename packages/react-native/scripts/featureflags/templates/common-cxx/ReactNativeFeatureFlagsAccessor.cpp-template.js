@@ -62,6 +62,15 @@ ${Object.entries(definitions.common)
   )
   .join('\n\n')}
 
+ReactNativeFeatureFlagsJsOnlyOverrides
+ReactNativeFeatureFlagsAccessor::jsOnlyFlagOverrides() {
+  markFlagAsAccessed(${
+    Object.keys(definitions.common).length
+  }, "jsOnlyFlagOverrides");
+
+  return currentProvider_->jsOnlyFlagOverrides();
+}
+
 void ReactNativeFeatureFlagsAccessor::override(
     std::unique_ptr<ReactNativeFeatureFlagsProvider> provider) {
   if (wasOverridden_) {

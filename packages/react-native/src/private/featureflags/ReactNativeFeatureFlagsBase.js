@@ -15,8 +15,15 @@ import type {
 
 import NativeReactNativeFeatureFlags from './specs/NativeReactNativeFeatureFlags';
 
+type NativeJsOnlyFlagOverrides = Partial<{
+  [K in keyof ReactNativeFeatureFlagsJsOnly]: ReturnType<
+    ReactNativeFeatureFlagsJsOnly[K],
+  >,
+}>;
+
 const accessedFeatureFlags: Set<string> = new Set();
 let overrides: ?ReactNativeFeatureFlagsJsOnlyOverrides;
+let nativeJsOnlyFlagOverrides: ?NativeJsOnlyFlagOverrides;
 
 // This is a list of functions to clear the cached value for each feature flag
 // getter. This is only used in development.
@@ -62,13 +69,27 @@ export function createJavaScriptFlagGetter<
     configName,
     () => {
       accessedFeatureFlags.add(configName);
-      return overrides?.[configName]?.();
+      return (
+        overrides?.[configName]?.() ??
+        getNativeJsOnlyFlagOverrides()[configName]
+      );
     },
     defaultValue,
   );
 }
 
-type NativeFeatureFlags = NonNullable<typeof NativeReactNativeFeatureFlags>;
+function getNativeJsOnlyFlagOverrides(): NativeJsOnlyFlagOverrides {
+  if (nativeJsOnlyFlagOverrides == null) {
+    nativeJsOnlyFlagOverrides =
+      NativeReactNativeFeatureFlags?.jsOnlyFlagOverrides?.() ?? {};
+  }
+  return nativeJsOnlyFlagOverrides;
+}
+
+type NativeFeatureFlags = Omit<
+  NonNullable<typeof NativeReactNativeFeatureFlags>,
+  'jsOnlyFlagOverrides',
+>;
 
 export function createNativeFlagGetter<K extends keyof NativeFeatureFlags>(
   configName: K,
@@ -130,6 +151,7 @@ function maybeLogUnavailableNativeModuleError(configName: string): void {
 export function dangerouslyResetForTesting(): void {
   if (__DEV__) {
     overrides = null;
+    nativeJsOnlyFlagOverrides = null;
     accessedFeatureFlags.clear();
     reportedConfigNames.clear();
     clearCachedValuesFns.forEach(fn => fn());

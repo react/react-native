@@ -10,7 +10,8 @@ There are 2 types of feature flags:
 
 - Common: can be accessed from any language and they provide consistent values
   everywhere.
-- JS-only: they can only be accessed and customized from JavaScript.
+- JS-only: they can only be accessed from JavaScript. Native code never reads
+  them, but it can provide their values.
 
 ## 🚀 Usage
 
@@ -97,8 +98,13 @@ if (ReactNativeFeatureFlags.enableJSBehavior()) {
 
 Feature flags provide the default values defined in the configuration unless
 overrides are applied at the application level. Overrides for common feature
-flags can only be defined in native, while overrides for JS-ony flags can only
-be defined in JavaScript.
+flags can only be defined in native. Overrides for JS-only flags can be defined
+in JavaScript, or in native through the `jsOnlyFlagOverrides` method of the
+provider, which JavaScript reads once. An override defined in JavaScript takes
+precedence.
+
+The providers for each release level use that method for the JS-only flags of
+their `ossReleaseStage`, so a release level applies to both types of flag.
 
 Overrides must be applied before any of the available feature flags has been
 accessed. This prevents having inconsistent behavior during the lifecycle of the
@@ -159,6 +165,9 @@ the release level the app developer chose, the provider extends the provider for
 that level. A value the framework overrides then takes precedence at every
 release level.
 
+The same provider sets JS-only flags, through `jsOnlyFlagOverrides`, so a
+framework has one place for flags of either type.
+
 These APIs are for frameworks only and are excluded from the public API.
 
 On iOS, pass the provider to `RCTReactNativeFactory`:
@@ -180,6 +189,12 @@ class FrameworkFeatureFlags : public ReleaseLevelFeatureFlags {
  public:
   bool enableNativeBehavior() override {
     return true;
+  }
+
+  ReactNativeFeatureFlagsJsOnlyOverrides jsOnlyFlagOverrides() override {
+    auto overrides = ReleaseLevelFeatureFlags::jsOnlyFlagOverrides();
+    overrides.enableJSBehavior = true;
+    return overrides;
   }
 };
 
@@ -203,9 +218,13 @@ On Android, set `featureFlagsProviderFactory` before the app loads React Native.
 It receives the provider for the release level:
 
 ```kotlin
-class FrameworkFeatureFlags(releaseLevelProvider: ReactNativeFeatureFlagsProvider) :
-    ReactNativeFeatureFlagsProvider by releaseLevelProvider {
+class FrameworkFeatureFlags(
+    private val releaseLevelProvider: ReactNativeFeatureFlagsProvider
+) : ReactNativeFeatureFlagsProvider by releaseLevelProvider {
   override fun enableNativeBehavior(): Boolean = true
+
+  override fun jsOnlyFlagOverrides(): ReactNativeFeatureFlagsJsOnlyOverrides =
+      releaseLevelProvider.jsOnlyFlagOverrides().apply { enableJSBehavior = true }
 }
 
 @OptIn(FrameworkAPI::class)

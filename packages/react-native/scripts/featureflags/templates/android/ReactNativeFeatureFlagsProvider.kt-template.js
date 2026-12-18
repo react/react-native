@@ -42,6 +42,11 @@ ${Object.entries(definitions.common)
       )}`,
   )
   .join('\n\n')}
+
+  /** Values that replace the defaults of JS-only flags in JavaScript. */
+  @DoNotStrip
+  public fun jsOnlyFlagOverrides(): ReactNativeFeatureFlagsJsOnlyOverrides =
+      ReactNativeFeatureFlagsJsOnlyOverrides()
 }
 `);
 }
