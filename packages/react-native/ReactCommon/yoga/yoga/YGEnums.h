@@ -75,6 +75,7 @@ YG_ENUM_DECL(
     YGErrataContentSizedPercentWidthUnresolved = 512,
     YGErrataFlexItemPercentMinMaxAgainstContainerOwner = 128,
     YGErrataFlexAspectRatioUsesBorderBox = 1024,
+    YGErrataFlexAspectRatioOverridesCrossSize = 2048,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
