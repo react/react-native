@@ -200,6 +200,10 @@ inline bool hasNonZeroFlex(const yoga::Node& node) {
 }
 
 inline bool isHeightFitContentIndependent(const yoga::Node& node) {
+  // Auto and FlexStart share one comparison because both start-align in flex
+  static_assert(static_cast<uint8_t>(Justify::Auto) == 0);
+  static_assert(static_cast<uint8_t>(Justify::FlexStart) == 1);
+
   const auto& style = node.style();
   const auto height = style.dimension(Dimension::Height);
   const auto flexBasis = style.flexBasis();
@@ -222,7 +226,7 @@ inline bool isHeightFitContentIndependent(const yoga::Node& node) {
       style.alignItems() == Align::Stretch &&
       (style.alignSelf() == Align::Auto ||
        style.alignSelf() == Align::Stretch) &&
-      style.justifyContent() == Justify::FlexStart &&
+      style.justifyContent() <= Justify::FlexStart &&
       style.flexWrap() == Wrap::NoWrap && !style.gap(Gutter::All).isDefined() &&
       !style.gap(Gutter::Row).isDefined() && !hasRelativePercentPosition &&
       !hasNonZeroVerticalSpacing(style) && !hasPercentageLength(style);
