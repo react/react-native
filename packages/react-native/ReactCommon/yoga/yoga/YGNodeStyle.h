@@ -27,6 +27,7 @@ YG_EXPORT YGFlexDirection YGNodeStyleGetFlexDirection(YGNodeConstRef node);
 YG_EXPORT void YGNodeStyleSetJustifyContent(
     YGNodeRef node,
     YGJustify justifyContent);
+/** Defaults to YGJustifyAuto (CSS normal). */
 YG_EXPORT YGJustify YGNodeStyleGetJustifyContent(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetJustifyItems(
@@ -38,6 +39,8 @@ YG_EXPORT void YGNodeStyleSetJustifySelf(YGNodeRef node, YGJustify justifySelf);
 YG_EXPORT YGJustify YGNodeStyleGetJustifySelf(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetAlignContent(YGNodeRef node, YGAlign alignContent);
+/** Defaults to YGAlignAuto (CSS normal), or YGAlignStretch with UseWebDefaults.
+ */
 YG_EXPORT YGAlign YGNodeStyleGetAlignContent(YGNodeConstRef node);
 
 YG_EXPORT void YGNodeStyleSetAlignItems(YGNodeRef node, YGAlign alignItems);

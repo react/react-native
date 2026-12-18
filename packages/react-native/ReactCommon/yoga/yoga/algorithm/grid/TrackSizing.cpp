@@ -997,9 +997,11 @@ float TrackSizing::findFrSize(
 // space.
 
 void TrackSizing::stretchAutoTracks(Dimension dimension) {
+  const auto justifyContent = node->style().justifyContent();
+  const auto alignContent = node->style().alignContent();
   const bool stretches = dimension == Dimension::Width
-      ? node->style().justifyContent() == Justify::Stretch
-      : node->style().alignContent() == Align::Stretch;
+      ? justifyContent == Justify::Auto || justifyContent == Justify::Stretch
+      : alignContent == Align::Auto || alignContent == Align::Stretch;
   if (!stretches || hasOnlyFixedTracks) {
     return;
   }
@@ -1555,19 +1557,25 @@ TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
   if (itemStyle.aspectRatio().isDefined() &&
       !yoga::inexactEquals(itemStyle.aspectRatio().unwrap(), 0.0f)) {
     const float aspectRatio = itemStyle.aspectRatio().unwrap();
-    if (itemWidthSizingMode == SizingMode::StretchFit &&
-        itemHeightSizingMode == SizingMode::StretchFit) {
-      if (!hasDefiniteWidth && !hasDefiniteHeight) {
-        auto resolvedWidth = (availableHeight - marginBlock) * aspectRatio;
-        resolvedWidth = boundAxis(
-            item.node,
-            FlexDirection::Row,
-            direction,
-            resolvedWidth,
-            containingBlockWidth,
-            containingBlockWidth);
-        availableWidth = resolvedWidth + marginInline;
-      }
+    if (itemHeightSizingMode == SizingMode::StretchFit &&
+        (itemWidthSizingMode != SizingMode::StretchFit ||
+         (!hasDefiniteWidth && !hasDefiniteHeight))) {
+      const auto resolvedHeight = boundAxis(
+          item.node,
+          FlexDirection::Column,
+          direction,
+          availableHeight - marginBlock,
+          containingBlockHeight,
+          containingBlockWidth);
+      auto resolvedWidth = boundAxis(
+          item.node,
+          FlexDirection::Row,
+          direction,
+          resolvedHeight * aspectRatio,
+          containingBlockWidth,
+          containingBlockWidth);
+      availableWidth = resolvedWidth + marginInline;
+      itemWidthSizingMode = SizingMode::StretchFit;
     } else if (
         itemWidthSizingMode == SizingMode::StretchFit &&
         itemHeightSizingMode != SizingMode::StretchFit) {
@@ -1581,19 +1589,6 @@ TrackSizing::ItemConstraint TrackSizing::calculateItemConstraints(
           containingBlockWidth);
       availableHeight = resolvedHeight + marginBlock;
       itemHeightSizingMode = SizingMode::StretchFit;
-    } else if (
-        itemHeightSizingMode == SizingMode::StretchFit &&
-        itemWidthSizingMode != SizingMode::StretchFit) {
-      auto resolvedWidth = (availableHeight - marginBlock) * aspectRatio;
-      resolvedWidth = boundAxis(
-          item.node,
-          FlexDirection::Row,
-          direction,
-          resolvedWidth,
-          containingBlockWidth,
-          containingBlockWidth);
-      availableWidth = resolvedWidth + marginInline;
-      itemWidthSizingMode = SizingMode::StretchFit;
     }
   }
 

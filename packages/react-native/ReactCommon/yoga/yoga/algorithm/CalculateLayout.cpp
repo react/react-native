@@ -1827,14 +1827,6 @@ static void justifyMainAxis(
 
   if (flexLine.numberOfAutoMargins == 0) {
     switch (justifyContent) {
-      case Justify::Start:
-      case Justify::End:
-      case Justify::Auto:
-        // No-Op
-        break;
-      case Justify::Stretch:
-        // No-Op
-        break;
       case Justify::Center:
         leadingMainDim = flexLine.layout.remainingFreeSpace / 2;
         break;
@@ -1859,7 +1851,7 @@ static void justifyMainAxis(
             static_cast<float>(flexLine.itemsInFlow.size());
         betweenMainDim += leadingMainDim * 2;
         break;
-      case Justify::FlexStart:
+      default:
         break;
     }
   }
@@ -2908,10 +2900,6 @@ static std::optional<float> calculateLayoutImpl(
         : fallbackAlignment(node->style().alignContent());
 
     switch (alignContent) {
-      case Align::Start:
-      case Align::End:
-        // No-Op
-        break;
       case Align::FlexEnd:
         currentLead += remainingAlignContentDim;
         break;
@@ -2939,9 +2927,7 @@ static std::optional<float> calculateLayoutImpl(
               remainingAlignContentDim / static_cast<float>(lineCount - 1);
         }
         break;
-      case Align::Auto:
-      case Align::FlexStart:
-      case Align::Baseline:
+      default:
         break;
     }
     OrderedChildren::Iterator endIterator = orderedChildren.begin();

@@ -1006,10 +1006,10 @@ class YG_EXPORT Style {
   bool hasMargin_ : 1 = false;
   FlexDirection flexDirection_
       : bitCount<FlexDirection>() = FlexDirection::Column;
-  Justify justifyContent_ : bitCount<Justify>() = Justify::FlexStart;
+  Justify justifyContent_ : bitCount<Justify>() = Justify::Auto;
   Justify justifyItems_ : bitCount<Justify>() = Justify::Stretch;
   Justify justifySelf_ : bitCount<Justify>() = Justify::Auto;
-  Align alignContent_ : bitCount<Align>() = Align::FlexStart;
+  Align alignContent_ : bitCount<Align>() = Align::Auto;
   Align alignItems_ : bitCount<Align>() = Align::Stretch;
   Align alignSelf_ : bitCount<Align>() = Align::Auto;
   PositionType positionType_
