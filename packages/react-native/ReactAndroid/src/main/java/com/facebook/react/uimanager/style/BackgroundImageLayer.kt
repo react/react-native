@@ -38,6 +38,8 @@ public class BackgroundImageLayer() {
     this.gradient = gradient
   }
 
+  public class URLImageLayer(public val uri: String) : BackgroundImageLayer()
+
   public companion object {
     /**
      * Parses a ReadableMap into a BackgroundImageLayer.

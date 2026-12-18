@@ -14,6 +14,7 @@
 #import <React/UIView+ComponentViewProtocol.h>
 #import <React/View.h>
 
+
 #include <memory>
 
 namespace facebook::react {
@@ -25,7 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * UIView class for <View> component.
  */
-@interface RCTViewComponentView : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol> {
+@interface RCTViewComponentView
+    : UIView <RCTComponentViewProtocol, RCTTouchableComponentViewProtocol> {
  @protected
   facebook::react::LayoutMetrics _layoutMetrics;
   facebook::react::SharedViewProps _props;

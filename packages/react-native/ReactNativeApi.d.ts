@@ -903,6 +903,10 @@ declare type ____ViewStyle_InternalBase = {
   readonly elevation?: number
   readonly filter?: ReadonlyArray<FilterFunction> | string
   readonly isolation?: "auto" | "isolate"
+  readonly maskImage?: ReadonlyArray<BackgroundImageValue> | string
+  readonly maskPosition?: ReadonlyArray<BackgroundPositionValue> | string
+  readonly maskRepeat?: ReadonlyArray<BackgroundRepeatValue> | string
+  readonly maskSize?: ReadonlyArray<BackgroundSizeValue> | string
   readonly mixBlendMode?: ____BlendMode_Internal
   readonly opacity?: number
   readonly outlineColor?: ____ColorValue_Internal
@@ -5993,7 +5997,7 @@ export {
   AnimatedText, // 69434185
   AnimatedView, // 7fa712ae
   AppConfig, // cf08a1d2
-  AppRegistry, // 7f2a2d18
+  AppRegistry, // 3510f18f
   AppState, // db34d225
   AppStateEvent, // 80f034c3
   AppStateStatus, // 447e5ef2
@@ -6073,10 +6077,10 @@ export {
   ImageSize, // 1c47cf88
   ImageSource, // bba5e24d
   ImageSourcePropType, // ff97c174
-  ImageStyle, // 41deed28
+  ImageStyle, // 85038fbf
   ImageURISource, // 9bf63692
-  InputAccessoryView, // e4d0f62e
-  InputAccessoryViewProps, // ee715d8f
+  InputAccessoryView, // 0c2c411c
+  InputAccessoryViewProps, // b740b868
   InputModeOptions, // 4e8581b9
   Insets, // e7fe432a
   KeyDownEvent, // da7106dc
@@ -6176,7 +6180,7 @@ export {
   Role, // af7b889d
   RootTag, // 3cd10504
   RootTagContext, // 38bfc8f6
-  RootViewStyleProvider, // aeb94311
+  RootViewStyleProvider, // 5f02c4bc
   Runnable, // 557d13d9
   Runnables, // 75114853
   SafeAreaInsets, // 64d7a605
@@ -6216,7 +6220,7 @@ export {
   StatusBarStyle, // 78f53eea
   StatusBarVerticalBarEdgeIOS, // f0ffbe54
   StyleProp, // fa0e9b4a
-  StyleSheet, // d671c85b
+  StyleSheet, // 3ef18bf7
   SubmitBehavior, // c4ddf490
   Switch, // 8658e965
   SwitchChangeEvent, // 8647bdea
@@ -6270,7 +6274,7 @@ export {
   ViewProps, // 72da7258
   ViewPropsAndroid, // 36b4be76
   ViewPropsIOS, // 58ee19bf
-  ViewStyle, // 6f38dd7a
+  ViewStyle, // f3c1cf05
   ViewabilityConfig, // eb3f7ed8
   ViewabilityConfigCallbackPair, // bdd0788c
   VirtualViewMode, // 6be59722
