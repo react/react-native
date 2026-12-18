@@ -12860,6 +12860,7 @@ bool facebook::yoga::isNonZeroLength(const facebook::yoga::Style::Length& length
 bool facebook::yoga::isRow(const facebook::yoga::FlexDirection flexDirection);
 bool facebook::yoga::layoutAbsoluteDescendants(facebook::yoga::Node* containingNode, facebook::yoga::Node* currentNode, facebook::yoga::SizingMode widthSizingMode, facebook::yoga::Direction currentNodeDirection, facebook::yoga::LayoutData& layoutMarkerData, uint32_t currentDepth, uint32_t generationCount, float currentNodeMainOffsetFromContainingBlock, float currentNodeCrossOffsetFromContainingBlock, float containingNodeAvailableInnerWidth, float containingNodeAvailableInnerHeight);
 bool facebook::yoga::needsTrailingPosition(const facebook::yoga::FlexDirection axis);
+bool facebook::yoga::usesContentBoxAspectRatio(const facebook::yoga::Node* node);
 const char* facebook::yoga::LayoutPassReasonToString(facebook::yoga::LayoutPassReason value);
 const char* facebook::yoga::toString(facebook::yoga::Align e);
 const char* facebook::yoga::toString(facebook::yoga::BoxSizing e);
@@ -12975,6 +12976,8 @@ float facebook::yoga::calculateBaseline(const facebook::yoga::Node* node);
 float facebook::yoga::getPositionOfOppositeEdge(float position, facebook::yoga::FlexDirection axis, const facebook::yoga::Node *const containingNode, const facebook::yoga::Node *const node);
 float facebook::yoga::paddingAndBorderForAxis(const facebook::yoga::Node *const node, const facebook::yoga::FlexDirection axis, const facebook::yoga::Direction direction, const float widthSize);
 float facebook::yoga::roundValueToPixelGrid(double value, double pointScaleFactor, bool forceCeil, bool forceFloor);
+float facebook::yoga::transferBoundedContentBoxCrossSize(const facebook::yoga::Node* node, const float crossSize, const facebook::yoga::FlexDirection crossAxis, const facebook::yoga::Direction direction, const float ownerCrossSize, const float ownerWidth);
+float facebook::yoga::transferContentBoxAspectRatio(const facebook::yoga::Style& style, const float borderBoxSize, const facebook::yoga::Dimension from, const facebook::yoga::Direction direction, const float ownerWidth);
 template <Enumeration EnumT>
 constexpr int32_t facebook::yoga::ordinalCount();
 template <HasOrdinality EnumT>
@@ -13438,6 +13441,7 @@ enum facebook::yoga::Errata : uint32_t {
   Classic,
   ContentSizedPercentWidthUnresolved,
   FitContentRowKeepsMaxContentWidth,
+  FlexAspectRatioUsesBorderBox,
   FlexFirstPassUsesRunningTotals,
   FlexFromClampedFlexBasis,
   FlexItemPercentMinMaxAgainstContainerOwner,

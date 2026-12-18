@@ -252,6 +252,69 @@ inline bool hasItemWithConflictingWidthBounds(
   return false;
 }
 
+inline bool usesContentBoxAspectRatio(const yoga::Node* node) {
+  return !node->hasErrata(Errata::FlexAspectRatioUsesBorderBox) &&
+      node->style().boxSizing() == BoxSizing::ContentBox;
+}
+
+// CSS Sizing §4.1 applies the ratio to the box selected by box-sizing
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+inline float transferContentBoxAspectRatio(
+    const Style& style,
+    const float borderBoxSize,
+    const Dimension from,
+    const Direction direction,
+    const float ownerWidth) {
+  const float contentBoxSize = yoga::maxOrDefined(
+      0.0f,
+      borderBoxSize -
+          style.computePaddingAndBorderForDimension(
+              direction, from, ownerWidth));
+  const float ratio = style.aspectRatio().unwrap();
+  const float transferred = from == Dimension::Width ? contentBoxSize / ratio
+                                                     : contentBoxSize * ratio;
+  const Dimension to =
+      from == Dimension::Width ? Dimension::Height : Dimension::Width;
+  return transferred +
+      style.computePaddingAndBorderForDimension(direction, to, ownerWidth);
+}
+
+#if __has_cpp_attribute(gnu::noinline)
+[[gnu::noinline]]
+#endif
+#if __has_cpp_attribute(gnu::cold)
+[[gnu::cold]]
+#endif
+inline float transferBoundedContentBoxCrossSize(
+    const yoga::Node* node,
+    const float crossSize,
+    const FlexDirection crossAxis,
+    const Direction direction,
+    const float ownerCrossSize,
+    const float ownerWidth) {
+  const auto& style = node->style();
+  const auto crossDimension = dimension(crossAxis);
+  const float maximum =
+      style
+          .resolvedMaxDimension(
+              direction, crossDimension, ownerCrossSize, ownerWidth)
+          .unwrap();
+  const float usedCrossSize = boundAxis(
+      node,
+      crossAxis,
+      direction,
+      yoga::minOrDefined(crossSize, maximum),
+      ownerCrossSize,
+      ownerWidth);
+  return transferContentBoxAspectRatio(
+      style, usedCrossSize, crossDimension, direction, ownerWidth);
+}
+
 // Returns whether the flex base size it sets is the item's contribution to the
 // width of a row sized by its content and differs from the item's flex basis,
 // which the item flexes from once the row has that width.
@@ -475,13 +538,27 @@ inline bool computeFlexBasisForChild(
 
       if (aspectRatio.isDefined()) {
         if (!isMainAxisRow && childWidthSizingMode == SizingMode::StretchFit) {
-          childHeight =
-              marginColumn + (childWidth - marginRow) / aspectRatio.unwrap();
+          childHeight = usesContentBoxAspectRatio(child) ? marginColumn +
+                  transferBoundedContentBoxCrossSize(child,
+                                                     childWidth - marginRow,
+                                                     FlexDirection::Row,
+                                                     direction,
+                                                     ownerWidth,
+                                                     ownerWidth)
+                                                         : marginColumn +
+                  (childWidth - marginRow) / aspectRatio.unwrap();
           childHeightSizingMode = SizingMode::StretchFit;
         } else if (
             isMainAxisRow && childHeightSizingMode == SizingMode::StretchFit) {
-          childWidth =
-              marginRow + (childHeight - marginColumn) * aspectRatio.unwrap();
+          childWidth = usesContentBoxAspectRatio(child) ? marginRow +
+                  transferBoundedContentBoxCrossSize(child,
+                                                     childHeight - marginColumn,
+                                                     FlexDirection::Column,
+                                                     direction,
+                                                     ownerHeight,
+                                                     ownerWidth)
+                                                        : marginRow +
+                  (childHeight - marginColumn) * aspectRatio.unwrap();
           childWidthSizingMode = SizingMode::StretchFit;
         }
       }
@@ -500,7 +577,16 @@ inline bool computeFlexBasisForChild(
         childWidth = width;
         childWidthSizingMode = SizingMode::StretchFit;
         if (aspectRatio.isDefined()) {
-          childHeight = (childWidth - marginRow) / aspectRatio.unwrap();
+          childHeight = usesContentBoxAspectRatio(child)
+              ? marginColumn +
+                  transferBoundedContentBoxCrossSize(
+                      child,
+                      childWidth - marginRow,
+                      FlexDirection::Row,
+                      direction,
+                      ownerWidth,
+                      ownerWidth)
+              : (childWidth - marginRow) / aspectRatio.unwrap();
           childHeightSizingMode = SizingMode::StretchFit;
         }
       }
@@ -517,7 +603,16 @@ inline bool computeFlexBasisForChild(
         childHeightSizingMode = SizingMode::StretchFit;
 
         if (aspectRatio.isDefined()) {
-          childWidth = (childHeight - marginColumn) * aspectRatio.unwrap();
+          childWidth = usesContentBoxAspectRatio(child)
+              ? marginRow +
+                  transferBoundedContentBoxCrossSize(
+                      child,
+                      childHeight - marginColumn,
+                      FlexDirection::Column,
+                      direction,
+                      ownerHeight,
+                      ownerWidth)
+              : (childHeight - marginColumn) * aspectRatio.unwrap();
           childWidthSizingMode = SizingMode::StretchFit;
         }
       }

@@ -21,6 +21,7 @@ public enum class YogaErrata(public val intValue: Int) {
   FLEX_FROM_CLAMPED_FLEX_BASIS(256),
   CONTENT_SIZED_PERCENT_WIDTH_UNRESOLVED(512),
   FLEX_ITEM_PERCENT_MIN_MAX_AGAINST_CONTAINER_OWNER(128),
+  FLEX_ASPECT_RATIO_USES_BORDER_BOX(1024),
   ALL(2147483647),
   CLASSIC(2147483646);
 
@@ -41,6 +42,7 @@ public enum class YogaErrata(public val intValue: Int) {
           256 -> FLEX_FROM_CLAMPED_FLEX_BASIS
           512 -> CONTENT_SIZED_PERCENT_WIDTH_UNRESOLVED
           128 -> FLEX_ITEM_PERCENT_MIN_MAX_AGAINST_CONTAINER_OWNER
+          1024 -> FLEX_ASPECT_RATIO_USES_BORDER_BOX
           2147483647 -> ALL
           2147483646 -> CLASSIC
           else -> throw IllegalArgumentException("Unknown enum value: $value")
