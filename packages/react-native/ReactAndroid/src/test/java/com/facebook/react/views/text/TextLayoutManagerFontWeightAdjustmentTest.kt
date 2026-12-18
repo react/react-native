@@ -7,6 +7,7 @@
 
 package com.facebook.react.views.text
 
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
@@ -132,6 +133,28 @@ class TextLayoutManagerFontWeightAdjustmentTest {
     assertThat(paint.textSize).isEqualTo(12f)
     assertThat(paint.letterSpacing).isEqualTo(0f)
     assertThat(paint.fontFeatureSettings).isNull()
+  }
+
+  @Test
+  fun `text paint applies base color used to draw generated ellipses`() {
+    val textAttributes =
+        TextAttributeProps.fromReadableMap(
+            ReactStylesDiffMap(JavaOnlyMap.of("foregroundColor", Color.WHITE)),
+        )
+
+    val paint = TextPaint()
+    TextLayoutManager.updateTextPaint(
+        paint,
+        textAttributes,
+        RuntimeEnvironment.getApplication().assets,
+        0,
+    )
+
+    assertThat(paint.color).isEqualTo(Color.WHITE)
+
+    TextLayoutManager.resetTextPaint(paint, 12f)
+
+    assertThat(paint.color).isEqualTo(Color.BLACK)
   }
 
   @Test
