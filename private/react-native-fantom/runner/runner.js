@@ -116,16 +116,19 @@ async function processRNTesterCommandResult(
   const stdoutChunks = [];
   const stderrChunks = [];
 
+  // $FlowFixMe[incompatible-use]
   result.childProcess.stdout.on('data', chunk => {
     stdoutChunks.push(chunk);
   });
 
+  // $FlowFixMe[incompatible-use]
   result.childProcess.stderr.on('data', chunk => {
     stderrChunks.push(chunk);
   });
 
   let testResult, benchmarkResult;
 
+  // $FlowFixMe[incompatible-type]
   const rl = readline.createInterface({input: result.childProcess.stdout});
   rl.on('line', (rawLine: string) => {
     const line = rawLine.trim();
