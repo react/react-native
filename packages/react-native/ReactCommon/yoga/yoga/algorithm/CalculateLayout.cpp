@@ -763,10 +763,19 @@ computeChildMinContentContribution(
         isRow(axis) ? Dimension::Height : Dimension::Width,
         ownerWidth);
     if (aspectRatio.isDefined() && statedAcross.isDefined()) {
+      // Leave percentage bounds unresolved while walking intrinsic sizes
       contribution.size = std::max(
           contribution.size,
-          isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
-                      : statedAcross.unwrap() / aspectRatio.unwrap());
+          usesContentBoxAspectRatio(node->getChild(index))
+              ? transferBoundedContentBoxCrossSize(
+                    node->getChild(index),
+                    statedAcross.unwrap(),
+                    isRow(axis) ? FlexDirection::Column : FlexDirection::Row,
+                    direction,
+                    YGUndefined,
+                    ownerWidth)
+              : (isRow(axis) ? statedAcross.unwrap() * aspectRatio.unwrap()
+                             : statedAcross.unwrap() / aspectRatio.unwrap()));
     }
   }
 
@@ -1001,7 +1010,15 @@ static FloatOptional computeAutoMinMainSize(
       const float ratio = aspectRatio.unwrap();
       const float crossValue = crossResolved.unwrap();
       transferredMain = FloatOptional{
-          isMainAxisRow ? crossValue * ratio : crossValue / ratio};
+          usesContentBoxAspectRatio(child)
+              ? transferBoundedContentBoxCrossSize(
+                    child,
+                    crossValue,
+                    isMainAxisRow ? FlexDirection::Column : FlexDirection::Row,
+                    direction,
+                    crossOwner,
+                    ownerWidth)
+              : (isMainAxisRow ? crossValue * ratio : crossValue / ratio)};
     }
   }
 
@@ -1272,9 +1289,18 @@ static float distributeFreeSpaceSecondPass(
 
     const auto& childStyle = currentLineChild->style();
     if (childStyle.aspectRatio().isDefined()) {
-      childCrossSize = isMainAxisRow
-          ? (childMainSize - marginMain) / childStyle.aspectRatio().unwrap()
-          : (childMainSize - marginMain) * childStyle.aspectRatio().unwrap();
+      if (usesContentBoxAspectRatio(currentLineChild)) [[unlikely]] {
+        childCrossSize = transferContentBoxAspectRatio(
+            childStyle,
+            childMainSize - marginMain,
+            dimension(mainAxis),
+            direction,
+            availableInnerWidth);
+      } else {
+        childCrossSize = isMainAxisRow
+            ? (childMainSize - marginMain) / childStyle.aspectRatio().unwrap()
+            : (childMainSize - marginMain) * childStyle.aspectRatio().unwrap();
+      }
       childCrossSizingMode = SizingMode::StretchFit;
 
       childCrossSize += marginCross;
@@ -2660,13 +2686,25 @@ static std::optional<float> calculateLayoutImpl(
             float childMainSize =
                 child->getLayout().measuredDimension(dimension(mainAxis));
             const auto& childStyle = child->style();
-            float childCrossSize = childStyle.aspectRatio().isDefined()
-                ? child->style().computeMarginForAxis(
-                      crossAxis, availableInnerWidth) +
+            float childCrossSize = flexLine.layout.crossDim;
+            if (childStyle.aspectRatio().isDefined()) {
+              const float margin = childStyle.computeMarginForAxis(
+                  crossAxis, availableInnerWidth);
+              if (usesContentBoxAspectRatio(child)) [[unlikely]] {
+                childCrossSize = margin +
+                    transferContentBoxAspectRatio(
+                                     childStyle,
+                                     childMainSize,
+                                     dimension(mainAxis),
+                                     direction,
+                                     availableInnerWidth);
+              } else {
+                childCrossSize = margin +
                     (isMainAxisRow
                          ? childMainSize / childStyle.aspectRatio().unwrap()
-                         : childMainSize * childStyle.aspectRatio().unwrap())
-                : flexLine.layout.crossDim;
+                         : childMainSize * childStyle.aspectRatio().unwrap());
+              }
+            }
 
             childMainSize += child->style().computeMarginForAxis(
                 mainAxis, availableInnerWidth);

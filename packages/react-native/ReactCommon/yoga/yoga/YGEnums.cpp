@@ -131,6 +131,8 @@ const char* YGErrataToString(const YGErrata value) {
       return "content-sized-percent-width-unresolved";
     case YGErrataFlexItemPercentMinMaxAgainstContainerOwner:
       return "flex-item-percent-min-max-against-container-owner";
+    case YGErrataFlexAspectRatioUsesBorderBox:
+      return "flex-aspect-ratio-uses-border-box";
     case YGErrataAll:
       return "all";
     case YGErrataClassic:
