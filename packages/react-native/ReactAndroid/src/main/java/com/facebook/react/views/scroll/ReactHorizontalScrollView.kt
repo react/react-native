@@ -37,6 +37,7 @@ import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.HasChildPressedStateDelay
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.MeasureSpecAssertions
@@ -62,7 +63,6 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_DISA
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
-import com.facebook.react.views.view.ImportantForInteractionHelper
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
@@ -298,6 +298,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     fadingEdgeLengthEnd = 0
     emittedOverScrollSinceScrollBegin = false
     scrollsChildToFocus = true
+    BackgroundStyleApplicator.syncClipToOutline(this)
   }
 
   internal fun recycleView() {
@@ -436,6 +437,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
           )
         }
     ImportantForInteractionHelper.setImportantForInteraction(this, pointerEvents, _overflow)
+    BackgroundStyleApplicator.syncClipToOutline(this)
     invalidate()
   }
 

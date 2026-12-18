@@ -43,6 +43,7 @@ import com.facebook.react.uimanager.AnimatedPropsApplier
 import com.facebook.react.uimanager.AnimatedTransform
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.IllegalViewOperationException
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.ReactOverflowViewWithInset
 import com.facebook.react.uimanager.ReactRoot
 import com.facebook.react.uimanager.ReactStylesDiffMap
@@ -621,7 +622,7 @@ internal constructor(
         @Suppress("UNCHECKED_CAST")
         val viewManager = viewManagerRegistry?.get(componentName) as ViewManager<View, *>
         // View Managers are responsible for dealing with inital state and props.
-        viewState.view =
+        val view =
             viewManager.createView(
                 reactTag,
                 checkNotNull(context),
@@ -629,6 +630,8 @@ internal constructor(
                 stateWrapper,
                 jsResponderHandler,
             )
+        ImportantForInteractionHelper.setDefaultImportantForInteraction(view)
+        viewState.view = view
         viewState.viewManager = viewManager
       }
     } finally {
