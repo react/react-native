@@ -142,7 +142,7 @@ class Blob {
 
   async arrayBuffer(): Promise<ArrayBuffer> {
     const BlobManager = require('./BlobManager').default;
-    return BlobManager.readAsArrayBuffer(this);
+    return BlobManager.readAsArrayBuffer(this.data);
   }
 
   async bytes(): Promise<Uint8Array> {
