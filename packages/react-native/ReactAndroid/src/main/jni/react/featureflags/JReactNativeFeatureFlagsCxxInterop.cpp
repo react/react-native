@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<149280af464e3b62281b84aeee3973bb>>
+ * @generated SignedSource<<001e8da3497eb91c51c09220f9addb1f>>
  */
 
 /**
@@ -540,6 +540,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool redBoxV2IOS() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("redBoxV2IOS");
+    return method(javaProvider_);
+  }
+
+  bool scheduleTimersFrameCallbackByDueTimeAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("scheduleTimersFrameCallbackByDueTimeAndroid");
     return method(javaProvider_);
   }
 
@@ -1099,6 +1105,11 @@ bool JReactNativeFeatureFlagsCxxInterop::redBoxV2IOS(
   return ReactNativeFeatureFlags::redBoxV2IOS();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::scheduleTimersFrameCallbackByDueTimeAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::scheduleTimersFrameCallbackByDueTimeAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::shouldPressibilityUseW3CPointerEventsForHover(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover();
@@ -1492,6 +1503,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "redBoxV2IOS",
         JReactNativeFeatureFlagsCxxInterop::redBoxV2IOS),
+      makeNativeMethod(
+        "scheduleTimersFrameCallbackByDueTimeAndroid",
+        JReactNativeFeatureFlagsCxxInterop::scheduleTimersFrameCallbackByDueTimeAndroid),
       makeNativeMethod(
         "shouldPressibilityUseW3CPointerEventsForHover",
         JReactNativeFeatureFlagsCxxInterop::shouldPressibilityUseW3CPointerEventsForHover),

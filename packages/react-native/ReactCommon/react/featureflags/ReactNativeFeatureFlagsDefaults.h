@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<51447994f488124a2026469cb10b2c73>>
+ * @generated SignedSource<<46265bfb48cc7151dfe50f3774cbc34d>>
  */
 
 /**
@@ -362,6 +362,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool redBoxV2IOS() override {
+    return false;
+  }
+
+  bool scheduleTimersFrameCallbackByDueTimeAndroid() override {
     return false;
   }
 

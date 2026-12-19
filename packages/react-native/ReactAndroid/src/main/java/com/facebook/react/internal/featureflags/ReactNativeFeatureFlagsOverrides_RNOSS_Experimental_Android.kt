@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d5a27cf5db5bc3d3a0dd8b40d0fbe9a7>>
+ * @generated SignedSource<<4f92d905fff3a2cb7246bb6e97bc683d>>
  */
 
 /**
@@ -30,4 +30,6 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android : 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = true
 
   override fun preventShadowTreeCommitExhaustion(): Boolean = true
+
+  override fun scheduleTimersFrameCallbackByDueTimeAndroid(): Boolean = true
 }

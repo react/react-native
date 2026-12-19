@@ -10,9 +10,14 @@ package com.facebook.react.modules.core
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.SparseArray
 import android.view.Choreographer
+import android.view.Display
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
@@ -34,6 +39,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sign
 
@@ -64,9 +70,32 @@ public open class JavaTimerManager(
   private val timerFrameCallback = TimerFrameCallback()
   private val idleFrameCallback = IdleFrameCallback()
   private var currentIdleCallbackRunnable: IdleCallbackRunnable? = null
-  private var frameCallbackPosted = false
+  @Volatile private var frameCallbackPosted = false
   private var frameIdleCallbackPosted = false
   private var sendIdleEvents = false
+
+  // With scheduleTimersFrameCallbackByDueTimeAndroid, while timers are not stopped and the queue is
+  // not empty, exactly one of these holds: the frame callback is posted, or a wake-up is pending
+  // that posts it timerFrameWindowMs before the earliest timer is due.
+  // updateTimerFrameCallback restores this on the UI thread after every change.
+  private val uiHandler = Handler(Looper.getMainLooper())
+  // UI thread only. Two frame periods of the app's display, so a frame begins between the wake-up
+  // and the due time even if the wake-up runs up to a frame late, and the timer fires on the same
+  // frame as when the callback is re-posted every frame. Refreshed when timers start.
+  private var timerFrameWindowMs = ceil(2 * DEFAULT_FRAME_PERIOD_MS).toLong()
+  // UI thread only.
+  private var wakeUpTargetTime = NO_WAKE_UP
+  private val timerWakeUp = Runnable {
+    wakeUpTargetTime = NO_WAKE_UP
+    if (!isStopped()) {
+      setChoreographerCallback()
+    }
+  }
+  private val isUpdatePending = AtomicBoolean(false)
+  private val timerFrameCallbackUpdate = Runnable {
+    isUpdatePending.set(false)
+    updateTimerFrameCallback()
+  }
 
   // We store timers sorted by finish time.
   private val timers: PriorityQueue<Timer> =
@@ -83,6 +112,7 @@ public open class JavaTimerManager(
             appForegroundTracker = AppForegroundTracker(it)
           }
           if (appForegroundTracker?.isInForeground != false) {
+            updateTimerFrameWindow()
             setChoreographerCallback()
             maybeSetChoreographerIdleCallback()
           }
@@ -106,8 +136,24 @@ public open class JavaTimerManager(
     isPaused.set(false)
     // TODO(5195192) Investigate possible problems related to restarting all tasks at the same
     // moment
+    updateTimerFrameWindow()
     setChoreographerCallback()
     maybeSetChoreographerIdleCallback()
+  }
+
+  // UI thread.
+  private fun updateTimerFrameWindow() {
+    if (!ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+      return
+    }
+    val display =
+        reactApplicationContext.currentActivity?.window?.decorView?.display
+            ?: (reactApplicationContext.getSystemService(Context.DISPLAY_SERVICE)
+                    as? DisplayManager)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)
+    val refreshRate = display?.refreshRate?.takeIf { it > 0f } ?: (1000f / DEFAULT_FRAME_PERIOD_MS)
+    val framePeriodMs = (1000f / refreshRate).coerceIn(MIN_FRAME_PERIOD_MS, MAX_FRAME_PERIOD_MS)
+    timerFrameWindowMs = ceil(2 * framePeriodMs).toLong()
   }
 
   override fun onHeadlessJsTaskStart(taskId: Int) {
@@ -172,11 +218,59 @@ public open class JavaTimerManager(
 
   private fun setChoreographerCallback() {
     if (!frameCallbackPosted) {
+      if (ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+        cancelTimerWakeUp()
+      }
       reactChoreographer.postFrameCallback(
           ReactChoreographer.CallbackType.TIMERS_EVENTS,
           timerFrameCallback,
       )
       frameCallbackPosted = true
+    }
+  }
+
+  /**
+   * Restores the invariant above. Posts the frame callback if headless JS tasks are running or the
+   * earliest timer is due within two frame periods, otherwise keeps one wake-up aimed at the
+   * earliest timer, or none while there are no timers or timers are stopped. Idempotent.
+   */
+  private fun updateTimerFrameCallback() {
+    UiThreadUtil.assertOnUiThread()
+    if (frameCallbackPosted) {
+      // Its frame updates again.
+      return
+    }
+    if (isStopped()) {
+      cancelTimerWakeUp()
+      return
+    }
+    val nextTargetTime = synchronized(timerGuard) { timers.peek()?.targetTime }
+    val timeUntilNext = nextTargetTime?.let { it - nanoTime() / 1000000 }
+    when {
+      isRunningTasks.get() || (timeUntilNext != null && timeUntilNext <= timerFrameWindowMs) ->
+          setChoreographerCallback()
+      nextTargetTime == null || timeUntilNext == null -> cancelTimerWakeUp()
+      nextTargetTime != wakeUpTargetTime -> {
+        cancelTimerWakeUp()
+        uiHandler.postDelayed(timerWakeUp, timeUntilNext - timerFrameWindowMs)
+        wakeUpTargetTime = nextTargetTime
+      }
+    }
+  }
+
+  private fun cancelTimerWakeUp() {
+    if (wakeUpTargetTime != NO_WAKE_UP) {
+      uiHandler.removeCallbacks(timerWakeUp)
+      wakeUpTargetTime = NO_WAKE_UP
+    }
+  }
+
+  /**
+   * Any thread: runs [updateTimerFrameCallback] on the UI thread, at most one pending at a time.
+   */
+  private fun requestTimerFrameCallbackUpdate() {
+    if (!frameCallbackPosted && isUpdatePending.compareAndSet(false, true)) {
+      uiHandler.post(timerFrameCallbackUpdate)
     }
   }
 
@@ -187,6 +281,13 @@ public open class JavaTimerManager(
           timerFrameCallback,
       )
       frameCallbackPosted = false
+    }
+    if (ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+      if (UiThreadUtil.isOnUiThread()) {
+        updateTimerFrameCallback()
+      } else {
+        requestTimerFrameCallbackUpdate()
+      }
     }
   }
 
@@ -227,6 +328,9 @@ public open class JavaTimerManager(
     synchronized(timerGuard) {
       timers.add(timer)
       timerIdsToTimers.put(timerId, timer)
+    }
+    if (ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+      requestTimerFrameCallbackUpdate()
     }
   }
 
@@ -278,6 +382,9 @@ public open class JavaTimerManager(
       val timer = timerIdsToTimers[timerId] ?: return
       timerIdsToTimers.remove(timerId)
       timers.remove(timer)
+    }
+    if (ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+      requestTimerFrameCallbackUpdate()
     }
   }
 
@@ -420,7 +527,12 @@ public open class JavaTimerManager(
         javaScriptTimerExecutor.callTimers(timers)
         timersToCall = null
       }
-      reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
+      if (ReactNativeFeatureFlags.scheduleTimersFrameCallbackByDueTimeAndroid()) {
+        frameCallbackPosted = false
+        updateTimerFrameCallback()
+      } else {
+        reactChoreographer.postFrameCallback(ReactChoreographer.CallbackType.TIMERS_EVENTS, this)
+      }
     }
   }
 
@@ -482,6 +594,14 @@ public open class JavaTimerManager(
     private const val FRAME_DURATION_MS = 1000f / 60f
 
     private const val TIMER_QUEUE_CAPACITY = 11
+
+    // Frame period used for the timer wake-up window when the display's is unknown (60 Hz), and the
+    // bounds it is clamped to (250 Hz to about 29 Hz).
+    private const val DEFAULT_FRAME_PERIOD_MS = 1000f / 60f
+    private const val MIN_FRAME_PERIOD_MS = 4f
+    private const val MAX_FRAME_PERIOD_MS = 34f
+
+    private const val NO_WAKE_UP = Long.MIN_VALUE
 
     private fun isTimerInRange(timer: Timer, rangeMs: Long): Boolean =
         !timer.repeat && timer.interval < rangeMs

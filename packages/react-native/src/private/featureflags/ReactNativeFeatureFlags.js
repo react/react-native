@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<86063b838da3728055fb2ade8c32ee18>>
+ * @generated SignedSource<<9c27a2ad353cc0e70ded41ee04342eef>>
  * @flow strict
  * @noformat
  */
@@ -134,6 +134,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   preventShadowTreeCommitExhaustion: Getter<boolean>,
   redBoxV2Android: Getter<boolean>,
   redBoxV2IOS: Getter<boolean>,
+  scheduleTimersFrameCallbackByDueTimeAndroid: Getter<boolean>,
   shouldPressibilityUseW3CPointerEventsForHover: Getter<boolean>,
   shouldTriggerResponderTransferOnScrollAndroid: Getter<boolean>,
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
@@ -573,6 +574,10 @@ export const redBoxV2Android: Getter<boolean> = createNativeFlagGetter('redBoxV2
  * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
  */
 export const redBoxV2IOS: Getter<boolean> = createNativeFlagGetter('redBoxV2IOS', false);
+/**
+ * Post the TIMERS_EVENTS Choreographer frame callback on Android only while a JS timer is due within two frames, and otherwise schedule one wake-up shortly before the earliest timer, instead of re-posting the callback every frame
+ */
+export const scheduleTimersFrameCallbackByDueTimeAndroid: Getter<boolean> = createNativeFlagGetter('scheduleTimersFrameCallbackByDueTimeAndroid', false);
 /**
  * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
  */
