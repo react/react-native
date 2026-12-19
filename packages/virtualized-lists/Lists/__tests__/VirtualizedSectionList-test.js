@@ -10,7 +10,7 @@
 
 'use strict';
 
-import type {SectionBase} from 'react-native';
+import type {SectionBase} from '../VirtualizedSectionList';
 
 import nullthrows from 'nullthrows';
 

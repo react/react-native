@@ -11,12 +11,11 @@ import type * as React from 'react';
 import {ScrollView} from '../Components/ScrollView/ScrollView';
 import {View} from '../Components/View/View';
 import {Image} from '../Image/Image';
-import {FlatListComponent, FlatListProps} from '../Lists/FlatList';
 import {
+  AnimatedFlatList,
+  AnimatedSectionList,
   DefaultSectionT,
-  SectionListComponent,
-  SectionListProps,
-} from '../Lists/SectionList';
+} from '@react-native/virtualized-lists';
 import {ColorValue} from '../StyleSheet/StyleSheet';
 import {Text} from '../Text/Text';
 import {NativeSyntheticEvent} from '../Types/CoreEventTypes';
@@ -605,13 +604,29 @@ export namespace Animated {
   export const Text: typeof AnimatedText;
   /** @deprecated Use `AnimatedScrollView` instead. */
   export const ScrollView: typeof AnimatedScrollView;
-  /** @deprecated Use `AnimatedFlatList` instead. */
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.FlatList`. No other changes are needed.
+   */
   export const FlatList: typeof AnimatedFlatList;
-  /** @deprecated Use `AnimatedSectionList` instead. */
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.SectionList`. No other changes are needed.
+   */
   export const SectionList: typeof AnimatedSectionList;
-  /** @deprecated Use `AnimatedFlatList` instead. */
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.FlatList`. No other changes are needed.
+   */
   export type FlatList<ItemT = any> = AnimatedFlatList<ItemT>;
-  /** @deprecated Use `AnimatedSectionList` instead. */
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.SectionList`. No other changes are needed.
+   */
   export type SectionList<
     ItemT = any,
     SectionT = DefaultSectionT,
@@ -627,19 +642,15 @@ export const AnimatedImage: Animated.AnimatedComponent<typeof Image>;
 export const AnimatedText: Animated.AnimatedComponent<typeof Text>;
 export const AnimatedScrollView: Animated.AnimatedComponent<typeof ScrollView>;
 
-/**
- * AnimatedFlatList and AnimatedSectionList infer generic Type defined under
- * their `data` and `section` props.
- */
-
-export class AnimatedFlatList<ItemT = any> extends FlatListComponent<
-  ItemT,
-  Animated.AnimatedProps<FlatListProps<ItemT>>
-> {}
-
-export class AnimatedSectionList<
-  ItemT = any,
-  SectionT = DefaultSectionT,
-> extends SectionListComponent<
-  Animated.AnimatedProps<SectionListProps<ItemT, SectionT>>
-> {}
+export {
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  AnimatedFlatList,
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  AnimatedSectionList,
+};

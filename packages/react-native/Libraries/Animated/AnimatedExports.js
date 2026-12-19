@@ -25,11 +25,13 @@ const Animated: typeof AnimatedImplementation = Platform.isDisableAnimations
 
 export default {
   /**
-   * @deprecated Use `AnimatedFlatList` instead.
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.FlatList`. No other changes are needed.
    */
   // $FlowFixMe[unsafe-getters-setters]
   get FlatList(): AnimatedFlatList<> {
-    return require('./components/AnimatedFlatList').default;
+    return require('@react-native/virtualized-lists').AnimatedFlatList;
   },
   /**
    * @deprecated Use `AnimatedImage` instead.
@@ -46,11 +48,13 @@ export default {
     return require('./components/AnimatedScrollView').default;
   },
   /**
-   * @deprecated Use `AnimatedSectionList` instead.
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists` and use it in place of
+   * `Animated.SectionList`. No other changes are needed.
    */
   // $FlowFixMe[unsafe-getters-setters]
   get SectionList(): AnimatedSectionList<> {
-    return require('./components/AnimatedSectionList').default;
+    return require('@react-native/virtualized-lists').AnimatedSectionList;
   },
   /**
    * @deprecated Use `AnimatedText` instead.

@@ -653,9 +653,13 @@ const VirtualizedSectionListComponent = VirtualizedSectionList as component<
   ...VirtualizedSectionListProps<ItemT, SectionT>
 );
 
+export {VirtualizedSectionListComponent as VirtualizedSectionList};
 export default VirtualizedSectionListComponent;
 
 export type AnyVirtualizedSectionList = typeof VirtualizedSectionListComponent<
   any,
   any,
 >;
+
+export type VirtualizedSectionListInstance =
+  React.ElementRef<AnyVirtualizedSectionList>;

@@ -117,7 +117,60 @@ export * from './Libraries/LayoutAnimation/LayoutAnimation';
 export * from './Libraries/Linking/Linking';
 export * from './Libraries/Lists/FlatList';
 export * from './Libraries/Lists/SectionList';
-export * from '@react-native/virtualized-lists';
+export {
+  /**
+   * @deprecated Import `VirtualizedList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  VirtualizedList,
+} from '@react-native/virtualized-lists';
+export type {
+  /**
+   * @deprecated Import `CellRendererProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  CellRendererProps,
+  /**
+   * @deprecated Import `ListRenderItem` from `@react-native/virtualized-lists`.
+   * No other changes are needed.
+   */
+  ListRenderItem,
+  /**
+   * @deprecated Import `ListRenderItemInfo` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  ListRenderItemInfo,
+  /**
+   * @deprecated Import `ViewToken` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
+  ViewToken,
+  /**
+   * @deprecated Import `ViewabilityConfig` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  ViewabilityConfig,
+  /**
+   * @deprecated Import `ViewabilityConfigCallbackPair` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  ViewabilityConfigCallbackPair,
+  /**
+   * @deprecated Import `ViewabilityConfigCallbackPairs` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  ViewabilityConfigCallbackPairs,
+  /**
+   * @deprecated Import `VirtualizedListProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  VirtualizedListProps,
+  /**
+   * @deprecated Import `VirtualizedListWithoutRenderItemProps` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
+  VirtualizedListWithoutRenderItemProps,
+} from '@react-native/virtualized-lists';
 export * from './Libraries/LogBox/LogBox';
 export * from './Libraries/Modal/Modal';
 export * as Systrace from './Libraries/Performance/Systrace';

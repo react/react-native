@@ -43,6 +43,7 @@ module.exports = {
     '<rootDir>/packages/react-native',
     '<rootDir>/packages/rn-tester',
     '<rootDir>/packages/polyfills',
+    '<rootDir>/packages/virtualized-lists',
     '<rootDir>/private/react-native-fantom',
   ],
   moduleFileExtensions: [
