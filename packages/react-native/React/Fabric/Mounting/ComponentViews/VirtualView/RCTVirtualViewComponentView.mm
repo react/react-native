@@ -36,7 +36,7 @@ using namespace facebook::react;
 @end
 
 @implementation RCTVirtualViewComponentView {
-  id<RCTVirtualViewContainerProtocol> _parentVirtualViewContainer;
+  __weak id<RCTVirtualViewContainerProtocol> _parentVirtualViewContainer;
   std::optional<RCTVirtualViewMode> _mode;
   RCTVirtualViewRenderState _renderState;
   std::optional<CGRect> _targetRect;
