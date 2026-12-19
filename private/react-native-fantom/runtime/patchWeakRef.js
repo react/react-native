@@ -29,7 +29,7 @@ export default function patchWeakRef(): void {
   // $FlowExpectedError[cannot-write]
   WeakRef.prototype.deref = function patchedDeref<T extends WeakKey>(
     this: WeakRef<T>,
-  ): T {
+  ): T | void {
     // Lazily require the module to avoid loading it before the test logic.
     const Fantom = require('@react-native/fantom');
 
