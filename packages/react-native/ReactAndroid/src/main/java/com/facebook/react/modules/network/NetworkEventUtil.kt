@@ -18,7 +18,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.buildReadableArray
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import java.io.IOException
-import java.net.SocketTimeoutException
+import java.io.InterruptedIOException
 import okhttp3.Headers
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -171,7 +171,7 @@ internal object NetworkEventUtil {
         buildReadableArray {
           add(requestId)
           add(error)
-          if (e?.javaClass == SocketTimeoutException::class.java) {
+          if (e is InterruptedIOException) {
             add(true) // last argument is a time out boolean
           }
         },
