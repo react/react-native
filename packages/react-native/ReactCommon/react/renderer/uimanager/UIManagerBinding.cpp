@@ -31,6 +31,43 @@ namespace {
 // less on iOS, which doesn't keep the props as `folly::dynamic`.
 constexpr size_t kCreatedShadowNodeNativeMemory = 2048;
 
+constexpr jsi::UUID kPropertyNamesRuntimeData{
+    0x6e4f8c2a,
+    0x9b13,
+    0x4d7e,
+    0xa5c1,
+    0x3f820b7d1e49ULL};
+
+struct CachedPropNames {
+  explicit CachedPropNames(jsi::Runtime& runtime)
+      : target(jsi::PropNameID::forAscii(runtime, "target")),
+        timeStamp(jsi::PropNameID::forAscii(runtime, "timeStamp")),
+        left(jsi::PropNameID::forAscii(runtime, "left")),
+        top(jsi::PropNameID::forAscii(runtime, "top")),
+        width(jsi::PropNameID::forAscii(runtime, "width")),
+        height(jsi::PropNameID::forAscii(runtime, "height")),
+        x(jsi::PropNameID::forAscii(runtime, "x")),
+        y(jsi::PropNameID::forAscii(runtime, "y")) {}
+
+  jsi::PropNameID target;
+  jsi::PropNameID timeStamp;
+  jsi::PropNameID left;
+  jsi::PropNameID top;
+  jsi::PropNameID width;
+  jsi::PropNameID height;
+  jsi::PropNameID x;
+  jsi::PropNameID y;
+};
+
+const CachedPropNames& getCachedPropNames(jsi::Runtime& runtime) {
+  auto data = runtime.getRuntimeData(kPropertyNamesRuntimeData);
+  if (!data) {
+    data = std::make_shared<CachedPropNames>(runtime);
+    runtime.setRuntimeData(kPropertyNamesRuntimeData, data);
+  }
+  return *std::static_pointer_cast<CachedPropNames>(data);
+}
+
 } // namespace
 
 void UIManagerBinding::createAndInstallIfNeeded(
@@ -138,6 +175,8 @@ void UIManagerBinding::dispatchEventToJS(
     return;
   }
 
+  const auto& propNames = getCachedPropNames(runtime);
+
   auto instanceHandle = eventTarget != nullptr ? [&]() {
     auto instanceHandle = eventTarget->getInstanceHandle(runtime);
     if (instanceHandle.isUndefined()) {
@@ -151,7 +190,7 @@ void UIManagerBinding::dispatchEventToJS(
     }
     react_native_assert(payload.isObject());
     payload.asObject(runtime).setProperty(
-        runtime, "target", eventTarget->getTag());
+        runtime, propNames.target, eventTarget->getTag());
     return instanceHandle;
   }()
                                                : jsi::Value::null();
@@ -165,9 +204,9 @@ void UIManagerBinding::dispatchEventToJS(
   // Add timestamp to payload if not already set
   if (payload.isObject()) {
     auto payloadObject = payload.asObject(runtime);
-    if (!payloadObject.hasProperty(runtime, "timeStamp")) {
+    if (!payloadObject.hasProperty(runtime, propNames.timeStamp)) {
       payloadObject.setProperty(
-          runtime, "timeStamp", eventTimestamp.toDOMHighResTimeStamp());
+          runtime, propNames.timeStamp, eventTimestamp.toDOMHighResTimeStamp());
     }
   }
 
@@ -555,11 +594,12 @@ jsi::Value UIManagerBinding::get(
                   .get(),
               {/* .includeTransform = */ .includeTransform = false});
           auto frame = layoutMetrics.frame;
+          const auto& propNames = getCachedPropNames(runtime);
           auto result = jsi::Object(runtime);
-          result.setProperty(runtime, "left", frame.origin.x);
-          result.setProperty(runtime, "top", frame.origin.y);
-          result.setProperty(runtime, "width", frame.size.width);
-          result.setProperty(runtime, "height", frame.size.height);
+          result.setProperty(runtime, propNames.left, frame.origin.x);
+          result.setProperty(runtime, propNames.top, frame.origin.y);
+          result.setProperty(runtime, propNames.width, frame.size.width);
+          result.setProperty(runtime, propNames.height, frame.size.height);
           return result;
         });
   }
@@ -931,12 +971,13 @@ jsi::Value UIManagerBinding::get(
             size_t count) -> jsi::Value {
           validateArgumentCount(runtime, methodName, paramCount, count);
 
+          const auto& propNames = getCachedPropNames(runtime);
           if (!arguments[0].isObject()) {
             auto result = jsi::Object(runtime);
-            result.setProperty(runtime, "x", 0);
-            result.setProperty(runtime, "y", 0);
-            result.setProperty(runtime, "width", 0);
-            result.setProperty(runtime, "height", 0);
+            result.setProperty(runtime, propNames.x, 0);
+            result.setProperty(runtime, propNames.y, 0);
+            result.setProperty(runtime, propNames.width, 0);
+            result.setProperty(runtime, propNames.height, 0);
             return result;
           }
 
@@ -949,10 +990,10 @@ jsi::Value UIManagerBinding::get(
 
           if (currentRevision == nullptr) {
             auto result = jsi::Object(runtime);
-            result.setProperty(runtime, "x", 0);
-            result.setProperty(runtime, "y", 0);
-            result.setProperty(runtime, "width", 0);
-            result.setProperty(runtime, "height", 0);
+            result.setProperty(runtime, propNames.x, 0);
+            result.setProperty(runtime, propNames.y, 0);
+            result.setProperty(runtime, propNames.width, 0);
+            result.setProperty(runtime, propNames.height, 0);
             return result;
           }
 
@@ -960,10 +1001,10 @@ jsi::Value UIManagerBinding::get(
               currentRevision, *shadowNode, true /* includeTransform */);
 
           auto result = jsi::Object(runtime);
-          result.setProperty(runtime, "x", domRect.x);
-          result.setProperty(runtime, "y", domRect.y);
-          result.setProperty(runtime, "width", domRect.width);
-          result.setProperty(runtime, "height", domRect.height);
+          result.setProperty(runtime, propNames.x, domRect.x);
+          result.setProperty(runtime, propNames.y, domRect.y);
+          result.setProperty(runtime, propNames.width, domRect.width);
+          result.setProperty(runtime, propNames.height, domRect.height);
 
           return result;
         });
