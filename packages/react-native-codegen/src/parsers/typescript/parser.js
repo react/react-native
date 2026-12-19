@@ -160,6 +160,14 @@ class TypeScriptParser implements Parser {
     return functionTypeAnnotation.parameters;
   }
 
+  getFunctionTypeAnnotationRestParameter(
+    functionTypeAnnotation: $FlowFixMe,
+  ): ?$FlowFixMe {
+    return functionTypeAnnotation.parameters.find(
+      parameter => parameter.type === 'RestElement',
+    );
+  }
+
   getFunctionNameFromParameter(
     parameter: NamedShape<Nullable<NativeModuleParamTypeAnnotation>>,
   ): $FlowFixMe {
