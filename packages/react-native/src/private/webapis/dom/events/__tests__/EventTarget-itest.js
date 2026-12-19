@@ -1083,5 +1083,68 @@ describe('EventTarget', () => {
         expect(listener).toHaveBeenCalledTimes(3);
       });
     });
+
+    describe('dispatch with few listeners on the path', () => {
+      it('skips all listeners when stopPropagation was called before dispatch, then resets the flag', () => {
+        const [parentTarget, childTarget] =
+          createEventTargetHierarchyWithDepth(2);
+        const parentListener = createListener();
+        const childListener = createListener();
+
+        parentTarget.addEventListener('custom', parentListener, true);
+        childTarget.addEventListener('custom', childListener);
+
+        const event = new Event('custom', {bubbles: true});
+        event.stopPropagation();
+
+        childTarget.dispatchEvent(event);
+        expect(parentListener).not.toHaveBeenCalled();
+        expect(childListener).not.toHaveBeenCalled();
+        expect(event.cancelBubble).toBe(false);
+        expect(event.eventPhase).toBe(Event.NONE);
+        expect(event.currentTarget).toBeNull();
+
+        // Dispatching the same event again should run listeners normally.
+        childTarget.dispatchEvent(event);
+        expect(parentListener).toHaveBeenCalledTimes(1);
+        expect(childListener).toHaveBeenCalledTimes(1);
+      });
+
+      it('sets eventPhase and currentTarget for each listener when the middle target has none', () => {
+        const [rootTarget, , leafTarget] =
+          createEventTargetHierarchyWithDepth(3);
+        const observed: Array<{
+          currentTarget: Event['currentTarget'],
+          eventPhase: Event['eventPhase'],
+        }> = [];
+
+        rootTarget.addEventListener(
+          'custom',
+          event => {
+            observed.push({
+              currentTarget: event.currentTarget,
+              eventPhase: event.eventPhase,
+            });
+          },
+          true,
+        );
+        leafTarget.addEventListener('custom', event => {
+          observed.push({
+            currentTarget: event.currentTarget,
+            eventPhase: event.eventPhase,
+          });
+        });
+
+        const event = new Event('custom', {bubbles: true});
+        leafTarget.dispatchEvent(event);
+
+        expect(observed).toEqual([
+          {currentTarget: rootTarget, eventPhase: Event.CAPTURING_PHASE},
+          {currentTarget: leafTarget, eventPhase: Event.AT_TARGET},
+        ]);
+        expect(event.eventPhase).toBe(Event.NONE);
+        expect(event.currentTarget).toBeNull();
+      });
+    });
   });
 });
