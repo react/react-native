@@ -90,6 +90,66 @@ describe.each(['HTTP', 'HTTPS'])(
       }
     });
 
+    test('discovers the sibling map only for opted-in dev server bundles', async () => {
+      const host = '10.0.2.2:8080';
+      const origin = `${protocol.toLowerCase()}://${host}`;
+      const {device, debugger_} = await createAndConnectTarget(
+        serverRef,
+        autoCleanup.signal,
+        {app: 'bar-app', id: 'page1', title: 'bar-title'},
+        {deviceHostHeader: host},
+      );
+      try {
+        const query =
+          '?platform=android&unstable_sourceMap=true&revision=abc%2Fdef';
+        const path = '/dir.bundle/index.android.bundle';
+        const url = origin + path + query;
+        const script = await sendFromTargetToDebugger(
+          device,
+          debugger_,
+          'page1',
+          {method: 'Debugger.scriptParsed', params: {scriptId: '42', url}},
+        );
+        expect(script.params).toEqual({
+          scriptId: '42',
+          url: serverRef.serverBaseUrl + path + query,
+          sourceMapURL:
+            serverRef.serverBaseUrl + '/dir.bundle/index.android.map' + query,
+        });
+        debugger_.handle.mockClear();
+        const explicit = await sendFromTargetToDebugger(
+          device,
+          debugger_,
+          'page1',
+          {
+            method: 'Debugger.scriptParsed',
+            params: {url, sourceMapURL: origin + '/custom.map'},
+          },
+        );
+        expect(explicit.params.sourceMapURL).toBe(
+          serverRef.serverBaseUrl + '/custom.map',
+        );
+        for (const otherUrl of [
+          origin + path,
+          origin + path + '?unstable_sourceMap=false',
+          origin + '/file.js' + query,
+          'https://other.example/index.bundle' + query,
+        ]) {
+          debugger_.handle.mockClear();
+          const other = await sendFromTargetToDebugger(
+            device,
+            debugger_,
+            'page1',
+            {method: 'Debugger.scriptParsed', params: {url: otherUrl}},
+          );
+          expect(other.params).not.toHaveProperty('sourceMapURL');
+        }
+      } finally {
+        device.close();
+        debugger_.close();
+      }
+    });
+
     test('async source map fetching does not reorder events', async () => {
       serverRef.app.use(
         '/source-map',
@@ -590,6 +650,17 @@ describe.each(['HTTP', 'HTTPS'])(
             await sendFromTargetToDebugger(device, debugger_, 'page1', message);
 
             expect(debugger_.handle).toBeCalledWith(message);
+            debugger_.handle.mockClear();
+            const bundle = {
+              method: 'Debugger.scriptParsed',
+              params: {
+                url:
+                  serverRef.serverBaseUrl +
+                  '/index.bundle?unstable_sourceMap=true',
+              },
+            };
+            await sendFromTargetToDebugger(device, debugger_, 'page1', bundle);
+            expect(debugger_.handle).toBeCalledWith(bundle);
           } finally {
             device.close();
             debugger_.close();
