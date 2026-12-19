@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <functional>
 #include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/core/InstanceHandle.h>
 #include <react/renderer/core/Props.h>
@@ -157,6 +158,16 @@ class ComponentDescriptorParameters {
   EventDispatcher::Weak eventDispatcher;
   std::shared_ptr<const ContextContainer> contextContainer;
   ComponentDescriptor::Flavor flavor;
+
+  /**
+   * Optional platform-specific check used by the Fabric interop fallback.
+   *
+   * When a component is not registered as a Fabric component, platforms that
+   * support legacy view-manager interop can use this callback to distinguish a
+   * real legacy component from a missing native component. Missing components
+   * should use the fallback descriptor instead of an interop descriptor.
+   */
+  std::function<bool(const std::string &)> hasComponentProvider;
 };
 
 } // namespace facebook::react

@@ -88,9 +88,22 @@ const ComponentDescriptor& ComponentDescriptorRegistry::at(
   if (it == _registryByName.end()) {
 #ifndef RCT_REMOVE_LEGACY_COMPONENT_INTEROP
     if (ReactNativeFeatureFlags::useFabricInterop()) {
-      // When interop is enabled, if the component is not found we rely on
-      // UnstableLegacyViewManagerAutomaticComponentDescriptor to support legacy
-      // components in new architecture.
+      // When interop is enabled, use the legacy descriptor only when the
+      // platform confirms that a legacy component is registered. Otherwise,
+      // resolve the component through the fallback descriptor so that missing
+      // native components do not fail later during mounting.
+      if (parameters_.hasComponentProvider &&
+          !parameters_.hasComponentProvider(unifiedComponentName)) {
+        if (_fallbackComponentDescriptor == nullptr) {
+          throw std::invalid_argument(
+              ("Unable to find componentDescriptor for " + unifiedComponentName)
+                  .c_str());
+        }
+        return *_fallbackComponentDescriptor.get();
+      }
+
+      // If the platform does not provide a component availability check, keep
+      // the existing interop behavior for backwards compatibility.
       auto componentDescriptor = std::make_shared<
           const UnstableLegacyViewManagerAutomaticComponentDescriptor>(
           parameters_, unifiedComponentName);
