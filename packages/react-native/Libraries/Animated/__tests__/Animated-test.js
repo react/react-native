@@ -275,7 +275,7 @@ describe('Animated', () => {
       expect(console.warn).toBeCalledWith(
         'Animated: `useNativeDriver` was not specified. This is a required option and must be explicitly set to `true` or `false`',
       );
-      console.warn.mockRestore();
+      jest.mocked(console.warn).mockRestore();
     });
 
     it('throws if `useNativeDriver` is incompatible with AnimatedValue', () => {

@@ -31,7 +31,7 @@ describe('JSTimers', () => {
   });
 
   afterEach(() => {
-    console.warn.mockRestore();
+    jest.mocked(console.warn).mockRestore();
   });
 
   it('should call function with setTimeout', () => {
