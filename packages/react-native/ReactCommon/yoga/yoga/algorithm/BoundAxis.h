@@ -21,6 +21,9 @@ inline float paddingAndBorderForAxis(
     const FlexDirection axis,
     const Direction direction,
     const float widthSize) {
+  if (!node->style().hasPaddingOrBorder()) {
+    return 0.0f;
+  }
   return node->style().computeInlineStartPaddingAndBorder(
              axis, direction, widthSize) +
       node->style().computeInlineEndPaddingAndBorder(
