@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<86063b838da3728055fb2ade8c32ee18>>
+ * @generated SignedSource<<1c0ed848d7bb7bbaf3054880089cf88e>>
  * @flow strict
  * @noformat
  */
@@ -99,6 +99,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableMountingCoordinatorPullModelAndroid: Getter<boolean>,
   enableMutationObserverByDefault: Getter<boolean>,
   enableNativeCSSParsing: Getter<boolean>,
+  enableNativeGestureRecognizers: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
   enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
@@ -433,6 +434,10 @@ export const enableMutationObserverByDefault: Getter<boolean> = createNativeFlag
  * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
  */
 export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('enableNativeCSSParsing', false);
+/**
+ * On iOS, scroll views delay touches to their content, as UIKit scroll views do by default, and do not cancel touches in views that conform to RCTDragGestureOwnership and own the drag.
+ */
+export const enableNativeGestureRecognizers: Getter<boolean> = createNativeFlagGetter('enableNativeGestureRecognizers', false);
 /**
  * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d57d7a839ca98ae467cb0641402dda4a>>
+ * @generated SignedSource<<9e9b7b9c52930046fa32f3205b8957dd>>
  */
 
 /**
@@ -135,6 +135,8 @@ class NativeReactNativeFeatureFlags
   bool enableMutationObserverByDefault(jsi::Runtime& runtime);
 
   bool enableNativeCSSParsing(jsi::Runtime& runtime);
+
+  bool enableNativeGestureRecognizers(jsi::Runtime& runtime);
 
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
 
