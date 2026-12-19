@@ -86,7 +86,7 @@ class ShadowNode : public Sealable, public DebugStringConvertible, public jsi::N
   ShadowNode(const ShadowNode &shadowNode) noexcept = delete;
   ShadowNode &operator=(const ShadowNode &other) noexcept = delete;
 
-  ~ShadowNode() override = default;
+  ~ShadowNode() override;
 
   /*
    * Clones the shadow node using the ShadowNode's ComponentDescriptor.

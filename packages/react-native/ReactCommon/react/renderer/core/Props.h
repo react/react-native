@@ -21,6 +21,9 @@
 #include <folly/dynamic.h>
 #endif
 
+#include <optional>
+#include <string_view>
+
 namespace facebook::react {
 
 /*
@@ -60,6 +63,18 @@ class Props : public virtual Sealable, public virtual DebugStringConvertible {
   setProp(const PropsParserContext &context, RawPropsPropNameHash hash, const char *propName, const RawValue &value);
 
   std::string nativeId;
+
+  /*
+   * The tag name that DOM APIs report for a node with these props.
+   * `std::nullopt`, the default, keeps `RN:` followed by the component name; a
+   * value, empty or not, is reported as given. A component that backs several
+   * authored tags overrides this; the returned view must stay valid as long as
+   * the props.
+   */
+  virtual std::optional<std::string_view> getTagName() const
+  {
+    return std::nullopt;
+  }
 
 #ifdef RN_SERIALIZABLE_STATE
   folly::dynamic rawProps = folly::dynamic::object();
