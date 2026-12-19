@@ -52,6 +52,13 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
    */
   void enableMeasurement();
 
+  /*
+   * Connects `baselineFunc` function of Yoga node with
+   * `LayoutableShadowNode::baseline()` method, and dirties the node when the
+   * function was not connected yet.
+   */
+  void enableBaseline();
+
   void appendChild(const std::shared_ptr<const ShadowNode> &child) override;
   void replaceChild(
       const ShadowNode &oldChild,
