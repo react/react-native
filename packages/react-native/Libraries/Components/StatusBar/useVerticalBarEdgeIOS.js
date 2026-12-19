@@ -26,10 +26,14 @@ function subscribe(onStoreChange: () => void): () => void {
   cachedEdge = StatusBar.getVerticalBarEdgeIOS();
   const subscription = new NativeEventEmitter<{
     verticalBarEdgeDidChange: [{edge: ?string}],
-  }>(NativeStatusBarManagerIOS).addListener('verticalBarEdgeDidChange', () => {
-    cachedEdge = StatusBar.getVerticalBarEdgeIOS();
-    onStoreChange();
-  });
+  }>(NativeStatusBarManagerIOS).addListener(
+    'verticalBarEdgeDidChange',
+    ({edge}) => {
+      // $FlowExpectedError[incompatible-type]
+      cachedEdge = edge ?? null;
+      onStoreChange();
+    },
+  );
   return () => subscription.remove();
 }
 
