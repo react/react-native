@@ -62,6 +62,12 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
     } else {
       rawPropsParser_.prepare<ConcreteProps>();
     }
+
+    if constexpr (kSharesIdenticalProps) {
+      if (ReactNativeFeatureFlags_DO_NOT_USE::enableSharedIdenticalProps()) {
+        sharedPropsTable_ = std::make_unique<SharedPropsTable>();
+      }
+    }
   }
 
   ComponentHandle getComponentHandle() const override
@@ -139,6 +145,13 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
     const bool useIteratorSetter =
         kSupportsIteratorSetter && ReactNativeFeatureFlags_DO_NOT_USE::enableCppPropsIteratorSetter();
 
+    if constexpr (kSharesIdenticalProps) {
+      if (!props && sharedPropsTable_ != nullptr && rawProps.mode_ == RawProps::Mode::JSI &&
+          rawProps.value_.isObject()) {
+        return createSharedProps(context, rawProps, useIteratorSetter);
+      }
+    }
+
     std::shared_ptr<ConcreteProps> shadowNodeProps;
     if constexpr (kSupportsIteratorSetter) {
       if (useIteratorSetter) {
@@ -150,25 +163,7 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
       shadowNodeProps = ShadowNodeT::Props(context, rawProps, props);
     }
 
-#ifdef RN_SERIALIZABLE_STATE
-    bool fallbackToDynamicRawPropsAccumulation = true;
-    if (ReactNativeFeatureFlags_DO_NOT_USE::enableExclusivePropsUpdateAndroid() &&
-        ReactNativeFeatureFlags_DO_NOT_USE::enableAccumulatedUpdatesInRawPropsAndroid()) {
-      // When exclusive props update is enabled, we only apply Props 1.5 processing
-      // (raw props merging) when Props 2.0 is not available.
-      if (ReactNativeFeatureFlags_DO_NOT_USE::enablePropsUpdateReconciliationAndroid()) {
-        // Cast to base Props reference to safely call virtual method
-        const auto &baseProps = static_cast<const Props &>(*shadowNodeProps);
-        if (strcmp(ShadowNodeT::Name(), baseProps.getDiffPropsImplementationTarget()) == 0) {
-          // Props 2.0 supported for this component, Props 1.5 processing can be skipped
-          fallbackToDynamicRawPropsAccumulation = false;
-        }
-      }
-    }
-    if (fallbackToDynamicRawPropsAccumulation) {
-      ShadowNodeT::initializeDynamicProps(shadowNodeProps, rawProps, props);
-    }
-#endif
+    initializeDynamicPropsIfNeeded(shadowNodeProps, rawProps, props);
 
     if constexpr (kSupportsIteratorSetter) {
       if (useIteratorSetter) {
@@ -219,6 +214,87 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
   {
     // Default implementation does nothing.
     react_native_assert(shadowNode.getComponentHandle() == getComponentHandle());
+  }
+
+ private:
+  // Share only `Props` much larger than the key and table entry that sharing
+  // adds (about 200 bytes), which leaves out text spans and raw text
+  static constexpr bool kSharesIdenticalProps = sizeof(ConcreteProps) >= 512;
+
+  static void initializeDynamicPropsIfNeeded(
+      [[maybe_unused]] const std::shared_ptr<ConcreteProps> &shadowNodeProps,
+      [[maybe_unused]] const RawProps &rawProps,
+      [[maybe_unused]] const Props::Shared &props)
+  {
+#ifdef RN_SERIALIZABLE_STATE
+    bool fallbackToDynamicRawPropsAccumulation = true;
+    if (ReactNativeFeatureFlags_DO_NOT_USE::enableExclusivePropsUpdateAndroid() &&
+        ReactNativeFeatureFlags_DO_NOT_USE::enableAccumulatedUpdatesInRawPropsAndroid()) {
+      // When exclusive props update is enabled, we only apply Props 1.5 processing
+      // (raw props merging) when Props 2.0 is not available.
+      if (ReactNativeFeatureFlags_DO_NOT_USE::enablePropsUpdateReconciliationAndroid()) {
+        // Cast to base Props reference to safely call virtual method
+        const auto &baseProps = static_cast<const Props &>(*shadowNodeProps);
+        if (strcmp(ShadowNodeT::Name(), baseProps.getDiffPropsImplementationTarget()) == 0) {
+          // Props 2.0 supported for this component, Props 1.5 processing can be skipped
+          fallbackToDynamicRawPropsAccumulation = false;
+        }
+      }
+    }
+    if (fallbackToDynamicRawPropsAccumulation) {
+      ShadowNodeT::initializeDynamicProps(shadowNodeProps, rawProps, props);
+    }
+#endif
+  }
+
+  /*
+   * Creates `Props` from `rawProps` like `cloneProps` does without source
+   * props, or returns the `Props` that another node holds when every value is
+   * a primitive and the values are the same. Reads the JSI object once.
+   */
+  Props::Shared createSharedProps(const PropsParserContext &context, RawProps &rawProps, bool useIteratorSetter) const
+  {
+    std::vector<RawProps::JsiEntry> entries;
+    SharedPropsKey key;
+    const bool shareable = readSharedPropsEntries(context.surfaceId, rawProps, entries, key);
+    if (shareable) {
+      if (auto sharedProps = sharedPropsTable_->find(key.view())) {
+        return sharedProps;
+      }
+    }
+
+    // Allocate shareable `Props` apart from their control block, so that once
+    // the last holder releases them, the table's `weak_ptr` keeps only the
+    // control block alive
+    auto allocate = [shareable](const auto &...arguments) {
+      return shareable ? std::shared_ptr<ConcreteProps>(new ConcreteProps(arguments...))
+                       : std::make_shared<ConcreteProps>(arguments...);
+    };
+    std::shared_ptr<ConcreteProps> shadowNodeProps;
+    const auto &defaultProps = *ShadowNodeT::defaultSharedProps();
+    if constexpr (HasIteratorSetterCtor<ConcreteProps>) {
+      if (useIteratorSetter) {
+        shadowNodeProps = allocate(defaultProps);
+        initializeDynamicPropsIfNeeded(shadowNodeProps, rawProps, nullptr);
+        for (auto &entry : entries) {
+          shadowNodeProps->setProp(
+              context,
+              RAW_PROPS_KEY_HASH(entry.name),
+              entry.name.c_str(),
+              RawValue{*rawProps.runtime_, std::move(entry.value)});
+        }
+      }
+    }
+    if (!useIteratorSetter) {
+      rawPropsParser_.preparse(rawProps, entries);
+      shadowNodeProps = allocate(context, defaultProps, rawProps);
+      initializeDynamicPropsIfNeeded(shadowNodeProps, rawProps, nullptr);
+    }
+
+    if (!shareable) {
+      return shadowNodeProps;
+    }
+    return sharedPropsTable_->insert(key.view(), std::move(shadowNodeProps));
   }
 };
 

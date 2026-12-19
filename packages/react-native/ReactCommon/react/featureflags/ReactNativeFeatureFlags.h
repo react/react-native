@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
+ * @generated SignedSource<<7c2591de4bd25ff0f9b551260b12c233>>
  */
 
 /**
@@ -315,6 +315,11 @@ class ReactNativeFeatureFlags {
    * Enables the ResizeObserver Web API in React Native.
    */
   RN_EXPORT static bool enableResizeObserverByDefault();
+
+  /**
+   * Share Props on new Fabric nodes with identical primitive props.
+   */
+  RN_EXPORT static bool enableSharedIdenticalProps();
 
   /**
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<86063b838da3728055fb2ade8c32ee18>>
+ * @generated SignedSource<<8a7c9cb2fcd9cee03c715c63c6244137>>
  * @flow strict
  * @noformat
  */
@@ -105,6 +105,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enablePreparedTextLayout: Getter<boolean>,
   enablePropsUpdateReconciliationAndroid: Getter<boolean>,
   enableResizeObserverByDefault: Getter<boolean>,
+  enableSharedIdenticalProps: Getter<boolean>,
   enableSwiftUIBasedFilters: Getter<boolean>,
   enableViewCulling: Getter<boolean>,
   enableViewRecycling: Getter<boolean>,
@@ -457,6 +458,10 @@ export const enablePropsUpdateReconciliationAndroid: Getter<boolean> = createNat
  * Enables the ResizeObserver Web API in React Native.
  */
 export const enableResizeObserverByDefault: Getter<boolean> = createNativeFlagGetter('enableResizeObserverByDefault', false);
+/**
+ * Share Props on new Fabric nodes with identical primitive props.
+ */
+export const enableSharedIdenticalProps: Getter<boolean> = createNativeFlagGetter('enableSharedIdenticalProps', false);
 /**
  * When enabled, it will use SwiftUI for filter effects like blur on iOS.
  */
