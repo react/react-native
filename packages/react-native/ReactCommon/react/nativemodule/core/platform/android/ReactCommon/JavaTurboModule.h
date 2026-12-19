@@ -78,6 +78,11 @@ class JSI_EXPORT JavaTurboModule : public TurboModule {
  private:
   // instance_ can be of type JTurboModule, or JNativeModule
   jni::global_ref<jobject> instance_;
+  // A weak reference to instance_, which every async call shares: a call only
+  // invokes the module if it is still alive when the call runs. Creating one
+  // weak global reference per call can overflow the JVM's table, which aborts
+  // the app, while many calls are queued.
+  std::shared_ptr<jni::weak_ref<jobject>> weakInstance_;
   std::shared_ptr<NativeMethodCallInvoker> nativeMethodCallInvoker_;
 
   // A method's ID and parsed JNI signature, looked up on its first call since they don't change.
