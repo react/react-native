@@ -440,4 +440,29 @@ describe('event emission', () => {
     emitter.emit('B');
     expect(listenerC).toHaveBeenCalled();
   });
+
+  it('keeps active listener tracking accurate across stale remove() calls after removeAllListeners()', () => {
+    const emitter = new EventEmitter<{A: [], B: []}>();
+
+    const staleListener = jest.fn();
+    const freshListener = jest.fn();
+    const staleSub = emitter.addListener('A', staleListener);
+
+    emitter.removeAllListeners('A');
+    const freshSub = emitter.addListener('A', freshListener);
+
+    // Calling remove() on the stale subscription must not affect freshSub's count.
+    staleSub.remove();
+    emitter.emit('A');
+    expect(staleListener).not.toHaveBeenCalled();
+    expect(freshListener).toHaveBeenCalledTimes(1);
+
+    emitter.removeAllListeners();
+    const afterClearListener = jest.fn();
+    emitter.addListener('B', afterClearListener);
+    freshSub.remove();
+
+    emitter.emit('B');
+    expect(afterClearListener).toHaveBeenCalledTimes(1);
+  });
 });
