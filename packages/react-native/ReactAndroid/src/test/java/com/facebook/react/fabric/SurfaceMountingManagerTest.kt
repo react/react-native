@@ -80,14 +80,21 @@ class SurfaceMountingManagerTest {
   }
 
   @Test
-  fun missingViewManager_rendersUnimplementedNativeView() {
+  fun unimplementedViewManager_rendersFallbackView() {
     val smm = startSurface()
 
-    smm.preallocateView("MissingNativeView", 42, JavaOnlyMap.of(), null, true)
+    smm.preallocateView(
+        "UnimplementedNativeView",
+        42,
+        JavaOnlyMap.of("name", "MissingNativeView"),
+        null,
+        true,
+    )
 
     assertThat(smm.getView(42)).isInstanceOf(ReactUnimplementedView::class.java)
 
-    // Keep the placeholder's component name when later mount updates replace its props.
+    // The C++ fallback descriptor supplies the component name on creation. Later mount updates
+    // replace only the changed props, so the placeholder remains mounted.
     smm.updateProps(42, JavaOnlyMap.of("opacity", 0.5))
     assertThat(smm.getView(42)).isInstanceOf(ReactUnimplementedView::class.java)
   }
