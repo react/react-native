@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<51447994f488124a2026469cb10b2c73>>
+ * @generated SignedSource<<9d5abc1780b4d10c235f19c877285d15>>
  */
 
 /**
@@ -382,6 +382,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool skipUnchangedChildrenInDifferentiator() override {
+    return false;
+  }
+
+  bool skipUnchangedYogaChildrenOnClone() override {
     return false;
   }
 

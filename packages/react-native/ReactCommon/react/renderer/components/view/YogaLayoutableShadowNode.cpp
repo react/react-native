@@ -111,8 +111,8 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
       !fragment.children) {
     // Children unchanged: copy the filtered list directly from the source,
     // skipping per-child dynamic_pointer_cast. When fragment.children is set,
-    // updateYogaChildren() below rebuilds the vector from the new children
-    // list — populating it here would be immediately discarded.
+    // replaceChangedYogaChildren() or updateYogaChildren() below sets the
+    // vector — populating it here would be immediately discarded.
     yogaLayoutableChildren_ =
         static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode)
             .yogaLayoutableChildren_;
@@ -151,7 +151,11 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
   }
 
   if (fragment.children) {
-    updateYogaChildren();
+    if (!ReactNativeFeatureFlags::skipUnchangedYogaChildrenOnClone() ||
+        !replaceChangedYogaChildren(
+            static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode))) {
+      updateYogaChildren();
+    }
   }
 
   ensureConsistency();
@@ -419,6 +423,69 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
       yogaLayoutableChildren_.size() == YGNodeGetChildCount(&yogaNode_));
 
   yogaNode_.setDirty(!isClean);
+}
+
+// `cloneTree` and `cloneMultiple` clone each ancestor with a children list of
+// the source's length in which only the changed children differ.
+// `updateYogaChildren()` would clone every unchanged child that `sourceNode`
+// still owns; left shared, they are cloned by Yoga only if it lays out this
+// node again.
+bool YogaLayoutableShadowNode::replaceChangedYogaChildren(
+    const YogaLayoutableShadowNode& sourceNode) {
+  const auto& oldChildren = sourceNode.getChildren();
+  const auto& newChildren = getChildren();
+  if (getTraits().check(ShadowNodeTraits::Trait::LeafYogaNode) ||
+      oldChildren.size() != newChildren.size() ||
+      sourceNode.yogaLayoutableChildren_.size() != oldChildren.size()) {
+    return false;
+  }
+
+  std::vector<size_t> changedIndices;
+  for (size_t i = 0; i < newChildren.size(); i++) {
+    if (oldChildren[i] == newChildren[i]) {
+      continue;
+    }
+    const auto* newLayoutable =
+        dynamic_cast<const YogaLayoutableShadowNode*>(newChildren[i].get());
+    if (newLayoutable == nullptr ||
+        // A child already owned by another Yoga node must go through
+        // `updateYogaChildren()` -> `adoptYogaChild()`, which clones it.
+        YGNodeGetOwner(&newLayoutable->yogaNode_) != nullptr) {
+      return false;
+    }
+    changedIndices.push_back(i);
+  }
+
+  // Decide whether this node stays clean with the rules of
+  // `updateYogaChildren()`
+  bool isClean = !YGNodeIsDirty(&yogaNode_);
+  const bool isHidden = yogaNode_.style().display() == yoga::Display::None;
+  yogaLayoutableChildren_ = sourceNode.yogaLayoutableChildren_;
+  for (size_t i : changedIndices) {
+    auto newLayoutable =
+        std::static_pointer_cast<const YogaLayoutableShadowNode>(
+            newChildren[i]);
+    if (isClean && !isHidden) {
+      const auto& oldYogaChildNode = yogaLayoutableChildren_[i]->yogaNode_;
+      const auto& newYogaChildNode = newLayoutable->yogaNode_;
+      isClean = !newYogaChildNode.isDirty() &&
+          (newYogaChildNode.style() == oldYogaChildNode.style()) &&
+          hasSameLayoutResults(newYogaChildNode, oldYogaChildNode);
+    }
+    newLayoutable->yogaNode_.setOwner(&yogaNode_);
+    yogaNode_.replaceChild(&newLayoutable->yogaNode_, i);
+    yogaLayoutableChildren_[i] = std::move(newLayoutable);
+  }
+  if (isClean && !isHidden) {
+    for (const auto& child : yogaLayoutableChildren_) {
+      if (child->yogaNode_.isDirty()) {
+        isClean = false;
+        break;
+      }
+    }
+  }
+  yogaNode_.setDirty(!isClean);
+  return true;
 }
 
 void YogaLayoutableShadowNode::updateYogaProps() {
