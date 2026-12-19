@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3af78340a778428f4fcf02cad8f6ca61>>
+ * @generated SignedSource<<1f6ec83faa57f1460086cf53de8975e0>>
  */
 
 /**
@@ -801,6 +801,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::redBoxV2IOS();
+  }
+
+  bool scheduleTimersInTimerManager() override {
+    auto value = values_["scheduleTimersInTimerManager"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::scheduleTimersInTimerManager();
   }
 
   bool shouldPressibilityUseW3CPointerEventsForHover() override {

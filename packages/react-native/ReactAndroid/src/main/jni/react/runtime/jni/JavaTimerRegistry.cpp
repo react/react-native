@@ -27,4 +27,20 @@ void JavaTimerRegistry::deleteTimer(uint32_t timerID) {
   javaTimerManager_->deleteTimer(timerID);
 }
 
+bool JavaTimerRegistry::supportsTimerScheduling() const {
+  return true;
+}
+
+void JavaTimerRegistry::scheduleTimerWakeUp(double delayMS) {
+  javaTimerManager_->scheduleTimerWakeUp(delayMS);
+}
+
+void JavaTimerRegistry::cancelTimerWakeUp() {
+  javaTimerManager_->cancelTimerWakeUp();
+}
+
+void JavaTimerRegistry::requestAnimationFrame() {
+  javaTimerManager_->requestAnimationFrame();
+}
+
 } // namespace facebook::react

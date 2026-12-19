@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
+ * @generated SignedSource<<2e5dcdc2fea144f15ac22dda08b200ee>>
  */
 
 /**
@@ -460,6 +460,11 @@ class ReactNativeFeatureFlags {
    * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
    */
   RN_EXPORT static bool redBoxV2IOS();
+
+  /**
+   * Let the C++ TimerManager own the JS timer queue and its scheduling on platforms whose PlatformTimerRegistry supports it (Android and iOS): timers fire at their due time from one platform wake-up, repeating timers keep their period, and requestAnimationFrame callbacks run on the next display frame.
+   */
+  RN_EXPORT static bool scheduleTimersInTimerManager();
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks

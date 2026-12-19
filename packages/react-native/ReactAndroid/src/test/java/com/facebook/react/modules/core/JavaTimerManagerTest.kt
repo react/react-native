@@ -11,12 +11,14 @@ import android.app.Activity
 import android.os.Looper
 import android.view.Choreographer
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.queue.MessageQueueThreadImpl
 import com.facebook.react.common.LifecycleState
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.testutils.shadows.ShadowArguments
+import java.time.Duration
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -58,12 +60,15 @@ class JavaTimerManagerTest {
   private fun newTimerManager(
       keepTimersRunningWhileHostPaused: Boolean,
       reactApplicationContext: ReactApplicationContext = mock(),
+      scheduleTimersInTimerManager: Boolean = false,
   ): JavaTimerManager {
     ReactNativeFeatureFlags.dangerouslyReset()
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {
           override fun keepTimersRunningWhileHostPausedAndroid(): Boolean =
               keepTimersRunningWhileHostPaused
+
+          override fun scheduleTimersInTimerManager(): Boolean = scheduleTimersInTimerManager
         }
     )
     val timerManager =
@@ -238,5 +243,141 @@ class JavaTimerManagerTest {
 
     verify(reactChoreographer, never())
         .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+  }
+
+  // With scheduleTimersInTimerManager, TimerManager (C++) keeps the queue; this class only delivers
+  // its wake-up and animation frames. The JS thread is the main looper here.
+  private fun schedulingTimerManager(
+      keepTimersRunningWhileHostPaused: Boolean = false
+  ): JavaTimerManager {
+    val jsQueue = mock<MessageQueueThreadImpl> { on { looper } doReturn Looper.getMainLooper() }
+    return newTimerManager(
+        keepTimersRunningWhileHostPaused,
+        reactApplicationContext = mock { on { jsMessageQueueThread } doReturn jsQueue },
+        scheduleTimersInTimerManager = true,
+    )
+  }
+
+  private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+  @Test
+  fun `in TimerManager mode, nothing polls on frames`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.onHeadlessJsTaskStart(1)
+    idleFor(1000)
+    verify(reactChoreographer, never()).postFrameCallback(any(), any())
+  }
+
+  @Test
+  fun `in TimerManager mode, the wake-up comes after its delay, rounded up`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.scheduleTimerWakeUp(100.2)
+    idleFor(100)
+    verify(timerExecutor, never()).onTimerWakeUp()
+    idleFor(1)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+    idleFor(1000)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+  }
+
+  @Test
+  fun `in TimerManager mode, a new wake-up replaces the pending one, and cancel removes it`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.scheduleTimerWakeUp(100.0)
+    timerManager.scheduleTimerWakeUp(50.0)
+    idleFor(50)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+    idleFor(100)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+
+    timerManager.scheduleTimerWakeUp(10.0)
+    timerManager.cancelTimerWakeUp()
+    idleFor(100)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+  }
+
+  @Test
+  fun `in TimerManager mode, a wake-up is held while timers are stopped`() {
+    for (keepTimersRunningWhileHostPaused in listOf(false, true)) {
+      timerExecutor = mock()
+      val timerManager = schedulingTimerManager(keepTimersRunningWhileHostPaused)
+      timerManager.onHostResume()
+      timerManager.scheduleTimerWakeUp(100.0)
+      timerManager.onHostPause()
+      idleFor(200)
+      // Without keepTimersRunningWhileHostPausedAndroid a paused host stops timers, as today.
+      verify(timerExecutor, times(if (keepTimersRunningWhileHostPaused) 1 else 0)).onTimerWakeUp()
+
+      timerManager.onHostResume()
+      idleFor(0)
+      verify(timerExecutor, times(1)).onTimerWakeUp()
+      timerManager.onInstanceDestroy()
+      idleFor(0)
+    }
+  }
+
+  @Test
+  fun `in TimerManager mode, a headless task runs the wake-up while the host is paused`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.scheduleTimerWakeUp(10.0)
+    idleFor(20)
+    verify(timerExecutor, never()).onTimerWakeUp()
+    timerManager.onHeadlessJsTaskStart(1)
+    idleFor(0)
+    verify(timerExecutor, times(1)).onTimerWakeUp()
+  }
+
+  @Test
+  fun `in TimerManager mode, an animation frame is delivered once, on the next frame`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.requestAnimationFrame()
+    timerManager.requestAnimationFrame()
+    idleFor(0)
+    val frameCallback = postedTimerCallback()
+    verify(timerExecutor, never()).onAnimationFrame()
+
+    frameCallback.doFrame(0)
+    verify(timerExecutor, times(1)).onAnimationFrame()
+    idleFor(100)
+    // Not posted again until requested again.
+    verify(reactChoreographer, times(1)).postFrameCallback(any(), any())
+
+    timerManager.requestAnimationFrame()
+    idleFor(0)
+    verify(reactChoreographer, times(2)).postFrameCallback(any(), any())
+  }
+
+  @Test
+  fun `in TimerManager mode, animation frames wait while timers are stopped`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.requestAnimationFrame()
+    idleFor(0)
+    val frameCallback = postedTimerCallback()
+    timerManager.onHostPause()
+    idleFor(0)
+    verify(reactChoreographer)
+        .removeFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+
+    timerManager.onHostResume()
+    idleFor(0)
+    verify(reactChoreographer, times(2))
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+    frameCallback.doFrame(0)
+    verify(timerExecutor, times(1)).onAnimationFrame()
+  }
+
+  @Test
+  fun `in TimerManager mode, timers created in Java still run on frames`() {
+    val timerManager = schedulingTimerManager()
+    timerManager.onHostResume()
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    idleFor(0)
+    postedTimerCallback().doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
   }
 }

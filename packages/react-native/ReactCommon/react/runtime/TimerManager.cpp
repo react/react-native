@@ -8,7 +8,9 @@
 #include "TimerManager.h"
 
 #include <cxxreact/TraceSection.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -99,7 +101,17 @@ TimerHandle TimerManager::createTimer(
           /* repeat */ false,
           source));
 
-  platformTimerRegistry_->createTimer(timerID, delay);
+  if (usesScheduler()) {
+    if (source == TimerSource::RequestAnimationFrame) {
+      scheduler_.createAnimationFrame(timerID);
+    } else {
+      scheduler_.createTimer(
+          timerID, delay, /* repeat */ false, nowMs(), runningNestingLevel_);
+    }
+    updatePlatformScheduling();
+  } else {
+    platformTimerRegistry_->createTimer(timerID, delay);
+  }
 
   return timerID;
 }
@@ -127,7 +139,13 @@ TimerHandle TimerManager::createRecurringTimer(
       std::forward_as_tuple(
           std::move(callback), std::move(args), /* repeat */ true, source));
 
-  platformTimerRegistry_->createRecurringTimer(timerID, delay);
+  if (usesScheduler()) {
+    scheduler_.createTimer(
+        timerID, delay, /* repeat */ true, nowMs(), runningNestingLevel_);
+    updatePlatformScheduling();
+  } else {
+    platformTimerRegistry_->createRecurringTimer(timerID, delay);
+  }
 
   return timerID;
 }
@@ -147,7 +165,12 @@ void TimerManager::deleteTimer(
     return;
   }
 
-  platformTimerRegistry_->deleteTimer(timerHandle);
+  if (usesScheduler()) {
+    scheduler_.deleteTimer(timerHandle);
+    updatePlatformScheduling();
+  } else {
+    platformTimerRegistry_->deleteTimer(timerHandle);
+  }
   timers_.erase(timerHandle);
 }
 
@@ -164,12 +187,80 @@ void TimerManager::deleteRecurringTimer(
     return;
   }
 
-  platformTimerRegistry_->deleteTimer(timerHandle);
+  if (usesScheduler()) {
+    scheduler_.deleteTimer(timerHandle);
+    updatePlatformScheduling();
+  } else {
+    platformTimerRegistry_->deleteTimer(timerHandle);
+  }
   timers_.erase(timerHandle);
 }
 
 void TimerManager::callTimer(TimerHandle timerHandle) {
-  runtimeExecutor_([this, timerHandle](jsi::Runtime& runtime) {
+  callTimer(timerHandle, 0);
+}
+
+bool TimerManager::usesScheduler() {
+  if (!usesScheduler_) {
+    usesScheduler_ = platformTimerRegistry_ != nullptr &&
+        platformTimerRegistry_->supportsTimerScheduling() &&
+        ReactNativeFeatureFlags::scheduleTimersInTimerManager();
+  }
+  return *usesScheduler_;
+}
+
+double TimerManager::nowMs() {
+  return std::chrono::duration<double, std::milli>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+void TimerManager::updatePlatformScheduling() {
+  if (platformTimerRegistry_ == nullptr) {
+    return;
+  }
+  auto nextDueTime = scheduler_.nextDueTime();
+  if (nextDueTime != platformWakeUp_) {
+    if (nextDueTime) {
+      platformTimerRegistry_->scheduleTimerWakeUp(
+          std::max(0.0, *nextDueTime - nowMs()));
+    } else {
+      platformTimerRegistry_->cancelTimerWakeUp();
+    }
+    platformWakeUp_ = nextDueTime;
+  }
+  if (scheduler_.hasAnimationFrames() && !animationFrameRequested_) {
+    platformTimerRegistry_->requestAnimationFrame();
+    animationFrameRequested_ = true;
+  }
+}
+
+void TimerManager::onTimerWakeUp() {
+  runtimeExecutor_([this](jsi::Runtime& /*runtime*/) {
+    // The wake-up was used. A wake-up delivered early (platform clock
+    // rounding) finds nothing due and is aimed again.
+    platformWakeUp_.reset();
+    // Each callback is its own task, as with callTimer, so an exception in
+    // one does not drop the others.
+    for (const auto& due : scheduler_.takeDueTimers(nowMs())) {
+      callTimer(due.id, due.nestingLevel);
+    }
+    updatePlatformScheduling();
+  });
+}
+
+void TimerManager::onAnimationFrame() {
+  runtimeExecutor_([this](jsi::Runtime& /*runtime*/) {
+    animationFrameRequested_ = false;
+    for (auto id : scheduler_.takeAnimationFrames()) {
+      callTimer(id, 0);
+    }
+    updatePlatformScheduling();
+  });
+}
+
+void TimerManager::callTimer(TimerHandle timerHandle, int nestingLevel) {
+  runtimeExecutor_([this, timerHandle, nestingLevel](jsi::Runtime& runtime) {
     auto it = timers_.find(timerHandle);
     if (it != timers_.end()) {
       auto& timerCallback = it->second;
@@ -182,7 +273,14 @@ void TimerManager::callTimer(TimerHandle timerHandle) {
             timerHandle,
             "type",
             getTimerSourceName(timerCallback.source));
-        timerCallback.invoke(runtime);
+        runningNestingLevel_ = nestingLevel;
+        try {
+          timerCallback.invoke(runtime);
+        } catch (...) {
+          runningNestingLevel_ = 0;
+          throw;
+        }
+        runningNestingLevel_ = 0;
       }
 
       if (!repeats) {

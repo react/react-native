@@ -20,6 +20,12 @@ struct JJavaTimerManager : jni::JavaClass<JJavaTimerManager> {
   void createTimer(uint32_t timerID, double duration, bool repeat);
 
   void deleteTimer(uint32_t timerID);
+
+  void scheduleTimerWakeUp(double delayMS);
+
+  void cancelTimerWakeUp();
+
+  void requestAnimationFrame();
 };
 
 } // namespace facebook::react
