@@ -15,6 +15,7 @@ import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.common.annotations.FrameworkAPI
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.modules.debug.SourceCodeModule
 import com.facebook.react.uimanager.UIManagerModule
 import com.facebook.testutils.shadows.ShadowArguments
 import com.facebook.testutils.shadows.ShadowNativeArray
@@ -60,6 +61,26 @@ class BridgelessReactContextTest {
     context = Robolectric.buildActivity(Activity::class.java).create().get()
     reactHost = mock()
     bridgelessReactContext = BridgelessReactContext(context, reactHost)
+  }
+
+  @Test
+  fun fastRefreshUsesRequestURLWhileTheRuntimeKeepsContentLocation() {
+    val requestURL = "http://localhost:8081/index.bundle?platform=android&dev=true"
+    val sourceURL = "http://localhost:8081/index.bundle//&platform=android&dev=true&revision=abc"
+    val reactContext = BridgelessReactContext(context, reactHost, requestURL)
+    reactContext.sourceURL = sourceURL
+
+    assertThat(SourceCodeModule(reactContext).constants?.get("scriptURL")).isEqualTo(requestURL)
+    assertThat(reactContext.sourceURL).isEqualTo(sourceURL)
+  }
+
+  @Test
+  fun localBundleKeepsItsSourceURL() {
+    val sourceURL = "assets://index.android.bundle"
+    bridgelessReactContext.sourceURL = sourceURL
+
+    assertThat(SourceCodeModule(bridgelessReactContext).constants?.get("scriptURL"))
+        .isEqualTo(sourceURL)
   }
 
   @Test
