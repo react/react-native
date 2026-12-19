@@ -48,7 +48,7 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
 
   /*
    * Connects `measureFunc` function of Yoga node with
-   * `LayoutableShadowNode::measure()` method.
+   * `LayoutableShadowNode::measureContent()` method.
    */
   void enableMeasurement();
 
