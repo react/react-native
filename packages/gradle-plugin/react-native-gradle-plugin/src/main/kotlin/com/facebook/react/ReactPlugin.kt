@@ -20,6 +20,7 @@ import com.facebook.react.tasks.GeneratePackageListTask
 import com.facebook.react.utils.AgpConfiguratorUtils.configureBuildConfigFieldsForApp
 import com.facebook.react.utils.AgpConfiguratorUtils.configureBuildConfigFieldsForLibraries
 import com.facebook.react.utils.AgpConfiguratorUtils.configureBuildTypesForApp
+import com.facebook.react.utils.AgpConfiguratorUtils.configureBuildTypesForLibraries
 import com.facebook.react.utils.AgpConfiguratorUtils.configureDevServerLocation
 import com.facebook.react.utils.AgpConfiguratorUtils.configureNamespaceForLibraries
 import com.facebook.react.utils.BackwardCompatUtils.configureBackwardCompatibilityReactMap
@@ -31,6 +32,7 @@ import com.facebook.react.utils.JsonUtils
 import com.facebook.react.utils.NdkConfiguratorUtils.configureReactNativeNdk
 import com.facebook.react.utils.NdkConfiguratorUtils.configureStrictCxxApiForLibrary
 import com.facebook.react.utils.NdkConfiguratorUtils.configureStubPchGeneration
+import com.facebook.react.utils.ProjectUtils.isReactNativeBuiltFromSource
 import com.facebook.react.utils.ProjectUtils.isStrictCxxApiEnabled
 import com.facebook.react.utils.ProjectUtils.needsCodegenFromPackageJson
 import com.facebook.react.utils.PropertyUtils
@@ -138,6 +140,9 @@ class ReactPlugin : Plugin<Project> {
         subproject.pluginManager.withPlugin("com.android.library") {
           if (!subproject.state.executed) {
             configureNamespaceForLibraries(subproject)
+            if (project.isReactNativeBuiltFromSource(extension)) {
+              configureBuildTypesForLibraries(subproject)
+            }
             if (project.isStrictCxxApiEnabled) {
               configureStrictCxxApiForLibrary(subproject)
             }
