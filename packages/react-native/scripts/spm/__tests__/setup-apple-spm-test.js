@@ -1466,4 +1466,19 @@ describe('resolveAppIosDeploymentTarget', () => {
       'iOS deployment target: 15.1 (react-native default; no .xcodeproj found',
     );
   });
+
+  it('names the reason alongside the default when the project could not be read', () => {
+    mkTwoTargetProject();
+    fs.writeFileSync(
+      path.join(appRoot, 'MyApp.xcodeproj', 'project.xcproj'),
+      '{}',
+    );
+
+    expect(resolveAppIosDeploymentTarget({productName: 'MyApp'}, appRoot)).toBe(
+      '15.1',
+    );
+    expect(logged()).toContain(
+      'iOS deployment target: 15.1 (react-native default; MyApp.xcodeproj holds both project.xcproj and project.pbxproj',
+    );
+  });
 });

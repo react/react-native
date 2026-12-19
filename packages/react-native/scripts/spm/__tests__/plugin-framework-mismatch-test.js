@@ -390,6 +390,16 @@ describe('assertPluginFrameworksLinked, linked frameworks from the project, for 
 
     expect(check(app)).toEqual({error: null, lines: []});
   });
+
+  it('skips a project stored as project.xcproj', () => {
+    const app = scaffoldApp();
+    injectWithOlderMarker(app, [REACT, EXPO]);
+    writeSidecar(app.appRoot, []);
+    fs.rmSync(path.join(app.xcodeprojPath, 'project.pbxproj'));
+    fs.writeFileSync(path.join(app.xcodeprojPath, 'project.xcproj'), '{}\n');
+
+    expect(check(app)).toEqual({error: null, lines: []});
+  });
 });
 
 describe('recovering from an unprovided framework', () => {

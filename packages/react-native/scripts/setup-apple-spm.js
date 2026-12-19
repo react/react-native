@@ -872,12 +872,13 @@ function resolveAppIosDeploymentTarget(
       xcodeprojPath != null ? readMarker(xcodeprojPath)?.targetUuid : null,
     targetName: args.productName,
   });
-  const value = read ?? MIN_IOS_VERSION_SUPPORTED;
+  const value = read.version ?? MIN_IOS_VERSION_SUPPORTED;
+  const reason = read.error ?? target.error;
   const origin =
-    read != null && xcodeprojPath != null
+    read.version != null && xcodeprojPath != null
       ? `from ${path.basename(xcodeprojPath)}`
       : // `sync` and `scaffold` don't otherwise surface why no project was picked.
-        `react-native default${target.error != null ? `; ${target.error}` : ''}`;
+        `react-native default${reason != null ? `; ${reason}` : ''}`;
   log(`iOS deployment target: ${value} (${origin})`);
   return value;
 }

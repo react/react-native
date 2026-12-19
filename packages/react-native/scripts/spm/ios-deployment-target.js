@@ -29,7 +29,7 @@ const {
   xcconfigIncludePath,
   xcconfigReferencePaths,
 } = require('./xcconfig-files');
-const fs = require('node:fs');
+const {readPbxprojText} = require('./xcode-project-file');
 const path = require('node:path');
 
 // Keep in sync with `min_ios_version_supported` in scripts/cocoapods/helpers.rb.
@@ -302,24 +302,28 @@ function readIosDeploymentTargetFromPbxproj(
 }
 
 /**
- * The sanitized floor read from `<xcodeprojPath>/project.pbxproj`, or null when
- * there is no project, it cannot be read, or it declares nothing usable.
+ * The sanitized floor read from the project in `xcodeprojPath`. `version` is
+ * null when there is no project, it cannot be read, or it declares nothing
+ * usable, and `error` says why the project could not be read.
  */
 function resolveIosDeploymentTarget(
   opts /*: {xcodeprojPath: ?string, targetUuid?: ?string, targetName?: ?string} */,
-) /*: ?string */ {
+) /*: {version: ?string, error: ?string} */ {
   const {xcodeprojPath, targetUuid, targetName} = opts;
   if (xcodeprojPath == null) {
-    return null;
+    return {version: null, error: null};
   }
   try {
     const found = readIosDeploymentTargetFromPbxproj(
-      fs.readFileSync(path.join(xcodeprojPath, 'project.pbxproj'), 'utf8'),
+      readPbxprojText(xcodeprojPath),
       {targetUuid, targetName, srcRoot: path.dirname(xcodeprojPath)},
     );
-    return found != null ? sanitizeIosDeploymentTarget(found) : null;
-  } catch {
-    return null;
+    return {
+      version: found != null ? sanitizeIosDeploymentTarget(found) : null,
+      error: null,
+    };
+  } catch (error) {
+    return {version: null, error: error.message};
   }
 }
 
