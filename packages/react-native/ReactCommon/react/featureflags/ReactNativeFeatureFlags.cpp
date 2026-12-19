@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<da2b631b6c3ab9148da2c1ab2d10978c>>
+ * @generated SignedSource<<28caab66628a5dffca3612c6c0320305>>
  */
 
 /**
@@ -360,6 +360,10 @@ bool ReactNativeFeatureFlags::redBoxV2Android() {
 
 bool ReactNativeFeatureFlags::redBoxV2IOS() {
   return getAccessor().redBoxV2IOS();
+}
+
+bool ReactNativeFeatureFlags::scheduleTimersInTimerManager() {
+  return getAccessor().scheduleTimersInTimerManager();
 }
 
 bool ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover() {

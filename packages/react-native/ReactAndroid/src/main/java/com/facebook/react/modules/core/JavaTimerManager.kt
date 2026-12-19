@@ -11,6 +11,9 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.util.SparseArray
 import android.view.Choreographer
 import com.facebook.proguard.annotations.DoNotStrip
@@ -19,6 +22,7 @@ import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableArray
+import com.facebook.react.bridge.queue.MessageQueueThreadImpl
 import com.facebook.react.common.LifecycleState
 import com.facebook.react.common.SystemClock.currentTimeMillis
 import com.facebook.react.common.SystemClock.nanoTime
@@ -34,6 +38,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sign
 
@@ -67,6 +72,40 @@ public open class JavaTimerManager(
   private var frameCallbackPosted = false
   private var frameIdleCallbackPosted = false
   private var sendIdleEvents = false
+
+  // With scheduleTimersInTimerManager, TimerManager (C++) owns the timer queue and its scheduling.
+  // This class then only delivers its one wake-up and its animation frames, while timers may run
+  // (not isStopped()): a wake-up or frame that comes while they may not is held and delivered when
+  // they start again, so the pause rules are the same as without the flag.
+  private val schedulesInTimerManager = ReactNativeFeatureFlags.scheduleTimersInTimerManager()
+  // Set when createTimer is used anyway (not by bridgeless with the flag), which keeps the frame
+  // polling those timers need.
+  @Volatile private var javaTimersUsed = false
+  // The JS thread, where the timers run, so the wake-up adds no thread; else a shared thread.
+  private val timerHandler by lazy {
+    Handler(
+        (reactApplicationContext.jsMessageQueueThread as? MessageQueueThreadImpl)?.looper
+            ?: sharedTimerLooper
+    )
+  }
+  private val uiHandler by lazy { Handler(Looper.getMainLooper()) }
+  // A wake-up that came while timers were stopped.
+  private val isWakeUpHeld = AtomicBoolean(false)
+  private val timerWakeUp = Runnable {
+    if (!isStopped()) {
+      javaScriptTimerExecutor.onTimerWakeUp()
+    } else {
+      isWakeUpHeld.set(true)
+      // Timers may have started since the check, before the start looked for a held wake-up.
+      if (!isStopped() && isWakeUpHeld.getAndSet(false)) {
+        javaScriptTimerExecutor.onTimerWakeUp()
+      }
+    }
+  }
+  private val isAnimationFrameRequested = AtomicBoolean(false)
+  private val animationFrameCallback = AnimationFrameCallback()
+  // UI thread only.
+  private var animationFrameCallbackPosted = false
 
   // We store timers sorted by finish time.
   private val timers: PriorityQueue<Timer> =
@@ -171,6 +210,15 @@ public open class JavaTimerManager(
   }
 
   private fun setChoreographerCallback() {
+    if (schedulesInTimerManager) {
+      if (isWakeUpHeld.getAndSet(false)) {
+        timerHandler.post(timerWakeUp)
+      }
+      postAnimationFrameCallback()
+      if (!javaTimersUsed) {
+        return
+      }
+    }
     if (!frameCallbackPosted) {
       reactChoreographer.postFrameCallback(
           ReactChoreographer.CallbackType.TIMERS_EVENTS,
@@ -181,6 +229,17 @@ public open class JavaTimerManager(
   }
 
   private fun clearFrameCallback() {
+    if (schedulesInTimerManager && isStopped()) {
+      UiThreadUtil.runOnUiThread {
+        if (animationFrameCallbackPosted && isStopped()) {
+          reactChoreographer.removeFrameCallback(
+              ReactChoreographer.CallbackType.TIMERS_EVENTS,
+              animationFrameCallback,
+          )
+          animationFrameCallbackPosted = false
+        }
+      }
+    }
     if (frameCallbackPosted && isStopped()) {
       reactChoreographer.removeFrameCallback(
           ReactChoreographer.CallbackType.TIMERS_EVENTS,
@@ -222,6 +281,14 @@ public open class JavaTimerManager(
    */
   @DoNotStrip
   public open fun createTimer(timerId: Int, delay: Long, repeat: Boolean) {
+    if (schedulesInTimerManager && !javaTimersUsed) {
+      javaTimersUsed = true
+      UiThreadUtil.runOnUiThread {
+        if (!isStopped()) {
+          setChoreographerCallback()
+        }
+      }
+    }
     val initialTargetTime = nanoTime() / 1000000 + delay
     val timer = Timer(timerId, initialTargetTime, delay.toInt(), repeat)
     synchronized(timerGuard) {
@@ -471,7 +538,62 @@ public open class JavaTimerManager(
     }
   }
 
+  /**
+   * With scheduleTimersInTimerManager: calls [JavaScriptTimerExecutor.onTimerWakeUp] once after
+   * [delayMs] (rounded up to whole milliseconds), replacing the pending wake-up. Held while timers
+   * are stopped. Called on the JS thread.
+   */
+  @DoNotStrip
+  public open fun scheduleTimerWakeUp(delayMs: Double) {
+    timerHandler.removeCallbacks(timerWakeUp)
+    isWakeUpHeld.set(false)
+    timerHandler.postDelayed(timerWakeUp, ceil(max(0.0, delayMs)).toLong())
+  }
+
+  /** With scheduleTimersInTimerManager: cancels the pending wake-up. */
+  @DoNotStrip
+  public open fun cancelTimerWakeUp() {
+    timerHandler.removeCallbacks(timerWakeUp)
+    isWakeUpHeld.set(false)
+  }
+
+  /**
+   * With scheduleTimersInTimerManager: calls [JavaScriptTimerExecutor.onAnimationFrame] once on the
+   * next frame while timers may run. Called on the JS thread.
+   */
+  @DoNotStrip
+  public open fun requestAnimationFrame() {
+    if (!isAnimationFrameRequested.getAndSet(true)) {
+      uiHandler.post { postAnimationFrameCallback() }
+    }
+  }
+
+  private fun postAnimationFrameCallback() {
+    UiThreadUtil.assertOnUiThread()
+    if (isAnimationFrameRequested.get() && !animationFrameCallbackPosted && !isStopped()) {
+      reactChoreographer.postFrameCallback(
+          ReactChoreographer.CallbackType.TIMERS_EVENTS,
+          animationFrameCallback,
+      )
+      animationFrameCallbackPosted = true
+    }
+  }
+
+  private inner class AnimationFrameCallback : Choreographer.FrameCallback {
+    override fun doFrame(frameTimeNanos: Long) {
+      animationFrameCallbackPosted = false
+      // While stopped the request stays, for the frame after timers start again.
+      if (!isStopped() && isAnimationFrameRequested.getAndSet(false)) {
+        javaScriptTimerExecutor.onAnimationFrame()
+      }
+    }
+  }
+
   private companion object {
+    private val sharedTimerLooper: Looper by lazy {
+      HandlerThread("JavaTimerManagerWakeUp").apply { start() }.looper
+    }
+
     // These timing constants should be kept in sync with the ones in `JSTimers.js`.
     // The minimum time in milliseconds left in the frame to call idle callbacks.
     private const val IDLE_CALLBACK_FRAME_DEADLINE_MS = 1f

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<576ba9d36415b6398cb7fc90affc40a8>>
+ * @generated SignedSource<<9d225f682fb097c83cd05a32c07ac78b>>
  */
 
 /**
@@ -533,6 +533,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun redBoxV2IOS(): Boolean = accessor.redBoxV2IOS()
+
+  /**
+   * Let the C++ TimerManager own the JS timer queue and its scheduling on platforms whose PlatformTimerRegistry supports it (Android and iOS): timers fire at their due time from one platform wake-up, repeating timers keep their period, and requestAnimationFrame callbacks run on the next display frame.
+   */
+  @JvmStatic
+  public fun scheduleTimersInTimerManager(): Boolean = accessor.scheduleTimersInTimerManager()
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks

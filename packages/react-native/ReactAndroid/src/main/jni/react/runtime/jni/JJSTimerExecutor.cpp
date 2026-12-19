@@ -30,9 +30,23 @@ void JJSTimerExecutor::callTimers(WritableNativeArray* timerIDs) {
   }
 }
 
+void JJSTimerExecutor::onTimerWakeUp() {
+  if (auto timerManager = timerManager_.lock()) {
+    timerManager->onTimerWakeUp();
+  }
+}
+
+void JJSTimerExecutor::onAnimationFrame() {
+  if (auto timerManager = timerManager_.lock()) {
+    timerManager->onAnimationFrame();
+  }
+}
+
 void JJSTimerExecutor::registerNatives() {
   registerHybrid({
       makeNativeMethod("callTimers", JJSTimerExecutor::callTimers),
+      makeNativeMethod("onTimerWakeUp", JJSTimerExecutor::onTimerWakeUp),
+      makeNativeMethod("onAnimationFrame", JJSTimerExecutor::onAnimationFrame),
       makeNativeMethod("initHybrid", JJSTimerExecutor::initHybrid),
   });
 }

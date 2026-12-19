@@ -955,6 +955,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    scheduleTimersInTimerManager: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-19',
+        description:
+          'Let the C++ TimerManager own the JS timer queue and its scheduling on platforms whose PlatformTimerRegistry supports it (Android and iOS): timers fire at their due time from one platform wake-up, repeating timers keep their period, and requestAnimationFrame callbacks run on the next display frame.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     shouldPressibilityUseW3CPointerEventsForHover: {
       defaultValue: false,
       metadata: {

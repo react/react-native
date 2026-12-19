@@ -21,6 +21,24 @@ void JJavaTimerManager::createTimer(
   method(self(), timerID, (long)duration, static_cast<unsigned char>(repeat));
 }
 
+void JJavaTimerManager::scheduleTimerWakeUp(double delayMS) {
+  static const auto method =
+      javaClassStatic()->getMethod<void(jdouble)>("scheduleTimerWakeUp");
+  method(self(), delayMS);
+}
+
+void JJavaTimerManager::cancelTimerWakeUp() {
+  static const auto method =
+      javaClassStatic()->getMethod<void()>("cancelTimerWakeUp");
+  method(self());
+}
+
+void JJavaTimerManager::requestAnimationFrame() {
+  static const auto method =
+      javaClassStatic()->getMethod<void()>("requestAnimationFrame");
+  method(self());
+}
+
 void JJavaTimerManager::deleteTimer(uint32_t timerID) {
   static const auto method =
       javaClassStatic()->getMethod<void(jint)>("deleteTimer");

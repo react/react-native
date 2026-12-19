@@ -39,6 +39,37 @@ class PlatformTimerRegistry {
    * TimerManager through other means.
    */
   virtual void setTimerManager(std::weak_ptr<TimerManager> /*timerManager*/) {}
+
+#pragma mark - Scheduling primitives
+
+  /**
+   * Whether this registry implements the primitives below. When it does and
+   * the scheduleTimersInTimerManager feature flag is on, TimerManager keeps the
+   * timer queue itself and only uses these primitives; createTimer,
+   * createRecurringTimer and deleteTimer are then not called. Registries that
+   * do not override this keep working as before.
+   */
+  virtual bool supportsTimerScheduling() const
+  {
+    return false;
+  }
+
+  /**
+   * Calls TimerManager::onTimerWakeUp once, after [delayMS]. A new call
+   * replaces the pending wake-up. Platforms may hold the wake-up while timers
+   * must not run (e.g. while the host is paused on Android) and deliver it
+   * when they may run again. Called on the JS thread.
+   */
+  virtual void scheduleTimerWakeUp(double /*delayMS*/) {}
+
+  /** Cancels the pending wake-up, if any. Called on the JS thread. */
+  virtual void cancelTimerWakeUp() {}
+
+  /**
+   * Calls TimerManager::onAnimationFrame once, on the next display frame.
+   * Requests made before that frame are one request. Called on the JS thread.
+   */
+  virtual void requestAnimationFrame() {}
 };
 
 using TimerManagerDelegate = PlatformTimerRegistry;
