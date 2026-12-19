@@ -116,6 +116,14 @@ export default class AnimatedStyle extends AnimatedWithChildren {
     return new AnimatedStyle(nodeKeys, nodes, style, originalStyleForWeb);
   }
 
+  __getAnimatedKeys(): ReadonlyArray<string> {
+    return this._nodeKeys;
+  }
+
+  __getFlatStyle(): Readonly<{[key: string]: unknown}> {
+    return this._style;
+  }
+
   constructor(
     nodeKeys: ReadonlyArray<string>,
     nodes: ReadonlyArray<AnimatedNode>,
