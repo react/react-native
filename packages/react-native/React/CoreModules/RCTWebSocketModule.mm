@@ -17,6 +17,7 @@
 
 #import "CoreModulesPlugins.h"
 #import "RCTInspectorWebSocketReporter.h"
+#import "RCTURLSessionWebSocket.h"
 
 @interface SRWebSocket (React)
 
@@ -149,7 +150,11 @@ RCT_EXPORT_MODULE()
     webSocket = srWebSocketProvider(request);
   }
   if (webSocket == nil) {
-    webSocket = [[SRWebSocket alloc] initWithURLRequest:request protocols:protocols];
+    // wss:// goes through URLSession, which negotiates TLS 1.3 (and, from iOS 26, the
+    // post-quantum X25519MLKEM768 key exchange). SocketRocket's CFStream TLS stops at 1.2.
+    Class socketClass =
+        [URL.scheme.lowercaseString isEqualToString:@"wss"] ? RCTURLSessionWebSocket.class : SRWebSocket.class;
+    webSocket = [[socketClass alloc] initWithURLRequest:request protocols:protocols];
   }
   [webSocket setDelegateDispatchQueue:[self methodQueue]];
   webSocket.delegate = self;
