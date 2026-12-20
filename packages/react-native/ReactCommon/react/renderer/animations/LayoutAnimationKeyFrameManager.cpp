@@ -261,9 +261,19 @@ LayoutAnimationKeyFrameManager::pullTransaction(
       std::unordered_set<Tag>
           reparentedTags; // tags that are deleted and recreated
       std::unordered_map<Tag, ShadowViewMutation> movedTags;
+      std::unordered_map<Tag, Tag> removedTagParents;
+      std::unordered_set<Tag> removedRootTags;
       for (const auto& mutation : mutations) {
         if (mutation.type == ShadowViewMutation::Type::Insert) {
           insertedTags.insert(mutation.newChildShadowView.tag);
+        }
+        if (mutation.type == ShadowViewMutation::Type::Remove) {
+          removedTagParents[mutation.oldChildShadowView.tag] =
+              mutation.parentTag;
+          if (mutation.oldChildShadowView.traits.check(
+                  ShadowNodeTraits::Trait::RootNodeKind)) {
+            removedRootTags.insert(mutation.oldChildShadowView.tag);
+          }
         }
         if (mutation.type == ShadowViewMutation::Type::Delete) {
           deletedTags.insert(mutation.oldChildShadowView.tag);
@@ -272,6 +282,27 @@ LayoutAnimationKeyFrameManager::pullTransaction(
           if (deletedTags.find(mutation.newChildShadowView.tag) !=
               deletedTags.end()) {
             reparentedTags.insert(mutation.newChildShadowView.tag);
+          }
+        }
+      }
+
+      // Root nodes (e.g. modals) are removed immediately, so their descendants
+      // must be removed with them: a delayed removal would target a parent
+      // view that no longer exists on the mounting layer.
+      std::unordered_set<Tag> tagsRemovedWithRoot;
+      if (!removedRootTags.empty()) {
+        for (const auto& [tag, parentTag] : removedTagParents) {
+          auto ancestorTag = parentTag;
+          while (true) {
+            if (removedRootTags.find(ancestorTag) != removedRootTags.end()) {
+              tagsRemovedWithRoot.insert(tag);
+              break;
+            }
+            auto it = removedTagParents.find(ancestorTag);
+            if (it == removedTagParents.end()) {
+              break;
+            }
+            ancestorTag = it->second;
           }
         }
       }
@@ -299,9 +330,14 @@ LayoutAnimationKeyFrameManager::pullTransaction(
         bool haveComponentDescriptor =
             hasComponentDescriptorForShadowView(baselineShadowView);
 
-        // Immediately execute any mutations on a root node
+        // Immediately execute any mutations on a root node, and the removal of
+        // its subtree
         if (baselineShadowView.traits.check(
-                ShadowNodeTraits::Trait::RootNodeKind)) {
+                ShadowNodeTraits::Trait::RootNodeKind) ||
+            ((mutation.type == ShadowViewMutation::Type::Remove ||
+              mutation.type == ShadowViewMutation::Type::Delete) &&
+             tagsRemovedWithRoot.find(baselineShadowView.tag) !=
+                 tagsRemovedWithRoot.end())) {
           immediateMutations.push_back(mutation);
           continue;
         }
