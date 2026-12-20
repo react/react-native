@@ -6636,6 +6636,7 @@ facebook::yoga::FlexBasisResult facebook::yoga::computeContentSizedRowFlexBases(
 facebook::yoga::FlexDirection facebook::yoga::resolveCrossDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexDirection facebook::yoga::resolveDirection(const facebook::yoga::FlexDirection flexDirection, const facebook::yoga::Direction direction);
 facebook::yoga::FlexLine facebook::yoga::calculateFlexLine(facebook::yoga::Node* node, facebook::yoga::Direction ownerDirection, float itemOwnerWidth, float itemOwnerMainSize, float availableInnerWidth, float availableInnerMainDim, facebook::yoga::OrderedChildren::Iterator& iterator, facebook::yoga::OrderedChildren::Iterator childrenEnd, size_t lineCount);
+facebook::yoga::FloatOptional facebook::yoga::boundAxisWithAuthoredBounds(const facebook::yoga::Style& style, facebook::yoga::Direction direction, facebook::yoga::Dimension dimension, facebook::yoga::FloatOptional value, float axisSize, float widthSize);
 facebook::yoga::FloatOptional facebook::yoga::boundAxisWithinMinAndMax(const facebook::yoga::Node *const node, const facebook::yoga::Direction direction, const facebook::yoga::FlexDirection axis, const facebook::yoga::FloatOptional value, const float axisSize, const float widthSize);
 facebook::yoga::GridTrackList facebook::yoga::expandAutoRepeat(const facebook::yoga::GridTrackList& tracks, const facebook::yoga::GridTrackRepeat& repeat, float gap, float sizeToFill, bool coverSize);
 facebook::yoga::GridTracks facebook::yoga::createGridTracks(facebook::yoga::Node* node, const facebook::yoga::ResolvedAutoPlacement& autoPlacement, const facebook::yoga::GridTrackList& explicitColumns, const facebook::yoga::GridTrackList& explicitRows);
@@ -6833,6 +6834,7 @@ class facebook::yoga::OrderedChildren {
 class facebook::yoga::Style {
   public bool flexEndMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
   public bool flexStartMarginIsAuto(facebook::yoga::FlexDirection axis, facebook::yoga::Direction direction) const;
+  public bool hasMinOrMaxDimension(facebook::yoga::Dimension axis) const;
   public bool hasPaddingOrBorder() const;
   public bool hasPercentHorizontalPosition() const;
   public bool hasPercentMargin() const;

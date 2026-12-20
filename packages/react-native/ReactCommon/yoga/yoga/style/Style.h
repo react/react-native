@@ -375,6 +375,12 @@ class YG_EXPORT Style {
     pool_.store(maxDimensions_[yoga::to_underlying(axis)], value);
   }
 
+  bool hasMinOrMaxDimension(Dimension axis) const {
+    const auto index = yoga::to_underlying(axis);
+    return minDimensions_[index].isDefined() ||
+        maxDimensions_[index].isDefined();
+  }
+
   FloatOptional resolvedMaxDimension(
       Direction direction,
       Dimension axis,
