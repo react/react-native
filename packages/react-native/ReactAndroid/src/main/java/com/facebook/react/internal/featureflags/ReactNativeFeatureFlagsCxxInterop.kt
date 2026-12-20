@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4a2befcf0aa497cfb683bc6d5b400831>>
+ * @generated SignedSource<<1d02f96c151805fc5bcdfb6690e07962>>
  */
 
 /**
@@ -195,6 +195,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun redBoxV2Android(): Boolean
 
   @DoNotStrip @JvmStatic public external fun redBoxV2IOS(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun serializeModalPresentationIOS(): Boolean
 
   @DoNotStrip @JvmStatic public external fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean
 

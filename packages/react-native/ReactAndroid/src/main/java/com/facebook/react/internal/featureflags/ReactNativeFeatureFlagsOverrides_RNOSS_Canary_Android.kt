@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<af641cbe39bfa5139d390d6a28c5c59b>>
+ * @generated SignedSource<<a10df1c641f4db160c089f35db8d0839>>
  */
 
 /**
@@ -38,6 +38,8 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android : ReactN
   override fun fixTextInlineViewLineHeight(): Boolean = true
 
   override fun optimizedAnimatedPropUpdates(): Boolean = true
+
+  override fun serializeModalPresentationIOS(): Boolean = true
 
   override fun useNativeViewConfigsInBridgelessMode(): Boolean = true
 
