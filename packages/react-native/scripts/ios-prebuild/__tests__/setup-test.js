@@ -16,11 +16,11 @@ const os = require('node:os');
 const path = require('node:path');
 
 describe('createHeaderLinker', () => {
-  let tmp /*: string */ = '';
-  let root /*: string */ = '';
-  let linksFolder /*: string */ = '';
-  let log /*: JestMockFn<[string], void> */ = jest.fn();
-  let stage /*: (fromPath: string, includePath?: ?string) => void */ = () => {};
+  let tmp: string = '';
+  let root: string = '';
+  let linksFolder: string = '';
+  let log: JestMockFn<[string], void> = jest.fn();
+  let stage: (fromPath: string, includePath?: ?string) => void = () => {};
 
   // Each pass gets its own linker, the way a prebuild run does.
   const newPass = () => {
@@ -28,16 +28,16 @@ describe('createHeaderLinker', () => {
     return createHeaderLinker(root, linksFolder, log);
   };
 
-  const write = (relPath /*: string */, contents /*: string */) => {
+  const write = (relPath: string, contents: string) => {
     const file = path.join(root, relPath);
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, contents);
     return file;
   };
 
-  const staged = (relPath /*: string */) => path.join(linksFolder, relPath);
+  const staged = (relPath: string) => path.join(linksFolder, relPath);
 
-  const linkedMessage = (fromPath /*: string */, includePath /*: string */) =>
+  const linkedMessage = (fromPath: string, includePath: string) =>
     `Linked ${fromPath} → ${path.relative(root, staged(includePath))}`;
 
   beforeEach(() => {

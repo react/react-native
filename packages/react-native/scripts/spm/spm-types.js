@@ -8,10 +8,18 @@
  * @format
  */
 
-/*::
 import type {SwiftpmNameOutcome} from './swiftpm-config';
+
 export type SetupArgs = {
-  action: 'add' | 'update' | 'deinit' | 'sync' | 'codegen' | 'download' | 'scaffold' | null,
+  action:
+    | 'add'
+    | 'update'
+    | 'deinit'
+    | 'sync'
+    | 'codegen'
+    | 'download'
+    | 'scaffold'
+    | null,
   version: string | null,
   // Local two-flavor artifact source (advanced). The directory contains
   // `debug/` and `release/` cache slots, each with artifacts.json.
@@ -64,7 +72,14 @@ export type ProcessResult = {
 };
 
 export type ArtifactResultEntry =
-  | {name: string, error: void, label: string, version: string, xcframeworkPath: string, url: string}
+  | {
+      name: string,
+      error: void,
+      label: string,
+      version: string,
+      xcframeworkPath: string,
+      url: string,
+    }
   | {name: string, error: string};
 
 export type AutolinkingArgs = {
@@ -384,7 +399,6 @@ export type SynthPackageSpec = {
   cxxApiDefines?: ReadonlyArray<string>,
 };
 
-
 export type GeneratePackageArgs = {
   appRoot: string,
   reactNativeRoot: string | null,
@@ -559,6 +573,5 @@ export type ScaffoldResult =
       status: 'error',
       reason: string,
     };
-*/
 
 module.exports = {};

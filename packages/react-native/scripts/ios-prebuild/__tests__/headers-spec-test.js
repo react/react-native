@@ -18,7 +18,6 @@ const {
 } = require('../headers-spec');
 const fs = require('node:fs');
 
-/*::
 type TestInventoryHeader = {
   naturalPath: string,
   bucket: string,
@@ -29,12 +28,11 @@ type TestInventoryHeader = {
 type TestInventoryManifest = {
   headers: Array<TestInventoryHeader>,
 };
-*/
 
 // isUmbrellaSafe reads each header's source to reject extern-inline defs. Stub
 // it to empty so synthetic objc-modular-candidate headers count as umbrella-safe
 // (and thus land in namespaceModules), making these tests deterministic.
-const planFromInventoryForTest = (manifest /*: TestInventoryManifest */) => {
+const planFromInventoryForTest = (manifest: TestInventoryManifest) => {
   const readFileSync = jest.spyOn(fs, 'readFileSync').mockReturnValue('');
   try {
     return planFromInventory(manifest);
@@ -44,10 +42,10 @@ const planFromInventoryForTest = (manifest /*: TestInventoryManifest */) => {
 };
 
 const entry = (
-  naturalPath /*: string */,
-  bucket /*: string */,
-  source /*:: ?: string */,
-) /*: TestInventoryHeader */ => ({
+  naturalPath: string,
+  bucket: string,
+  source?: string,
+): TestInventoryHeader => ({
   naturalPath,
   bucket,
   lang: 'objc',
@@ -213,8 +211,8 @@ describe('R5 invalid-identifier exemption assert (H5)', () => {
 
 describe('R13 stable API guards are textual module members', () => {
   const includes = (
-    ...deps /*: Array<[string, boolean]> */
-  ) /*: {internal: Array<{naturalPath: string, cxxGuarded: boolean}>} */ => ({
+    ...deps: Array<[string, boolean]>
+  ): {internal: Array<{naturalPath: string, cxxGuarded: boolean}>} => ({
     internal: deps.map(([naturalPath, cxxGuarded]) => ({
       naturalPath,
       cxxGuarded,

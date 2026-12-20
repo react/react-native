@@ -8,20 +8,13 @@
  * @format
  */
 
-/*::
-export type Platform =
-  'ios' |
-  'ios-simulator' |
-  'mac-catalyst';
+export type Platform = 'ios' | 'ios-simulator' | 'mac-catalyst';
 
 export type Destination =
-  'iOS' |
-  'iOS Simulator' |
-  'macOS,variant=Mac Catalyst';
+  'iOS' | 'iOS Simulator' | 'macOS,variant=Mac Catalyst';
 
 export type BuildFlavor = 'Debug' | 'Release';
 
 export type MavenSubGroup = 'hermes' | 'react';
-*/
 
 module.exports = {};
