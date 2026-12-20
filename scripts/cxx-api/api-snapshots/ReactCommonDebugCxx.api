@@ -4070,6 +4070,7 @@ class facebook::yoga::Style {
   public facebook::yoga::FloatOptional flex() const;
   public facebook::yoga::FloatOptional flexGrow() const;
   public facebook::yoga::FloatOptional flexShrink() const;
+  public facebook::yoga::FloatOptional resolvedDimension(facebook::yoga::Dimension axis, float referenceLength) const;
   public facebook::yoga::FloatOptional resolvedMaxDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
   public facebook::yoga::FloatOptional resolvedMinDimension(facebook::yoga::Direction direction, facebook::yoga::Dimension axis, float referenceLength, float ownerWidth) const;
   public facebook::yoga::GridAutoFlow gridAutoFlow() const;

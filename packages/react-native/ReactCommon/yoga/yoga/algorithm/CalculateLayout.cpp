@@ -541,20 +541,26 @@ computeChildMinContentContribution(
 // does not model.
 static float contentWidthUnderOwner(
     const yoga::Node* const node,
-    const Direction ownerDirection,
+    const Direction direction,
     const float ownerWidth) {
   const Style& style = node->style();
-  const Direction direction = node->resolveDirection(ownerDirection);
   const float paddingAndBorder = style.computePaddingAndBorderForDimension(
       direction, Dimension::Width, ownerWidth);
-  const FloatOptional stated =
-      style.dimension(Dimension::Width).resolve(ownerWidth);
-  FloatOptional borderBoxWidth{
-      ownerWidth - style.computeMarginForAxis(FlexDirection::Row, ownerWidth)};
-  if (stated.isDefined()) {
-    borderBoxWidth = style.boxSizing() == BoxSizing::ContentBox
-        ? stated + FloatOptional{paddingAndBorder}
-        : stated;
+  FloatOptional borderBoxWidth =
+      style.resolvedDimension(Dimension::Width, ownerWidth);
+  if (borderBoxWidth.isDefined()) {
+    if (style.boxSizing() == BoxSizing::ContentBox) {
+      borderBoxWidth = borderBoxWidth + FloatOptional{paddingAndBorder};
+    }
+  } else if (yoga::isDefined(ownerWidth)) {
+    borderBoxWidth = FloatOptional{
+        ownerWidth -
+        style.computeMarginForAxis(FlexDirection::Row, ownerWidth)};
+  }
+  // With no width to fill, the box is still no wider than its maximum
+  if (borderBoxWidth.isUndefined()) {
+    borderBoxWidth = style.resolvedMaxDimension(
+        direction, Dimension::Width, ownerWidth, ownerWidth);
   }
   borderBoxWidth = boundAxisWithinMinAndMax(
       node,
@@ -563,17 +569,6 @@ static float contentWidthUnderOwner(
       borderBoxWidth,
       ownerWidth,
       ownerWidth);
-  if (borderBoxWidth.isUndefined()) {
-    // With no width to fill, the box is still no wider than its maximum.
-    borderBoxWidth = boundAxisWithinMinAndMax(
-        node,
-        direction,
-        FlexDirection::Row,
-        style.resolvedMaxDimension(
-            direction, Dimension::Width, ownerWidth, ownerWidth),
-        ownerWidth,
-        ownerWidth);
-  }
   if (borderBoxWidth.isUndefined()) {
     return YGUndefined;
   }
@@ -602,7 +597,8 @@ static MinContentSize measureOrWalkMinContentMainSize(
     // §2.1), so the leaf is measured at its width with no limit on its height.
     const float width = wantRow
         ? 0.0f
-        : contentWidthUnderOwner(node, ownerDirection, ownerWidth);
+        : contentWidthUnderOwner(
+              node, node->resolveDirection(ownerDirection), ownerWidth);
     const MeasureMode widthMode =
         yoga::isDefined(width) ? MeasureMode::AtMost : MeasureMode::Undefined;
     const YGSize size = node->hasMinContentMeasureFunc()
@@ -634,7 +630,7 @@ static MinContentSize measureOrWalkMinContentMainSize(
   float childOwnerWidth = ownerWidth;
   if (!wantRow) {
     childOwnerWidth = childrenAddUp
-        ? contentWidthUnderOwner(node, ownerDirection, ownerWidth)
+        ? contentWidthUnderOwner(node, direction, ownerWidth)
         : YGUndefined;
   }
 
@@ -721,7 +717,7 @@ static FloatOptional statedSize(
     const Direction direction,
     const Dimension dimension,
     const float ownerWidth) {
-  const FloatOptional size = style.dimension(dimension).resolve(YGUndefined);
+  const FloatOptional size = style.resolvedDimension(dimension, YGUndefined);
   if (size.isUndefined() || style.boxSizing() == BoxSizing::BorderBox) {
     return size;
   }
@@ -758,12 +754,14 @@ computeChildMinContentContribution(
     contribution = computeChildMinContentMainSize(
         node, index, axis, direction, ownerWidth, ownerHeight, generationCount);
     const FloatOptional aspectRatio = style.aspectRatio();
-    const FloatOptional statedAcross = statedSize(
-        style,
-        direction,
-        isRow(axis) ? Dimension::Height : Dimension::Width,
-        ownerWidth);
-    if (aspectRatio.isDefined() && statedAcross.isDefined()) {
+    const FloatOptional statedAcross = aspectRatio.isDefined()
+        ? statedSize(
+              style,
+              direction,
+              isRow(axis) ? Dimension::Height : Dimension::Width,
+              ownerWidth)
+        : FloatOptional{};
+    if (statedAcross.isDefined()) {
       // Leave percentage bounds unresolved while walking intrinsic sizes
       contribution.size = std::max(
           contribution.size,
