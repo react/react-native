@@ -198,12 +198,9 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
     // This is an empty set already. Nothing to do.
     return;
   }
-  auto* firstChild = owner->getChild(0);
-  if (firstChild->getOwner() == owner) {
-    // If the first child has this node as its owner, we assume that this child
-    // set is unique.
-    for (size_t i = 0; i < childCount; i++) {
-      yoga::Node* oldChild = owner->getChild(i);
+  for (size_t i = 0; i < childCount; i++) {
+    yoga::Node* oldChild = owner->getChild(i);
+    if (oldChild->getOwner() == owner) {
       oldChild->setLayout({}); // layout is no longer valid
       oldChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
@@ -214,12 +211,7 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
       oldChild->setDirty(true);
       oldChild->setDirtiedFunc(dirtiedFunc);
     }
-    owner->clearChildren();
-    owner->markDirtyAndPropagate();
-    return;
   }
-  // Otherwise, we are not the owner of the child set. We don't have to do
-  // anything to clear it.
   owner->setChildren({});
   owner->markDirtyAndPropagate();
 }
