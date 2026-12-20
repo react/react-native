@@ -1,5 +1,8 @@
 name: Label closed PR as merged and leave a comment
-on: push
+on:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
