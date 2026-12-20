@@ -47,6 +47,52 @@ describe('ListMetricsAggregator', () => {
     expect(listMetrics.getAverageCellLength()).toEqual(15);
   });
 
+  it('recomputes the average cell length after an RTL orientation change', () => {
+    const listMetrics = new ListMetricsAggregator();
+    const ltr = {horizontal: true, rtl: false};
+    const rtl = {horizontal: true, rtl: true};
+
+    listMetrics.notifyCellLayout({
+      cellIndex: 0,
+      cellKey: '0',
+      orientation: ltr,
+      layout: {height: 5, width: 100, x: 0, y: 0},
+    });
+    listMetrics.notifyCellLayout({
+      cellIndex: 1,
+      cellKey: '1',
+      orientation: ltr,
+      layout: {height: 5, width: 300, x: 100, y: 0},
+    });
+    expect(listMetrics.getAverageCellLength()).toEqual(200);
+
+    // RTL invalidates the cached cell metrics, since offsets are flow-relative.
+    listMetrics.notifyListContentLayout({
+      orientation: rtl,
+      layout: {width: 400, height: 5},
+    });
+
+    // Only cell 0 remounts and reports its layout. The average must be the
+    // mean of the cells measured since the invalidation - not mixed with the
+    // stale pre-invalidation samples.
+    listMetrics.notifyCellLayout({
+      cellIndex: 0,
+      cellKey: '0',
+      orientation: rtl,
+      layout: {height: 5, width: 100, x: 300, y: 0},
+    });
+    expect(listMetrics.getAverageCellLength()).toEqual(100);
+
+    // Once cell 1 remounts too, the average is exact again.
+    listMetrics.notifyCellLayout({
+      cellIndex: 1,
+      cellKey: '1',
+      orientation: rtl,
+      layout: {height: 5, width: 300, x: 0, y: 0},
+    });
+    expect(listMetrics.getAverageCellLength()).toEqual(200);
+  });
+
   it('adjusts the average cell length when layout changes', () => {
     const listMetrics = new ListMetricsAggregator();
     const orientation = {horizontal: false, rtl: false};
