@@ -50,7 +50,9 @@ void YGNodeFree(const YGNodeRef nodeRef) {
   const size_t childCount = node->getChildCount();
   for (size_t i = 0; i < childCount; i++) {
     auto child = node->getChild(i);
-    child->setOwner(nullptr);
+    if (child->getOwner() == node) {
+      child->setOwner(nullptr);
+    }
   }
 
   node->clearChildren();
