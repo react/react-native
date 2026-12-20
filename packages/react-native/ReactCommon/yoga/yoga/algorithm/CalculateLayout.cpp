@@ -1963,10 +1963,13 @@ static void justifyMainAxis(
         betweenMainDim += leadingMainDim;
         break;
       case Justify::SpaceAround:
-        // Space on the edges is half of the space between elements
-        leadingMainDim = 0.5f * flexLine.layout.remainingFreeSpace /
-            static_cast<float>(flexLine.itemsInFlow.size());
-        betweenMainDim += leadingMainDim * 2;
+        // Space on the edges is half of the space between elements. Without
+        // items in flow there is no space to distribute.
+        if (!flexLine.itemsInFlow.empty()) {
+          leadingMainDim = 0.5f * flexLine.layout.remainingFreeSpace /
+              static_cast<float>(flexLine.itemsInFlow.size());
+          betweenMainDim += leadingMainDim * 2;
+        }
         break;
       default:
         break;
