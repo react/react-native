@@ -207,6 +207,9 @@ class YG_EXPORT Style {
   Style::SizeLength dimension(Dimension axis) const {
     return pool_.getSize(dimensions_[yoga::to_underlying(axis)]);
   }
+  FloatOptional resolvedDimension(Dimension axis, float referenceLength) const {
+    return resolve(dimensions_[yoga::to_underlying(axis)], referenceLength);
+  }
   void setDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(dimensions_[yoga::to_underlying(axis)], value);
   }
