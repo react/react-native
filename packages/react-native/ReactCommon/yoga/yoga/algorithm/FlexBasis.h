@@ -512,11 +512,16 @@ inline bool computeFlexBasisForChild(
       childWidthSizingMode = SizingMode::MaxContent;
       childHeightSizingMode = SizingMode::MaxContent;
 
+      // Compute the margins only where a size includes them: a definite one
+      // here, and one the aspect ratio transfers below
       const auto aspectRatio = child->style().aspectRatio();
-      const float marginRow =
-          child->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
-      const float marginColumn = child->style().computeMarginForAxis(
-          FlexDirection::Column, ownerWidth);
+      const float marginRow = aspectRatio.isDefined()
+          ? child->style().computeMarginForAxis(FlexDirection::Row, ownerWidth)
+          : 0.0f;
+      const float marginColumn = aspectRatio.isDefined()
+          ? child->style().computeMarginForAxis(
+                FlexDirection::Column, ownerWidth)
+          : 0.0f;
 
       if (isRowStyleDimDefined) {
         childWidth =
@@ -524,7 +529,7 @@ inline bool computeFlexBasisForChild(
                 ->getResolvedDimension(
                     direction, Dimension::Width, ownerWidth, ownerWidth)
                 .unwrap() +
-            marginRow;
+            child->style().computeMarginForAxis(FlexDirection::Row, ownerWidth);
         childWidthSizingMode = SizingMode::StretchFit;
       }
       if (isColumnStyleDimDefined) {
@@ -533,7 +538,8 @@ inline bool computeFlexBasisForChild(
                 ->getResolvedDimension(
                     direction, Dimension::Height, ownerHeight, ownerWidth)
                 .unwrap() +
-            marginColumn;
+            child->style().computeMarginForAxis(
+                FlexDirection::Column, ownerWidth);
         childHeightSizingMode = SizingMode::StretchFit;
       }
 
