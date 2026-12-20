@@ -31,7 +31,7 @@ const tsExtraCases = [
   'NATIVE_MODULE_WITH_NESTED_INTERFACES',
   'NATIVE_MODULE_WITH_RECORD',
 ];
-const ignoredCases /*: Array<string> */ = [];
+const ignoredCases: Array<string> = [];
 
 compareSnaps(
   flowFixtures,
