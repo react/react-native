@@ -987,13 +987,14 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
 
 - (void)_setMultiline:(BOOL)multiline
 {
+  UIView *containerView = _backedTextInputView.superview ?: self;
   [_backedTextInputView removeFromSuperview];
   UIView<RCTBackedTextInputViewProtocol, RCTBackedTextInputViewInternal> *backedTextInputView =
       multiline ? [RCTUITextView new] : [RCTUITextField new];
   backedTextInputView.frame = _backedTextInputView.frame;
   RCTCopyBackedTextInput(_backedTextInputView, backedTextInputView);
   _backedTextInputView = backedTextInputView;
-  [self addSubview:_backedTextInputView];
+  [containerView addSubview:_backedTextInputView];
 }
 
 - (void)_setShowSoftInputOnFocus:(BOOL)showSoftInputOnFocus

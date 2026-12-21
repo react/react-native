@@ -6,11 +6,14 @@
  */
 
 #import <React/RCTAssert.h>
+#import <React/RCTTextInputComponentView.h>
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
+#import <react/renderer/components/iostextinput/TextInputProps.h>
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/core/LayoutMetrics.h>
 #import <react/renderer/graphics/Color.h>
+#import <react/renderer/graphics/Filter.h>
 
 using namespace facebook::react;
 
@@ -158,6 +161,176 @@ unmountAndReturnAssertMessage(RCTViewComponentView *parent, UIView<RCTComponentV
   [view prepareForRecycle];
 
   XCTAssertEqual(contentView.superview, view);
+}
+
+// Creating the SwiftUI filter wrapper must initialize its content view with
+// `self.bounds` so autoresizing subviews do not receive a spurious resize delta.
+- (void)testSwiftUIWrapperPreservesAutoresizingSubviewFrame
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIView *autoresizingChild = [[UIView alloc] initWithFrame:view.bounds];
+  autoresizingChild.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [view addSubview:autoresizingChild];
+
+  auto props = std::make_shared<ViewProps>();
+  props->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 2.0f}};
+  applyProps(view, props);
+
+  XCTAssertNotEqual(autoresizingChild.superview, view);
+  XCTAssertTrue(CGRectEqualToRect(autoresizingChild.frame, CGRectMake(0, 0, 100, 40)));
+}
+
+// Removing a SwiftUI filter on a view with self-drawn layers must keep children
+// before those layers so subsequent mount/unmount index checks succeed.
+- (void)testRemovingSwiftUIWrapperKeepsChildrenBelowSelfDrawnLayers
+{
+  RCTViewComponentView *parent = [RCTViewComponentView new];
+  auto filteredProps = std::static_pointer_cast<ViewProps>(
+      std::const_pointer_cast<Props>(makeProps(/*clips=*/false, /*hasBoxShadow=*/true)));
+  filteredProps->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 2.0f}};
+  applyProps(parent, filteredProps);
+
+  RCTViewComponentView *first = [RCTViewComponentView new];
+  RCTViewComponentView *second = [RCTViewComponentView new];
+  [parent mountChildComponentView:first index:0];
+  [parent mountChildComponentView:second index:1];
+  XCTAssertNotEqual(first.superview, parent);
+
+  applyProps(parent, makeProps(/*clips=*/false, /*hasBoxShadow=*/true));
+  XCTAssertEqual(first.superview, parent);
+  XCTAssertEqual(parent.layer.sublayers.firstObject, first.layer);
+
+  RCTViewComponentView *third = [RCTViewComponentView new];
+  [parent mountChildComponentView:third index:2];
+  NSArray *expected = @[ first, second, third ];
+  XCTAssertEqualObjects(parent.subviews, expected);
+
+  XCTAssertNil(unmountAndReturnAssertMessage(parent, third, 2));
+}
+
+// A recycled view must detach its SwiftUI wrapper so the next owner does not
+// mount children into the previous owner's wrapper, reuse the wrapper if the
+// next owner also uses a filter, and release it when the next owner does not.
+- (void)testRecycledViewDetachesReusesAndReleasesSwiftUIWrapper
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIView *contentView = [UIView new];
+  view.contentView = contentView;
+
+  auto filteredProps = std::make_shared<ViewProps>();
+  filteredProps->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  filteredProps->filter = {FilterFunction{.type = FilterType::Contrast, .parameters = 1.0f}};
+  applyProps(view, filteredProps);
+  id wrapperBeforeRecycle = [view valueForKey:@"_swiftUIWrapper"];
+  XCTAssertNotNil(wrapperBeforeRecycle);
+  XCTAssertNotEqual(contentView.superview, view);
+
+  [view prepareForRecycle];
+  XCTAssertEqual(contentView.superview, view);
+  XCTAssertEqual(view.subviews.count, 1u);
+  XCTAssertTrue(view.clipsToBounds);
+
+  // Children mounted before the next owner's props must land directly on `view`.
+  RCTViewComponentView *nextChild = [RCTViewComponentView new];
+  [view mountChildComponentView:nextChild index:1];
+  XCTAssertEqual(nextChild.superview, view);
+
+  // Reusing with a filter reattaches the pooled wrapper without reallocating it.
+  applyProps(view, filteredProps);
+  XCTAssertEqual([view valueForKey:@"_swiftUIWrapper"], wrapperBeforeRecycle);
+  XCTAssertNotEqual(contentView.superview, view);
+  XCTAssertNotEqual(nextChild.superview, view);
+
+  // Recycling again and reusing without a filter releases the wrapper.
+  [view unmountChildComponentView:nextChild index:1];
+  [view prepareForRecycle];
+  applyProps(view, makeProps(/*clips=*/false, /*hasBoxShadow=*/false));
+  XCTAssertNil([view valueForKey:@"_swiftUIWrapper"]);
+  XCTAssertEqual(contentView.superview, view);
+}
+
+// Toggling `multiline` on a filtered TextInput must keep the replacement
+// backed text input view inside the active SwiftUI filter container.
+- (void)testTextInputMultilineToggleStaysInsideSwiftUIWrapper
+{
+  RCTTextInputComponentView *textInput = [RCTTextInputComponentView new];
+  auto singleLineProps = std::make_shared<TextInputProps>();
+  singleLineProps->multiline = false;
+  singleLineProps->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 3.0f}};
+  applyProps(textInput, singleLineProps);
+
+  UIView *originalBackedInput = [textInput valueForKey:@"_backedTextInputView"];
+  UIView *filterContainer = originalBackedInput.superview;
+  XCTAssertNotNil(filterContainer);
+  XCTAssertNotEqual(filterContainer, textInput);
+
+  auto multiLineProps = std::make_shared<TextInputProps>();
+  multiLineProps->multiline = true;
+  multiLineProps->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 3.0f}};
+  applyProps(textInput, multiLineProps);
+
+  UIView *updatedBackedInput = [textInput valueForKey:@"_backedTextInputView"];
+  XCTAssertNotEqual(updatedBackedInput, originalBackedInput);
+  XCTAssertEqual(updatedBackedInput.superview, filterContainer);
+}
+
+// Detaching and reattaching a pooled SwiftUI wrapper must detach `layer.mask`
+// from the source layer before assigning it to the destination layer.
+- (void)testRecycledViewDetachesLayerMaskFromPooledSwiftUIWrapper
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto maskedFilteredProps = std::make_shared<ViewProps>();
+  maskedFilteredProps->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  maskedFilteredProps->borderRadii.topLeft = ValueUnit{12, UnitType::Point};
+  maskedFilteredProps->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 2.0f}};
+  applyProps(view, maskedFilteredProps);
+
+  id wrapper = [view valueForKey:@"_swiftUIWrapper"];
+  UIView *swiftUIContentView = [wrapper valueForKey:@"contentView"];
+  CALayer *maskLayer = swiftUIContentView.layer.mask;
+  XCTAssertNotNil(maskLayer);
+  XCTAssertNil(view.layer.mask);
+
+  [view prepareForRecycle];
+  XCTAssertNil(swiftUIContentView.layer.mask);
+  XCTAssertEqual(view.layer.mask, maskLayer);
+  XCTAssertFalse(swiftUIContentView.clipsToBounds);
+  XCTAssertTrue(view.clipsToBounds);
+
+  // Reattach for a filtered next owner; mask moves cleanly back without sharing.
+  applyProps(view, maskedFilteredProps);
+  XCTAssertNil(view.layer.mask);
+  XCTAssertNotNil(swiftUIContentView.layer.mask);
+}
+
+// Recycling a view with both a SwiftUI filter wrapper and an overflow-ink
+// clipping container must unwind both layers cleanly.
+- (void)testRecycledViewWithSwiftUIWrapperAndClippingContainerUnwindsCleanly
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto combinedProps = std::static_pointer_cast<ViewProps>(
+      std::const_pointer_cast<Props>(makeProps(/*clips=*/true, /*hasBoxShadow=*/true)));
+  combinedProps->filter = {FilterFunction{.type = FilterType::Contrast, .parameters = 1.0f}};
+  applyProps(view, combinedProps);
+
+  RCTViewComponentView *child = [RCTViewComponentView new];
+  [view mountChildComponentView:child index:0];
+  XCTAssertNotEqual(child.superview, view);
+  [view unmountChildComponentView:child index:0];
+
+  [view prepareForRecycle];
+  XCTAssertEqual(view.subviews.count, 0u);
+  XCTAssertTrue(view.clipsToBounds);
+
+  RCTViewComponentView *nextChild = [RCTViewComponentView new];
+  [view mountChildComponentView:nextChild index:0];
+  XCTAssertEqual(nextChild.superview, view);
+
+  applyProps(view, makeProps(/*clips=*/false, /*hasBoxShadow=*/true));
+  XCTAssertNil([view valueForKey:@"_swiftUIWrapper"]);
+  XCTAssertEqual(nextChild.superview, view);
+  XCTAssertEqual(view.layer.sublayers.firstObject, nextChild.layer);
+  XCTAssertNil(unmountAndReturnAssertMessage(view, nextChild, 0));
 }
 
 @end
