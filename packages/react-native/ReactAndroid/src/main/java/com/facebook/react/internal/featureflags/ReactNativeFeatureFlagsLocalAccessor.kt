@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<db582cc953d2e47285454b322f7cb68d>>
+ * @generated SignedSource<<6c853747d4a8050481486b6e41c17b6b>>
  */
 
 /**
@@ -108,6 +108,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var preventShadowTreeCommitExhaustionCache: Boolean? = null
   private var redBoxV2AndroidCache: Boolean? = null
   private var redBoxV2IOSCache: Boolean? = null
+  private var scheduleTimersFrameCallbackByDueTimeAndroidCache: Boolean? = null
   private var shouldPressibilityUseW3CPointerEventsForHoverCache: Boolean? = null
   private var shouldTriggerResponderTransferOnScrollAndroidCache: Boolean? = null
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
@@ -967,6 +968,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.redBoxV2IOS()
       accessedFeatureFlags.add("redBoxV2IOS")
       redBoxV2IOSCache = cached
+    }
+    return cached
+  }
+
+  override fun scheduleTimersFrameCallbackByDueTimeAndroid(): Boolean {
+    var cached = scheduleTimersFrameCallbackByDueTimeAndroidCache
+    if (cached == null) {
+      cached = currentProvider.scheduleTimersFrameCallbackByDueTimeAndroid()
+      accessedFeatureFlags.add("scheduleTimersFrameCallbackByDueTimeAndroid")
+      scheduleTimersFrameCallbackByDueTimeAndroidCache = cached
     }
     return cached
   }
