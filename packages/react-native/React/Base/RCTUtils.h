@@ -52,6 +52,9 @@ RCT_EXTERN NSString *RCTMD5Hash(NSString *string);
 // https://twitter.com/olebegemann/status/738656134731599872
 RCT_EXTERN BOOL RCTIsMainQueue(void);
 
+// The dedicated inspector queue if enableDedicatedInspectorQueueOnIOS is enabled, otherwise the main queue.
+RCT_EXTERN dispatch_queue_t RCTGetInspectorOrMainQueue(void);
+
 // Execute the specified block on the main queue. Unlike dispatch_async()
 // this will execute immediately if we're already on the main queue.
 RCT_EXTERN void RCTExecuteOnMainQueue(dispatch_block_t block);
