@@ -145,6 +145,10 @@ void RuntimeAgent::notifyFastRefreshComplete() {
           std::move(params)));
 }
 
+void RuntimeAgent::scheduleDebuggerInterrupt(std::function<void()> callback) {
+  targetController_.scheduleDebuggerInterrupt(std::move(callback));
+}
+
 RuntimeAgent::ExportedState RuntimeAgent::getExportedState() {
   return {
       .delegateState = delegate_ ? delegate_->getExportedState() : nullptr,
