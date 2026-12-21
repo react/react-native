@@ -55,6 +55,9 @@ RCT_EXTERN BOOL RCTIsMainQueue(void);
 // The dedicated inspector queue if enableDedicatedInspectorQueueOnIOS is enabled, otherwise the main queue.
 RCT_EXTERN dispatch_queue_t RCTGetInspectorOrMainQueue(void);
 
+// Executes the block on RCTGetInspectorOrMainQueue(): immediately if already on it, otherwise asynchronously.
+RCT_EXTERN void RCTExecuteOnInspectorOrMainQueue(dispatch_block_t block);
+
 // Execute the specified block on the main queue. Unlike dispatch_async()
 // this will execute immediately if we're already on the main queue.
 RCT_EXTERN void RCTExecuteOnMainQueue(dispatch_block_t block);

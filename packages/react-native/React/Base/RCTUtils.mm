@@ -288,6 +288,8 @@ BOOL RCTIsMainQueue(void)
   return dispatch_get_specific(mainQueueKey) == mainQueueKey;
 }
 
+static const char RCTInspectorQueueKey = 0;
+
 dispatch_queue_t RCTGetInspectorOrMainQueue(void)
 {
   if (!ReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS()) {
@@ -300,8 +302,21 @@ dispatch_queue_t RCTGetInspectorOrMainQueue(void)
     inspectorQueue = dispatch_queue_create(
         "com.facebook.react.jsinspector-modern",
         dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+    dispatch_queue_set_specific(inspectorQueue, &RCTInspectorQueueKey, (void *)&RCTInspectorQueueKey, NULL);
   });
   return inspectorQueue;
+}
+
+void RCTExecuteOnInspectorOrMainQueue(dispatch_block_t block)
+{
+  dispatch_queue_t queue = RCTGetInspectorOrMainQueue();
+  if (queue == dispatch_get_main_queue()) {
+    RCTExecuteOnMainQueue(block);
+  } else if (dispatch_get_specific(&RCTInspectorQueueKey) == &RCTInspectorQueueKey) {
+    block();
+  } else {
+    dispatch_async(queue, block);
+  }
 }
 
 void RCTExecuteOnMainQueue(dispatch_block_t block)
