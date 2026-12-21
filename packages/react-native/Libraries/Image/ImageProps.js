@@ -63,7 +63,7 @@ export type ImagePropsIOS = Readonly<{
   /**
    * A static image to display while loading the image source.
    *
-   * @platform ios
+   * On Android, this prop is ignored in debug builds.
    */
   defaultSource?: ?ImageSource,
 
@@ -253,7 +253,7 @@ type ImagePropsBaseCore = Readonly<{
    * control how networked request interacts with the local cache.
    *
    * The currently supported formats are `png`, `jpg`, `jpeg`, `bmp`, `gif`,
-   * `webp` (Android only), and `psd` (iOS only).
+   * `webp`, and `psd` (iOS only).
    */
   source?: ?ImageSource,
 
@@ -290,13 +290,13 @@ type ImagePropsBaseCore = Readonly<{
    *   aspect ratio of the source.
    *
    * - `repeat`: Repeat the image to cover the frame of the view. The image
-   *   keeps its size and aspect ratio (iOS only).
+   *   keeps its size and aspect ratio.
    *
    * - `center`: Scale the image down so that it is completely visible, if
    *   bigger than the area of the view. The image is not scaled up.
    *
-   * - `none`: Do not resize the image. The image is displayed at its
-   *   intrinsic size.
+   * - `none`: Do not scale the image up. The image is displayed at its
+   *   intrinsic size, or scaled down to fit if it is bigger than the view.
    *
    * @default `'cover'`
    */
