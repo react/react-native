@@ -81,6 +81,11 @@ class RuntimeAgent final {
    */
   void notifyFastRefreshComplete();
 
+  /**
+   * See \c RuntimeTargetDelegate::scheduleDebuggerInterrupt.
+   */
+  void scheduleDebuggerInterrupt(std::function<void()> callback);
+
   struct ExportedState {
     std::unique_ptr<RuntimeAgentDelegate::ExportedState> delegateState;
   };

@@ -7,12 +7,14 @@
 
 #import "RCTPausedInDebuggerOverlayController.h"
 
+#import <QuartzCore/QuartzCore.h>
 #import <React/RCTDevBanner.h>
 
 // The debugger frontend sends a generic message with each pause; the banner shows React Native's own wording, which
 // also tells someone who is not debugging what happened to the app.
 static NSString *const RCTPausedInDebuggerMessage = @"App paused in debugger";
 static NSString *const RCTPausedInDebuggerSubtitle = @"Tap to resume";
+static NSString *const RCTPausedInDebuggerResumeFromDebuggerSubtitle = @"Resume from the debugger";
 
 static const CGFloat RCTPausedInDebuggerBannerMinHeight = 46;
 static const CGFloat RCTPausedInDebuggerIconSize = 28;
@@ -30,12 +32,18 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
 /**
  * The paused-in-debugger state of the dev banner: a yellow capsule with a leading pause icon and a "Tap to resume"
  * line, over a dimmed app that takes no touches. It stays on top of any loading banner, and a tap on it resumes.
+ * Without onResume, its second line asks to resume from the debugger instead, and taps do nothing.
  */
 @interface RCTPausedInDebuggerBanner : RCTDevBanner
 @property (nonatomic, copy, nullable) dispatch_block_t onResume;
 @end
 
 @implementation RCTPausedInDebuggerBanner
+
+- (NSString *)subtitle
+{
+  return _onResume != nil ? RCTPausedInDebuggerSubtitle : RCTPausedInDebuggerResumeFromDebuggerSubtitle;
+}
 
 - (void)show
 {
@@ -108,7 +116,7 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
   NSMutableParagraphStyle *subtitleStyle = [messageStyle mutableCopy];
   subtitleStyle.alignment = NSTextAlignmentCenter;
   [text appendAttributedString:[[NSAttributedString alloc]
-                                   initWithString:[@"\n" stringByAppendingString:RCTPausedInDebuggerSubtitle]
+                                   initWithString:[@"\n" stringByAppendingString:[self subtitle]]
                                        attributes:@{
                                          NSParagraphStyleAttributeName : subtitleStyle,
                                          NSFontAttributeName :
@@ -121,7 +129,7 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
 
 - (NSString *)accessibilityLabelForMessage:(NSString *)message
 {
-  return [NSString stringWithFormat:@"%@. %@.", message, RCTPausedInDebuggerSubtitle];
+  return [NSString stringWithFormat:@"%@. %@.", message, [self subtitle]];
 }
 
 - (void)didTapCapsule
@@ -145,6 +153,8 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
   }
   _banner.onResume = onResume;
   [_banner show];
+  // Committed at once, because the main thread may block before the run loop commits, e.g. when JS pauses on it.
+  [CATransaction flush];
 }
 
 - (void)hide
