@@ -69,4 +69,23 @@ internal object InspectorThread {
       throw e.cause ?: e
     }
   }
+
+  /**
+   * Like [runOnInspectorThreadSync], but runs the block ahead of everything queued on the inspector
+   * thread, so the caller waits only for the task the inspector thread is running now.
+   */
+  @SuppressLint("BadMethodUse-java.util.concurrent.Future.get")
+  fun runNextOnInspectorThreadSync(block: () -> Unit) {
+    if (isOnInspectorThread()) {
+      block()
+      return
+    }
+    val task = FutureTask(block)
+    handler.postAtFrontOfQueue(task)
+    try {
+      task.get()
+    } catch (e: ExecutionException) {
+      throw e.cause ?: e
+    }
+  }
 }

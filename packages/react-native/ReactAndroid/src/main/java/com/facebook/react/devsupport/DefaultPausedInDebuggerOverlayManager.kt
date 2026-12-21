@@ -7,8 +7,14 @@
 
 package com.facebook.react.devsupport
 
+import android.app.Activity
+import android.app.Application
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -19,30 +25,187 @@ import android.text.style.StyleSpan
 import android.view.View
 import android.view.WindowManager
 import com.facebook.react.R
-import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.devsupport.interfaces.PausedInDebuggerOverlayManager
+import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
+/**
+ * Shows the paused-in-debugger banner on the main thread. When the main thread is blocked, e.g. by
+ * JavaScript paused on it, the banner shows from the inspector thread instead, until the main
+ * thread is free again and takes it over.
+ */
 internal class DefaultPausedInDebuggerOverlayManager(
-    reactInstanceDevHelper: ReactInstanceDevHelper,
+    private val reactInstanceDevHelper: ReactInstanceDevHelper,
+    applicationContext: Context,
 ) : PausedInDebuggerOverlayManager {
-  // A dedicated banner, so the paused state neither replaces nor is replaced by the loading
+  // Dedicated banners, so the paused state neither replaces nor is replaced by the loading
   // messages.
-  private val banner = PausedDevBanner(reactInstanceDevHelper)
+  private val banner = PausedDevBanner(reactInstanceDevHelper, Handler(Looper.getMainLooper()))
+  private val blockedMainThreadBanner =
+      PausedDevBanner(reactInstanceDevHelper, InspectorThread.handler)
+  // Incremented by each show and hide, so the steps of an earlier one do nothing.
+  private val generation = AtomicInteger()
+  @Volatile private var blockedMainThreadBannerShown = false
+
+  init {
+    if (blockedMainThreadBanner.handler.looper != banner.handler.looper) {
+      ResumedActivityTracker.register(applicationContext, reactInstanceDevHelper, this)
+    }
+  }
 
   override fun showPausedInDebuggerOverlay(
       message: String,
       listener: DevSupportManager.PausedInDebuggerOverlayCommandListener,
   ) {
-    UiThreadUtil.runOnUiThread {
-      banner.onResume = { listener.onResume() }
-      banner.show()
+    val showGeneration = generation.incrementAndGet()
+    val onResume = { listener.onResume() }
+    val mainThreadShown = AtomicBoolean(false)
+    val blockedMainThreadShown = AtomicBoolean(false)
+    val showOnMainThread = {
+      if (!mainThreadShown.getAndSet(true)) {
+        // The main thread owns the banner from here, so the inspector thread's window is gone
+        // before the main thread goes on to anything else, such as tearing down the activity that
+        // the window belongs to.
+        if (blockedMainThreadShown.get()) {
+          InspectorThread.runNextOnInspectorThreadSync {
+            blockedMainThreadBanner.dismissImmediately()
+          }
+        }
+        if (generation.get() == showGeneration) {
+          banner.onResume = onResume
+          banner.show()
+        }
+      }
     }
+    banner.handler.post(showOnMainThread)
+    if (blockedMainThreadBanner.handler.looper == banner.handler.looper) {
+      return
+    }
+    blockedMainThreadBanner.handler.postDelayed(
+        {
+          // Set before checking the main thread and the activity, which check them after setting
+          // their own state, so at least one of each pair sees the other. Cleared if no window is
+          // added, so pausing the activity waits for the inspector thread only when there is one.
+          blockedMainThreadShown.set(true)
+          blockedMainThreadBannerShown = true
+          val activity = ResumedActivityTracker.resumedActivity
+          if (
+              generation.get() == showGeneration &&
+                  !mainThreadShown.get() &&
+                  activity != null &&
+                  activity === reactInstanceDevHelper.currentActivity
+          ) {
+            blockedMainThreadBanner.onResume = onResume
+            blockedMainThreadBanner.show()
+            // Ahead of everything the main thread runs once it is free.
+            banner.handler.postAtFrontOfQueue(showOnMainThread)
+          } else if (!blockedMainThreadBanner.isVisible) {
+            blockedMainThreadBannerShown = false
+          }
+        },
+        MAIN_THREAD_TIMEOUT_MS,
+    )
   }
 
   override fun hidePausedInDebuggerOverlay() {
-    UiThreadUtil.runOnUiThread { banner.hide() }
+    val hideGeneration = generation.incrementAndGet()
+    // Skipped once a later show has run, which a show's takeover at the front of the queue can do
+    // before this runs.
+    banner.handler.post {
+      if (generation.get() == hideGeneration) {
+        banner.hide()
+      }
+    }
+    blockedMainThreadBanner.handler.post {
+      if (generation.get() == hideGeneration) {
+        blockedMainThreadBanner.hide()
+      }
+    }
   }
+
+  /** Removes the inspector thread's banner before the activity it was added to pauses. */
+  internal fun onActivityPaused() {
+    if (blockedMainThreadBannerShown) {
+      InspectorThread.runNextOnInspectorThreadSync {
+        blockedMainThreadBanner.dismissImmediately()
+        blockedMainThreadBannerShown = false
+      }
+    }
+  }
+
+  private companion object {
+    // How long the main thread has to show the banner before the inspector thread shows it.
+    private const val MAIN_THREAD_TIMEOUT_MS = 250L
+  }
+}
+
+/**
+ * The activity between its resume and its pause, the only time the inspector thread adds a window
+ * to it. When the activity pauses, the main thread has each manager remove that window, so it is
+ * gone before the main thread can tear the activity down. One per process; it holds the activity
+ * and the managers weakly.
+ */
+private object ResumedActivityTracker : Application.ActivityLifecycleCallbacks {
+  private val registered = AtomicBoolean(false)
+  // Whether a lifecycle callback has reported an activity's state yet. Main thread only.
+  private var lifecycleObserved = false
+  @Volatile private var resumedActivityRef: WeakReference<Activity>? = null
+  private val managers =
+      Collections.newSetFromMap(WeakHashMap<DefaultPausedInDebuggerOverlayManager, Boolean>())
+
+  val resumedActivity: Activity?
+    get() = resumedActivityRef?.get()
+
+  fun register(
+      applicationContext: Context,
+      reactInstanceDevHelper: ReactInstanceDevHelper,
+      manager: DefaultPausedInDebuggerOverlayManager,
+  ) {
+    synchronized(managers) { managers.add(manager) }
+    if (registered.getAndSet(true)) {
+      return
+    }
+    (applicationContext.applicationContext as? Application)?.registerActivityLifecycleCallbacks(
+        this
+    )
+    // An activity resumed before the callbacks were registered is resumed until they report
+    // otherwise. Read once the host that owns the manager is set up.
+    Handler(Looper.getMainLooper()).post {
+      if (!lifecycleObserved) {
+        resumedActivityRef = reactInstanceDevHelper.currentActivity?.let { WeakReference(it) }
+      }
+    }
+  }
+
+  override fun onActivityResumed(activity: Activity) {
+    lifecycleObserved = true
+    resumedActivityRef = WeakReference(activity)
+  }
+
+  override fun onActivityPaused(activity: Activity) {
+    lifecycleObserved = true
+    if (resumedActivityRef?.get() === activity) {
+      resumedActivityRef = null
+    }
+    // A copy through toArray, which allows for weak entries cleared while it copies.
+    for (manager in synchronized(managers) { ArrayList(managers) }) {
+      manager.onActivityPaused()
+    }
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+  override fun onActivityStarted(activity: Activity) = Unit
+
+  override fun onActivityStopped(activity: Activity) = Unit
+
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+  override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
 /**
@@ -52,6 +215,7 @@ internal class DefaultPausedInDebuggerOverlayManager(
  */
 internal class PausedDevBanner(
     private val reactInstanceDevHelper: ReactInstanceDevHelper,
+    override val handler: Handler,
 ) : DevBanner(reactInstanceDevHelper) {
   var onResume: (() -> Unit)? = null
 
