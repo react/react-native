@@ -24,35 +24,70 @@ function resolveAppleSigningIdentity() {
     ['find-certificate', '-a', '-p', SIGNING_KEYCHAIN],
     {encoding: 'utf8'},
   );
+  const certificatesByIdentity = new Map();
   for (const pem of certificates.match(
     /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,
   ) ?? []) {
     const certificate = new X509Certificate(pem);
+    certificatesByIdentity.set(
+      certificate.fingerprint.replaceAll(':', ''),
+      certificate,
+    );
     console.log(
       `Signing certificate: ${certificate.subject.replaceAll('\n', ', ')}; issuer: ${certificate.issuer.replaceAll('\n', ', ')}; valid from ${certificate.validFrom} until ${certificate.validTo}`,
     );
   }
 
-  const response = execFileSync(
+  const validResponse = execFileSync(
     'security',
     ['find-identity', '-v', '-p', 'codesigning', SIGNING_KEYCHAIN],
     {encoding: 'utf8'},
   );
-  // -v excludes expired/untrusted certificates and certificates without a key.
-  const identities = [
-    ...new Set(
-      [
-        ...response.matchAll(/^\s*\d+\)\s+([a-fA-F0-9]{40})\s+"[^"]+"\s*$/gm),
-      ].map(match => match[1].toUpperCase()),
-    ),
-  ];
+  const matchingResponse = execFileSync(
+    'security',
+    ['find-identity', '-p', 'codesigning', SIGNING_KEYCHAIN],
+    {encoding: 'utf8'},
+  );
+  const trustedIdentities = new Set(identityFingerprints(validResponse));
+  const now = Date.now();
+  const identities = identityFingerprints(matchingResponse, true).filter(
+    identity => {
+      const certificate = certificatesByIdentity.get(identity);
+      if (
+        certificate == null ||
+        now < Date.parse(certificate.validFrom) ||
+        now >= Date.parse(certificate.validTo)
+      ) {
+        return false;
+      }
+      // Our signer is self-signed. macOS omits it from -v's trusted list even
+      // though codesign accepts it. Check its dates, self-signature, and matching
+      // private key; other certificates must pass the normal trust validation.
+      return (
+        trustedIdentities.has(identity) ||
+        (certificate.subject === certificate.issuer &&
+          certificate.verify(certificate.publicKey))
+      );
+    },
+  );
   if (identities.length !== 1) {
-    console.error(response.trim());
+    console.error(matchingResponse.trim());
     throw new Error(
-      `Expected one valid code-signing identity in ${SIGNING_KEYCHAIN}, found ${identities.length}. Check the certificate expiry/trust and private key, and update REACT_ORG_CODE_SIGNING_P12_CERT and REACT_ORG_CODE_SIGNING_P12_CERT_PWD as needed.`,
+      `Expected one usable code-signing identity in ${SIGNING_KEYCHAIN}, found ${identities.length}. Check the certificate expiry/trust and private key, and update REACT_ORG_CODE_SIGNING_P12_CERT and REACT_ORG_CODE_SIGNING_P12_CERT_PWD as needed.`,
     );
   }
   return identities[0];
+}
+
+function identityFingerprints(response, allowSelfSigned = false) {
+  const pattern = allowSelfSigned
+    ? /^\s*\d+\)\s+([a-fA-F0-9]{40})\s+"[^"]+"(?:\s+\(CSSMERR_TP_NOT_TRUSTED\))?\s*$/gm
+    : /^\s*\d+\)\s+([a-fA-F0-9]{40})\s+"[^"]+"\s*$/gm;
+  return [
+    ...new Set(
+      [...response.matchAll(pattern)].map(match => match[1].toUpperCase()),
+    ),
+  ];
 }
 
 if (require.main === module) {
