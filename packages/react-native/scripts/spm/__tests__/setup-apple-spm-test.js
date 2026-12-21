@@ -100,7 +100,7 @@ const {
 } = require('../../setup-apple-spm');
 const {REQUIRED_ARTIFACTS} = require('../download-spm-artifacts');
 const {SPM_INJECTED_MARKER} = require('../generate-spm-xcodeproj');
-const {twoAppTargets} = require('./pbxproj-variants');
+const {PLAIN_APP, twoAppTargets} = require('./pbxproj-variants');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -1039,6 +1039,27 @@ describe('CocoaPods conversion', () => {
       expect(output(logSpy)).toContain(
         'No SPM injection found — nothing to remove.',
       );
+    });
+
+    it('refuses a project whose object IDs are not the recorded ones, and keeps .gitignore', async () => {
+      const xcodeproj = mkInjectedXcodeproj(appRoot, 'MyApp.xcodeproj', {
+        gitignore: {created: true, lines: ['build/']},
+      });
+      fs.writeFileSync(path.join(xcodeproj, 'project.pbxproj'), PLAIN_APP);
+      const gitignorePath = path.join(appRoot, '.gitignore');
+      fs.writeFileSync(gitignorePath, 'build/\n');
+
+      await main(['deinit']);
+
+      expect(process.exitCode).toBe(1);
+      expect(errors()).toContain(
+        'Cannot remove SPM: MyApp.xcodeproj has new object IDs',
+      );
+      expect(fs.existsSync(path.join(xcodeproj, SPM_INJECTED_MARKER))).toBe(
+        true,
+      );
+      expect(fs.readFileSync(gitignorePath, 'utf8')).toBe('build/\n');
+      expect(output(logSpy)).not.toContain('nothing to remove');
     });
 
     it('does not mention `pod install` when it removed nothing', async () => {
