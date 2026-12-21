@@ -32,7 +32,8 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
 /**
  * The paused-in-debugger state of the dev banner: a yellow capsule with a leading pause icon and a "Tap to resume"
  * line, over a dimmed app that takes no touches. It stays on top of any loading banner, and a tap on it resumes.
- * Without onResume, its second line asks to resume from the debugger instead, and taps do nothing.
+ * Without onResume, its second line asks to resume from the debugger instead, and taps do nothing; -showSnapshot then
+ * draws it while the main thread is blocked.
  */
 @interface RCTPausedInDebuggerBanner : RCTDevBanner
 @property (nonatomic, copy, nullable) dispatch_block_t onResume;
@@ -51,6 +52,13 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
                 color:UIColor.blackColor
       backgroundColor:RCTPausedInDebuggerBackgroundColor()
         dismissButton:NO];
+}
+
+- (void)showSnapshot
+{
+  [self showSnapshotOfMessage:RCTPausedInDebuggerMessage
+                        color:UIColor.blackColor
+              backgroundColor:RCTPausedInDebuggerBackgroundColor()];
 }
 
 #if !TARGET_OS_TV
@@ -109,16 +117,11 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
 - (NSAttributedString *)attributedTextForMessage:(NSString *)message textColor:(UIColor *)textColor
 {
   NSMutableAttributedString *text = [[super attributedTextForMessage:message textColor:textColor] mutableCopy];
-  NSMutableParagraphStyle *messageStyle = [[text attribute:NSParagraphStyleAttributeName atIndex:0
-                                            effectiveRange:nil] mutableCopy];
-  messageStyle.alignment = NSTextAlignmentNatural;
-  [text addAttribute:NSParagraphStyleAttributeName value:messageStyle range:NSMakeRange(0, text.length)];
-  NSMutableParagraphStyle *subtitleStyle = [messageStyle mutableCopy];
-  subtitleStyle.alignment = NSTextAlignmentCenter;
+  NSParagraphStyle *messageStyle = [text attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:nil];
   [text appendAttributedString:[[NSAttributedString alloc]
                                    initWithString:[@"\n" stringByAppendingString:[self subtitle]]
                                        attributes:@{
-                                         NSParagraphStyleAttributeName : subtitleStyle,
+                                         NSParagraphStyleAttributeName : messageStyle,
                                          NSFontAttributeName :
                                              [UIFont systemFontOfSize:RCTPausedInDebuggerSubtitleFontSize
                                                                weight:UIFontWeightRegular],
@@ -146,12 +149,23 @@ static UIColor *RCTPausedInDebuggerBackgroundColor(void)
   RCTPausedInDebuggerBanner *_banner;
 }
 
-- (void)showWithMessage:(__unused NSString *)message onResume:(void (^)(void))onResume
+- (instancetype)init
 {
-  if (_banner == nil) {
+  if (self = [super init]) {
     _banner = [RCTPausedInDebuggerBanner new];
   }
+  return self;
+}
+
+- (void)showWithMessage:(__unused NSString *)message onResume:(void (^)(void))onResume
+{
   _banner.onResume = onResume;
+  if (onResume == nil) {
+    // The main thread is blocked, possibly inside a Core Animation commit, so the banner's window can't reach the
+    // screen.
+    [_banner showSnapshot];
+    return;
+  }
   [_banner show];
   // Committed at once, because the main thread may block before the run loop commits, e.g. when JS pauses on it.
   [CATransaction flush];
