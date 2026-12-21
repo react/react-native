@@ -65,6 +65,7 @@ class HostAgent::Impl final {
       if (!targetController_.decrementPauseOverlayCounter()) {
         targetController_.getDelegate().onSetPausedInDebuggerMessage({
             .message = std::nullopt,
+            .scheduleDebuggerInterrupt = nullptr,
         });
       }
     }
@@ -296,6 +297,13 @@ class HostAgent::Impl final {
       isPausedInDebuggerOverlayVisible_ = message.has_value();
       targetController_.getDelegate().onSetPausedInDebuggerMessage({
           .message = message,
+          .scheduleDebuggerInterrupt =
+              [this](std::function<void()> callback) {
+                if (instanceAgent_) {
+                  instanceAgent_->scheduleDebuggerInterrupt(
+                      std::move(callback));
+                }
+              },
       });
 
       return {

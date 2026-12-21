@@ -113,6 +113,14 @@ class RuntimeTargetDelegate {
    * returns std::nullopt.
    */
   virtual std::optional<folly::dynamic> serializeStackTrace(const StackTrace &stackTrace) = 0;
+
+  /**
+   * Runs \c callback on the thread executing JS: while the runtime is paused
+   * in the debugger, or the next time it executes JS otherwise. Runtimes
+   * without debugger support never run \c callback.
+   * \note May be called from any thread.
+   */
+  virtual void scheduleDebuggerInterrupt(std::function<void()> /*callback*/) {}
 };
 
 /**
@@ -162,6 +170,8 @@ class RuntimeTargetController {
    * Emits a tracing state change to JavaScript via the tracing state observer.
    */
   void emitTracingStateChange(bool isTracing);
+
+  void scheduleDebuggerInterrupt(std::function<void()> callback);
 
  private:
   RuntimeTarget &target_;

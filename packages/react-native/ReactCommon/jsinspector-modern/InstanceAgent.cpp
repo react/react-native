@@ -62,6 +62,12 @@ void InstanceAgent::setCurrentRuntime(RuntimeTarget* runtimeTarget) {
   maybeSendPendingConsoleMessages();
 }
 
+void InstanceAgent::scheduleDebuggerInterrupt(std::function<void()> callback) {
+  if (runtimeAgent_) {
+    runtimeAgent_->scheduleDebuggerInterrupt(std::move(callback));
+  }
+}
+
 void InstanceAgent::maybeSendExecutionContextCreatedNotification() {
   if (runtimeAgent_ != nullptr) {
     auto& newContext = runtimeAgent_->getExecutionContextDescription();
