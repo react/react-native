@@ -95,4 +95,9 @@ runs:
       with:
         name: fantom-runner-binary
         compression-level: 1
-        path: private/react-native-fantom/build/tester/
+        # Object files aren't needed to run the tests.
+        path: |
+          private/react-native-fantom/build/tester/
+          private/react-native-fantom/build/tester-opt/
+          private/react-native-fantom/build/hermesc/
+          !private/react-native-fantom/build/**/CMakeFiles/

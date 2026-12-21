@@ -7,7 +7,8 @@
 set -e
 
 cd ../..
-tester_dir=private/react-native-fantom/build/tester
+build_dir=private/react-native-fantom/build
+tester_dir=$build_dir/tester
 stamp="$tester_dir/.hermes-source-tag"
 
 # An explicit local Hermes checkout remains supported, but its binary cannot be
@@ -29,7 +30,9 @@ process.stdout.write(`hermes-v${validateHermesVersion(version)}`);
 NODE
 )
 
-if [[ "${1:-}" == --if-needed && -x "$tester_dir/fantom_tester" && -f "$stamp" && "$(< "$stamp")" == "$tag" ]]; then
+if [[ "${1:-}" == --if-needed && -x "$tester_dir/fantom_tester" &&
+  -x "$build_dir/tester-opt/fantom_tester" && -x "$build_dir/hermesc/hermesc" &&
+  -f "$stamp" && "$(< "$stamp")" == "$tag" ]]; then
   exit 0
 fi
 

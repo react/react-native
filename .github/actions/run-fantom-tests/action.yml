@@ -18,10 +18,13 @@ runs:
       uses: ./.github/actions/download-artifact
       with:
         name: fantom-runner-binary
-        path: private/react-native-fantom/build/tester
-    - name: Make binary executable
+        path: private/react-native-fantom/build
+    - name: Make binaries executable
       shell: bash
-      run: chmod +x private/react-native-fantom/build/tester/fantom_tester
+      run: |
+        chmod +x private/react-native-fantom/build/tester/fantom_tester
+        chmod +x private/react-native-fantom/build/tester-opt/fantom_tester
+        chmod +x private/react-native-fantom/build/hermesc/hermesc
     - name: Run Fantom Tests
       shell: bash
       run: |
