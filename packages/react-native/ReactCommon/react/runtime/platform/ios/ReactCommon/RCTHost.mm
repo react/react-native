@@ -27,6 +27,7 @@
 #import <jsinspector-modern/InspectorFlags.h>
 #import <jsinspector-modern/InspectorInterfaces.h>
 #import <jsinspector-modern/ReactCdp.h>
+#import <mutex>
 #import <optional>
 
 RCT_MOCK_DEF(RCTHost, _RCTLogNativeInternal);
@@ -273,6 +274,10 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
   NSURL *_bundleURL;
   RCTBundleManager *_bundleManager;
   RCTHostBundleURLProvider _bundleURLProvider;
+  RCTHostAsyncBundleURLProvider _asyncBundleURLProvider;
+  std::mutex _bundleURLMutex;
+  // Non-nil while an async bundle URL resolution is in flight.
+  NSMutableArray<RCTHostBundleURLCompletion> *_pendingBundleURLCompletions;
   RCTHostJSEngineProvider _jsEngineProvider;
 
   NSDictionary *_launchOptions;
@@ -323,10 +328,6 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
                     devMenuConfiguration:[RCTDevMenuConfiguration defaultConfiguration]];
 }
 
-/**
- Host initialization should not be resource intensive. A host may be created before any intention of using React Native
- has been expressed.
- */
 - (instancetype)initWithBundleURLProvider:(RCTHostBundleURLProvider)provider
                              hostDelegate:(id<RCTHostDelegate>)hostDelegate
                turboModuleManagerDelegate:(id<RCTTurboModuleManagerDelegate>)turboModuleManagerDelegate
@@ -336,60 +337,97 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
                      devMenuConfiguration:(RCTDevMenuConfiguration *)devMenuConfiguration
 {
   if (self = [super init]) {
-    _hostDelegate = hostDelegate;
-    _turboModuleManagerDelegate = turboModuleManagerDelegate;
-    _bundleManager = [[RCTBundleManager alloc] initWithBundleConfig:bundleConfiguration];
-    _moduleRegistry = [RCTModuleRegistry new];
-    _jsEngineProvider = [jsEngineProvider copy];
-    _launchOptions = [launchOptions copy];
-
     [self setBundleURLProvider:provider];
-
-    __weak RCTHost *weakSelf = self;
-    auto bundleURLGetter = ^NSURL *() {
-      RCTHost *strongSelf = weakSelf;
-      if (!strongSelf) {
-        return nil;
-      }
-
-      return strongSelf->_bundleURL;
-    };
-
-    auto bundleURLSetter = ^(NSURL *bundleURL_) {
-      [weakSelf _setBundleURL:bundleURL_];
-    };
-
-    auto defaultBundleURLGetter = ^NSURL *() {
-      RCTHost *strongSelf = weakSelf;
-      if (!strongSelf || !strongSelf->_bundleURLProvider) {
-        return nil;
-      }
-
-      return strongSelf->_bundleURLProvider();
-    };
-
-    [_bundleManager setBridgelessBundleURLGetter:bundleURLGetter
-                                       andSetter:bundleURLSetter
-                                andDefaultGetter:defaultBundleURLGetter];
-
-    RCTExecuteOnMainQueue(^{
-      // Listen to reload commands
-      RCTRegisterReloadCommandListener(self);
-    });
-
-    _inspectorHostDelegate = std::make_unique<RCTHostHostTargetDelegate>(self);
-    _devMenuConfiguration = devMenuConfiguration;
+    [self _setUpWithHostDelegate:hostDelegate
+        turboModuleManagerDelegate:turboModuleManagerDelegate
+                  jsEngineProvider:jsEngineProvider
+                     launchOptions:launchOptions
+               bundleConfiguration:bundleConfiguration
+              devMenuConfiguration:devMenuConfiguration];
   }
   return self;
+}
+
+- (instancetype)initWithAsyncBundleURLProvider:(RCTHostAsyncBundleURLProvider)provider
+                                  hostDelegate:(id<RCTHostDelegate>)hostDelegate
+                    turboModuleManagerDelegate:(id<RCTTurboModuleManagerDelegate>)turboModuleManagerDelegate
+                              jsEngineProvider:(RCTHostJSEngineProvider)jsEngineProvider
+                                 launchOptions:(nullable NSDictionary *)launchOptions
+                           bundleConfiguration:(RCTBundleConfiguration *)bundleConfiguration
+                          devMenuConfiguration:(RCTDevMenuConfiguration *)devMenuConfiguration
+{
+  if (self = [super init]) {
+    _asyncBundleURLProvider = [provider copy];
+    [self _setUpWithHostDelegate:hostDelegate
+        turboModuleManagerDelegate:turboModuleManagerDelegate
+                  jsEngineProvider:jsEngineProvider
+                     launchOptions:launchOptions
+               bundleConfiguration:bundleConfiguration
+              devMenuConfiguration:devMenuConfiguration];
+  }
+  return self;
+}
+
+/**
+ Host initialization should not be resource intensive. A host may be created before any intention of using React Native
+ has been expressed.
+ */
+- (void)_setUpWithHostDelegate:(id<RCTHostDelegate>)hostDelegate
+    turboModuleManagerDelegate:(id<RCTTurboModuleManagerDelegate>)turboModuleManagerDelegate
+              jsEngineProvider:(RCTHostJSEngineProvider)jsEngineProvider
+                 launchOptions:(nullable NSDictionary *)launchOptions
+           bundleConfiguration:(RCTBundleConfiguration *)bundleConfiguration
+          devMenuConfiguration:(RCTDevMenuConfiguration *)devMenuConfiguration
+{
+  _hostDelegate = hostDelegate;
+  _turboModuleManagerDelegate = turboModuleManagerDelegate;
+  _bundleManager = [[RCTBundleManager alloc] initWithBundleConfig:bundleConfiguration];
+  _moduleRegistry = [RCTModuleRegistry new];
+  _jsEngineProvider = [jsEngineProvider copy];
+  _launchOptions = [launchOptions copy];
+
+  __weak RCTHost *weakSelf = self;
+  auto bundleURLGetter = ^NSURL *() {
+    RCTHost *strongSelf = weakSelf;
+    if (!strongSelf) {
+      return nil;
+    }
+
+    std::lock_guard<std::mutex> lock(strongSelf->_bundleURLMutex);
+    return strongSelf->_bundleURL;
+  };
+
+  auto bundleURLSetter = ^(NSURL *bundleURL_) {
+    [weakSelf _overrideBundleURL:bundleURL_];
+  };
+
+  auto defaultBundleURLGetter = ^NSURL *() {
+    RCTHost *strongSelf = weakSelf;
+    if (!strongSelf || !strongSelf->_bundleURLProvider) {
+      return nil;
+    }
+
+    return strongSelf->_bundleURLProvider();
+  };
+
+  [_bundleManager setBridgelessBundleURLGetter:bundleURLGetter
+                                     andSetter:bundleURLSetter
+                              andDefaultGetter:defaultBundleURLGetter];
+
+  RCTExecuteOnMainQueue(^{
+    // Listen to reload commands
+    RCTRegisterReloadCommandListener(self);
+  });
+
+  _inspectorHostDelegate = std::make_unique<RCTHostHostTargetDelegate>(self);
+  _devMenuConfiguration = devMenuConfiguration;
 }
 
 #pragma mark - Public
 
 - (void)start
 {
-  if (_bundleURLProvider) {
-    [self _setBundleURL:_bundleURLProvider()];
-  }
+  [self _resolveBundleURL];
   auto &inspectorFlags = jsinspector_modern::InspectorFlags::getInstance();
   if (inspectorFlags.getFuseboxEnabled() && !_inspectorPageId.has_value()) {
     _inspectorTarget =
@@ -543,6 +581,18 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 #pragma clang diagnostic pop
 }
 
+- (void)instance:(RCTInstance *)instance resolveBundleURL:(RCTHostBundleURLCompletion)completion
+{
+  {
+    std::lock_guard<std::mutex> lock(_bundleURLMutex);
+    if (_pendingBundleURLCompletions != nil) {
+      [_pendingBundleURLCompletions addObject:[completion copy]];
+      return;
+    }
+  }
+  completion(_bundleManager.bundleURL);
+}
+
 - (void)loadBundleAtURL:(NSURL *)sourceURL
              onProgress:(RCTSourceLoadProgressBlock)onProgress
              onComplete:(RCTSourceLoadBlock)loadCallback
@@ -579,6 +629,7 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 - (void)setBundleURLProvider:(RCTHostBundleURLProvider)bundleURLProvider
 {
   _bundleURLProvider = [bundleURLProvider copy];
+  _asyncBundleURLProvider = nil;
 }
 
 - (void)setContextContainerHandler:(id<RCTContextContainerHandling>)contextContainerHandler
@@ -619,6 +670,66 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
   return jsEngine;
 }
 
+- (void)_resolveBundleURL
+{
+  if (!_asyncBundleURLProvider) {
+    NSURL *bundleURL = _bundleURLProvider ? _bundleURLProvider() : nil;
+    std::lock_guard<std::mutex> lock(_bundleURLMutex);
+    _pendingBundleURLCompletions = nil;
+    if (_bundleURLProvider) {
+      [self _setBundleURL:bundleURL];
+    }
+    return;
+  }
+
+  NSMutableArray<RCTHostBundleURLCompletion> *pendingCompletions = [NSMutableArray new];
+  {
+    std::lock_guard<std::mutex> lock(_bundleURLMutex);
+    _pendingBundleURLCompletions = pendingCompletions;
+  }
+  __weak RCTHost *weakSelf = self;
+  _asyncBundleURLProvider(^(NSURL *bundleURL) {
+    [weakSelf _didResolveBundleURL:bundleURL pendingCompletions:pendingCompletions];
+  });
+}
+
+- (void)_didResolveBundleURL:(NSURL *)bundleURL
+          pendingCompletions:(NSMutableArray<RCTHostBundleURLCompletion> *)pendingCompletions
+{
+  {
+    std::lock_guard<std::mutex> lock(_bundleURLMutex);
+    // A later start or reload, or an explicitly set URL, has superseded this resolution.
+    if (_pendingBundleURLCompletions != pendingCompletions) {
+      return;
+    }
+    _pendingBundleURLCompletions = nil;
+    [self _setBundleURL:bundleURL];
+  }
+  NSURL *resolvedURL = _bundleManager.bundleURL;
+  for (RCTHostBundleURLCompletion completion in pendingCompletions) {
+    completion(resolvedURL);
+  }
+}
+
+// An explicitly set non-nil URL wins over an in-flight async resolution.
+- (void)_overrideBundleURL:(NSURL *)bundleURL
+{
+  NSMutableArray<RCTHostBundleURLCompletion> *pendingCompletions = nil;
+  {
+    std::lock_guard<std::mutex> lock(_bundleURLMutex);
+    if (bundleURL) {
+      pendingCompletions = _pendingBundleURLCompletions;
+      _pendingBundleURLCompletions = nil;
+    }
+    [self _setBundleURL:bundleURL];
+  }
+  NSURL *resolvedURL = _bundleManager.bundleURL;
+  for (RCTHostBundleURLCompletion completion in pendingCompletions) {
+    completion(resolvedURL);
+  }
+}
+
+// Requires _bundleURLMutex.
 - (void)_setBundleURL:(NSURL *)bundleURL
 {
   // Reset the _bundleURL ivar if the RCTHost delegate presents a new bundleURL
@@ -639,9 +750,7 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 {
   [_instance invalidate];
   _instance = nil;
-  if (_bundleURLProvider) {
-    [self _setBundleURL:_bundleURLProvider()];
-  }
+  [self _resolveBundleURL];
 
   _instance = [[RCTInstance alloc] initWithDelegate:self
                                    jsRuntimeFactory:[self _provideJSEngine]
