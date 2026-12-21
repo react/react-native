@@ -11,6 +11,7 @@
 'use strict';
 
 const baseConfig = require('../../../jest.config');
+const {FANTOM_TEST_REGEX} = require('./fantomTestFiles');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -49,11 +50,11 @@ module.exports = {
     'cpp',
     'h',
   ] /*:: as ReadonlyArray<string> */,
-  // This allows running Meta-internal tests with the `-test.fb.js` suffix.
-  testRegex: '/__tests__/.*-itest(\\.fb)?\\.js$',
+  testRegex: FANTOM_TEST_REGEX,
   testPathIgnorePatterns: baseConfig.testPathIgnorePatterns,
   transformIgnorePatterns: ['.*'],
   testRunner: '<rootDir>/private/react-native-fantom/runner/index.js',
+  reporters: ['<rootDir>/private/react-native-fantom/reporter/index.js'],
   watchPathIgnorePatterns: ['<rootDir>/private/react-native-fantom/build/'],
   globalSetup:
     '<rootDir>/private/react-native-fantom/runner/global-setup/setup.js',

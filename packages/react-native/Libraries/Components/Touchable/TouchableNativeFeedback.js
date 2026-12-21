@@ -62,6 +62,12 @@ type TouchableNativeFeedbackTVProps = {
   nextFocusUp?: ?number,
 };
 
+/**
+ * TouchableNativeFeedback is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ */
 export type TouchableNativeFeedbackProps = Readonly<{
   ...TouchableWithoutFeedbackProps,
   ...TouchableNativeFeedbackTVProps,
@@ -101,10 +107,14 @@ type TouchableNativeFeedbackState = Readonly<{
 /**
  * A wrapper for making views respond properly to touches (Android only). Uses native state drawable to display touch feedback.
  *
- * Supports only a single View instance as a child. If you need more extensive and future-proof touch handling, use `Pressable`.
+ * Supports only a single View instance as a child.
  *
- * @see https://reactnative.dev/docs/touchablenativefeedback
+ * TouchableNativeFeedback is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ *
+ * @see https://reactnative.dev/docs/pressable
  * @platform android
+ * @deprecated
  */
 class TouchableNativeFeedback extends React.Component<
   TouchableNativeFeedbackProps,
@@ -324,6 +334,7 @@ class TouchableNativeFeedback extends React.Component<
         accessibilityLanguage: this.props.accessibilityLanguage,
         accessibilityLabel: accessibilityLabel,
         accessibilityRole: this.props.accessibilityRole,
+        role: this.props.role,
         accessibilityState: _accessibilityState,
         accessibilityActions: this.props.accessibilityActions,
         onAccessibilityAction: this.props.onAccessibilityAction,
@@ -362,7 +373,7 @@ class TouchableNativeFeedback extends React.Component<
     this.state.pressability.configure(this._createPressabilityConfig());
   }
 
-  componentDidMount(): unknown {
+  componentDidMount(): void {
     this.state.pressability.configure(this._createPressabilityConfig());
   }
 
@@ -379,12 +390,15 @@ const getBackgroundProp =
         useForeground && TouchableNativeFeedback.canUseNativeForeground()
           ? {nativeForegroundAndroid: background}
           : {nativeBackgroundAndroid: background}
-    : /* $FlowFixMe[missing-local-annot] The type annotation(s) required by
-       * Flow's LTI update could not be added via codemod */
-      (background, useForeground: boolean) => null;
+    : (background, useForeground: boolean) => null;
 
 TouchableNativeFeedback.displayName = 'TouchableNativeFeedback';
 
+/**
+ * TouchableNativeFeedback is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @deprecated
+ */
 export type TouchableNativeFeedbackInstance = TouchableNativeFeedback;
 
 export default TouchableNativeFeedback;

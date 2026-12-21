@@ -44,6 +44,20 @@ TEST(AccessibilityPropsTest, derives_traits_from_role) {
   EXPECT_TRUE(hasTrait(props.accessibilityTraits, AccessibilityTraits::Button));
 }
 
+TEST(AccessibilityPropsTest, derives_adjustable_trait_from_slider_role) {
+  auto props = parse(folly::dynamic::object("role", "slider"));
+
+  EXPECT_TRUE(
+      hasTrait(props.accessibilityTraits, AccessibilityTraits::Adjustable));
+}
+
+TEST(AccessibilityPropsTest, derives_search_field_trait_from_searchbox_role) {
+  auto props = parse(folly::dynamic::object("role", "searchbox"));
+
+  EXPECT_TRUE(
+      hasTrait(props.accessibilityTraits, AccessibilityTraits::SearchField));
+}
+
 TEST(AccessibilityPropsTest, derives_traits_from_accessibility_role) {
   auto props = parse(folly::dynamic::object("accessibilityRole", "image"));
 

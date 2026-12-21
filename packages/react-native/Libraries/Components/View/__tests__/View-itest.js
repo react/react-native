@@ -197,6 +197,31 @@ describe('<View>', () => {
           ).toEqual(<rn-view transform='[{"translateX": 10}]' />);
         });
 
+        it('resolves percentages in string translateX and translateY against the view size', () => {
+          const root = Fantom.createRoot();
+
+          const viewRef = createRef<HostInstance>();
+          Fantom.runTask(() => {
+            root.render(
+              <View
+                ref={viewRef}
+                style={{
+                  width: 200,
+                  height: 50,
+                  transform: 'translateX(10%) translateY(20%)',
+                }}
+              />,
+            );
+          });
+
+          const viewBounds = nullthrows(
+            viewRef.current,
+          ).getBoundingClientRect();
+          // 10% of the 200 width and 20% of the 50 height.
+          expect(viewBounds.x).toBe(20);
+          expect(viewBounds.y).toBe(10);
+        });
+
         [
           [undefined, {x: -5, y: 0, width: 20, height: 10}],
           ['50% 50%', {x: -5, y: 0, width: 20, height: 10}],
@@ -328,6 +353,31 @@ describe('<View>', () => {
       });
 
       describe('background-image', () => {
+        it('resolves a require() asset in the object syntax', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(
+              <View
+                style={{
+                  backgroundImage: [
+                    {
+                      type: 'url',
+                      uri: require('../../../Image/__tests__/img/img1.png'),
+                    },
+                  ],
+                }}
+              />,
+            );
+          });
+
+          expect(
+            root.getRenderedOutput({props: ['backgroundImage']}).toJSX(),
+          ).toEqual(
+            <rn-view backgroundImage="[url(file://drawable-mdpi/packages_reactnative_libraries_image___tests___img_img1.png)]" />,
+          );
+        });
+
         it('it parses CSS and object syntax', () => {
           const root = Fantom.createRoot();
 
@@ -352,24 +402,55 @@ describe('<View>', () => {
                     ],
                   }}
                 />
+                <View
+                  style={{
+                    backgroundImage:
+                      'conic-gradient(from 45deg, #e66465, #9198e5)',
+                  }}
+                />
+                <View
+                  style={{
+                    backgroundImage: [
+                      {
+                        type: 'conic-gradient',
+                        from: '45deg',
+                        colorStops: [{color: '#e66465'}, {color: '#9198e5'}],
+                      },
+                    ],
+                  }}
+                />
               </>,
             );
           });
 
-          const expectedProps = {
+          const expectedRadialProps = {
             backgroundImage:
               '[radial-gradient(ellipse farthest-corner at 50% 50% , rgba(230, 100, 101, 1), rgba(145, 152, 229, 1))]',
+          };
+          const expectedConicProps = {
+            backgroundImage:
+              '[conic-gradient(from 45deg at 50% 50% , rgba(230, 100, 101, 1), rgba(145, 152, 229, 1))]',
           };
 
           expect(root.getRenderedOutput().toJSON()).toEqual([
             {
               children: [],
-              props: expectedProps,
+              props: expectedRadialProps,
               type: 'View',
             },
             {
               children: [],
-              props: expectedProps,
+              props: expectedRadialProps,
+              type: 'View',
+            },
+            {
+              children: [],
+              props: expectedConicProps,
+              type: 'View',
+            },
+            {
+              children: [],
+              props: expectedConicProps,
               type: 'View',
             },
           ]);
@@ -456,7 +537,7 @@ describe('<View>', () => {
           );
         });
 
-        it('does not unflatten view', () => {
+        it('unflattens view', () => {
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -471,8 +552,10 @@ describe('<View>', () => {
           });
 
           expect(
-            root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
-          ).toEqual(null);
+            root.getRenderedOutput({props: ['accessibilityActions']}).toJSX(),
+          ).toEqual(
+            <rn-view accessibilityActions="[activate, increment: 'random label']" />,
+          );
         });
       });
 
@@ -571,7 +654,7 @@ describe('<View>', () => {
           ).toEqual(<rn-view accessibilityLabel="custom label" />);
         });
 
-        it('does not unflatten view', () => {
+        it('unflattens view', () => {
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -580,7 +663,7 @@ describe('<View>', () => {
 
           expect(
             root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
-          ).toEqual(null);
+          ).toEqual(<rn-view accessibilityLabel="custom label" />);
         });
       });
 
@@ -601,7 +684,7 @@ describe('<View>', () => {
           ).toEqual(<rn-view accessibilityLiveRegion="polite" />);
         });
 
-        it('does not unflatten view', () => {
+        it('unflattens view', () => {
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -612,7 +695,7 @@ describe('<View>', () => {
             root
               .getRenderedOutput({props: ['accessibilityLiveRegion']})
               .toJSX(),
-          ).toEqual(null);
+          ).toEqual(<rn-view accessibilityLiveRegion="polite" />);
         });
       });
 
@@ -631,7 +714,7 @@ describe('<View>', () => {
           ).toEqual(<rn-view accessibilityRole="button" />);
         });
 
-        it('does not unflatten view', () => {
+        it('unflattens view', () => {
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -640,9 +723,44 @@ describe('<View>', () => {
 
           expect(
             root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
+          ).toEqual(<rn-view accessibilityRole="button" />);
+        });
+
+        it('does not unflatten view when none', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View accessibilityRole={'none'} />);
+          });
+
+          expect(
+            root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
           ).toEqual(null);
         });
       });
+
+      describe('role', () => {
+        it('unflattens view', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View role="heading" />);
+          });
+
+          expect(root.getRenderedOutput().toJSX()).toEqual(<rn-view />);
+        });
+
+        it('does not unflatten view when none', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View role="none" />);
+          });
+
+          expect(root.getRenderedOutput().toJSX()).toEqual(null);
+        });
+      });
+
       describe('aria-label', () => {
         it('is mapped to accessibilityLabel', () => {
           const root = Fantom.createRoot();
@@ -841,6 +959,20 @@ describe('<View>', () => {
               .toJSX(),
           ).toEqual(<rn-view />);
         });
+
+        it('keeps the view from being flattened', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View aria-live="polite" />);
+          });
+
+          expect(
+            root
+              .getRenderedOutput({props: ['accessibilityLiveRegion']})
+              .toJSX(),
+          ).toEqual(<rn-view accessibilityLiveRegion="polite" />);
+        });
       });
 
       describe('aria-busy', () => {
@@ -874,6 +1006,18 @@ describe('<View>', () => {
           expect(
             root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
           ).toEqual(<rn-view />);
+        });
+
+        it('does not unflatten view', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View aria-busy={true} />);
+          });
+
+          expect(
+            root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+          ).toEqual(null);
         });
       });
 
@@ -1011,6 +1155,32 @@ describe('<View>', () => {
             root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
           ).toEqual(<rn-view />);
         });
+
+        it('unflattens view', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View aria-checked={true} />);
+          });
+
+          expect(
+            root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+          ).toEqual(
+            <rn-view accessibilityState="{disabled:false,selected:null,checked:Checked,busy:false,expanded:null}" />,
+          );
+        });
+
+        it('does not unflatten view when mixed', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(<View aria-checked="mixed" />);
+          });
+
+          expect(
+            root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+          ).toEqual(null);
+        });
       });
     });
 
@@ -1129,6 +1299,118 @@ describe('<View>', () => {
 
       const element = nullthrows(elementRef.current);
       expect(element.tagName).toBe('RN:View');
+    });
+
+    it('is an element node when View remaps props', () => {
+      const elementRef = createRef<HostInstance>();
+
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<View ref={elementRef} id="remapped" />);
+      });
+
+      const element = nullthrows(elementRef.current);
+      expect(element).toBeInstanceOf(HTMLElement);
+      expect(element.id).toBe('remapped');
+    });
+  });
+
+  describe('key', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('renders keyed views without errors', () => {
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View collapsable={false}>
+            {['a', 'b'].map(key => (
+              <View key={key} collapsable={false} />
+            ))}
+          </View>,
+        );
+      });
+
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remapped props transitions', () => {
+    it('clears remapped nativeID and accessibilityState when updated to plain props or explicit undefined', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id="initial-id"
+            accessibilityState={{disabled: true}}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(
+        <rn-view
+          accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}"
+          nativeID="initial-id"
+        />,
+      );
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id={undefined}
+            accessibilityState={undefined}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(<rn-view />);
+
+      Fantom.runTask(() => {
+        root.render(
+          <View
+            collapsable={false}
+            id="next-id"
+            accessibilityState={{disabled: true}}
+          />,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(
+        <rn-view
+          accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}"
+          nativeID="next-id"
+        />,
+      );
+
+      Fantom.runTask(() => {
+        root.render(<View collapsable={false} />);
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['nativeID', 'accessibilityState']})
+          .toJSX(),
+      ).toEqual(<rn-view />);
     });
   });
 });

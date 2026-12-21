@@ -43,7 +43,7 @@ const timerIDs: Array<?number> = [];
 const freeIdxs: Array<number> = [];
 let reactNativeMicrotasks: Array<number> = [];
 let requestIdleCallbacks: Array<number> = [];
-const requestIdleCallbackTimeouts: {[number]: number, ...} = {};
+const requestIdleCallbackTimeouts: {[key: number]: number, ...} = {};
 
 let GUID = 1;
 const errors: Array<Error> = [];
@@ -464,14 +464,14 @@ function setSendIdleEvents(sendIdleEvents: boolean): void {
 
 let ExportedJSTimers: {
   callIdleCallbacks: (frameTime: number) => void,
-  callReactNativeMicrotasks: () => void,
+  readonly callReactNativeMicrotasks: () => void,
   callTimers: (timersToCall: Array<number>) => void,
   cancelAnimationFrame: (timerID: number) => void,
   cancelIdleCallback: (timerID: number) => void,
   clearReactNativeMicrotask: (timerID: number) => void,
   clearInterval: (timerID: number) => void,
   clearTimeout: (timerID: number) => void,
-  emitTimeDriftWarning: (warningMessage: string) => void,
+  readonly emitTimeDriftWarning: (warningMessage: string) => void,
   requestAnimationFrame: (func: TimerFunc) => number,
   requestIdleCallback: (
     func: TimerFunc,
@@ -499,10 +499,8 @@ if (!NativeTiming) {
   ExportedJSTimers = {
     callReactNativeMicrotasks: JSTimers.callReactNativeMicrotasks,
     queueReactNativeMicrotask: JSTimers.queueReactNativeMicrotask,
-    // $FlowFixMe[incompatible-variance]
   } as typeof JSTimers;
 } else {
-  // $FlowFixMe[incompatible-variance]
   ExportedJSTimers = JSTimers;
 }
 

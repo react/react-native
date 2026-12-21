@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <type_traits>
@@ -31,7 +32,7 @@
 #include <yoga/numeric/FloatOptional.h>
 #include <yoga/style/GridLine.h>
 #include <yoga/style/GridStyle.h>
-#include <yoga/style/GridTrack.h>
+#include <yoga/style/GridTrackSize.h>
 #include <yoga/style/StyleLength.h>
 #include <yoga/style/StyleSizeLength.h>
 #include <yoga/style/StyleValuePool.h>
@@ -164,6 +165,8 @@ class YG_EXPORT Style {
   }
   void setMargin(Edge edge, Style::Length value) {
     pool_.store(margin_[yoga::to_underlying(edge)], value);
+    hasMargin_ = std::any_of(
+        margin_.begin(), margin_.end(), [](auto h) { return h.isDefined(); });
   }
 
   Style::Length position(Edge edge) const {
@@ -171,6 +174,9 @@ class YG_EXPORT Style {
   }
   void setPosition(Edge edge, Style::Length value) {
     pool_.store(position_[yoga::to_underlying(edge)], value);
+    hasPosition_ = std::any_of(position_.begin(), position_.end(), [](auto h) {
+      return h.isDefined();
+    });
   }
 
   Style::Length padding(Edge edge) const {
@@ -178,6 +184,8 @@ class YG_EXPORT Style {
   }
   void setPadding(Edge edge, Style::Length value) {
     pool_.store(padding_[yoga::to_underlying(edge)], value);
+    hasPadding_ = std::any_of(
+        padding_.begin(), padding_.end(), [](auto h) { return h.isDefined(); });
   }
 
   Style::Length border(Edge edge) const {
@@ -185,6 +193,8 @@ class YG_EXPORT Style {
   }
   void setBorder(Edge edge, Style::Length value) {
     pool_.store(border_[yoga::to_underlying(edge)], value);
+    hasBorder_ = std::any_of(
+        border_.begin(), border_.end(), [](auto h) { return h.isDefined(); });
   }
 
   Style::Length gap(Gutter gutter) const {
@@ -197,6 +207,9 @@ class YG_EXPORT Style {
   Style::SizeLength dimension(Dimension axis) const {
     return pool_.getSize(dimensions_[yoga::to_underlying(axis)]);
   }
+  FloatOptional resolvedDimension(Dimension axis, float referenceLength) const {
+    return resolve(dimensions_[yoga::to_underlying(axis)], referenceLength);
+  }
   void setDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(dimensions_[yoga::to_underlying(axis)], value);
   }
@@ -206,6 +219,17 @@ class YG_EXPORT Style {
   }
   void setMinDimension(Dimension axis, Style::SizeLength value) {
     pool_.store(minDimensions_[yoga::to_underlying(axis)], value);
+  }
+
+  /**
+   * Where a flex item is laid out among its siblings: by ascending `order`,
+   * then in document order (css-display-4 §3).
+   */
+  int32_t order() const {
+    return order_;
+  }
+  void setOrder(int32_t value) {
+    order_ = value;
   }
 
   // Grid Container Properties
@@ -235,6 +259,20 @@ class YG_EXPORT Style {
     grid_.ensure().templateRows[index] = value;
   }
 
+  const GridTrackRepeat& gridTemplateColumnsRepeat() const {
+    return grid_.get().templateColumnsRepeat;
+  }
+  void setGridTemplateColumnsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateColumnsRepeat = value;
+  }
+
+  const GridTrackRepeat& gridTemplateRowsRepeat() const {
+    return grid_.get().templateRowsRepeat;
+  }
+  void setGridTemplateRowsRepeat(GridTrackRepeat value) {
+    grid_.ensure().templateRowsRepeat = value;
+  }
+
   const GridTrackList& gridAutoColumns() const {
     return grid_.get().autoColumns;
   }
@@ -261,7 +299,28 @@ class YG_EXPORT Style {
     grid_.ensure().autoRows[index] = value;
   }
 
+  GridAutoFlow gridAutoFlow() const {
+    return grid_.get().autoFlow;
+  }
+  void setGridAutoFlow(GridAutoFlow value) {
+    grid_.ensure().autoFlow = value;
+  }
+
+  const GridTemplateAreas& gridTemplateAreas() const {
+    return grid_.get().templateAreas;
+  }
+  GridTemplateAreas& mutableGridTemplateAreas() {
+    return grid_.ensure().templateAreas;
+  }
+
   // Grid Item Properties
+  const std::string& gridArea() const {
+    return grid_.get().area;
+  }
+  void setGridArea(std::string value) {
+    grid_.ensure().area = std::move(value);
+  }
+
   const GridLine& gridColumnStart() const {
     return grid_.get().columnStart;
   }
@@ -319,6 +378,12 @@ class YG_EXPORT Style {
     pool_.store(maxDimensions_[yoga::to_underlying(axis)], value);
   }
 
+  bool hasMinOrMaxDimension(Dimension axis) const {
+    const auto index = yoga::to_underlying(axis);
+    return minDimensions_[index].isDefined() ||
+        maxDimensions_[index].isDefined();
+  }
+
   FloatOptional resolvedMaxDimension(
       Direction direction,
       Dimension axis,
@@ -341,6 +406,50 @@ class YG_EXPORT Style {
                                                : FloatOptional{0.0});
   }
 
+  // Percentage margins and paddings resolve against the owner's width on both
+  // axes, and a percentage size or size bound against the owner's size on its
+  // own axis.
+  bool resolvesAgainstOwnerWidth() const {
+    return (hasMargin_ && anyIsPercent(margin_)) ||
+        (hasPadding_ && anyIsPercent(padding_)) ||
+        dimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
+        minDimensions_[yoga::to_underlying(Dimension::Width)].isPercent() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Width)].isPercent();
+  }
+
+  bool resolvesAgainstOwnerHeight() const {
+    return dimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
+        minDimensions_[yoga::to_underlying(Dimension::Height)].isPercent() ||
+        maxDimensions_[yoga::to_underlying(Dimension::Height)].isPercent();
+  }
+
+  // Kept out of resolvesAgainstOwnerWidth(), which every cache lookup runs.
+  bool hasPercentMargin() const {
+    return hasMargin_ && anyIsPercent(margin_);
+  }
+
+  bool hasPercentPadding() const {
+    return hasPadding_ && anyIsPercent(padding_);
+  }
+
+  bool hasPercentHorizontalPosition() const {
+    if (!hasPosition_) {
+      return false;
+    }
+    for (const Edge edge :
+         {Edge::Left,
+          Edge::Right,
+          Edge::Start,
+          Edge::End,
+          Edge::Horizontal,
+          Edge::All}) {
+      if (position_[yoga::to_underlying(edge)].isPercent()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   FloatOptional aspectRatio() const {
     return pool_.getNumber(aspectRatio_);
   }
@@ -359,7 +468,14 @@ class YG_EXPORT Style {
     boxSizing_ = value;
   }
 
+  bool hasPaddingOrBorder() const {
+    return hasPadding_ || hasBorder_;
+  }
+
   bool horizontalInsetsDefined() const {
+    if (!hasPosition_) {
+      return false;
+    }
     return position_[yoga::to_underlying(Edge::Left)].isDefined() ||
         position_[yoga::to_underlying(Edge::Right)].isDefined() ||
         position_[yoga::to_underlying(Edge::All)].isDefined() ||
@@ -369,6 +485,9 @@ class YG_EXPORT Style {
   }
 
   bool verticalInsetsDefined() const {
+    if (!hasPosition_) {
+      return false;
+    }
     return position_[yoga::to_underlying(Edge::Top)].isDefined() ||
         position_[yoga::to_underlying(Edge::Bottom)].isDefined() ||
         position_[yoga::to_underlying(Edge::All)].isDefined() ||
@@ -377,47 +496,56 @@ class YG_EXPORT Style {
 
   bool isFlexStartPositionDefined(FlexDirection axis, Direction direction)
       const {
-    return computePosition(flexStartEdge(axis), direction).isDefined();
+    return hasPosition_ &&
+        computePosition(flexStartEdge(axis), direction).isDefined();
   }
 
   bool isFlexStartPositionAuto(FlexDirection axis, Direction direction) const {
-    return computePosition(flexStartEdge(axis), direction).isAuto();
+    return hasPosition_ &&
+        computePosition(flexStartEdge(axis), direction).isAuto();
   }
 
   bool isInlineStartPositionDefined(FlexDirection axis, Direction direction)
       const {
-    return computePosition(inlineStartEdge(axis, direction), direction)
-        .isDefined();
+    return hasPosition_ &&
+        computePosition(inlineStartEdge(axis, direction), direction)
+            .isDefined();
   }
 
   bool isInlineStartPositionAuto(FlexDirection axis, Direction direction)
       const {
-    return computePosition(inlineStartEdge(axis, direction), direction)
-        .isAuto();
+    return hasPosition_ &&
+        computePosition(inlineStartEdge(axis, direction), direction).isAuto();
   }
 
   bool isFlexEndPositionDefined(FlexDirection axis, Direction direction) const {
-    return computePosition(flexEndEdge(axis), direction).isDefined();
+    return hasPosition_ &&
+        computePosition(flexEndEdge(axis), direction).isDefined();
   }
 
   bool isFlexEndPositionAuto(FlexDirection axis, Direction direction) const {
-    return computePosition(flexEndEdge(axis), direction).isAuto();
+    return hasPosition_ &&
+        computePosition(flexEndEdge(axis), direction).isAuto();
   }
 
   bool isInlineEndPositionDefined(FlexDirection axis, Direction direction)
       const {
-    return computePosition(inlineEndEdge(axis, direction), direction)
-        .isDefined();
+    return hasPosition_ &&
+        computePosition(inlineEndEdge(axis, direction), direction).isDefined();
   }
 
   bool isInlineEndPositionAuto(FlexDirection axis, Direction direction) const {
-    return computePosition(inlineEndEdge(axis, direction), direction).isAuto();
+    return hasPosition_ &&
+        computePosition(inlineEndEdge(axis, direction), direction).isAuto();
   }
 
   float computeFlexStartPosition(
       FlexDirection axis,
       Direction direction,
       float axisSize) const {
+    if (!hasPosition_) {
+      return 0.0f;
+    }
     return resolve(computePosition(flexStartEdge(axis), direction), axisSize)
         .unwrapOrDefault(0.0f);
   }
@@ -426,6 +554,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float axisSize) const {
+    if (!hasPosition_) {
+      return 0.0f;
+    }
     return resolve(
                computePosition(inlineStartEdge(axis, direction), direction),
                axisSize)
@@ -436,6 +567,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float axisSize) const {
+    if (!hasPosition_) {
+      return 0.0f;
+    }
     return resolve(computePosition(flexEndEdge(axis), direction), axisSize)
         .unwrapOrDefault(0.0f);
   }
@@ -444,6 +578,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float axisSize) const {
+    if (!hasPosition_) {
+      return 0.0f;
+    }
     return resolve(
                computePosition(inlineEndEdge(axis, direction), direction),
                axisSize)
@@ -454,6 +591,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(computeMargin(flexStartEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
@@ -462,6 +602,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(
                computeMargin(inlineStartEdge(axis, direction), direction),
                widthSize)
@@ -472,6 +615,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(computeMargin(flexEndEdge(axis), direction), widthSize)
         .unwrapOrDefault(0.0f);
   }
@@ -480,6 +626,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     return resolve(
                computeMargin(inlineEndEdge(axis, direction), direction),
                widthSize)
@@ -487,6 +636,9 @@ class YG_EXPORT Style {
   }
 
   float computeFlexStartBorder(FlexDirection axis, Direction direction) const {
+    if (!hasBorder_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(computeBorder(flexStartEdge(axis), direction), 0.0f).unwrap(),
         0.0f);
@@ -494,6 +646,9 @@ class YG_EXPORT Style {
 
   float computeInlineStartBorder(FlexDirection axis, Direction direction)
       const {
+    if (!hasBorder_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(
             computeBorder(inlineStartEdge(axis, direction), direction), 0.0f)
@@ -502,12 +657,18 @@ class YG_EXPORT Style {
   }
 
   float computeFlexEndBorder(FlexDirection axis, Direction direction) const {
+    if (!hasBorder_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(computeBorder(flexEndEdge(axis), direction), 0.0f).unwrap(),
         0.0f);
   }
 
   float computeInlineEndBorder(FlexDirection axis, Direction direction) const {
+    if (!hasBorder_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(computeBorder(inlineEndEdge(axis, direction), direction), 0.0f)
             .unwrap(),
@@ -518,6 +679,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPadding_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(computePadding(flexStartEdge(axis), direction), widthSize)
             .unwrap(),
@@ -528,6 +692,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPadding_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(
             computePadding(inlineStartEdge(axis, direction), direction),
@@ -540,6 +707,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPadding_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(computePadding(flexEndEdge(axis), direction), widthSize)
             .unwrap(),
@@ -550,6 +720,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPadding_) {
+      return 0.0f;
+    }
     return maxOrDefined(
         resolve(
             computePadding(inlineEndEdge(axis, direction), direction),
@@ -562,6 +735,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPaddingOrBorder()) {
+      return 0.0f;
+    }
     return computeInlineStartPadding(axis, direction, widthSize) +
         computeInlineStartBorder(axis, direction);
   }
@@ -570,6 +746,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPaddingOrBorder()) {
+      return 0.0f;
+    }
     return computeFlexStartPadding(axis, direction, widthSize) +
         computeFlexStartBorder(axis, direction);
   }
@@ -578,6 +757,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPaddingOrBorder()) {
+      return 0.0f;
+    }
     return computeInlineEndPadding(axis, direction, widthSize) +
         computeInlineEndBorder(axis, direction);
   }
@@ -586,6 +768,9 @@ class YG_EXPORT Style {
       FlexDirection axis,
       Direction direction,
       float widthSize) const {
+    if (!hasPaddingOrBorder()) {
+      return 0.0f;
+    }
     return computeFlexEndPadding(axis, direction, widthSize) +
         computeFlexEndBorder(axis, direction);
   }
@@ -594,6 +779,9 @@ class YG_EXPORT Style {
       Direction direction,
       Dimension dimension,
       float widthSize) const {
+    if (!hasPaddingOrBorder()) {
+      return 0.0f;
+    }
     FlexDirection flexDirectionForDimension = dimension == Dimension::Width
         ? FlexDirection::Row
         : FlexDirection::Column;
@@ -605,11 +793,17 @@ class YG_EXPORT Style {
   }
 
   float computeBorderForAxis(FlexDirection axis) const {
+    if (!hasBorder_) {
+      return 0.0f;
+    }
     return computeInlineStartBorder(axis, Direction::LTR) +
         computeInlineEndBorder(axis, Direction::LTR);
   }
 
   float computeMarginForAxis(FlexDirection axis, float widthSize) const {
+    if (!hasMargin_) {
+      return 0.0f;
+    }
     // The total margin for a given axis does not depend on the direction
     // so hardcoding LTR here to avoid piping direction to this function
     return computeInlineStartMargin(axis, Direction::LTR, widthSize) +
@@ -628,19 +822,21 @@ class YG_EXPORT Style {
   }
 
   bool flexStartMarginIsAuto(FlexDirection axis, Direction direction) const {
-    return computeMargin(flexStartEdge(axis), direction).isAuto();
+    return hasMargin_ && computeMargin(flexStartEdge(axis), direction).isAuto();
   }
 
   bool flexEndMarginIsAuto(FlexDirection axis, Direction direction) const {
-    return computeMargin(flexEndEdge(axis), direction).isAuto();
+    return hasMargin_ && computeMargin(flexEndEdge(axis), direction).isAuto();
   }
 
   bool inlineStartMarginIsAuto(FlexDirection axis, Direction direction) const {
-    return computeMargin(inlineStartEdge(axis, direction), direction).isAuto();
+    return hasMargin_ &&
+        computeMargin(inlineStartEdge(axis, direction), direction).isAuto();
   }
 
   bool inlineEndMarginIsAuto(FlexDirection axis, Direction direction) const {
-    return computeMargin(inlineEndEdge(axis, direction), direction).isAuto();
+    return hasMargin_ &&
+        computeMargin(inlineEndEdge(axis, direction), direction).isAuto();
   }
 
   bool operator==(const Style& other) const {
@@ -669,13 +865,22 @@ class YG_EXPORT Style {
         sizeLengthsEqual(
                maxDimensions_, pool_, other.maxDimensions_, other.pool_) &&
         numbersEqual(aspectRatio_, pool_, other.aspectRatio_, other.pool_) &&
-        grid_ == other.grid_;
+        order_ == other.order_ && grid_ == other.grid_;
   }
 
  private:
   using Dimensions = std::array<StyleValueHandle, ordinalCount<Dimension>()>;
   using Edges = std::array<StyleValueHandle, ordinalCount<Edge>()>;
   using Gutters = std::array<StyleValueHandle, ordinalCount<Gutter>()>;
+
+  template <size_t N>
+  static inline bool anyIsPercent(
+      const std::array<StyleValueHandle, N>& handles) {
+    return std::any_of(
+        handles.begin(), handles.end(), [](const StyleValueHandle& handle) {
+          return handle.isPercent();
+        });
+  }
 
   static inline bool numbersEqual(
       const StyleValueHandle& lhsHandle,
@@ -882,23 +1087,25 @@ class YG_EXPORT Style {
    * calculations.
    */
   FloatOptional resolve(StyleValueHandle handle, float referenceLength) const {
-    if (handle.isPoint()) {
-      return FloatOptional{pool_.getStoredValue(handle)};
+    if (!handle.isResolvableLength()) {
+      return FloatOptional{};
     }
-    if (handle.isPercent()) {
-      return FloatOptional{
-          pool_.getStoredValue(handle) * referenceLength * 0.01f};
-    }
-    return FloatOptional{};
+    return pool_.resolveLength(handle, referenceLength);
   }
 
   Direction direction_ : bitCount<Direction>() = Direction::Inherit;
+  // Whether any margin, position, padding or border edge is set, so unset
+  // edges resolve to 0 at once
+  bool hasMargin_ : 1 = false;
+  bool hasPosition_ : 1 = false;
+  bool hasPadding_ : 1 = false;
+  bool hasBorder_ : 1 = false;
   FlexDirection flexDirection_
       : bitCount<FlexDirection>() = FlexDirection::Column;
-  Justify justifyContent_ : bitCount<Justify>() = Justify::FlexStart;
+  Justify justifyContent_ : bitCount<Justify>() = Justify::Auto;
   Justify justifyItems_ : bitCount<Justify>() = Justify::Stretch;
   Justify justifySelf_ : bitCount<Justify>() = Justify::Auto;
-  Align alignContent_ : bitCount<Align>() = Align::FlexStart;
+  Align alignContent_ : bitCount<Align>() = Align::Auto;
   Align alignItems_ : bitCount<Align>() = Align::Stretch;
   Align alignSelf_ : bitCount<Align>() = Align::Auto;
   PositionType positionType_
@@ -923,6 +1130,7 @@ class YG_EXPORT Style {
   Dimensions minDimensions_{};
   Dimensions maxDimensions_{};
   StyleValueHandle aspectRatio_{};
+  int32_t order_{0};
 
   // Grid properties, allocated only when one of them is set
   GridStyleStorage grid_{};

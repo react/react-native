@@ -51,6 +51,85 @@ describe('<TouchableHighlight>', () => {
 
     accessibilityPropsSuite(ComponentWithAccessibilityProps);
 
+    describe('aria state props', () => {
+      it('maps aria-checked to accessibilityState', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableHighlight aria-checked={true}>
+              <View />
+            </TouchableHighlight>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+        ).toEqual(
+          <rn-view accessibilityState="{disabled:false,selected:null,checked:Checked,busy:false,expanded:null}" />,
+        );
+      });
+
+      it('maps aria-busy, aria-expanded and aria-selected to accessibilityState', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableHighlight
+              aria-busy={true}
+              aria-expanded={true}
+              aria-selected={true}>
+              <View />
+            </TouchableHighlight>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+        ).toEqual(
+          <rn-view accessibilityState="{disabled:false,selected:true,checked:None,busy:true,expanded:true}" />,
+        );
+      });
+
+      it('maps aria-disabled to accessibilityState', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableHighlight aria-disabled={true}>
+              <View />
+            </TouchableHighlight>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+        ).toEqual(
+          <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
+        );
+      });
+
+      it('gives aria-checked precedence over accessibilityState', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableHighlight
+              aria-checked={false}
+              accessibilityState={{checked: true}}>
+              <View />
+            </TouchableHighlight>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+        ).toEqual(
+          <rn-view accessibilityState="{disabled:false,selected:null,checked:Unchecked,busy:false,expanded:null}" />,
+        );
+      });
+    });
+
     describe('style', () => {
       it('applies style props', () => {
         const root = Fantom.createRoot();
@@ -396,17 +475,18 @@ describe('<TouchableHighlight>', () => {
         );
       });
 
-      // Regression test for #54933: a `React.Fragment` cannot accept the
-      // underlay style applied via `cloneElement`, so the highlight effect
-      // is silently broken. Render the Fragment unchanged and surface an
-      // actionable dev warning pointing the user at wrapping in <View>.
-      it('logs a dev warning when given a React.Fragment as a child', () => {
-        const originalConsoleWarn = console.warn;
-        const mockConsoleWarn = jest.fn();
-        // $FlowExpectedError[cannot-write]
-        console.warn = mockConsoleWarn;
+      describe('unsupported Fragment children', () => {
+        afterEach(() => jest.restoreAllMocks());
 
-        try {
+        // Regression test for #54933: a `React.Fragment` cannot accept the
+        // underlay style applied via `cloneElement`, so the highlight effect
+        // is silently broken. Render the Fragment unchanged and surface an
+        // actionable dev warning pointing the user at wrapping in <View>.
+        it('logs a dev warning when given a React.Fragment as a child', () => {
+          const mockConsoleWarn = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => {});
+
           const root = Fantom.createRoot();
 
           Fantom.runTask(() => {
@@ -432,10 +512,7 @@ describe('<TouchableHighlight>', () => {
           expect(mockConsoleWarn.mock.calls[0][0]).toContain(
             'TouchableHighlight does not support React.Fragment as a child',
           );
-        } finally {
-          // $FlowExpectedError[cannot-write]
-          console.warn = originalConsoleWarn;
-        }
+        });
       });
     });
   });

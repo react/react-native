@@ -17,6 +17,7 @@ import com.facebook.imagepipeline.cache.DefaultCacheKeyFactory
 import com.facebook.imagepipeline.common.RotationOptions
 import com.facebook.imagepipeline.core.DownsampleMode
 import com.facebook.imagepipeline.core.ImagePipeline
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.imagepipeline.request.ImageRequestBuilder
@@ -25,6 +26,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.views.image.ReactCallerContextFactory
 import com.facebook.react.views.imagehelper.ResourceDrawableIdHelper
 import com.facebook.testutils.shadows.ShadowArguments
@@ -60,7 +62,8 @@ class ImageLoaderModuleTest {
 
   @Before
   fun setUp() {
-    reactContext = ReactTestHelper.createCatalystContextForTest()
+    ReactNativeFeatureFlagsForTests.setUp()
+    reactContext = ReactTestHelper.createTestReactApplicationContext()
     imageLoaderModule = ImageLoaderModule(reactContext)
 
     mockedHelper = mockStatic(ResourceDrawableIdHelper::class.java)
@@ -337,6 +340,52 @@ class ImageLoaderModuleTest {
     assertThat(promise.resolved).isEqualTo(0)
     assertThat(promise.rejected).isEqualTo(1)
     assertThat(promise.errorCode).isEqualTo("E_GET_SIZE_FAILURE")
+  }
+
+  @Test
+  fun testPrefetchImageUsesDirectImagePipelineOverrideWithoutDrawee() {
+    val pipeline = mock<ImagePipeline>()
+    val prefetchDataSource = mock<DataSource<Void?>>()
+    whenever(pipeline.prefetchToDiskCache(any(), anyOrNull())).thenReturn(prefetchDataSource)
+
+    ImagePipelineFactory.initialize(pipeline)
+    try {
+      assertThat(ImagePipelineFactory.hasBeenInitialized()).isFalse()
+
+      val promise = SimplePromise()
+      imageLoaderModule.prefetchImage("https://example.com/image.png", 1.0, promise)
+
+      verify(pipeline).prefetchToDiskCache(any(), anyOrNull())
+    } finally {
+      ImagePipelineFactory.shutDown()
+    }
+  }
+
+  @Test
+  fun testGetSizeUsesDirectImagePipelineOverrideWithoutDrawee() {
+    val pipeline = mock<ImagePipeline>()
+    val dataSource = finishedDataSource(decodedRef(320, 240))
+    whenever(pipeline.fetchDecodedImage(anyOrNull(), anyOrNull())).thenReturn(dataSource)
+
+    ImagePipelineFactory.initialize(pipeline)
+    try {
+      val promise = SimplePromise()
+      imageLoaderModule.getSize(DATA_URI, promise)
+      captureSubscriber(dataSource).onNewResult(dataSource)
+
+      assertThat(promise.resolved).isEqualTo(1)
+      val result = promise.value as ReadableMap
+      assertThat(result.getInt("width")).isEqualTo(320)
+      assertThat(result.getInt("height")).isEqualTo(240)
+    } finally {
+      ImagePipelineFactory.shutDown()
+    }
+  }
+
+  @Test(expected = IllegalStateException::class)
+  fun testDefaultPipelineThrowsWhenImagePipelineFactoryNotInitialized() {
+    ImagePipelineFactory.shutDown()
+    imageLoaderModule.prefetchImage("https://example.com/uninitialized.png", 2.0, SimplePromise())
   }
 
   private fun moduleWithPipeline(pipeline: ImagePipeline): ImageLoaderModule =

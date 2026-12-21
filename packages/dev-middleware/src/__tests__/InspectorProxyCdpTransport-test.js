@@ -15,13 +15,16 @@ import type {
   PageDescription,
 } from '../inspector-proxy/types';
 
+import {WS_CLOSE_REASON} from '../inspector-proxy/Device';
 import {fetchJson} from './FetchUtils';
 import {createDebuggerMock} from './InspectorDebuggerUtils';
 import {createDeviceMock} from './InspectorDeviceUtils';
-import {sendFromDebuggerToTarget} from './InspectorProtocolUtils';
+import {
+  createAndConnectTarget,
+  sendFromDebuggerToTarget,
+} from './InspectorProtocolUtils';
 import {withAbortSignalForEachTest} from './ResourceUtils';
 import {withServerForEachTest} from './ServerUtils';
-import nullthrows from 'nullthrows';
 import until from 'wait-for-expect';
 
 // WebSocket is unreliable when using fake timers.
@@ -52,7 +55,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
 
@@ -112,7 +114,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
 
@@ -155,136 +156,6 @@ describe.each(['HTTP', 'HTTPS'])(
       }
     });
 
-    test('multiple debuggers to the same page on the same device', async () => {
-      let device, debugger1, debugger2;
-      try {
-        // Connect a device to the proxy.
-        device = await createDeviceMock(
-          `${serverRef.serverBaseWsUrl}/inspector/device?device=device1&name=foo&app=bar`,
-          autoCleanup.signal,
-        );
-        // Capture a log of events so we can assert on their order later.
-        const events: Array<
-          | ConnectRequest
-          | DisconnectRequest
-          | {event: 'create-debugger-mock', name: string},
-        > = [];
-        device.disconnect.mockImplementation(message => {
-          events.push(message);
-        });
-        device.connect.mockImplementation(message => {
-          events.push(message);
-        });
-        // Set up the page.
-        device.getPages.mockImplementation(() => [
-          {
-            app: 'bar-app',
-            id: 'page1',
-            title: 'bar-title',
-            vm: 'bar-vm',
-          },
-        ]);
-        let pageList: Array<PageDescription> = [];
-        await until(async () => {
-          pageList = (await fetchJson(
-            `${serverRef.serverBaseUrl}/json`,
-            // $FlowFixMe[unclear-type]
-          )) as any;
-          expect(pageList).toHaveLength(1);
-        });
-        const [{webSocketDebuggerUrl}] = pageList;
-
-        // Connect the first debugger and send a message.
-        events.push({event: 'create-debugger-mock', name: 'debugger1'});
-        debugger1 = await createDebuggerMock(
-          webSocketDebuggerUrl,
-          autoCleanup.signal,
-        );
-        await sendFromDebuggerToTarget(debugger1, device, 'page1', {
-          method: 'Runtime.enable',
-          id: 0,
-        });
-
-        // Connect the second debugger.
-        events.push({event: 'create-debugger-mock', name: 'debugger2'});
-        debugger2 = await createDebuggerMock(
-          webSocketDebuggerUrl,
-          autoCleanup.signal,
-        );
-
-        // The first debugger gets disconnected. TODO: In the future, we should
-        // amend the protocol to allow for multiple debuggers to connect at the
-        // same time.
-        await until(async () => {
-          expect([
-            // CLOSING
-            3,
-            // CLOSED
-            4,
-          ]).toContain(debugger1.socket.readyState);
-        });
-
-        // Send a message from the second debugger.
-        await sendFromDebuggerToTarget(debugger2, device, 'page1', {
-          method: 'Debugger.enable',
-          id: 1,
-        });
-
-        // Check the order of `connect` and `disconnect` events received by the
-        // device. `create-debugger-mock` events are included for convenience.
-        expect(events).toEqual([
-          {
-            event: 'create-debugger-mock',
-            name: 'debugger1',
-          },
-          {
-            event: 'connect',
-            payload: {
-              pageId: 'page1',
-              sessionId: expect.any(String),
-            },
-          },
-          {
-            event: 'create-debugger-mock',
-            name: 'debugger2',
-          },
-          {
-            // NOTE: For debugger1
-            event: 'disconnect',
-            payload: {
-              pageId: 'page1',
-              sessionId: expect.any(String),
-            },
-          },
-          {
-            // NOTE: For debugger2
-            event: 'connect',
-            payload: {
-              pageId: 'page1',
-              sessionId: expect.any(String),
-            },
-          },
-        ]);
-        // Verify that disconnect and second connect use different session IDs
-        // (disconnect is for first debugger, connect is for second debugger)
-        const disconnectEvent = nullthrows(
-          events.find(e => e.event === 'disconnect'),
-        );
-        const connectEvents = events.filter(e => e.event === 'connect');
-        expect(connectEvents).toHaveLength(2);
-        expect(disconnectEvent.payload.sessionId).toBe(
-          connectEvents[0].payload.sessionId,
-        );
-        expect(disconnectEvent?.payload.sessionId).not.toBe(
-          connectEvents[1].payload.sessionId,
-        );
-      } finally {
-        device?.close();
-        debugger1?.close();
-        debugger2?.close();
-      }
-    });
-
     test('debugger connection to a nonexistent page is rejected', async () => {
       let device, debugger_;
       try {
@@ -298,7 +169,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
         let pageList: Array<PageDescription> = [];
@@ -348,7 +218,6 @@ describe.each(['HTTP', 'HTTPS'])(
             app: 'bar-app',
             id: 'page1',
             title: 'bar-title',
-            vm: 'bar-vm',
           },
         ]);
         let pageList: Array<PageDescription> = [];
@@ -422,7 +291,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
           ]);
 
@@ -468,7 +336,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
           ]);
 
@@ -494,6 +361,41 @@ describe.each(['HTTP', 'HTTPS'])(
       },
     );
 
+    test('device disconnect event closes the debugger connection', async () => {
+      const {device, debugger_, sessionId} = await createAndConnectTarget(
+        serverRef,
+        autoCleanup.signal,
+        {
+          app: 'bar-app',
+          id: 'page1',
+          title: 'bar-title',
+        },
+      );
+      const debuggerClosed = new Promise<{code: number, reason: string}>(
+        resolve =>
+          debugger_.socket.once('close', (code: number, reason: Buffer) =>
+            resolve({code, reason: reason.toString()}),
+          ),
+      );
+
+      try {
+        device.send({
+          event: 'disconnect',
+          payload: {
+            pageId: 'page1',
+            sessionId,
+          },
+        });
+        expect(await debuggerClosed).toEqual({
+          code: 1000,
+          reason: WS_CLOSE_REASON.PAGE_REMOVED,
+        });
+      } finally {
+        device.close();
+        debugger_.close();
+      }
+    });
+
     describe('session ID handling', () => {
       test('each debugger connection receives a unique session ID', async () => {
         let device, debugger1, debugger2;
@@ -507,7 +409,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
           ]);
           let pageList: Array<PageDescription> = [];
@@ -570,7 +471,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
           ]);
           let pageList: Array<PageDescription> = [];
@@ -624,7 +524,6 @@ describe.each(['HTTP', 'HTTPS'])(
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
             },
           ]);
           let pageList: Array<PageDescription> = [];
@@ -665,23 +564,18 @@ describe.each(['HTTP', 'HTTPS'])(
         }
       });
 
-      test('page with supportsMultipleDebuggers allows concurrent debugger connections', async () => {
+      test('allows concurrent debugger connections to a page', async () => {
         let device, debugger1, debugger2;
         try {
           device = await createDeviceMock(
             `${serverRef.serverBaseWsUrl}/inspector/device?device=device1&name=foo&app=bar`,
             autoCleanup.signal,
           );
-          // Page with supportsMultipleDebuggers capability
           device.getPages.mockImplementation(() => [
             {
               app: 'bar-app',
               id: 'page1',
               title: 'bar-title',
-              vm: 'bar-vm',
-              capabilities: {
-                supportsMultipleDebuggers: true,
-              },
             },
           ]);
           let pageList: Array<PageDescription> = [];

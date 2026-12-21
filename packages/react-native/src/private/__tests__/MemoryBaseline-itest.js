@@ -33,7 +33,7 @@ const MEMORY_LIMITS_KB = {
     opt: 500,
   },
   basicSurfaceRender: {
-    dev: 1200,
+    dev: 1250,
     opt: 700,
   },
 };

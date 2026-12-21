@@ -1430,8 +1430,10 @@ function compareArrayTypesOutOfOrder(
         potentiallyRemovedElements,
         // I'm not sure how I should fix this FlowFixMe. It returns `undefined`
         // and has existed since the day it was written. Fixing it might break things.
-        // $FlowFixMe[method-unbinding] added when improving typing for this parameters
-        nestedChanges.concat[[oldTypePosn, newTypePosn, currentResult]],
+        (nestedChanges.concat as {...})[
+          // $FlowFixMe[invalid-computed-prop]
+          [oldTypePosn, newTypePosn, currentResult]
+        ],
       );
     case 'error':
       // This case seems impossible, but if it happens there was ceratinly an error

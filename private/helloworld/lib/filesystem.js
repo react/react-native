@@ -24,6 +24,7 @@ export async function pauseWatchman(command: () => Promise<unknown | void>) {
     }).toString();
     const {watch} = JSON.parse(raw);
 
+    // $FlowFixMe[incompatible-type]
     p = spawn('watchman', [
       '--no-pretty',
       '--persistent',

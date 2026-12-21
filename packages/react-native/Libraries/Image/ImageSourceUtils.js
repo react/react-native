@@ -17,7 +17,7 @@ import type {ImageURISource} from './ImageSource';
 import resolveAssetSource from './resolveAssetSource';
 
 export type ImageSourceHeaders = {
-  [string]: string,
+  [key: string]: string,
 };
 
 /**
@@ -100,4 +100,22 @@ export function getImageSourcesFromImageProps(imageProps: ImageProps):
     sources = source;
   }
   return sources;
+}
+
+/**
+ * Records the element being rendered as the initiator of the native requests
+ * for the given image sources, for the React Native DevTools Network panel.
+ */
+export function recordImageRequestInitiator(
+  sources: ReadonlyArray<{readonly uri?: ?string, ...}>,
+): void {
+  const networkReporter = global.__NETWORK_REPORTER__;
+  if (networkReporter == null) {
+    return;
+  }
+  for (const {uri} of sources) {
+    if (uri != null && uri !== '') {
+      networkReporter.recordRequestInitiator(uri, Infinity);
+    }
+  }
 }

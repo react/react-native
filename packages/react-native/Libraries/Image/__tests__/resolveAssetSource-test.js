@@ -316,6 +316,141 @@ describe('resolveAssetSource', () => {
     });
   });
 
+  describe('reuses resolved sources', () => {
+    const asset: PackagerAsset = {
+      __packager_asset: true,
+      fileSystemLocation: '/root/app/module/a',
+      httpServerLocation: '/assets/module/a',
+      width: 100,
+      height: 200,
+      scales: [1, 2, 3],
+      hash: '5b6f00f',
+      name: 'logo',
+      type: 'png',
+    };
+    let PixelRatio;
+
+    beforeEach(() => {
+      jest.spyOn(NativeSourceCode, 'getConstants').mockImplementation(() => ({
+        scriptURL: 'http://10.0.0.1:8081/main.bundle',
+      }));
+      // $FlowFixMe[incompatible-type] - Platform.OS needs to be read-only.
+      Platform.OS = 'ios';
+      PixelRatio = require('../../Utilities/PixelRatio').default;
+    });
+
+    it('resolves an asset once and returns a copy each time', () => {
+      const AssetSourceResolver = require('../AssetSourceResolver').default;
+      const defaultAsset = jest.spyOn(
+        AssetSourceResolver.prototype,
+        'defaultAsset',
+      );
+      const assetId = AssetRegistry.registerAsset(asset);
+
+      const first = resolveAssetSource(assetId);
+      const second = resolveAssetSource(assetId);
+
+      expect(second).toEqual(first);
+      expect(second).not.toBe(first);
+      expect(defaultAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not affected by changes to a returned source', () => {
+      const assetId = AssetRegistry.registerAsset(asset);
+      const first = resolveAssetSource(assetId);
+      if (first == null) {
+        throw new Error('Expected the asset to resolve');
+      }
+      const uri = first.uri;
+
+      expect(Reflect.set(first, 'uri', 'changed')).toBe(true);
+
+      expect(resolveAssetSource(assetId)?.uri).toBe(uri);
+    });
+
+    it('resolves again when the pixel ratio changes', () => {
+      const assetId = AssetRegistry.registerAsset(asset);
+      jest.spyOn(PixelRatio, 'get').mockReturnValue(2);
+      expect(resolveAssetSource(assetId)).toMatchObject({
+        scale: 2,
+        uri: 'http://10.0.0.1:8081/assets/module/a/logo@2x.png?platform=ios&hash=5b6f00f',
+      });
+
+      jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
+      expect(resolveAssetSource(assetId)).toMatchObject({
+        scale: 3,
+        uri: 'http://10.0.0.1:8081/assets/module/a/logo@3x.png?platform=ios&hash=5b6f00f',
+      });
+    });
+
+    it('reuses sources on Android', () => {
+      jest.spyOn(NativeSourceCode, 'getConstants').mockImplementation(() => ({
+        scriptURL: 'assets://Index.android.bundle',
+      }));
+      // $FlowFixMe[incompatible-type] - Platform.OS needs to be read-only.
+      Platform.OS = 'android';
+      const AssetSourceResolver = require('../AssetSourceResolver').default;
+      const defaultAsset = jest.spyOn(
+        AssetSourceResolver.prototype,
+        'defaultAsset',
+      );
+      const assetId = AssetRegistry.registerAsset(asset);
+
+      const first = resolveAssetSource(assetId);
+      const second = resolveAssetSource(assetId);
+
+      expect(first?.uri).toBe('module_a_logo');
+      expect(second).toEqual(first);
+      expect(second).not.toBe(first);
+      expect(defaultAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses a custom source transformer added after a source was reused', () => {
+      const assetId = AssetRegistry.registerAsset(asset);
+      resolveAssetSource(assetId);
+      resolveAssetSource(assetId);
+
+      resolveAssetSource.addCustomSourceTransformer(() => ({
+        __packager_asset: true,
+        width: 1,
+        height: 1,
+        uri: 'transformed',
+        scale: 1,
+      }));
+
+      expect(resolveAssetSource(assetId)?.uri).toBe('transformed');
+    });
+
+    it('resolves the default source each time a transformer returns null', () => {
+      const AssetSourceResolver = require('../AssetSourceResolver').default;
+      const defaultAsset = jest.spyOn(
+        AssetSourceResolver.prototype,
+        'defaultAsset',
+      );
+      const transformer = jest.fn(() => null);
+      resolveAssetSource.setCustomSourceTransformer(transformer);
+      const assetId = AssetRegistry.registerAsset(asset);
+
+      const first = resolveAssetSource(assetId);
+      const second = resolveAssetSource(assetId);
+
+      expect(second).toEqual(first);
+      expect(transformer).toHaveBeenCalledTimes(2);
+      expect(defaultAsset).toHaveBeenCalledTimes(2);
+    });
+
+    it('calls a custom source transformer every time', () => {
+      const transformer = jest.fn(resolver => resolver.defaultAsset());
+      resolveAssetSource.setCustomSourceTransformer(transformer);
+      const assetId = AssetRegistry.registerAsset(asset);
+
+      resolveAssetSource(assetId);
+      resolveAssetSource(assetId);
+
+      expect(transformer).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('source resolver can be customized', () => {
     beforeEach(() => {
       jest.spyOn(NativeSourceCode, 'getConstants').mockImplementation(() => ({

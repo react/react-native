@@ -46,12 +46,19 @@ internal object MountItemFactory {
   fun createPreAllocateViewMountItem(
       surfaceId: Int,
       reactTag: Int,
-      component: String,
+      fabricComponentName: String,
       props: ReadableMap,
       stateWrapper: StateWrapper?,
       isLayoutable: Boolean,
   ): MountItem =
-      PreAllocateViewMountItem(surfaceId, reactTag, component, props, stateWrapper, isLayoutable)
+      PreAllocateViewMountItem(
+          surfaceId,
+          reactTag,
+          fabricComponentName,
+          props,
+          stateWrapper,
+          isLayoutable,
+      )
 
   /** @return a [MountItem] that will be used to destroy views */
   @JvmStatic
@@ -59,14 +66,15 @@ internal object MountItemFactory {
       DestroyUnmountedViewMountItem(surfaceId, reactTag)
 
   /**
-   * @return a [MountItem] that will be read and execute a collection of MountItems serialized in
-   *   the int[] and Object[] received by parameter
+   * @return a [MountItem] that will read and execute a collection of MountItems serialized in the
+   *   int[] and Object[] buffers using the provided component name table snapshot
    */
   @JvmStatic
   fun createIntBufferBatchMountItem(
       surfaceId: Int,
       intBuf: IntArray,
       objBuf: Array<Any?>,
+      componentNames: Array<String>,
       commitNumber: Int,
-  ): MountItem = IntBufferBatchMountItem(surfaceId, intBuf, objBuf, commitNumber)
+  ): MountItem = IntBufferBatchMountItem(surfaceId, intBuf, objBuf, componentNames, commitNumber)
 }

@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @fantom_flags enableFabricCommitBranching:*
- * @fantom_flags enableNativeEventTargetEventDispatching:true
  * @fantom_flags enableImperativeEvents:*
  * @flow strict-local
  * @format
@@ -32,18 +31,12 @@ import {
 } from 'react-native';
 import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
-// The public imperative EventTarget API is not part of the static type of this
-// final class (it is only present at runtime, gated by feature flags), so we
-// cast to an interface with optional members to inspect/use it without Flow
-// errors. Optional members make this a valid upcast and let us assert both
-// presence (`'function'`) and absence (`'undefined'`).
+// The public imperative EventTarget API is gated at runtime. Read-only
+// optional members let these tests inspect its presence or absence.
 type MaybeEventTarget = interface {
-  addEventListener?: (type: string, callback: (event: Event) => void) => void,
-  removeEventListener?: (
-    type: string,
-    callback: (event: Event) => void,
-  ) => void,
-  dispatchEvent?: (event: Event) => boolean,
+  readonly addEventListener?: unknown,
+  readonly removeEventListener?: unknown,
+  readonly dispatchEvent?: unknown,
 };
 
 /* eslint-disable no-bitwise */
@@ -1355,6 +1348,17 @@ describe('ReactNativeElement', () => {
 
   describe('legacy methods', () => {
     describe('blur', () => {
+      let blurTextInputSpy: JestMockFn<Array<unknown>, void>;
+
+      beforeEach(() => {
+        // Fantom does not execute the native view command.
+        blurTextInputSpy = jest
+          .spyOn(TextInputState, 'blurTextInput')
+          .mockImplementation(() => {});
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
       test('blur() invokes TextInputState', () => {
         const root = Fantom.createRoot();
         const nodeRef = createRef<HostInstance>();
@@ -1365,21 +1369,27 @@ describe('ReactNativeElement', () => {
 
         const node = nullthrows(nodeRef.current);
 
-        const blurTextInput = jest.fn();
-
-        // We don't support view commands in Fantom yet, so we have to mock this.
-        TextInputState.blurTextInput = blurTextInput;
-
         Fantom.runTask(() => {
           node.blur();
         });
 
-        expect(blurTextInput).toHaveBeenCalledTimes(1);
-        expect(blurTextInput.mock.calls).toEqual([[node]]);
+        expect(blurTextInputSpy).toHaveBeenCalledTimes(1);
+        expect(blurTextInputSpy.mock.calls).toEqual([[node]]);
       });
     });
 
     describe('focus', () => {
+      let focusTextInputSpy: JestMockFn<Array<unknown>, void>;
+
+      beforeEach(() => {
+        // Fantom does not execute the native view command.
+        focusTextInputSpy = jest
+          .spyOn(TextInputState, 'focusTextInput')
+          .mockImplementation(() => {});
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
       test('focus() invokes TextInputState', () => {
         const root = Fantom.createRoot();
         const ref = createRef<HostInstance>();
@@ -1390,17 +1400,12 @@ describe('ReactNativeElement', () => {
 
         const node = nullthrows(ref.current);
 
-        const focusTextInput = jest.fn();
-
-        // We don't support view commands in Fantom yet, so we have to mock this.
-        TextInputState.focusTextInput = focusTextInput;
-
         Fantom.runTask(() => {
           node.focus();
         });
 
-        expect(focusTextInput).toHaveBeenCalledTimes(1);
-        expect(focusTextInput.mock.calls).toEqual([[node]]);
+        expect(focusTextInputSpy).toHaveBeenCalledTimes(1);
+        expect(focusTextInputSpy.mock.calls).toEqual([[node]]);
       });
     });
 
@@ -1425,6 +1430,21 @@ describe('ReactNativeElement', () => {
 
         expect(callback).toHaveBeenCalledTimes(1);
         expect(callback.mock.calls).toEqual([[10, 10, 100, 100, 10, 10]]);
+      });
+
+      it('component.measure(...) releases its callback when it throws', () => {
+        const root = Fantom.createRoot();
+        const ref = createRef<HostInstance>();
+        Fantom.runTask(() => {
+          root.render(<View ref={ref} />);
+        });
+
+        const node = nullthrows(ref.current);
+        expect(() =>
+          node.measure(() => {
+            throw new Error('measurement callback failed');
+          }),
+        ).toThrow('measurement callback failed');
       });
 
       it('unmounted.measure(...) does nothing', () => {
@@ -1664,8 +1684,8 @@ describe('ReactNativeElement', () => {
   });
 
   describe('imperative EventTarget API', () => {
-    // These tests run with `enableNativeEventTargetEventDispatching:true` and
-    // `enableImperativeEvents:*` (see the `@fantom_flags` pragmas). The public
+    // These tests run with `enableImperativeEvents:*` (see the
+    // `@fantom_flags` pragma). The public
     // EventTarget API is gated behind `enableImperativeEvents`: when it is off
     // the methods are removed from this final class, when it is on they are
     // available.
@@ -1736,7 +1756,7 @@ describe('ReactNativeElement', () => {
             root.render(<View ref={ref} />);
           });
 
-          const element = nullthrows(ref.current) as MaybeEventTarget;
+          const element = ensureInstance(ref.current, EventTarget);
           const listener = jest.fn();
 
           element.addEventListener?.('custom', listener);

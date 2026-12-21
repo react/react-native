@@ -13,20 +13,24 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.text.Layout
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.ClickableSpan
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.ColorInt
 import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.ReactCompoundView
 import com.facebook.react.uimanager.RootView
@@ -48,7 +52,9 @@ import kotlin.math.roundToInt
 @DoNotStrip
 internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), ReactCompoundView {
 
-  private var clickableSpans: List<ClickableSpan> = emptyList()
+  // Whether the text has a ClickableSpan. Only touch handling needs it, so it is found on first use
+  // rather than on every text update; null until then.
+  private var hasClickableSpansCache: Boolean? = null
   private var selection: TextSelection? = null
   private var lastFrameTimeNanos: Long = 0L
 
@@ -72,8 +78,11 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
           }
         }
 
-        clickableSpans =
-            effectiveValue?.layout?.text?.let { filterClickableSpans(it) } ?: emptyList()
+        hasClickableSpansCache = null
+        if (!TextUtils.equals(field?.sourceText, effectiveValue?.sourceText)) {
+          (ViewCompat.getAccessibilityDelegate(this) as? ReactTextViewAccessibilityDelegate)
+              ?.resetTextTraversal()
+        }
 
         field = effectiveValue
         invalidate()
@@ -97,6 +106,26 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     // hierarchy; internal rendering/hit-testing continues to use `layout.text` directly.
     @DoNotStrip get() = preparedLayout?.sourceText
 
+  override fun addExtraDataToAccessibilityNodeInfo(
+      info: AccessibilityNodeInfo,
+      extraDataKey: String,
+      arguments: Bundle?,
+  ) {
+    when {
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.O -> return
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+          extraDataKey == AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY &&
+          ReactNativeFeatureFlags.enablePreparedTextAccessibilityCharacterLocations() ->
+          PreparedTextAccessibilityGeometry.addCharacterLocations(
+              this,
+              preparedLayout,
+              info,
+              arguments,
+          )
+      else -> super.addExtraDataToAccessibilityNodeInfo(info, extraDataKey, arguments)
+    }
+  }
+
   init {
     // ViewGroup by default says only its children will draw
     setWillNotDraw(false)
@@ -105,11 +134,11 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
   fun recycleView() {
     BackgroundStyleApplicator.reset(this)
     overflow = Overflow.VISIBLE
-    clickableSpans = emptyList()
     selection = null
     selectionColor = null
     lastFrameTimeNanos = 0L
     preparedLayout = null
+    hasClickableSpansCache = null
   }
 
   override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -121,9 +150,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
 
   @OptIn(UnstableReactNativeAPI::class)
   override fun onDraw(canvas: Canvas) {
-    if (overflow != Overflow.VISIBLE) {
-      BackgroundStyleApplicator.clipToPaddingBox(this, canvas)
-    }
+    BackgroundStyleApplicator.updatePaddingBoxClip(this, canvas, overflow != Overflow.VISIBLE)
 
     super.onDraw(canvas)
     canvas.translate(
@@ -277,7 +304,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     }
 
     // Existing ClickableSpan handling
-    if (clickableSpans.isEmpty()) {
+    if (!hasClickableSpans()) {
       return super.onTouchEvent(event)
     }
 
@@ -300,6 +327,10 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
 
     return true
   }
+
+  private fun hasClickableSpans(): Boolean =
+      hasClickableSpansCache
+          ?: hasClickableSpan(preparedLayout?.layout?.text).also { hasClickableSpansCache = it }
 
   private fun findRootView(): RootView? {
     var p: ViewParent? = parent
@@ -413,7 +444,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
       direction: Int,
       previouslyFocusedRect: Rect?,
   ) {
-    if (clickableSpans.isNotEmpty() && !gainFocus) {
+    if (!gainFocus && selection != null) {
       clearSelection()
     }
     super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
@@ -475,21 +506,10 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
   private companion object {
     private val selectionPaint = Paint()
 
-    private fun filterClickableSpans(text: CharSequence): List<ClickableSpan> {
-      if (text !is Spanned) {
-        return emptyList()
-      }
-
-      val spans = ArrayList<ClickableSpan>()
-      var i = 0
-      while (i < text.length) {
-        val next = text.nextSpanTransition(i, text.length, ClickableSpan::class.java)
-        spans.addAll(text.getSpans(i, next, ClickableSpan::class.java))
-        i = next
-      }
-
-      return spans
-    }
+    private fun hasClickableSpan(text: CharSequence?): Boolean =
+        text is Spanned &&
+            text.isNotEmpty() &&
+            text.getSpans(0, text.length, ClickableSpan::class.java).isNotEmpty()
 
     /**
      * If the layout contains [StatefulSpan]s, returns a new [PreparedLayout] whose spannable has

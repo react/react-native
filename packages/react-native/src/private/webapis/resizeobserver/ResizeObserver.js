@@ -8,13 +8,12 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {ResizeObserverId} from './internals/ResizeObserverManager';
 import type ResizeObserverEntry from './ResizeObserverEntry';
 
 import ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import * as ResizeObserverManager from './internals/ResizeObserverManager';
 
 export type ResizeObserverCallback = (
@@ -159,6 +158,16 @@ export default class ResizeObserver {
    * Unobserves all observed `ReactNativeElement` targets.
    */
   disconnect(): void {
+    const resizeObserverId = this._resizeObserverId;
+    if (
+      resizeObserverId != null &&
+      ResizeObserverManager.disconnectIfLastObserver(resizeObserverId)
+    ) {
+      this._observationTargets.clear();
+      this._resizeObserverId = null;
+      return;
+    }
+
     for (const target of this._observationTargets.keys()) {
       this.unobserve(target);
     }
@@ -205,3 +214,5 @@ function normalizeBoxOption(
 
   return box;
 }
+
+setWebInterfaceToStringTag(ResizeObserver.prototype, 'ResizeObserver');

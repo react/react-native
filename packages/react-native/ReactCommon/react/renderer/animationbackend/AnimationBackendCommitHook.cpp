@@ -29,13 +29,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
     return newRootShadowNode;
   }
 
-  const auto& res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
-  auto& surfaceFamilies = res.first;
-  auto& updates = res.second;
-
-  if (surfaceFamilies.empty()) {
+  const auto res = animatedPropsRegistry_->getMap(shadowTree.getSurfaceId());
+  if (!res.first || res.first->empty() || !res.second) {
     return newRootShadowNode;
   }
+  const auto& surfaceFamilies = *res.first;
+  const auto& updates = *res.second;
   auto clonedRootShadowNode =
       std::static_pointer_cast<RootShadowNode>(newRootShadowNode->cloneMultiple(
           surfaceFamilies,
@@ -43,11 +42,12 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
               const ShadowNode& shadowNode,
               const ShadowNodeFragment& fragment) {
             auto newProps = ShadowNodeFragment::propsPlaceholder();
+            auto children = fragment.children;
             std::shared_ptr<BaseViewProps> viewProps = nullptr;
             if (auto updatesIter = updates.find(shadowNode.getTag());
                 updatesIter != updates.end() &&
                 surfaceFamilies.contains(shadowNode.getFamilyShared())) {
-              auto& snapshot = updatesIter->second;
+              const auto& snapshot = updatesIter->second;
               if (!snapshot->propNames.empty() || snapshot->rawProps) {
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
@@ -61,17 +61,26 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext, shadowNode.getProps(), {});
                 }
-                viewProps = std::const_pointer_cast<BaseViewProps>(
-                    std::static_pointer_cast<const BaseViewProps>(newProps));
+                if (!snapshot->propNames.empty()) {
+                  viewProps = std::const_pointer_cast<BaseViewProps>(
+                      std::dynamic_pointer_cast<const BaseViewProps>(newProps));
+                }
               }
 
-              for (const auto& propName : snapshot->propNames) {
-                updateProp(propName, *viewProps, *snapshot);
+              if (viewProps) {
+                for (const auto& propName : snapshot->propNames) {
+                  updateProp(propName, *viewProps, *snapshot);
+                }
+              }
+
+              if (snapshot->text) {
+                children =
+                    childrenWithText(shadowNode, fragment, *snapshot->text);
               }
             }
             return shadowNode.clone(
                 {.props = newProps,
-                 .children = fragment.children,
+                 .children = children,
                  .state = shadowNode.getState(),
                  .runtimeShadowNodeReference = true});
           }));

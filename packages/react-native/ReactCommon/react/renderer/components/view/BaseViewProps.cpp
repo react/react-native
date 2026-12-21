@@ -105,6 +105,9 @@ BaseViewProps::BaseViewProps(
               .block = "borderBlockColor",
               .blockEnd = "borderBlockEndColor",
               .blockStart = "borderBlockStartColor",
+              .inline_ = "borderInlineColor",
+              .inlineEnd = "borderInlineEndColor",
+              .inlineStart = "borderInlineStartColor",
               .all = "borderColor"},
           sourceProps.borderColors,
           {})),
@@ -142,6 +145,9 @@ BaseViewProps::BaseViewProps(
               .block = "borderBlockStyle",
               .blockEnd = "borderBlockEndStyle",
               .blockStart = "borderBlockStartStyle",
+              .inline_ = "borderInlineStyle",
+              .inlineEnd = "borderInlineEndStyle",
+              .inlineStart = "borderInlineStartStyle",
               .all = "borderStyle"},
           sourceProps.borderStyles,
           {})),
@@ -180,7 +186,7 @@ BaseViewProps::BaseViewProps(
           rawProps,
           "shadowOffset",
           sourceProps.shadowOffset,
-          {})),
+          Size{0, -3})),
       shadowOpacity(convertRawProp(
           context,
           rawProps,
@@ -192,7 +198,7 @@ BaseViewProps::BaseViewProps(
           rawProps,
           "shadowRadius",
           sourceProps.shadowRadius,
-          {})),
+          (Float)3)),
       cursor(
           convertRawProp(context, rawProps, "cursor", sourceProps.cursor, {})),
       boxShadow(convertRawProp(
@@ -327,6 +333,12 @@ BaseViewProps::BaseViewProps(
           rawProps,
           "removeClippedSubviews",
           sourceProps.removeClippedSubviews,
+          false)),
+      focusable(convertRawProp(
+          context,
+          rawProps,
+          "focusable",
+          sourceProps.focusable,
           false)) {}
 
 #define VIEW_EVENT_CASE(eventType)                      \
@@ -373,7 +385,7 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(transform);
     RAW_SET_PROP_SWITCH_CASE_BASIC(transformOrigin);
     RAW_SET_PROP_SWITCH_CASE_BASIC(backfaceVisibility);
-    RAW_SET_PROP_SWITCH_CASE_BASIC(shouldRasterize);
+    RAW_SET_PROP_SWITCH_CASE(shouldRasterize, "shouldRasterizeIOS");
     RAW_SET_PROP_SWITCH_CASE_BASIC(zIndex);
     RAW_SET_PROP_SWITCH_CASE_BASIC(pointerEvents);
     RAW_SET_PROP_SWITCH_CASE_BASIC(isolation);
@@ -384,6 +396,7 @@ void BaseViewProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(collapsable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(collapsableChildren);
     RAW_SET_PROP_SWITCH_CASE_BASIC(removeClippedSubviews);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(focusable);
     RAW_SET_PROP_SWITCH_CASE_BASIC(cursor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(outlineColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(outlineOffset);
@@ -513,18 +526,23 @@ static BorderRadii radiiPercentToPoint(
 }
 
 CascadedBorderWidths BaseViewProps::getBorderWidths() const {
+  auto pick = [](const yoga::Style::Length& value,
+                 const yoga::Style::Length& fallback) {
+    return optionalFloatFromYogaValue(value.isDefined() ? value : fallback);
+  };
+
   return CascadedBorderWidths{
       .left = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Left)),
-      .top = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Top)),
+      .top = pick(yogaStyle.border(yoga::Edge::Top), borderBlockStartWidth),
       .right = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Right)),
-      .bottom =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Bottom)),
-      .start = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Start)),
-      .end = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::End)),
+      .bottom = pick(yogaStyle.border(yoga::Edge::Bottom), borderBlockEndWidth),
+      .start =
+          pick(borderInlineStartWidth, yogaStyle.border(yoga::Edge::Start)),
+      .end = pick(borderInlineEndWidth, yogaStyle.border(yoga::Edge::End)),
       .horizontal =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Horizontal)),
+          pick(borderInlineWidth, yogaStyle.border(yoga::Edge::Horizontal)),
       .vertical =
-          optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::Vertical)),
+          pick(borderBlockWidth, yogaStyle.border(yoga::Edge::Vertical)),
       .all = optionalFloatFromYogaValue(yogaStyle.border(yoga::Edge::All)),
   };
 }

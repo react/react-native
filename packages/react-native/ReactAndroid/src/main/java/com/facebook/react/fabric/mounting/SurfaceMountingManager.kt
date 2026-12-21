@@ -39,6 +39,8 @@ import com.facebook.react.fabric.mounting.MountingManager.MountItemExecutor
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.JSResponderHandler
+import com.facebook.react.uimanager.AnimatedPropsApplier
+import com.facebook.react.uimanager.AnimatedTransform
 import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.IllegalViewOperationException
 import com.facebook.react.uimanager.ReactOverflowViewWithInset
@@ -51,6 +53,7 @@ import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.events.EventCategoryDef
+import com.facebook.react.views.view.ReactViewManager
 import com.facebook.systrace.Systrace
 import java.util.ArrayDeque
 import java.util.LinkedList
@@ -117,6 +120,18 @@ internal constructor(
   // This is to make sure direct manipulation result will not be overridden by React update.
   @ThreadConfined(ThreadConfined.UI)
   private val tagToSynchronousMountProps = SparseArrayCompat<MutableMap<String, Any>>()
+
+  // Overrides from the typed animated props path, kept typed until a React update needs them as
+  // props. Folded into [tagToSynchronousMountProps] by [flushTypedAnimatedOverride].
+  @ThreadConfined(ThreadConfined.UI)
+  private val tagToTypedAnimatedOverride = SparseArrayCompat<TypedAnimatedOverride>()
+
+  private class TypedAnimatedOverride {
+    var hasOpacity: Boolean = false
+    var opacity: Double = 0.0
+    var hasTransform: Boolean = false
+    val transform: AnimatedTransform = AnimatedTransform()
+  }
 
   @AnyThread
   public fun attachRootView(rootView: View, themedReactContext: ThemedReactContext) {
@@ -283,6 +298,7 @@ internal constructor(
       context = null
       onViewAttachMountItems.clear()
       tagToSynchronousMountProps.clear()
+      tagToTypedAnimatedOverride.clear()
       FLog.e(TAG, "Surface [$surfaceId] was stopped on SurfaceMountingManager.")
     }
 
@@ -335,7 +351,11 @@ internal constructor(
       logViewHierarchy(parentView, false)
     }
 
-    val currParentView = view.parent
+    var currParentView = view.parent
+    if (currParentView is ViewGroup && currParentView.indexOfChild(view) == -1) {
+      currParentView.endViewTransition(view)
+      currParentView = view.parent
+    }
     if (currParentView != null) {
       val actualParentId = if (currParentView is ViewGroup) currParentView.id else View.NO_ID
       ReactSoftExceptionLogger.logSoftException(
@@ -618,6 +638,7 @@ internal constructor(
 
   public fun storeSynchronousMountPropsOverride(reactTag: Int, props: ReadableMap) {
     if (ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) {
+      flushTypedAnimatedOverride(reactTag)
       val propsMap = getAnimatedPropsMap(props)
       val synchronousMountProps = tagToSynchronousMountProps[reactTag] ?: mutableMapOf()
       clearAnimatedNullPropsMapKeys(props, synchronousMountProps)
@@ -632,6 +653,69 @@ internal constructor(
 
   public fun updatePropsSynchronously(reactTag: Int, props: ReadableMap) {
     updateProps(reactTag, props, true)
+  }
+
+  /**
+   * Typed counterpart of [storeSynchronousMountPropsOverride] plus [updatePropsSynchronously] for
+   * opacity and transform ([transform] null when absent). Returns false when this view isn't
+   * covered by [AnimatedPropsApplier], so the caller can use the props map path instead.
+   *
+   * Unlike the map path, this leaves [ViewState.currentProps] as the last committed props instead
+   * of replacing them with the animated subset. Covered view managers don't read them in
+   * `updateState`.
+   */
+  @UiThread
+  internal fun updateAnimatedPropsTyped(
+      reactTag: Int,
+      hasOpacity: Boolean,
+      opacity: Double,
+      transform: AnimatedTransform?,
+  ): Boolean {
+    if (isStopped) {
+      return false
+    }
+    val viewState = getNullableViewState(reactTag) ?: return false
+    val view = viewState.view ?: return false
+    val viewManager = viewState.viewManager ?: return false
+    // Only the core `View` manager, not its subclasses. Before adding a manager, check that its
+    // `updateState` doesn't read props and that any extra work in its `setOpacity` override also
+    // happens on the typed path.
+    if (viewManager.javaClass != ReactViewManager::class.java) {
+      return false
+    }
+    if (!hasOpacity && transform == null) {
+      return true
+    }
+    if (ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) {
+      val override =
+          tagToTypedAnimatedOverride[reactTag]
+              ?: TypedAnimatedOverride().also { tagToTypedAnimatedOverride.put(reactTag, it) }
+      if (hasOpacity) {
+        override.hasOpacity = true
+        override.opacity = opacity
+      }
+      if (transform != null) {
+        override.transform.copyFrom(transform)
+        override.hasTransform = true
+      }
+    }
+    AnimatedPropsApplier.apply(viewManager, view, hasOpacity, opacity, transform)
+    return true
+  }
+
+  /** Moves a typed override into [tagToSynchronousMountProps], after any older map overrides. */
+  private fun flushTypedAnimatedOverride(reactTag: Int) {
+    val override = tagToTypedAnimatedOverride[reactTag] ?: return
+    tagToTypedAnimatedOverride.remove(reactTag)
+    val props =
+        tagToSynchronousMountProps[reactTag]
+            ?: mutableMapOf<String, Any>().also { tagToSynchronousMountProps.put(reactTag, it) }
+    if (override.hasOpacity) {
+      props[PROP_OPACITY] = override.opacity
+    }
+    if (override.hasTransform) {
+      props[PROP_TRANSFORM] = override.transform.toPropsList()
+    }
   }
 
   public fun updateProps(reactTag: Int, props: ReadableMap) {
@@ -657,6 +741,12 @@ internal constructor(
       return
     }
 
+    if (
+        ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid() &&
+            !shouldSkipSynchronousMountPropsOverride
+    ) {
+      flushTypedAnimatedOverride(reactTag)
+    }
     if (
         ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid() &&
             !shouldSkipSynchronousMountPropsOverride &&
@@ -1067,11 +1157,9 @@ internal constructor(
       return
     }
 
-    if (
-        ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid() &&
-            tagToSynchronousMountProps.containsKey(reactTag)
-    ) {
+    if (ReactNativeFeatureFlags.overrideBySynchronousMountPropsAtMountingAndroid()) {
       tagToSynchronousMountProps.remove(reactTag)
+      tagToTypedAnimatedOverride.remove(reactTag)
     }
 
     val viewState = getNullableViewState(reactTag)

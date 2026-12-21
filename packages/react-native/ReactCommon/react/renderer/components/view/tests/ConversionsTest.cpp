@@ -674,4 +674,13 @@ TEST(ConversionsTest, float_optional_undefined_for_string) {
   EXPECT_TRUE(result.isUndefined());
 }
 
+TEST(ConversionsTest, parses_vertical_text_cursor) {
+  Cursor cursor{};
+  fromRawValue(
+      PropsParserContext{-1, ContextContainer{}},
+      RawValue{folly::dynamic("vertical-text")},
+      cursor);
+  EXPECT_EQ(cursor, Cursor::VerticalText);
+}
+
 } // namespace facebook::react

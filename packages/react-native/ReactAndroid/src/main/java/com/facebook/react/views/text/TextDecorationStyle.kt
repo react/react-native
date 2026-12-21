@@ -15,7 +15,9 @@ import android.graphics.Path
 import android.os.Build
 import android.text.Layout
 import android.text.Spanned
+import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
+import com.facebook.react.views.text.internal.span.ReactForegroundColorSpan
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -133,11 +135,10 @@ private fun visibleTextEnd(layout: Layout): Int {
 
 /**
  * Shared decoration drawing entry point used by [ReactUnderlineSpan] and [ReactStrikethroughSpan].
- * Computes a density-aware stroke thickness, sets up a dedicated paint (to avoid mutating the
- * shared [Layout.getPaint]), iterates the visible lines of the run, and delegates each line to
- * [drawDecorationLine]. The caller-supplied [yOffsetForLine] computes the vertical position of the
- * decoration line on each visible line of text (underline vs strikethrough being the only
- * difference).
+ * Computes the stroke thickness, sets up a dedicated paint (to avoid mutating the shared
+ * [Layout.getPaint]), and delegates each visible line to [drawDecorationLine]. On API 29+, only a
+ * solid strikethrough uses the font's strikethrough thickness. [yOffsetForLine] determines the
+ * decoration's vertical position.
  */
 internal fun drawSpannedDecoration(
     start: Int,
@@ -146,6 +147,7 @@ internal fun drawSpannedDecoration(
     layout: Layout,
     color: Int,
     style: TextDecorationStyle,
+    isStrikethrough: Boolean = false,
     yOffsetForLine: (paint: Paint, baseline: Float, thickness: Float) -> Float,
 ) {
   if (layout.lineCount == 0) return
@@ -159,18 +161,24 @@ internal fun drawSpannedDecoration(
       if (color != Color.TRANSPARENT) {
         color
       } else {
-        // Look up the actual foreground color at the span position. layout.paint
-        // is the base paint whose color may differ from per-span foreground colors
-        // applied via ForegroundColorSpan (e.g., link text, colored text).
-        val spanned = layout.text as? Spanned
-        val fgSpans = spanned?.getSpans(start, start + 1, ForegroundColorSpan::class.java)
-        if (fgSpans != null && fgSpans.isNotEmpty()) fgSpans.last().foregroundColor
-        else textPaint.color
+        val fgSpan =
+            (layout.text as? Spanned)
+                ?.getSpans(start, start + 1, CharacterStyle::class.java)
+                ?.lastOrNull { it is ReactForegroundColorSpan || it is ForegroundColorSpan }
+        when (fgSpan) {
+          is ReactForegroundColorSpan -> fgSpan.foregroundColor
+          is ForegroundColorSpan -> fgSpan.foregroundColor
+          else -> textPaint.color
+        }
       }
   val thickness =
       if (style == TextDecorationStyle.SOLID || style == TextDecorationStyle.DOUBLE) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-          textPaint.underlineThickness
+          if (isStrikethrough && style == TextDecorationStyle.SOLID) {
+            textPaint.strikeThruThickness
+          } else {
+            textPaint.underlineThickness
+          }
         } else {
           textPaint.fontMetrics.descent * 0.1f
         }

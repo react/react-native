@@ -10,7 +10,7 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import {PerformanceObserverEntryList_public} from '../PerformanceObserver';
+import {PerformanceObserverEntryList} from '../PerformanceObserver';
 import * as Fantom from '@react-native/fantom';
 
 describe('PerformanceObserver', () => {
@@ -89,6 +89,52 @@ describe('PerformanceObserver', () => {
     expect(callback.mock.calls[0][1]).toBe(observer);
   });
 
+  describe('callback errors', () => {
+    const markName = 'observer-callback-error';
+    const measureName = 'pending-observer-delivery';
+    let markObserver: ?PerformanceObserver;
+    let measureObserver: ?PerformanceObserver;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      markObserver?.disconnect();
+      measureObserver?.disconnect();
+      performance.clearMarks(markName);
+      performance.clearMeasures(measureName);
+    });
+
+    it('logs the original error and still notifies other observers', () => {
+      const error = new Error('PerformanceObserver callback failed');
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+      const throwingObserver = new PerformanceObserver(() => {
+        throw error;
+      });
+      markObserver = throwingObserver;
+      const measureCallback = jest.fn();
+      const otherObserver = new PerformanceObserver(measureCallback);
+      measureObserver = otherObserver;
+
+      Fantom.runTask(() => {
+        throwingObserver.observe({type: 'mark'});
+        otherObserver.observe({type: 'measure'});
+        performance.mark(markName);
+        performance.measure(measureName, {start: markName});
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.lastCall[0]).toBe(error);
+      expect(measureCallback).toHaveBeenCalledTimes(1);
+      const entries: PerformanceObserverEntryList =
+        measureCallback.mock.lastCall[0];
+      expect(entries.getEntries().map(entry => entry.name)).toEqual([
+        measureName,
+      ]);
+    });
+  });
+
   // eslint-disable-next-line jest/no-disabled-tests
   it.skip('provides the same performance entry references from mark/measure to all observers', () => {
     const callback1 = jest.fn();
@@ -127,7 +173,6 @@ describe('PerformanceObserver', () => {
       const callback = jest.fn();
       const observer = new PerformanceObserver(callback);
 
-      // $FlowExpectedError[incompatible-call]
       expect(() => observer.observe()).toThrow(
         "Failed to execute 'observe' on 'PerformanceObserver': 1 argument required, but only 0 present.",
       );
@@ -170,7 +215,7 @@ describe('PerformanceObserver', () => {
   it('does NOT allow creating instances of PerformanceObserverEntryList directly', () => {
     expect(() => {
       // $FlowExpectedError[incompatible-type]
-      return new PerformanceObserverEntryList_public();
+      return new PerformanceObserverEntryList();
     }).toThrow(
       "Failed to construct 'PerformanceObserverEntryList': Illegal constructor",
     );

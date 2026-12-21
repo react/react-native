@@ -13,8 +13,11 @@
 const stringifySafe = require('../Utilities/stringifySafe').default;
 const invariant = require('invariant');
 
-type TransformObject = {[string]: unknown, ...};
+type TransformObject = {[key: string]: unknown, ...};
 type TransformArray = Array<TransformObject>;
+
+const TRANSFORM_FUNCTION_REGEX = /(\w+)\(([^)]+)\)/g;
+const ARGS_WITH_UNITS_REGEX = /([+-]?(?:\d+(?:\.\d*)?|\.\d+))([a-zA-Z]+|%)?/g;
 
 /**
  * Generate a transform matrix based on the provided transforms, and use that
@@ -27,11 +30,11 @@ type TransformArray = Array<TransformObject>;
 function processTransform(transform: TransformArray | string): TransformArray {
   let normalizedTransform;
   if (typeof transform === 'string') {
-    const regex = new RegExp(/(\w+)\(([^)]+)\)/g);
+    TRANSFORM_FUNCTION_REGEX.lastIndex = 0;
     const transformArray: TransformArray = [];
     let matches;
 
-    while ((matches = regex.exec(transform))) {
+    while ((matches = TRANSFORM_FUNCTION_REGEX.exec(transform))) {
       const {key, value} = _getKeyAndValueFromCSSTransform(
         matches[1],
         matches[2],
@@ -60,11 +63,15 @@ const _getKeyAndValueFromCSSTransform: (
   key,
   args,
 ) => {
-  const argsWithUnitsRegex = new RegExp(/([+-]?\d+(\.\d+)?)([a-zA-Z]+|%)?/g);
+  ARGS_WITH_UNITS_REGEX.lastIndex = 0;
+  const argsWithUnitsRegex = ARGS_WITH_UNITS_REGEX;
 
   switch (key) {
     case 'matrix':
-      return {key, value: args.match(/[+-]?\d+(\.\d+)?/g)?.map(Number)};
+      return {
+        key,
+        value: args.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)/g)?.map(Number),
+      };
     case 'translate':
     case 'translate3d':
       const parsedArgs = [];
@@ -73,7 +80,7 @@ const _getKeyAndValueFromCSSTransform: (
       let matches;
       while ((matches = argsWithUnitsRegex.exec(args))) {
         const value = Number(matches[1]);
-        const unitOfMeasurement = matches[3];
+        const unitOfMeasurement = matches[2];
 
         if (value !== 0 && !unitOfMeasurement) {
           missingUnitOfMeasurement = true;
@@ -125,7 +132,7 @@ const _getKeyAndValueFromCSSTransform: (
       }
 
       const value = Number(argMatches[1]);
-      const unitOfMeasurement = argMatches[3];
+      const unitOfMeasurement = argMatches[2];
 
       if (__DEV__) {
         invariant(
@@ -135,10 +142,19 @@ const _getKeyAndValueFromCSSTransform: (
         );
       }
 
-      return {key, value};
+      // The percentage unit is meaningful for translations, so keep it in the
+      // value instead of dropping it. A bare number is interpreted as points.
+      return {
+        key,
+        value:
+          unitOfMeasurement === '%' &&
+          (key === 'translateX' || key === 'translateY')
+            ? `${value}%`
+            : value,
+      };
 
     default:
-      return {key, value: !isNaN(args) ? Number(args) : args};
+      return {key, value: !isNaN(Number(args)) ? Number(args) : args};
   }
 };
 

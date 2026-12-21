@@ -12,15 +12,18 @@ import android.content.Context
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import com.facebook.react.R
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.HasElevatedDescendantCache
+import com.facebook.react.uimanager.PointerEvents
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +39,177 @@ class ReactViewGroupTest {
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
     context = Robolectric.buildActivity(Activity::class.java).create().get()
+  }
+
+  @After
+  fun tearDown() {
+    @Suppress("DEPRECATION")
+    com.facebook.react.config.ReactFeatureFlags.dispatchPointerEvents = false
+  }
+
+  @Test
+  fun `hover with pointer events - sends accessibility hover enter and exit`() {
+    enablePointerEvents()
+    val rvg = hoverableView()
+
+    assertThat(rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_ENTER, 10f))).isTrue()
+    assertThat(rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 20f))).isTrue()
+    assertThat(rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_EXIT, 20f))).isTrue()
+
+    assertThat(rvg.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+  }
+
+  @Test
+  fun `hover with pointer events - sends hover exit when the pointer moves out of the view`() {
+    enablePointerEvents()
+    val rvg = hoverableView()
+
+    rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 150f))
+
+    assertThat(rvg.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+  }
+
+  @Test
+  fun `hover with pointer events - a hovered child attributes the hover to its accessible parent`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val overlay = ReactViewGroup(parent.context)
+    parent.addView(overlay)
+    overlay.layout(0, 0, 100, 100)
+
+    assertThat(overlay.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_ENTER, 10f))).isTrue()
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `hover with pointer events - a child with pointerEvents none does not block the parent hover`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val overlay = ReactViewGroup(parent.context).apply { pointerEvents = PointerEvents.NONE }
+    parent.addView(overlay)
+    overlay.layout(0, 0, 100, 100)
+
+    assertThat(
+            parent.dispatchGenericMotionEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f)),
+        )
+        .isTrue()
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `hover with pointer events - a child under the pointer keeps the parent hover silent`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val label = View(parent.context)
+    parent.addView(label)
+    label.layout(0, 0, 50, 50)
+
+    parent.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    assertThat(parent.sentAccessibilityEvents).isEmpty()
+
+    parent.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 80f))
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `hover with pointer events - a view that cannot be a touch target sends no hover events`() {
+    enablePointerEvents()
+    val rvg = hoverableView()
+    rvg.pointerEvents = PointerEvents.BOX_NONE
+
+    assertThat(rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_ENTER, 10f))).isFalse()
+
+    assertThat(rvg.sentAccessibilityEvents).isEmpty()
+  }
+
+  @Test
+  fun `hover with pointer events - a view with no accessible ancestor sends enter once it becomes accessible`() {
+    enablePointerEvents()
+    val rvg = AccessibilityEventRecordingViewGroup(context)
+    rvg.layout(0, 0, 100, 100)
+
+    rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    assertThat(rvg.sentAccessibilityEvents).isEmpty()
+
+    rvg.contentDescription = "Button"
+    rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 20f))
+    rvg.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_EXIT, 20f))
+
+    assertThat(rvg.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+  }
+
+  @Test
+  fun `hover with pointer events - hover exit goes to the view that got hover enter`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val overlay = AccessibilityEventRecordingViewGroup(parent.context)
+    parent.addView(overlay)
+    overlay.layout(0, 0, 100, 100)
+
+    overlay.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    overlay.contentDescription = "Overlay"
+    overlay.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_EXIT, 10f))
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+    assertThat(overlay.sentAccessibilityEvents).isEmpty()
+  }
+
+  @Test
+  fun `hover with pointer events - recycling a hovered view sends the pending hover exit`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val overlay = ReactViewGroup(parent.context)
+    parent.addView(overlay)
+    overlay.layout(0, 0, 100, 100)
+
+    overlay.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    overlay.recycleView()
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+  }
+
+  @Test
+  fun `hover with pointer events - detaching a hovered view sends the pending hover exit`() {
+    enablePointerEvents()
+    val parent = hoverableView()
+    val overlay = ReactViewGroup(parent.context)
+    parent.addView(overlay)
+    overlay.layout(0, 0, 100, 100)
+
+    overlay.onHoverEvent(hoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f))
+    parent.removeView(overlay)
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
   }
 
   @Test
@@ -72,6 +246,41 @@ class ReactViewGroupTest {
   }
 
   @Test
+  fun `View clipping - removing a later child while clipping one does not crash`() {
+    val rvg = clippingViewGroup()
+    val clippedByScroll = TestView(context, 0)
+    val removed = TestView(context, 200)
+    val visible = TestView(context, 10)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 1)
+    rvg.addViewWithSubviewClippingEnabled(visible, 2)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(2)
+    assertThat(rvg.childCount).isEqualTo(1)
+    assertThat(rvg.getChildAt(0)).isSameAs(visible)
+  }
+
+  @Test
+  fun `View clipping - removing an earlier child while clipping the last one does not crash`() {
+    val rvg = clippingViewGroup()
+    val removed = TestView(context, 200)
+    val clippedByScroll = TestView(context, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 0)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 1)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(1)
+    assertThat(rvg.childCount).isEqualTo(0)
+  }
+
+  @Test
   fun `mix blend mode - drawing a child reads no sibling's blend mode`() {
     fun blendModeReadsPerChild(childCount: Int): Int {
       val rvg = ReactViewGroup(context)
@@ -98,8 +307,7 @@ class ReactViewGroupTest {
   }
 
   @Test
-  fun `auto offscreen compositing - true when flag on, alpha lt 1, and elevated descendant`() {
-    overrideAutoOffscreenFlag(true)
+  fun `auto offscreen compositing - true when alpha lt 1 and there is an elevated descendant`() {
     val rvg = ReactViewGroup(context)
     mount(rvg, elevatedChild())
     rvg.alpha = 0.5f
@@ -111,7 +319,6 @@ class ReactViewGroupTest {
     // Returning true at full opacity is what bakes the offscreen decision into the RenderNode, so a
     // later alpha change -- including a native-driver opacity animation -- composites uniformly. No
     // layer is actually allocated until alpha < 1, so this costs nothing while opaque.
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     mount(rvg, elevatedChild())
     rvg.alpha = 1f
@@ -120,7 +327,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - false when there is no elevated descendant`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     mount(rvg, View(context))
     rvg.alpha = 0.5f
@@ -128,17 +334,7 @@ class ReactViewGroupTest {
   }
 
   @Test
-  fun `auto offscreen compositing - false when flag is off`() {
-    overrideAutoOffscreenFlag(false)
-    val rvg = ReactViewGroup(context)
-    mount(rvg, elevatedChild())
-    rvg.alpha = 0.5f
-    assertThat(rvg.hasOverlappingRendering()).isFalse()
-  }
-
-  @Test
   fun `auto offscreen compositing - detects a nested elevated descendant`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     val inner = ReactViewGroup(context)
     inner.addView(elevatedChild())
@@ -149,7 +345,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - detects an elevated view inside a non-ReactViewGroup container`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     val container = FrameLayout(context)
     container.addView(elevatedChild())
@@ -160,7 +355,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - invalidation bubbles through a non-ReactViewGroup ancestor`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     val container = FrameLayout(context)
     val inner = ReactViewGroup(context)
@@ -177,7 +371,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - reflects an elevated child added after a prior query`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     rvg.alpha = 0.5f
     assertThat(rvg.hasOverlappingRendering()).isFalse()
@@ -187,7 +380,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - false once the elevated descendant is removed`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     val child = elevatedChild()
     mount(rvg, child)
@@ -198,7 +390,7 @@ class ReactViewGroupTest {
   }
 
   @Test
-  fun `needsOffscreenAlphaCompositing forces overlapping rendering regardless of flag`() {
+  fun `needsOffscreenAlphaCompositing forces overlapping rendering`() {
     val rvg = ReactViewGroup(context)
     rvg.setNeedsOffscreenAlphaCompositing(true)
     assertThat(rvg.hasOverlappingRendering()).isTrue()
@@ -206,7 +398,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - recycling a child invalidates the parent`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     val inner = ReactViewGroup(context)
     inner.addView(elevatedChild())
@@ -219,7 +410,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - counts an elevated descendant that is currently clipped out`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     rvg.left = 0
     rvg.right = 100
@@ -246,7 +436,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - invalidateAncestors refreshes an outer ReactViewGroup across a nested one`() {
-    overrideAutoOffscreenFlag(true)
     val outer = ReactViewGroup(context)
     val inner = ReactViewGroup(context)
     mount(outer, inner)
@@ -261,7 +450,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - invalidateElevatedDescendantCache reports whether it changed state`() {
-    overrideAutoOffscreenFlag(true)
     val rvg = ReactViewGroup(context)
     rvg.addView(elevatedChild())
     // Prime the cache.
@@ -274,7 +462,6 @@ class ReactViewGroupTest {
 
   @Test
   fun `auto offscreen compositing - invalidateAncestors short-circuits at an already-stale node`() {
-    overrideAutoOffscreenFlag(true)
     val outer = ReactViewGroup(context)
     val inner = ReactViewGroup(context)
     mount(outer, elevatedChild()) // direct elevated child, scanned first
@@ -290,6 +477,69 @@ class ReactViewGroupTest {
     assertThat(outer.hasOverlappingRendering()).isTrue()
   }
 
+  @Test
+  fun `removing a child from a zero-width view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing a child from a zero-height view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 91, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing all children from an empty-bounds view invalidates its ancestors once per child`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 2)
+
+    group.removeAllViews()
+
+    assertThat(root.invalidatedTargets).containsExactly(group, group)
+  }
+
+  @Test
+  fun `removing a child from a laid-out view adds no ancestor invalidation of its own`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).isEmpty()
+  }
+
+  private fun attachedInvalidationRecordingRoot(): DescendantInvalidationRecordingLayout {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val root = DescendantInvalidationRecordingLayout(activity)
+    activity.setContentView(root)
+    return root
+  }
+
+  private fun laidOutGroupWithChildren(
+      root: DescendantInvalidationRecordingLayout,
+      left: Int,
+      top: Int,
+      right: Int,
+      bottom: Int,
+      childCount: Int,
+  ): ReactViewGroup {
+    val group = ReactViewGroup(root.context)
+    root.addView(group)
+    group.layout(left, top, right, bottom)
+    repeat(childCount) { group.addView(ReactViewGroup(root.context)) }
+    root.invalidatedTargets.clear()
+    return group
+  }
+
   // Mirrors the ViewManager mount/unmount hooks: attach/detach the child, then refresh the cache.
   private fun mount(parent: ReactViewGroup, child: View) {
     parent.addView(child)
@@ -301,15 +551,71 @@ class ReactViewGroupTest {
     HasElevatedDescendantCache.invalidateAncestors(parent)
   }
 
-  private fun overrideAutoOffscreenFlag(enabled: Boolean) {
-    ReactNativeFeatureFlags.override(
-        object : ReactNativeFeatureFlagsDefaults() {
-          override fun enableAndroidAutoOffscreenCompositingForElevation(): Boolean = enabled
-        },
+  private fun elevatedChild(): View = View(context).apply { elevation = 10f }
+
+  private fun clippingViewGroup(): ReactViewGroup {
+    val rvg = ReactViewGroup(context)
+    rvg.left = 0
+    rvg.right = 100
+    rvg.top = 0
+    rvg.bottom = 100
+    FrameLayout(context).addView(rvg)
+    rvg.removeClippedSubviews = true
+    return rvg
+  }
+
+  // Stands in for a mount that runs synchronously while a child is being detached.
+  private fun ReactViewGroup.removeChildWhenDetached(detached: View, toRemove: View) {
+    setOnHierarchyChangeListener(
+        object : ViewGroup.OnHierarchyChangeListener {
+          override fun onChildViewAdded(parent: View, child: View) = Unit
+
+          override fun onChildViewRemoved(parent: View, child: View) {
+            if (child === detached) {
+              removeViewWithSubviewClippingEnabled(toRemove)
+            }
+          }
+        }
     )
   }
 
-  private fun elevatedChild(): View = View(context).apply { elevation = 10f }
+  private fun enablePointerEvents() {
+    @Suppress("DEPRECATION")
+    com.facebook.react.config.ReactFeatureFlags.dispatchPointerEvents = true
+  }
+
+  // Accessibility hover events are only sent from views attached to a window.
+  private fun hoverableView(): AccessibilityEventRecordingViewGroup {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val view =
+        AccessibilityEventRecordingViewGroup(activity).apply { contentDescription = "Button" }
+    activity.setContentView(view)
+    view.layout(0, 0, 100, 100)
+    return view
+  }
+
+  private fun hoverEvent(action: Int, position: Float): MotionEvent =
+      MotionEvent.obtain(0, 0, action, position, position, 0).apply {
+        source = InputDevice.SOURCE_MOUSE
+      }
+}
+
+private class AccessibilityEventRecordingViewGroup(context: Context) : ReactViewGroup(context) {
+  val sentAccessibilityEvents = mutableListOf<Int>()
+
+  override fun sendAccessibilityEvent(eventType: Int) {
+    sentAccessibilityEvents.add(eventType)
+    super.sendAccessibilityEvent(eventType)
+  }
+}
+
+private class DescendantInvalidationRecordingLayout(context: Context) : FrameLayout(context) {
+  val invalidatedTargets = mutableListOf<View>()
+
+  override fun onDescendantInvalidated(child: View, target: View) {
+    invalidatedTargets.add(target)
+    super.onDescendantInvalidated(child, target)
+  }
 }
 
 class TestView(context: Context, yPos: Int) : View(context) {

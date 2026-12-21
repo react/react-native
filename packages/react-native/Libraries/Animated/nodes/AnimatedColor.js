@@ -119,7 +119,6 @@ export function getRgbaValueAndNativeColor(
   nativeColor?: NativeColorValue,
 }> {
   const processedColor: RgbaValue | NativeColorValue =
-    // $FlowFixMe[incompatible-type] - Type is verified above
     processColor(value as ColorValue | RgbaValue) ?? defaultColor;
   if (isRgbaValue(processedColor)) {
     // $FlowFixMe[incompatible-type] - Type is verified above
@@ -179,10 +178,6 @@ export default class AnimatedColor extends AnimatedWithChildren {
    */
   setValue(value: RgbaValue | ColorValue): void {
     let shouldUpdateNodeConfig = false;
-    if (this.__isNative) {
-      const nativeTag = this.__getNativeTag();
-      NativeAnimatedAPI.setWaitingForIdentifier(nativeTag.toString());
-    }
 
     const processedColor: RgbaValue | NativeColorValue =
       processColor(value) ?? defaultColor;
@@ -216,7 +211,6 @@ export default class AnimatedColor extends AnimatedWithChildren {
           this.__getNativeConfig(),
         );
       }
-      NativeAnimatedAPI.unsetWaitingForIdentifier(nativeTag.toString());
     } else {
       flushValue(this);
     }

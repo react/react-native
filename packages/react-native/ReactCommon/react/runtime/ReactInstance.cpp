@@ -16,7 +16,9 @@
 #include <jsi/JSIDynamic.h>
 #include <jsi/hermes-interfaces.h>
 #include <jsi/instrumentation.h>
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
 #include <jsinspector-modern/HostTarget.h>
+#endif
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/performance/timeline/PerformanceEntryReporter.h>
 #include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
@@ -109,6 +111,12 @@ ReactInstance::ReactInstance(
         }
       };
 
+  auto taskErrorHandler = [jsErrorHandler = jsErrorHandler_](
+                              jsi::Runtime& runtime, jsi::JSError& error) {
+    jsErrorHandler->handleError(runtime, error, true);
+  };
+
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   if (parentInspectorTarget_ != nullptr) {
     auto executor = parentInspectorTarget_->executorFromThis();
 
@@ -127,10 +135,7 @@ ReactInstance::ReactInstance(
 
     runtimeScheduler_ = createRuntimeScheduler(
         bufferedRuntimeExecutorThatWaitsForInspectorSetup->asRuntimeExecutor(),
-        [jsErrorHandler = jsErrorHandler_](
-            jsi::Runtime& runtime, jsi::JSError& error) {
-          jsErrorHandler->handleError(runtime, error, true);
-        });
+        std::move(taskErrorHandler));
 
     // This code can execute from any thread, so we need to make sure we set up
     // the inspector logic in the right one. The callback executes immediately
@@ -150,13 +155,16 @@ ReactInstance::ReactInstance(
       bufferedRuntimeExecutorThatWaitsForInspectorSetup->flush();
     });
   } else {
-    runtimeScheduler_ = createRuntimeScheduler(
-        runtimeExecutor,
-        [jsErrorHandler = jsErrorHandler_](
-            jsi::Runtime& runtime, jsi::JSError& error) {
-          jsErrorHandler->handleError(runtime, error, true);
-        });
+    runtimeScheduler_ =
+        createRuntimeScheduler(runtimeExecutor, std::move(taskErrorHandler));
   }
+#else
+  (void)inspectorTarget_;
+  (void)runtimeInspectorTarget_;
+  (void)parentInspectorTarget_;
+  runtimeScheduler_ =
+      createRuntimeScheduler(runtimeExecutor, std::move(taskErrorHandler));
+#endif
 
   runtimeExecutor(
       [runtimeScheduler = runtimeScheduler_.get()](jsi::Runtime& runtime) {
@@ -185,6 +193,7 @@ ReactInstance::~ReactInstance() noexcept {
 }
 
 void ReactInstance::unregisterFromInspector() {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
   if (inspectorTarget_ != nullptr) {
     assert(runtimeInspectorTarget_);
     inspectorTarget_->unregisterRuntime(*runtimeInspectorTarget_);
@@ -194,6 +203,7 @@ void ReactInstance::unregisterFromInspector() {
 
     inspectorTarget_ = nullptr;
   }
+#endif
 }
 
 RuntimeExecutor ReactInstance::getUnbufferedRuntimeExecutor() noexcept {
@@ -309,6 +319,60 @@ void ReactInstance::loadScript(
       });
 }
 
+namespace {
+
+/*
+ * Calls a method on a JS module that has been registered with
+ * `registerCallableModule`, with the arguments that `addArgs` adds.
+ */
+template <typename AddArgs>
+void callCallableModuleMethod(
+    jsi::Runtime& runtime,
+    std::unordered_map<std::string, std::variant<jsi::Function, jsi::Object>>&
+        callableModules,
+    const std::string& moduleName,
+    const std::string& methodName,
+    const AddArgs& addArgs) {
+  TraceSection s(
+      "ReactInstance::callFunctionOnModule",
+      "moduleName",
+      moduleName,
+      "methodName",
+      methodName);
+  auto it = callableModules.find(moduleName);
+  if (it == callableModules.end()) {
+    std::ostringstream knownModules;
+    int i = 0;
+    for (it = callableModules.begin(); it != callableModules.end(); it++, i++) {
+      const char* space = (i > 0 ? ", " : " ");
+      knownModules << space << it->first;
+    }
+    throw jsi::JSError(
+        runtime,
+        "Failed to call into JavaScript module method " + moduleName + "." +
+            methodName +
+            "(). Module has not been registered as callable. Registered callable JavaScript modules (n = " +
+            std::to_string(callableModules.size()) + "):" + knownModules.str() +
+            ". Did you forget to call `registerCallableModule`?");
+  }
+
+  if (std::holds_alternative<jsi::Function>(it->second)) {
+    auto module =
+        std::get<jsi::Function>(it->second).call(runtime).asObject(runtime);
+    it->second = std::move(module);
+  }
+
+  auto& module = std::get<jsi::Object>(it->second);
+  auto method = module.getPropertyAsFunction(runtime, methodName.c_str());
+
+  std::vector<jsi::Value> jsArgs;
+  addArgs(jsArgs);
+  method.callWithThis(
+      runtime, module, (const jsi::Value*)jsArgs.data(), jsArgs.size());
+}
+
+} // namespace
+
 /*
  * Calls a method on a JS module that has been registered with
  * `registerCallableModule`. Used to invoke a JS function from platform code.
@@ -317,52 +381,51 @@ void ReactInstance::callFunctionOnModule(
     const std::string& moduleName,
     const std::string& methodName,
     folly::dynamic&& args) {
-  bufferedRuntimeExecutor_->execute([this,
-                                     moduleName = moduleName,
-                                     methodName = methodName,
-                                     args = std::move(args)](
-                                        jsi::Runtime& runtime) {
-    TraceSection s(
-        "ReactInstance::callFunctionOnModule",
-        "moduleName",
-        moduleName,
-        "methodName",
-        methodName);
-    auto it = callableModules_.find(moduleName);
-    if (it == callableModules_.end()) {
-      std::ostringstream knownModules;
-      int i = 0;
-      for (it = callableModules_.begin(); it != callableModules_.end();
-           it++, i++) {
-        const char* space = (i > 0 ? ", " : " ");
-        knownModules << space << it->first;
-      }
-      throw jsi::JSError(
-          runtime,
-          "Failed to call into JavaScript module method " + moduleName + "." +
-              methodName +
-              "(). Module has not been registered as callable. Registered callable JavaScript modules (n = " +
-              std::to_string(callableModules_.size()) +
-              "):" + knownModules.str() +
-              ". Did you forget to call `registerCallableModule`?");
-    }
+  if (moduleName.empty() || methodName.empty()) {
+    return;
+  }
+  bufferedRuntimeExecutor_->execute(
+      [this,
+       moduleName = moduleName,
+       methodName = methodName,
+       args = std::move(args)](jsi::Runtime& runtime) {
+        callCallableModuleMethod(
+            runtime,
+            callableModules_,
+            moduleName,
+            methodName,
+            [&](std::vector<jsi::Value>& jsArgs) {
+              jsArgs.reserve(args.size());
+              for (auto& arg : args) {
+                jsArgs.push_back(jsi::valueFromDynamic(runtime, arg));
+              }
+            });
+      });
+}
 
-    if (std::holds_alternative<jsi::Function>(it->second)) {
-      auto module =
-          std::get<jsi::Function>(it->second).call(runtime).asObject(runtime);
-      it->second = std::move(module);
-    }
-
-    auto& module = std::get<jsi::Object>(it->second);
-    auto method = module.getPropertyAsFunction(runtime, methodName.c_str());
-
-    std::vector<jsi::Value> jsArgs;
-    for (auto& arg : args) {
-      jsArgs.push_back(jsi::valueFromDynamic(runtime, arg));
-    }
-    method.callWithThis(
-        runtime, module, (const jsi::Value*)jsArgs.data(), jsArgs.size());
-  });
+void ReactInstance::callFunctionOnModule(
+    const std::string& moduleName,
+    const std::string& methodName,
+    ArgFactory&& argFactory) {
+  if (moduleName.empty() || methodName.empty()) {
+    return;
+  }
+  bufferedRuntimeExecutor_->execute(
+      [this,
+       moduleName = moduleName,
+       methodName = methodName,
+       argFactory = std::move(argFactory)](jsi::Runtime& runtime) {
+        callCallableModuleMethod(
+            runtime,
+            callableModules_,
+            moduleName,
+            methodName,
+            [&](std::vector<jsi::Value>& jsArgs) {
+              if (argFactory) {
+                argFactory(runtime, jsArgs);
+              }
+            });
+      });
 }
 
 void ReactInstance::registerSegment(
@@ -484,12 +547,6 @@ void ReactInstance::initializeRuntime(
 
     defineReadOnlyGlobal(
         runtime,
-        "RN$useAlwaysAvailableJSErrorHandling",
-        jsi::Value(
-            ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling()));
-
-    defineReadOnlyGlobal(
-        runtime,
         "RN$isRuntimeReady",
         jsi::Function::createFromHostFunction(
             runtime,
@@ -570,11 +627,8 @@ void ReactInstance::initializeRuntime(
 
               auto isFatal = isTruthy(runtime, args[1]);
 
-              if (!ReactNativeFeatureFlags::
-                      useAlwaysAvailableJSErrorHandling()) {
-                if (jsErrorHandler->isRuntimeReady()) {
-                  return jsi::Value(false);
-                }
+              if (jsErrorHandler->isRuntimeReady()) {
+                return jsi::Value(false);
               }
 
               auto jsError =

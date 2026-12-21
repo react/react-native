@@ -5,6 +5,7 @@ packages/react-native/flow/
 packages/react-native/sdks/
 packages/react-native/ReactAndroid/build
 packages/react-native/ReactAndroid/hermes-engine/build/
+packages/gradle-plugin/**/build/
 packages/react-native/Libraries/Renderer/*
 packages/react-native/Libraries/vendor/**/*
 node_modules/

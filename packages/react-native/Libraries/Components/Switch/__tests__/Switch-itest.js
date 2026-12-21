@@ -46,6 +46,30 @@ describe('Switch', () => {
     );
   });
 
+  it('lets disabled override accessibilityState.disabled', () => {
+    const root = render(
+      <Switch
+        value={false}
+        disabled={false}
+        accessibilityState={{disabled: true, busy: true}}
+      />,
+    );
+
+    expect(
+      root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+    ).toEqual(
+      <rn-androidSwitch accessibilityState="{disabled:false,selected:null,checked:None,busy:true,expanded:null}" />,
+    );
+  });
+
+  it('does not set accessibilityState when disabled is not set', () => {
+    const root = render(<Switch value={false} />);
+
+    expect(
+      root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+    ).toEqual(<rn-androidSwitch />);
+  });
+
   it('renders with track and thumb color props applied', () => {
     // Exercises the color-resolution path; the mounted switch still renders as
     // the native switch host.
@@ -86,5 +110,47 @@ describe('Switch', () => {
 
     expect(onValueChange).toHaveBeenCalledWith(true);
     expect(onChange).toHaveBeenCalled();
+  });
+
+  describe('web-style accessibility props', () => {
+    it('maps aria-label to accessibilityLabel', () => {
+      const root = render(<Switch value={false} aria-label="Wi-Fi" />);
+
+      expect(
+        root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+      ).toEqual(<rn-androidSwitch accessibilityLabel="Wi-Fi" />);
+    });
+
+    it('gives aria-label precedence over accessibilityLabel', () => {
+      const root = render(
+        <Switch
+          value={false}
+          aria-label="aria value"
+          accessibilityLabel="native value"
+        />,
+      );
+
+      expect(
+        root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+      ).toEqual(<rn-androidSwitch accessibilityLabel="aria value" />);
+    });
+
+    it('maps aria-disabled to accessibilityState', () => {
+      const root = render(<Switch value={false} aria-disabled={true} />);
+
+      expect(
+        root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
+      ).toEqual(
+        <rn-androidSwitch accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
+      );
+    });
+
+    it('maps id to nativeID', () => {
+      const root = render(<Switch value={false} id="wifi" />);
+
+      expect(root.getRenderedOutput({props: ['nativeID']}).toJSX()).toEqual(
+        <rn-androidSwitch nativeID="wifi" />,
+      );
+    });
   });
 });

@@ -24,7 +24,6 @@ const transform: BabelTransformer['transform'] = (
     ...args,
     plugins: [
       ...(args.plugins ?? []),
-      // $FlowExpectedError[untyped-import]
       require('./babel-plugins/inject-debugger-statements-in-tests'),
       ...(args.options.customTransformOptions?.collectCoverage === 'true'
         ? [
@@ -57,9 +56,11 @@ module.exports = {
     const cacheKeyParts = [
       MetroBabelTransformer.getCacheKey?.() ?? '',
       fs.readFileSync(__filename),
+      fs.readFileSync(require.resolve('./assetPlugin')),
       fs.readFileSync(
         require.resolve('./babel-plugins/inject-debugger-statements-in-tests'),
       ),
+      fs.readFileSync(require.resolve('./fantomTestFiles')),
     ];
     cacheKeyParts.forEach(part => key.update(part));
     return key.digest('hex');

@@ -539,6 +539,127 @@ TEST_F(CSSBackgroundImageTest, RadialGradientMultipleColorStops) {
   ASSERT_EQ(result, expected);
 }
 
+TEST_F(CSSBackgroundImageTest, ConicGradientWithAngleAndPosition) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "conic-gradient(from 45deg at 25% 75%, red 0deg, blue 180deg, red 100%)");
+  decltype(result) expected = CSSConicGradientFunction{
+      .from = CSSAngle{.degrees = 45.0f},
+      .position =
+          CSSRadialGradientPosition{
+              .top = CSSPercentage{.value = 75.0f},
+              .left = CSSPercentage{.value = 25.0f}},
+      .items = {
+          CSSConicColorStop{
+              .color = CSSColor{.r = 255, .g = 0, .b = 0, .a = 255},
+              .startPosition = CSSAngle{.degrees = 0.0f}},
+          CSSConicColorStop{
+              .color = CSSColor{.r = 0, .g = 0, .b = 255, .a = 255},
+              .startPosition = CSSAngle{.degrees = 180.0f}},
+          CSSConicColorStop{
+              .color = CSSColor{.r = 255, .g = 0, .b = 0, .a = 255},
+              .startPosition = CSSPercentage{.value = 100.0f}}}};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, ConicGradientWithTwoPositionColorStop) {
+  auto result =
+      parseCSSProperty<CSSBackgroundImage>("conic-gradient(red 0deg 360deg)");
+  decltype(result) expected = CSSConicGradientFunction{
+      .from = CSSAngle{.degrees = 0.0f},
+      .position =
+          CSSRadialGradientPosition{
+              .top = CSSPercentage{.value = 50.0f},
+              .left = CSSPercentage{.value = 50.0f}},
+      .items = {CSSConicColorStop{
+          .color = CSSColor{.r = 255, .g = 0, .b = 0, .a = 255},
+          .startPosition = CSSAngle{.degrees = 0.0f},
+          .endPosition = CSSAngle{.degrees = 360.0f}}}};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, ConicGradientPositionKeywordCombinations) {
+  const std::vector<std::pair<std::string, CSSRadialGradientPosition>>
+      testCases = {
+          {"conic-gradient(at top center, red, blue)",
+           {.top = CSSPercentage{.value = 0.0f},
+            .left = CSSPercentage{.value = 50.0f}}},
+          {"conic-gradient(at bottom center, red, blue)",
+           {.top = CSSPercentage{.value = 100.0f},
+            .left = CSSPercentage{.value = 50.0f}}},
+          {"conic-gradient(at center left, red, blue)",
+           {.top = CSSPercentage{.value = 50.0f},
+            .left = CSSPercentage{.value = 0.0f}}},
+          {"conic-gradient(at center right, red, blue)",
+           {.top = CSSPercentage{.value = 50.0f},
+            .left = CSSPercentage{.value = 100.0f}}}};
+
+  for (const auto& [input, expectedPosition] : testCases) {
+    const auto result = parseCSSProperty<CSSBackgroundImage>(input);
+    decltype(result) expected = CSSConicGradientFunction{
+        .from = CSSAngle{.degrees = 0.0f},
+        .position = expectedPosition,
+        .items = {
+            CSSConicColorStop{
+                .color = CSSColor{.r = 255, .g = 0, .b = 0, .a = 255}},
+            CSSConicColorStop{
+                .color = CSSColor{.r = 0, .g = 0, .b = 255, .a = 255}}}};
+    ASSERT_EQ(result, expected) << "Failed for input: " << input;
+  }
+}
+
+TEST_F(
+    CSSBackgroundImageTest,
+    ConicGradientRejectsInvalidNumericPositionOrdering) {
+  for (const auto& input : {
+           "conic-gradient(at 20px left, red, blue)",
+           "conic-gradient(at 20px right, red, blue)",
+           "conic-gradient(at top 20px, red, blue)",
+           "conic-gradient(at bottom 20px, red, blue)",
+       }) {
+    const auto result = parseCSSProperty<CSSBackgroundImage>(input);
+    ASSERT_TRUE(std::holds_alternative<std::monostate>(result))
+        << "Unexpectedly accepted: " << input;
+  }
+}
+
+TEST_F(CSSBackgroundImageTest, ConicGradientWithFourValuePosition) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "conic-gradient(at top 20px left 10px, red, blue)");
+  decltype(result) expected = CSSConicGradientFunction{
+      .from = CSSAngle{.degrees = 0.0f},
+      .position =
+          CSSRadialGradientPosition{
+              .top = CSSLength{.value = 20.0f, .unit = CSSLengthUnit::Px},
+              .left = CSSLength{.value = 10.0f, .unit = CSSLengthUnit::Px}},
+      .items = {
+          CSSConicColorStop{
+              .color = CSSColor{.r = 255, .g = 0, .b = 0, .a = 255}},
+          CSSConicColorStop{
+              .color = CSSColor{.r = 0, .g = 0, .b = 255, .a = 255}}}};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, ConicGradientRejectsInvalidThreeValuePosition) {
+  for (const auto& input : {
+           "conic-gradient(at right 10px top, red, blue)",
+           "conic-gradient(at top 20px left, red, blue)",
+           "conic-gradient(at left bottom 10%, red, blue)",
+           "conic-gradient(at center top 25%, red, blue)",
+           "conic-gradient(at right 25% center, red, blue)",
+           "conic-gradient(at top 25% center, red, blue)",
+           "conic-gradient(from 90deg at right 10px top, red, blue)",
+           "conic-gradient(at left top center, red, blue)",
+           "conic-gradient(at center 10px top, red, blue)",
+           "conic-gradient(at 10px left top, red, blue)",
+           "conic-gradient(at left 10px right, red, blue)",
+           "conic-gradient(at left 10px 20px, red, blue)",
+       }) {
+    const auto result = parseCSSProperty<CSSBackgroundImage>(input);
+    ASSERT_TRUE(std::holds_alternative<std::monostate>(result))
+        << "Unexpectedly accepted: " << input;
+  }
+}
+
 TEST_F(CSSBackgroundImageTest, InvalidGradientFunctionName) {
   const std::string input =
       "aoeusntial-gradient(red 0%, yellow 30%, green 60%, blue 100%)";
@@ -555,6 +676,158 @@ TEST_F(CSSBackgroundImageTest, RadialGradientNegativeRadius) {
     ASSERT_TRUE(std::holds_alternative<std::monostate>(result))
         << "Input should be invalid: " << input;
   }
+}
+
+TEST_F(CSSBackgroundImageTest, URLBasicUnquoted) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/image.png)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/image.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLDoubleQuoted) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(\"https://example.com/image.png\")");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/image.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLSingleQuoted) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url('https://example.com/image.png')");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/image.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLCaseInsensitive) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "UrL(https://example.com/image.png)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/image.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithQueryParams) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/image.png?size=Large&format=webp)");
+  decltype(result) expected = CSSURLFunction{
+      .url = "https://example.com/image.png?size=Large&format=webp"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithWhitespace) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(  https://example.com/image.png  )");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/image.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, MultipleURLs) {
+  auto result = parseCSSProperty<CSSBackgroundImageList>(
+      "url(https://example.com/bg1.png), url(https://example.com/bg2.png)");
+  decltype(result) expected = CSSBackgroundImageList{
+      {CSSURLFunction{.url = "https://example.com/bg1.png"},
+       CSSURLFunction{.url = "https://example.com/bg2.png"}}};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLMixedWithGradients) {
+  auto result = parseCSSProperty<CSSBackgroundImageList>(
+      "radial-gradient(circle at top left, red, blue), url(https://example.com/image.png), linear-gradient(to bottom, green, yellow)");
+  decltype(result) expected = CSSBackgroundImageList{
+      {CSSRadialGradientFunction{
+           .shape = CSSRadialGradientShape::Circle,
+           .size = CSSRadialGradientSizeKeyword::FarthestCorner,
+           .position =
+               CSSRadialGradientPosition{
+                   .top = CSSPercentage{.value = 0.0f},
+                   .left = CSSPercentage{.value = 0.0f}},
+           .items = {makeCSSColorStop(255, 0, 0), makeCSSColorStop(0, 0, 255)}},
+       CSSURLFunction{.url = "https://example.com/image.png"},
+       CSSLinearGradientFunction{
+           .direction =
+               CSSLinearGradientDirection{.value = CSSAngle{.degrees = 180.0f}},
+           .items = {
+               makeCSSColorStop(0, 128, 0), makeCSSColorStop(255, 255, 0)}}}};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLEmpty) {
+  auto result = parseCSSProperty<CSSBackgroundImage>("url()");
+  decltype(result) expected = CSSURLFunction{.url = ""};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLEmptyQuoted) {
+  auto result = parseCSSProperty<CSSBackgroundImage>("url(\"\")");
+  decltype(result) expected = CSSURLFunction{.url = ""};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithPort) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(http://localhost:8081/assets/bunny.png)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "http://localhost:8081/assets/bunny.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithNumericQueryValues) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/x.png?w=100&h=200)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/x.png?w=100&h=200"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithNumericPathSegment) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/img/2024/photo.png)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/img/2024/photo.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithPercentEncoding) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/my%20file.png)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/my%20file.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLQuotedWithPort) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(\"http://localhost:8081/1.png\")");
+  decltype(result) expected =
+      CSSURLFunction{.url = "http://localhost:8081/1.png"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLQuotedWithNumericQueryValues) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url('https://example.com/x.png?w=100&h=200')");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/x.png?w=100&h=200"};
+  ASSERT_EQ(result, expected);
+}
+
+TEST_F(CSSBackgroundImageTest, URLBadUrlIsInvalid) {
+  // Whitespace inside an unquoted url yields a <bad-url-token>.
+  auto result = parseCSSProperty<CSSBackgroundImage>("url(my file.png)");
+  ASSERT_TRUE(std::holds_alternative<std::monostate>(result));
+}
+
+TEST_F(CSSBackgroundImageTest, URLWithFragment) {
+  auto result = parseCSSProperty<CSSBackgroundImage>(
+      "url(https://example.com/sprite.svg#icon)");
+  decltype(result) expected =
+      CSSURLFunction{.url = "https://example.com/sprite.svg#icon"};
+  ASSERT_EQ(result, expected);
 }
 
 } // namespace facebook::react

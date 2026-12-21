@@ -116,28 +116,12 @@ const getPreset = (src, options, babel) => {
     transformProfile === 'hermes-stable' ||
     transformProfile === 'hermes-canary';
 
-  // We enable regenerator in Hermes V1 dev builds for the time being because
-  // Hermes V1 doesn't yet fully support debugging native generators.
-  // (e.g. - it's not possible to inspect local variables when paused in a
-  // generator).
-  //
-  // Use native generators in release mode because it has already yielded perf
-  // wins. The next release of Hermes V1 will close this gap, so this won't
-  // be permanent.
-  const enableRegenerator = isHermesProfile && dev;
-
-  // Preserve class syntax and related features for Hermes V1 profiles.
+  // Preserve class syntax, including fields, private elements and static
+  // blocks, for Hermes V1 profiles.
   const preserveClasses = isHermesProfile;
 
-  // Private fields can only be preserved when the surrounding class syntax is
-  // also preserved. Babel's class transform requires the private transforms.
-  const preserveClassPrivate =
-    preserveClasses &&
-    TRUE_VALS.has(
-      options.customTransformOptions?.unstable_preserveClassPrivate,
-    );
-
-  // Preserve async/await syntax if the experiment is enabled.
+  // Preserve async/await syntax if the experiment is enabled. Async generators
+  // are still lowered: Hermes compiles them only behind a compiler flag.
   const preserveAsync = TRUE_VALS.has(
     options.customTransformOptions?.unstable_preserveAsync,
   );
@@ -155,20 +139,10 @@ const getPreset = (src, options, babel) => {
   const enableBabelRuntime =
     options.enableBabelRuntime ?? babel?.caller(getEnableBabelRuntime) ?? true;
 
-  // When @babel/plugin-transform-runtime is disabled, generators and async
-  // functions are lowered by @babel/plugin-transform-regenerator, which cannot
-  // handle destructuring patterns inside them (e.g. `const {a} = await x()`).
-  const usesRegeneratorTransform =
-    enableRegenerator && enableBabelRuntime === false;
-
   // Preserve destructuring syntax by default, as Hermes supports it natively.
-  // It is still transformed when the regenerator transform is in use, because
-  // that transform requires destructuring to be lowered first.
-  const preserveDestructuring =
-    !usesRegeneratorTransform &&
-    TRUE_VALS.has(
-      options.customTransformOptions?.unstable_preserveDestructuring ?? true,
-    );
+  const preserveDestructuring = TRUE_VALS.has(
+    options.customTransformOptions?.unstable_preserveDestructuring ?? true,
+  );
 
   const isNull = src == null;
   const hasClass = isNull || src.indexOf('class') !== -1;
@@ -203,6 +177,11 @@ const getPreset = (src, options, babel) => {
   if (!disableImportExportTransform) {
     extraPlugins.push(
       [require('@babel/plugin-proposal-export-default-from')],
+      // Defers evaluating `import defer * as ns` modules within the CommonJS
+      // transform. A caller that lowers imports itself sees the declaration.
+      // It treats any other import of the same module as eager, so it must run
+      // after the TypeScript transform has removed type-only imports.
+      [require('@babel/plugin-proposal-import-defer')],
       [
         require('@babel/plugin-transform-modules-commonjs'),
         {
@@ -222,13 +201,10 @@ const getPreset = (src, options, babel) => {
     extraPlugins.push([require('@babel/plugin-transform-classes')]);
   }
 
-  extraPlugins.push([
-    require('@babel/plugin-transform-named-capturing-groups-regex'),
-  ]);
-  // Needed for regenerator
-  if (enableRegenerator) {
+  // Hermes V1 supports named capture groups natively.
+  if (!isHermesProfile) {
     extraPlugins.push([
-      require('@babel/plugin-transform-optional-catch-binding'),
+      require('@babel/plugin-transform-named-capturing-groups-regex'),
     ]);
   }
 
@@ -238,11 +214,15 @@ const getPreset = (src, options, babel) => {
       {useBuiltIns: true},
     ]);
   }
-  if (!preserveAsync && (isNull || src.indexOf('async') !== -1)) {
+  if (isNull || src.indexOf('async') !== -1) {
     extraPlugins.push([
       require('@babel/plugin-transform-async-generator-functions'),
     ]);
-    extraPlugins.push([require('@babel/plugin-transform-async-to-generator')]);
+    if (!preserveAsync) {
+      extraPlugins.push([
+        require('@babel/plugin-transform-async-to-generator'),
+      ]);
+    }
   }
   if (
     isNull ||
@@ -251,39 +231,9 @@ const getPreset = (src, options, babel) => {
   ) {
     extraPlugins.push([require('@babel/plugin-transform-react-display-name')]);
   }
-  // This is also needed for regenerator
-  if (enableRegenerator && (isNull || src.indexOf('?.') !== -1)) {
-    extraPlugins.push([
-      require('@babel/plugin-transform-optional-chaining'),
-      {loose: true},
-    ]);
-  }
-  // This is also needed for regenerator
-  if (enableRegenerator && (isNull || src.indexOf('??') !== -1)) {
-    extraPlugins.push([
-      require('@babel/plugin-transform-nullish-coalescing-operator'),
-      {loose: true},
-    ]);
-  }
 
   if (dev && !options.disableDeepImportWarnings) {
     firstPartyPlugins.push([require('../plugin-warn-on-deep-imports.js')]);
-  }
-
-  if (dev && !options.useTransformReactJSXExperimental) {
-    extraPlugins.push([require('@babel/plugin-transform-react-jsx-source')]);
-    extraPlugins.push([require('@babel/plugin-transform-react-jsx-self')]);
-  }
-
-  if (
-    enableRegenerator &&
-    (isNull || (src.indexOf('for') !== -1 && src.indexOf('of') !== -1))
-  ) {
-    // Needed for regenerator
-    extraPlugins.push([
-      require('@babel/plugin-transform-for-of'),
-      {loose: true},
-    ]);
   }
 
   if (enableBabelRuntime !== false) {
@@ -298,16 +248,20 @@ const getPreset = (src, options, babel) => {
       require('@babel/plugin-transform-runtime'),
       {
         helpers: true,
-        regenerator: enableRegenerator,
+        regenerator: false,
         ...(isVersion && {version: enableBabelRuntime}),
         ...(babelRuntimeModuleName != null && {
           moduleName: babelRuntimeModuleName,
         }),
       },
     ]);
-  } else if (enableRegenerator) {
-    extraPlugins.push([require('@babel/plugin-transform-regenerator')]);
   }
+
+  const flowParserPluginOptions = {
+    parseLangTypes: 'flow',
+    reactRuntimeTarget: '19',
+    ...options.hermesParserOptions,
+  };
 
   return {
     comments: false,
@@ -316,28 +270,29 @@ const getPreset = (src, options, babel) => {
       // the flow strip types plugin must go BEFORE class properties!
       // there'll be a test case that fails if you don't.
       {
-        plugins: [require('@babel/plugin-transform-flow-strip-types')],
+        plugins: [
+          [require('babel-plugin-transform-flow-enums')],
+          [require('@babel/plugin-transform-flow-strip-types')],
+        ],
       },
       {
+        parserOpts: {
+          // The mode `flow-parser/babel-plugin` uses when this is unset.
+          flow:
+            (flowParserPluginOptions.parseLangTypes ?? 'all') === 'all'
+              ? 'all'
+              : 'detect',
+        },
         plugins: [
-          [
-            require('flow-parser/babel-plugin'),
-            {
-              parseLangTypes: 'flow',
-              reactRuntimeTarget: '19',
-              ...options.hermesParserOptions,
-            },
-          ],
-          [require('babel-plugin-transform-flow-enums')],
+          [require('flow-parser/babel-plugin'), flowParserPluginOptions],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),
           ...(preserveClasses
             ? []
-            : [[require('@babel/plugin-transform-class-properties'), {loose}]]),
-          ...(preserveClassPrivate
-            ? []
             : [
+                [require('@babel/plugin-transform-class-properties'), {loose}],
+                [require('@babel/plugin-transform-class-static-block')],
                 [require('@babel/plugin-transform-private-methods'), {loose}],
                 [
                   require('@babel/plugin-transform-private-property-in-object'),
@@ -347,7 +302,9 @@ const getPreset = (src, options, babel) => {
           [require('@babel/plugin-syntax-dynamic-import')],
           [require('@babel/plugin-syntax-export-default-from')],
           ...passthroughSyntaxPlugins,
-          [require('@babel/plugin-transform-unicode-regex')],
+          ...(isHermesProfile
+            ? [[require('@babel/plugin-transform-unicode-property-regex')]]
+            : [[require('@babel/plugin-transform-unicode-regex')]]),
         ],
       },
       {

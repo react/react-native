@@ -13,9 +13,11 @@
 #include <React/MapBuffer.h>
 #include <fbjni/fbjni.h>
 #include <folly/dynamic.h>
+#include <react/renderer/core/EventQueue.h>
 #endif
 
 #include <react/renderer/core/ShadowNodeFamily.h>
+#include <atomic>
 
 namespace facebook::react {
 
@@ -39,6 +41,13 @@ class State {
   explicit State(StateData::Shared data, ShadowNodeFamily::Weak family);
 
  public:
+  /*
+   * Copies every member, as the implicit copy operations would if
+   * `isObsolete_` were not atomic.
+   */
+  State(const State &other);
+  State &operator=(const State &other);
+
   virtual ~State() = default;
 
   /*
@@ -68,7 +77,9 @@ class State {
   virtual folly::dynamic getDynamic() const = 0;
   virtual MapBuffer getMapBuffer() const = 0;
   virtual jni::local_ref<jobject> getJNIReference() const = 0;
-  virtual void updateState(folly::dynamic &&data) const = 0;
+  virtual void updateState(
+      folly::dynamic &&data,
+      EventQueue::UpdateMode updateMode = EventQueue::UpdateMode::Asynchronous) const = 0;
 #endif
 
  protected:
@@ -99,11 +110,11 @@ class State {
 
   /*
    * Indicates that the state was committed once and then was replaced by a
-   * newer one.
-   * To be used by `StateCoordinator` only.
-   * Protected by mutex inside `StateCoordinator`.
+   * newer one. `ShadowNodeFamily::setMostRecentState` sets it under the
+   * family's mutex, and it never goes back to false. Readers load it without
+   * the mutex and lock the mutex only to read the newer state.
    */
-  mutable bool isObsolete_{false};
+  mutable std::atomic<bool> isObsolete_{false};
 
   /*
    * Revision of the State object.

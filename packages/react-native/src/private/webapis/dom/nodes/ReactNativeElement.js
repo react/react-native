@@ -8,8 +8,6 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {
   InternalInstanceHandle,
   ViewConfig,
@@ -30,6 +28,10 @@ import {create as createAttributePayload} from '../../../../../Libraries/ReactNa
 import warnForStyleProps from '../../../../../Libraries/ReactNative/ReactFabricPublicInstance/warnForStyleProps';
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
 import {getEventTypePropName} from '../../../renderer/events/ReactNativeEventTypeMapping';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
 import {
   getBubbledPropName,
   getCapturedPropName,
@@ -44,6 +46,9 @@ import {
 } from './internals/NodeInternals';
 import ReadOnlyElement, {getBoundingClientRect} from './ReadOnlyElement';
 import NativeDOM from './specs/NativeDOM';
+
+const ReadOnlyElementBase: typeof ReadOnlyElement =
+  getInternalConstructor(ReadOnlyElement);
 
 const noop = () => {};
 
@@ -67,7 +72,7 @@ const noop = () => {};
 // we then discard to create a new one.
 
 /** @build-types protected-constructor */
-class ReactNativeElement extends ReadOnlyElement {
+class ReactNativeElement extends ReadOnlyElementBase {
   // These need to be accessible from `ReactFabricPublicInstanceUtils`.
   __nativeTag: number;
   __internalInstanceHandle: InstanceHandle;
@@ -89,12 +94,14 @@ class ReactNativeElement extends ReadOnlyElement {
     this.__viewConfig = viewConfig;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get offsetHeight(): number {
     return Math.round(
       getBoundingClientRect(this, {includeTransform: false}).height,
     );
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get offsetLeft(): number {
     const node = getNativeElementReference(this);
 
@@ -106,6 +113,7 @@ class ReactNativeElement extends ReadOnlyElement {
     return 0;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get offsetParent(): ReadOnlyElement | null {
     const node = getNativeElementReference(this);
 
@@ -128,6 +136,7 @@ class ReactNativeElement extends ReadOnlyElement {
     return null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get offsetTop(): number {
     const node = getNativeElementReference(this);
 
@@ -139,6 +148,7 @@ class ReactNativeElement extends ReadOnlyElement {
     return 0;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get offsetWidth(): number {
     return Math.round(
       getBoundingClientRect(this, {includeTransform: false}).width,
@@ -285,7 +295,6 @@ class ReactNativeElement extends ReadOnlyElement {
   // pre-resolved on the event during construction. Reading them directly
   // avoids the `getEventTypePropName(eventType, isCapture)` hash lookup per
   // ancestor per phase.
-  // $FlowExpectedError[unsupported-syntax]
   // $FlowFixMe[illegal-key]
   [EVENT_TARGET_GET_DECLARATIVE_LISTENER_KEY](
     event: Event,
@@ -341,38 +350,47 @@ function replaceConstructorWithoutSuper(
   return ReactNativeElement;
 }
 
-export default replaceConstructorWithoutSuper(
+const ReactNativeElementConstructor = replaceConstructorWithoutSuper(
   ReactNativeElement,
 ) as typeof ReactNativeElement;
 
-export const ReactNativeElement_public: typeof ReactNativeElement =
-  // $FlowExpectedError[incompatible-type]
-  function HTMLElement() {
-    throw new TypeError(
-      "Failed to construct 'HTMLElement': Nodes cannot be imperatively created in React Native",
-    );
-  };
+export function createReactNativeElement(
+  tag: number,
+  viewConfig: ViewConfig,
+  internalInstanceHandle: InstanceHandle,
+  ownerDocument: ReactNativeDocument,
+): ReactNativeElement {
+  return new ReactNativeElementConstructor(
+    tag,
+    viewConfig,
+    internalInstanceHandle,
+    ownerDocument,
+  );
+}
 
-// $FlowExpectedError[prop-missing]
-ReactNativeElement_public.prototype = ReactNativeElement.prototype;
+export default withIllegalConstructor(
+  ReactNativeElementConstructor,
+  'HTMLElement',
+  'Nodes cannot be imperatively created in React Native',
+) as typeof ReactNativeElement;
 
 // The public imperative EventTarget API (`addEventListener`,
-// `removeEventListener`, `dispatchEvent`) is only inherited by this final class
-// when `enableNativeEventTargetEventDispatching` is enabled (which makes
-// `ReadOnlyNode` extend `EventTarget`). Until that public API is finalized, it
-// is gated behind `enableImperativeEvents`: when off we remove those methods
-// from this final class. Native/internal event dispatch does not rely on these
-// public methods, so removing them is safe.
-if (
-  ReactNativeFeatureFlags.enableNativeEventTargetEventDispatching() &&
-  !ReactNativeFeatureFlags.enableImperativeEvents()
-) {
-  const prototype: interface {
-    addEventListener?: unknown,
-    removeEventListener?: unknown,
-    dispatchEvent?: unknown,
-  } = ReactNativeElement.prototype;
-  prototype.addEventListener = undefined;
-  prototype.removeEventListener = undefined;
-  prototype.dispatchEvent = undefined;
+// `removeEventListener`, `dispatchEvent`) is gated behind
+// `enableImperativeEvents` until it is finalized. Native/internal event
+// dispatch does not rely on these public methods.
+if (!ReactNativeFeatureFlags.enableImperativeEvents()) {
+  for (const method of [
+    'addEventListener',
+    'removeEventListener',
+    'dispatchEvent',
+  ]) {
+    Object.defineProperty(ReactNativeElement.prototype, method, {
+      value: undefined,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
 }
+
+setWebInterfaceToStringTag(ReactNativeElement.prototype, 'HTMLElement');

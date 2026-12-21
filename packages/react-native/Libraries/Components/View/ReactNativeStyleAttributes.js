@@ -12,7 +12,9 @@ import type {AnyAttributeType} from '../../Renderer/shims/ReactNativeTypes';
 
 import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/ReactNativeFeatureFlags';
 import processAspectRatio from '../../StyleSheet/processAspectRatio';
-import processBackgroundImage from '../../StyleSheet/processBackgroundImage';
+import processBackgroundImage, {
+  processBackgroundImageAssets,
+} from '../../StyleSheet/processBackgroundImage';
 import processBackgroundPosition from '../../StyleSheet/processBackgroundPosition';
 import processBackgroundRepeat from '../../StyleSheet/processBackgroundRepeat';
 import processBackgroundSize from '../../StyleSheet/processBackgroundSize';
@@ -45,7 +47,7 @@ export const boxShadowAttribute: AnyAttributeType = nativeCSSParsing
   : {process: processBoxShadow};
 
 export const backgroundImageAttribute: AnyAttributeType = nativeCSSParsing
-  ? true
+  ? {process: processBackgroundImageAssets}
   : {process: processBackgroundImage};
 
 export const backgroundSizeAttribute: AnyAttributeType = nativeCSSParsing
@@ -80,7 +82,7 @@ export const aspectRatioAttribute: AnyAttributeType = nativeCSSParsing
   ? true
   : {process: processAspectRatio};
 
-const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
+const ReactNativeStyleAttributes: {[key: string]: AnyAttributeType, ...} = {
   /**
    * Layout
    */
@@ -88,8 +90,14 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
   alignItems: true,
   alignSelf: true,
   aspectRatio: aspectRatioAttribute,
+  borderBlockEndWidth: true,
+  borderBlockStartWidth: true,
+  borderBlockWidth: true,
   borderBottomWidth: true,
   borderEndWidth: true,
+  borderInlineEndWidth: true,
+  borderInlineStartWidth: true,
+  borderInlineWidth: true,
   borderLeftWidth: true,
   borderRightWidth: true,
   borderStartWidth: true,
@@ -241,6 +249,9 @@ const ReactNativeStyleAttributes: {[string]: AnyAttributeType, ...} = {
   borderEndColor: colorAttribute,
   borderEndEndRadius: true,
   borderEndStartRadius: true,
+  borderInlineColor: colorAttribute,
+  borderInlineEndColor: colorAttribute,
+  borderInlineStartColor: colorAttribute,
   borderLeftColor: colorAttribute,
   borderRadius: true,
   borderRightColor: colorAttribute,

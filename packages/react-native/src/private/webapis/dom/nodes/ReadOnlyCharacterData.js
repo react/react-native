@@ -8,24 +8,34 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
+import type {InstanceHandle} from './internals/NodeInternals';
+import type ReactNativeDocument from './ReactNativeDocument';
 import type ReadOnlyElement from './ReadOnlyElement';
 
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
 import {getNativeTextReference} from './internals/NodeInternals';
 import {getElementSibling} from './internals/Traversal';
 import ReadOnlyNode from './ReadOnlyNode';
 import NativeDOM from './specs/NativeDOM';
 
-export default class ReadOnlyCharacterData extends ReadOnlyNode {
+const ReadOnlyNodeBase: typeof ReadOnlyNode =
+  getInternalConstructor(ReadOnlyNode);
+
+class ReadOnlyCharacterData extends ReadOnlyNodeBase {
+  // $FlowFixMe[unsafe-getters-setters]
   get nextElementSibling(): ReadOnlyElement | null {
     return getElementSibling(this, 'next');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get previousElementSibling(): ReadOnlyElement | null {
     return getElementSibling(this, 'previous');
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get data(): string {
     const node = getNativeTextReference(this);
 
@@ -36,6 +46,7 @@ export default class ReadOnlyCharacterData extends ReadOnlyNode {
     return '';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get length(): number {
     return this.data.length;
   }
@@ -43,6 +54,7 @@ export default class ReadOnlyCharacterData extends ReadOnlyNode {
   /**
    * @override
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get textContent(): string {
     return this.data;
   }
@@ -50,6 +62,7 @@ export default class ReadOnlyCharacterData extends ReadOnlyNode {
   /**
    * @override
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get nodeValue(): string {
     return this.data;
   }
@@ -71,13 +84,16 @@ export default class ReadOnlyCharacterData extends ReadOnlyNode {
   }
 }
 
-export const ReadOnlyCharacterData_public: typeof ReadOnlyCharacterData =
-  // $FlowExpectedError[incompatible-type]
-  function CharacterData() {
-    throw new TypeError(
-      "Failed to construct 'CharacterData': Illegal constructor",
-    );
-  };
+export function createReadOnlyCharacterData(
+  instanceHandle: InstanceHandle,
+  ownerDocument: ReactNativeDocument | null,
+): ReadOnlyCharacterData {
+  return new ReadOnlyCharacterData(instanceHandle, ownerDocument);
+}
 
-// $FlowExpectedError[prop-missing]
-ReadOnlyCharacterData_public.prototype = ReadOnlyCharacterData.prototype;
+export default withIllegalConstructor(
+  ReadOnlyCharacterData,
+  'CharacterData',
+) as typeof ReadOnlyCharacterData;
+
+setWebInterfaceToStringTag(ReadOnlyCharacterData.prototype, 'CharacterData');

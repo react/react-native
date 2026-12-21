@@ -78,19 +78,31 @@ val hermesBuildOutputFileTree =
     fileTree(hermesBuildDir.toString())
         .include("**/*.cmake", "**/*.marks", "**/compiler_depends.ts", "**/Makefile", "**/link.txt")
 
-val hermesVersionProvider: Provider<String> = providers.provider {
-  var hermesVersion = "250829098.0.0-stable"
-  val hermesVersionFile = File(
-      reactNativeRootDir,
-      "sdks/.hermesv1version",
-  )
-
-  if (hermesVersionFile.exists()) {
-    hermesVersion = hermesVersionFile.readText()
-  }
-
-  hermesVersion
-}
+val hermesVersionProvider: Provider<String> =
+    providers
+        .gradleProperty("react.internal.fantomHermesTag")
+        .orElse(
+            providers.provider {
+              val hermesVersionFile = File(reactNativeRootDir, "sdks/.hermesv1version")
+              if (hermesVersionFile.exists()) {
+                hermesVersionFile.readText().trim().also {
+                  check(it.isNotEmpty()) {
+                    "sdks/.hermesv1version is empty; specify a Hermes source ref."
+                  }
+                }
+              } else {
+                val manifest = File(reactNativeRootDir, "package.json")
+                val packageJson = groovy.json.JsonSlurper().parse(manifest) as Map<*, *>
+                val version =
+                    (packageJson["dependencies"] as? Map<*, *>)?.get("hermes-compiler") as? String
+                val releaseVersion = Regex("""\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?""")
+                check(version != null && version != "0.0.0" && releaseVersion.matches(version)) {
+                  "No exact Hermes version is configured. Run yarn install from the repository root first."
+                }
+                "hermes-v$version"
+              }
+            },
+        )
 
 val ndkBuildJobs = Runtime.getRuntime().availableProcessors().toString()
 val prefabHeadersDir = File("$buildDir/prefab-headers")
@@ -99,12 +111,18 @@ val prefabHeadersDir = File("$buildDir/prefab-headers")
 // CMake reads the backslashes of a Windows path as escape sequences, so we pass forward slashes.
 val jsiDir = File(reactNativeRootDir, "ReactCommon/jsi")
 
-val downloadHermesDest = File(downloadsDir, "hermes.tar.gz")
+// Naming the tarball after the Hermes version lets `downloadsDir` hold more than one Hermes
+// version, like it already does for the other third-party sources. Release tags are
+// `hermes-v<version>`, so that prefix is stripped to keep the name at `hermes-<version>.tar.gz`.
+val downloadHermesDest = hermesVersionProvider.map { ref ->
+  File(downloadsDir, "hermes-${ref.removePrefix("hermes-v")}.tar.gz")
+}
 val downloadHermes by
     tasks.registering(Download::class) {
       src(
-          providers.provider {
-            "https://github.com/facebook/hermes/tarball/${hermesVersionProvider.get()}"
+          hermesVersionProvider.map { ref ->
+            val sourceRef = if (ref.startsWith("hermes-v")) "refs/tags/$ref" else ref
+            "https://github.com/meta/hermes/tarball/$sourceRef"
           },
       )
       onlyIfModified(true)
@@ -116,16 +134,11 @@ val downloadHermes by
     }
 
 val unzipHermes by
-    tasks.registering(Copy::class) {
+    tasks.registering(Sync::class) {
       dependsOn(downloadHermes)
-      from(tarTree(downloadHermesDest)) {
-        eachFile {
-          // We flatten the unzip as the tarball contains a `facebook-hermes-<SHA>`
-          // folder at the top level.
-          if (this.path.startsWith("facebook-hermes-")) {
-            this.path = this.path.substringAfter("/")
-          }
-        }
+      from(downloadHermesDest.map { tarTree(it) }) {
+        eachFile { path = path.substringAfter("/") }
+        includeEmptyDirs = false
       }
       into(hermesDir)
     }
@@ -261,7 +274,7 @@ val buildHermesCWithDebugger by
     }
 
 val prepareHeadersForPrefabWithDebugger by
-    tasks.registering(Copy::class) {
+    tasks.registering(Sync::class) {
       dependsOn(buildHermesCWithDebugger)
       from("$hermesDir/API")
       from("$hermesDir/public")

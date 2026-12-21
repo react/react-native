@@ -15,6 +15,23 @@
 namespace facebook::react {
 
 bool ParagraphAttributes::operator==(const ParagraphAttributes& rhs) const {
+  return equals<false>(rhs);
+}
+
+bool ParagraphAttributes::equalsForTextCache(
+    const ParagraphAttributes& rhs) const {
+  return equals<true>(rhs);
+}
+
+template <bool Exact>
+bool ParagraphAttributes::equals(const ParagraphAttributes& rhs) const {
+  const auto equal = [](Float lhs, Float rhs) {
+    if constexpr (Exact) {
+      return exactFloatEquality(lhs, rhs);
+    }
+    return floatEquality(lhs, rhs);
+  };
+
   return std::tie(
              maximumNumberOfLines,
              ellipsizeMode,
@@ -23,6 +40,8 @@ bool ParagraphAttributes::operator==(const ParagraphAttributes& rhs) const {
              adjustsFontSizeToFit,
              includeFontPadding,
              android_hyphenationFrequency,
+             lineBreak,
+             wordBreak,
              textAlignVertical) ==
       std::tie(
              rhs.maximumNumberOfLines,
@@ -32,9 +51,11 @@ bool ParagraphAttributes::operator==(const ParagraphAttributes& rhs) const {
              rhs.adjustsFontSizeToFit,
              rhs.includeFontPadding,
              rhs.android_hyphenationFrequency,
+             rhs.lineBreak,
+             rhs.wordBreak,
              rhs.textAlignVertical) &&
-      floatEquality(minimumFontSize, rhs.minimumFontSize) &&
-      floatEquality(minimumFontScale, rhs.minimumFontScale);
+      equal(minimumFontSize, rhs.minimumFontSize) &&
+      equal(minimumFontScale, rhs.minimumFontScale);
 }
 
 #pragma mark - DebugStringConvertible
@@ -75,6 +96,10 @@ SharedDebugStringConvertibleList ParagraphAttributes::getDebugProps() const {
           "android_hyphenationFrequency",
           android_hyphenationFrequency,
           paragraphAttributes.android_hyphenationFrequency),
+      debugStringConvertibleItem(
+          "lineBreak", lineBreak, paragraphAttributes.lineBreak),
+      debugStringConvertibleItem(
+          "wordBreak", wordBreak, paragraphAttributes.wordBreak),
       debugStringConvertibleItem(
           "textAlignVertical",
           textAlignVertical,

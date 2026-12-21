@@ -12,19 +12,16 @@
 let _inGuard = 0;
 
 type ErrorHandler = (error: unknown, isFatal: boolean) => void;
-type Fn<Args, Return> = (...Args) => Return;
+type Fn<Args, Return> = (...rest: Args) => Return;
 
 /**
  * This is the error handler that is called when we encounter an exception
  * when loading a module. This will report any errors encountered before
  * ExceptionsManager is configured.
  */
-let _globalHandler: ErrorHandler =
-  global.RN$useAlwaysAvailableJSErrorHandling === true
-    ? global.RN$handleException
-    : (e: unknown, isFatal: boolean) => {
-        throw e;
-      };
+let _globalHandler: ErrorHandler = (error: unknown) => {
+  throw error;
+};
 
 /**
  * The particular require runtime that we are using looks for a global
@@ -98,7 +95,7 @@ const ErrorUtils = {
     fun: Fn<TArgs, TOut>,
     name?: ?string,
     context?: ?unknown,
-  ): ?(...TArgs) => ?TOut {
+  ): ?(...rest: TArgs) => ?TOut {
     // TODO: (moti) T48204753 Make sure this warning is never hit and remove it - types
     // should be sufficient.
     if (typeof fun !== 'function') {

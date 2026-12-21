@@ -28,8 +28,10 @@
 #include <glog/logging.h>
 
 #include <algorithm>
-#include <cfenv>
+#include <array>
 #include <cmath>
+#include <deque>
+#include <string_view>
 #include <vector>
 
 namespace facebook::react {
@@ -81,7 +83,7 @@ namespace {
 // List of layout-only props extracted from ViewProps.kt used to filter out
 // component props from Props 1.5 to validate the Props 2.0 output
 inline bool isLayoutOnlyProp(const std::string& propName) {
-  static const std::vector<std::string> layoutOnlyProps = {
+  static constexpr std::array<std::string_view, 46> layoutOnlyProps = {
       // Flexbox Alignment
       "alignItems",
       "alignSelf",
@@ -146,15 +148,17 @@ inline bool isLayoutOnlyProp(const std::string& propName) {
       // Other
       "collapsable",
   };
-  return std::find(layoutOnlyProps.begin(), layoutOnlyProps.end(), propName) !=
-      layoutOnlyProps.end();
+  return std::find(
+             layoutOnlyProps.begin(),
+             layoutOnlyProps.end(),
+             std::string_view{propName}) != layoutOnlyProps.end();
 }
 #endif
 
 inline int getIntBufferSizeForType(CppMountItem::Type mountItemType) {
   switch (mountItemType) {
     case CppMountItem::Type::Create:
-      return 2; // tag, isLayoutable
+      return 3; // componentNameId, tag, isLayoutable
     case CppMountItem::Type::Insert:
     case CppMountItem::Type::Remove:
       return 3; // tag, parentTag, index
@@ -178,7 +182,7 @@ inline int getIntBufferSizeForType(CppMountItem::Type mountItemType) {
 inline int getObjectBufferSizeForType(CppMountItem::Type mountItemType) {
   switch (mountItemType) {
     case CppMountItem::Type::Create:
-      return 4; // component name, props, state, event emitter
+      return 3; // props, state, event emitter
     case CppMountItem::Type::UpdateProps:
       return 1; // props object
     case CppMountItem::Type::UpdateState:
@@ -286,30 +290,12 @@ inline std::pair<int, int> computeBufferSizes(
   return std::make_pair(batchMountItemIntsSize, batchMountItemObjectsSize);
 }
 
-// TODO: this method will be removed when binding for components are code-gen
-jni::local_ref<jstring> getPlatformComponentName(const ShadowView& shadowView) {
-  constexpr static std::string_view scrollViewComponentName = "ScrollView";
-
-  if (scrollViewComponentName == shadowView.componentName) {
-    const auto& newViewProps =
-        static_cast<const ScrollViewProps&>(*shadowView.props);
-    if (newViewProps.getProbablyMoreHorizontalThanVertical_DEPRECATED()) {
-      return jni::make_jstring("AndroidHorizontalScrollView");
-    }
-  }
-  return jni::make_jstring(shadowView.componentName);
-}
-
 inline float scale(Float value, Float pointScaleFactor) {
-  std::feclearexcept(FE_ALL_EXCEPT);
   float result = value * pointScaleFactor;
-  if (std::fetestexcept(FE_OVERFLOW) != 0) {
-    LOG(ERROR) << "Binding::scale - FE_OVERFLOW - value: " << value
-               << " pointScaleFactor: " << pointScaleFactor
-               << " result: " << result;
-  }
-  if (std::fetestexcept(FE_UNDERFLOW) != 0) {
-    LOG(ERROR) << "Binding::scale - FE_UNDERFLOW - value: " << value
+  // Test the product rather than the floating-point status flags, which take a
+  // library call and a status register access each
+  if (std::isinf(result) && !std::isinf(value)) {
+    LOG(ERROR) << "Binding::scale - overflow - value: " << value
                << " pointScaleFactor: " << pointScaleFactor
                << " result: " << result;
   }
@@ -419,13 +405,13 @@ inline void writeMountItemPreamble(
 
 inline void writeCreateMountItem(
     InstructionBuffer& buffer,
-    const CppMountItem& mountItem) {
+    const CppMountItem& mountItem,
+    jint componentNameId) {
   int isLayoutable =
       mountItem.newChildShadowView.layoutMetrics != EmptyLayoutMetrics ? 1 : 0;
   buffer.writeIntArray(
-      std::array<int, 2>{mountItem.newChildShadowView.tag, isLayoutable});
-
-  auto componentName = getPlatformComponentName(mountItem.newChildShadowView);
+      std::array<int, 3>{
+          componentNameId, mountItem.newChildShadowView.tag, isLayoutable});
 
   jni::local_ref<jobject> props =
       getProps(mountItem.oldChildShadowView, mountItem.newChildShadowView);
@@ -435,9 +421,8 @@ inline void writeCreateMountItem(
   // lifetime of the Java object
   jni::local_ref<StateWrapperImpl::JavaPart> javaStateWrapper = nullptr;
   if (mountItem.newChildShadowView.state != nullptr) {
-    javaStateWrapper = StateWrapperImpl::newObjectJavaArgs();
-    StateWrapperImpl* cStateWrapper = cthis(javaStateWrapper);
-    cStateWrapper->setState(mountItem.newChildShadowView.state);
+    javaStateWrapper =
+        StateWrapperImpl::newObjectCxxArgs(mountItem.newChildShadowView.state);
   }
 
   // Do not hold a reference to javaEventEmitter from the C++ side.
@@ -445,8 +430,7 @@ inline void writeCreateMountItem(
       mountItem.newChildShadowView.eventEmitter);
 
   buffer.writeObjectsArray(
-      std::array<jobject, 4>{
-          componentName.get(),
+      std::array<jobject, 3>{
           props.get(),
           javaStateWrapper != nullptr ? javaStateWrapper.get() : nullptr,
           javaEventEmitter.get()});
@@ -498,9 +482,7 @@ inline void writeUpdateStateMountItem(
   // lifetime of the Java object
   jni::local_ref<StateWrapperImpl::JavaPart> javaStateWrapper = nullptr;
   if (state != nullptr) {
-    javaStateWrapper = StateWrapperImpl::newObjectJavaArgs();
-    StateWrapperImpl* cStateWrapper = cthis(javaStateWrapper);
-    cStateWrapper->setState(state);
+    javaStateWrapper = StateWrapperImpl::newObjectCxxArgs(state);
   }
 
   buffer.writeObject(
@@ -587,6 +569,41 @@ inline void writeUpdateOverflowInsetMountItem(
 
 } // namespace
 
+jint FabricMountingManager::getPlatformComponentNameId(
+    const ShadowView& shadowView) {
+  std::string_view name = shadowView.componentName;
+  // TODO: remove this special case when component bindings are generated by
+  // codegen
+  if (name == "ScrollView") {
+    const auto& newViewProps =
+        static_cast<const ScrollViewProps&>(*shadowView.props);
+    if (newViewProps.getProbablyMoreHorizontalThanVertical_DEPRECATED()) {
+      name = "AndroidHorizontalScrollView";
+    }
+  }
+
+  // Register in Java under the lock that assigns the index so Java receives
+  // indices in order and concurrent callers cannot race on the table update or
+  // pass an index Java has not stored yet.
+  std::lock_guard lock(componentNamesMutex_);
+  for (size_t i = 0; i < componentNames_.size(); ++i) {
+    if (componentNames_[i] == name) {
+      return static_cast<jint>(i);
+    }
+  }
+
+  static auto registerComponentName =
+      JFabricUIManager::javaClassStatic()->getMethod<void(jint, jstring)>(
+          "registerComponentName");
+
+  std::string key(name);
+  auto id = static_cast<jint>(componentNames_.size());
+  auto javaName = jni::make_jstring(key);
+  registerComponentName(javaUIManager_, id, javaName.get());
+  componentNames_.push_back(std::move(key));
+  return id;
+}
+
 void FabricMountingManager::executeMount(
     const MountingTransaction& transaction,
     bool synchronous) {
@@ -616,6 +633,23 @@ void FabricMountingManager::executeMount(
   std::vector<CppMountItem> cppUpdateLayoutMountItems;
   std::vector<CppMountItem> cppUpdateOverflowInsetMountItems;
   std::vector<CppMountItem> cppUpdateEventEmitterMountItems;
+
+  // Views created by this transaction, with the state and event emitter their
+  // Create item already passes to Java. Their Insert skips its UpdateState and
+  // UpdateEventEmitter items when they would carry the same objects. The
+  // pointers are compared rather than assumed equal because the mutation list
+  // is not always a single diff: schedulerDidFinishTransaction concatenates
+  // pending transactions (MountingTransaction::mergeWith), so one tag can
+  // appear with more than one revision.
+  // TODO: Simplify this to a plain set of tags once transactions are pulled
+  // in schedulerShouldRenderTransactions, i.e. when
+  // enableAccumulatedUpdatesInRawPropsAndroid is rolled out.
+  struct CreatedView {
+    const State* state;
+    const EventEmitter* eventEmitter;
+  };
+  std::unordered_map<Tag, CreatedView> createdViews;
+  std::deque<ShadowView> preallocatedShadowViews;
 
   {
     std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
@@ -656,6 +690,9 @@ void FabricMountingManager::executeMount(
           if (shouldCreateView) {
             cppCommonMountItems.push_back(
                 CppMountItem::CreateMountItem(newChildShadowView));
+            createdViews[newChildShadowView.tag] = CreatedView{
+                .state = newChildShadowView.state.get(),
+                .eventEmitter = newChildShadowView.eventEmitter.get()};
           } else {
             allocatedView->second.state = AllocatedViewState::Mounted;
           }
@@ -755,6 +792,13 @@ void FabricMountingManager::executeMount(
           break;
         }
         case ShadowViewMutation::Insert: {
+          auto createdView = createdViews.find(newChildShadowView.tag);
+          bool createdWithSameState = createdView != createdViews.end() &&
+              createdView->second.state == newChildShadowView.state.get();
+          bool createdWithSameEventEmitter =
+              createdView != createdViews.end() &&
+              createdView->second.eventEmitter ==
+                  newChildShadowView.eventEmitter.get();
           if (!isVirtual) {
             // Insert item
             cppCommonMountItems.push_back(
@@ -775,12 +819,16 @@ void FabricMountingManager::executeMount(
                                        : cppUpdatePropsMountItems)
                     .push_back(
                         CppMountItem::UpdatePropsMountItem(
-                            {}, newChildShadowView));
+                            CppMountItem::emptyShadowView(),
+                            newChildShadowView));
               } else if (auto& preallocatedProps =
                              allocatedView->second.preallocatedProps;
                          preallocatedProps != nullptr) {
                 if (preallocatedProps != newChildShadowView.props) {
-                  auto preallocatedShadowView = newChildShadowView;
+                  // Mount items hold references, so the copy must outlive
+                  // them.
+                  auto& preallocatedShadowView =
+                      preallocatedShadowViews.emplace_back(newChildShadowView);
                   preallocatedShadowView.props = preallocatedProps;
                   (maintainMutationOrder ? cppCommonMountItems
                                          : cppUpdatePropsMountItems)
@@ -798,12 +846,13 @@ void FabricMountingManager::executeMount(
                                        : cppUpdatePropsMountItems)
                     .push_back(
                         CppMountItem::UpdatePropsMountItem(
-                            {}, newChildShadowView));
+                            CppMountItem::emptyShadowView(),
+                            newChildShadowView));
               }
             }
 
             // State
-            if (newChildShadowView.state) {
+            if (newChildShadowView.state && !createdWithSameState) {
               (maintainMutationOrder ? cppCommonMountItems
                                      : cppUpdateStateMountItems)
                   .push_back(
@@ -844,13 +893,16 @@ void FabricMountingManager::executeMount(
           }
 
           // EventEmitter
-          // On insert we always update the event emitter, as we do not pass
-          // it in when preallocating views
-          (maintainMutationOrder ? cppCommonMountItems
-                                 : cppUpdateEventEmitterMountItems)
-              .push_back(
-                  CppMountItem::UpdateEventEmitterMountItem(
-                      mutation.newChildShadowView));
+          // On insert we update the event emitter, as we do not pass it in
+          // when preallocating views. A view created by this transaction got
+          // it with its Create item, so skip it unless the emitter changed.
+          if (!createdWithSameEventEmitter) {
+            (maintainMutationOrder ? cppCommonMountItems
+                                   : cppUpdateEventEmitterMountItems)
+                .push_back(
+                    CppMountItem::UpdateEventEmitterMountItem(
+                        mutation.newChildShadowView));
+          }
 
           break;
         }
@@ -933,7 +985,10 @@ void FabricMountingManager::executeMount(
 
     switch (mountItemType) {
       case CppMountItem::Type::Create:
-        writeCreateMountItem(buffer, mountItem);
+        writeCreateMountItem(
+            buffer,
+            mountItem,
+            getPlatformComponentNameId(mountItem.newChildShadowView));
         break;
       case CppMountItem::Type::Delete:
         writeDeleteMountItem(buffer, mountItem);
@@ -1091,7 +1146,17 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
   {
     std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
     for (auto& [shadowView, family] : queuedViews) {
-      if (pullModel && family.expired()) {
+      auto queuedFamily = family.lock();
+      if (pullModel && queuedFamily == nullptr) {
+        continue;
+      }
+      // Once a family is part of a committed tree, its view is executeMount's
+      // to create. The commit can run before this drain and both create and
+      // delete the view, e.g. when it is flattened again by the next commit;
+      // registering the tag now would leave it allocated with no view behind
+      // it, and its next Create would be skipped. executeMount takes
+      // allocatedViewsMutex_ after the commit has marked the family mounted.
+      if (queuedFamily != nullptr && queuedFamily->hasBeenMounted()) {
         continue;
       }
       auto allocatedViewsIterator =
@@ -1195,7 +1260,7 @@ void FabricMountingManager::preallocateRegisteredView(
 
   static auto preallocateView =
       JFabricUIManager::javaClassStatic()
-          ->getMethod<void(jint, jint, jstring, jobject, jobject, jboolean)>(
+          ->getMethod<void(jint, jint, jint, jobject, jobject, jboolean)>(
               "preallocateView");
 
   // Do not hold onto Java object from C
@@ -1209,20 +1274,18 @@ void FabricMountingManager::preallocateRegisteredView(
   bool preventPassingStateWrapperForText =
       strcmp(shadowView.componentName, "Paragraph") == 0;
   if (shadowView.state != nullptr && !preventPassingStateWrapperForText) {
-    javaStateWrapper = StateWrapperImpl::newObjectJavaArgs();
-    StateWrapperImpl* cStateWrapper = cthis(javaStateWrapper);
-    cStateWrapper->setState(shadowView.state);
+    javaStateWrapper = StateWrapperImpl::newObjectCxxArgs(shadowView.state);
   }
 
   jni::local_ref<jobject> props = getProps({}, shadowView);
 
-  auto component = getPlatformComponentName(shadowView);
+  jint componentNameId = getPlatformComponentNameId(shadowView);
 
   preallocateView(
       javaUIManager_,
       shadowView.surfaceId,
       shadowView.tag,
-      component.get(),
+      componentNameId,
       props.get(),
       (javaStateWrapper != nullptr ? javaStateWrapper.get() : nullptr),
       static_cast<unsigned char>(isLayoutableShadowNode));
@@ -1318,9 +1381,10 @@ void FabricMountingManager::synchronouslyUpdateViewOnUIThread(
       JFabricUIManager::javaClassStatic()
           ->getMethod<void(jint, ReadableMap::javaobject)>(
               "synchronouslyUpdateViewOnUIThread");
-  auto propsMap = reinterpret_cast<ReadableMap::javaobject>(
-      ReadableNativeMap::newObjectCxxArgs(props).release());
-  synchronouslyUpdateViewOnUIThreadJNI(javaUIManager_, viewTag, propsMap);
+  auto propsMap = jni::adopt_local(
+      reinterpret_cast<ReadableMap::javaobject>(
+          ReadableNativeMap::newObjectCxxArgs(props).release()));
+  synchronouslyUpdateViewOnUIThreadJNI(javaUIManager_, viewTag, propsMap.get());
 }
 
 void FabricMountingManager::synchronouslyUpdateAnimatedProps(

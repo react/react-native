@@ -9,15 +9,18 @@
 
 package com.facebook.react.uimanager
 
+import android.util.DisplayMetrics
 import android.view.View
 import android.view.View.OnFocusChangeListener
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import com.facebook.react.R
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.DynamicFromObject
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
@@ -95,6 +98,52 @@ class BaseViewManagerTest {
   }
 
   @Test
+  fun testClearingAccessibilityDisabledRestoresTapTarget() {
+    val root = FrameLayout(themedReactContext)
+    root.id = 1
+    root.layout(0, 0, 300, 300)
+    view.id = 3
+    root.addView(view)
+    view.layout(0, 0, 200, 100)
+
+    for (state in listOf(JavaOnlyMap(), JavaOnlyMap.of("disabled", null), null)) {
+      viewManager.setViewState(view, JavaOnlyMap.of("disabled", true))
+      Assertions.assertThat(TouchTargetHelper.findTargetTagForTouch(20f, 50f, root)).isEqualTo(1)
+
+      viewManager.setViewState(view, state)
+
+      Assertions.assertThat(view.isEnabled).isTrue()
+      Assertions.assertThat(TouchTargetHelper.findTargetTagForTouch(20f, 50f, root)).isEqualTo(3)
+      Assertions.assertThat(view.getTag(R.id.accessibility_state_disabled)).isNull()
+    }
+  }
+
+  @Test
+  fun testClearingAccessibilityDisabledPreservesOtherState() {
+    val state = JavaOnlyMap.of("busy", true, "checked", "mixed")
+    viewManager.setViewState(view, JavaOnlyMap.of("disabled", true))
+
+    viewManager.setViewState(view, state)
+
+    val nativeState = view.getTag(R.id.accessibility_state) as ReadableMap
+    Assertions.assertThat(view.isEnabled).isTrue()
+    Assertions.assertThat(nativeState.getBoolean("busy")).isTrue()
+    Assertions.assertThat(nativeState.getString("checked")).isEqualTo("mixed")
+    Assertions.assertThat(state.hasKey("disabled")).isFalse()
+  }
+
+  @Test
+  fun testViewManagerSubclassReenablesViewWhenAccessibilityDisabledIsCleared() {
+    val subclassManager = object : ReactViewManager() {}
+    subclassManager.setViewState(view, JavaOnlyMap.of("disabled", true))
+
+    subclassManager.setViewState(view, JavaOnlyMap.of("busy", true))
+
+    Assertions.assertThat(view.isEnabled).isTrue()
+    Assertions.assertThat(view.getTag(R.id.accessibility_state_disabled)).isNull()
+  }
+
+  @Test
   fun testAccessibilityStateDisabledRemovedReenablesView() {
     viewManager.setViewState(view, JavaOnlyMap.of("disabled", true))
     Assertions.assertThat(view.isEnabled).isFalse()
@@ -124,6 +173,72 @@ class BaseViewManagerTest {
     Assertions.assertThat(view.isEnabled).isFalse()
     viewManager.setViewState(view, null)
     Assertions.assertThat(view.isEnabled).isFalse()
+  }
+
+  @Test
+  fun testAccessibilityValueWithoutTextRemovesThePreviousText() {
+    viewManager.setAccessibilityLabel(view, "Country")
+    viewManager.setAccessibilityValue(view, JavaOnlyMap.of("text", "Ukraine"))
+    Assertions.assertThat(view.contentDescription).isEqualTo("Country, Ukraine")
+
+    viewManager.setAccessibilityValue(view, JavaOnlyMap())
+    Assertions.assertThat(view.contentDescription).isEqualTo("Country")
+  }
+
+  @Test
+  fun testAccessibilityValueNullKeepsTheLabel() {
+    viewManager.setAccessibilityLabel(view, "Country")
+    viewManager.setAccessibilityValue(view, JavaOnlyMap.of("text", "Ukraine"))
+    viewManager.setAccessibilityValue(view, null)
+    Assertions.assertThat(view.contentDescription).isEqualTo("Country")
+  }
+
+  @Test
+  fun testAccessibilityValueNullClearsAValueOnlyDescription() {
+    viewManager.setAccessibilityValue(view, JavaOnlyMap.of("text", "Ukraine"))
+    viewManager.setAccessibilityValue(view, null)
+    Assertions.assertThat(view.contentDescription).isNull()
+  }
+
+  @Test
+  fun testAccessibilityStateCheckedAfterMixedRemovesMixed() {
+    viewManager.setAccessibilityLabel(view, "Toppings")
+    viewManager.setViewState(view, JavaOnlyMap.of("checked", "mixed"))
+    Assertions.assertThat(view.contentDescription).isEqualTo("Toppings, mixed")
+
+    viewManager.setViewState(view, JavaOnlyMap.of("checked", true))
+    Assertions.assertThat(view.contentDescription).isEqualTo("Toppings")
+  }
+
+  @Test
+  fun testAccessibilityStateWithoutBusyRemovesBusy() {
+    viewManager.setAccessibilityLabel(view, "Results")
+    viewManager.setViewState(view, JavaOnlyMap.of("busy", true))
+    Assertions.assertThat(view.contentDescription).isEqualTo("Results, busy")
+
+    viewManager.setViewState(view, JavaOnlyMap())
+    Assertions.assertThat(view.contentDescription).isEqualTo("Results")
+  }
+
+  @Test
+  fun testAccessibilityStateNullRemovesThePreviousState() {
+    viewManager.setAccessibilityLabel(view, "Results")
+    viewManager.setViewState(
+        view,
+        JavaOnlyMap.of("busy", true, "checked", true, "expanded", true, "selected", true),
+    )
+    viewManager.setViewState(view, null)
+    Assertions.assertThat(view.contentDescription).isEqualTo("Results")
+    Assertions.assertThat(view.getTag(R.id.accessibility_state)).isNull()
+    Assertions.assertThat(view.getTag(R.id.accessibility_state_expanded)).isNull()
+    Assertions.assertThat(view.isSelected).isFalse()
+  }
+
+  @Test
+  fun testAccessibilityStateWithoutExpandedRemovesExpanded() {
+    viewManager.setViewState(view, JavaOnlyMap.of("expanded", true))
+    viewManager.setViewState(view, JavaOnlyMap())
+    Assertions.assertThat(view.getTag(R.id.accessibility_state_expanded)).isNull()
   }
 
   @Test
@@ -319,6 +434,85 @@ class BaseViewManagerTest {
 
     Assertions.assertThat(recycled.getTag(R.id.accessibility_order_parent)).isNull()
     Assertions.assertThat(recycled.getTag(R.id.original_focusability)).isNull()
+  }
+
+  @Test
+  fun testRecycledViewDropsTheNextFocusLeftOfItsPreviousProps() {
+    val recycled = recycleView(JavaOnlyMap.of("nextFocusLeft", 10))
+
+    Assertions.assertThat(recycled.nextFocusLeftId).isEqualTo(View.NO_ID)
+  }
+
+  @Test
+  fun testNaNElevationLeavesTheViewUnelevated() {
+    val unelevated = createView(JavaOnlyMap.of(ViewProps.ELEVATION, Double.NaN))
+
+    Assertions.assertThat(unelevated.elevation).isEqualTo(0f)
+  }
+
+  @Test
+  fun testInfiniteElevationTakesTheLargestFiniteElevation() {
+    val raised = createView(JavaOnlyMap.of(ViewProps.ELEVATION, Double.POSITIVE_INFINITY))
+
+    Assertions.assertThat(raised.elevation).isEqualTo(Float.MAX_VALUE)
+  }
+
+  @Test
+  fun testNegativeInfiniteElevationTakesTheLowestFiniteElevation() {
+    val lowered = createView(JavaOnlyMap.of(ViewProps.ELEVATION, Double.NEGATIVE_INFINITY))
+
+    Assertions.assertThat(lowered.elevation).isEqualTo(-Float.MAX_VALUE)
+  }
+
+  @Test
+  fun testElevationPastTheLargestFloatTakesTheLargestFiniteElevation() {
+    val raised = createView(JavaOnlyMap.of(ViewProps.ELEVATION, 1e39))
+
+    Assertions.assertThat(raised.elevation).isEqualTo(Float.MAX_VALUE)
+  }
+
+  @Test
+  fun testElevationPastTheLargestFloatInPixelsTakesTheLargestFiniteElevation() {
+    DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics().apply { density = 3f })
+
+    viewManager.setElevation(view, Float.MAX_VALUE)
+
+    Assertions.assertThat(view.elevation).isEqualTo(Float.MAX_VALUE)
+  }
+
+  @Test
+  fun testNaNScaleTakesTheFrameworksFallback() {
+    val scaled =
+        createView(JavaOnlyMap.of(ViewProps.SCALE_X, Double.NaN, ViewProps.SCALE_Y, Double.NaN))
+
+    Assertions.assertThat(scaled.scaleX).isEqualTo(0f)
+    Assertions.assertThat(scaled.scaleY).isEqualTo(0f)
+  }
+
+  @Test
+  fun testInfiniteScaleTakesTheLargestFiniteScale() {
+    val scaled =
+        createView(
+            JavaOnlyMap.of(
+                ViewProps.SCALE_X,
+                Double.POSITIVE_INFINITY,
+                ViewProps.SCALE_Y,
+                Double.POSITIVE_INFINITY,
+            )
+        )
+
+    Assertions.assertThat(scaled.scaleX).isEqualTo(Float.MAX_VALUE)
+    Assertions.assertThat(scaled.scaleY).isEqualTo(Float.MAX_VALUE)
+  }
+
+  @Test
+  fun testNaNElevationAfterAFiniteOneLeavesTheViewUnelevated() {
+    viewManager.setElevation(view, 4f)
+    Assertions.assertThat(view.elevation).isEqualTo(PixelUtil.toPixelFromDIP(4f))
+
+    viewManager.setElevation(view, Float.NaN)
+
+    Assertions.assertThat(view.elevation).isEqualTo(0f)
   }
 
   private fun recycleView(

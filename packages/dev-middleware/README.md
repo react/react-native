@@ -26,9 +26,11 @@ function myDevServerImpl(args) {
   await Metro.runServer(metroConfig, {
     host: args.host,
     ...,
-    unstable_extraMiddleware: [
+    unstable_priorityMiddleware: [
       middleware,
-      // Optionally extend with additional HTTP middleware
+      // Optionally extend with additional HTTP middleware. Each must call
+      // next() for requests it doesn't handle, so that Metro can serve
+      // bundles, source maps, assets and its other endpoints.
     ],
     websocketEndpoints: {
       ...websocketEndpoints,
@@ -40,7 +42,7 @@ function myDevServerImpl(args) {
 
 ## Included middleware
 
-`@react-native/dev-middleware` is designed for integrators such as [`@expo/dev-server`](https://www.npmjs.com/package/@expo/dev-server) and [`@react-native/community-cli-plugin`](https://github.com/facebook/react-native/tree/main/packages/community-cli-plugin). It provides a common default implementation for core React Native dev server responsibilities.
+`@react-native/dev-middleware` is designed for integrators such as [`@expo/dev-server`](https://www.npmjs.com/package/@expo/dev-server) and [`@react-native/community-cli-plugin`](https://github.com/react/react-native/tree/main/packages/community-cli-plugin). It provides a common default implementation for core React Native dev server responsibilities.
 
 We intend to keep this to a narrow set of functionality, based around:
 
@@ -71,7 +73,6 @@ Open the JavaScript debugger for a given CDP target. Must be provided with one o
 
 - `device`‌ — An ID unique to a combination of device and app, stable across installs. Implemented by `getInspectorDeviceId` on each native platform.
 - `target` — The target page ID as returned by `/json/list` for the current dev server session.
-- `appId` (deprecated, legacy only) — The application bundle identifier to match (non-unique across multiple connected devices). This param will only match legacy Hermes debugger targets.
 
 <details>
 <summary>Example</summary>

@@ -402,17 +402,10 @@ void JSIExecutor::flush() {
     return;
   }
 
-  // When a native module is called from JS, BatchedBridge.enqueueNativeCall()
-  // is invoked.  For that to work, require('BatchedBridge') has to be called,
-  // and when that happens, __fbBatchedBridge is set as a side effect.
+  // Bundles that set up the legacy bridge expose it through this global.
   Value batchedBridge =
       runtime_->global().getProperty(*runtime_, "__fbBatchedBridge");
-  // So here, if __fbBatchedBridge doesn't exist, then we know no native calls
-  // have happened, and we were able to determine this without forcing
-  // BatchedBridge to be loaded as a side effect.
   if (!batchedBridge.isUndefined()) {
-    // If calls were made, we bind to the JS bridge methods, and use them to
-    // get the pending queue of native calls.
     bindBridge();
     Value ret = flushedQueue_->call(*runtime_);
     callNativeModules(ret, true);

@@ -1,0 +1,74 @@
+* @react/native-maintainers
+
+/packages/react-native/Libraries/ @react/native-js-api
+/packages/react-native/src/ @react/native-js-api
+/packages/react-native/types/ @react/native-js-api
+/packages/react-native/ReactNativeApi.d.ts @react/native-js-api
+/packages/virtualized-lists/ @react/native-js-api
+
+/packages/react-native/ReactAndroid/ @react/native-android
+/packages/react-native/React/ @react/native-apple
+/packages/react-native/ReactApple/ @react/native-apple
+/packages/react-native/ReactCommon/ @react/native-runtime @react/native-apple @react/native-android
+/packages/react-native/ReactCxxPlatform/ @react/native-testing
+/packages/react-native/sdks/ @react/native-build-release
+
+/packages/react-native-codegen/ @react/native-modules-codegen
+/packages/babel-plugin-codegen/ @react/native-modules-codegen
+/packages/eslint-plugin-specs/ @react/native-modules-codegen
+
+/packages/dev-middleware/ @react/native-devtools
+/packages/community-cli-plugin/ @react/native-devtools
+/packages/debugger-frontend/ @react/native-devtools
+/packages/debugger-shell/ @react/native-devtools
+/packages/metro-config/ @react/native-devtools
+/packages/react-native-babel-preset/ @react/native-devtools
+/packages/react-native-babel-transformer/ @react/native-devtools
+/packages/typescript-config/ @react/native-devtools
+
+/packages/gradle-plugin/ @react/native-build-release
+/scripts/build/ @react/native-build-release
+/scripts/releases/ @react/native-build-release
+/scripts/releases-ci/ @react/native-build-release
+/.github/ @react/native-build-release
+
+/packages/rn-tester/ @react/native-testing
+/private/helloworld/ @react/native-testing
+/private/react-native-fantom/ @react/native-testing
+/packages/react-native-test-library/ @react/native-testing
+/packages/jest-preset/ @react/native-testing
+/scripts/e2e/ @react/native-testing
+
+/packages/react-native/ReactCommon/react/renderer/ @react/native-renderer
+/packages/react-native/ReactCommon/yoga/ @react/native-renderer
+/packages/react-native/Libraries/Renderer/ @react/native-renderer
+/packages/react-native/src/private/renderer/ @react/native-renderer
+
+/packages/react-native/ReactCommon/react/nativemodule/ @react/native-modules-codegen
+/packages/react-native/ReactCommon/react/bridging/ @react/native-modules-codegen
+/packages/react-native/Libraries/NativeModules/ @react/native-modules-codegen
+/packages/react-native/Libraries/TurboModule/ @react/native-modules-codegen
+/packages/react-native/scripts/codegen/ @react/native-modules-codegen
+
+/packages/react-native/ReactCommon/jsinspector-modern/ @react/native-devtools
+/packages/react-native/ReactCommon/jsitooling/ @react/native-devtools
+/packages/react-native/ReactCommon/devtoolsruntimesettings/ @react/native-devtools
+/packages/react-native/React/Inspector/ @react/native-devtools
+/packages/react-native/React/DevSupport/ @react/native-devtools
+/packages/react-native/Libraries/LogBox/ @react/native-devtools
+/packages/react-native/Libraries/Debugging/ @react/native-devtools
+/packages/react-native/src/private/devsupport/ @react/native-devtools
+
+/packages/rn-tester/android/ @react/native-android
+/packages/rn-tester/RNTester/ @react/native-apple
+/private/helloworld/android/ @react/native-android
+/private/helloworld/ios/ @react/native-apple
+
+/packages/react-native/scripts/featureflags/ @react/native-maintainers
+/packages/react-native/src/private/featureflags/ @react/native-maintainers
+/packages/react-native/ReactCommon/react/featureflags/ @react/native-maintainers
+/packages/react-native/ReactCommon/react/nativemodule/featureflags/ @react/native-maintainers
+/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ @react/native-maintainers
+/packages/react-native/ReactAndroid/src/main/jni/react/featureflags/ @react/native-maintainers
+
+/.github/CODEOWNERS @react/native-maintainers

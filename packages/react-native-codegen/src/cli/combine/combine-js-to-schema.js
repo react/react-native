@@ -47,7 +47,7 @@ function combineSchemas(
       }
       return merged;
     },
-    {modules: {} /*:: as SchemaType['modules'] */},
+    {modules: {} as SchemaType['modules']},
   );
 
   return {

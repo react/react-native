@@ -22,6 +22,7 @@ export {customDirectEventTypes} from '../Libraries/Renderer/shims/ReactNativeVie
 export {default as DevLoadingView} from '../Libraries/Utilities/DevLoadingView';
 export {dispatchCommand} from '../Libraries/ReactNative/RendererProxy';
 export {default as getDevServer} from '../Libraries/Core/Devtools/getDevServer';
+export {getNodeFromPublicInstance as getShadowNodeFromDOMNode} from '../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
 export {default as HMRClient} from '../Libraries/Utilities/HMRClient';
 export {default as NativeExceptionsManager} from '../Libraries/Core/NativeExceptionsManager';
 export {default as NativeRedBox} from '../Libraries/NativeModules/specs/NativeRedBox';

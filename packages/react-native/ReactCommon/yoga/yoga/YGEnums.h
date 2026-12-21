@@ -69,6 +69,14 @@ YG_ENUM_DECL(
     YGErrataAbsolutePercentAgainstInnerSize = 4,
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
     YGErrataFlexFirstPassUsesRunningTotals = 16,
+    YGErrataFitContentRowKeepsMaxContentWidth = 32,
+    YGErrataPercentHeightAgainstIndefiniteOwner = 64,
+    YGErrataFlexFromClampedFlexBasis = 256,
+    YGErrataContentSizedPercentWidthUnresolved = 512,
+    YGErrataFlexItemPercentMinMaxAgainstContainerOwner = 128,
+    YGErrataFlexAspectRatioUsesBorderBox = 1024,
+    YGErrataFlexAspectRatioOverridesCrossSize = 2048,
+    YGErrataFlexFactorSumBelowOneIgnored = 4096,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
@@ -86,12 +94,27 @@ YG_ENUM_DECL(
     YGFlexDirectionRowReverse)
 
 YG_ENUM_DECL(
+    YGGridAutoFlow,
+    YGGridAutoFlowRow,
+    YGGridAutoFlowRowDense,
+    YGGridAutoFlowColumn,
+    YGGridAutoFlowColumnDense)
+
+YG_ENUM_DECL(
+    YGGridAutoRepeat,
+    YGGridAutoRepeatNone,
+    YGGridAutoRepeatAutoFill,
+    YGGridAutoRepeatAutoFit)
+
+YG_ENUM_DECL(
     YGGridTrackType,
     YGGridTrackTypeAuto,
     YGGridTrackTypePoints,
     YGGridTrackTypePercent,
     YGGridTrackTypeFr,
-    YGGridTrackTypeMinmax)
+    YGGridTrackTypeMinmax,
+    YGGridTrackTypeMaxContent,
+    YGGridTrackTypeFitContent)
 
 YG_ENUM_DECL(
     YGGutter,
@@ -136,7 +159,8 @@ YG_ENUM_DECL(
     YGOverflow,
     YGOverflowVisible,
     YGOverflowHidden,
-    YGOverflowScroll)
+    YGOverflowScroll,
+    YGOverflowClip)
 
 YG_ENUM_DECL(
     YGPositionType,

@@ -8,14 +8,19 @@
  * @flow strict
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {
   DOMHighResTimeStamp,
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
-import {PerformanceEntry} from './PerformanceEntry';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../webidl/withIllegalConstructor';
+import PerformanceEntry from './PerformanceEntry';
+
+const PerformanceEntryBase: typeof PerformanceEntry =
+  getInternalConstructor(PerformanceEntry);
 
 export type PerformanceResourceTimingJSON = {
   ...PerformanceEntryJSON,
@@ -48,7 +53,7 @@ export interface PerformanceResourceTimingInit {
   readonly decodedBodySize: number;
 }
 
-export class PerformanceResourceTiming extends PerformanceEntry {
+class PerformanceResourceTiming extends PerformanceEntryBase {
   #fetchStart: DOMHighResTimeStamp;
   #requestStart: DOMHighResTimeStamp;
   #connectStart: DOMHighResTimeStamp;
@@ -75,42 +80,52 @@ export class PerformanceResourceTiming extends PerformanceEntry {
     this.#decodedBodySize = init.decodedBodySize;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get fetchStart(): DOMHighResTimeStamp {
     return this.#fetchStart;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get requestStart(): DOMHighResTimeStamp {
     return this.#requestStart;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get connectStart(): DOMHighResTimeStamp {
     return this.#connectStart;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get connectEnd(): DOMHighResTimeStamp {
     return this.#connectEnd;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get responseStart(): DOMHighResTimeStamp {
     return this.#responseStart;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get responseEnd(): DOMHighResTimeStamp {
     return this.#responseEnd;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get responseStatus(): number {
     return this.#responseStatus;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get contentType(): string {
     return this.#contentType;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get encodedBodySize(): number {
     return this.#encodedBodySize;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get decodedBodySize(): number {
     return this.#decodedBodySize;
   }
@@ -132,15 +147,17 @@ export class PerformanceResourceTiming extends PerformanceEntry {
   }
 }
 
-export const PerformanceResourceTiming_public: typeof PerformanceResourceTiming =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceResourceTiming() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceResourceTiming': Illegal constructor",
-    );
-  };
+export function createPerformanceResourceTiming(
+  init: PerformanceResourceTimingInit,
+): PerformanceResourceTiming {
+  return new PerformanceResourceTiming(init);
+}
 
-// $FlowExpectedError[prop-missing]
-PerformanceResourceTiming_public.prototype =
-  PerformanceResourceTiming.prototype;
+export default withIllegalConstructor(
+  PerformanceResourceTiming,
+) as typeof PerformanceResourceTiming;
+
+setWebInterfaceToStringTag(
+  PerformanceResourceTiming.prototype,
+  'PerformanceResourceTiming',
+);

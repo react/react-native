@@ -41,69 +41,114 @@ import typeof deepFreezeAndThrowOnMutationInDev from '../Libraries/Utilities/dee
 import typeof * as ReactNativeFeatureFlags from './private/featureflags/ReactNativeFeatureFlags';
 import typeof dispatchNativeEvent from './private/renderer/events/dispatchNativeEvent';
 
+import defineLazyObjectProperty from '../Libraries/Utilities/defineLazyObjectProperty';
+
 export type {PublicRootInstance} from '../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
 export type PublicTextInstance = ReturnType<createPublicTextInstance>;
 
-// flowlint unsafe-getters-setters:off
-// eslint-disable-next-line @react-native/monorepo/no-commonjs-exports
-module.exports = {
-  get BatchedBridge(): BatchedBridge {
-    return require('../Libraries/BatchedBridge/BatchedBridge').default;
-  },
-  get ReactNativeFeatureFlags(): ReactNativeFeatureFlags {
-    return require('./private/featureflags/ReactNativeFeatureFlags');
-  },
-  get ReactNativeViewConfigRegistry(): ReactNativeViewConfigRegistry {
-    return require('../Libraries/Renderer/shims/ReactNativeViewConfigRegistry');
-  },
-  get fabricUIManager(): ?FabricUIManager {
-    return require('../Libraries/ReactNative/FabricUIManager').getFabricUIManager();
-  },
-  get deepFreezeAndThrowOnMutationInDev(): deepFreezeAndThrowOnMutationInDev<
-    {...} | Array<unknown>,
-  > {
-    return require('../Libraries/Utilities/deepFreezeAndThrowOnMutationInDev')
-      .default;
-  },
-  get ReactFiberErrorDialog(): ReactFiberErrorDialog {
-    return require('../Libraries/Core/ReactFiberErrorDialog').default;
-  },
-  get RawEventEmitter(): RawEventEmitter {
-    return require('../Libraries/Core/RawEventEmitter').default;
-  },
-  get createAttributePayload(): createAttributePayload {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload')
-      .create;
-  },
-  get diffAttributePayloads(): diffAttributePayloads {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload')
-      .diff;
-  },
-  get createPublicRootInstance(): createPublicRootInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .createPublicRootInstance;
-  },
-  get createPublicInstance(): createPublicInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .createPublicInstance;
-  },
-  get createPublicTextInstance(): createPublicTextInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .createPublicTextInstance;
-  },
-  get getNativeTagFromPublicInstance(): getNativeTagFromPublicInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .getNativeTagFromPublicInstance;
-  },
-  get getNodeFromPublicInstance(): getNodeFromPublicInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .getNodeFromPublicInstance;
-  },
-  get getInternalInstanceHandleFromPublicInstance(): getInternalInstanceHandleFromPublicInstance {
-    return require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
-      .getInternalInstanceHandleFromPublicInstance;
-  },
-  get dispatchNativeEvent(): dispatchNativeEvent {
-    return require('./private/renderer/events/dispatchNativeEvent').default;
-  },
+type ReactNativeFeatureFlagsForReact = {
+  ...ReactNativeFeatureFlags,
+  enableNativeEventTargetEventDispatching: () => boolean,
 };
+
+const reactPrivateInterface = {};
+
+defineLazyObjectProperty(reactPrivateInterface, 'BatchedBridge', {
+  get: (): BatchedBridge =>
+    require('../Libraries/BatchedBridge/BatchedBridge').default,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'ReactNativeFeatureFlags', {
+  get: (): ReactNativeFeatureFlagsForReact => ({
+    ...require('./private/featureflags/ReactNativeFeatureFlags'),
+    // Removed from React Native (always enabled) but still read by the
+    // vendored React renderer.
+    enableNativeEventTargetEventDispatching: () => true,
+  }),
+});
+defineLazyObjectProperty(
+  reactPrivateInterface,
+  'ReactNativeViewConfigRegistry',
+  {
+    get: (): ReactNativeViewConfigRegistry =>
+      require('../Libraries/Renderer/shims/ReactNativeViewConfigRegistry'),
+  },
+);
+// Stays a getter because it is null until native setup installs it
+Object.defineProperty(reactPrivateInterface, 'fabricUIManager', {
+  configurable: true,
+  enumerable: true,
+  get: (): ?FabricUIManager =>
+    require('../Libraries/ReactNative/FabricUIManager').getFabricUIManager(),
+});
+defineLazyObjectProperty(
+  reactPrivateInterface,
+  'deepFreezeAndThrowOnMutationInDev',
+  {
+    get: (): deepFreezeAndThrowOnMutationInDev<{...} | Array<unknown>> =>
+      require('../Libraries/Utilities/deepFreezeAndThrowOnMutationInDev')
+        .default,
+  },
+);
+defineLazyObjectProperty(reactPrivateInterface, 'ReactFiberErrorDialog', {
+  get: (): ReactFiberErrorDialog =>
+    require('../Libraries/Core/ReactFiberErrorDialog').default,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'RawEventEmitter', {
+  get: (): RawEventEmitter =>
+    require('../Libraries/Core/RawEventEmitter').default,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'createAttributePayload', {
+  get: (): createAttributePayload =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload')
+      .create,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'diffAttributePayloads', {
+  get: (): diffAttributePayloads =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload')
+      .diff,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'createPublicRootInstance', {
+  get: (): createPublicRootInstance =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+      .createPublicRootInstance,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'createPublicInstance', {
+  get: (): createPublicInstance =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+      .createPublicInstance,
+});
+defineLazyObjectProperty(reactPrivateInterface, 'createPublicTextInstance', {
+  get: (): createPublicTextInstance =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+      .createPublicTextInstance,
+});
+defineLazyObjectProperty(
+  reactPrivateInterface,
+  'getNativeTagFromPublicInstance',
+  {
+    get: (): getNativeTagFromPublicInstance =>
+      require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+        .getNativeTagFromPublicInstance,
+  },
+);
+defineLazyObjectProperty(reactPrivateInterface, 'getNodeFromPublicInstance', {
+  get: (): getNodeFromPublicInstance =>
+    require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+      .getNodeFromPublicInstance,
+});
+defineLazyObjectProperty(
+  reactPrivateInterface,
+  'getInternalInstanceHandleFromPublicInstance',
+  {
+    get: (): getInternalInstanceHandleFromPublicInstance =>
+      require('../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance')
+        .getInternalInstanceHandleFromPublicInstance,
+  },
+);
+defineLazyObjectProperty(reactPrivateInterface, 'dispatchNativeEvent', {
+  get: (): dispatchNativeEvent =>
+    require('./private/renderer/events/dispatchNativeEvent').default,
+});
+
+// eslint-disable-next-line @react-native/monorepo/no-commonjs-exports
+module.exports = reactPrivateInterface;

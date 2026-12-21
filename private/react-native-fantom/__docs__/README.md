@@ -50,19 +50,34 @@ expect(boundingClientRect.width).toBe(100);
 ```
 
 Fantom is designed to make it possible to test the integration between
-JavaScript, React and React Native core - platform agnostic parts. When you are
-making a change to any of these parts, you should consider writing a Fantom test
-for it. It is geared towards engineers working on React Native.
+JavaScript, React and React Native core - platform agnostic parts. It is geared
+towards engineers working on React Native.
 
 With Fantom you can create scenarios close to those how a real product will
 interact with React Native and observe what effects it has on a mock host
 platform. It exposes fine grained controls over scheduling, making it possible
 to test cases that are hard to reproduce manually.
 
+## Fantom or Jest?
+
+Use Fantom for new tests of React Native runtime logic: JavaScript that runs in
+apps using React Native, such as the code in `packages/react-native/Libraries`
+and `packages/react-native/src`. This includes new test cases for a module that
+already has a Jest test: add them to its Fantom test (or create one) instead of
+extending the Jest test.
+
+Use regular Jest for:
+
+- iOS-specific logic that needs a test, because Fantom runs as
+  `Platform.OS === 'android'`.
+- Code that runs in Node.js rather than in apps, such as build tools, scripts,
+  Codegen, the Babel and Metro configuration, the CLI and the dev server.
+
 ## 🚀 Usage
 
-Create a file with the `-itest.js` suffix anywhere you would normally create a
-Jest unit test file.
+Create a file with the `-itest.js` suffix, or `-itest.ts` or `-itest.tsx` for a
+test written in TypeScript, anywhere you would normally create a Jest unit test
+file.
 
 The high level structure of Fantom tests is similar to Jest unit tests. However,
 only a subset of Jest's Global API is currently available. For example,
@@ -92,6 +107,22 @@ describe('My feature', () => {
 });
 ```
 
+Creating a root sets global `Dimensions` for both `window` and `screen` from its
+`viewportWidth`, `viewportHeight`, `devicePixelRatio`, and optional `fontScale`
+(default `1`). `useWindowDimensions()` and `PixelRatio` report the new root's
+values. If another root is still alive and the new metrics differ from the
+current global dimensions, Fantom applies the new values and emits a warning.
+Call `root.destroy()` when a root is no longer needed.
+
+`root.updateSurfaceConstraints(width, height)` changes native root constraints
+without rendering React or flushing pending work. Use it to test root and
+relative child layout when a native host resizes the surface.
+
+Each root also uses its `fontScale` for native text and text-input measurement,
+including line heights and wrapping. `allowFontScaling={false}` opts a component
+out, and `maxFontSizeMultiplier` caps its scale. Existing roots retain their own
+native font scale when a new root changes the global display metrics.
+
 For a full API reference, please see the [inline documentation](../src/index.js)
 defined for the methods in the `@react-native/fantom` [module](../src/index.js).
 
@@ -111,6 +142,139 @@ Similar to Jest, you can also run Fantom in watch mode using `--watch`:
 ```shell
 yarn fantom <regexForTestFiles> --watch
 ```
+
+### Test structure
+
+When testing a public API, name the outer `describe` after that API. Inside it,
+use a `describe` for each sub-API under test, such as a method, property, or
+event. Use `it` blocks to name the individual behaviors.
+
+If several behaviors share a condition, name the condition once in a nested
+`describe` such as `when no platform-specific value is provided`. Keep the
+individual `it` names focused on what happens under that condition:
+
+```javascript
+describe('Platform', () => {
+  describe('select', () => {
+    describe('when no platform-specific value is provided', () => {
+      it('uses the native value if provided', () => {
+        expect(Platform.select({native: 'native', default: 'default'})).toBe(
+          'native',
+        );
+      });
+
+      it('uses the default value otherwise', () => {
+        expect(Platform.select({default: 'default'})).toBe('default');
+      });
+    });
+  });
+});
+```
+
+#### React components
+
+Use the JSX component name for the outer `describe`, for example
+`describe('<TouchableHighlight>', ...)`. Group component tests by how callers
+use the API: use `describe('props', ...)` for prop-driven behavior and
+`describe('ref', ...)` for the instance and its imperative API. Within those
+sections, group by the prop, related props, or ref member under test. An `it`
+can sit directly in the component suite for a standalone behavior, such as its
+`displayName`. Keep shared conditions and their hooks in the narrowest group
+that needs them.
+
+[`TouchableHighlight-itest.js`](../../../packages/react-native/Libraries/Components/Touchable/__tests__/TouchableHighlight-itest.js)
+shows this structure: prop groups such as `activeOpacity` and `children` live
+under `props`, while checks for the public instance live under `ref`.
+
+### Test setup and cleanup
+
+Keep test bodies focused on the behavior being tested. Put `beforeEach` and
+`afterEach` in the narrowest `describe` that needs them. If only a few tests in
+a large suite need the same setup or cleanup, group those tests in a nested
+`describe`; don't run the hooks for unrelated tests.
+
+Use `afterEach` to release resources and restore shared state (for example, stop
+animations, destroy roots, disconnect observers, and uninstall mocks). Fantom
+runs these hooks even if setup or an assertion fails, so only clean up resources
+that were actually acquired. Use `beforeEach` alone when giving each test fresh
+state, such as a new call log, is enough to isolate the tests.
+
+Avoid `try`/`finally` for test teardown. When a reset or release is itself part
+of the behavior under test, keep that step in the test and use `afterEach` for
+any cleanup still needed if the test fails.
+
+### Mock functions and properties
+
+Use `jest.fn(implementation?)` to create a standalone mock and
+`jest.isMockFunction(value)` to check whether a value is a mock or spy.
+
+Use `jest.spyOn(object, 'method')` to record calls without changing the method's
+behavior. Pass `'get'` or `'set'` as the third argument to spy on a property
+accessor instead. Fantom forwards a constructor spy called with `new` and
+preserves the instance's prototype. For a derived constructor that relies on
+inspecting `new.target` inside its base class, inject a mock at the call site
+instead: Fantom does not preserve the derived value of `new.target`.
+
+Use `mockImplementation` or `mockReturnValue` to override the original behavior.
+Use `jest.replaceProperty(object, 'property', value)` to replace an existing,
+writable, configurable data property. Its handle has `replaceValue(value)` and
+`restore()` methods. Use the handle or call `jest.replaceProperty` again to
+update an active replacement, including one that currently holds a function.
+After restoring it, call `jest.replaceProperty` again to start a new
+replacement. Use `jest.spyOn` instead for original functions and accessors.
+
+Use `jest.clearAllMocks()` to clear call history without changing
+implementations. `jest.resetAllMocks()` also clears implementations, but does
+not uninstall spies or undo replaced properties. `mockClear()` and `mockReset()`
+do the same for an individual mock.
+
+Call `mockRestore()` to restore one spy or `jest.restoreAllMocks()` to restore
+all active spies and replaced properties. Use
+`afterEach(() => jest.restoreAllMocks())` to keep changes to shared objects from
+leaking into other tests.
+
+### PNG screenshots
+
+`root.takeScreenshot()` captures the currently mounted Fabric revision into an
+immutable `Screenshot`. Capture after `runTask` to include its mounted updates;
+capture itself does not flush pending React work. The bitmap remains usable
+after later updates or root destruction.
+
+```javascript
+const root = Fantom.createRoot();
+Fantom.runTask(() => root.render(<Screen />));
+const screenshot = root.takeScreenshot();
+expect(screenshot).toMatchSnapshot();
+expect(screenshot.isEqual(root.takeScreenshot())).toBe(true);
+```
+
+The headless renderer paints Yoga's mounted frames with CPU Skia. Text uses the
+same layout and bundled fonts as intrinsic measurement, so the measured sizes
+and painted content agree. `isEqual()` compares bitmap dimensions and pixels in
+memory.
+
+`toMatchSnapshot()` compares a SHA-256 hash of the bitmap dimensions and pixels
+with the value in Jest's `.snap` file. The expected PNG is not read for
+comparison. The runner also keeps an inspectable image in
+`__snapshots__/<test-file>.screenshots/`, named from the test, label and
+assertion number. Capture defers PNG encoding until an image must be saved;
+encoded bytes are cached for repeated saves. A matching hash passes even if the
+PNG is missing, and the runner regenerates that image.
+
+`toMatchInlineSnapshot()` embeds the screenshot's type and hash directly in the
+test source. It does not encode or save an image, so inline failures report a
+text diff.
+
+New snapshots are saved during a normal local run. `--updateSnapshot` (`-u`)
+accepts changed hashes and PNGs together; CI requires an existing matching hash.
+A mismatch leaves the baseline unchanged, saves a difference image alongside the
+received image, and reports all three image paths for inspection. Unused images
+are removed only during a successful snapshot update with no skipped or filtered
+tests. Negated snapshot assertions are unsupported.
+
+See [Rendering](rendering.md) for the painting architecture, supported features,
+font selection and the configuration that keeps shared baselines consistent
+across Linux and macOS.
 
 ### Interactive REPL
 
@@ -194,7 +358,8 @@ hi
     that limitation. Prefer a short comment explaining why the internal access
     is necessary.
 - Place test files in `__tests__` directories alongside the code being tested.
-- Benchmark tests use the `-benchmark-itest.js` suffix.
+- Benchmark tests use the `-benchmark-itest.js`, `-benchmark-itest.ts` or
+  `-benchmark-itest.tsx` suffix.
 - Use `Fantom.runTask()` to render and run synchronous operations; it ensures
   the React work is flushed before assertions.
 - Access elements through refs and use `nullthrows` for type-safe access to the
@@ -283,13 +448,21 @@ expect(root.getRenderedOutput().toJSX()).toEqual(
 
 ### Test configuration
 
+Tests run in development (`dev`) mode by default. Keep this default when the
+logic under test does not depend on development versus optimized mode. Do not
+add `@fantom_mode opt` or `@fantom_mode *` just for extra coverage. Override the
+mode only for mode-dependent logic, and use `@fantom_mode *` when both behaviors
+need coverage.
+
+Benchmarks automatically use optimized (`opt`) mode, so they do not need an
+explicit mode pragma.
+
 You can configure certain aspects of the test execution using pragmas in the
 docblock at the top of the file. E.g.:
 
 ```javascript
 /**
  * @fantom_flags jsOnlyTestFlag:true
- * @fantom_mode opt
  */
 ```
 
@@ -331,7 +504,8 @@ Setting `@fantom_mode` is mutually exclusive with setting any of
 
 For all pragmas, except non-boolean feature flags, you can use a wildcard (`*`)
 as value to run the test with all possible values for that pragma. For example,
-this test:
+a test whose logic depends on both `jsOnlyTestFlag` and development versus
+optimized mode could use:
 
 ```javascript
 /**
@@ -554,18 +728,30 @@ with `Fantom.installTimerMock()`. While installed, you advance a virtual clock
 to fire them, similar to `jest.useFakeTimers()`:
 
 ```javascript
-const timers = Fantom.installTimerMock();
+describe('timer-driven behavior', () => {
+  let timers;
 
-const callback = jest.fn();
-setTimeout(callback, 100);
+  beforeEach(() => {
+    timers = Fantom.installTimerMock();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(0);
+  afterEach(() => {
+    const mock = timers;
+    timers = null;
+    mock?.uninstall();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(1);
+  it('runs a callback only when it is due', () => {
+    const callback = jest.fn();
+    setTimeout(callback, 100);
 
-timers.uninstall();
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(0);
+
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+});
 ```
 
 `advanceTimersByTime`/`runAllTimers` run the work loop internally, so callbacks
@@ -600,15 +786,17 @@ change this.
 
 #### Where can I find examples of tests?
 
-Look for files with the `-itest.js` suffix to find existing tests. The Fantom
-test for its public API ([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js))
-has simple examples you can learn from.
+Look for files with the `-itest.js`, `-itest.ts` or `-itest.tsx` suffix to find
+existing tests. The Fantom test for its public API
+([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js)) has simple examples you
+can learn from.
 
 #### Are tests executed on Github CI?
 
-Fantom tests are currently tied to Meta's infrastructure and do not run outside
-of Meta's CI. We are working on migrating Fantom to Github CI. If you submit a
-PR, the tests will run as part of the PR import process.
+Yes. The
+[Test All](https://github.com/react/react-native/blob/main/.github/workflows/test-all.yml)
+workflow builds the Fantom runner and runs the tests on GitHub Actions for every
+PR that changes code. The tests also run as part of the PR import process.
 
 #### Can I gate individual tests within a suite to only run, or not run, with a specific feature flag?
 
@@ -655,6 +843,11 @@ And the result would look like this:
     ✓ should only run when the flag is true
 ```
 
+Check the flag when declaring tests, not inside the test body. If an operation
+has different expected behavior depending on the flag, use an `if`/`else` around
+the `it(...)` declarations to give each behavior its own test. Name each test
+after the behavior it verifies so failures are easier to understand.
+
 ---
 
 If you have any questions not answered here, please reach out to us.
@@ -667,8 +860,8 @@ Fantom tests are meant to be written, executed and reported as regular Jests
 tests. To accomplish that, **Fantom is implemented as a Jest test runner**.
 
 Fantom provides a [Jest configuration](../config/jest.config.js) to use
-[its runner](../runner/runner.js) for any tests matching the `-itest.js` suffix
-within the repository.
+[its runner](../runner/runner.js) for any tests matching the `-itest.js`,
+`-itest.ts` or `-itest.tsx` suffix within the repository.
 
 When Jest runs, for every file that matches that configuration, it calls into
 the Fantom runner, which receives the path to the test file along with different

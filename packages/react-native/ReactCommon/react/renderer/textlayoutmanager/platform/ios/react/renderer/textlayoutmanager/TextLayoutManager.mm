@@ -8,6 +8,7 @@
 #import "TextLayoutManager.h"
 #import "RCTTextLayoutManager.h"
 
+#import <limits>
 #import <optional>
 
 #import <react/renderer/attributedstring/PlaceholderAttributedString.h>
@@ -53,10 +54,17 @@ TextMeasurement TextLayoutManager::measure(
       const auto &attributedString =
           placeholderAttributedString ? *placeholderAttributedString : originalAttributedString;
 
+      // The native measurement depends only on the maximum width, and the result is clamped to the
+      // full constraints below, outside the cache. So the minimum size and the maximum height are left
+      // out of the key, and the measurement gets the key's constraints, so that every caller sharing
+      // an entry gets the same result.
+      LayoutConstraints keyConstraints = layoutConstraints;
+      keyConstraints.minimumSize = Size{};
+      keyConstraints.maximumSize.height = std::numeric_limits<Float>::infinity();
       measurement = textMeasureCache_.get(
           {.attributedString = attributedString,
            .paragraphAttributes = paragraphAttributes,
-           .layoutConstraints = layoutConstraints,
+           .layoutConstraints = keyConstraints,
            .pointScaleFactor = layoutContext.pointScaleFactor},
           [&]() {
             auto telemetry = TransactionTelemetry::threadLocalTelemetry();
@@ -67,15 +75,7 @@ TextMeasurement TextLayoutManager::measure(
             auto measurement = [textLayoutManager measureAttributedString:attributedString
                                                       paragraphAttributes:paragraphAttributes
                                                             layoutContext:layoutContext
-                                                        layoutConstraints:layoutConstraints];
-
-            // TODO(D63303709): We compensate for the placeholder character
-            // being used to represent empty string. iOS TextLayoutManager
-            // should instead measure using `baseTextAttributes` of the
-            // `AttributedString`.
-            if (originalAttributedString.isEmpty()) {
-              measurement.size.width = 0;
-            }
+                                                        layoutConstraints:keyConstraints];
 
             if (telemetry) {
               telemetry->didMeasureText();
@@ -83,6 +83,18 @@ TextMeasurement TextLayoutManager::measure(
 
             return measurement;
           });
+
+      // TODO(D63303709): We compensate for the placeholder character
+      // being used to represent empty string. iOS TextLayoutManager
+      // should instead measure using `baseTextAttributes` of the
+      // `AttributedString`.
+      //
+      // This must happen outside of the cached value: the cache key is built
+      // from the placeholder, so an empty string shares its entry with a real
+      // string equal to the placeholder.
+      if (originalAttributedString.isEmpty()) {
+        measurement.size.width = 0;
+      }
       break;
     }
 

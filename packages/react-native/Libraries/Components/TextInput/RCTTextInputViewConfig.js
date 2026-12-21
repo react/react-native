@@ -77,6 +77,9 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     },
   },
   directEventTypes: {
+    topInsertInputSuggestion: {
+      registrationName: 'onInsertInputSuggestion',
+    },
     topScroll: {
       registrationName: 'onScroll',
     },
@@ -99,7 +102,6 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     fontSize: true,
     fontWeight: true,
     fontVariant: true,
-    // flowlint-next-line untyped-import:off
     textShadowOffset: {
       diff: require('../../Utilities/differ/sizesDiffer').default,
     },
@@ -154,6 +156,8 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     lineBreakStrategyIOS: true,
     lineBreakModeIOS: true,
     smartInsertDelete: true,
+    conversationContext: true,
+    onInsertInputSuggestion: true,
     ...ConditionallyIgnoredEventHandlers({
       onChange: true,
       onSelectionChange: true,

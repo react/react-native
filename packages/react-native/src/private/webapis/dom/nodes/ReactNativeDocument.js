@@ -8,13 +8,18 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {RootTag} from '../../../../../Libraries/ReactNative/RootTag';
 import type {ViewConfig} from '../../../../../Libraries/Renderer/shims/ReactNativeTypes';
+import type EventTarget from '../events/EventTarget';
 import type HTMLCollection from '../oldstylecollections/HTMLCollection';
 import type {ReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
+import type ReactNativeElement from './ReactNativeElement';
 
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../../webidl/withIllegalConstructor';
+import {EVENT_TARGET_GET_THE_PARENT_KEY} from '../events/internals/EventTargetInternals';
 import {createHTMLCollection} from '../oldstylecollections/HTMLCollection';
 import {getPublicInstanceFromInstanceHandle} from './internals/NodeInternals';
 import {
@@ -23,12 +28,17 @@ import {
   setPublicInstanceForReactNativeDocumentElementInstanceHandle,
 } from './internals/ReactNativeDocumentElementInstanceHandle';
 import {createReactNativeDocumentInstanceHandle} from './internals/ReactNativeDocumentInstanceHandle';
-import ReactNativeElement from './ReactNativeElement';
+import {createReactNativeElement} from './ReactNativeElement';
 import ReadOnlyElement from './ReadOnlyElement';
 import ReadOnlyNode from './ReadOnlyNode';
 import NativeDOM from './specs/NativeDOM';
 
-export default class ReactNativeDocument extends ReadOnlyNode {
+const ReadOnlyNodeBase: typeof ReadOnlyNode =
+  getInternalConstructor(ReadOnlyNode);
+
+declare var window: EventTarget;
+
+class ReactNativeDocument extends ReadOnlyNodeBase {
   _rootTag: RootTag;
   _documentElement: ReactNativeElement;
 
@@ -41,42 +51,59 @@ export default class ReactNativeDocument extends ReadOnlyNode {
     this._documentElement = createDocumentElement(rootTag, this);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get childElementCount(): number {
     // just `documentElement`.
     return 1;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get children(): HTMLCollection<ReadOnlyElement> {
     return createHTMLCollection([this.documentElement]);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get documentElement(): ReactNativeElement {
     return this._documentElement;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get firstElementChild(): ReadOnlyElement | null {
     return this.documentElement;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get lastElementChild(): ReadOnlyElement | null {
     return this.documentElement;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get nodeName(): string {
     return '#document';
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get nodeType(): number {
     return ReadOnlyNode.DOCUMENT_NODE;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get nodeValue(): null {
     return null;
   }
 
   // $FlowExpectedError[incompatible-type] This is defined as returning string in Node, but it's actually null in Document.
+  // $FlowFixMe[unsafe-getters-setters]
   get textContent(): null {
     return null;
+  }
+
+  // Make `window` (the global object) the document's parent in the
+  // EventTarget tree, so that events dispatched on any descendant node
+  // bubble all the way up to `window`.
+  // $FlowExpectedError[unsupported-syntax]
+  [EVENT_TARGET_GET_THE_PARENT_KEY](): EventTarget {
+    return window;
   }
 
   getElementById(id: string): ReadOnlyElement | null {
@@ -110,7 +137,7 @@ function createDocumentElement(
   // $FlowExpectedError[incompatible-type]
   const viewConfig: ViewConfig = null;
 
-  const documentElement = new ReactNativeElement(
+  const documentElement = createReactNativeElement(
     rootTagIsNumber,
     viewConfig,
     instanceHandle,
@@ -140,13 +167,10 @@ export function createReactNativeDocument(
   return document;
 }
 
-export const ReactNativeDocument_public: typeof ReactNativeDocument =
-  // $FlowExpectedError[incompatible-type]
-  function Document() {
-    throw new TypeError(
-      "Failed to construct 'Document': Nodes cannot be imperatively created in React Native",
-    );
-  };
+export default withIllegalConstructor(
+  ReactNativeDocument,
+  'Document',
+  'Nodes cannot be imperatively created in React Native',
+) as typeof ReactNativeDocument;
 
-// $FlowExpectedError[prop-missing]
-ReactNativeDocument_public.prototype = ReactNativeDocument.prototype;
+setWebInterfaceToStringTag(ReactNativeDocument.prototype, 'Document');

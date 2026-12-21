@@ -28,7 +28,10 @@ internal class ReactStrikethroughSpan(
 ) : CanvasEffectSpan(), ReactSpan {
 
   override fun onDraw(start: Int, end: Int, canvas: Canvas, layout: Layout) {
-    drawSpannedDecoration(start, end, canvas, layout, color, style) { paint, baseline, _ ->
+    drawSpannedDecoration(start, end, canvas, layout, color, style, isStrikethrough = true) {
+        paint,
+        baseline,
+        _ ->
       // Strikethrough sits near the x-height midline. `fontMetrics.ascent`
       // is negative and `descent` is positive, so the sum / 2 gives a
       // small negative offset from the baseline; the trailing `+ 1f`

@@ -72,13 +72,6 @@ export default function createAnimatedPropsHook(
     );
 
     useEffect(() => {
-      // Animated queue flush is handled deterministically in setImmediate for the following feature flags:
-      // cxxNativeAnimatedEnabled
-      if (!NativeAnimatedHelper.shouldSignalBatch) {
-        // If multiple components call `flushQueue`, the first one will flush the
-        // queue and subsequent ones will do nothing.
-        NativeAnimatedHelper.API.flushQueue();
-      }
       let drivenAnimationEndedListener: ?EventSubscription = null;
       if (node.__isNative) {
         drivenAnimationEndedListener =
@@ -121,7 +114,6 @@ export default function createAnimatedPropsHook(
 
         // NOTE: This may be called more often than necessary (e.g. when `props`
         // changes), but `setNativeView` already optimizes for that.
-        // $FlowFixMe[incompatible-type]
         node.setNativeView(instance);
 
         // NOTE: When using the JS animation driver, this callback is called on
@@ -138,13 +130,6 @@ export default function createAnimatedPropsHook(
           if (node.__isNative) {
             // Check 2: this is an animation driven by native.
             // In native driven animations, this callback is only called once the animation completes.
-            const shouldRemoveJsSync =
-              ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
-            if (isFabricNode && !shouldRemoveJsSync) {
-              // Call `scheduleUpdate` to synchronise Fiber and Shadow tree.
-              // Must not be called in Paper.
-              scheduleUpdate();
-            }
             return;
           }
 
@@ -169,7 +154,6 @@ export default function createAnimatedPropsHook(
 
           if (!isFabricNode) {
             // Check 4: this is a paper instance, call setNativeProps.
-            // $FlowFixMe[not-a-function] - Assume it's still a function.
             // $FlowFixMe[incompatible-use]
             return instance.setNativeProps(node.__getAnimatedValue());
           }
@@ -184,7 +168,6 @@ export default function createAnimatedPropsHook(
           // This is a Fabric instance and setNativeProps is supported.
 
           // $FlowFixMe[not-a-function] - Assume it's still a function.
-          // $FlowFixMe[incompatible-use]
           instance.setNativeProps(node.__getAnimatedValue());
 
           // Keeping state of Fiber tree and Shadow tree in sync.

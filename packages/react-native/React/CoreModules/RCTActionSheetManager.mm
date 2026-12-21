@@ -13,7 +13,6 @@
 
 #if !TARGET_OS_TV
 
-#import <React/RCTBridge.h>
 #import <React/RCTConvert.h>
 #import <React/RCTLog.h>
 #import <React/RCTUIManager.h>
@@ -317,6 +316,9 @@ RCT_EXPORT_MODULE()
 #else
 
 using namespace facebook::react;
+
+@interface RCTActionSheetManager () <RCTTurboModule>
+@end
 
 @implementation RCTActionSheetManager
 

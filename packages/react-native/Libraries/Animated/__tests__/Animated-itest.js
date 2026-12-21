@@ -203,6 +203,42 @@ test('native-driven interpolation preserves easing overshoot under clamp', () =>
   expect(viewElement.getBoundingClientRect().x).toBe(100);
 });
 
+test('native-driven color interpolation honors extrapolate clamp', () => {
+  let _progress;
+
+  function MyApp() {
+    const progress = useAnimatedValue(0);
+    _progress = progress;
+    const backgroundColor = progress.interpolate({
+      inputRange: [100, 200],
+      outputRange: ['#757575', '#0B57D0'],
+      extrapolate: 'clamp',
+    });
+    return <Animated.View style={{width: 100, height: 100, backgroundColor}} />;
+  }
+
+  const root = Fantom.createRoot();
+
+  Fantom.runTask(() => {
+    root.render(<MyApp />);
+  });
+
+  Fantom.runTask(() => {
+    Animated.timing(_progress, {
+      toValue: 50,
+      duration: 100,
+      useNativeDriver: true,
+    }).start();
+  });
+
+  Fantom.unstable_produceFramesForDuration(200 + DEFERRED_START_MS);
+  Fantom.runWorkLoop();
+
+  expect(root.getRenderedOutput({props: ['backgroundColor']}).toJSX()).toEqual(
+    <rn-view backgroundColor="rgba(117, 117, 117, 1)" />,
+  );
+});
+
 // Validate that a `useNativeDriver` timing animation does not begin progressing
 // until the end of the event loop tick it was started in.
 //
@@ -959,7 +995,6 @@ test('useNativeDriver: JS-side _value is synced before the completion callback f
       if (finished) {
         // $FlowFixMe[prop-missing] _value is internal but stable for testing.
         _valueInCallback = _value._value;
-        // $FlowFixMe[prop-missing]
         _interpolationInCallback = _value
           .interpolate({inputRange: [0, 1], outputRange: [0.5, 1]})
           .__getValue();

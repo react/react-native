@@ -9,7 +9,9 @@
 
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <React/RendererCore.h>
 #include <fbjni/fbjni.h>
@@ -67,12 +69,17 @@ class FabricMountingManager final {
    *
    * In the pull model (`synchronous` = true) the batch is
    * applied immediately on the calling (UI) thread.
+   *
+   * The mount items built here reference the ShadowViews in `transaction`'s
+   * mutations instead of copying them. The caller must keep `transaction`
+   * alive and unmodified until the IntBufferBatchMountItem is created, which
+   * today happens before this call returns.
    */
   void executeMount(const MountingTransaction &transaction, bool synchronous = false);
 
   /*
    * Pull model: notify Java that a transaction is available for `surfaceId` so
-   * the UI thread can pull it via a PullTransactionMountItem.
+   * the UI thread pulls it at its next mount dispatch.
    */
   void onTransactionAvailable(SurfaceId surfaceId);
 
@@ -103,7 +110,12 @@ class FabricMountingManager final {
 
   void preallocateRegisteredView(const ShadowView &shadowView);
 
+  jint getPlatformComponentNameId(const ShadowView &shadowView);
+
   jni::global_ref<JFabricUIManager::javaobject> javaUIManager_;
+
+  std::vector<std::string> componentNames_{};
+  std::mutex componentNamesMutex_;
 
   std::recursive_mutex commitMutex_;
 

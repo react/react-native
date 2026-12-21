@@ -7,5 +7,11 @@
 
 package com.facebook.react.internal.featureflags
 
-public class ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android() :
-    ReactNativeNewArchitectureFeatureFlagsDefaults()
+public open class ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android() :
+    ReactNativeNewArchitectureFeatureFlagsDefaults() {
+  override fun enableImmediateUpdateModeForScrollContentView(): Boolean = true
+
+  override fun optimizedAnimatedPropUpdates(): Boolean = true
+
+  override fun useSharedAnimatedBackend(): Boolean = true
+}

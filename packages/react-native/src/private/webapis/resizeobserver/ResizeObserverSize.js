@@ -8,9 +8,9 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 /**
  * The [`ResizeObserverSize`](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserverSize)
@@ -20,7 +20,7 @@ import {setPlatformObject} from '../webidl/PlatformObjects';
  * It is returned by the `borderBoxSize`, `contentBoxSize` and
  * `devicePixelContentBoxSize` properties of `ResizeObserverEntry`.
  */
-export default class ResizeObserverSize {
+class ResizeObserverSize {
   _inlineSize: number;
   _blockSize: number;
 
@@ -36,6 +36,7 @@ export default class ResizeObserverSize {
    *
    * React Native assumes a horizontal writing-mode, so this is the width.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get inlineSize(): number {
     return this._inlineSize;
   }
@@ -47,6 +48,7 @@ export default class ResizeObserverSize {
    *
    * React Native assumes a horizontal writing-mode, so this is the height.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get blockSize(): number {
     return this._blockSize;
   }
@@ -54,17 +56,15 @@ export default class ResizeObserverSize {
 
 setPlatformObject(ResizeObserverSize);
 
-// `ResizeObserverSize` is not constructible from user code on the Web (its IDL
-// declares no constructor). We expose this wrapper as the global instead of the
-// class above, which we still use internally to build entries.
-export const ResizeObserverSize_public: typeof ResizeObserverSize =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function ResizeObserverSize() {
-    throw new TypeError(
-      "Failed to construct 'ResizeObserverSize': Illegal constructor",
-    );
-  };
+export function createResizeObserverSize(
+  inlineSize: number,
+  blockSize: number,
+): ResizeObserverSize {
+  return new ResizeObserverSize(inlineSize, blockSize);
+}
 
-// $FlowExpectedError[prop-missing]
-ResizeObserverSize_public.prototype = ResizeObserverSize.prototype;
+export default withIllegalConstructor(
+  ResizeObserverSize,
+) as typeof ResizeObserverSize;
+
+setWebInterfaceToStringTag(ResizeObserverSize.prototype, 'ResizeObserverSize');

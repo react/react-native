@@ -4,12 +4,10 @@ inputs:
   release-type:
     required: true
     description: The type of release we are building. It could be nightly, release or dry-run
+  hermes-version:
+    description: The Hermes compiler version resolved for the Apple prebuild
   gradle-cache-encryption-key:
     description: The encryption key needed to store the Gradle Configuration cache
-  skip-apple-prebuilts:
-    description: When true, skip downloading prebuilt Apple artifacts (use when Apple prebuild jobs were skipped)
-    required: false
-    default: 'false'
 
 runs:
   using: composite
@@ -18,15 +16,13 @@ runs:
       shell: bash
       run: git config --global --add safe.directory '*'
     - name: Download ReactNativeDependencies
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
-      uses: actions/download-artifact@v7
+      uses: ./.github/actions/download-artifact
       with:
         pattern: ReactNativeDependencies*
         path: ./packages/react-native/ReactAndroid/external-artifacts/artifacts
         merge-multiple: true
     - name: Download ReactCore artifacts
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
-      uses: actions/download-artifact@v7
+      uses: ./.github/actions/download-artifact
       with:
         pattern: ReactCore*
         path: ./packages/react-native/ReactAndroid/external-artifacts/artifacts
@@ -34,19 +30,18 @@ runs:
     # ReactNativeDependenciesHeaders* is already covered by the
     # ReactNativeDependencies* pattern above; ReactNativeHeaders* needs its own.
     - name: Download ReactNativeHeaders artifacts
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
-      uses: actions/download-artifact@v7
+      uses: ./.github/actions/download-artifact
       with:
         pattern: ReactNativeHeaders*
         path: ./packages/react-native/ReactAndroid/external-artifacts/artifacts
         merge-multiple: true
     - name: Print Artifacts Directory
-      if: ${{ inputs.skip-apple-prebuilts != 'true' }}
       shell: bash
       run: ls -lR ./packages/react-native/ReactAndroid/external-artifacts/artifacts/
     - name: Setup gradle
       uses: ./.github/actions/setup-gradle
       with:
+        cache-disabled: ${{ inputs.release-type == 'release' }}
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
     - name: Setup node.js
       uses: ./.github/actions/setup-node
@@ -54,6 +49,8 @@ runs:
         node-version: '24'
         registry-url: 'https://registry.npmjs.org'
     - name: Install dependencies
+      env:
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       uses: ./.github/actions/yarn-install
     - name: Build packages
       shell: bash
@@ -65,6 +62,8 @@ runs:
     # The caller (the reusable `publish-npm.yml` workflow) MUST grant
     # `id-token: write`; this composite action runs inside that job.
     - name: Publish NPM
+      env:
+        REACT_NATIVE_CI_HERMES_VERSION: ${{ inputs.hermes-version }}
       shell: bash
       run: |
         echo "GRADLE_OPTS = $GRADLE_OPTS"
@@ -76,6 +75,19 @@ runs:
           export ORG_GRADLE_PROJECT_reactNativeArchitectures="armeabi-v7a,arm64-v8a,x86,x86_64"
         fi
         node ./scripts/releases-ci/publish-npm.js -t ${{ inputs.release-type }}
+    - name: Verify Apple Maven publication
+      if: ${{ inputs.release-type == 'dry-run' }}
+      shell: bash
+      run: |
+        ./gradlew :packages:react-native:ReactAndroid:external-artifacts:publishAllPublicationsToMavenTempLocalRepository
+        node - <<'NODE'
+        const fs = require('node:fs');
+        const {verifyArtifactsAreOnMavenLocal} = require('./.github/workflow-scripts/verifyArtifactsAreOnMaven');
+        const properties = fs.readFileSync('packages/react-native/ReactAndroid/gradle.properties', 'utf8');
+        const version = properties.match(/^VERSION_NAME=(.+)$/m)?.[1]?.trim();
+        if (!version) throw new Error('Missing Maven publication VERSION_NAME');
+        verifyArtifactsAreOnMavenLocal(version, '/tmp/maven-local');
+        NODE
     - name: Upload npm logs
       uses: ./.github/actions/upload-artifact
       with:

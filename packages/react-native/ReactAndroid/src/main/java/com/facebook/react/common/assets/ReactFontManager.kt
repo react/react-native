@@ -12,10 +12,11 @@ import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.os.Build
 import android.util.Log
-import android.util.SparseArray
 import androidx.core.content.res.ResourcesCompat
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.build.ReactBuildConfig
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReferenceArray
 
 /**
  * Responsible for loading and caching Typeface objects.
@@ -32,8 +33,9 @@ import com.facebook.react.common.build.ReactBuildConfig
  */
 public class ReactFontManager {
 
-  private val fontCache: MutableMap<String, AssetFontFamily> = mutableMapOf()
-  private val customTypefaceCache: MutableMap<String, Typeface> = mutableMapOf()
+  // Read during text layout on any thread and written by font registration from other threads.
+  private val fontCache: ConcurrentHashMap<String, AssetFontFamily> = ConcurrentHashMap()
+  private val customTypefaceCache: ConcurrentHashMap<String, Typeface> = ConcurrentHashMap()
 
   /** The set of font family names that have been registered via [addCustomFont]. */
   public val customFontFamilies: Set<String>
@@ -64,13 +66,14 @@ public class ReactFontManager {
       typefaceStyle: TypefaceStyle,
       assetManager: AssetManager?,
   ): Typeface {
-    if (customTypefaceCache.containsKey(fontFamilyName)) {
+    val customTypeface = customTypefaceCache[fontFamilyName]
+    if (customTypeface != null) {
       // Apply `typefaceStyle` because custom fonts configure variants using `app:fontStyle` and
       // `app:fontWeight` in their resource XML configuration file.
-      return typefaceStyle.apply(customTypefaceCache[fontFamilyName])
+      return typefaceStyle.apply(customTypeface)
     }
 
-    val assetFontFamily = fontCache.getOrPut(fontFamilyName) { AssetFontFamily() }
+    val assetFontFamily = fontCache.computeIfAbsent(fontFamilyName) { AssetFontFamily() }
     val style = typefaceStyle.nearestStyle
     return assetFontFamily.getTypefaceForStyle(style)
         ?: createAssetTypeface(fontFamilyName, style, assetManager).also {
@@ -109,7 +112,9 @@ public class ReactFontManager {
    */
   public fun setTypeface(fontFamilyName: String, style: Int, typeface: Typeface?) {
     if (typeface != null) {
-      fontCache.getOrPut(fontFamilyName) { AssetFontFamily() }.setTypefaceForStyle(style, typeface)
+      fontCache
+          .computeIfAbsent(fontFamilyName) { AssetFontFamily() }
+          .setTypefaceForStyle(style, typeface)
     }
   }
 
@@ -145,16 +150,28 @@ public class ReactFontManager {
             if (italic) Typeface.BOLD_ITALIC else Typeface.BOLD
           }
 
-    public fun apply(typeface: Typeface?): Typeface =
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-          Typeface.create(typeface, nearestStyle)
-        } else {
-          Typeface.create(typeface, weight, italic)
+    public fun apply(typeface: Typeface?): Typeface {
+      if (typeface == null || typeface === Typeface.DEFAULT) {
+        val key = (weight shl 1) or (if (italic) 1 else 0)
+        return defaultTypefaceCache.computeIfAbsent(key) {
+          if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            Typeface.create(Typeface.DEFAULT, nearestStyle)
+          } else {
+            Typeface.create(Typeface.DEFAULT, weight, italic)
+          }
         }
+      }
+      return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        Typeface.create(typeface, nearestStyle)
+      } else {
+        Typeface.create(typeface, weight, italic)
+      }
+    }
 
     public companion object {
       public const val BOLD: Int = 700
       public const val NORMAL: Int = 400
+      private val defaultTypefaceCache: ConcurrentHashMap<Int, Typeface> = ConcurrentHashMap()
     }
   }
 
@@ -203,12 +220,15 @@ public class ReactFontManager {
 
   /** Responsible for caching typefaces for each custom font family. */
   private class AssetFontFamily {
-    private val typefaceSparseArray: SparseArray<Typeface?> = SparseArray(4)
+    private val typefaces: AtomicReferenceArray<Typeface?> = AtomicReferenceArray(4)
 
-    fun getTypefaceForStyle(style: Int): Typeface? = typefaceSparseArray[style]
+    fun getTypefaceForStyle(style: Int): Typeface? =
+        if (style in 0 until 4) typefaces.get(style) else null
 
     fun setTypefaceForStyle(style: Int, typeface: Typeface?) {
-      typefaceSparseArray.put(style, typeface)
+      if (style in 0 until 4) {
+        typefaces.set(style, typeface)
+      }
     }
   }
 }

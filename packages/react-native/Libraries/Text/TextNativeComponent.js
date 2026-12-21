@@ -43,10 +43,13 @@ const textViewConfig = {
     selectionColor: true,
     adjustsFontSizeToFit: true,
     minimumFontScale: true,
+    minimumFontSize: true,
     textBreakStrategy: true,
     onTextLayout: true,
     dataDetectorType: true,
     android_hyphenationFrequency: true,
+    lineBreak: true,
+    wordBreak: true,
     lineBreakStrategyIOS: true,
   },
   directEventTypes: {

@@ -20,10 +20,37 @@ export type ComponentProvider = () => React.ComponentType<any>;
 
 export type Runnable = (appParameters: any) => void;
 
+type RootConfig = {
+  readonly identifierPrefix?: string | undefined;
+  readonly onUncaughtError?:
+    | ((
+        error: unknown,
+        errorInfo: {readonly componentStack?: string | null | undefined},
+      ) => void)
+    | undefined;
+  readonly onCaughtError?:
+    | ((
+        error: unknown,
+        errorInfo: {
+          readonly componentStack?: string | null | undefined;
+          readonly errorBoundary?: React.Component | null | undefined;
+        },
+      ) => void)
+    | undefined;
+  readonly onRecoverableError?:
+    | ((
+        error: unknown,
+        errorInfo: {readonly componentStack?: string | null | undefined},
+      ) => void)
+    | undefined;
+};
+
 export type AppConfig = {
   appKey: string;
   component?: ComponentProvider | undefined;
   run?: Runnable | undefined;
+  section?: boolean | undefined;
+  renderRootOptions?: RootConfig | undefined;
 };
 
 export type ComponentProviderInstrumentationHook = (
@@ -65,8 +92,8 @@ export namespace AppRegistry {
 
   export function registerComponent(
     appKey: string,
-    getComponentFunc: ComponentProvider,
-    section?: boolean,
+    componentProvider: ComponentProvider,
+    rootConfigOrDeprecatedSection?: RootConfig | boolean,
   ): string;
 
   export function registerRunnable(appKey: string, func: Runnable): string;
@@ -74,6 +101,7 @@ export namespace AppRegistry {
   export function registerSection(
     appKey: string,
     component: ComponentProvider,
+    renderRootOptions?: RootConfig,
   ): void;
 
   export function getAppKeys(): string[];

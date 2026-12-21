@@ -18,8 +18,7 @@ import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
 const canUseBackend =
   // eslint-disable-next-line
-  ReactNativeFeatureFlags.useSharedAnimatedBackend() &&
-  ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
+  ReactNativeFeatureFlags.useSharedAnimatedBackend();
 
 export default {
   framework: 'React',

@@ -13,6 +13,7 @@
 #include "AndroidTextInputState.h"
 
 #include <fbjni/fbjni.h>
+#include <react/fabric/JFabricUIManager.h>
 
 #include <yoga/YGEnums.h>
 #include <yoga/YGValue.h>
@@ -44,13 +45,12 @@ class AndroidTextInputComponentDescriptor final : public ConcreteComponentDescri
     if (surfaceIdToThemePaddingMap_.find(surfaceId) != surfaceIdToThemePaddingMap_.end()) {
       theme = surfaceIdToThemePaddingMap_[surfaceId];
     } else {
-      const jni::global_ref<jobject> &fabricUIManager =
-          contextContainer_->at<jni::global_ref<jobject>>("FabricUIManager");
+      auto fabricUIManager = contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
       auto env = jni::Environment::current();
       auto defaultTextInputPaddingArray = env->NewFloatArray(4);
       static auto getThemeData =
-          jni::findClassStatic(UIManagerJavaDescriptor)->getMethod<jboolean(jint, jfloatArray)>("getThemeData");
+          JFabricUIManager::javaClassStatic()->getMethod<jboolean(jint, jfloatArray)>("getThemeData");
 
       if (getThemeData(fabricUIManager, surfaceId, defaultTextInputPaddingArray) != 0u) {
         jfloat *defaultTextInputPadding = env->GetFloatArrayElements(defaultTextInputPaddingArray, nullptr);
@@ -144,9 +144,6 @@ class AndroidTextInputComponentDescriptor final : public ConcreteComponentDescri
     float top{};
     float bottom{};
   };
-
-  // TODO T68526882: Unify with Binding::UIManagerJavaDescriptor
-  constexpr static auto UIManagerJavaDescriptor = "com/facebook/react/fabric/FabricUIManager";
 
   const std::shared_ptr<TextLayoutManager> textLayoutManager_;
   mutable std::unordered_map<int, ThemePadding> surfaceIdToThemePaddingMap_;
