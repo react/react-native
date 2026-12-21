@@ -212,6 +212,16 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableDedicatedInspectorQueueOnIOS: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Runs inspector (debugger) related code on a dedicated queue on iOS.',
+        expectedReleaseValue: true,
+        purpose: 'release',
+      },
+      ossReleaseStage: 'none',
+    },
     enableDestroyShadowTreeRevisionAsync: {
       defaultValue: false,
       metadata: {
