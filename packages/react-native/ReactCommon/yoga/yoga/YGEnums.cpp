@@ -79,6 +79,8 @@ const char* YGDisplayToString(const YGDisplay value) {
       return "contents";
     case YGDisplayGrid:
       return "grid";
+    case YGDisplayGridLanes:
+      return "grid-lanes";
   }
   return "unknown";
 }
@@ -151,6 +153,8 @@ const char* YGExperimentalFeatureToString(const YGExperimentalFeature value) {
       return "web-flex-basis";
     case YGExperimentalFeatureFixFlexBasisFitContent:
       return "fix-flex-basis-fit-content";
+    case YGExperimentalFeatureGridLanes:
+      return "grid-lanes";
   }
   return "unknown";
 }

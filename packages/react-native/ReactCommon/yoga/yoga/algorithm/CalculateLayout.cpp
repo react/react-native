@@ -32,6 +32,7 @@
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/algorithm/SizingMode.h>
 #include <yoga/algorithm/TrailingPosition.h>
+#include <yoga/algorithm/grid/GridLanesLayout.h>
 #include <yoga/algorithm/grid/GridLayout.h>
 #include <yoga/debug/AssertFatal.h>
 #include <yoga/debug/Log.h>
@@ -2090,6 +2091,25 @@ std::optional<float> calculateLayoutImpl(
   // Clean and update all display: contents nodes with a direct path to the
   // current node as they will not be traversed
   cleanupContentsNodesRecursively(node, performLayout);
+
+  if (node->style().display() == Display::GridLanes &&
+      node->getConfig()->isExperimentalFeatureEnabled(
+          ExperimentalFeature::GridLanes)) {
+    calculateGridLanesLayoutInternal(
+        node,
+        availableWidth,
+        availableHeight,
+        ownerDirection,
+        widthSizingMode,
+        heightSizingMode,
+        ownerWidth,
+        ownerHeight,
+        performLayout,
+        layoutMarkerData,
+        depth,
+        generationCount);
+    return std::nullopt;
+  }
 
   if (node->style().display() == Display::Grid) {
     calculateGridLayoutInternal(

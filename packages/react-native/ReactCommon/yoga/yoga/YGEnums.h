@@ -47,7 +47,8 @@ YG_ENUM_DECL(
     YGDisplayFlex,
     YGDisplayNone,
     YGDisplayContents,
-    YGDisplayGrid)
+    YGDisplayGrid,
+    YGDisplayGridLanes)
 
 YG_ENUM_DECL(
     YGEdge,
@@ -84,7 +85,8 @@ YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)
 YG_ENUM_DECL(
     YGExperimentalFeature,
     YGExperimentalFeatureWebFlexBasis,
-    YGExperimentalFeatureFixFlexBasisFitContent)
+    YGExperimentalFeatureFixFlexBasisFitContent,
+    YGExperimentalFeatureGridLanes)
 
 YG_ENUM_DECL(
     YGFlexDirection,

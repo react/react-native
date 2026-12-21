@@ -74,6 +74,21 @@ void TrackSizing::runGridSizingAlgorithm() {
   }
 }
 
+void TrackSizing::runTrackSizingInOneAxis(Dimension dimension) {
+  // Items that stack along the other axis share no baseline
+  alignsBaselines = false;
+  computeItemTrackCrossingFlags();
+
+  const auto& crossAxisTracks =
+      dimension == Dimension::Width ? rowTracks : columnTracks;
+  const CrossAxisTrackSizes unknownSizes{
+      .dimension =
+          dimension == Dimension::Width ? Dimension::Height : Dimension::Width,
+      .trackSizes = std::vector<float>(crossAxisTracks.size(), YGUndefined),
+      .gap = 0.0f};
+  runTrackSizing(dimension, unknownSizes);
+}
+
 // 11.3. Track Sizing Algorithm
 // https://www.w3.org/TR/css-grid-1/#algo-track-sizing
 
@@ -177,7 +192,7 @@ void TrackSizing::resolveIntrinsicTrackSizes(Dimension dimension) {
 
   // Step 1: Shim baseline-aligned items (only for height dimension i.e.
   // align-items/align-self)
-  if (dimension == Dimension::Height) {
+  if (dimension == Dimension::Height && alignsBaselines) {
     shimBaselineAlignedItems();
   }
 

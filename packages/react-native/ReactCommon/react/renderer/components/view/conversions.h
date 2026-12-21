@@ -129,6 +129,7 @@ inline DisplayType displayTypeFromYGDisplay(YGDisplay display)
       return DisplayType::None;
     case YGDisplayContents:
       return DisplayType::Contents;
+    case YGDisplayGridLanes:
     case YGDisplayFlex:
       return DisplayType::Flex;
     case YGDisplayGrid:
