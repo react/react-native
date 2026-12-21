@@ -146,7 +146,9 @@ static NSTextStorage *ReferenceTextStorage(
     CGSize size)
 {
   NSTextContainer *textContainer = [[NSTextContainer alloc] initWithSize:size];
-  textContainer.lineFragmentPadding = 0.0;
+  // Not 0 to work around an edge case bug in TextKit 1:
+  // https://developer.apple.com/forums/thread/863239
+  textContainer.lineFragmentPadding = 0.00001;
   textContainer.lineBreakMode =
       paragraphAttributes.maximumNumberOfLines > 0 ? NSLineBreakByTruncatingTail : NSLineBreakByClipping;
   textContainer.maximumNumberOfLines = paragraphAttributes.maximumNumberOfLines;
