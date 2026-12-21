@@ -315,6 +315,9 @@ static RCTSolidBorderImageCacheKey *RCTSolidBorderImageCacheKeyFor(
                                                        drawToEdge:drawToEdge];
 }
 
+// Stretchable images grow with the corner radii, so the cache is bounded by bytes, not only by count.
+static const NSUInteger RCTSolidBorderImageCacheMaxImageCost = 512 * 1024;
+
 static NSCache<RCTSolidBorderImageCacheKey *, UIImage *> *RCTSolidBorderImageCache(void)
 {
   static NSCache<RCTSolidBorderImageCacheKey *, UIImage *> *cache;
@@ -322,6 +325,7 @@ static NSCache<RCTSolidBorderImageCacheKey *, UIImage *> *RCTSolidBorderImageCac
   dispatch_once(&onceToken, ^{
     cache = [NSCache new];
     cache.countLimit = 64;
+    cache.totalCostLimit = 4 * 1024 * 1024;
   });
   return cache;
 }
@@ -337,8 +341,7 @@ static UIImage *RCTGetSolidBorderImage(
   const BOOL hasCornerRadii = RCTCornerRadiiAreAboveThreshold(cornerRadii);
   const RCTCornerInsets cornerInsets = RCTGetCornerInsets(cornerRadii, borderInsets);
   // Keyed by the widths as passed in, since the corner insets above are computed from them before rounding.
-  RCTSolidBorderImageCacheKey *const cacheKey =
-      RCTSolidBorderImageCacheKeyFor(cornerRadii, borderInsets, borderColors, backgroundColor, drawToEdge);
+  const UIEdgeInsets unroundedBorderInsets = borderInsets;
 
   // Incorrect render for borders that are not proportional to device pixel: borders get stretched and become
   // significantly bigger than expected.
@@ -355,7 +358,10 @@ static UIImage *RCTGetSolidBorderImage(
       (borderInsets.top + cornerInsets.topRight.height + borderInsets.bottom + cornerInsets.bottomLeft.height <=
        viewSize.height);
 
-  if (makeStretchable && cacheKey != nil) {
+  RCTSolidBorderImageCacheKey *const cacheKey = makeStretchable
+      ? RCTSolidBorderImageCacheKeyFor(cornerRadii, unroundedBorderInsets, borderColors, backgroundColor, drawToEdge)
+      : nil;
+  if (cacheKey != nil) {
     UIImage *cachedImage = [RCTSolidBorderImageCache() objectForKey:cacheKey];
     if (cachedImage != nil) {
       return cachedImage;
@@ -541,7 +547,11 @@ static UIImage *RCTGetSolidBorderImage(
   if (makeStretchable) {
     image = [image resizableImageWithCapInsets:edgeInsets];
     if (cacheKey != nil) {
-      [RCTSolidBorderImageCache() setObject:image forKey:cacheKey];
+      CGImageRef cgImage = image.CGImage;
+      const NSUInteger cost = CGImageGetBytesPerRow(cgImage) * CGImageGetHeight(cgImage);
+      if (cost <= RCTSolidBorderImageCacheMaxImageCost) {
+        [RCTSolidBorderImageCache() setObject:image forKey:cacheKey cost:cost];
+      }
     }
   }
 
