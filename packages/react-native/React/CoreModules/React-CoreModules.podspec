@@ -64,6 +64,7 @@ Pod::Spec.new do |s|
   add_dependency(s, "ReactCommon", :subspec => "turbomodule/core", :additional_framework_paths => ["react/nativemodule/core"])
   add_dependency(s, "React-NativeModulesApple")
   add_dependency(s, "React-utils", :additional_framework_paths => ["react/utils/platform/ios"])
+  s.dependency "React-perflogger" if ENV['RCT_ENABLE_PERFETTO'] == '1'
 
   add_rn_third_party_dependencies(s)
   add_rncore_dependency(s)
