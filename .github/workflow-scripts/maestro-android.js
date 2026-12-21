@@ -13,7 +13,7 @@ const path = require('path');
 
 const usage = `
 === Usage ===
-node maestro-android.js <path to app> <app_id> <maestro_flow> <flavor> <working_directory> [test_state_path]
+node maestro-android.js <path to app> <app_id> <maestro_flow> <flavor> <working_directory> [test_state_path] [exclude_tags]
 
 @param {string} appPath - Path to the app APK
 @param {string} appId - App ID that needs to be launched
@@ -21,6 +21,7 @@ node maestro-android.js <path to app> <app_id> <maestro_flow> <flavor> <working_
 @param {string} flavor - Flavor of the app to be launched. Can be 'release' or 'debug'
 @param {string} workingDirectory - Working directory from where to run Metro
 @param {string} testStatePath - File used to persist per-flow results between CI retries
+@param {string} excludeTags - Comma-separated flow tags to exclude
 ==============
 `;
 
@@ -28,6 +29,22 @@ const DEFAULT_STATE_PATH = '/tmp/maestro-android-state/results.json';
 const MAESTRO_LOG_DIRECTORY = '/tmp/MaestroLogs';
 const DIAGNOSTIC_COMMAND_TIMEOUT = 15000;
 const STATE_VERSION = 1;
+
+function logAndroidAbiConfiguration() {
+  const properties = [
+    'ro.product.cpu.abi',
+    'ro.product.cpu.abilist',
+    'ro.dalvik.vm.native.bridge',
+  ];
+
+  console.info('Android ABI configuration:');
+  for (const property of properties) {
+    const value = childProcess
+      .execFileSync('adb', ['shell', 'getprop', property], {encoding: 'utf8'})
+      .trim();
+    console.info(`- ${property}: ${value || '<empty>'}`);
+  }
+}
 
 function collectFlows(flowPath) {
   if (!fs.existsSync(flowPath) || !fs.lstatSync(flowPath).isDirectory()) {
@@ -47,11 +64,56 @@ function collectFlows(flowPath) {
   return flows;
 }
 
+function getFlowTags(flow) {
+  const contents = fs.readFileSync(flow, 'utf8');
+  const tags = [];
+  const tagBlockPattern = /^tags:\s*\r?\n((?:^[ \t]+-[ \t]*[^\r\n]+\r?\n?)*)/gm;
+
+  for (const match of contents.matchAll(tagBlockPattern)) {
+    for (const line of match[1].split(/\r?\n/)) {
+      const tag = line.match(/^[ \t]+-[ \t]*(.+?)\s*$/)?.[1];
+      if (tag != null) {
+        tags.push(tag);
+      }
+    }
+  }
+
+  return tags;
+}
+
+function filterFlowsByTags(flows, excludeTags) {
+  if (excludeTags.length === 0) {
+    return flows;
+  }
+
+  return flows.filter(flow => {
+    const tags = getFlowTags(flow);
+    const excludedTag = tags.find(tag => excludeTags.includes(tag));
+    if (excludedTag != null) {
+      console.info(`Skipping flow tagged ${excludedTag}: ${flow}`);
+      return false;
+    }
+    return true;
+  });
+}
+
 function getFlowKey(flow) {
   return path
     .relative(process.cwd(), path.resolve(flow))
     .split(path.sep)
     .join('/');
+}
+
+// Each failed attempt's error is kept even after a later attempt passes, so
+// flaky flows can be told apart by why they failed. `error` is the latest one.
+const MAX_FAILURE_LENGTH = 1000;
+
+function recordFailure(result, error) {
+  result.error = error;
+  result.failures = [
+    ...(result.failures ?? []),
+    {attempt: result.attempts, error: error.slice(0, MAX_FAILURE_LENGTH)},
+  ];
 }
 
 function createEmptyState() {
@@ -240,7 +302,10 @@ function executeFlowSuite({
       delete result.error;
     } catch (error) {
       result.status = 'failed';
-      result.error = error instanceof Error ? error.message : String(error);
+      recordFailure(
+        result,
+        error instanceof Error ? error.message : String(error),
+      );
       failedFlows.push(flowKey);
       console.error(`Flow failed: ${flow}`);
     } finally {
@@ -258,7 +323,7 @@ function executeFlowSuite({
 }
 
 async function main(args = process.argv.slice(2)) {
-  if (args.length < 5 || args.length > 6) {
+  if (args.length < 5 || args.length > 7) {
     throw new Error(`Invalid number of arguments.\n${usage}`);
   }
 
@@ -268,6 +333,10 @@ async function main(args = process.argv.slice(2)) {
   const isDebug = args[3] === 'debug';
   const workingDirectory = args[4];
   const statePath = args[5] ?? DEFAULT_STATE_PATH;
+  const excludeTags = (args[6] ?? '')
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(Boolean);
 
   console.info('\n==============================');
   console.info('Running tests for Android with the following parameters:');
@@ -277,7 +346,10 @@ async function main(args = process.argv.slice(2)) {
   console.info(`IS_DEBUG: ${isDebug}`);
   console.info(`WORKING_DIRECTORY: ${workingDirectory}`);
   console.info(`TEST_STATE_PATH: ${statePath}`);
+  console.info(`EXCLUDE_TAGS: ${excludeTags.join(',') || '<none>'}`);
   console.info('==============================\n');
+
+  logAndroidAbiConfiguration();
 
   console.info('Install app');
   childProcess.execSync(`adb install ${appPath}`, {stdio: 'ignore'});
@@ -320,7 +392,7 @@ async function main(args = process.argv.slice(2)) {
 
   let error = null;
   try {
-    const flows = collectFlows(maestroFlow);
+    const flows = filterFlowsByTags(collectFlows(maestroFlow), excludeTags);
     const state = loadState(statePath);
     console.info(`Start testing ${flows.length} flow(s)`);
     executeFlowSuite({flows, appId, state, statePath});
@@ -360,6 +432,7 @@ if (require.main === module) {
 module.exports = {
   collectFlows,
   executeFlowSuite,
+  filterFlowsByTags,
   formatResults,
   loadState,
 };

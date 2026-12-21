@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include <string_view>
 
 namespace facebook::react {
@@ -32,6 +34,10 @@ enum class CSSTokenType {
   Percentage,
   WhiteSpace,
   Hash,
+  String,
+  BadString,
+  Url,
+  BadUrl,
 };
 
 /*

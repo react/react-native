@@ -87,7 +87,7 @@ function uuidComment(comment /*: ?string */) /*: string */ {
  * entries into an existing project.
  */
 function serializeEntry(
-  entry /*: {readonly uuid: string, readonly comment?: ?string, readonly fields: {readonly [string]: string}, ...} */,
+  entry /*: {readonly uuid: string, readonly comment?: ?string, readonly fields: {readonly [key: string]: string}, ...} */,
 ) /*: string */ {
   let out = `\t\t${entry.uuid}${uuidComment(entry.comment)} = {`;
   const fieldKeys = Object.keys(entry.fields);
@@ -267,6 +267,30 @@ function findProjectObject(text /*: string */) /*: ObjectRange | null */ {
   return findObjectByUuid(text, m[1]);
 }
 
+/** Visit every top-level object of a section, in file order. */
+function forEachObjectInSection(
+  text /*: string */,
+  name /*: string */,
+  fn /*: (obj: {uuid: string, comment: ?string, bodyOpen: number, bodyClose: number}) => void */,
+) /*: void */ {
+  const section = findSection(text, name);
+  if (section == null) {
+    return;
+  }
+  const re = /\n\t\t([0-9A-Fa-f]{24})(?: \/\* (.*?) \*\/)? = \{/g;
+  re.lastIndex = section.contentStart;
+  for (;;) {
+    const m = re.exec(text);
+    if (m == null || m.index >= section.end) {
+      break;
+    }
+    const bodyOpen = text.indexOf('{', m.index);
+    const bodyClose = scanToClose(text, bodyOpen);
+    fn({uuid: m[1], comment: m[2], bodyOpen, bodyClose});
+    re.lastIndex = bodyClose;
+  }
+}
+
 /**
  * Every PBXNativeTarget whose productType is an application. Returns uuid +
  * name + body range for each. Used to pick the app target to inject into
@@ -275,37 +299,27 @@ function findProjectObject(text /*: string */) /*: ObjectRange | null */ {
 function findApplicationTargets(
   text /*: string */,
 ) /*: Array<{uuid: string, name: string, bodyOpen: number, bodyClose: number}> */ {
-  const section = findSection(text, 'PBXNativeTarget');
-  if (section == null) {
-    return [];
-  }
   const out = [];
-  const re = /\n\t\t([0-9A-Fa-f]{24})(?: \/\* (.*?) \*\/)? = \{/g;
-  re.lastIndex = section.contentStart;
-  for (;;) {
-    const m = re.exec(text);
-    if (m == null || m.index >= section.end) {
-      break;
-    }
-    const uuid = m[1];
-    const comment = m[2];
-    const bodyOpen = text.indexOf('{', m.index);
-    const bodyClose = scanToClose(text, bodyOpen);
-    const obj = {uuid, bodyOpen, bodyClose};
-    const productType = findField(text, obj, 'productType');
-    if (
-      productType != null &&
-      /com\.apple\.product-type\.application/.test(productType.value)
-    ) {
+  forEachObjectInSection(
+    text,
+    'PBXNativeTarget',
+    ({uuid, comment, bodyOpen, bodyClose}) => {
+      const obj = {uuid, bodyOpen, bodyClose};
+      const productType = findField(text, obj, 'productType');
+      if (
+        productType == null ||
+        !/com\.apple\.product-type\.application/.test(productType.value)
+      ) {
+        return;
+      }
       const nameField = findField(text, obj, 'name');
       const name =
         nameField != null
           ? nameField.value.replace(/^"|"$/g, '')
           : (comment ?? uuid);
       out.push({uuid, name, bodyOpen, bodyClose});
-    }
-    re.lastIndex = bodyClose;
-  }
+    },
+  );
   return out;
 }
 
@@ -516,21 +530,26 @@ function addArrayStringValues(
 }
 
 /**
- * Add a scalar field after the object's `{` only when ABSENT (never clobbers a
- * value the user already set). Returns text unchanged if the key exists.
+ * Add a scalar field only when ABSENT (never clobbers a value the user already
+ * set). Returns text unchanged if the key exists. Lands right after the field
+ * named `after` when the object has one, else after the object's `{`.
  */
 function ensureScalarField(
   text /*: string */,
   obj /*: BodyRange */,
   key /*: string */,
   value /*: string */,
+  options /*: {after?: string} */ = {},
 ) /*: string */ {
   if (findField(text, obj, key) != null) {
     return text;
   }
   const fieldIndent = detectFieldIndent(text, obj);
   const block = `\n${fieldIndent}${key} = ${value};`;
-  return text.slice(0, obj.bodyOpen + 1) + block + text.slice(obj.bodyOpen + 1);
+  const anchor =
+    options.after != null ? findField(text, obj, options.after) : null;
+  const at = anchor != null ? anchor.tokenEnd + 1 : obj.bodyOpen + 1;
+  return text.slice(0, at) + block + text.slice(at);
 }
 
 /**
@@ -766,6 +785,7 @@ module.exports = {
   findSection,
   findProjectObject,
   findApplicationTargets,
+  forEachObjectInSection,
   uuidsInArray,
   detectFieldIndent,
   insertObjectsIntoSection,

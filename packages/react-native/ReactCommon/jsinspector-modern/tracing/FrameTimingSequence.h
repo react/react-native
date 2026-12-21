@@ -7,9 +7,11 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include "TraceEvent.h"
 
-#include <react/timing/primitives.h>
+#include <React/Timing.h>
 
 #include <cstdint>
 #include <optional>

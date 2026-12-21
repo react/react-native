@@ -10,10 +10,36 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import {PerformanceObserverEntryList_public} from '../PerformanceObserver';
+import {PerformanceObserverEntryList} from '../PerformanceObserver';
 import * as Fantom from '@react-native/fantom';
 
 describe('PerformanceObserver', () => {
+  describe('constructor', () => {
+    it('requires a callback', () => {
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver();
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+    });
+
+    it('requires the callback to be a function', () => {
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver(null);
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'.",
+      );
+      expect(() => {
+        // $FlowExpectedError[incompatible-type]
+        return new PerformanceObserver('not a function');
+      }).toThrow(
+        "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'.",
+      );
+    });
+  });
+
   it('receives notifications for marks and measures', () => {
     const callback = jest.fn();
     const observer = new PerformanceObserver(callback);
@@ -63,6 +89,52 @@ describe('PerformanceObserver', () => {
     expect(callback.mock.calls[0][1]).toBe(observer);
   });
 
+  describe('callback errors', () => {
+    const markName = 'observer-callback-error';
+    const measureName = 'pending-observer-delivery';
+    let markObserver: ?PerformanceObserver;
+    let measureObserver: ?PerformanceObserver;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      markObserver?.disconnect();
+      measureObserver?.disconnect();
+      performance.clearMarks(markName);
+      performance.clearMeasures(measureName);
+    });
+
+    it('logs the original error and still notifies other observers', () => {
+      const error = new Error('PerformanceObserver callback failed');
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+      const throwingObserver = new PerformanceObserver(() => {
+        throw error;
+      });
+      markObserver = throwingObserver;
+      const measureCallback = jest.fn();
+      const otherObserver = new PerformanceObserver(measureCallback);
+      measureObserver = otherObserver;
+
+      Fantom.runTask(() => {
+        throwingObserver.observe({type: 'mark'});
+        otherObserver.observe({type: 'measure'});
+        performance.mark(markName);
+        performance.measure(measureName, {start: markName});
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.lastCall[0]).toBe(error);
+      expect(measureCallback).toHaveBeenCalledTimes(1);
+      const entries: PerformanceObserverEntryList =
+        measureCallback.mock.lastCall[0];
+      expect(entries.getEntries().map(entry => entry.name)).toEqual([
+        measureName,
+      ]);
+    });
+  });
+
   // eslint-disable-next-line jest/no-disabled-tests
   it.skip('provides the same performance entry references from mark/measure to all observers', () => {
     const callback1 = jest.fn();
@@ -96,6 +168,30 @@ describe('PerformanceObserver', () => {
     expect(entries2.getEntries()[1]).toBe(measure);
   });
 
+  describe('observe()', () => {
+    it('rejects invalid entry type option combinations before registering with native', () => {
+      const callback = jest.fn();
+      const observer = new PerformanceObserver(callback);
+
+      expect(() => observer.observe()).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+      expect(() => observer.observe({})).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments.",
+      );
+      expect(() =>
+        observer.observe({entryTypes: ['mark'], type: 'measure'}),
+      ).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and type arguments.",
+      );
+      expect(() =>
+        observer.observe({entryTypes: ['mark'], buffered: true}),
+      ).toThrow(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and buffered arguments.",
+      );
+    });
+  });
+
   describe('takeRecords()', () => {
     it('provides all buffered events and clears the buffer', () => {
       const callback = jest.fn();
@@ -119,7 +215,7 @@ describe('PerformanceObserver', () => {
   it('does NOT allow creating instances of PerformanceObserverEntryList directly', () => {
     expect(() => {
       // $FlowExpectedError[incompatible-type]
-      return new PerformanceObserverEntryList_public();
+      return new PerformanceObserverEntryList();
     }).toThrow(
       "Failed to construct 'PerformanceObserverEntryList': Illegal constructor",
     );

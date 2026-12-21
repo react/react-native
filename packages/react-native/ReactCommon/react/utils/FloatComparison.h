@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include <cmath>
 
 namespace facebook::react {
@@ -17,6 +19,13 @@ template <typename T>
 inline bool floatEquality(T a, T b, T epsilon = static_cast<T>(kDefaultEpsilon))
 {
   return (std::isnan(a) && std::isnan(b)) || (!std::isnan(a) && !std::isnan(b) && std::abs(a - b) < epsilon);
+}
+
+// Compare cache keys exactly, treating NaN as an unset value.
+template <typename T>
+inline bool exactFloatEquality(T a, T b)
+{
+  return a == b || (std::isnan(a) && std::isnan(b));
 }
 
 } // namespace facebook::react

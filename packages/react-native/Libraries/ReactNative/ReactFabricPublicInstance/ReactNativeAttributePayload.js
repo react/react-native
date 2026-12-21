@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -24,10 +24,10 @@ const emptyObject = {};
  * across modules, I've kept them isolated to this module.
  */
 
-type NestedNode = Array<NestedNode> | Object;
+type NestedNode = Array<NestedNode> | {[key: string]: unknown};
 
 // Tracks removed keys
-let removedKeys: {[string]: boolean} | null = null;
+let removedKeys: {[key: string]: boolean} | null = null;
 let removedKeyCount = 0;
 
 const deepDifferOptions = {
@@ -45,7 +45,7 @@ function defaultDiffer(prevProp: unknown, nextProp: unknown): boolean {
 }
 
 function restoreDeletedValuesInNestedArray(
-  updatePayload: Object,
+  updatePayload: {[key: string]: unknown},
   node: NestedNode,
   validAttributes: AttributeConfiguration,
 ) {
@@ -76,11 +76,9 @@ function restoreDeletedValuesInNestedArray(
       }
 
       if (typeof nextProp === 'function') {
-        // $FlowFixMe[incompatible-type] found when upgrading Flow
         nextProp = true;
       }
       if (typeof nextProp === 'undefined') {
-        // $FlowFixMe[incompatible-type] found when upgrading Flow
         nextProp = null;
       }
 
@@ -106,11 +104,12 @@ function restoreDeletedValuesInNestedArray(
 }
 
 function diffNestedArrayProperty(
-  updatePayload: null | Object,
+  updatePayloadInput: null | {[key: string]: unknown},
   prevArray: Array<NestedNode>,
   nextArray: Array<NestedNode>,
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
+  let updatePayload = updatePayloadInput;
   const minLength =
     prevArray.length < nextArray.length ? prevArray.length : nextArray.length;
   let i;
@@ -144,11 +143,11 @@ function diffNestedArrayProperty(
 }
 
 function diffNestedProperty(
-  updatePayload: null | Object,
+  updatePayload: null | {[key: string]: unknown},
   prevProp: NestedNode,
   nextProp: NestedNode,
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
   if (!updatePayload && prevProp === nextProp) {
     // If no properties have been added, then we can bail out quickly on object
     // equality.
@@ -183,7 +182,9 @@ function diffNestedProperty(
   if (Array.isArray(prevProp)) {
     return diffProperties(
       updatePayload,
+      // $FlowFixMe[incompatible-type] flattenStyle is reused to flatten a nested style array here
       flattenStyle(prevProp),
+      // $FlowFixMe[incompatible-type] a non-array nested node is a plain props object here
       nextProp,
       validAttributes,
     );
@@ -192,6 +193,7 @@ function diffNestedProperty(
   return diffProperties(
     updatePayload,
     prevProp,
+    // $FlowFixMe[incompatible-type] flattenStyle is reused to flatten a nested style array here
     flattenStyle(nextProp),
     validAttributes,
   );
@@ -202,10 +204,11 @@ function diffNestedProperty(
  * adds a null sentinel to the updatePayload, for each prop key.
  */
 function clearNestedProperty(
-  updatePayload: null | Object,
+  updatePayloadInput: null | {[key: string]: unknown},
   prevProp: NestedNode,
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
+  let updatePayload = updatePayloadInput;
   if (!prevProp) {
     return updatePayload;
   }
@@ -233,14 +236,19 @@ function clearNestedProperty(
  * anything changed.
  */
 function diffProperties(
-  updatePayload: null | Object,
-  prevProps: Object,
-  nextProps: Object,
+  updatePayloadInput: null | {[key: string]: unknown},
+  prevProps: {[key: string]: unknown},
+  nextProps: {[key: string]: unknown},
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
+  if (updatePayloadInput === null && prevProps === nextProps) {
+    return null;
+  }
+
+  let updatePayload = updatePayloadInput;
   let attributeConfig;
-  let nextProp;
-  let prevProp;
+  let nextProp: unknown;
+  let prevProp: unknown;
 
   for (const propKey in nextProps) {
     attributeConfig = validAttributes[propKey];
@@ -258,11 +266,11 @@ function diffProperties(
       if (!attributeConfigHasProcess) {
         // functions are converted to booleans as markers that the associated
         // events should be sent from native.
-        nextProp = true as any;
+        nextProp = true;
         // If nextProp is not a function, then don't bother changing prevProp
         // since nextProp will win and go into the updatePayload regardless.
         if (typeof prevProp === 'function') {
-          prevProp = true as any;
+          prevProp = true;
         }
       }
     }
@@ -270,9 +278,9 @@ function diffProperties(
     // An explicit value of undefined is treated as a null because it overrides
     // any other preceding value.
     if (typeof nextProp === 'undefined') {
-      nextProp = null as any;
+      nextProp = null;
       if (typeof prevProp === 'undefined') {
-        prevProp = null as any;
+        prevProp = null;
       }
     }
 
@@ -313,7 +321,7 @@ function diffProperties(
       // case: !Object is the default case
       if (defaultDiffer(prevProp, nextProp)) {
         // a normal leaf has changed
-        (updatePayload || (updatePayload = {} as {[string]: $FlowFixMe}))[
+        (updatePayload || (updatePayload = {} as {[key: string]: unknown}))[
           propKey
         ] = nextProp;
       }
@@ -330,10 +338,9 @@ function diffProperties(
       if (shouldUpdate) {
         const nextValue =
           typeof attributeConfig.process === 'function'
-            ? // $FlowFixMe[incompatible-use] found when upgrading Flow
-              attributeConfig.process(nextProp)
+            ? attributeConfig.process(nextProp)
             : nextProp;
-        (updatePayload || (updatePayload = {} as {[string]: $FlowFixMe}))[
+        (updatePayload || (updatePayload = {} as {[key: string]: unknown}))[
           propKey
         ] = nextValue;
       }
@@ -345,14 +352,19 @@ function diffProperties(
       // this point so we assume it must be AttributeConfiguration.
       updatePayload = diffNestedProperty(
         updatePayload,
+        // $FlowFixMe[incompatible-type] prop values are typed `unknown` but are nodes in this nested-config path
         prevProp,
+        // $FlowFixMe[incompatible-type] prop values are typed `unknown` but are nodes in this nested-config path
         nextProp,
+        // $FlowFixMe[unclear-type] AttributeConfiguration/AnyAttributeType are defined upstream with $FlowFixMe
         attributeConfig as any as AttributeConfiguration,
       );
       if (removedKeyCount > 0 && updatePayload) {
         restoreDeletedValuesInNestedArray(
           updatePayload,
+          // $FlowFixMe[incompatible-type] prop values are typed `unknown` but are nodes in this nested-config path
           nextProp,
+          // $FlowFixMe[unclear-type] AttributeConfiguration/AnyAttributeType are defined upstream with $FlowFixMe
           attributeConfig as any as AttributeConfiguration,
         );
         removedKeys = null;
@@ -389,11 +401,11 @@ function diffProperties(
     ) {
       // case: CustomAttributeConfiguration | !Object
       // Flag the leaf property for removal by sending a sentinel.
-      (updatePayload || (updatePayload = {} as {[string]: $FlowFixMe}))[
+      (updatePayload || (updatePayload = {} as {[key: string]: unknown}))[
         propKey
       ] = null;
       if (!removedKeys) {
-        removedKeys = {} as {[string]: boolean};
+        removedKeys = {} as {[key: string]: boolean};
       }
       if (!removedKeys[propKey]) {
         removedKeys[propKey] = true;
@@ -405,7 +417,9 @@ function diffProperties(
       // were removed so we need to go through and clear out all of them.
       updatePayload = clearNestedProperty(
         updatePayload,
+        // $FlowFixMe[incompatible-type] prop values are typed `unknown` but are nodes in this nested-config path
         prevProp,
+        // $FlowFixMe[unclear-type] AttributeConfiguration/AnyAttributeType are defined upstream with $FlowFixMe
         attributeConfig as any as AttributeConfiguration,
       );
     }
@@ -414,10 +428,11 @@ function diffProperties(
 }
 
 function addNestedProperty(
-  payload: null | Object,
-  props: Object,
+  payloadInput: null | {[key: string]: unknown},
+  props: NestedNode,
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
+  let payload = payloadInput;
   // Flatten nested style props.
   if (Array.isArray(props)) {
     for (let i = 0; i < props.length; i++) {
@@ -431,6 +446,7 @@ function addNestedProperty(
 
     const attributeConfig = validAttributes[
       propKey
+      // $FlowFixMe[unclear-type] AttributeConfiguration/AnyAttributeType are defined upstream with $FlowFixMe
     ] as any as AttributeConfiguration;
 
     if (attributeConfig == null) {
@@ -466,13 +482,18 @@ function addNestedProperty(
 
     if (newValue !== undefined) {
       if (!payload) {
-        payload = {} as {[string]: $FlowFixMe};
+        payload = {} as {[key: string]: unknown};
       }
       payload[propKey] = newValue;
       continue;
     }
 
-    payload = addNestedProperty(payload, prop, attributeConfig);
+    payload = addNestedProperty(
+      payload,
+      // $FlowFixMe[incompatible-type] prop values are typed `unknown` but are nodes here
+      prop,
+      attributeConfig,
+    );
   }
 
   return payload;
@@ -483,25 +504,25 @@ function addNestedProperty(
  * to the payload for each valid key.
  */
 function clearProperties(
-  updatePayload: null | Object,
-  prevProps: Object,
+  updatePayload: null | {[key: string]: unknown},
+  prevProps: {[key: string]: unknown},
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
   return diffProperties(updatePayload, prevProps, emptyObject, validAttributes);
 }
 
 export function create(
-  props: Object,
+  props: NestedNode,
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
   return addNestedProperty(null, props, validAttributes);
 }
 
 export function diff(
-  prevProps: Object,
-  nextProps: Object,
+  prevProps: {[key: string]: unknown},
+  nextProps: {[key: string]: unknown},
   validAttributes: AttributeConfiguration,
-): null | Object {
+): null | {[key: string]: unknown} {
   return diffProperties(
     null, // updatePayload
     prevProps,

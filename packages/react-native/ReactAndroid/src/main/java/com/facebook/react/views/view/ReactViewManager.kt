@@ -38,6 +38,7 @@ import com.facebook.react.uimanager.style.BackgroundSize
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
+import kotlin.math.roundToInt
 
 /** View manager for AndroidViews (plain React Views). */
 @ReactModule(name = ReactViewManager.REACT_CLASS)
@@ -46,18 +47,22 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   public companion object {
     public const val REACT_CLASS: String = ViewProps.VIEW_CLASS_NAME
 
-    private val SPACING_TYPES = intArrayOf(
-        Spacing.ALL,
-        Spacing.LEFT,
-        Spacing.RIGHT,
-        Spacing.TOP,
-        Spacing.BOTTOM,
-        Spacing.START,
-        Spacing.END,
-        Spacing.BLOCK,
-        Spacing.BLOCK_END,
-        Spacing.BLOCK_START,
-    )
+    private val SPACING_TYPES =
+        intArrayOf(
+            Spacing.ALL,
+            Spacing.LEFT,
+            Spacing.RIGHT,
+            Spacing.TOP,
+            Spacing.BOTTOM,
+            Spacing.START,
+            Spacing.END,
+            Spacing.BLOCK,
+            Spacing.BLOCK_END,
+            Spacing.BLOCK_START,
+            Spacing.INLINE,
+            Spacing.INLINE_END,
+            Spacing.INLINE_START,
+        )
     private const val CMD_HOTSPOT_UPDATE = 1
     private const val CMD_SET_PRESSED = 2
     private const val HOTSPOT_UPDATE_KEY = "hotspotUpdate"
@@ -87,6 +92,8 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   }
 
   override fun onDropViewInstance(view: ReactViewGroup) {
+    // Before `super`, which may recycle the view and drop its background.
+    BackgroundStyleApplicator.cancelBackgroundImageURLRequests(view)
     super.onDropViewInstance(view)
     view.cleanUpAxOrderListener()
   }
@@ -94,6 +101,10 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   @ReactProp(name = "accessible")
   public open fun setAccessible(view: ReactViewGroup, accessible: Boolean) {
     view.isFocusable = accessible
+  }
+
+  override fun resetDisabledFromAccessibilityState(view: ReactViewGroup) {
+    view.isEnabled = true
   }
 
   @ReactProp(name = ViewProps.ACCESSIBILITY_ORDER)
@@ -123,14 +134,16 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
     view.axOrderList = axOrderList
   }
 
-  @ReactProp(name = "hasTVPreferredFocus")
-  public open fun setTVPreferredFocus(view: ReactViewGroup, hasTVPreferredFocus: Boolean) {
-    if (hasTVPreferredFocus) {
-      view.isFocusable = true
-      view.isFocusableInTouchMode = true
-      view.requestFocus()
-    }
-  }
+  /**
+   * Retained for binary compatibility with [ReactViewManager] subclasses.
+   *
+   * This method no longer registers a React prop or changes view focus.
+   */
+  @Deprecated("Use focusable or focus() instead")
+  public open fun setTVPreferredFocus(
+      view: ReactViewGroup,
+      hasTVPreferredFocus: Boolean,
+  ): Unit = Unit
 
   @ReactProp(name = ViewProps.BACKGROUND_IMAGE, customType = "BackgroundImage")
   public open fun setBackgroundImage(view: ReactViewGroup, backgroundImage: ReadableArray?) {
@@ -373,11 +386,21 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
               ViewProps.BORDER_BOTTOM_WIDTH,
               ViewProps.BORDER_START_WIDTH,
               ViewProps.BORDER_END_WIDTH,
+              ViewProps.BORDER_BLOCK_WIDTH,
+              ViewProps.BORDER_BLOCK_END_WIDTH,
+              ViewProps.BORDER_BLOCK_START_WIDTH,
+              ViewProps.BORDER_INLINE_WIDTH,
+              ViewProps.BORDER_INLINE_END_WIDTH,
+              ViewProps.BORDER_INLINE_START_WIDTH,
           ],
       defaultFloat = Float.NaN,
   )
   public open fun setBorderWidth(view: ReactViewGroup, index: Int, width: Float) {
-    BackgroundStyleApplicator.setBorderWidth(view, LogicalEdge.values()[index], width)
+    BackgroundStyleApplicator.setBorderWidth(
+        view,
+        LogicalEdge.fromSpacingType(SPACING_TYPES[index]),
+        width,
+    )
   }
 
   @ReactPropGroup(
@@ -393,6 +416,9 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
               ViewProps.BORDER_BLOCK_COLOR,
               ViewProps.BORDER_BLOCK_END_COLOR,
               ViewProps.BORDER_BLOCK_START_COLOR,
+              ViewProps.BORDER_INLINE_COLOR,
+              ViewProps.BORDER_INLINE_END_COLOR,
+              ViewProps.BORDER_INLINE_START_COLOR,
           ],
       customType = "Color",
   )
@@ -440,6 +466,11 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   @ReactProp(name = ViewProps.OVERFLOW)
   public open fun setOverflow(view: ReactViewGroup, overflow: String?) {
     view.overflow = overflow
+  }
+
+  @ReactProp(name = "removeClippedSubviewsMargin", defaultFloat = 0f)
+  public open fun setRemoveClippedSubviewsMargin(view: ReactViewGroup, margin: Float) {
+    view.clippingMargin = if (margin.isFinite() && margin > 0f) margin.dpToPx().roundToInt() else 0
   }
 
   @ReactProp(name = "backfaceVisibility")

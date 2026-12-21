@@ -7,17 +7,20 @@
 
 #include "UIManager.h"
 
-#include <cxxreact/JSExecutor.h>
 #include <cxxreact/TraceSection.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/renderer/consistency/ShadowTreeRevisionConsistencyManager.h>
 #include <react/renderer/core/DynamicPropsUtilities.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
+#include <react/renderer/leakchecker/LeakChecker.h>
 #include <react/renderer/uimanager/AppRegistryBinding.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
 #include <react/renderer/uimanager/UIManagerCommitHook.h>
 #include <react/renderer/uimanager/UIManagerMountHook.h>
+#include <react/renderer/uimanager/consistency/LazyShadowTreeRevisionConsistencyManager.h>
+#include <react/renderer/uimanager/consistency/ShadowTreeRevisionProvider.h>
 
 #include <glog/logging.h>
 
@@ -142,10 +145,11 @@ std::shared_ptr<ShadowNode> UIManager::cloneNode(
         //
         // The result of this operation is the new `nativeProps_DEPRECATED`.
         family.nativeProps_DEPRECATED =
-            std::make_unique<folly::dynamic>(mergeDynamicProps(
-                *family.nativeProps_DEPRECATED, // source
-                (folly::dynamic)rawProps, // patch
-                NullValueStrategy::Ignore));
+            std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
+                mergeDynamicProps(
+                    family.nativeProps_DEPRECATED->props, // source
+                    (folly::dynamic)rawProps, // patch
+                    NullValueStrategy::Ignore));
 
         // 2. Compute the final set of props.
         //
@@ -157,7 +161,7 @@ std::shared_ptr<ShadowNode> UIManager::cloneNode(
         // We use these finalProps as source of truth for the component.
         finalProps = mergeDynamicProps(
             (folly::dynamic)rawProps, // source
-            *family.nativeProps_DEPRECATED, // patch
+            family.nativeProps_DEPRECATED->props, // patch
             NullValueStrategy::Override);
       }
     }
@@ -262,7 +266,15 @@ void UIManager::startSurface(
 void UIManager::startEmptySurface(
     ShadowTree::Unique&& shadowTree) const noexcept {
   TraceSection s("UIManager::startEmptySurface");
+  auto surfaceId = shadowTree->getSurfaceId();
   shadowTreeRegistry_.add(std::move(shadowTree));
+
+  shadowTreeRegistry_.visit(
+      surfaceId, [delegate = delegate_](const ShadowTree& shadowTree) {
+        if (delegate != nullptr) {
+          delegate->uiManagerDidStartSurface(shadowTree);
+        }
+      });
 }
 
 void UIManager::setSurfaceProps(
@@ -467,13 +479,15 @@ void UIManager::setNativeProps_DEPRECATED(
       // `nativeProps_DEPRECATED` and `rawProps` contain key 'A'. Value from
       // `rawProps` overrides what was previously in `nativeProps_DEPRECATED`.
       family.nativeProps_DEPRECATED =
-          std::make_unique<folly::dynamic>(mergeDynamicProps(
-              *family.nativeProps_DEPRECATED,
-              (folly::dynamic)rawProps,
-              NullValueStrategy::Override));
+          std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
+              mergeDynamicProps(
+                  family.nativeProps_DEPRECATED->props,
+                  (folly::dynamic)rawProps,
+                  NullValueStrategy::Override));
     } else {
       family.nativeProps_DEPRECATED =
-          std::make_unique<folly::dynamic>((folly::dynamic)rawProps);
+          std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
+              (folly::dynamic)rawProps);
     }
   }
 
@@ -669,13 +683,6 @@ void UIManager::shadowTreeDidFinishReactCommit(
   }
 }
 
-void UIManager::shadowTreeDidPromoteReactRevision(
-    const ShadowTree& shadowTree) const {
-  if (delegate_ != nullptr) {
-    delegate_->uiManagerDidPromoteReactRevision(shadowTree);
-  }
-}
-
 void UIManager::shadowTreeDidCommit(
     const ShadowTree& shadowTree,
     const RootShadowNode::Shared& rootShadowNode,
@@ -769,6 +776,13 @@ void UIManager::synchronouslyUpdateViewOnUIThread(
     const folly::dynamic& props) {
   if (delegate_ != nullptr) {
     delegate_->uiManagerShouldSynchronouslyUpdateViewOnUIThread(tag, props);
+  }
+}
+
+void UIManager::synchronouslyUpdateAnimatedProps(
+    const std::unordered_map<Tag, AnimatedProps>& updates) {
+  if (delegate_ != nullptr) {
+    delegate_->uiManagerShouldSynchronouslyUpdateAnimatedProps(updates);
   }
 }
 

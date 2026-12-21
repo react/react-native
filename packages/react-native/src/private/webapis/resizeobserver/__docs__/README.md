@@ -25,7 +25,27 @@ dedicated step in the Event Loop (as specified in the Web spec, via
 `RuntimeSchedulerResizeObserverDelegate`) then runs resize observations against
 the latest committed tree and notifies JavaScript when there are pending
 entries. JavaScript pulls those entries via `takeRecords` and dispatches them to
-the right observers.
+one observer at a time. The manager passes each notification to the scheduler's
+callback invoker. The invoker calls it synchronously and performs callback
+cleanup, including a microtask checkpoint, before returning. This matches the
+[Web IDL callback invocation boundary](https://webidl.spec.whatwg.org/#invoke-a-callback-function):
+the next observer or gather round runs only after that invocation completes.
+Microtasks queued by a callback, including promise reactions and nested jobs,
+therefore run before that rendering step mounts its updates.
+
+The callback invoker belongs to the rendering step, is synchronous, and must not
+be retained beyond `runResizeObservations`. The manager does not receive a raw
+microtask-draining capability. Ordinary synchronous native callbacks nested
+inside author JavaScript do not perform a checkpoint. Nested synchronous
+scheduler accesses execute only the callback; the outer event loop tick performs
+its checkpoint and rendering phases after the callback returns. Ordinary
+observer callback exceptions are caught and reported by the JavaScript
+dispatcher, without aborting the broadcast. Uncaught checkpoint or notification
+errors follow React Native's fatal-error policy: the observer/checkpoint stack
+unwinds, queued tasks and rendering updates are cleared before the fatal handler
+can tear down delegates, and the rendering step stops. This intentionally
+preserves native teardown safety rather than applying the browser's nonfatal
+error semantics to uncaught runtime failures.
 
 Unlike layout events (`onLayout`), `ResizeObserver` lets callers choose which
 box to observe (`content-box`, `border-box`, or `device-pixel-content-box`) and

@@ -26,6 +26,19 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
     headerDir: 'jsi',
     excludePatterns: ['**/test/*'],
   },
+  'ReactCommon/react/bridging/React-bridging.podspec': {
+    name: 'React-bridging',
+    headerPatterns: ['**/*.h'],
+    excludePatterns: ['React/**', 'tests/**'],
+    headerDir: 'react/bridging',
+    subSpecs: [
+      {
+        name: 'bridgingUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
   'ReactCommon/hermes/React-hermes.podspec': {
     name: 'React-hermes',
     headerPatterns: [
@@ -45,6 +58,7 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
         headerPatterns: ['react/renderer/animated/**/*.h'],
         excludePatterns: ['react/renderer/animated/tests'],
         headerDir: 'react/renderer/animated',
+        preservePaths: ['react/renderer/animated/**/*.h'],
       },
 
       {
@@ -77,14 +91,29 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
       {
         name: 'core',
         headerPatterns: ['react/renderer/core/**/*.h'],
-        excludePatterns: ['react/renderer/core/tests'],
+        excludePatterns: [
+          'react/renderer/core/tests',
+          'react/renderer/core/React',
+        ],
         headerDir: 'react/renderer/core',
+      },
+
+      {
+        name: 'coreUmbrella',
+        headerPatterns: ['react/renderer/core/React/*.h'],
+        headerDir: 'React',
       },
 
       {
         name: 'componentregistry',
         headerPatterns: ['react/renderer/componentregistry/*.h'],
         headerDir: 'react/renderer/componentregistry',
+      },
+
+      {
+        name: 'componentregistryUmbrella',
+        headerPatterns: ['react/renderer/componentregistry/React/*.h'],
+        headerDir: 'React',
       },
 
       {
@@ -101,17 +130,8 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
           {
             name: 'root',
             headerPatterns: ['react/renderer/components/root/**/*.h'],
-            excludePatterns: [
-              'react/renderer/components/root/tests',
-              'react/renderer/components/root/React',
-            ],
+            excludePatterns: ['react/renderer/components/root/tests'],
             headerDir: 'react/renderer/components/root',
-          },
-
-          {
-            name: 'rootUmbrella',
-            headerPatterns: ['react/renderer/components/root/React/*.h'],
-            headerDir: 'React',
           },
           {
             name: 'view',
@@ -135,14 +155,7 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
             excludePatterns: [
               'react/renderer/components/scrollview/tests',
               'react/renderer/components/scrollview/platform/android',
-              'react/renderer/components/scrollview/React',
             ],
-          },
-
-          {
-            name: 'scrollviewUmbrella',
-            headerPatterns: ['react/renderer/components/scrollview/React/*.h'],
-            headerDir: 'React',
           },
 
           {
@@ -173,8 +186,17 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
 
       {
         name: 'imagemanager',
-        headerPatterns: ['react/renderer/imagemanager/*.h'],
+        headerPatterns: [
+          'react/renderer/imagemanager/*.h',
+          'react/renderer/imagemanager/platform/ios/react/renderer/imagemanager/ImageRequestParams.h',
+        ],
         headerDir: 'react/renderer/imagemanager',
+      },
+
+      {
+        name: 'imagemanagerUmbrella',
+        headerPatterns: ['react/renderer/imagemanager/React/*.h'],
+        headerDir: 'React',
       },
 
       {
@@ -182,6 +204,7 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
         headerPatterns: ['react/renderer/mounting/**/*.h'],
         excludePatterns: ['react/renderer/mounting/tests'],
         headerDir: 'react/renderer/mounting',
+        preservePaths: ['react/renderer/mounting/**/*.h'],
       },
 
       {
@@ -232,12 +255,6 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
       },
 
       {
-        name: 'uimanagerUmbrella',
-        headerPatterns: ['react/renderer/uimanager/React/*.h'],
-        headerDir: 'React',
-      },
-
-      {
         name: 'leakchecker',
         headerPatterns: ['react/renderer/leakchecker/**/*.h'],
         excludePatterns: ['react/renderer/leakchecker/tests'],
@@ -269,13 +286,25 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
       {
         name: 'bridging',
         headerPatterns: ['react/bridging/**/*.h'],
-        excludePatterns: ['react/bridging/tests/**'],
+        excludePatterns: ['react/bridging/React/**', 'react/bridging/tests/**'],
         headerDir: 'react/bridging',
+        subSpecs: [
+          {
+            name: 'bridgingUmbrella',
+            headerPatterns: ['react/bridging/React/*.h'],
+            headerDir: 'React',
+          },
+        ],
       },
       {
         name: 'core',
         headerPatterns: ['react/nativemodule/core/ReactCommon/**/*.h'],
         headerDir: 'ReactCommon',
+      },
+      {
+        name: 'coreUmbrella',
+        headerPatterns: ['react/nativemodule/core/React/*.h'],
+        headerDir: 'React',
       },
     ],
   },
@@ -355,12 +384,6 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
           },
 
           {
-            name: 'modalUmbrella',
-            headerPatterns: ['react/renderer/components/modal/React/*.h'],
-            headerDir: 'React',
-          },
-
-          {
             name: 'safeareaview',
             headerPatterns: ['react/renderer/components/safeareaview/**/*.h'],
             excludePatterns: ['react/renderer/components/safeareaview/tests'],
@@ -387,12 +410,6 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
           },
 
           {
-            name: 'textUmbrella',
-            headerPatterns: ['react/renderer/components/text/React/*.h'],
-            headerDir: 'React',
-          },
-
-          {
             name: 'iostextinput',
             headerPatterns: [
               'react/renderer/components/textinput/*.h',
@@ -415,6 +432,9 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
           {
             name: 'textinput',
             headerPatterns: ['react/renderer/components/textinput/**/*.h'],
+            excludePatterns: [
+              'react/renderer/components/textinput/platform/android',
+            ],
             headerDir: 'react/renderer/components/textinput',
           },
 
@@ -472,22 +492,6 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
       },
     ],
   },
-  'ReactCommon/React-Mapbuffer.podspec': {
-    name: 'React-Mapbuffer',
-    headerPatterns: ['react/renderer/mapbuffer/**/*.h'],
-    excludePatterns: [
-      'react/renderer/mapbuffer/tests',
-      'react/renderer/mapbuffer/React',
-    ],
-    headerDir: 'react/renderer/mapbuffer',
-    subSpecs: [
-      {
-        name: 'MapBufferUmbrella',
-        headerPatterns: ['react/renderer/mapbuffer/React/*.h'],
-        headerDir: 'React',
-      },
-    ],
-  },
   'ReactCommon/React-FabricImage.podspec': {
     name: 'React-FabricImage',
     headerPatterns: ['react/renderer/components/image/**/*.h'],
@@ -498,8 +502,66 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
     headerDir: 'react/renderer/components/image',
     subSpecs: [
       {
-        name: 'ImageUmbrella',
+        name: 'imageUmbrella',
         headerPatterns: ['react/renderer/components/image/React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/React-Mapbuffer.podspec': {
+    name: 'React-Mapbuffer',
+    headerPatterns: ['react/renderer/mapbuffer/**/*.h'],
+    excludePatterns: [
+      'react/renderer/mapbuffer/tests',
+      'react/renderer/mapbuffer/React',
+    ],
+    headerDir: 'react/renderer/mapbuffer',
+    subSpecs: [
+      {
+        name: 'mapbufferUmbrella',
+        headerPatterns: ['react/renderer/mapbuffer/React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/callinvoker/React-callinvoker.podspec': {
+    name: 'React-callinvoker',
+    headerPatterns: ['**/*.h'],
+    excludePatterns: ['React/**'],
+    headerDir: 'ReactCommon',
+    subSpecs: [
+      {
+        name: 'callinvokerUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/react/debug/React-debug.podspec': {
+    name: 'React-debug',
+    headerPatterns: ['*.h'],
+    headerDir: 'react/debug',
+    subSpecs: [
+      {
+        name: 'debugUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+      {
+        name: 'redbox',
+        headerPatterns: ['redbox/*.h'],
+        headerDir: 'react/debug/redbox',
+      },
+    ],
+  },
+  'ReactCommon/react/renderer/graphics/React-graphics.podspec': {
+    name: 'React-graphics',
+    headerPatterns: ['*.h', 'platform/ios/**/*.h'],
+    headerDir: 'react/renderer/graphics',
+    subSpecs: [
+      {
+        name: 'graphicsUmbrella',
+        headerPatterns: ['React/*.h'],
         headerDir: 'React',
       },
     ],
@@ -568,8 +630,115 @@ const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
     ],
   },
   'React.podspec': {disabled: true},
+  // Private headers (PrivateGuard.h), included only by .cpp files. Shipping
+  // them would also require the private observers/{intersection,mutation,resize}.
+  'ReactCommon/react/nativemodule/intersectionobserver/React-intersectionobservernativemodule.podspec':
+    {disabled: true},
+  'ReactCommon/react/nativemodule/mutationobserver/React-mutationobservernativemodule.podspec':
+    {disabled: true},
+  'ReactCommon/react/nativemodule/resizeobserver/React-resizeobservernativemodule.podspec':
+    {disabled: true},
+  'ReactCommon/react/timing/React-timing.podspec': {
+    name: 'React-timing',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'timing',
+        headerPatterns: ['*.h'],
+        headerDir: 'react/timing',
+      },
+      {
+        name: 'timingUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
   'Libraries/PushNotificationIOS/React-RCTPushNotification.podspec': {
     disabled: true,
+  },
+  'ReactCommon/react/renderer/css/React-renderercss.podspec': {
+    name: 'React-renderercss',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'css',
+        headerPatterns: ['*.h'],
+        headerDir: 'react/renderer/css',
+      },
+    ],
+  },
+  'ReactCommon/react/utils/React-utils.podspec': {
+    name: 'React-utils',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'utils',
+        headerPatterns: ['*.h', 'platform/ios/**/*.h'],
+        excludePatterns: ['tests', 'React'],
+        headerDir: 'react/utils',
+      },
+      {
+        name: 'utilsUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/cxxreact/React-cxxreact.podspec': {
+    name: 'React-cxxreact',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'cxxreact',
+        headerPatterns: ['*.h'],
+        headerDir: 'cxxreact',
+      },
+      {
+        name: 'cxxreactUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/runtimeexecutor/React-runtimeexecutor.podspec': {
+    name: 'React-runtimeexecutor',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'runtimeexecutor',
+        headerPatterns: ['ReactCommon/*.h', 'platform/ios/**/*.h'],
+        excludePatterns: ['React'],
+        headerDir: 'ReactCommon',
+      },
+      {
+        name: 'runtimeexecutorUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
+  },
+  'ReactCommon/react/renderer/debug/React-rendererdebug.podspec': {
+    name: 'React-rendererdebug',
+    headerPatterns: [],
+    headerDir: '',
+    subSpecs: [
+      {
+        name: 'debug',
+        headerPatterns: ['*.h'],
+        headerDir: 'react/renderer/debug',
+      },
+      {
+        name: 'debugUmbrella',
+        headerPatterns: ['React/*.h'],
+        headerDir: 'React',
+      },
+    ],
   },
 };
 

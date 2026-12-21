@@ -9,7 +9,7 @@
  */
 
 import type {HostInstance} from '../../../src/private/types/HostInstance';
-import type {____TextStyle_Internal as TextStyleInternal} from '../../StyleSheet/StyleSheetTypes';
+import type {TextStyle} from '../../StyleSheet/StyleSheetTypes';
 import type {
   BlurEvent,
   FocusEvent,
@@ -38,10 +38,12 @@ import type {
   TextInputBlurEvent,
   TextInputChangeEvent,
   TextInputContentSizeChangeEvent,
+  TextInputConversationContext,
   TextInputEditingEvent,
   TextInputEndEditingEvent,
   TextInputEvent,
   TextInputFocusEvent,
+  TextInputInsertInputSuggestionEvent,
   TextInputInstance,
   TextInputIOSProps,
   TextInputKeyPressEvent,
@@ -113,6 +115,8 @@ export type {
   TextInputEndEditingEvent,
   TextInputEvent,
   TextInputFocusEvent,
+  TextInputConversationContext,
+  TextInputInsertInputSuggestionEvent,
   TextInputIOSProps,
   TextInputKeyPressEvent,
   TextInputProps,
@@ -183,8 +187,8 @@ function useTextInputStateSynchronization({
   text?: string,
   viewCommands: ViewCommands,
 }): {
-  setLastNativeText: string => void,
-  setLastNativeSelection: LastNativeSelection => void,
+  setLastNativeText: (v: string) => void,
+  setLastNativeSelection: (v: LastNativeSelection) => void,
 } {
   const [lastNativeText, setLastNativeText] = useState<?Stringish>(props.value);
   const [lastNativeSelectionState, setLastNativeSelection] =
@@ -456,18 +460,10 @@ function InternalTextInput(props: TextInputProps): React.Node {
       submitBehavior = props.submitBehavior;
     }
   } else if (multiline) {
-    if (props.blurOnSubmit === true) {
-      submitBehavior = 'blurAndSubmit';
-    } else {
-      submitBehavior = 'newline';
-    }
+    submitBehavior = 'newline';
   } else {
     // Single line
-    if (props.blurOnSubmit !== false) {
-      submitBehavior = 'blurAndSubmit';
-    } else {
-      submitBehavior = 'submit';
-    }
+    submitBehavior = 'blurAndSubmit';
   }
 
   const accessible = props.accessible !== false;
@@ -543,23 +539,22 @@ function InternalTextInput(props: TextInputProps): React.Node {
   let _style = props.style;
   const flattenedStyle = flattenStyle<TextStyleProp>(props.style);
   if (flattenedStyle != null) {
-    let overrides: ?{...TextStyleInternal} = null;
+    let overrides: ?{...TextStyle} = null;
     if (typeof flattenedStyle?.fontWeight === 'number') {
-      overrides = overrides || ({} as {...TextStyleInternal});
+      overrides = overrides || ({} as {...TextStyle});
       overrides.fontWeight =
         // $FlowFixMe[incompatible-type]
-        flattenedStyle.fontWeight.toString() as TextStyleInternal['fontWeight'];
+        flattenedStyle.fontWeight.toString() as TextStyle['fontWeight'];
     }
 
     if (flattenedStyle.verticalAlign != null) {
-      overrides = overrides || ({} as {...TextStyleInternal});
+      overrides = overrides || ({} as {...TextStyle});
       overrides.textAlignVertical =
         verticalAlignToTextAlignVerticalMap[flattenedStyle.verticalAlign];
       overrides.verticalAlign = undefined;
     }
 
     if (overrides != null) {
-      // $FlowFixMe[incompatible-type]
       _style = [_style, overrides];
     }
   }
@@ -643,12 +638,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
     };
     textInput =
       (
-        /* $FlowFixMe[prop-missing] the types for AndroidTextInput don't match up
-         * exactly with the props for TextInput. This will need to get fixed */
         /* $FlowFixMe[incompatible-type] the types for AndroidTextInput don't
-         * match up exactly with the props for TextInput. This will need to get
-         * fixed */
-        /* $FlowFixMe[incompatible-type-arg] the types for AndroidTextInput don't
          * match up exactly with the props for TextInput. This will need to get
          * fixed */
         <AndroidTextInput
@@ -675,9 +665,6 @@ function InternalTextInput(props: TextInputProps): React.Node {
           onBlur={_onBlur}
           onChange={_onChange}
           onFocus={_onFocus}
-          /* $FlowFixMe[prop-missing] the types for AndroidTextInput don't match
-           * up exactly with the props for TextInput. This will need to get fixed
-           */
           /* $FlowFixMe[incompatible-type] the types for AndroidTextInput
            * don't match up exactly with the props for TextInput. This will need
            * to get fixed */
@@ -906,7 +893,7 @@ const autoCompleteWebToTextContentTypeMap = {
  */
 const TextInput: component(
   ref?: React.RefSetter<TextInputInstance>,
-  ...props: React.ElementConfig<typeof InternalTextInput>
+  ...props: React.ComponentProps<typeof InternalTextInput>
 ) = function TextInput({
   ref: forwardedRef,
   allowFontScaling = true,
@@ -924,7 +911,7 @@ const TextInput: component(
   ...restProps
 }: {
   ref?: React.RefSetter<TextInputInstance>,
-  ...React.ElementConfig<typeof InternalTextInput>,
+  ...React.ComponentProps<typeof InternalTextInput>,
 }) {
   return (
     <InternalTextInput

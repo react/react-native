@@ -39,8 +39,14 @@ export interface FlexStyle {
   alignItems?: FlexAlignType | undefined;
   alignSelf?: 'auto' | FlexAlignType | undefined;
   aspectRatio?: number | string | undefined;
+  borderBlockEndWidth?: number | undefined;
+  borderBlockStartWidth?: number | undefined;
+  borderBlockWidth?: number | undefined;
   borderBottomWidth?: number | undefined;
   borderEndWidth?: number | undefined;
+  borderInlineEndWidth?: number | undefined;
+  borderInlineStartWidth?: number | undefined;
+  borderInlineWidth?: number | undefined;
   borderLeftWidth?: number | undefined;
   borderRightWidth?: number | undefined;
   borderStartWidth?: number | undefined;
@@ -407,7 +413,32 @@ type RadialGradientValue = {
   }>;
 };
 
-export type BackgroundImageValue = LinearGradientValue | RadialGradientValue;
+type ConicGradientValue = {
+  type: 'conic-gradient';
+  from?: string | undefined;
+  position?: RadialGradientPosition | undefined;
+  colorStops: ReadonlyArray<
+    | {
+        color: ColorValue | null;
+        positions?: ReadonlyArray<string> | undefined;
+      }
+    | {
+        color?: null | undefined;
+        positions: readonly [string];
+      }
+  >;
+};
+
+type URLBackgroundImageValue = {
+  type: 'url';
+  uri: string | number;
+};
+
+export type BackgroundImageValue =
+  | LinearGradientValue
+  | RadialGradientValue
+  | ConicGradientValue
+  | URLBackgroundImageValue;
 
 export type BackgroundSizeValue = {
   x: string | number;
@@ -463,6 +494,9 @@ export interface ViewStyle extends FlexStyle, ShadowStyleIOS, TransformsStyle {
   borderEndColor?: ColorValue | undefined;
   borderEndEndRadius?: AnimatableNumericValue | string | undefined;
   borderEndStartRadius?: AnimatableNumericValue | string | undefined;
+  borderInlineColor?: ColorValue | undefined;
+  borderInlineEndColor?: ColorValue | undefined;
+  borderInlineStartColor?: ColorValue | undefined;
   borderLeftColor?: ColorValue | undefined;
   borderRadius?: AnimatableNumericValue | string | undefined;
   borderRightColor?: ColorValue | undefined;
@@ -567,6 +601,10 @@ export type FontVariationSettings = string | Readonly<Record<string, number>>;
 
 export interface TextStyle extends TextStyleIOS, TextStyleAndroid, ViewStyle {
   color?: ColorValue | undefined;
+  /**
+   * Controls how wrapped text contributes its width to layout.
+   */
+  experimental_textWidthMode?: 'auto' | 'longest-line' | undefined;
   fontFamily?: string | undefined;
   fontSize?: number | undefined;
   fontStyle?: 'normal' | 'italic' | undefined;
@@ -645,20 +683,10 @@ export interface TextStyle extends TextStyleIOS, TextStyleAndroid, ViewStyle {
  * Image style
  * @see https://reactnative.dev/docs/image#style
  */
-export interface ImageStyle extends FlexStyle, ShadowStyleIOS, TransformsStyle {
+export interface ImageStyle extends ViewStyle {
   resizeMode?: ImageResizeMode | undefined;
-  backfaceVisibility?: 'visible' | 'hidden' | undefined;
-  borderBottomLeftRadius?: AnimatableNumericValue | string | undefined;
-  borderBottomRightRadius?: AnimatableNumericValue | string | undefined;
-  backgroundColor?: ColorValue | undefined;
-  borderColor?: ColorValue | undefined;
-  borderRadius?: AnimatableNumericValue | string | undefined;
-  borderTopLeftRadius?: AnimatableNumericValue | string | undefined;
-  borderTopRightRadius?: AnimatableNumericValue | string | undefined;
   overflow?: 'visible' | 'hidden' | undefined;
   overlayColor?: ColorValue | undefined;
   tintColor?: ColorValue | undefined;
-  opacity?: AnimatableNumericValue | undefined;
   objectFit?: 'cover' | 'contain' | 'fill' | 'scale-down' | 'none' | undefined;
-  cursor?: CursorValue | undefined;
 }

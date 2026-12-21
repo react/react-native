@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <map>
 #include <optional>
 #include <string>
@@ -37,6 +39,11 @@ struct ResponseInfo {
   std::string url;
   uint16_t statusCode;
   std::optional<Headers> headers;
+  /**
+   * Whether the response was served from an HTTP cache on disk, with no
+   * network load.
+   */
+  bool fromDiskCache = false;
 };
 
 } // namespace facebook::react

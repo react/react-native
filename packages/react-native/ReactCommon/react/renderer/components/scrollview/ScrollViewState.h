@@ -7,12 +7,9 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
 
-#include <react/renderer/graphics/Float.h>
-#include <react/renderer/graphics/Point.h>
-#include <react/renderer/graphics/Rect.h>
-#include <react/renderer/graphics/Size.h>
+#include <React/Graphics.h>
 
 #ifdef RN_SERIALIZABLE_STATE
 #include <folly/dynamic.h>
@@ -31,6 +28,7 @@ class ScrollViewState final {
   Point contentOffset;
   Rect contentBoundingRect;
   int scrollAwayPaddingTop{0};
+  int scrollAwayPaddingBottom{0};
 
   /*
    * View Culling has to be disabled when accessibility features are used.
@@ -46,15 +44,19 @@ class ScrollViewState final {
   Size getContentSize() const;
 
 #ifdef RN_SERIALIZABLE_STATE
+  // Android writes these keys in ReactScrollViewHelper.forceUpdateState and
+  // reads every key `getDynamic` writes in loadFabricScrollState. The bottom
+  // padding defaults to 0 for platform code that doesn't send it.
   ScrollViewState(const ScrollViewState &previousState, folly::dynamic data)
       : contentOffset({(Float)data["contentOffsetLeft"].getDouble(), (Float)data["contentOffsetTop"].getDouble()}),
         contentBoundingRect({}),
-        scrollAwayPaddingTop((Float)data["scrollAwayPaddingTop"].getDouble()) {};
+        scrollAwayPaddingTop((Float)data["scrollAwayPaddingTop"].getDouble()),
+        scrollAwayPaddingBottom(static_cast<int>(data.getDefault("scrollAwayPaddingBottom", 0.0).asDouble())) {};
 
   folly::dynamic getDynamic() const
   {
     return folly::dynamic::object("contentOffsetLeft", contentOffset.x)("contentOffsetTop", contentOffset.y)(
-        "scrollAwayPaddingTop", scrollAwayPaddingTop);
+        "scrollAwayPaddingTop", scrollAwayPaddingTop)("scrollAwayPaddingBottom", scrollAwayPaddingBottom);
   };
 #endif
 };

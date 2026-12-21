@@ -16,17 +16,15 @@ const LOG_LEVELS = {
 };
 
 describe('console.table(data, rows)', () => {
-  let originalNativeLoggingHook;
-  let logFn;
+  let logFn: JestMockFn<Array<unknown>, void>;
 
   beforeEach(() => {
-    originalNativeLoggingHook = global.nativeLoggingHook;
-    logFn = global.nativeLoggingHook = jest.fn();
+    logFn = jest
+      .spyOn(global, 'nativeLoggingHook')
+      .mockImplementation(() => {});
   });
 
-  afterEach(() => {
-    global.nativeLoggingHook = originalNativeLoggingHook;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('should print the passed array as a Markdown table', () => {
     console.table([
@@ -197,8 +195,6 @@ describe('console.table(data, rows)', () => {
   });
 
   it('should not modify the logged value', () => {
-    global.nativeLoggingHook = jest.fn();
-
     const array = [
       {name: 'First', value: 500},
       {name: 'Second', value: 600},
@@ -233,7 +229,6 @@ describe('console.table(data, rows)', () => {
         {third: 7, fourth: 8},
         {fifth: 9},
       ],
-      // $FlowExpectedError[extra-arg]
       ['first', 'fifth'],
     );
     expect(logFn).toHaveBeenCalledTimes(1);
@@ -257,7 +252,6 @@ describe('console.table(data, rows)', () => {
         c: {third: 7, fourth: 8},
         d: {fifth: 9},
       },
-      // $FlowExpectedError[extra-arg]
       ['first', 'fifth'],
     );
     expect(logFn).toHaveBeenCalledTimes(1);

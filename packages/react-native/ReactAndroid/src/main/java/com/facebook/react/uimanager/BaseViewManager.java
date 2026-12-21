@@ -7,6 +7,8 @@
 
 package com.facebook.react.uimanager;
 
+import static com.facebook.react.uimanager.internal.FloatPropertySanitizer.sanitizeFloatPropertyValue;
+
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -19,6 +21,7 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import com.facebook.common.logging.FLog;
 import com.facebook.react.R;
@@ -30,6 +33,7 @@ import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
 import com.facebook.react.common.MapBuilder;
 import com.facebook.react.common.ReactConstants;
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags;
 import com.facebook.react.uimanager.ReactAccessibilityDelegate.AccessibilityRole;
 import com.facebook.react.uimanager.ReactAccessibilityDelegate.Role;
 import com.facebook.react.uimanager.annotations.ReactProp;
@@ -37,9 +41,12 @@ import com.facebook.react.uimanager.events.BlurEvent;
 import com.facebook.react.uimanager.events.EventDispatcher;
 import com.facebook.react.uimanager.events.FocusEvent;
 import com.facebook.react.uimanager.events.PointerEventHelper;
+import com.facebook.react.uimanager.events.SafeAreaInsetsChangeEvent;
+import com.facebook.react.uimanager.internal.SafeAreaInsetsObserver;
 import com.facebook.react.uimanager.style.OutlineStyle;
 import com.facebook.react.uimanager.util.ReactFindViewUtil;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +71,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   private static final String STATE_EXPANDED = "expanded";
   private static final String STATE_MIXED = "mixed";
 
+  private static final View.OnTouchListener NOOP_LISTENER = (v, event) -> false;
+
   public BaseViewManager() {
     super(null);
   }
@@ -74,6 +83,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @Override
   protected @Nullable T prepareToRecycleView(@NonNull ThemedReactContext reactContext, T view) {
+    SafeAreaInsetsObserver.setEnabled(view, false);
+
     // Reset tags
     view.setTag(null);
     view.setTag(R.id.pointer_events, null);
@@ -88,8 +99,16 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     view.setTag(R.id.accessibility_actions, null);
     view.setTag(R.id.accessibility_value, null);
     view.setTag(R.id.accessibility_state_expanded, null);
+    view.setTag(R.id.accessibility_collection, null);
+    view.setTag(R.id.accessibility_collection_item, null);
+    view.setTag(R.id.role, null);
+    view.setTag(R.id.accessibility_order_parent, null);
+    view.setTag(R.id.original_focusability, null);
+    view.setTag(R.id.accessibility_state_disabled, null);
+    view.setEnabled(true);
     view.setTag(R.id.view_clipped, null);
 
+    view.setTag(R.id.animated_transform, null);
     // This indirectly calls (and resets):
     // setTranslationX
     // setTranslationY
@@ -139,6 +158,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#4493
     view.setNextFocusDownId(View.NO_ID);
     view.setNextFocusForwardId(View.NO_ID);
+    view.setNextFocusLeftId(View.NO_ID);
     view.setNextFocusRightId(View.NO_ID);
     view.setNextFocusUpId(View.NO_ID);
 
@@ -150,12 +170,24 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // NOTE: setClickable MUST be called AFTER setOnClickListener because
     // the latter has the side effect of setting isClickable=true on some views!
     view.setOnClickListener(null);
+    setInteractable(view, false);
     view.setClickable(false);
     view.setFocusable(false);
     view.setFocusableInTouchMode(false);
 
-    // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-mainline-12.0.0_r96/core/java/android/view/View.java#5491
-    view.setElevation(0);
+    // Accessibility state the props apply to the view itself, as a new view has it. The delegate
+    // stays, since a view's constructor may have installed it, and forgets what it cached.
+    AccessibilityDelegateCompat accessibilityDelegate = ViewCompat.getAccessibilityDelegate(view);
+    if (accessibilityDelegate instanceof ReactAccessibilityDelegate) {
+      ((ReactAccessibilityDelegate) accessibilityDelegate).internal_prepareToRecycle();
+    }
+    view.setContentDescription(null);
+    view.setSelected(false);
+    view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    ViewCompat.setAccessibilityLiveRegion(view, ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      view.setScreenReaderFocusable(false);
+    }
 
     // Predictably, alpha defaults to 1:
     // https://android.googlesource.com/platform/frameworks/base/+/a175a5b/core/java/android/view/View.java#2186
@@ -215,10 +247,12 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     int currentHeight = bottom - top;
 
     if ((currentHeight != oldHeight || currentWidth != oldWidth)) {
-      ReadableArray transformOrigin = (ReadableArray) v.getTag(R.id.transform_origin);
-      ReadableArray transforms = (ReadableArray) v.getTag(R.id.transform);
-      if (transforms != null || transformOrigin != null) {
-        setTransformProperty((T) v, transforms, transformOrigin);
+      if (v.getTag(R.id.transform) != null
+          || v.getTag(R.id.transform_origin) != null
+          || v.getTag(R.id.animated_transform) != null) {
+        @SuppressWarnings("unchecked")
+        T typedView = (T) v;
+        reapplyTransform(typedView);
       }
     }
   }
@@ -249,8 +283,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   @ReactProp(name = ViewProps.TRANSFORM)
   public void setTransform(@NonNull T view, @Nullable ReadableArray matrix) {
     @Nullable ReadableArray currentTransform = (ReadableArray) view.getTag(R.id.transform);
-    if (!Objects.equals(currentTransform, matrix)) {
+    // While a typed animated transform is applied the raw tag is null, so any regular value,
+    // including null, replaces it.
+    if (!Objects.equals(currentTransform, matrix) || view.getTag(R.id.animated_transform) != null) {
       view.setTag(R.id.transform, matrix);
+      view.setTag(R.id.animated_transform, null);
       view.setTag(R.id.invalidate_transform, true);
     }
   }
@@ -272,7 +309,12 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.ELEVATION)
   public void setElevation(@NonNull T view, float elevation) {
-    ViewCompat.setElevation(view, PixelUtil.toPixelFromDIP(elevation));
+    float px = sanitizeFloatPropertyValue(PixelUtil.toPixelFromDIP(elevation));
+    boolean wasElevated = view.getElevation() > 0f;
+    ViewCompat.setElevation(view, px);
+    if (wasElevated != (px > 0f)) {
+      HasElevatedDescendantCache.invalidateAncestors(view.getParent());
+    }
   }
 
   @ReactProp(name = ViewProps.SHADOW_COLOR, defaultInt = Color.BLACK, customType = "Color")
@@ -291,6 +333,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   @ReactProp(name = ViewProps.RENDER_TO_HARDWARE_TEXTURE)
   public void setRenderToHardwareTexture(@NonNull T view, boolean useHWTexture) {
     view.setTag(R.id.use_hardware_layer, useHWTexture);
+  }
+
+  @ReactProp(name = ViewProps.ON_SAFE_AREA_INSETS_CHANGE, defaultBoolean = false)
+  public void setOnSafeAreaInsetsChange(@NonNull T view, boolean onSafeAreaInsetsChange) {
+    SafeAreaInsetsObserver.setEnabled(view, onSafeAreaInsetsChange);
   }
 
   @ReactProp(name = ViewProps.TEST_ID)
@@ -359,11 +406,29 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.ACCESSIBILITY_STATE)
   public void setViewState(@NonNull T view, @Nullable ReadableMap accessibilityState) {
+    if (accessibilityState != null
+        && accessibilityState.hasKey("disabled")
+        && !accessibilityState.isNull("disabled")) {
+      boolean disabled = accessibilityState.getBoolean("disabled");
+      view.setEnabled(!disabled);
+      view.setTag(R.id.accessibility_state_disabled, disabled);
+    } else {
+      if (Boolean.TRUE.equals(view.getTag(R.id.accessibility_state_disabled))) {
+        resetDisabledFromAccessibilityState(view);
+      }
+      view.setTag(R.id.accessibility_state_disabled, null);
+    }
     if (accessibilityState == null) {
+      view.setTag(R.id.accessibility_state, null);
+      view.setTag(R.id.accessibility_state_expanded, null);
+      view.setSelected(false);
+      updateViewContentDescription(view);
       return;
     }
     if (accessibilityState.hasKey("expanded")) {
       view.setTag(R.id.accessibility_state_expanded, accessibilityState.getBoolean("expanded"));
+    } else {
+      view.setTag(R.id.accessibility_state_expanded, null);
     }
     if (accessibilityState.hasKey("selected")) {
       boolean prevSelected = view.isSelected();
@@ -381,13 +446,11 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       view.setSelected(false);
     }
     view.setTag(R.id.accessibility_state, accessibilityState);
-    if (accessibilityState.hasKey("disabled")) {
-      view.setEnabled(!accessibilityState.getBoolean("disabled"));
-    }
 
     // For states which don't have corresponding methods in
     // AccessibilityNodeInfo, update the view's content description
     // here
+    updateViewContentDescription(view);
 
     final ReadableMapKeySetIterator i = accessibilityState.keySetIterator();
     while (i.hasNextKey()) {
@@ -396,7 +459,6 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
           || state.equals(STATE_EXPANDED)
           || (state.equals(STATE_CHECKED)
               && accessibilityState.getType(STATE_CHECKED) == ReadableType.String)) {
-        updateViewContentDescription(view);
         break;
       } else if (view.isAccessibilityFocused()) {
         // Internally Talkback ONLY uses TYPE_VIEW_CLICKED for "checked" and
@@ -408,6 +470,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       }
     }
   }
+
+  protected void resetDisabledFromAccessibilityState(@NonNull T view) {}
 
   private void updateViewContentDescription(@NonNull T view) {
     final String accessibilityLabel = (String) view.getTag(R.id.accessibility_label);
@@ -439,9 +503,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
         contentDescription.add(text.asString());
       }
     }
-    if (!contentDescription.isEmpty()) {
-      view.setContentDescription(TextUtils.join(", ", contentDescription));
-    }
+    view.setContentDescription(
+        contentDescription.isEmpty() ? null : TextUtils.join(", ", contentDescription));
   }
 
   @ReactProp(name = ViewProps.ACCESSIBILITY_ACTIONS)
@@ -455,15 +518,8 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.ACCESSIBILITY_VALUE)
   public void setAccessibilityValue(T view, ReadableMap accessibilityValue) {
-    if (accessibilityValue == null) {
-      view.setTag(R.id.accessibility_value, null);
-      view.setContentDescription(null);
-    } else {
-      view.setTag(R.id.accessibility_value, accessibilityValue);
-      if (accessibilityValue.hasKey("text")) {
-        updateViewContentDescription(view);
-      }
-    }
+    view.setTag(R.id.accessibility_value, accessibilityValue);
+    updateViewContentDescription(view);
   }
 
   @ReactProp(name = ViewProps.IMPORTANT_FOR_ACCESSIBILITY)
@@ -505,13 +561,13 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
   @Deprecated
   @ReactProp(name = ViewProps.SCALE_X, defaultFloat = 1f)
   public void setScaleX(@NonNull T view, float scaleX) {
-    view.setScaleX(scaleX);
+    view.setScaleX(sanitizeFloatPropertyValue(scaleX));
   }
 
   @Deprecated
   @ReactProp(name = ViewProps.SCALE_Y, defaultFloat = 1f)
   public void setScaleY(@NonNull T view, float scaleY) {
-    view.setScaleY(scaleY);
+    view.setScaleY(sanitizeFloatPropertyValue(scaleY));
   }
 
   @Deprecated
@@ -572,6 +628,13 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       @Nullable ReadableArray transforms,
       @Nullable ReadableArray transformOrigin) {
     if (transforms == null) {
+      // Applied here so subclass overrides of this method also run for the typed transform.
+      AnimatedTransform animatedTransform =
+          (AnimatedTransform) view.getTag(R.id.animated_transform);
+      if (animatedTransform != null) {
+        applyAnimatedTransform(view, animatedTransform);
+        return;
+      }
       view.setTranslationX(PixelUtil.toPixelFromDIP(0));
       view.setTranslationY(PixelUtil.toPixelFromDIP(0));
       view.setRotation(0);
@@ -608,14 +671,70 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
       return;
     }
 
-    sMatrixDecompositionContext.reset();
     TransformHelper.processTransform(
         transforms,
         sTransformDecompositionArray,
         PixelUtil.toDIPFromPixel(view.getWidth()),
         PixelUtil.toDIPFromPixel(view.getHeight()),
         transformOrigin);
-    MatrixMathHelper.decomposeMatrix(sTransformDecompositionArray, sMatrixDecompositionContext);
+    applyTransformMatrix(view, sTransformDecompositionArray);
+  }
+
+  /**
+   * Applies opacity and transform from the shared animation backend through typed setters, without
+   * a props map. Only called for managers that {@code SurfaceMountingManager} covers.
+   *
+   * <p>Unlike {@link #updateProperties}, this skips the rest of {@link #onAfterUpdateTransaction}:
+   * the accessibility delegate, filters and layer type don't depend on opacity or transform.
+   */
+  void applyAnimatedProps(
+      @NonNull T view, boolean hasOpacity, double opacity, @Nullable AnimatedTransform transform) {
+    if (hasOpacity) {
+      setOpacity(view, (float) opacity);
+    }
+    if (transform != null) {
+      setAnimatedTransform(view, transform);
+    }
+  }
+
+  /**
+   * Keeps a copy of the typed transform for layout changes and clears the raw transform tag, so the
+   * next regular transform prop always applies. {@link AnimatedTransform} has no skew operations,
+   * so there is no skew path.
+   */
+  private void setAnimatedTransform(@NonNull T view, @NonNull AnimatedTransform transform) {
+    AnimatedTransform stored = (AnimatedTransform) view.getTag(R.id.animated_transform);
+    if (stored == null) {
+      stored = new AnimatedTransform();
+      view.setTag(R.id.animated_transform, stored);
+      view.addOnLayoutChangeListener(this);
+    }
+    stored.copyFrom(transform);
+    view.setTag(R.id.transform, null);
+    view.setTag(R.id.invalidate_transform, false);
+    reapplyTransform(view);
+  }
+
+  private void applyAnimatedTransform(@NonNull T view, @NonNull AnimatedTransform transform) {
+    transform.computeMatrix(
+        sTransformDecompositionArray,
+        PixelUtil.toDIPFromPixel(view.getWidth()),
+        PixelUtil.toDIPFromPixel(view.getHeight()),
+        (ReadableArray) view.getTag(R.id.transform_origin));
+    applyTransformMatrix(view, sTransformDecompositionArray);
+  }
+
+  /** Applies the current transform: the typed animated one while it is active, else the prop. */
+  private void reapplyTransform(@NonNull T view) {
+    setTransformProperty(
+        view,
+        (ReadableArray) view.getTag(R.id.transform),
+        (ReadableArray) view.getTag(R.id.transform_origin));
+  }
+
+  private void applyTransformMatrix(@NonNull T view, double[] matrix) {
+    sMatrixDecompositionContext.reset();
+    MatrixMathHelper.decomposeMatrix(matrix, sMatrixDecompositionContext);
     view.setTranslationX(
         PixelUtil.toPixelFromDIP(
             sanitizeFloatPropertyValue((float) sMatrixDecompositionContext.translation[0])));
@@ -671,29 +790,6 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     view.setTag(R.id.skew_animation_matrix, null);
   }
 
-  /**
-   * Prior to Android P things like setScaleX() allowed passing float values that were bogus such as
-   * Float.NaN. If the app is targeting Android P or later then passing these values will result in
-   * an exception being thrown. Since JS might still send Float.NaN, we want to keep the code
-   * backward compatible and continue using the fallback value if an invalid float is passed.
-   */
-  private static float sanitizeFloatPropertyValue(float value) {
-    if (value >= -Float.MAX_VALUE && value <= Float.MAX_VALUE) {
-      return value;
-    }
-    if (value < -Float.MAX_VALUE || value == Float.NEGATIVE_INFINITY) {
-      return -Float.MAX_VALUE;
-    }
-    if (value > Float.MAX_VALUE || value == Float.POSITIVE_INFINITY) {
-      return Float.MAX_VALUE;
-    }
-    if (Float.isNaN(value)) {
-      return 0;
-    }
-    // Shouldn't be possible to reach this point.
-    throw new IllegalStateException("Invalid float property value: " + value);
-  }
-
   protected void updateViewAccessibility(@NonNull T view) {
     ReactAccessibilityDelegate.setDelegate(
         view, view.isFocusable(), view.getImportantForAccessibility());
@@ -707,9 +803,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     Boolean invalidateTransform = (Boolean) view.getTag(R.id.invalidate_transform);
     if (invalidateTransform != null && invalidateTransform) {
       view.addOnLayoutChangeListener(this);
-      ReadableArray transformOrigin = (ReadableArray) view.getTag(R.id.transform_origin);
-      ReadableArray transforms = (ReadableArray) view.getTag(R.id.transform);
-      setTransformProperty(view, transforms, transformOrigin);
+      reapplyTransform(view);
       view.setTag(R.id.invalidate_transform, false);
     }
 
@@ -814,12 +908,13 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     Map<String, Object> baseEventTypeConstants = super.getExportedCustomDirectEventTypeConstants();
     Map<String, Object> eventTypeConstants =
         baseEventTypeConstants == null ? new HashMap<String, Object>() : baseEventTypeConstants;
-    eventTypeConstants.putAll(
-        MapBuilder.<String, Object>builder()
-            .put(
-                "topAccessibilityAction",
-                MapBuilder.of("registrationName", "onAccessibilityAction"))
-            .build());
+    eventTypeConstants.put(
+        "topAccessibilityAction",
+        Collections.<String, Object>singletonMap("registrationName", "onAccessibilityAction"));
+    eventTypeConstants.put(
+        SafeAreaInsetsChangeEvent.EVENT_NAME,
+        Collections.<String, Object>singletonMap(
+            "registrationName", ViewProps.ON_SAFE_AREA_INSETS_CHANGE));
     return eventTypeConstants;
   }
 
@@ -960,7 +1055,24 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = "onStartShouldSetResponder")
   public void setStartShouldSetResponder(@NonNull T view, boolean value) {
-    // no-op, handled by JSResponder
+    // Touch handled by the JSResponder system, but listener is needed to indicate interactability.
+    setInteractable(view, value);
+  }
+
+  private static void setInteractable(@NonNull View view, boolean interactable) {
+    if (!ReactNativeFeatureFlags.enableInteractableResponderViews()) {
+      return;
+    }
+    boolean noopListener = view.getTag(R.id.noop_touch_listener) != null;
+    if (interactable) {
+      if (!noopListener) {
+        view.setOnTouchListener(NOOP_LISTENER);
+        view.setTag(R.id.noop_touch_listener, Boolean.TRUE);
+      }
+    } else if (noopListener) {
+      view.setOnTouchListener(null);
+      view.setTag(R.id.noop_touch_listener, null);
+    }
   }
 
   @ReactProp(name = "onStartShouldSetResponderCapture")

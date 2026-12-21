@@ -22,12 +22,45 @@
 #if RCT_ENABLE_INSPECTOR
 #import <React/RCTInspectorDevServerHelper.h>
 #endif
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+#import <reactperflogger/ReactPerfettoTraceRecorder.h>
+#endif
 
 @protocol RCTDevMenuItemProvider
 - (RCTDevMenuItem *)devMenuItem;
 @end
 
 NSString *const RCTShowDevMenuNotification = @"RCTShowDevMenuNotification";
+
+// The bundler the app uses now, to prefill Configure Bundler: the host of the bundle URL, then the saved
+// jsLocation, then ip.txt (written by react-native-xcode.sh for devices), then localhost.
+static void RCTDevMenuGetCurrentBundler(NSURL *bundleURL, NSString **host, NSNumber **port)
+{
+  NSString *currentHost = bundleURL.host;
+  NSNumber *currentPort = bundleURL.port;
+  RCTBundleURLProvider *bundleURLProvider = [RCTBundleURLProvider sharedSettings];
+
+  NSString *jsLocation = bundleURLProvider.jsLocation;
+  if (currentHost.length == 0 && jsLocation.length > 0) {
+    NSString *jsLocationURLString = [jsLocation containsString:@"://"]
+        ? jsLocation
+        : [NSString stringWithFormat:@"%@://%@", bundleURLProvider.packagerScheme, jsLocation];
+    NSURLComponents *jsLocationComponents = [NSURLComponents componentsWithString:jsLocationURLString];
+    currentHost = jsLocationComponents.host;
+    currentPort = jsLocationComponents.port;
+  }
+
+  if (currentHost.length == 0) {
+    NSString *ipPath = [[NSBundle mainBundle] pathForResource:@"ip" ofType:@"txt"];
+    if (ipPath != nil) {
+      currentHost = [[NSString stringWithContentsOfFile:ipPath encoding:NSUTF8StringEncoding error:nil]
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+  }
+
+  *host = currentHost.length > 0 ? currentHost : @"localhost";
+  *port = currentPort ?: @(RCT_METRO_PORT);
+}
 
 @implementation RCTDevMenuConfiguration
 - (instancetype)initWithDevMenuEnabled:(BOOL)devMenuEnabled
@@ -114,12 +147,63 @@ typedef void (^RCTDevMenuAlertActionHandler)(UIAlertAction *action);
 
 @end
 
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+static void RCTSharePerfettoTrace(NSString *filePath)
+{
+  UIViewController *presentingViewController = RCTPresentedViewController();
+  UIActivityViewController *activityViewController =
+      [[UIActivityViewController alloc] initWithActivityItems:@[ [NSURL fileURLWithPath:filePath] ]
+                                        applicationActivities:nil];
+  // iPad presents the share sheet as a popover, which needs an anchor.
+  UIPopoverPresentationController *popover = activityViewController.popoverPresentationController;
+  CGRect bounds = presentingViewController.view.bounds;
+  popover.sourceView = presentingViewController.view;
+  popover.sourceRect = CGRectMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds), 0, 0);
+  popover.permittedArrowDirections = 0;
+  [presentingViewController presentViewController:activityViewController animated:YES completion:nil];
+}
+
+static void RCTTogglePerfettoTrace(void)
+{
+  // Starting blocks until the tracing session has started, and stopping until the trace is written.
+  static dispatch_queue_t queue;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    queue = dispatch_queue_create("com.facebook.react.PerfettoTrace", DISPATCH_QUEUE_SERIAL);
+  });
+  BOOL shouldStop = facebook::react::ReactPerfettoTraceRecorder::getInstance().isRecording();
+  dispatch_async(queue, ^{
+    auto &recorder = facebook::react::ReactPerfettoTraceRecorder::getInstance();
+    if (!shouldStop) {
+      if (!recorder.isRecording() && !recorder.startRecording()) {
+        RCTLogWarn(@"Failed to start recording a Perfetto trace");
+      }
+      return;
+    }
+    if (!recorder.isRecording()) {
+      return;
+    }
+
+    NSString *fileName =
+        [NSString stringWithFormat:@"react-native-%lld.pftrace", (long long)[NSDate date].timeIntervalSince1970];
+    NSString *filePath = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
+    if (!recorder.stopRecording(filePath.UTF8String)) {
+      RCTLogWarn(@"Failed to write the Perfetto trace to %@", filePath);
+      return;
+    }
+    RCTLogInfo(@"Wrote the Perfetto trace to %@", filePath);
+    dispatch_async(dispatch_get_main_queue(), ^{
+      RCTSharePerfettoTrace(filePath);
+    });
+  });
+}
+#endif
+
 @implementation RCTDevMenu {
   UIAlertController *_actionSheet;
   NSMutableArray<RCTDevMenuItem *> *_extraMenuItems;
 }
 
-@synthesize bridge = _bridge;
 @synthesize moduleRegistry = _moduleRegistry;
 @synthesize callableJSModules = _callableJSModules;
 @synthesize bundleManager = _bundleManager;
@@ -238,11 +322,17 @@ RCT_EXPORT_MODULE()
     for (UIWindowScene *scene in RCTSharedApplication().connectedScenes) {
       [windows addObjectsFromArray:scene.windows];
     }
+    // Look for a React Native root view (RCTSurfaceHostingView, RCTSurfaceView or RCTRootView), not only for
+    // mounted content. When the bundle fails to load no RCTView is ever mounted, and the dev menu is how the
+    // developer points the app at a reachable bundler.
+    NSArray<NSString *> *reactViewClassNamePrefixes = @[ @"RCTView", @"RCTSurface", @"RCTRootView" ];
     for (UIWindow *window in windows) {
       NSString *recursiveDescription = [window valueForKey:@"recursiveDescription"];
-      if ([recursiveDescription containsString:@"RCTView"]) {
-        [self show];
-        return;
+      for (NSString *classNamePrefix in reactViewClassNamePrefixes) {
+        if ([recursiveDescription containsString:classNamePrefix]) {
+          [self show];
+          return;
+        }
       }
     }
   }
@@ -359,21 +449,39 @@ RCT_EXPORT_MODULE()
     [items addObject:perfMonitorItem];
   }
 
+#if defined(WITH_PERFETTO) && TARGET_OS_IOS
+  [items addObject:[RCTDevMenuItem
+                       buttonItemWithTitleBlock:^NSString * {
+                         return facebook::react::ReactPerfettoTraceRecorder::getInstance().isRecording()
+                             ? @"Stop Perfetto Trace"
+                             : @"Start Perfetto Trace";
+                       }
+                       handler:^{
+                         RCTTogglePerfettoTrace();
+                       }]];
+#endif
+
   [items
       addObject:[RCTDevMenuItem
                     buttonItemWithTitleBlock:^NSString * {
                       return @"Configure Bundler";
                     }
                     handler:^{
+                      NSString *currentHost = nil;
+                      NSNumber *currentPort = nil;
+                      RCTDevMenuGetCurrentBundler(bundleManager.bundleURL, &currentHost, &currentPort);
+
                       UIAlertController *alertController = [UIAlertController
                           alertControllerWithTitle:@"Configure Bundler"
                                            message:@"Provide a custom bundler address, port, and entrypoint."
                                     preferredStyle:UIAlertControllerStyleAlert];
                       [alertController addTextFieldWithConfigurationHandler:^(UITextField *textField) {
                         textField.placeholder = @"0.0.0.0";
+                        textField.text = currentHost;
                       }];
                       [alertController addTextFieldWithConfigurationHandler:^(UITextField *textField) {
                         textField.placeholder = @"8081";
+                        textField.text = currentPort.stringValue;
                       }];
                       [alertController addTextFieldWithConfigurationHandler:^(UITextField *textField) {
                         textField.placeholder = @"index";
@@ -616,19 +724,6 @@ RCT_EXPORT_MODULE()
 @end
 
 #endif
-
-@implementation RCTBridge (RCTDevMenu)
-
-- (RCTDevMenu *)devMenu
-{
-#if RCT_DEV_MENU
-  return [self moduleForClass:[RCTDevMenu class]];
-#else
-  return nil;
-#endif
-}
-
-@end
 
 @implementation RCTBridgeProxy (RCTDevMenu)
 

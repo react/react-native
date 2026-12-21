@@ -20,9 +20,11 @@ export default function setUpDefaultReactNativeEnvironment(
   initialized = true;
 
   require('../../../Libraries/Core/setUpGlobals');
+  require('./setUpWindowAsEventTarget').default();
   require('./setUpDOM').default();
   require('./setUpPerformance').default();
   require('../../../Libraries/Core/polyfillPromise');
+  require('../../../Libraries/Core/polyfillArrayES2023Methods');
   require('../../../Libraries/Core/setUpTimers');
   if (__DEV__ && enableDeveloperTools) {
     require('../../../Libraries/Core/setUpReactDevTools');

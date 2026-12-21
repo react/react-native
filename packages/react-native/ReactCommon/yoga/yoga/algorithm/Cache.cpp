@@ -5,40 +5,52 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <cmath>
+#include <limits>
+
 #include <yoga/algorithm/Cache.h>
 #include <yoga/algorithm/PixelGrid.h>
 #include <yoga/numeric/Comparison.h>
 
 namespace facebook::yoga {
 
-static inline bool sizeIsExactAndMatchesOldMeasuredSize(
-    SizingMode sizeMode,
-    float size,
-    float lastComputedSize) {
-  return sizeMode == SizingMode::StretchFit &&
-      yoga::inexactEquals(size, lastComputedSize);
-}
+static bool isCompatibleSize(
+    const SizingMode sizeMode,
+    const float availableSize,
+    const SizingMode lastSizeMode,
+    const float lastAvailableSize,
+    const float lastComputedSize,
+    const float margin,
+    const float pointScaleFactor) {
+  if (sizeMode == lastSizeMode) {
+    // Keep rounding for extreme constraints whose rounded values could overflow
+    if (availableSize == lastAvailableSize &&
+        std::abs(availableSize) < std::numeric_limits<float>::max() / 4) {
+      return true;
+    }
+    const float effectiveSize = pointScaleFactor == 0
+        ? availableSize
+        : roundValueToPixelGrid(availableSize, pointScaleFactor, false, false);
+    const float effectiveLastSize = pointScaleFactor == 0
+        ? lastAvailableSize
+        : roundValueToPixelGrid(
+              lastAvailableSize, pointScaleFactor, false, false);
+    if (yoga::inexactEquals(effectiveSize, effectiveLastSize)) {
+      return true;
+    }
+  }
 
-static inline bool oldSizeIsMaxContentAndStillFits(
-    SizingMode sizeMode,
-    float size,
-    SizingMode lastSizeMode,
-    float lastComputedSize) {
+  const float size = availableSize - margin;
+  if (sizeMode == SizingMode::StretchFit) {
+    return yoga::inexactEquals(size, lastComputedSize);
+  }
+
+  // Order the two outer constraints before checking whether the previous
+  // measurement still fits inside the new margin-free size
   return sizeMode == SizingMode::FitContent &&
-      lastSizeMode == SizingMode::MaxContent &&
-      (size >= lastComputedSize || yoga::inexactEquals(size, lastComputedSize));
-}
-
-static inline bool newSizeIsStricterAndStillValid(
-    SizingMode sizeMode,
-    float size,
-    SizingMode lastSizeMode,
-    float lastSize,
-    float lastComputedSize) {
-  return lastSizeMode == SizingMode::FitContent &&
-      sizeMode == SizingMode::FitContent && yoga::isDefined(lastSize) &&
-      yoga::isDefined(size) && yoga::isDefined(lastComputedSize) &&
-      lastSize > size &&
+      (lastSizeMode == SizingMode::MaxContent ||
+       (lastSizeMode == SizingMode::FitContent &&
+        lastAvailableSize > availableSize && yoga::isDefined(size))) &&
       (lastComputedSize <= size || yoga::inexactEquals(size, lastComputedSize));
 }
 
@@ -56,66 +68,28 @@ bool canUseCachedMeasurement(
     const float marginRow,
     const float marginColumn,
     const yoga::Config* const config) {
-  if ((yoga::isDefined(lastComputedHeight) && lastComputedHeight < 0) ||
-      ((yoga::isDefined(lastComputedWidth)) && lastComputedWidth < 0)) {
+  if (lastComputedHeight < 0 || lastComputedWidth < 0) {
     return false;
   }
 
   const float pointScaleFactor = config->getPointScaleFactor();
 
-  bool useRoundedComparison = config != nullptr && pointScaleFactor != 0;
-  const float effectiveWidth = useRoundedComparison
-      ? roundValueToPixelGrid(availableWidth, pointScaleFactor, false, false)
-      : availableWidth;
-  const float effectiveHeight = useRoundedComparison
-      ? roundValueToPixelGrid(availableHeight, pointScaleFactor, false, false)
-      : availableHeight;
-  const float effectiveLastWidth = useRoundedComparison
-      ? roundValueToPixelGrid(
-            lastAvailableWidth, pointScaleFactor, false, false)
-      : lastAvailableWidth;
-  const float effectiveLastHeight = useRoundedComparison
-      ? roundValueToPixelGrid(
-            lastAvailableHeight, pointScaleFactor, false, false)
-      : lastAvailableHeight;
-
-  const bool hasSameWidthSpec = lastWidthMode == widthMode &&
-      yoga::inexactEquals(effectiveLastWidth, effectiveWidth);
-  const bool hasSameHeightSpec = lastHeightMode == heightMode &&
-      yoga::inexactEquals(effectiveLastHeight, effectiveHeight);
-
-  const bool widthIsCompatible =
-      hasSameWidthSpec ||
-      sizeIsExactAndMatchesOldMeasuredSize(
-          widthMode, availableWidth - marginRow, lastComputedWidth) ||
-      oldSizeIsMaxContentAndStillFits(
-          widthMode,
-          availableWidth - marginRow,
-          lastWidthMode,
-          lastComputedWidth) ||
-      newSizeIsStricterAndStillValid(
-          widthMode,
-          availableWidth - marginRow,
-          lastWidthMode,
-          lastAvailableWidth,
-          lastComputedWidth);
-
-  const bool heightIsCompatible = hasSameHeightSpec ||
-      sizeIsExactAndMatchesOldMeasuredSize(
-                                      heightMode,
-                                      availableHeight - marginColumn,
-                                      lastComputedHeight) ||
-      oldSizeIsMaxContentAndStillFits(heightMode,
-                                      availableHeight - marginColumn,
-                                      lastHeightMode,
-                                      lastComputedHeight) ||
-      newSizeIsStricterAndStillValid(heightMode,
-                                     availableHeight - marginColumn,
-                                     lastHeightMode,
-                                     lastAvailableHeight,
-                                     lastComputedHeight);
-
-  return widthIsCompatible && heightIsCompatible;
+  return isCompatibleSize(
+             widthMode,
+             availableWidth,
+             lastWidthMode,
+             lastAvailableWidth,
+             lastComputedWidth,
+             marginRow,
+             pointScaleFactor) &&
+      isCompatibleSize(
+             heightMode,
+             availableHeight,
+             lastHeightMode,
+             lastAvailableHeight,
+             lastComputedHeight,
+             marginColumn,
+             pointScaleFactor);
 }
 
 } // namespace facebook::yoga

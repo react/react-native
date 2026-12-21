@@ -7,8 +7,10 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
+#include <React/Utils.h>
 #include <react/renderer/core/RawPropsPrimitives.h>
-#include <react/utils/fnv1a.h>
 #include <functional>
 
 // We need to use clang pragmas inside of a macro below,
@@ -80,7 +82,10 @@
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, all, prefix "" suffix, rawValue)                  \
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, block, prefix "Block" suffix, rawValue)           \
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockEnd, prefix "BlockEnd" suffix, rawValue)     \
-  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockStart, prefix "BlockStart" suffix, rawValue)
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockStart, prefix "BlockStart" suffix, rawValue) \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inline_, prefix "Inline" suffix, rawValue)        \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inlineEnd, prefix "InlineEnd" suffix, rawValue)   \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inlineStart, prefix "InlineStart" suffix, rawValue)
 
 // Rebuild a type that contains multiple fields from a single field value
 #define REBUILD_FIELD_SWITCH_CASE(defaults, rawValue, property, field, fieldName)        \

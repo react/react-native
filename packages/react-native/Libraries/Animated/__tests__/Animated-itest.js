@@ -19,7 +19,6 @@ import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
 import {Animated, Easing, View, useAnimatedValue} from 'react-native';
-import {allowStyleProp} from 'react-native/Libraries/Animated/NativeAnimatedAllowlist';
 
 // Deferred start outputs the initial value on the first animation frame and
 // re-anchors timing on the second. This delays animation progress by one
@@ -202,6 +201,42 @@ test('native-driven interpolation preserves easing overshoot under clamp', () =>
   Fantom.unstable_produceFramesForDuration(800);
   Fantom.runWorkLoop();
   expect(viewElement.getBoundingClientRect().x).toBe(100);
+});
+
+test('native-driven color interpolation honors extrapolate clamp', () => {
+  let _progress;
+
+  function MyApp() {
+    const progress = useAnimatedValue(0);
+    _progress = progress;
+    const backgroundColor = progress.interpolate({
+      inputRange: [100, 200],
+      outputRange: ['#757575', '#0B57D0'],
+      extrapolate: 'clamp',
+    });
+    return <Animated.View style={{width: 100, height: 100, backgroundColor}} />;
+  }
+
+  const root = Fantom.createRoot();
+
+  Fantom.runTask(() => {
+    root.render(<MyApp />);
+  });
+
+  Fantom.runTask(() => {
+    Animated.timing(_progress, {
+      toValue: 50,
+      duration: 100,
+      useNativeDriver: true,
+    }).start();
+  });
+
+  Fantom.unstable_produceFramesForDuration(200 + DEFERRED_START_MS);
+  Fantom.runWorkLoop();
+
+  expect(root.getRenderedOutput({props: ['backgroundColor']}).toJSX()).toEqual(
+    <rn-view backgroundColor="rgba(117, 117, 117, 1)" />,
+  );
 });
 
 // Validate that a `useNativeDriver` timing animation does not begin progressing
@@ -711,8 +746,9 @@ describe('Value.extractOffset', () => {
 });
 
 test('animate layout props', () => {
-  const viewRef = createRef<HostInstance>();
-  allowStyleProp('height');
+  if (!ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
+    return;
+  }
 
   let _animatedHeight;
   let _heightAnimation;
@@ -722,7 +758,6 @@ test('animate layout props', () => {
     _animatedHeight = animatedHeight;
     return (
       <Animated.View
-        ref={viewRef}
         style={[
           {
             width: 100,
@@ -739,8 +774,6 @@ test('animate layout props', () => {
     root.render(<MyApp />);
   });
 
-  const viewElement = nullthrows(viewRef.current);
-
   Fantom.runTask(() => {
     _heightAnimation = Animated.timing(_animatedHeight, {
       toValue: 100,
@@ -755,18 +788,6 @@ test('animate layout props', () => {
   Fantom.runTask(() => {
     _heightAnimation?.stop();
   });
-
-  // animation backend does not push layut updates through the direct manipulation path
-  // also it's changes are not currently reflected in the getFabricUpdateProps method, as
-  // it only captures props that are updated through UIManager::updateShadowTree
-  if (!ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
-    // $FlowFixMe[incompatible-use]
-    expect(Fantom.unstable_getDirectManipulationProps(viewElement).height).toBe(
-      100,
-    );
-
-    expect(Fantom.unstable_getFabricUpdateProps(viewElement).height).toBe(100);
-  }
 
   expect(root.getRenderedOutput({props: ['height']}).toJSX()).toEqual(
     <rn-view height="100" />,
@@ -974,7 +995,6 @@ test('useNativeDriver: JS-side _value is synced before the completion callback f
       if (finished) {
         // $FlowFixMe[prop-missing] _value is internal but stable for testing.
         _valueInCallback = _value._value;
-        // $FlowFixMe[prop-missing]
         _interpolationInCallback = _value
           .interpolate({inputRange: [0, 1], outputRange: [0.5, 1]})
           .__getValue();

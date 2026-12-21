@@ -87,11 +87,12 @@ internal class BorderDrawable(
   private var pathForBorder: Path? = null
 
   private val borderPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private var pathEffectStyle: BorderStyle? = null
+  private var pathEffectWidth: Float = 0f
 
   private var needUpdatePath: Boolean = true
 
   private var pathForSingleBorder: Path? = null
-  private var pathForOutline: Path? = null
 
   private var centerDrawPath: Path? = null
   private var outerClipPathForBorderRadius: Path? = null
@@ -121,6 +122,11 @@ internal class BorderDrawable(
     needUpdatePath = true
   }
 
+  override fun onLayoutDirectionChanged(layoutDirection: Int): Boolean {
+    invalidateSelf()
+    return true
+  }
+
   override fun setAlpha(alpha: Int) {
     /*
      * borderAlpha proportionally affects the alpha each borderColor edge
@@ -137,24 +143,26 @@ internal class BorderDrawable(
 
   @Deprecated("Deprecated in Java")
   override fun getOpacity(): Int {
-    val maxBorderAlpha = maxOf(
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.left, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.top, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.right, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.bottom, borderAlpha))),
-    )
+    val maxBorderAlpha =
+        maxOf(
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.left, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.top, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.right, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.bottom, borderAlpha))),
+        )
 
     // If the highest alpha value of all border edges is 0, then the drawable is TRANSPARENT.
     if (maxBorderAlpha == 0) {
       return PixelFormat.TRANSPARENT
     }
 
-    val minBorderAlpha = minOf(
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.left, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.top, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.right, borderAlpha))),
-        (Color.alpha(multiplyColorAlpha(computedBorderColors.bottom, borderAlpha))),
-    )
+    val minBorderAlpha =
+        minOf(
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.left, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.top, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.right, borderAlpha))),
+            (Color.alpha(multiplyColorAlpha(computedBorderColors.bottom, borderAlpha))),
+        )
 
     /*
      * If the lowest alpha value of all border edges is 255, then the drawable is OPAQUE.
@@ -167,7 +175,6 @@ internal class BorderDrawable(
   }
 
   override fun draw(canvas: Canvas) {
-    updatePathEffect()
     computedBorderColors = borderColors?.resolve(layoutDirection, context) ?: computedBorderColors
     if (borderRadius?.hasRoundedBorders() == true) {
       drawRoundedBorders(canvas)
@@ -241,16 +248,17 @@ internal class BorderDrawable(
       val top = bounds.top
 
       // Check for fast path to border drawing.
-      val fastBorderColor = fastBorderCompatibleColorOrZero(
-          borderLeft,
-          borderTop,
-          borderRight,
-          borderBottom,
-          computedBorderColors.left,
-          computedBorderColors.top,
-          computedBorderColors.right,
-          computedBorderColors.bottom,
-      )
+      val fastBorderColor =
+          fastBorderCompatibleColorOrZero(
+              borderLeft,
+              borderTop,
+              borderRight,
+              borderBottom,
+              computedBorderColors.left,
+              computedBorderColors.top,
+              computedBorderColors.right,
+              computedBorderColors.bottom,
+          )
       if (fastBorderColor != 0) {
         if (Color.alpha(fastBorderColor) != 0) {
           // Border color is not transparent.
@@ -258,42 +266,42 @@ internal class BorderDrawable(
           val bottom = bounds.bottom
           borderPaint.color = multiplyColorAlpha(fastBorderColor, borderAlpha)
           borderPaint.style = Paint.Style.STROKE
-          pathForSingleBorder = Path()
+          val path = pathForSingleBorder ?: Path().also { pathForSingleBorder = it }
           if (borderLeft > 0) {
-            pathForSingleBorder?.reset()
+            path.reset()
             val width = borderWidth.left.roundToInt()
-            updatePathEffect(width)
+            updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            pathForSingleBorder?.moveTo((left + width / 2).toFloat(), top.toFloat())
-            pathForSingleBorder?.lineTo((left + width / 2).toFloat(), bottom.toFloat())
-            pathForSingleBorder?.let { canvas.drawPath(it, borderPaint) }
+            path.moveTo((left + width / 2).toFloat(), top.toFloat())
+            path.lineTo((left + width / 2).toFloat(), bottom.toFloat())
+            canvas.drawPath(path, borderPaint)
           }
           if (borderTop > 0) {
-            pathForSingleBorder?.reset()
+            path.reset()
             val width = borderWidth.top.roundToInt()
-            updatePathEffect(width)
+            updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            pathForSingleBorder?.moveTo(left.toFloat(), (top + width / 2).toFloat())
-            pathForSingleBorder?.lineTo(right.toFloat(), (top + width / 2).toFloat())
-            pathForSingleBorder?.let { canvas.drawPath(it, borderPaint) }
+            path.moveTo(left.toFloat(), (top + width / 2).toFloat())
+            path.lineTo(right.toFloat(), (top + width / 2).toFloat())
+            canvas.drawPath(path, borderPaint)
           }
           if (borderRight > 0) {
-            pathForSingleBorder?.reset()
+            path.reset()
             val width = borderWidth.right.roundToInt()
-            updatePathEffect(width)
+            updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            pathForSingleBorder?.moveTo((right - width / 2).toFloat(), top.toFloat())
-            pathForSingleBorder?.lineTo((right - width / 2).toFloat(), bottom.toFloat())
-            pathForSingleBorder?.let { canvas.drawPath(it, borderPaint) }
+            path.moveTo((right - width / 2).toFloat(), top.toFloat())
+            path.lineTo((right - width / 2).toFloat(), bottom.toFloat())
+            canvas.drawPath(path, borderPaint)
           }
           if (borderBottom > 0) {
-            pathForSingleBorder?.reset()
+            path.reset()
             val width = borderWidth.bottom.roundToInt()
-            updatePathEffect(width)
+            updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            pathForSingleBorder?.moveTo(left.toFloat(), (bottom - width / 2).toFloat())
-            pathForSingleBorder?.lineTo(right.toFloat(), (bottom - width / 2).toFloat())
-            pathForSingleBorder?.let { canvas.drawPath(it, borderPaint) }
+            path.moveTo(left.toFloat(), (bottom - width / 2).toFloat())
+            path.lineTo(right.toFloat(), (bottom - width / 2).toFloat())
+            canvas.drawPath(path, borderPaint)
           }
         }
       } else {
@@ -303,6 +311,8 @@ internal class BorderDrawable(
          * after drawing is done, we will re-enable it.
          */
         borderPaint.isAntiAlias = false
+        borderPaint.style = Paint.Style.FILL
+        updatePathEffect(getFullBorderWidth())
         val width = bounds.width()
         val height = bounds.height()
         if (borderLeft > 0) {
@@ -357,6 +367,7 @@ internal class BorderDrawable(
   }
 
   private fun drawRoundedBorders(canvas: Canvas) {
+    updatePathEffect(getFullBorderWidth())
     updatePath()
     canvas.save()
 
@@ -561,21 +572,14 @@ internal class BorderDrawable(
     return if (!borderWidth.isNaN()) borderWidth else 0f
   }
 
-  private fun updatePathEffect() {
-    /** Used for rounded border and rounded background. */
-    this.borderStyle?.let { style ->
-      val pathEffectForBorderStyle =
-          if (this.borderStyle != null) getPathEffect(style, getFullBorderWidth()) else null
-      borderPaint.setPathEffect(pathEffectForBorderStyle)
+  private fun updatePathEffect(borderWidth: Float) {
+    val style = borderStyle
+    if (style == pathEffectStyle && borderWidth == pathEffectWidth) {
+      return
     }
-  }
-
-  private fun updatePathEffect(borderWidth: Int) {
-    this.borderStyle?.let { style ->
-      val pathEffectForBorderStyle =
-          if (this.borderStyle != null) getPathEffect(style, borderWidth.toFloat()) else null
-      borderPaint.setPathEffect(pathEffectForBorderStyle)
-    }
+    pathEffectStyle = style
+    pathEffectWidth = borderWidth
+    borderPaint.setPathEffect(style?.let { getPathEffect(it, borderWidth) })
   }
 
   private fun getPathEffect(style: BorderStyle, borderWidth: Float): PathEffect? {
@@ -671,7 +675,6 @@ internal class BorderDrawable(
     // Path
     innerClipPathForBorderRadius = innerClipPathForBorderRadius ?: Path()
     outerClipPathForBorderRadius = outerClipPathForBorderRadius ?: Path()
-    pathForOutline = Path()
 
     // RectF
     innerClipTempRectForBorderRadius = innerClipTempRectForBorderRadius ?: RectF()
@@ -775,27 +778,6 @@ internal class BorderDrawable(
           Path.Direction.CW,
       )
     }
-
-    var extraRadiusForOutline = 0f
-
-    if (this.borderWidth != null) {
-      extraRadiusForOutline = this.borderWidth[Spacing.ALL] / 2f
-    }
-
-    pathForOutline?.addRoundRect(
-        RectF(bounds),
-        floatArrayOf(
-            topLeftRadius.horizontal + extraRadiusForOutline,
-            topLeftRadius.vertical + extraRadiusForOutline,
-            topRightRadius.horizontal + extraRadiusForOutline,
-            topRightRadius.vertical + extraRadiusForOutline,
-            bottomRightRadius.horizontal + extraRadiusForOutline,
-            bottomRightRadius.vertical + extraRadiusForOutline,
-            bottomLeftRadius.horizontal + extraRadiusForOutline,
-            bottomLeftRadius.vertical + extraRadiusForOutline,
-        ),
-        Path.Direction.CW,
-    )
 
     if (computedBorderRadius?.isUniform() != true) {
       centerDrawPath = centerDrawPath ?: Path()

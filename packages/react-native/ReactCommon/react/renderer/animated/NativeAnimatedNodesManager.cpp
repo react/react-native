@@ -39,7 +39,7 @@ namespace facebook::react {
 
 // Global function pointer for getting current time. Current time
 // can be injected for testing purposes.
-static TimePointFunction g_now = &std::chrono::steady_clock::now;
+static constinit TimePointFunction g_now = &std::chrono::steady_clock::now;
 void g_setNativeAnimatedNowTimestampFunction(TimePointFunction nowFunction) {
   g_now = nowFunction;
 }
@@ -50,6 +50,33 @@ struct NodesQueueItem {
   AnimatedNode* node;
   bool connectedToFinishedAnimation;
 };
+
+// Whether `type` is backed by a `ValueAnimatedNode` subclass, i.e. whether the
+// node holds a number that can be observed. Kept exhaustive (no `default`) so
+// that adding a node type is a compile error until it is classified here.
+bool isValueNodeType(AnimatedNodeType type) noexcept {
+  switch (type) {
+    case AnimatedNodeType::Value:
+    case AnimatedNodeType::Interpolation:
+    case AnimatedNodeType::Addition:
+    case AnimatedNodeType::Subtraction:
+    case AnimatedNodeType::Division:
+    case AnimatedNodeType::Multiplication:
+    case AnimatedNodeType::Modulus:
+    case AnimatedNodeType::Diffclamp:
+    case AnimatedNodeType::Round:
+      return true;
+    case AnimatedNodeType::Style:
+    case AnimatedNodeType::Props:
+    case AnimatedNodeType::Transform:
+    case AnimatedNodeType::Tracking:
+    case AnimatedNodeType::Color:
+    case AnimatedNodeType::Object:
+      return false;
+  }
+  // Unreachable: the switch above is exhaustive.
+  return false;
+}
 
 void mergeObjects(folly::dynamic& out, const folly::dynamic& objectToMerge) {
   react_native_assert(objectToMerge.isObject());
@@ -64,7 +91,8 @@ void mergeObjects(folly::dynamic& out, const folly::dynamic& objectToMerge) {
 
 } // namespace
 
-thread_local bool NativeAnimatedNodesManager::isOnRenderThread_{false};
+constinit thread_local bool NativeAnimatedNodesManager::isOnRenderThread_{
+    false};
 
 NativeAnimatedNodesManager::NativeAnimatedNodesManager(
     DirectManipulationCallback&& directManipulationCallback,
@@ -527,9 +555,14 @@ void NativeAnimatedNodesManager::handleAnimatedEvent(
     // frames.
     if (useSharedAnimatedBackend_) {
       if (auto animationBackend = animationBackend_.lock()) {
+        // Pass stepAnimations false so this push only propagates event values.
+        // Frames step time-based drivers with the vsync time, which can be
+        // earlier than this push's time, so stepping them here would move them
+        // backward on the next frame.
         animationBackend->pushAnimationMutations(
             [this](AnimationTimestamp timestamp) -> AnimationMutations {
-              return pullAnimationMutations(timestamp);
+              return pullAnimationMutations(
+                  timestamp, /* stepAnimations */ false);
             });
       }
     } else {
@@ -921,8 +954,8 @@ void NativeAnimatedNodesManager::resolvePlatformColor(
 void NativeAnimatedNodesManager::startListeningToAnimatedNodeValue(
     Tag tag,
     ValueListenerCallback&& callback) noexcept {
-  if (auto iter = animatedNodes_.find(tag); iter != animatedNodes_.end() &&
-      iter->second->type() == AnimatedNodeType::Value) {
+  if (auto iter = animatedNodes_.find(tag);
+      iter != animatedNodes_.end() && isValueNodeType(iter->second->type())) {
     static_cast<ValueAnimatedNode*>(iter->second.get())
         ->setValueListener(std::move(callback));
   } else {
@@ -933,8 +966,8 @@ void NativeAnimatedNodesManager::startListeningToAnimatedNodeValue(
 
 void NativeAnimatedNodesManager::stopListeningToAnimatedNodeValue(
     Tag tag) noexcept {
-  if (auto iter = animatedNodes_.find(tag); iter != animatedNodes_.end() &&
-      iter->second->type() == AnimatedNodeType::Value) {
+  if (auto iter = animatedNodes_.find(tag);
+      iter != animatedNodes_.end() && isValueNodeType(iter->second->type())) {
     static_cast<ValueAnimatedNode*>(iter->second.get())
         ->setValueListener(nullptr);
   } else {
@@ -1010,14 +1043,17 @@ void NativeAnimatedNodesManager::insertMutations(
 
 AnimationMutations NativeAnimatedNodesManager::onAnimationFrameForBackend(
     AnimatedPropsBuilder& propsBuilder,
-    AnimationTimestamp timestamp) {
+    AnimationTimestamp timestamp,
+    bool stepAnimations) {
   AnimationMutations mutations{};
   auto timestampMs = timestamp.count();
   // Run all active animations
   auto hasFinishedAnimations = false;
   std::set<int> finishedAnimationValueNodes;
   for (const auto& [_id, driver] : activeAnimations_) {
-    driver->runAnimationStep(timestampMs);
+    if (stepAnimations) {
+      driver->runAnimationStep(timestampMs);
+    }
 
     if (driver->getIsComplete()) {
       hasFinishedAnimations = true;
@@ -1055,7 +1091,8 @@ AnimationMutations NativeAnimatedNodesManager::onAnimationFrameForBackend(
 }
 
 AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
-    AnimationTimestamp timestamp) {
+    AnimationTimestamp timestamp,
+    bool stepAnimations) {
   if (!useSharedAnimatedBackend_) {
     return {};
   }
@@ -1085,7 +1122,8 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
   // Step through the animation loop
   if (isAnimationUpdateNeeded()) {
     AnimatedPropsBuilder propsBuilder;
-    mutations = onAnimationFrameForBackend(propsBuilder, timestamp);
+    mutations =
+        onAnimationFrameForBackend(propsBuilder, timestamp, stepAnimations);
 
     if (mutations.batch.empty()) {
       // The last animation tick didn't result in any changes to the UI.

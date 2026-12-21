@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <queue>
+#include <string>
 #include <utility>
 
 #include <gmock/gmock.h>
@@ -16,6 +17,7 @@
 #include <hermes/hermes.h>
 #include <jserrorhandler/JsErrorHandler.h>
 #include <jsi/jsi.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/runtime/ReactInstance.h>
 
 namespace facebook::react {
@@ -59,15 +61,82 @@ class MockMessageQueueThread : public MessageQueueThread {
 class RuntimeExecutorShutdownTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    auto runtime =
-        std::make_unique<JSIRuntimeHolder>(hermes::makeHermesRuntime());
+    createInstance();
+  }
+
+  void checkNativeStartupError(bool withAttachedMetadata) {
+    int reports = 0;
+    createInstance([&](jsi::Runtime& runtime,
+                       const JsErrorHandler::ProcessedError& error) {
+      ++reports;
+      EXPECT_TRUE(error.isFatal);
+      EXPECT_EQ(error.originalMessage, "startup failure");
+      EXPECT_EQ(error.componentStack, "\n    at StartupScreen");
+      EXPECT_THAT(
+          error.message, ::testing::StartsWith("[runtime not ready]: "));
+
+      ASSERT_FALSE(error.stack.empty());
+      const auto& frame = error.stack.front();
+      EXPECT_EQ(frame.methodName, "createStartupError");
+      EXPECT_EQ(frame.file, "startup.js");
+      EXPECT_TRUE(frame.lineNumber.has_value());
+      EXPECT_TRUE(frame.column.has_value());
+      EXPECT_TRUE(
+          jsi::Value::strictEquals(
+              runtime,
+              error.extraData.getProperty(runtime, "rawStack"),
+              runtime.global().getProperty(runtime, "startupErrorStack")));
+
+      const auto context = error.extraData.getProperty(runtime, "context");
+      if (!withAttachedMetadata) {
+        EXPECT_TRUE(context.isUndefined());
+        return;
+      }
+      ASSERT_TRUE(context.isObject());
+      const auto phase =
+          context.getObject(runtime).getProperty(runtime, "phase");
+      ASSERT_TRUE(phase.isString());
+      EXPECT_EQ(phase.getString(runtime).utf8(runtime), "startup");
+    });
+    instance_->initializeRuntime({}, [](jsi::Runtime&) {});
+
+    std::string script = R"JS(
+      function createStartupError() {
+        return new Error('startup failure');
+      }
+      const error = createStartupError();
+      error.componentStack = '\n    at StartupScreen';
+      globalThis.startupErrorStack = error.stack;
+    )JS";
+    if (withAttachedMetadata) {
+      script += R"JS(
+        error.RN$ErrorExtraDataKey = {context: {phase: 'startup'}};
+      )JS";
+    }
+    script += "throw error;";
+    instance_->loadScript(
+        std::make_unique<JSBigStdString>(std::move(script)), "startup.js");
+    messageQueueThread_->tick();
+
+    EXPECT_EQ(reports, 1);
+    instance_.reset();
+  }
+
+  void TearDown() override {
+    instance_.reset();
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+
+  void createInstance(
+      JsErrorHandler::OnJsError onJsError =
+          [](jsi::Runtime&, const JsErrorHandler::ProcessedError&) {}) {
+    auto runtime = std::make_unique<JSIRuntimeHolder>(hermes::makeHermesRuntime(
+        ::hermes::vm::RuntimeConfig::Builder()
+            .withMicrotaskQueue(true)
+            .build()));
     messageQueueThread_ = std::make_shared<MockMessageQueueThread>();
     auto mockRegistry = std::make_unique<MockTimerRegistry>();
     auto timerManager = std::make_shared<TimerManager>(std::move(mockRegistry));
-    auto onJsError =
-        [](jsi::Runtime& /*runtime*/,
-           const JsErrorHandler::ProcessedError& /*error*/) noexcept {};
-
     instance_ = std::make_unique<ReactInstance>(
         std::move(runtime),
         messageQueueThread_,
@@ -81,9 +150,112 @@ class RuntimeExecutorShutdownTest : public ::testing::Test {
     messageQueueThread_->tick();
   }
 
+  void checkLegacyErrorHandling(bool beforeBundleReady, bool forwardsToHost) {
+    instance_.reset();
+    ReactNativeFeatureFlags::dangerouslyReset();
+
+    std::vector<std::string> events;
+    auto queuedRender = std::make_shared<int>(0);
+    std::weak_ptr<int> pendingRender = queuedRender;
+    const auto recordReport = [&](bool native) {
+      if (native) {
+        EXPECT_TRUE(pendingRender.expired());
+      }
+      events.emplace_back("report");
+      instance_->getUnbufferedRuntimeExecutor()(
+          [&](jsi::Runtime&) { events.emplace_back("work from reporter"); });
+    };
+    createInstance([&](jsi::Runtime&, const JsErrorHandler::ProcessedError&) {
+      recordReport(true);
+    });
+    instance_->initializeRuntime({}, [&](jsi::Runtime& runtime) {
+      runtime.global().setProperty(runtime, "forwardsToHost", forwardsToHost);
+      runtime.global().setProperty(
+          runtime,
+          "recordReport",
+          jsi::Function::createFromHostFunction(
+              runtime,
+              jsi::PropNameID::forAscii(runtime, "recordReport"),
+              1,
+              [&](jsi::Runtime&,
+                  const jsi::Value&,
+                  const jsi::Value* args,
+                  size_t) {
+                recordReport(args[0].getBool());
+                return jsi::Value::undefined();
+              }));
+    });
+    constexpr auto setup = R"JS(
+      globalThis.console = {error() {}};
+      globalThis.ErrorUtils = {
+        reportError() {},
+        reportFatalError() {
+          if (forwardsToHost) {
+            RN$notifyOfFatalException();
+          }
+          recordReport(forwardsToHost);
+        },
+      };
+      RN$registerExceptionListener(error => {
+        if (!forwardsToHost) {
+          error.preventDefault();
+          recordReport(false);
+        }
+      });
+    )JS";
+    if (beforeBundleReady) {
+      instance_->getUnbufferedRuntimeExecutor()([setup](jsi::Runtime& runtime) {
+        runtime.evaluateJavaScript(
+            std::make_shared<jsi::StringBuffer>(setup), "setup.js");
+      });
+    } else {
+      instance_->loadScript(
+          std::make_unique<JSBigStdString>(setup), "setup.js");
+    }
+    messageQueueThread_->tick();
+
+    auto scheduler = instance_->getRuntimeScheduler();
+    scheduler->scheduleWork(
+        [&, queuedRender = std::move(queuedRender)](jsi::Runtime& runtime) {
+          scheduler->scheduleRenderingUpdate(0, [&, queuedRender] {
+            EXPECT_TRUE(queuedRender);
+            events.emplace_back("render");
+          });
+          auto job = jsi::Function::createFromHostFunction(
+              runtime,
+              jsi::PropNameID::forAscii(runtime, "microtask"),
+              0,
+              [&](jsi::Runtime&, const jsi::Value&, const jsi::Value*, size_t) {
+                events.emplace_back("microtask");
+                return jsi::Value::undefined();
+              });
+          runtime.queueMicrotask(job);
+          throw jsi::JSError(runtime, "uncaught error");
+        });
+    scheduler->scheduleTask(
+        SchedulerPriority::NormalPriority,
+        [&](jsi::Runtime&) { events.emplace_back("pre-error task"); });
+    messageQueueThread_->tick();
+
+    const std::vector<std::string> expected{
+        "report", "microtask", "work from reporter"};
+    EXPECT_EQ(events, expected);
+    instance_.reset();
+  }
+
   std::shared_ptr<MockMessageQueueThread> messageQueueThread_;
   std::unique_ptr<ReactInstance> instance_;
 };
+
+TEST_F(RuntimeExecutorShutdownTest, legacyReportDiscardsPreErrorWork) {
+  checkLegacyErrorHandling(false, false);
+  checkLegacyErrorHandling(true, false);
+}
+
+TEST_F(RuntimeExecutorShutdownTest, legacyErrorDiscardsWorkBeforeHostReport) {
+  checkLegacyErrorHandling(false, true);
+  checkLegacyErrorHandling(true, true);
+}
 
 // Calling a held RuntimeExecutor after ReactInstance has been destroyed
 // must silently drop the callback. Use a shared_ptr captured into the
@@ -150,6 +322,16 @@ TEST_F(
   EXPECT_TRUE(weakTracker.expired())
       << "Buffered callback should be destroyed when ReactInstance is";
   messageQueueThread_->tick();
+}
+
+TEST_F(RuntimeExecutorShutdownTest, nativeStartupErrorReachesHost) {
+  checkNativeStartupError(/*withAttachedMetadata=*/false);
+}
+
+TEST_F(
+    RuntimeExecutorShutdownTest,
+    nativeStartupErrorPreservesAttachedMetadata) {
+  checkNativeStartupError(/*withAttachedMetadata=*/true);
 }
 
 } // namespace facebook::react

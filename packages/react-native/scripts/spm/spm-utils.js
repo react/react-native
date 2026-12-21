@@ -14,12 +14,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// The package and product names React Native's own generated manifests use,
-// in one place so the emitters in this directory cannot drift apart from each
-// other.
+// The package and product names React Native's own generated manifests use. A
+// dependency whose Swift name lands on one of them surfaces as a duplicate-name
+// error from inside SPM's resolution, far from the react-native.config.js that
+// caused it, so the autolinker rejects the collision up front instead.
 //
-// Adding a React Native SPM product also touches, depending on what the
-// product is:
+// These cover the emitters in this directory and the collision guard. Adding a
+// React Native SPM product also touches, depending on what the product is:
 //   - scripts/codegen/templates/Package.swift.spm-template — if the per-app
 //     codegen package must depend on it (a static Swift file, patched by
 //     string replacement, not generated from these constants)
@@ -62,6 +63,17 @@ const REACT_CODEGEN_APP_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
   'ReactAppDependencyProvider',
 ]);
 const REACT_HEADERS_TARGET_DIR /*: string */ = 'ReactHeadersTarget';
+// Target names only have to be unique within their own package, so
+// REACT_HEADERS_TARGET_DIR is deliberately absent: a dependency named after it
+// collides with nothing.
+const RESERVED_SWIFT_NAMES /*: ReadonlyArray<string> */ = Object.freeze([
+  REACT_NATIVE_PACKAGE_NAME,
+  REACT_CODEGEN_PACKAGE_NAME,
+  AUTOLINKED_PACKAGE_NAME,
+  ...REACT_NATIVE_PRODUCTS,
+  ...REACT_CODEGEN_PRODUCTS,
+  ...REACT_CODEGEN_APP_PRODUCTS,
+]);
 
 /**
  * Creates a logger trio {log, warn, die} that prefixes messages with [name].
@@ -159,6 +171,29 @@ function toSwiftName(name /*: string */) /*: string */ {
     .join('');
 }
 
+// The charset a declared SwiftPM name must satisfy — permissive on purpose,
+// since it has to admit header-dir style (lowercase with hyphens) as well as
+// Swift identifiers.
+function isValidSwiftName(name /*: unknown */) /*: boolean */ {
+  return typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name);
+}
+
+/**
+ * SwiftPM's `c99name` — the identifier a target's module is compiled under,
+ * with every character C99 rejects replaced by `_`. `react-native-svg` and
+ * `react_native_svg` share one, so they cannot both be targets.
+ */
+function toC99Name(name /*: string */) /*: string */ {
+  const mangled = name.replace(/[^A-Za-z0-9_]/g, '_');
+  return /^[0-9]/.test(mangled) ? `_${mangled}` : mangled;
+}
+
+// Collision key for a Swift target name: two names that share one collide, as a
+// module (punctuation) or as a headers directory (case).
+function swiftNameKey(name /*: string */) /*: string */ {
+  return toC99Name(name).toLowerCase();
+}
+
 /**
  * Derive a default app name from the raw package name and source path.
  * Prefers the source directory name when it's meaningful (e.g. "RNTester"),
@@ -179,12 +214,11 @@ function deriveAppName(
 }
 
 // $FlowFixMe[unclear-type] JSON data has dynamic shape
-function readPackageJson(dir /*: string */) /*: Object | null */ {
+function readPackageJson(dir /*: string */) /*: any | null */ {
   const pkgPath = path.join(dir, 'package.json');
   if (!fs.existsSync(pkgPath)) {
     return null;
   }
-  // $FlowFixMe[incompatible-return] JSON.parse returns any
   return JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 }
 
@@ -573,6 +607,46 @@ function buildPerAppHeaderTree(
   return {path: outDir, virtualPaths: new Set(linker.seen.keys())};
 }
 
+// React Native's C++ stable API opt-ins. Each macro is enabled by the env var
+// of the same name (=1) at `spm add`/`update`, and defined for the app's own
+// code (app target, spm.modules, app codegen); libraries build with their own
+// Package.swift settings. RN_STRICT_API arms the react/cxxstableapi guards;
+// RN_ALLOW_FRAMEWORKS silences their "for frameworks" warning.
+const CXX_API_DEFINES /*: ReadonlyArray<string> */ = [
+  'RN_STRICT_API',
+  'RN_ALLOW_FRAMEWORKS',
+];
+
+// The codegen template's C++ targets carry the config-gated DEBUG/NDEBUG
+// defines; the app's C++ API defines are added after each NDEBUG entry so every
+// C++ target in the package gets them.
+const NDEBUG_DEFINE_LINE_RE =
+  /^([ \t]*)\.define\("NDEBUG", \.when\(configuration: \.release\)\),$/gm;
+
+function withCxxApiDefines(
+  content /*: string */,
+  cxxApiDefines /*: ReadonlyArray<string> */,
+  logger /*: {log: (msg: string) => void} */,
+) /*: string */ {
+  // The template already defines RN_ALLOW_FRAMEWORKS for its generated code.
+  const missing = cxxApiDefines.filter(
+    name => !content.includes(`.define("${name}")`),
+  );
+  if (missing.length === 0) {
+    return content;
+  }
+  const updated = content.replace(NDEBUG_DEFINE_LINE_RE, (line, indent) =>
+    [line, ...missing.map(name => `${indent}.define("${name}"),`)].join('\n'),
+  );
+  if (updated === content) {
+    logger.log(
+      'warning: no NDEBUG define found in the SPM codegen template — ' +
+        `${missing.join(', ')} NOT added to build/generated/ios/Package.swift.`,
+    );
+  }
+  return updated;
+}
+
 /**
  * Runs React Native codegen and installs the SPM Package.swift template
  * into build/generated/ios/. Used by both setup-apple-spm.js and
@@ -594,6 +668,7 @@ function installSpmCodegenTemplate(
   appRoot /*: string */,
   reactNativeRoot /*: string */,
   logger /*: {log: (msg: string) => void} */ = {log() {}},
+  opts /*: {cxxApiDefines?: ReadonlyArray<string>} */ = {},
 ) /*: void */ {
   const spmTemplate = path.join(
     reactNativeRoot,
@@ -637,6 +712,7 @@ function installSpmCodegenTemplate(
       .split(`package: "${REACT_NATIVE_PACKAGE_NAME}")`)
       .join(`package: "${remote.identity}")`);
   }
+  content = withCxxApiDefines(content, opts.cxxApiDefines ?? [], logger);
   fs.writeFileSync(codegenPkgSwift, content, 'utf8');
   logger.log(
     'Installed SPM codegen template' + (remote != null ? ' (remote mode)' : ''),
@@ -648,7 +724,7 @@ function runCodegenAndInstallTemplate(
   appRoot /*: string */,
   reactNativeRoot /*: string */,
   logger /*: {log: (msg: string) => void} */ = {log() {}},
-  opts /*: {installTemplate?: boolean} */ = {},
+  opts /*: {installTemplate?: boolean, cxxApiDefines?: ReadonlyArray<string>} */ = {},
 ) /*: void */ {
   const codegenScript = path.join(
     reactNativeRoot,
@@ -669,7 +745,9 @@ function runCodegenAndInstallTemplate(
   // themselves once the symlinks are final; they pass installTemplate: false to
   // avoid a wasted write that the later install would immediately supersede.
   if (opts.installTemplate !== false) {
-    installSpmCodegenTemplate(appRoot, reactNativeRoot, logger);
+    installSpmCodegenTemplate(appRoot, reactNativeRoot, logger, {
+      cxxApiDefines: opts.cxxApiDefines,
+    });
   }
 }
 
@@ -715,6 +793,7 @@ function isValidScriptPhaseName(value /*: unknown */) /*: boolean */ {
 }
 
 module.exports = {
+  CXX_API_DEFINES,
   REACT_NATIVE_PACKAGE_NAME,
   REACT_CODEGEN_PACKAGE_NAME,
   AUTOLINKED_PACKAGE_NAME,
@@ -725,11 +804,15 @@ module.exports = {
   REACT_CODEGEN_PRODUCTS,
   REACT_CODEGEN_APP_PRODUCTS,
   REACT_HEADERS_TARGET_DIR,
+  RESERVED_SWIFT_NAMES,
   makeLogger,
   displayPath,
   sharedCacheDir,
   defaultCacheDir,
   toSwiftName,
+  toC99Name,
+  swiftNameKey,
+  isValidSwiftName,
   deriveAppName,
   readPackageJson,
   findProjectRoot,

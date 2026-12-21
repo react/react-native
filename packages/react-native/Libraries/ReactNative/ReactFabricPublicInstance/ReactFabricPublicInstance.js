@@ -13,47 +13,27 @@
  * instances and get some data from them (like their instance handle / fiber).
  */
 
+import type ReactNativeElement from '../../../src/private/webapis/dom/nodes/ReactNativeElement';
 import type {
   InternalInstanceHandle,
   Node,
-  ViewConfig,
 } from '../../Renderer/shims/ReactNativeTypes';
 import type {RootTag} from '../RootTag';
 
-import ReactNativeDocument, {
-  createReactNativeDocument,
-} from '../../../src/private/webapis/dom/nodes/ReactNativeDocument';
-import ReactNativeElement from '../../../src/private/webapis/dom/nodes/ReactNativeElement';
-import ReadOnlyText from '../../../src/private/webapis/dom/nodes/ReadOnlyText';
+import {createReactNativeDocument} from '../../../src/private/webapis/dom/nodes/ReactNativeDocument';
+import {createReactNativeElement} from '../../../src/private/webapis/dom/nodes/ReactNativeElement';
+import {createReadOnlyText} from '../../../src/private/webapis/dom/nodes/ReadOnlyText';
 import * as RendererProxy from '../../ReactNative/RendererProxy';
 
 export opaque type PublicRootInstance = unknown;
 
-export function createPublicRootInstance(rootTag: RootTag): PublicRootInstance {
-  // $FlowExpectedError[incompatible-return]
-  return createReactNativeDocument(rootTag);
-}
+export const createPublicRootInstance: (
+  rootTag: RootTag,
+) => PublicRootInstance = createReactNativeDocument;
+export const createPublicInstance = createReactNativeElement;
+export const createPublicTextInstance = createReadOnlyText;
 
-export function createPublicInstance(
-  tag: number,
-  viewConfig: ViewConfig,
-  internalInstanceHandle: InternalInstanceHandle,
-  ownerDocument: ReactNativeDocument,
-): ReactNativeElement {
-  return new ReactNativeElement(
-    tag,
-    viewConfig,
-    internalInstanceHandle,
-    ownerDocument,
-  );
-}
-
-export function createPublicTextInstance(
-  internalInstanceHandle: InternalInstanceHandle,
-  ownerDocument: ReactNativeDocument,
-): ReadOnlyText {
-  return new ReadOnlyText(internalInstanceHandle, ownerDocument);
-}
+export type PublicTextInstance = ReturnType<typeof createPublicTextInstance>;
 
 export function getNativeTagFromPublicInstance(
   publicInstance: ReactNativeElement,

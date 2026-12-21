@@ -23,6 +23,7 @@ module.exports = {
     {
       files: ['*.js', '*.js.flow', '*.jsx'],
       parser: 'flow-eslint',
+      parserOptions: {flow: 'all'},
       rules: {
         '@react-native/monorepo/sort-imports': 'warn',
         'eslint-comments/no-unlimited-disable': 'off',
@@ -51,9 +52,9 @@ module.exports = {
       files: [
         './packages/react-native/Libraries/**/*.{js,flow}',
         './packages/react-native/src/**/*.{js,flow}',
-        './packages/assets-registry/registry.js',
       ],
       parser: 'flow-eslint',
+      parserOptions: {flow: 'all'},
       rules: {
         '@react-native/monorepo/no-commonjs-exports': 'warn',
       },
@@ -61,6 +62,13 @@ module.exports = {
     {
       files: ['package.json'],
       parser: 'jsonc-eslint-parser',
+    },
+    {
+      // Generated bundles carry `@nolint`, which this lint run does not honor.
+      files: ['private/eslint-plugin-monorepo/rules/sort-imports.js'],
+      rules: {
+        'ft-flow/require-valid-file-annotation': 'off',
+      },
     },
     {
       files: ['flow-typed/**/*.js', 'packages/react-native/flow/**/*'],

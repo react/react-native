@@ -10,6 +10,9 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import type {AccessibilityProps} from 'react-native';
+
+import {rolePropSuite} from '../../../../src/private/__tests__/utilities/accessibilityPropsSuite';
 import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 import {Text, TouchableNativeFeedback, View} from 'react-native';
@@ -18,6 +21,16 @@ describe('<TouchableNativeFeedback>', () => {
   it('sets displayName', () => {
     expect(TouchableNativeFeedback.displayName).toBe('TouchableNativeFeedback');
   });
+
+  component ComponentWithAccessibilityProps(...props: AccessibilityProps) {
+    return (
+      <TouchableNativeFeedback {...props}>
+        <Text>Touchable</Text>
+      </TouchableNativeFeedback>
+    );
+  }
+
+  rolePropSuite(ComponentWithAccessibilityProps);
 
   describe('rendering', () => {
     it('renders its child as pressable', () => {
@@ -54,7 +67,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(root.getRenderedOutput().toJSX()).toEqual(
         <rn-view
           accessible="true"
-          accessibilityState="{disabled:false,selected:false,checked:None,busy:false,expanded:null}"
+          accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
         />,
       );
     });
@@ -75,7 +88,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(
         root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
       ).toEqual(
-        <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+        <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
       );
     });
 
@@ -93,7 +106,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(
         root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
       ).toEqual(
-        <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+        <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
       );
     });
 
@@ -113,7 +126,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(
         root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
       ).toEqual(
-        <rn-view accessibilityState="{disabled:true,selected:false,checked:Checked,busy:false,expanded:null}" />,
+        <rn-view accessibilityState="{disabled:true,selected:null,checked:Checked,busy:false,expanded:null}" />,
       );
     });
 
@@ -133,7 +146,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(
         root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
       ).toEqual(
-        <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+        <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
       );
     });
 
@@ -153,7 +166,7 @@ describe('<TouchableNativeFeedback>', () => {
       expect(
         root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
       ).toEqual(
-        <rn-view accessibilityState="{disabled:false,selected:false,checked:None,busy:false,expanded:null}" />,
+        <rn-view accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}" />,
       );
     });
   });

@@ -7,11 +7,11 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <React/RendererCore.h>
 #include <glog/logging.h>
 #include <react/renderer/components/modal/ModalHostViewShadowNode.h>
-#include <react/renderer/core/ConcreteComponentDescriptor.h>
 
 namespace facebook::react {
 
@@ -37,9 +37,6 @@ class ModalHostViewComponentDescriptor final : public ConcreteComponentDescripto
 #ifdef ANDROID
   State::Shared createInitialState(const Props::Shared &props, const ShadowNodeFamily::Shared &family) const override;
 #endif // ANDROID
-
- private:
-  constexpr static auto UIManagerJavaDescriptor = "com/facebook/react/fabric/FabricUIManager";
 };
 
 } // namespace facebook::react

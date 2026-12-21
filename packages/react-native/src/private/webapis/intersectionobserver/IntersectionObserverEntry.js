@@ -8,13 +8,13 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import type {NativeIntersectionObserverEntry} from './specs/NativeIntersectionObserver';
 
 import DOMRectReadOnly from '../geometry/DOMRectReadOnly';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 /**
  * The [`IntersectionObserverEntry`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserverEntry)
@@ -24,7 +24,7 @@ import {setPlatformObject} from '../webidl/PlatformObjects';
  * An array of `IntersectionObserverEntry` is delivered to
  * `IntersectionObserver` callbacks as the first argument.
  */
-export default class IntersectionObserverEntry {
+class IntersectionObserverEntry {
   // We lazily compute all the properties from the raw entry provided by the
   // native module, so we avoid unnecessary work.
   _nativeEntry: NativeIntersectionObserverEntry;
@@ -46,6 +46,7 @@ export default class IntersectionObserverEntry {
    * The bounds are computed as described in the documentation for
    * [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get boundingClientRect(): DOMRectReadOnly {
     const targetRect = this._nativeEntry.targetRect;
     return new DOMRectReadOnly(
@@ -59,17 +60,20 @@ export default class IntersectionObserverEntry {
   /**
    * Returns the ratio of the `intersectionRect` to the `boundingClientRect`.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get intersectionRatio(): number {
-    const intersectionRect = this.intersectionRect;
-    const boundingClientRect = this.boundingClientRect;
+    const intersectionRect = this._nativeEntry.intersectionRect;
+    const targetRect = this._nativeEntry.targetRect;
+    const width = targetRect[2];
+    const height = targetRect[3];
 
-    if (boundingClientRect.width === 0 || boundingClientRect.height === 0) {
+    if (width === 0 || height === 0) {
       return 0;
     }
 
-    const ratio =
-      (intersectionRect.width * intersectionRect.height) /
-      (boundingClientRect.width * boundingClientRect.height);
+    const intersectionArea =
+      intersectionRect == null ? 0 : intersectionRect[2] * intersectionRect[3];
+    const ratio = intersectionArea / (width * height);
 
     // Prevent rounding errors from making this value greater than 1.
     return Math.min(ratio, 1);
@@ -78,24 +82,20 @@ export default class IntersectionObserverEntry {
   /**
    * Returns the ratio of the `intersectionRect` to the `boundingRootRect`.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get rnRootIntersectionRatio(): number {
-    const intersectionRect = this.intersectionRect;
-
+    const intersectionRect = this._nativeEntry.intersectionRect;
     const rootRect = this._nativeEntry.rootRect;
-    const boundingRootRect = new DOMRectReadOnly(
-      rootRect[0],
-      rootRect[1],
-      rootRect[2],
-      rootRect[3],
-    );
+    const width = rootRect[2];
+    const height = rootRect[3];
 
-    if (boundingRootRect.width === 0 || boundingRootRect.height === 0) {
+    if (width === 0 || height === 0) {
       return 0;
     }
 
-    const ratio =
-      (intersectionRect.width * intersectionRect.height) /
-      (boundingRootRect.width * boundingRootRect.height);
+    const intersectionArea =
+      intersectionRect == null ? 0 : intersectionRect[2] * intersectionRect[3];
+    const ratio = intersectionArea / (width * height);
 
     // Prevent rounding errors from making this value greater than 1.
     return Math.min(ratio, 1);
@@ -104,6 +104,7 @@ export default class IntersectionObserverEntry {
   /**
    * Returns a `DOMRectReadOnly` representing the target's visible area.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get intersectionRect(): DOMRectReadOnly {
     const intersectionRect = this._nativeEntry.intersectionRect;
 
@@ -127,6 +128,7 @@ export default class IntersectionObserverEntry {
    * * If it's `false`, then you know the transition is from intersecting to
    * not-intersecting.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get isIntersecting(): boolean {
     return this._nativeEntry.isIntersectingAboveThresholds;
   }
@@ -134,6 +136,7 @@ export default class IntersectionObserverEntry {
   /**
    * Returns a `DOMRectReadOnly` for the intersection observer's root.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get rootBounds(): DOMRectReadOnly {
     const rootRect = this._nativeEntry.rootRect;
     return new DOMRectReadOnly(
@@ -147,6 +150,7 @@ export default class IntersectionObserverEntry {
   /**
    * The `ReactNativeElement` whose intersection with the root changed.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get target(): ReactNativeElement {
     return this._target;
   }
@@ -155,6 +159,7 @@ export default class IntersectionObserverEntry {
    * A `DOMHighResTimeStamp` indicating the time at which the intersection was
    * recorded, relative to the `IntersectionObserver`'s time origin.
    */
+  // $FlowFixMe[unsafe-getters-setters]
   get time(): DOMHighResTimeStamp {
     return this._nativeEntry.time;
   }
@@ -169,15 +174,11 @@ export function createIntersectionObserverEntry(
   return new IntersectionObserverEntry(entry, target);
 }
 
-export const IntersectionObserverEntry_public: typeof IntersectionObserverEntry =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function IntersectionObserverEntry() {
-    throw new TypeError(
-      "Failed to construct 'IntersectionObserverEntry': Illegal constructor",
-    );
-  };
+export default withIllegalConstructor(
+  IntersectionObserverEntry,
+) as typeof IntersectionObserverEntry;
 
-// $FlowExpectedError[prop-missing]
-IntersectionObserverEntry_public.prototype =
-  IntersectionObserverEntry.prototype;
+setWebInterfaceToStringTag(
+  IntersectionObserverEntry.prototype,
+  'IntersectionObserverEntry',
+);

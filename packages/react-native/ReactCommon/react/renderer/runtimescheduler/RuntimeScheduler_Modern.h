@@ -7,8 +7,9 @@
 
 #pragma once
 
-#include <ReactCommon/RuntimeExecutor.h>
-#include <react/renderer/consistency/ShadowTreeRevisionConsistencyManager.h>
+#include <react/cxxstableapi/PrivateGuard.h>
+
+#include <React/RuntimeExecutor.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/runtimescheduler/Task.h>
 #include <atomic>
@@ -17,6 +18,8 @@
 #include <shared_mutex>
 
 namespace facebook::react {
+
+class ShadowTreeRevisionConsistencyManager;
 
 class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
  public:
@@ -200,7 +203,7 @@ class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
   void clearQueues();
 
   bool performingMicrotaskCheckpoint_{false};
-  void performMicrotaskCheckpoint(jsi::Runtime &runtime);
+  void performMicrotaskCheckpoint(jsi::Runtime &runtime, const RuntimeSchedulerTaskErrorHandler &onMicrotaskError);
 
   void reportLongTasks(const Task &task, HighResTimeStamp startTime, HighResTimeStamp endTime);
 

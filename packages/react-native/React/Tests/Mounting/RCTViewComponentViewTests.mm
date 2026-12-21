@@ -143,6 +143,44 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   XCTAssertNil(child2.superview);
 }
 
+- (void)testReactSubviewsAllocatedOnFirstClippedMountAndReleasedOnRecycle
+{
+  auto parent = [RCTViewComponentView new];
+  auto child = [RCTViewComponentView new];
+  [parent mountChildComponentView:child index:0];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent mountChildComponentView:child index:0];
+  XCTAssertEqualObjects([parent valueForKey:@"_reactSubviews"], @[ child ]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent prepareForRecycle];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+}
+
+- (void)testRemoveClippedSubviewsIsKeptOnRecycledView
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [view updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  [view prepareForRecycle];
+
+  // Reused for another view with removeClippedSubviews. Like the mounting layer
+  // does for an Insert, pass no old props: the view diffs against its own.
+  [view updateProps:makeViewProps(true) oldProps:nullptr];
+
+  UIView *child = [UIView new];
+  child.frame = CGRectMake(0, 400, 50, 50);
+  [view mountChildComponentView:(id)child index:0];
+
+  // Clipping is on, so the child is tracked and left for the clipping pass to attach.
+  XCTAssertNil(child.superview);
+  NSMutableArray *reactSubviews = [view valueForKey:@"_reactSubviews"];
+  XCTAssertEqual(reactSubviews.count, 1u);
+}
+
 #pragma mark - hitTest against non-invertible transforms (#50797)
 
 - (void)testHitTestReturnsNilForZeroScaleYView
@@ -182,6 +220,39 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
 
   view.layer.transform = CATransform3DMakeScale(1, 0, 1);
   XCTAssertNil([view hitTest:CGPointMake(50, 50) withEvent:nil]);
+}
+
+#pragma mark - non-finite transforms
+
+static RCTViewComponentView *makeViewWithTransform(const Transform &transform)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->transform = transform;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  return view;
+}
+
+- (void)testFiniteTransformIsApplied
+{
+  RCTViewComponentView *view = makeViewWithTransform(Transform::Translate(5, 10, 0));
+
+  XCTAssertEqual(view.layer.transform.m41, 5.0);
+  XCTAssertEqual(view.layer.transform.m42, 10.0);
+}
+
+- (void)testTransformWithNaNIsNotApplied
+{
+  RCTViewComponentView *view = makeViewWithTransform(Transform::Translate(NAN, 10, 0));
+
+  XCTAssertTrue(CATransform3DIsIdentity(view.layer.transform));
+}
+
+- (void)testTransformWithInfinityIsNotApplied
+{
+  RCTViewComponentView *view = makeViewWithTransform(Transform::Scale(INFINITY, 1, 1));
+
+  XCTAssertTrue(CATransform3DIsIdentity(view.layer.transform));
 }
 
 #pragma mark - Full Keyboard Access focusability
@@ -238,6 +309,80 @@ static RCTViewComponentView *makeViewWithRole(bool accessible, const std::string
   XCTAssertFalse(view.canBecomeFocused);
 }
 
+#pragma mark - accessibilityValue for expanded state
+
+static RCTViewComponentView *makeViewWithExpandedState(std::optional<bool> expanded)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->accessible = true;
+  props->accessibilityRole = "button";
+  AccessibilityState accessibilityState;
+  accessibilityState.expanded = expanded;
+  props->accessibilityState = accessibilityState;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  return view;
+}
+
+- (void)testAccessibilityValueAnnouncesExpanded
+{
+  RCTViewComponentView *view = makeViewWithExpandedState(true);
+  XCTAssertEqualObjects(view.accessibilityValue, @"expanded");
+}
+
+- (void)testAccessibilityValueAnnouncesCollapsed
+{
+  RCTViewComponentView *view = makeViewWithExpandedState(false);
+  XCTAssertEqualObjects(view.accessibilityValue, @"collapsed");
+}
+
+- (void)testAccessibilityValueIsNilWithoutExpandedState
+{
+  RCTViewComponentView *view = makeViewWithExpandedState(std::nullopt);
+  XCTAssertNil(view.accessibilityValue);
+}
+
+#pragma mark - accessibilityValue for a range
+
+static RCTViewComponentView *makeViewWithValueRange(int min, int max, int now)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->accessible = true;
+  AccessibilityValue accessibilityValue;
+  accessibilityValue.min = min;
+  accessibilityValue.max = max;
+  accessibilityValue.now = now;
+  props->accessibilityValue = accessibilityValue;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  return view;
+}
+
+static NSString *percentString(double fraction)
+{
+  return [NSNumberFormatter localizedStringFromNumber:@(fraction) numberStyle:NSNumberFormatterPercentStyle];
+}
+
+- (void)testAccessibilityValueIsThePositionInTheRange
+{
+  XCTAssertEqualObjects(makeViewWithValueRange(0, 10, 5).accessibilityValue, percentString(0.5));
+  XCTAssertEqualObjects(makeViewWithValueRange(10, 20, 15).accessibilityValue, percentString(0.5));
+  XCTAssertEqualObjects(makeViewWithValueRange(10, 20, 10).accessibilityValue, percentString(0));
+  XCTAssertEqualObjects(makeViewWithValueRange(-10, 10, 10).accessibilityValue, percentString(1));
+}
+
+- (void)testAccessibilityValueIsNilForAnEmptyRange
+{
+  XCTAssertNil(makeViewWithValueRange(5, 5, 5).accessibilityValue);
+  XCTAssertNil(makeViewWithValueRange(20, 10, 15).accessibilityValue);
+}
+
+- (void)testAccessibilityValueIsNilOutsideTheRange
+{
+  XCTAssertNil(makeViewWithValueRange(0, 10, 15).accessibilityValue);
+  XCTAssertNil(makeViewWithValueRange(10, 20, 5).accessibilityValue);
+}
+
 #pragma mark - outline style on square corners (#57841)
 
 static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
@@ -281,44 +426,68 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   }
 }
 
-#pragma mark - dynamic border and outline colors
+#pragma mark - dynamic layer colors
 
-- (void)testDynamicBorderAndOutlineColorsResolveAgainstViewTraitCollection
+- (void)testDynamicLayerColorsUseViewTraitsDuringMounting
 {
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = window.bounds;
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
   auto dynamicColor = SharedColor(Color(
       DynamicColor{
-          .lightColor = static_cast<int32_t>(0xFFFF0000u),
-          .darkColor = static_cast<int32_t>(0xFF00FF00u),
+          .lightColor = static_cast<int32_t>(0xFFFF0000),
+          .darkColor = static_cast<int32_t>(0xFF00FF00),
       }));
+  auto props = std::make_shared<ViewProps>();
+  // Clipping selects the Core Animation border path.
+  props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
+  props->borderColors.all = dynamicColor;
+  props->outlineWidth = 4;
+  props->outlineColor = dynamicColor;
+  props->boxShadow = {BoxShadow{.offsetY = 2, .color = dynamicColor}};
+
   UITraitCollection *lightTraits = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
-
   [lightTraits performAsCurrentTraitCollection:^{
-    RCTViewComponentView *view = [RCTViewComponentView new];
-    view.frame = CGRectMake(0, 0, 100, 100);
-    view.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    view.clipsToBounds = YES;
-
-    XCTAssertEqual([UITraitCollection currentTraitCollection].userInterfaceStyle, UIUserInterfaceStyleLight);
-    XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
-
-    auto props = std::make_shared<ViewProps>();
-    props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
-    props->borderColors.all = dynamicColor;
-    props->borderStyles.all = BorderStyle::Solid;
-    props->outlineWidth = 4;
-    props->outlineColor = dynamicColor;
-    props->outlineStyle = OutlineStyle::Solid;
-
     [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
     [view finalizeUpdates:RNComponentViewUpdateMaskProps];
-
-    CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
-    XCTAssertNotNil(outlineLayer);
-    XCTAssertNotNil((__bridge id)view.layer.borderColor);
-    XCTAssertNotNil((__bridge id)outlineLayer.borderColor);
-    XCTAssertTrue(CGColorEqualToColor(view.layer.borderColor, UIColor.greenColor.CGColor));
-    XCTAssertTrue(CGColorEqualToColor(outlineLayer.borderColor, UIColor.greenColor.CGColor));
+    XCTAssertEqual(UITraitCollection.currentTraitCollection.userInterfaceStyle, UIUserInterfaceStyleLight);
   }];
+
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(view.layer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(outlineLayer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(shadowLayers.firstObject.shadowColor, green.CGColor));
+
+  window.windowScene = nil;
+}
+
+#pragma mark - box shadow paint order
+
+- (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = CGRectMake(0, 0, 100, 100);
+
+  // A view without borders draws with Core Animation and has no border layer.
+  auto props = std::make_shared<ViewProps>();
+  props->boxShadow = {BoxShadow{.spreadDistance = 8, .color = colorFromRGBA(0, 0, 0, 255), .inset = true}};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+
+  UIView *child = [UIView new];
+  [view addSubview:child];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+  XCTAssertNil([view valueForKey:@"_borderLayer"]);
+  XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
 @end

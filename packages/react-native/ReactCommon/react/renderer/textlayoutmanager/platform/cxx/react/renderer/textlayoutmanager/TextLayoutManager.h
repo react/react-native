@@ -7,12 +7,14 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/RendererCore.h>
+#include <React/Utils.h>
 #include <react/renderer/attributedstring/AttributedStringBox.h>
 #include <react/renderer/attributedstring/ParagraphAttributes.h>
-#include <react/renderer/core/LayoutConstraints.h>
 #include <react/renderer/textlayoutmanager/TextLayoutContext.h>
 #include <react/renderer/textlayoutmanager/TextMeasureCache.h>
-#include <react/utils/ContextContainer.h>
 #include <memory>
 
 namespace facebook::react {
@@ -48,6 +50,16 @@ class TextLayoutManager {
       const ParagraphAttributes &paragraphAttributes,
       const TextLayoutContext &layoutContext,
       const LayoutConstraints &layoutConstraints) const;
+
+  /*
+   * Measures the lines of `attributedStringBox` laid out at `size`. This
+   * implementation does not lay text out and returns no lines; a subclass that
+   * does, such as Fantom's `FantomTextLayoutManager`, overrides it.
+   */
+  virtual LinesMeasurements measureLines(
+      const AttributedStringBox &attributedStringBox,
+      const ParagraphAttributes &paragraphAttributes,
+      const Size &size) const;
 
  protected:
   std::shared_ptr<const ContextContainer> contextContainer_;

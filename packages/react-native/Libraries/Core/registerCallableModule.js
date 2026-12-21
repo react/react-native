@@ -13,7 +13,7 @@
 type Module = {...};
 type RegisterCallableModule = (
   name: string,
-  moduleOrFactory: Module | (void => Module),
+  moduleOrFactory: Module | ((v: void) => Module),
 ) => void;
 
 const registerCallableModule: RegisterCallableModule = (function () {
@@ -28,8 +28,8 @@ const registerCallableModule: RegisterCallableModule = (function () {
     };
   }
 
-  const BatchedBridge = require('../BatchedBridge/BatchedBridge').default;
   return (name, moduleOrFactory) => {
+    const BatchedBridge = require('../BatchedBridge/BatchedBridge').default;
     if (typeof moduleOrFactory === 'function') {
       BatchedBridge.registerLazyCallableModule(name, moduleOrFactory);
       return;

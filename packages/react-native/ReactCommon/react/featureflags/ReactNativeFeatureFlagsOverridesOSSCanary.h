@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<70297dc6230d386e556c82860cbf9985>>
+ * @generated SignedSource<<ef8310843b5847e8cd60215aa157fd7b>>
  */
 
 /**
@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
 
 namespace facebook::react {
@@ -27,11 +29,11 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
  public:
     ReactNativeFeatureFlagsOverridesOSSCanary() = default;
 
-  bool cxxNativeAnimatedEnabled() override {
+  bool enableAccessibilityOrder() override {
     return true;
   }
 
-  bool enableAccessibilityOrder() override {
+  bool enableFlushSync() override {
     return true;
   }
 
@@ -39,19 +41,35 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
     return true;
   }
 
-  bool enableSwiftUIBasedFilters() override {
+  bool enableResizeObserverByDefault() override {
     return true;
   }
 
-  bool fuseboxFrameRecordingEnabled() override {
+  bool fixBorderlessRippleAndroid() override {
     return true;
   }
 
-  bool fuseboxWebSocketEventsEnabled() override {
+  bool fixProgrammaticScrollMomentumEventsIOS() override {
+    return true;
+  }
+
+  bool fixTextInlineViewLineHeight() override {
+    return true;
+  }
+
+  bool optimizedAnimatedPropUpdates() override {
+    return true;
+  }
+
+  bool serializeModalPresentationIOS() override {
     return true;
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {
+    return true;
+  }
+
+  bool useSharedAnimatedBackend() override {
     return true;
   }
 

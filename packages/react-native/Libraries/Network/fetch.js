@@ -10,9 +10,19 @@
 
 'use strict';
 
-// side-effectful require() to put fetch,
-// Headers, Request, Response in global scope
-require('whatwg-fetch');
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
+// This also installs the Fetch API globals if the runtime lacks fetch.
+const {
+  Headers: PolyfillHeaders,
+  Request: PolyfillRequest,
+  Response: PolyfillResponse,
+} = require('whatwg-fetch');
+
+// Brand the polyfills without changing any host-provided constructors.
+setWebInterfaceToStringTag(PolyfillHeaders.prototype, 'Headers');
+setWebInterfaceToStringTag(PolyfillRequest.prototype, 'Request');
+setWebInterfaceToStringTag(PolyfillResponse.prototype, 'Response');
 
 export const fetch = global.fetch;
 export const Headers = global.Headers;

@@ -18,7 +18,7 @@
 // $FlowFixMe[libdef-override]
 declare var global: {
   // setUpGlobals
-  readonly window: typeof global,
+  readonly window: typeof global & EventTarget,
   readonly self: typeof global,
   readonly process: {
     readonly env: {
@@ -50,8 +50,10 @@ declare var global: {
   readonly alert: typeof alert,
 
   // setUpNavigator
+  readonly Navigator: typeof Navigator,
   readonly navigator: {
     readonly product: 'ReactNative',
+    userAgent: string,
     readonly appName?: ?string,
     ...
   },
@@ -80,11 +82,15 @@ declare var global: {
   readonly RN$Bridgeless?: boolean,
 
   // setupDOM
+  readonly Event: typeof Event,
+  readonly EventTarget: typeof EventTarget,
+  readonly DOMException: typeof DOMException,
   readonly DOMRect: typeof DOMRect,
   readonly DOMRectReadOnly: typeof DOMRectReadOnly,
+  readonly structuredClone: typeof structuredClone,
 
   // Undeclared properties are implicitly `any`.
-  [string | symbol]: any,
+  [key: string | symbol]: any,
 };
 
 // Declared as a bare global so unqualified `__DEV__` references type-check as

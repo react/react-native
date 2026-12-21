@@ -24,6 +24,10 @@
  * any visible effect on actual toast positioning.
  *
  * Reference: https://developer.android.com/reference/android/widget/Toast#setGravity(int,%20int,%20int)
+ *
+ * ToastAndroid is deprecated and will be removed in a future release.
+ *
+ * @deprecated
  */
 declare const ToastAndroid: {
   /**

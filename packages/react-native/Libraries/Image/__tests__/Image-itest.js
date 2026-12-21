@@ -12,15 +12,15 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {AccessibilityProps, HostInstance} from 'react-native';
 
+import accessibilityPropsSuite from '../../../src/private/__tests__/utilities/accessibilityPropsSuite';
+import {testIDPropSuite} from '../../../src/private/__tests__/utilities/commonPropsSuite';
+import NativeFantom from '../../../src/private/testing/fantom/specs/NativeFantom';
+import * as ImageInjection from '../ImageInjection';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
 import {Image} from 'react-native';
-import * as ImageInjection from 'react-native/Libraries/Image/ImageInjection';
-import accessibilityPropsSuite from 'react-native/src/private/__tests__/utilities/accessibilityPropsSuite';
-import {testIDPropSuite} from 'react-native/src/private/__tests__/utilities/commonPropsSuite';
-import NativeFantom from 'react-native/src/private/testing/fantom/specs/NativeFantom';
 
 const LOGO_SOURCE = {uri: 'https://reactnative.dev/img/tiny_logo.png'};
 
@@ -36,12 +36,7 @@ describe('<Image>', () => {
         });
 
         expect(root.getRenderedOutput().toJSX()).toEqual(
-          <rn-image
-            overflow="hidden"
-            resizeMode="cover"
-            source-scale="1"
-            source-type="remote"
-          />,
+          <rn-image overflow="hidden" source-scale="1" source-type="remote" />,
         );
 
         Fantom.runTask(() => {
@@ -49,12 +44,7 @@ describe('<Image>', () => {
         });
 
         expect(root.getRenderedOutput().toJSX()).toEqual(
-          <rn-image
-            overflow="hidden"
-            resizeMode="cover"
-            source-scale="1"
-            source-type="remote"
-          />,
+          <rn-image overflow="hidden" source-scale="1" source-type="remote" />,
         );
       });
     });
@@ -102,19 +92,28 @@ describe('<Image>', () => {
         );
       });
 
-      it('sets the "Access-Control-Allow-Credentials" header in "use-credentials" mode', () => {
+      it('adds the credentials header without replacing source headers', () => {
         const root = Fantom.createRoot();
 
         Fantom.runTask(() => {
           root.render(
-            <Image crossOrigin="use-credentials" source={LOGO_SOURCE} />,
+            <Image
+              crossOrigin="use-credentials"
+              source={{
+                ...LOGO_SOURCE,
+                headers: {Authorization: 'Bearer token'},
+              }}
+            />,
           );
         });
 
         expect(
           root.getRenderedOutput({props: ['source-header']}).toJSX(),
         ).toEqual(
-          <rn-image source-header-Access-Control-Allow-Credentials="true" />,
+          <rn-image
+            source-header-Access-Control-Allow-Credentials="true"
+            source-header-Authorization="Bearer token"
+          />,
         );
       });
     });
@@ -273,7 +272,7 @@ describe('<Image>', () => {
         });
 
         expect(root.getRenderedOutput({props: ['resizeMode']}).toJSX()).toEqual(
-          <rn-image resizeMode="cover" />,
+          <rn-image />,
         );
       });
 
@@ -285,11 +284,11 @@ describe('<Image>', () => {
         });
 
         expect(root.getRenderedOutput({props: ['resizeMode']}).toJSX()).toEqual(
-          <rn-image resizeMode="cover" />,
+          <rn-image />,
         );
       });
 
-      it('can be set to "stretch", which is the same as not setting it', () => {
+      it('can be set to "stretch"', () => {
         const root = Fantom.createRoot();
 
         Fantom.runTask(() => {
@@ -297,7 +296,7 @@ describe('<Image>', () => {
         });
 
         expect(root.getRenderedOutput({props: ['resizeMode']}).toJSX()).toEqual(
-          <rn-image />,
+          <rn-image resizeMode="stretch" />,
         );
       });
 
@@ -1207,6 +1206,58 @@ describe('<Image>', () => {
           });
         });
       });
+    });
+  });
+
+  describe('request initiators', () => {
+    const uri = 'https://reactnative.dev/img/initiator.png';
+    let recordRequestInitiator;
+
+    beforeEach(() => {
+      recordRequestInitiator = jest.fn();
+      global.__NETWORK_REPORTER__ = {recordRequestInitiator};
+    });
+
+    afterEach(() => {
+      delete global.__NETWORK_REPORTER__;
+    });
+
+    it('records the rendered element as the initiator of each source', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(<Image source={[{uri}, {uri: `${uri}?2x`}]} />);
+      });
+
+      expect(recordRequestInitiator.mock.calls).toEqual([
+        [uri, Infinity],
+        [`${uri}?2x`, Infinity],
+      ]);
+    });
+
+    it('records the caller of the static methods as the initiator', () => {
+      Fantom.runTask(() => {
+        void Image.prefetch(uri).catch(() => {});
+        void Image.prefetchWithMetadata(uri, 'queryRootName').catch(() => {});
+        Image.getSize(
+          uri,
+          () => {},
+          () => {},
+        );
+        Image.getSizeWithHeaders(
+          uri,
+          {},
+          () => {},
+          () => {},
+        );
+      });
+
+      expect(recordRequestInitiator.mock.calls).toEqual([
+        [uri, 1],
+        [uri, 1],
+        [uri, 1],
+        [uri, 1],
+      ]);
     });
   });
 });

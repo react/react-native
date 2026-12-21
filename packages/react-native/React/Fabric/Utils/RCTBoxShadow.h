@@ -7,13 +7,25 @@
 
 #import <vector>
 
+#import <React/Graphics.h>
 #import <React/RCTBorderDrawing.h>
 #import <React/RCTDefines.h>
 #import <UIKit/UIKit.h>
-#import <react/renderer/graphics/BoxShadow.h>
 
 RCT_EXTERN CALayer *RCTGetBoxShadowLayer(
     const facebook::react::BoxShadow &shadow,
     RCTCornerRadii cornerRadii,
     UIEdgeInsets edgeInsets,
     CGSize layerSize);
+
+/**
+ * Same as RCTGetBoxShadowLayer, with the corner curve of the view the shadow belongs to. With
+ * kCACornerCurveContinuous and uniform corner radii, the shadow follows the same continuous corners Core Animation
+ * draws for the view (`borderCurve: 'continuous'`).
+ */
+RCT_EXTERN CALayer *RCTGetBoxShadowLayerWithCornerCurve(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets edgeInsets,
+    CGSize layerSize,
+    CALayerCornerCurve cornerCurve);

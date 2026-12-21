@@ -7,13 +7,22 @@
 
 package com.facebook.react.runtime
 
+import com.facebook.fbreact.specs.NativeDevMenuSpec
+import com.facebook.fbreact.specs.NativeDevSettingsSpec
+import com.facebook.fbreact.specs.NativeDeviceEventManagerSpec
+import com.facebook.fbreact.specs.NativeDeviceInfoSpec
+import com.facebook.fbreact.specs.NativeExceptionsManagerSpec
+import com.facebook.fbreact.specs.NativeHeadlessJsTaskSupportSpec
+import com.facebook.fbreact.specs.NativeLogBoxSpec
+import com.facebook.fbreact.specs.NativePlatformConstantsAndroidSpec
+import com.facebook.fbreact.specs.NativeSourceCodeSpec
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.common.ClassFinder
+import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.devsupport.LogBoxModule
 import com.facebook.react.devsupport.interfaces.DevSupportManager
-import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.module.annotations.ReactModuleList
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
@@ -26,7 +35,6 @@ import com.facebook.react.modules.debug.DevSettingsModule
 import com.facebook.react.modules.debug.SourceCodeModule
 import com.facebook.react.modules.deviceinfo.DeviceInfoModule
 import com.facebook.react.modules.systeminfo.AndroidInfoModule
-import java.util.HashMap
 
 @ReactModuleList(
     nativeModules =
@@ -87,34 +95,61 @@ internal class CoreReactPackage(
     }
   }
 
-  private fun fallbackForMissingClass(): ReactModuleInfoProvider {
-    // In OSS case, the annotation processor does not run. We fall back on creating this byhand
-    val moduleList: Array<Class<out NativeModule>> = arrayOf<Class<out NativeModule>>(
-        AndroidInfoModule::class.java,
-        DeviceInfoModule::class.java,
-        SourceCodeModule::class.java,
-        DevMenuModule::class.java,
-        DevSettingsModule::class.java,
-        DeviceEventManagerModule::class.java,
-        LogBoxModule::class.java,
-        ExceptionsManagerModule::class.java,
-        HeadlessJsTaskSupportModule::class.java,
-    )
-    val reactModuleInfoMap: MutableMap<String, ReactModuleInfo> = HashMap()
-    for (moduleClass in moduleList) {
-      val reactModule = moduleClass.getAnnotation(ReactModule::class.java)
-      if (reactModule != null) {
-        reactModuleInfoMap[reactModule.name] =
-            ReactModuleInfo(
-                reactModule.name,
-                moduleClass.name,
-                reactModule.canOverrideExistingModule,
-                reactModule.needsEagerInit,
-                reactModule.isCxxModule,
-                ReactModuleInfo.classIsTurboModule(moduleClass),
+  @VisibleForTesting
+  internal fun fallbackForMissingClass(): ReactModuleInfoProvider {
+    // In the OSS case, the annotation processor does not run. The module infos are written by hand
+    // so that startup does not load each module class and read its annotation by reflection.
+    // ReactModuleInfoProviderTest checks them against the @ReactModule annotations.
+    val reactModuleInfoMap =
+        listOf(
+                turboModuleInfo(
+                    NativePlatformConstantsAndroidSpec.NAME,
+                    "com.facebook.react.modules.systeminfo.AndroidInfoModule",
+                ),
+                turboModuleInfo(
+                    NativeDeviceInfoSpec.NAME,
+                    "com.facebook.react.modules.deviceinfo.DeviceInfoModule",
+                ),
+                turboModuleInfo(
+                    NativeSourceCodeSpec.NAME,
+                    "com.facebook.react.modules.debug.SourceCodeModule",
+                ),
+                turboModuleInfo(
+                    NativeDevMenuSpec.NAME,
+                    "com.facebook.react.modules.debug.DevMenuModule",
+                ),
+                turboModuleInfo(
+                    NativeDevSettingsSpec.NAME,
+                    "com.facebook.react.modules.debug.DevSettingsModule",
+                ),
+                turboModuleInfo(
+                    NativeDeviceEventManagerSpec.NAME,
+                    "com.facebook.react.modules.core.DeviceEventManagerModule",
+                ),
+                turboModuleInfo(
+                    NativeLogBoxSpec.NAME,
+                    "com.facebook.react.devsupport.LogBoxModule",
+                ),
+                turboModuleInfo(
+                    NativeExceptionsManagerSpec.NAME,
+                    "com.facebook.react.modules.core.ExceptionsManagerModule",
+                ),
+                turboModuleInfo(
+                    NativeHeadlessJsTaskSupportSpec.NAME,
+                    "com.facebook.react.modules.core.HeadlessJsTaskSupportModule",
+                ),
             )
-      }
-    }
+            .associateBy { it.name }
     return ReactModuleInfoProvider { reactModuleInfoMap }
   }
+
+  private fun turboModuleInfo(name: String, className: String): ReactModuleInfo =
+      ReactModuleInfo(
+          name = name,
+          className = className,
+          canOverrideExistingModule = false,
+          needsEagerInit = false,
+          isCxxModule = false,
+          isTurboModule = true,
+      )
 }

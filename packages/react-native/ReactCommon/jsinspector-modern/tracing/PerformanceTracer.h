@@ -7,11 +7,13 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
 #include "ConsoleTimeStamp.h"
 #include "TraceEvent.h"
 #include "TraceEventProfile.h"
 
-#include <react/timing/primitives.h>
+#include <React/Timing.h>
 
 #include <folly/dynamic.h>
 #include <atomic>
@@ -155,7 +157,16 @@ class PerformanceTracer {
       int statusCode,
       const Headers &headers,
       int encodedDataLength,
-      folly::dynamic timingData);
+      folly::dynamic timingData,
+      bool fromCache);
+
+  /**
+   * Record a "ResourceMarkAsCached" event, which marks a request as served
+   * from a memory cache in the Performance panel Network track.
+   *
+   * If not currently tracing, this is a no-op.
+   */
+  void reportResourceMarkAsCached(const std::string &devtoolsRequestId, HighResTimeStamp start);
 
   /**
    * Record a "ResourceFinish" event. Paired with other "Resource*" events,
@@ -304,6 +315,14 @@ class PerformanceTracer {
     std::string protocol;
     int statusCode;
     folly::dynamic timing;
+    bool fromCache;
+    ThreadId threadId;
+    HighResTimeStamp createdAt = HighResTimeStamp::now();
+  };
+
+  struct PerformanceTracerResourceMarkAsCached {
+    std::string requestId;
+    HighResTimeStamp start;
     ThreadId threadId;
     HighResTimeStamp createdAt = HighResTimeStamp::now();
   };
@@ -316,6 +335,7 @@ class PerformanceTracer {
       PerformanceTracerEventMeasure,
       PerformanceTracerResourceSendRequest,
       PerformanceTracerResourceReceiveResponse,
+      PerformanceTracerResourceMarkAsCached,
       PerformanceTracerResourceReceivedData,
       PerformanceTracerResourceFinish>;
 

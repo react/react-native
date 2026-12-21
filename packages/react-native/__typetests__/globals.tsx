@@ -7,6 +7,30 @@
 
 const noop = () => { };
 
+const domException = new DOMException('message', 'DataCloneError');
+const domExceptionCode: number = domException.code;
+const dataCloneErrorCode: 25 = DOMException.DATA_CLONE_ERR;
+const clonedValue: {nested: {value: number}} = structuredClone({
+    nested: {value: 1},
+});
+console.log(domExceptionCode, dataCloneErrorCode, clonedValue.nested.value);
+
+function testWindowEventTarget() {
+    const target: EventTarget = window;
+    const listener: EventListener = event => event.preventDefault();
+    const objectListener: EventListenerObject = {handleEvent: listener};
+    window.addEventListener('example', listener, {once: true});
+    window.addEventListener('example', objectListener, true);
+    window.addEventListener('example', event => {
+        // @ts-expect-error Generic listeners receive Event, not a specialized event.
+        event.message;
+    });
+    window.removeEventListener('example', listener);
+    window.removeEventListener('example', objectListener, {capture: true});
+    const dispatched: boolean = target.dispatchEvent(new Event('example', {cancelable: true}));
+    console.log(dispatched);
+}
+
 function testInterval() {
     clearInterval(null);
     clearInterval(undefined);

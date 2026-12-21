@@ -32,28 +32,46 @@ bool configUpdateInvalidatesLayout(
 
 class YG_EXPORT Config : public ::YGConfig {
  public:
-  explicit Config(YGLogger logger) : logger_{logger} {}
+  explicit constexpr Config(YGLogger logger) : logger_{logger} {}
 
   void setUseWebDefaults(bool useWebDefaults);
-  bool useWebDefaults() const;
+  bool useWebDefaults() const {
+    return useWebDefaults_;
+  }
 
   void setExperimentalFeatureEnabled(ExperimentalFeature feature, bool enabled);
-  bool isExperimentalFeatureEnabled(ExperimentalFeature feature) const;
+  bool isExperimentalFeatureEnabled(ExperimentalFeature feature) const {
+    return experimentalFeatures_.test(static_cast<size_t>(feature));
+  }
+
+  bool useWebFlexBasis() const {
+    return experimentalFeatures_.test(
+        static_cast<size_t>(ExperimentalFeature::WebFlexBasis));
+  }
+
   ExperimentalFeatureSet getEnabledExperiments() const;
 
   void setErrata(Errata errata);
   void addErrata(Errata errata);
   void removeErrata(Errata errata);
-  Errata getErrata() const;
-  bool hasErrata(Errata errata) const;
+  Errata getErrata() const {
+    return errata_;
+  }
+  bool hasErrata(Errata errata) const {
+    return (errata_ & errata) != Errata::None;
+  }
 
   void setPointScaleFactor(float pointScaleFactor);
-  float getPointScaleFactor() const;
+  float getPointScaleFactor() const {
+    return pointScaleFactor_;
+  }
 
   void setContext(void* context);
   void* getContext() const;
 
-  uint32_t getVersion() const noexcept;
+  uint32_t getVersion() const noexcept {
+    return version_;
+  }
 
   void setLogger(YGLogger logger);
   void log(
@@ -66,9 +84,20 @@ class YG_EXPORT Config : public ::YGConfig {
   YGNodeRef
   cloneNode(YGNodeConstRef node, YGNodeConstRef owner, size_t childIndex) const;
 
+#if defined(_WIN32)
   static const Config& getDefault();
+#else
+  static constexpr const Config& getDefault() {
+    return defaultConfig_;
+  }
+#endif
 
  private:
+#if !defined(_WIN32)
+  // NOLINTNEXTLINE(facebook-hte-NonPodStaticDeclaration)
+  static constinit const Config defaultConfig_;
+#endif
+
   YGCloneNodeFunc cloneNodeCallback_{nullptr};
   YGLogger logger_{};
 
@@ -76,10 +105,23 @@ class YG_EXPORT Config : public ::YGConfig {
 
   uint32_t version_ = 0;
   ExperimentalFeatureSet experimentalFeatures_{};
-  Errata errata_ = Errata::MinSizeUndefinedInsteadOfAuto;
+  Errata errata_ = Errata::MinSizeUndefinedInsteadOfAuto |
+      Errata::FlexFirstPassUsesRunningTotals |
+      Errata::FitContentRowKeepsMaxContentWidth |
+      Errata::FlexFromClampedFlexBasis |
+      Errata::PercentHeightAgainstIndefiniteOwner |
+      Errata::ContentSizedPercentWidthUnresolved |
+      Errata::FlexItemPercentMinMaxAgainstContainerOwner |
+      Errata::FlexAspectRatioUsesBorderBox |
+      Errata::FlexAspectRatioOverridesCrossSize |
+      Errata::FlexFactorSumBelowOneIgnored;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };
+
+#if !defined(_WIN32)
+inline constexpr Config Config::defaultConfig_{nullptr};
+#endif
 
 inline Config* resolveRef(const YGConfigRef ref) {
   return static_cast<Config*>(ref);

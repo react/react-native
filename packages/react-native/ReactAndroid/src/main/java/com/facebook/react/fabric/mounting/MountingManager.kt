@@ -22,6 +22,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.mountitems.MountItem
 import com.facebook.react.touch.JSResponderHandler
+import com.facebook.react.uimanager.AnimatedTransform
 import com.facebook.react.uimanager.RootViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManagerRegistry
@@ -64,14 +65,15 @@ internal class MountingManager(
       reactContext: ThemedReactContext?,
       rootView: View?,
   ): SurfaceMountingManager {
-    val surfaceMountingManager = SurfaceMountingManager(
-        surfaceId,
-        jsResponderHandler,
-        viewManagerRegistry,
-        rootViewManager,
-        mountItemExecutor,
-        checkNotNull(reactContext),
-    )
+    val surfaceMountingManager =
+        SurfaceMountingManager(
+            surfaceId,
+            jsResponderHandler,
+            viewManagerRegistry,
+            rootViewManager,
+            mountItemExecutor,
+            checkNotNull(reactContext),
+        )
 
     // There could technically be a race condition here if addRootView is called twice from
     // different threads, though this is (probably) extremely unlikely, and likely an error.
@@ -265,6 +267,29 @@ internal class MountingManager(
     }
 
     getSurfaceManagerForView(reactTag)?.storeSynchronousMountPropsOverride(reactTag, props)
+  }
+
+  /** Returns false when no surface owns [reactTag] yet, so the caller can queue the update. */
+  @UiThread
+  fun updateAnimatedPropsSynchronously(reactTag: Int, props: ReadableMap): Boolean {
+    assertOnUiThread()
+    val surfaceMountingManager = getSurfaceManagerForView(reactTag) ?: return false
+    surfaceMountingManager.storeSynchronousMountPropsOverride(reactTag, props)
+    surfaceMountingManager.updatePropsSynchronously(reactTag, props)
+    return true
+  }
+
+  /** See [SurfaceMountingManager.updateAnimatedPropsTyped]. */
+  @UiThread
+  fun updateAnimatedPropsTyped(
+      reactTag: Int,
+      hasOpacity: Boolean,
+      opacity: Double,
+      transform: AnimatedTransform?,
+  ): Boolean {
+    assertOnUiThread()
+    val surfaceMountingManager = getSurfaceManagerForView(reactTag) ?: return false
+    return surfaceMountingManager.updateAnimatedPropsTyped(reactTag, hasOpacity, opacity, transform)
   }
 
   @UiThread

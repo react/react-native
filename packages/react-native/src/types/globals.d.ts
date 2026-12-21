@@ -57,6 +57,69 @@ declare global {
 
   const HermesInternal: null | {};
 
+  interface DOMException extends Error {
+    readonly code: number;
+    readonly message: string;
+    readonly name: string;
+    readonly INDEX_SIZE_ERR: 1;
+    readonly DOMSTRING_SIZE_ERR: 2;
+    readonly HIERARCHY_REQUEST_ERR: 3;
+    readonly WRONG_DOCUMENT_ERR: 4;
+    readonly INVALID_CHARACTER_ERR: 5;
+    readonly NO_DATA_ALLOWED_ERR: 6;
+    readonly NO_MODIFICATION_ALLOWED_ERR: 7;
+    readonly NOT_FOUND_ERR: 8;
+    readonly NOT_SUPPORTED_ERR: 9;
+    readonly INUSE_ATTRIBUTE_ERR: 10;
+    readonly INVALID_STATE_ERR: 11;
+    readonly SYNTAX_ERR: 12;
+    readonly INVALID_MODIFICATION_ERR: 13;
+    readonly NAMESPACE_ERR: 14;
+    readonly INVALID_ACCESS_ERR: 15;
+    readonly VALIDATION_ERR: 16;
+    readonly TYPE_MISMATCH_ERR: 17;
+    readonly SECURITY_ERR: 18;
+    readonly NETWORK_ERR: 19;
+    readonly ABORT_ERR: 20;
+    readonly URL_MISMATCH_ERR: 21;
+    readonly QUOTA_EXCEEDED_ERR: 22;
+    readonly TIMEOUT_ERR: 23;
+    readonly INVALID_NODE_TYPE_ERR: 24;
+    readonly DATA_CLONE_ERR: 25;
+  }
+
+  var DOMException: {
+    prototype: DOMException;
+    new (message?: string, name?: string): DOMException;
+    readonly INDEX_SIZE_ERR: 1;
+    readonly DOMSTRING_SIZE_ERR: 2;
+    readonly HIERARCHY_REQUEST_ERR: 3;
+    readonly WRONG_DOCUMENT_ERR: 4;
+    readonly INVALID_CHARACTER_ERR: 5;
+    readonly NO_DATA_ALLOWED_ERR: 6;
+    readonly NO_MODIFICATION_ALLOWED_ERR: 7;
+    readonly NOT_FOUND_ERR: 8;
+    readonly NOT_SUPPORTED_ERR: 9;
+    readonly INUSE_ATTRIBUTE_ERR: 10;
+    readonly INVALID_STATE_ERR: 11;
+    readonly SYNTAX_ERR: 12;
+    readonly INVALID_MODIFICATION_ERR: 13;
+    readonly NAMESPACE_ERR: 14;
+    readonly INVALID_ACCESS_ERR: 15;
+    readonly VALIDATION_ERR: 16;
+    readonly TYPE_MISMATCH_ERR: 17;
+    readonly SECURITY_ERR: 18;
+    readonly NETWORK_ERR: 19;
+    readonly ABORT_ERR: 20;
+    readonly URL_MISMATCH_ERR: 21;
+    readonly QUOTA_EXCEEDED_ERR: 22;
+    readonly TIMEOUT_ERR: 23;
+    readonly INVALID_NODE_TYPE_ERR: 24;
+    readonly DATA_CLONE_ERR: 25;
+  };
+
+  function structuredClone<T>(value: T): T;
+
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/DOMRectReadOnly) */
   interface DOMRectReadOnly {
     /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/DOMRectReadOnly/bottom) */
@@ -151,6 +214,104 @@ declare global {
   interface WindowOrWorkerGlobalScope {
     fetch(input: RequestInfo, init?: RequestInit): Promise<Response>;
   }
+
+  interface EventInit {
+    bubbles?: boolean | undefined;
+    cancelable?: boolean | undefined;
+    composed?: boolean | undefined;
+  }
+
+  interface Event {
+    readonly bubbles: boolean;
+    readonly cancelable: boolean;
+    readonly composed: boolean;
+    readonly currentTarget: EventTarget | null;
+    readonly defaultPrevented: boolean;
+    readonly eventPhase: number;
+    readonly isTrusted: boolean;
+    readonly target: EventTarget | null;
+    readonly timeStamp: number;
+    readonly type: string;
+    composedPath(): EventTarget[];
+    preventDefault(): void;
+    stopImmediatePropagation(): void;
+    stopPropagation(): void;
+  }
+
+  var Event: {
+    prototype: Event;
+    new (type: string, eventInitDict?: EventInit): Event;
+  };
+
+  interface EventListenerOptions {
+    capture?: boolean | undefined;
+  }
+
+  interface AddEventListenerOptions extends EventListenerOptions {
+    once?: boolean | undefined;
+    passive?: boolean | undefined;
+    signal?: AbortSignal | undefined;
+  }
+
+  interface EventListener {
+    (event: Event): void;
+  }
+
+  interface EventListenerObject {
+    handleEvent(event: Event): void;
+  }
+
+  interface EventTarget {
+    addEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    removeEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+    dispatchEvent(event: Event): boolean;
+  }
+
+  var EventTarget: {
+    prototype: EventTarget;
+    new (): EventTarget;
+  };
+
+  interface WindowEventMap {}
+
+  interface Window extends EventTarget {
+    addEventListener<K extends keyof WindowEventMap>(
+      type: K,
+      listener:
+        | ((this: Window, event: WindowEventMap[K]) => void)
+        | {handleEvent(event: WindowEventMap[K]): void}
+        | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    addEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void;
+    removeEventListener<K extends keyof WindowEventMap>(
+      type: K,
+      listener:
+        | ((this: Window, event: WindowEventMap[K]) => void)
+        | {handleEvent(event: WindowEventMap[K]): void}
+        | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+    removeEventListener(
+      type: string,
+      listener: EventListener | EventListenerObject | null,
+      options?: boolean | EventListenerOptions,
+    ): void;
+  }
+
+  var window: Window & typeof globalThis;
 
   type EndingType = 'native' | 'transparent';
   type BlobPart = BufferSource | Blob | string;

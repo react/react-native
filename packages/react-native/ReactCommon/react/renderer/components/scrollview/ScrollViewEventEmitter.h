@@ -7,13 +7,12 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
 
-#include <memory>
-
+#include <React/View.h>
 #include <react/renderer/components/scrollview/ScrollEvent.h>
-#include <react/renderer/components/view/ViewEventEmitter.h>
-#include <react/renderer/core/EventEmitter.h>
+
+#include <string>
 
 namespace facebook::react {
 

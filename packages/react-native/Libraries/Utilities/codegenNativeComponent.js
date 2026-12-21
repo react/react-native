@@ -21,8 +21,14 @@ type NativeComponentOptions = Readonly<{
   paperComponentName?: string,
   paperComponentNameDeprecated?: string,
   excludedPlatforms?: ReadonlyArray<'iOS' | 'android'>,
+  generateOptionalProperties?: boolean,
+  generateOptionalObjectProperties?: boolean,
 }>;
 
+// Note that this alias is not re-exported from the `react-native` root,
+// so it must not be used in public interfaces, such as the declared return type of
+// `codegenNativeComponent` below: consumers that emit declaration files would be
+// unable to name it portably (TS2883).
 export type NativeComponentType<T extends {...}> = HostComponent<T>;
 
 // If this function runs then that means the view configs were not
@@ -34,7 +40,7 @@ export type NativeComponentType<T extends {...}> = HostComponent<T>;
 function codegenNativeComponent<Props extends {...}>(
   componentName: string,
   options?: NativeComponentOptions,
-): NativeComponentType<Props> {
+): HostComponent<Props> {
   if (global.RN$Bridgeless === true && __DEV__) {
     console.warn(
       `Codegen didn't run for ${componentName}. This will be an error in the future. Make sure you are using @react-native/babel-preset when building your JavaScript code.`,
@@ -65,7 +71,6 @@ function codegenNativeComponent<Props extends {...}>(
   }
 
   return requireNativeComponent<Props>(
-    // $FlowFixMe[incompatible-type]
     componentNameInUse,
   ) as HostComponent<Props>;
 }

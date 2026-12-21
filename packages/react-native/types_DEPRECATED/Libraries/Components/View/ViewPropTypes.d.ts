@@ -34,14 +34,6 @@ export interface TVViewPropsIOS {
   isTVSelectable?: boolean | undefined;
 
   /**
-   * *(Apple TV only)* May be set to true to force the Apple TV focus engine to move focus to this view.
-   *
-   * @platform ios
-   * @deprecated Use `focusable` instead
-   */
-  hasTVPreferredFocus?: boolean | undefined;
-
-  /**
    * *(Apple TV only)* May be used to change the appearance of the Apple TV parallax effect when this view goes in or out of focus.  Defaults to 2.0.
    *
    * @platform ios
@@ -107,6 +99,14 @@ export interface ViewPropsAndroid {
    * re-used and re-composited with different parameters. The downside is that this can use up limited video memory, so this prop should be set back to false at the end of the interaction/animation.
    */
   renderToHardwareTextureAndroid?: boolean | undefined;
+
+  /**
+   * With `removeClippedSubviews`, how far outside the visible area, in dp, a
+   * subview may be and still stay attached.
+   *
+   * @platform android
+   */
+  removeClippedSubviewsMargin?: number | undefined;
 
   /**
    * Whether this `View` should be focusable with a non-touch input device, eg. receive focus with a hardware keyboard.

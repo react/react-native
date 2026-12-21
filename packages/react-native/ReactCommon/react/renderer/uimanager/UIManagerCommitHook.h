@@ -7,7 +7,9 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <vector>
 
 #include <react/renderer/components/root/RootShadowNode.h>
 

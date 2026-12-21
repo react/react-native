@@ -20,9 +20,8 @@ import RNTesterText from '../../components/RNTesterText';
 import ExampleTextInput from './ExampleTextInput';
 import TextInputSharedExamples from './TextInputSharedExamples';
 import * as React from 'react';
-import {useRef} from 'react';
+import {useRef, useState} from 'react';
 import {
-  Alert,
   Button,
   InputAccessoryView,
   StyleSheet,
@@ -104,7 +103,6 @@ class TextInputAccessoryViewChangeKeyboardExample extends React.Component<
         <RNTesterText>
           Set InputAccessoryView with ID & switch keyboard:
         </RNTesterText>
-        {/* $FlowFixMe[incompatible-use] */}
         <ExampleTextInput
           inputAccessoryViewID={inputAccessoryViewID}
           onChangeText={text => this.setState({text})}
@@ -235,15 +233,81 @@ const TextInputWithFocusButton = () => {
   );
 };
 
+function ConversationContextExample(): React.Node {
+  const [sentDate] = useState(() => Date.now());
+  const [mailSuggestion, setMailSuggestion] = useState('');
+  const participants = {
+    selfIdentifiers: ['me'],
+    responsePrimaryRecipientIdentifiers: ['alex'],
+    participantNameByIdentifier: {
+      me: {givenName: 'Sam'},
+      alex: {givenName: 'Alex'},
+    },
+  };
+  const incoming = {
+    senderIdentifier: 'alex',
+    primaryRecipientIdentifiers: ['me'],
+    sentDate,
+    text: 'Can you meet me for lunch tomorrow?',
+  };
+
+  return (
+    <View>
+      <RNTesterText>Alex: {incoming.text}</RNTesterText>
+      <ExampleTextInput
+        placeholder="Reply to message"
+        conversationContext={{
+          ...participants,
+          kind: 'message',
+          threadIdentifier: 'smart-reply-message',
+          entries: [
+            {
+              ...incoming,
+              entryIdentifier: 'message-1',
+              dataKind: 'text',
+              wasSentBySelf: false,
+            },
+          ],
+        }}
+      />
+      <ExampleTextInput
+        multiline
+        placeholder="Reply to mail"
+        conversationContext={{
+          ...participants,
+          kind: 'mail',
+          threadIdentifier: 'smart-reply-mail',
+          responseSubject: 'Re: Lunch',
+          responseSecondaryRecipientIdentifiers: [],
+          entries: [
+            {
+              ...incoming,
+              entryIdentifier: 'mail-1',
+              kind: 'personal',
+              responseSecondaryRecipientIdentifiers: [],
+            },
+          ],
+        }}
+        onInsertInputSuggestion={({nativeEvent}) => {
+          if (nativeEvent.kind === 'smartReply') {
+            setMailSuggestion(nativeEvent.smartReply);
+          }
+        }}
+      />
+      {mailSuggestion !== '' && <RNTesterText>{mailSuggestion}</RNTesterText>}
+    </View>
+  );
+}
+
 function KeyboardShortcutsExample() {
   return (
     <View>
-      <Text
+      <RNTesterText
         style={{
           marginBottom: 4,
         }}>
         Single line:
-      </Text>
+      </RNTesterText>
 
       <ExampleTextInput
         style={{
@@ -279,12 +343,12 @@ function KeyboardShortcutsExample() {
         showSoftInputOnFocus={false}
       />
 
-      <Text
+      <RNTesterText
         style={{
           marginBottom: 4,
         }}>
         Multiline:
-      </Text>
+      </RNTesterText>
 
       <ExampleTextInput
         style={styles.multiline}
@@ -576,25 +640,6 @@ const textInputExamples: Array<RNTesterModuleExample> = [
     },
   },
   {
-    title: 'Multiline blur on submit',
-    render: function (): React.Node {
-      return (
-        <View>
-          <ExampleTextInput
-            style={styles.multiline}
-            placeholder="blurOnSubmit = true"
-            returnKeyType="next"
-            blurOnSubmit={true}
-            multiline={true}
-            onSubmitEditing={event =>
-              Alert.alert('Alert', event.nativeEvent.text)
-            }
-          />
-        </View>
-      );
-    },
-  },
-  {
     title: 'Multiline',
     render: function (): React.Node {
       return (
@@ -748,14 +793,14 @@ const textInputExamples: Array<RNTesterModuleExample> = [
     render: function (): React.Node {
       return (
         <View>
-          <Text>
+          <RNTesterText>
             By default, text will respect Text Size accessibility setting on
             iOS. It means that all font sizes will be increased or decreased
             depending on the value of Text Size setting in{' '}
             <Text style={{fontWeight: 'bold'}}>
               Settings.app - Display & Brightness - Text Size
             </Text>
-          </Text>
+          </RNTesterText>
           <ExampleTextInput
             placeholder="allowFontScaling = false"
             allowFontScaling={false}
@@ -775,11 +820,11 @@ const textInputExamples: Array<RNTesterModuleExample> = [
     render(): React.Node {
       return (
         <View testID={'max-font-size-multiplier'}>
-          <Text>
+          <RNTesterText>
             When allowFontScaling is enabled, you can use the
             maxFontSizeMultiplier prop to set an upper limit on how much the
             font size will be scaled.
-          </Text>
+          </RNTesterText>
           <ExampleTextInput
             allowFontScaling={true}
             maxFontSizeMultiplier={1}
@@ -793,23 +838,6 @@ const textInputExamples: Array<RNTesterModuleExample> = [
             placeholder="This text will scale up (max 1.5x)"
             style={{marginTop: 10}}
             testID={'scalable-text-input'}
-          />
-        </View>
-      );
-    },
-  },
-  {
-    title: 'Auto-expanding',
-    render: function (): React.Node {
-      return (
-        <View>
-          <ExampleTextInput
-            placeholder="height increases with content"
-            defaultValue="React Native enables you to build world-class application experiences on native platforms using a consistent developer experience based on JavaScript and React. The focus of React Native is on developer efficiency across all the platforms you care about - learn once, write anywhere. Facebook uses React Native in multiple production apps and will continue investing in React Native."
-            multiline={true}
-            enablesReturnKeyAutomatically={true}
-            returnKeyType="go"
-            style={[styles.multiline, styles.multilineExpandable]}
           />
         </View>
       );
@@ -1035,6 +1063,10 @@ const textInputExamples: Array<RNTesterModuleExample> = [
         </View>
       );
     },
+  },
+  {
+    title: 'Conversation Context',
+    render: () => <ConversationContextExample />,
   },
   {
     title: 'Accessibility',

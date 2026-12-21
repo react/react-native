@@ -26,6 +26,20 @@ State::State(StateData::Shared data, ShadowNodeFamily::Weak family)
       data_(std::move(data)),
       revision_{State::initialRevisionValue} {};
 
+State::State(const State& other)
+    : family_(other.family_),
+      data_(other.data_),
+      isObsolete_(other.isObsolete_.load()),
+      revision_(other.revision_) {}
+
+State& State::operator=(const State& other) {
+  family_ = other.family_;
+  data_ = other.data_;
+  isObsolete_ = other.isObsolete_.load();
+  revision_ = other.revision_;
+  return *this;
+}
+
 State::Shared State::getMostRecentState() const {
   auto family = family_.lock();
   if (!family) {
@@ -36,12 +50,16 @@ State::Shared State::getMostRecentState() const {
 }
 
 State::Shared State::getMostRecentStateIfObsolete() const {
+  if (!isObsolete_) {
+    return {};
+  }
+
   auto family = family_.lock();
   if (!family) {
     return {};
   }
 
-  return family->getMostRecentStateIfObsolete(*this);
+  return family->getMostRecentState();
 }
 
 size_t State::getRevision() const {

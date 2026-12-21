@@ -8,13 +8,12 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {MutationObserverId} from './internals/MutationObserverManager';
 import type MutationRecord from './MutationRecord';
 
 import ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 import * as MutationObserverManager from './internals/MutationObserverManager';
 
 export type MutationObserverCallback = (
@@ -159,3 +158,5 @@ export default class MutationObserver {
 }
 
 setPlatformObject(MutationObserver);
+
+setWebInterfaceToStringTag(MutationObserver.prototype, 'MutationObserver');

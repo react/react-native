@@ -22,6 +22,7 @@ import * as React from 'react';
 import {createRef, useEffect, useRef, useState} from 'react';
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Alert,
   Button,
   Image,
@@ -31,7 +32,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   TouchableNativeFeedback,
   TouchableOpacity,
@@ -1251,13 +1251,13 @@ class FakeSliderExampleForAccessibilityValue extends React.Component<
 }
 
 class AnnounceForAccessibility extends React.Component<{}> {
-  _handleOnPress = (): TimeoutID =>
+  _handleOnPress = (): ReturnType<typeof setTimeout> =>
     setTimeout(
       () => AccessibilityInfo.announceForAccessibility('Announcement Test'),
       1000,
     );
 
-  _handleOnPressQueued = (): TimeoutID =>
+  _handleOnPressQueued = (): ReturnType<typeof setTimeout> =>
     setTimeout(
       () =>
         AccessibilityInfo.announceForAccessibilityWithOptions(
@@ -1593,6 +1593,11 @@ class DisplayOptionsStatusExample extends React.Component<{}> {
               optionName={'Invert Colors'}
               optionChecker={AccessibilityInfo.isInvertColorsEnabled}
               notification={'invertColorsChanged'}
+            />
+            <DisplayOptionStatusExample
+              optionName={'Show Borders'}
+              optionChecker={AccessibilityInfo.isShowBordersEnabled}
+              notification={'showBordersChanged'}
             />
             <DisplayOptionStatusExample
               optionName={'Reduce Transparency'}
@@ -2221,10 +2226,10 @@ function AriaHiddenExample(): React.Node {
         aria-label={
           ariaHidden ? 'This should be hidden' : 'This should be accessible'
         }>
-        <Text>View with Text content</Text>
+        <RNTesterText>View with Text content</RNTesterText>
       </View>
 
-      <Text aria-hidden={ariaHidden}>Regular Text</Text>
+      <RNTesterText aria-hidden={ariaHidden}>Regular Text</RNTesterText>
 
       <TextInput
         editable={false}
@@ -2253,7 +2258,7 @@ function AriaHiddenExample(): React.Node {
           ariaHidden ? 'This should be hidden' : 'This should be accessible'
         }
         style={styles.button}>
-        <Text>Pressable with text content</Text>
+        <RNTesterText>Pressable with text content</RNTesterText>
       </Pressable>
 
       <Image
@@ -2265,6 +2270,16 @@ function AriaHiddenExample(): React.Node {
         source={require('../../assets/like.png')}
         style={styles.button}
       />
+
+      <ScrollView aria-hidden={ariaHidden} style={{maxHeight: 60}}>
+        <RNTesterText>
+          {ariaHidden
+            ? 'ScrollView content that should be hidden'
+            : 'ScrollView content that should be accessible'}
+        </RNTesterText>
+      </ScrollView>
+
+      <ActivityIndicator aria-hidden={ariaHidden} />
     </View>
   );
 }

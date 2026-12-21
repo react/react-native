@@ -8,8 +8,6 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type {ArrayLike} from '../../utils/ArrayLikeUtils';
 
 import {
@@ -18,17 +16,18 @@ import {
   createValueIterator,
 } from '../../utils/ArrayLikeUtils';
 import {setPlatformObject} from '../../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 
 // IMPORTANT: The Flow type definition for this module is defined in `NodeList.js.flow`
 // because Flow only supports indexers in classes in declaration files.
 
-const REUSABLE_PROPERTY_DESCRIPTOR: {...PropertyDescriptor<unknown>, ...} = {
+const REUSABLE_PROPERTY_DESCRIPTOR: {...PropertyDescriptor, ...} = {
   value: {},
   writable: false,
 };
 
-// $FlowFixMe[incompatible-type] Flow doesn't understand [Symbol.iterator]() {} and thinks this class doesn't implement the Iterable<T> interface.
-export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
+class NodeList<T> implements Iterable<T>, ArrayLike<T> {
   _length: number;
 
   /**
@@ -45,6 +44,7 @@ export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
     this._length = elements.length;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get length(): number {
     return this._length;
   }
@@ -61,7 +61,7 @@ export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
     return arrayLike[index];
   }
 
-  entries(): Iterator<[number, T]> {
+  entries(): IteratorObject<[number, T]> {
     return createEntriesIterator(this);
   }
 
@@ -75,7 +75,7 @@ export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
     const arrayLike: ArrayLike<T> = this;
 
     for (let index = 0; index < this._length; index++) {
-      if (thisArg == null) {
+      if (thisArg === undefined) {
         callbackFn(arrayLike[index], index, this);
       } else {
         callbackFn.call(thisArg, arrayLike[index], index, this);
@@ -83,16 +83,15 @@ export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
     }
   }
 
-  keys(): Iterator<number> {
+  keys(): IteratorObject<number> {
     return createKeyIterator(this);
   }
 
-  values(): Iterator<T> {
+  values(): IteratorObject<T> {
     return createValueIterator(this);
   }
 
-  // $FlowFixMe[unsupported-syntax] Flow does not support computed properties in classes.
-  [Symbol.iterator](): Iterator<T> {
+  [Symbol.iterator](): IteratorObject<T> {
     return createValueIterator(this);
   }
 }
@@ -109,12 +108,6 @@ export function createNodeList<T>(elements: ReadonlyArray<T>): NodeList<T> {
   return new NodeList(elements);
 }
 
-export const NodeList_public: typeof NodeList =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function NodeList() {
-    throw new TypeError("Failed to construct 'NodeList': Illegal constructor");
-  };
+export default withIllegalConstructor(NodeList) as typeof NodeList;
 
-// $FlowExpectedError[prop-missing]
-NodeList_public.prototype = NodeList.prototype;
+setWebInterfaceToStringTag(NodeList.prototype, 'NodeList');

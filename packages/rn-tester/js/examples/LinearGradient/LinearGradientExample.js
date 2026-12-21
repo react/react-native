@@ -11,11 +11,12 @@
 'use strict';
 
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
-import type {ViewStyleProp} from 'react-native/Libraries/StyleSheet/StyleSheet';
 
 import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
 import {Platform, PlatformColor, StyleSheet, View} from 'react-native';
+
+type ViewStyleProp = NonNullable<React.PropOf<View, 'style'>>;
 
 type Props = Readonly<{
   style: ViewStyleProp,
@@ -296,6 +297,21 @@ exports.examples = [
           testID="linear-gradient-transparent-color-transition"
           style={{
             backgroundImage: 'linear-gradient(to right, red, transparent)',
+          }}
+        />
+      );
+    },
+  },
+  {
+    title: 'Color stops outside 0–100%',
+    name: 'out-of-range-color-stops',
+    render(): React.Node {
+      return (
+        <GradientBox
+          testID="linear-gradient-out-of-range-color-stops"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, red -50%, yellow 25%, blue 150%)',
           }}
         />
       );

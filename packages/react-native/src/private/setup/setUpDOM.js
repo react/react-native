@@ -20,6 +20,16 @@ export default function setUpDOM() {
   initialized = true;
 
   polyfillGlobal(
+    'DOMException',
+    () => require('../webapis/errors/DOMException').default,
+  );
+
+  polyfillGlobal(
+    'structuredClone',
+    () => require('../webapis/structuredClone/structuredClone').default,
+  );
+
+  polyfillGlobal(
     'DOMRect',
     () => require('../webapis/geometry/DOMRect').default,
   );
@@ -31,57 +41,47 @@ export default function setUpDOM() {
 
   polyfillGlobal(
     'DOMRectList',
-    () => require('../webapis/geometry/DOMRectList').DOMRectList_public,
+    () => require('../webapis/geometry/DOMRectList').default,
   );
 
   polyfillGlobal(
     'HTMLCollection',
-    () =>
-      require('../webapis/dom/oldstylecollections/HTMLCollection')
-        .HTMLCollection_public,
+    () => require('../webapis/dom/oldstylecollections/HTMLCollection').default,
   );
 
   polyfillGlobal(
     'NodeList',
-    () =>
-      require('../webapis/dom/oldstylecollections/NodeList').NodeList_public,
+    () => require('../webapis/dom/oldstylecollections/NodeList').default,
   );
 
   polyfillGlobal(
     'Node',
-    () => require('../webapis/dom/nodes/ReadOnlyNode').ReadOnlyNode_public,
+    () => require('../webapis/dom/nodes/ReadOnlyNode').default,
   );
 
   polyfillGlobal(
     'Document',
-    () =>
-      require('../webapis/dom/nodes/ReactNativeDocument')
-        .ReactNativeDocument_public,
+    () => require('../webapis/dom/nodes/ReactNativeDocument').default,
   );
 
   polyfillGlobal(
     'CharacterData',
-    () =>
-      require('../webapis/dom/nodes/ReadOnlyCharacterData')
-        .ReadOnlyCharacterData_public,
+    () => require('../webapis/dom/nodes/ReadOnlyCharacterData').default,
   );
 
   polyfillGlobal(
     'Text',
-    () => require('../webapis/dom/nodes/ReadOnlyText').ReadOnlyText_public,
+    () => require('../webapis/dom/nodes/ReadOnlyText').default,
   );
 
   polyfillGlobal(
     'Element',
-    () =>
-      require('../webapis/dom/nodes/ReadOnlyElement').ReadOnlyElement_public,
+    () => require('../webapis/dom/nodes/ReadOnlyElement').default,
   );
 
   polyfillGlobal(
     'HTMLElement',
-    () =>
-      require('../webapis/dom/nodes/ReactNativeElement')
-        .ReactNativeElement_public,
+    () => require('../webapis/dom/nodes/ReactNativeElement').default,
   );
 
   polyfillGlobal('Event', () => require('../webapis/dom/events/Event').default);
@@ -95,12 +95,4 @@ export default function setUpDOM() {
     'CustomEvent',
     () => require('../webapis/dom/events/CustomEvent').default,
   );
-
-  // Expose a global function that the React renderer can call to check
-  // if EventTarget-based event dispatching is enabled.
-  // We use a global function because we don't have another mechanism to pass
-  // feature flags from RN to React in OSS (similar to RN$enableMicrotasksInReact
-  // in setUpTimers.js).
-  global.RN$isNativeEventTargetEventDispatchingEnabled = () =>
-    require('../featureflags/ReactNativeFeatureFlags').enableNativeEventTargetEventDispatching();
 }

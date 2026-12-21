@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -122,7 +122,7 @@ export interface PushNotification {
   /**
    * An alias for `getAlert` to get the notification's main message string
    */
-  getMessage(): ?string | ?Object;
+  getMessage(): ?string | ?LegacyObject;
 
   /**
    * Gets the sound string from the `aps` object
@@ -137,7 +137,7 @@ export interface PushNotification {
   /**
    * Gets the notification's main message from the `aps` object
    */
-  getAlert(): ?string | ?Object;
+  getAlert(): ?string | ?LegacyObject;
 
   /**
    * Gets the content-available number from the `aps` object
@@ -152,7 +152,7 @@ export interface PushNotification {
   /**
    * Gets the data object on the notif
    */
-  getData(): ?Object;
+  getData(): ?LegacyObject;
 
   /**
    * Gets the thread ID on the notif
@@ -276,7 +276,7 @@ class PushNotificationIOS {
    * See https://reactnative.dev/docs/pushnotificationios#getdeliverednotifications
    */
   static getDeliveredNotifications(
-    callback: (notifications: Array<Object>) => void,
+    callback: (notifications: Array<LegacyObject>) => void,
   ): void {
     invariant(
       NativePushNotificationManagerIOS,
@@ -316,7 +316,7 @@ class PushNotificationIOS {
    *
    * See https://reactnative.dev/docs/pushnotificationios#getapplicationiconbadgenumber
    */
-  static getApplicationIconBadgeNumber(callback: Function): void {
+  static getApplicationIconBadgeNumber(callback: LegacyFunction): void {
     invariant(
       NativePushNotificationManagerIOS,
       'PushNotificationManager is not available.',
@@ -343,7 +343,7 @@ class PushNotificationIOS {
    *
    * See https://reactnative.dev/docs/pushnotificationios#getscheduledlocalnotifications
    */
-  static getScheduledLocalNotifications(callback: Function): void {
+  static getScheduledLocalNotifications(callback: LegacyFunction): void {
     invariant(
       NativePushNotificationManagerIOS,
       'PushNotificationManager is not available.',
@@ -359,7 +359,7 @@ class PushNotificationIOS {
    */
   static addEventListener(
     type: PushNotificationEventName,
-    handler: Function,
+    handler: LegacyFunction,
   ): void {
     invariant(
       type === 'notification' ||
@@ -539,7 +539,7 @@ class PushNotificationIOS {
    * `getInitialNotification` is sufficient.
    *
    */
-  constructor(nativeNotif: Object) {
+  constructor(nativeNotif: LegacyObject) {
     this._data = {};
     this._remoteNotificationCompleteCallbackCalled = false;
     this._isRemote = nativeNotif.remote;
@@ -603,7 +603,7 @@ class PushNotificationIOS {
   /**
    * An alias for `getAlert` to get the notification's main message string.
    */
-  getMessage(): ?string | ?Object {
+  getMessage(): ?string | ?LegacyObject {
     // alias because "alert" is an ambiguous name
     return this._alert;
   }
@@ -633,7 +633,7 @@ class PushNotificationIOS {
    *
    * See https://reactnative.dev/docs/pushnotificationios#getalert
    */
-  getAlert(): ?string | ?Object {
+  getAlert(): ?string | ?LegacyObject {
     return this._alert;
   }
 
@@ -660,7 +660,7 @@ class PushNotificationIOS {
    *
    * See https://reactnative.dev/docs/pushnotificationios#getdata
    */
-  getData(): ?Object {
+  getData(): ?LegacyObject {
     return this._data;
   }
 

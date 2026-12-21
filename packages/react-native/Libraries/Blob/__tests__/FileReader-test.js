@@ -32,6 +32,18 @@ describe('FileReader', function () {
     jest.restoreAllMocks();
   });
 
+  it('has the Web interface brand', () => {
+    expect(String(new FileReader())).toBe('[object FileReader]');
+    expect(
+      Object.getOwnPropertyDescriptor(FileReader.prototype, Symbol.toStringTag),
+    ).toEqual({
+      configurable: true,
+      enumerable: false,
+      value: 'FileReader',
+      writable: false,
+    });
+  });
+
   it('should read blob as text', async () => {
     const e = await new Promise<Event>((resolve, reject) => {
       const reader = new FileReader();
@@ -277,7 +289,7 @@ describe('FileReader', function () {
   });
 
   it('should retain the blob until the read resolves', async () => {
-    let resolveRead: string => void = () => {};
+    let resolveRead: (v: string) => void = () => {};
     const spy = jest
       .spyOn(FileReaderModuleMock, 'readAsText')
       .mockImplementation(
@@ -305,7 +317,7 @@ describe('FileReader', function () {
   });
 
   it('should release the blob when the read rejects', async () => {
-    let rejectRead: Error => void = () => {};
+    let rejectRead: (v: Error) => void = () => {};
     const spy = jest
       .spyOn(FileReaderModuleMock, 'readAsText')
       .mockImplementation(
@@ -351,7 +363,7 @@ describe('FileReader', function () {
   });
 
   it('should keep retaining the new blob when a stale read settles after abort', async () => {
-    const resolvers: Array<(string) => void> = [];
+    const resolvers: Array<(v: string) => void> = [];
     const spy = jest
       .spyOn(FileReaderModuleMock, 'readAsText')
       .mockImplementation(

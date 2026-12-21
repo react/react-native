@@ -11,11 +11,16 @@
 import type {DialogOptions} from '../../src/private/specs_DEPRECATED/modules/NativeDialogManagerAndroid';
 
 import NativeDialogManagerAndroid from '../NativeModules/specs/NativeDialogManagerAndroid';
+import Platform from '../Utilities/Platform';
 import NativePermissionsAndroid from './NativePermissionsAndroid';
 import invariant from 'invariant';
 
-const Platform = require('../Utilities/Platform').default;
-
+/**
+ * PermissionsAndroid is deprecated and will be removed in a future release.
+ * Use `react-native-permissions` instead.
+ * @see https://github.com/zoontek/react-native-permissions
+ * @deprecated
+ */
 export type Rationale = {
   title: string,
   message: string,
@@ -78,7 +83,19 @@ type PermissionsType = Readonly<{
   ACCESS_LOCAL_NETWORK: 'android.permission.ACCESS_LOCAL_NETWORK',
 }>;
 
+/**
+ * PermissionsAndroid is deprecated and will be removed in a future release.
+ * Use `react-native-permissions` instead.
+ * @see https://github.com/zoontek/react-native-permissions
+ * @deprecated
+ */
 export type PermissionStatus = 'granted' | 'denied' | 'never_ask_again';
+/**
+ * PermissionsAndroid is deprecated and will be removed in a future release.
+ * Use `react-native-permissions` instead.
+ * @see https://github.com/zoontek/react-native-permissions
+ * @deprecated
+ */
 export type Permission = Values<PermissionsType>;
 
 const PERMISSIONS = Object.freeze({
@@ -284,11 +301,13 @@ class PermissionsAndroidImpl {
    */
   requestMultiple(
     permissions: Array<Permission>,
-  ): Promise<{[permission: Permission]: PermissionStatus, ...}> {
+    // eslint-disable-next-line no-unused-vars
+  ): Promise<{[permission in Permission]: PermissionStatus}> {
     if (Platform.OS !== 'android') {
       console.warn(
         '"PermissionsAndroid" module works only for Android platform.',
       );
+      // $FlowFixMe[incompatible-type]
       return Promise.resolve({});
     }
 
@@ -296,6 +315,7 @@ class PermissionsAndroidImpl {
       NativePermissionsAndroid,
       'PermissionsAndroid is not installed correctly.',
     );
+    // $FlowFixMe[incompatible-indexer]
     // $FlowFixMe[incompatible-type]
     return NativePermissionsAndroid.requestMultiplePermissions(permissions);
   }
@@ -307,8 +327,12 @@ class PermissionsAndroidImpl {
  * before SDK 23, permissions are automatically granted if listed in the
  * manifest.
  *
- * @see https://reactnative.dev/docs/permissionsandroid
+ * PermissionsAndroid is deprecated and will be removed in a future release.
+ * Use `react-native-permissions` instead.
+ *
+ * @see https://github.com/zoontek/react-native-permissions
  * @platform android
+ * @deprecated
  */
 const PermissionsAndroidInstance: PermissionsAndroidImpl =
   new PermissionsAndroidImpl();

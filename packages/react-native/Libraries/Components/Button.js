@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -27,8 +27,7 @@ import View from './View/View';
 import invariant from 'invariant';
 import * as React from 'react';
 
-/** @build-types emit-as-interface Uniwind compatibility */
-export type ButtonProps = Readonly<{
+type ButtonPropsCore = Readonly<{
   /**
    * Text to display inside the button. On Android the given title will be
    * converted to the uppercased form.
@@ -56,16 +55,6 @@ export type ButtonProps = Readonly<{
    * @default {@platform ios} `'#007AFF'`
    */
   color?: ?ColorValue,
-
-  /**
-   * TV preferred focus.
-   *
-   * @platform tv
-   *
-   * @default `false`
-   * @deprecated Use `focusable` instead
-   */
-  hasTVPreferredFocus?: ?boolean,
 
   /**
    * Designates the next view to receive focus when the user navigates down. See
@@ -167,18 +156,29 @@ export type ButtonProps = Readonly<{
   accessibilityLanguage?: ?Stringish,
 }>;
 
+/**
+ * Button is deprecated and will be removed in a future release.
+ * Build your own button with `Pressable` instead.
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ * @build-types emit-as-interface Uniwind compatibility
+ */
+export type ButtonProps = ButtonPropsCore;
+
 const NativeTouchable:
   typeof TouchableNativeFeedback | typeof TouchableOpacity =
   Platform.OS === 'android' ? TouchableNativeFeedback : TouchableOpacity;
 
+/**
+ * Button is deprecated and will be removed in a future release.
+ * Build your own button with `Pressable` instead.
+ * @deprecated
+ */
 export type ButtonInstance = React.ElementRef<typeof NativeTouchable>;
 
 /**
  * A basic button component that should render nicely on any platform. Supports a
  * minimal level of customization.
- *
- * If this button doesn't look right for your app, you can build your own button
- * using `Pressable`.
  *
  * Example:
  *
@@ -191,7 +191,11 @@ export type ButtonInstance = React.ElementRef<typeof NativeTouchable>;
  * />
  * ```
  *
- * @see https://reactnative.dev/docs/button
+ * Button is deprecated and will be removed in a future release.
+ * Build your own button with `Pressable` instead.
+ *
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
  */
 const Button: component(
   ref?: React.RefSetter<ButtonInstance>,
@@ -217,7 +221,6 @@ const Button: component(
     onPress,
     touchSoundDisabled,
     title,
-    hasTVPreferredFocus,
     nextFocusDown,
     nextFocusForward,
     nextFocusLeft,
@@ -232,7 +235,7 @@ const Button: component(
   } = props;
   const buttonStyles: Array<ViewStyleProp> = [styles.button];
   const textStyles: Array<TextStyleProp> = [styles.text];
-  if (color) {
+  if (Boolean(color)) {
     if (Platform.OS === 'ios') {
       textStyles.push({color: color});
     } else {
@@ -256,7 +259,7 @@ const Button: component(
       ? {..._accessibilityState, disabled}
       : _accessibilityState;
 
-  if (disabled) {
+  if (disabled === true) {
     buttonStyles.push(styles.buttonDisabled);
     textStyles.push(styles.textDisabled);
   }
@@ -279,13 +282,14 @@ const Button: component(
       accessible={accessible}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
-      accessibilityLabel={ariaLabel || accessibilityLabel}
+      accessibilityLabel={
+        ariaLabel != null && ariaLabel !== '' ? ariaLabel : accessibilityLabel
+      }
       accessibilityHint={accessibilityHint}
       accessibilityLanguage={accessibilityLanguage}
       accessibilityRole="button"
       accessibilityState={_accessibilityState}
       importantForAccessibility={_importantForAccessibility}
-      hasTVPreferredFocus={hasTVPreferredFocus}
       nextFocusDown={nextFocusDown}
       nextFocusForward={nextFocusForward}
       nextFocusLeft={nextFocusLeft}
@@ -295,9 +299,6 @@ const Button: component(
       disabled={disabled}
       onPress={onPress}
       touchSoundDisabled={touchSoundDisabled}
-      // $FlowFixMe[incompatible-exact]
-      // $FlowFixMe[prop-missing]
-      // $FlowFixMe[incompatible-type]
       ref={ref}>
       <View style={buttonStyles}>
         <Text style={textStyles} disabled={disabled}>

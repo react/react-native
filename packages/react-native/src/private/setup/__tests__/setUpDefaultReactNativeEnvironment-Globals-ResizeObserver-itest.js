@@ -12,7 +12,7 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import * as ReactNativeFeatureFlags from 'react-native/src/private/featureflags/ReactNativeFeatureFlags';
+import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
 declare var ResizeObserverEntry: unknown;
 declare var ResizeObserverSize: unknown;
@@ -23,16 +23,51 @@ declare var ResizeObserverSize: unknown;
 describe('setUpDefaultReactNativeEnvironment (ResizeObserver globals)', () => {
   if (ReactNativeFeatureFlags.enableResizeObserverByDefault()) {
     describe('when enableResizeObserverByDefault is enabled', () => {
+      it('should define the Web interface brands on their prototypes', () => {
+        for (const [name, constructor] of Object.entries({
+          ResizeObserver,
+          ResizeObserverEntry,
+          ResizeObserverSize,
+        })) {
+          const prototype = Object.getOwnPropertyDescriptor(
+            constructor,
+            'prototype',
+          )?.value;
+          expect(
+            Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+          ).toEqual({
+            configurable: true,
+            enumerable: false,
+            value: name,
+            writable: false,
+          });
+        }
+      });
+
       it('should provide ResizeObserver', () => {
         expect(typeof ResizeObserver).toBe('function');
       });
 
       it('should provide ResizeObserverEntry', () => {
         expect(typeof ResizeObserverEntry).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(ResizeObserverEntry, 'prototype')
+              ?.value,
+            'constructor',
+          )?.value,
+        ).toBe(ResizeObserverEntry);
       });
 
       it('should provide ResizeObserverSize', () => {
         expect(typeof ResizeObserverSize).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(ResizeObserverSize, 'prototype')
+              ?.value,
+            'constructor',
+          )?.value,
+        ).toBe(ResizeObserverSize);
       });
     });
   } else {

@@ -9,36 +9,17 @@
 
 #include <gtest/gtest.h>
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/element/ComponentBuilder.h>
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
 #include <react/renderer/mounting/Differentiator.h>
-#include <react/renderer/mounting/ShadowViewMutation.h>
 #include <react/renderer/mounting/stubs/stubs.h>
 
-#include <react/featureflags/ReactNativeFeatureFlags.h>
-#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
-
 namespace facebook::react {
-
-namespace {
-
-class TestFlagsWithUnflattenFix : public ReactNativeFeatureFlagsDefaults {
- public:
-  explicit TestFlagsWithUnflattenFix(bool enabled) : enabled_(enabled) {}
-
-  bool fixDifferentiatorParentTagForUnflattenCase() override {
-    return enabled_;
-  }
-
- private:
-  bool enabled_;
-};
-
-} // namespace
-
 // Exercises the unflatten-unflatten branch in
 // calculateShadowViewMutationsFlattener (Differentiator.cpp), where multiple
 // levels of nested views simultaneously transition from flattened to concrete.
@@ -102,10 +83,6 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
         buildStubViewTreeWithoutUsingDifferentiator(*currentRootShadowNode_);
   }
 
-  void TearDown() override {
-    ReactNativeFeatureFlags::dangerouslyReset();
-  }
-
   void mutateViewShadowNodeProps_(
       const std::shared_ptr<ViewShadowNode>& node,
       std::function<void(ViewProps& props)> callback) {
@@ -133,14 +110,6 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
     callback(currentStubViewTree_);
   }
 
-  ShadowViewMutation::List calculateMutations_() {
-    rootShadowNode_->layoutIfNeeded();
-    auto mutations =
-        calculateShadowViewMutations(*currentRootShadowNode_, *rootShadowNode_);
-    currentRootShadowNode_ = rootShadowNode_;
-    return mutations;
-  }
-
   void applyUnflattenSetup_() {
     mutateViewShadowNodeProps_(
         nodeD_, [](ViewProps& props) { props.backgroundColor = blackColor(); });
@@ -162,40 +131,9 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
   }
 };
 
-// Without the fix, the UPDATE mutation for D (tag 5) carries the wrong
-// parentTag: an intermediate node's tag instead of Root's tag (1) where D is
-// currently mounted. This test verifies the bug by inspecting the mutation list
-// directly.
-TEST_F(
-    DifferentiatorUnflattenTest,
-    withoutFix_updateMutationHasWrongParentTag) {
-  ReactNativeFeatureFlags::dangerouslyForceOverride(
-      std::make_unique<TestFlagsWithUnflattenFix>(false));
-
-  applyUnflattenSetup_();
-
-  auto mutations = calculateMutations_();
-
-  const ShadowViewMutation* updateForD = nullptr;
-  for (const auto& mutation : mutations) {
-    if (mutation.type == ShadowViewMutation::Update &&
-        mutation.newChildShadowView.tag == 5) {
-      updateForD = &mutation;
-      break;
-    }
-  }
-
-  ASSERT_NE(updateForD, nullptr) << "Expected an UPDATE mutation for tag 5 (D)";
-  EXPECT_NE(updateForD->parentTag, 1)
-      << "Without fix, UPDATE for D should carry wrong parentTag (not Root)";
-}
-
-// With the fix, the UPDATE mutation for D correctly references Root's tag (1)
-// as parentTag, and StubViewTree::mutate() succeeds without assertion failure.
-TEST_F(DifferentiatorUnflattenTest, withFix_updateMutationHasCorrectParentTag) {
-  ReactNativeFeatureFlags::dangerouslyForceOverride(
-      std::make_unique<TestFlagsWithUnflattenFix>(true));
-
+// The UPDATE mutation for D correctly references Root's tag (1) as parentTag,
+// and StubViewTree::mutate() succeeds without assertion failure.
+TEST_F(DifferentiatorUnflattenTest, updateMutationHasCorrectParentTag) {
   applyUnflattenSetup_();
 
   testViewTree_([](const StubViewTree& viewTree) {
@@ -216,5 +154,83 @@ TEST_F(DifferentiatorUnflattenTest, withFix_updateMutationHasCorrectParentTag) {
     EXPECT_EQ(viewC.children.at(0)->tag, 5);
   });
 }
+
+namespace {
+
+class DirectSubtreeMutationFlags final
+    : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit DirectSubtreeMutationFlags(bool enabled) : enabled_(enabled) {}
+
+  bool enableDirectSubtreeMutations() override {
+    return enabled_;
+  }
+
+ private:
+  bool enabled_;
+};
+
+class DifferentiatorMutationTest : public ::testing::TestWithParam<bool> {
+ protected:
+  void SetUp() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    ReactNativeFeatureFlags::override(
+        std::make_unique<DirectSubtreeMutationFlags>(GetParam()));
+  }
+
+  void TearDown() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+} // namespace
+
+// Tag 2 forms a view and a stacking context. Tag 3 forms no view, and tag 7
+// forms a view but no stacking context, so the children of both are mounted
+// in tag 2.
+TEST_P(DifferentiatorMutationTest, mountsAndUnmountsMixedSubtree) {
+  auto concrete = std::make_shared<ViewProps>();
+  concrete->nativeId = "concrete";
+  auto viewWithFlattenedChildren = std::make_shared<ViewProps>();
+  viewWithFlattenedChildren->backgroundColor = blackColor();
+  std::shared_ptr<RootShadowNode> root;
+  auto builder = simpleComponentBuilder();
+  builder.build(
+      Element<RootShadowNode>().tag(1).reference(root).children({
+          Element<ViewShadowNode>().tag(2).props(concrete).children({
+              Element<ViewShadowNode>().tag(3).children({
+                  Element<ViewShadowNode>().tag(4).props(concrete),
+                  Element<ViewShadowNode>().tag(5).props(concrete),
+              }),
+              Element<ViewShadowNode>()
+                  .tag(7)
+                  .props(viewWithFlattenedChildren)
+                  .children({
+                      Element<ViewShadowNode>().tag(8).props(concrete),
+                      Element<ViewShadowNode>().tag(9).props(concrete),
+                  }),
+          }),
+          Element<ViewShadowNode>().tag(6).props(concrete),
+      }));
+  root->layoutIfNeeded();
+  auto emptyChildren =
+      std::make_shared<const std::vector<std::shared_ptr<const ShadowNode>>>();
+  auto empty = static_cast<const ShadowNode&>(*root).clone(
+      ShadowNodeFragment{.children = emptyChildren});
+
+  auto mountingTree = buildStubViewTreeWithoutUsingDifferentiator(*empty);
+  mountingTree.mutate(calculateShadowViewMutations(*empty, *root));
+  EXPECT_EQ(mountingTree, buildStubViewTreeWithoutUsingDifferentiator(*root));
+  mountingTree.mutate(calculateShadowViewMutations(*root, *empty));
+  EXPECT_EQ(mountingTree, buildStubViewTreeWithoutUsingDifferentiator(*empty));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DirectSubtreeMutations,
+    DifferentiatorMutationTest,
+    ::testing::Bool(),
+    [](const ::testing::TestParamInfo<bool>& info) {
+      return info.param ? "Enabled" : "Disabled";
+    });
 
 } // namespace facebook::react

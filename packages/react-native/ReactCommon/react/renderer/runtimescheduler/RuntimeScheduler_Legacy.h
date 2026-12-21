@@ -7,10 +7,11 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #ifndef RCT_REMOVE_LEGACY_ARCH
 
-#include <ReactCommon/RuntimeExecutor.h>
-#include <react/renderer/consistency/ShadowTreeRevisionConsistencyManager.h>
+#include <React/RuntimeExecutor.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/runtimescheduler/Task.h>
 #include <atomic>
@@ -18,6 +19,8 @@
 #include <queue>
 
 namespace facebook::react {
+
+class ShadowTreeRevisionConsistencyManager;
 
 class RuntimeScheduler_Legacy final : public RuntimeSchedulerBase {
  public:

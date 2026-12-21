@@ -8,9 +8,18 @@
  * @format
  */
 
-/*::
+import type {SwiftpmNameOutcome} from './swiftpm-config';
+
 export type SetupArgs = {
-  action: 'add' | 'update' | 'deinit' | 'sync' | 'codegen' | 'download' | 'scaffold' | null,
+  action:
+    | 'add'
+    | 'update'
+    | 'deinit'
+    | 'sync'
+    | 'codegen'
+    | 'download'
+    | 'scaffold'
+    | null,
   version: string | null,
   // Local two-flavor artifact source (advanced). The directory contains
   // `debug/` and `release/` cache slots, each with artifacts.json.
@@ -25,13 +34,19 @@ export type SetupArgs = {
   // `add` target selection: which app target (when several) and which project.
   productName: string | null,
   xcodeprojPath: string | null,
-  // `add`: run `pod deintegrate` + strip RN from the Podfile before injecting.
-  // Also implied on the zero-arg path when resolveAction's safe-gate detects a
-  // freshly-scaffolded CocoaPods project (see setup-apple-spm.js).
+  // `add`: run `pod deintegrate` before injecting. The Podfile is kept.
   deintegrate: boolean,
   // Skip the single remaining confirmation (the add/update dirty-pbxproj
   // warning). Non-TTY auto-proceeds regardless (git is the safety net).
   yes: boolean,
+};
+
+// What `spm add` wrote to the app's .gitignore, kept in the injection marker
+// so `spm deinit` removes exactly that: whether it created the file, and every
+// line it appended (header included), in order, across all `add` runs.
+export type GitignoreRecord = {
+  created: boolean,
+  lines: Array<string>,
 };
 
 export type DownloadArgs = {
@@ -57,7 +72,14 @@ export type ProcessResult = {
 };
 
 export type ArtifactResultEntry =
-  | {name: string, error: void, label: string, version: string, xcframeworkPath: string, url: string}
+  | {
+      name: string,
+      error: void,
+      label: string,
+      version: string,
+      xcframeworkPath: string,
+      url: string,
+    }
   | {name: string, error: string};
 
 export type AutolinkingArgs = {
@@ -66,6 +88,11 @@ export type AutolinkingArgs = {
   autolinkingJson: string | null,
   output: string | null,
   xcframeworksPath: string | null,
+  // Platform floor of every manifest this run writes; sanitized by parseArgs.
+  iosDeploymentTarget: string,
+  // React Native C++ stable API macros (CXX_API_DEFINES) the app opted into;
+  // defined in the synth packages of its spm.modules.
+  cxxApiDefines: ReadonlyArray<string>,
 };
 
 export type SpmTarget = {
@@ -84,13 +111,6 @@ export type SpmTarget = {
   // .js/.podspec/.md siblings, etc. can never sneak in. Null/empty means
   // fall back to SPM's default scan of target.path.
   sources?: ?Array<string>,
-  // Header search paths declared by the dep's podspec
-  // (pod_target_xcconfig HEADER_SEARCH_PATHS), already substituted relative
-  // to the dep's source dir. Path-style includes like
-  // `<react/renderer/components/safeareacontext/X.h>` resolve through these.
-  // Emitted as `.headerSearchPath(...)` directives in the target's
-  // cSettings / cxxSettings.
-  headerSearchPaths?: ?Array<string>,
 };
 
 // Routing metadata kept alongside an SpmTarget in main(). Lives in a wrapper
@@ -107,6 +127,9 @@ export type TargetEntry = {
   // the autolinking model (`dep.root`) so the watch file can flag manifest edits
   // without walking up from the (possibly nested) target source dir.
   root?: string,
+  // The podspec autolinking.json names (origin 'npm' only). The mixed-language
+  // check must read the same podspec the scaffolder would.
+  podspecPath?: ?string,
   // Filled in for npm-origin entries during the mirror step; consumed by the
   // synth-package emission step further down.
   mirrorReady?: ?{
@@ -133,7 +156,7 @@ export type AutolinkingDepJson = {
   ...
 };
 export type RawAutolinkingJson = {
-  dependencies?: ?{[string]: AutolinkingDepJson},
+  dependencies?: ?{[key: string]: AutolinkingDepJson},
   ...
 };
 // Validated/normalized dep — name and ios platform are guaranteed present.
@@ -143,13 +166,19 @@ export type AutolinkedDep = {
   name: string,
   root: string,
   platforms: {ios: AutolinkingIosPlatform, ...},
-  // Resolved Swift target / module / headers-subdir name. Defaults to
-  // toSwiftName(name) and is overridden by the dep's react-native.config.js
-  // `spm.name`. Populated by expandSpmDependencies — always present after
-  // expansion; optional in the type so caller-side construction stays simple.
+  // Resolved Swift target / module / headers-subdir name — the name the library
+  // declares in `swiftpmConfig`, else its podspec's (see resolveSwiftName).
+  // Populated by expandSpmDependencies — always present after expansion;
+  // optional in the type so caller-side construction stays simple.
   swiftName?: string,
-  // Populated by expandSpmDependencies from each dep's
-  // react-native.config.js `spm.dependencies` array.
+  // Where swiftName came from. Only a podspec-derived name is safe for the
+  // scaffolder to record in the library's package.json.
+  swiftNameSource?: 'config' | 'podspec' | 'npm',
+  // Which podspec field named it ('podspec' source only), so `spm scaffold` can
+  // report the choice it made between `header_dir` and `module_name`.
+  swiftNamePodspecKey?: 'header_dir' | 'module_name' | 'name',
+  // Populated by expandSpmDependencies from each dep's declared
+  // `dependencies` array.
   spmDependencies?: Array<string>,
   ...
 };
@@ -168,7 +197,6 @@ export type SpmModuleConfig = {
   name: string,
   path: string,
   exclude?: Array<string>,
-  publicHeadersPath?: ?string,
   // Optional CocoaPods-style glob allowlist (analog of s.source_files).
   // When set, replaces auto source discovery for the module — only files
   // matching one of these patterns are passed to SPM via `sources:`.
@@ -200,6 +228,7 @@ export type AggregatorInput = {
   // the aggregator's package deps + the AutolinkedAggregate target deps.
   pluginPackageDeps?: ReadonlyArray<PluginPackageDep>,
   pluginProductDeps?: ReadonlyArray<PluginProductDep>,
+  iosDeploymentTarget?: ?string,
 };
 
 // --- Autolinking plugins (PREVIEW / unstable contract) ---
@@ -301,7 +330,7 @@ export type PluginContext = {
   appRoot: string,
   projectRoot: string,
   reactNativeRoot: string,
-  autolinking: {readonly [string]: unknown},
+  autolinking: {readonly [key: string]: unknown},
   outputDir: string,
   // How to depend on React (package ref + product set); null only when there is
   // no resolvable React dependency at all.
@@ -315,7 +344,8 @@ export type PluginResult = {
   flavoredFrameworks: Array<PluginFlavoredFramework>,
   // Absolute paths (dirs or files) the Xcode auto-sync build phase should watch
   // for staleness, e.g. the plugin dep's own `Package.swift` and per-module
-  // manifests. Folded into `.spm-sync-watch-paths` by main().
+  // manifests. Folded into `.spm-sync-watch-paths` (or `.spm-sync-watch-absent`
+  // while missing) by main().
   watchPaths: Array<string>,
   // Build-time shell phases for the app target, recorded to
   // `.spm-plugin-script-phases.json` by main() and injected by `spm add`/
@@ -364,15 +394,10 @@ export type SynthPackageSpec = {
   // supply absolute paths (tests). Production uses siblingSynthAbsolutePaths.
   siblingPackageBaseRelative?: string,
   siblingSynthAbsolutePaths?: {[swiftName: string]: string},
-  // Header search paths from the dep's podspec `pod_target_xcconfig`
-  // HEADER_SEARCH_PATHS, with `$(PODS_TARGET_SRCROOT)` substituted and the
-  // synth wrapper's `root/` prefix applied. Emitted as `.headerSearchPath()`
-  // directives on cSettings / cxxSettings so path-style includes like
-  // `<react/renderer/components/safeareacontext/X.h>` resolve through the
-  // dep's own `common/cpp/` subtree.
-  headerSearchPaths?: ?Array<string>,
+  iosDeploymentTarget?: ?string,
+  // React Native C++ stable API macros defined in the synth target.
+  cxxApiDefines?: ReadonlyArray<string>,
 };
-
 
 export type GeneratePackageArgs = {
   appRoot: string,
@@ -423,6 +448,10 @@ export type PodspecModel = {
   // physical source tree (SPM has no header_mappings_dir copy step).
   headerMappingsDirs: Array<string>,
   headerDir: ?string,
+  // What CocoaPods compiles the module as, and so what Swift and `@import`
+  // consumers spell (`s.module_name`). Defaults to the pod name in CocoaPods;
+  // null here when the podspec does not declare it.
+  moduleName: ?string,
   frameworks: Array<string>,
   weakFrameworks: Array<string>,
   libraries: Array<string>,
@@ -463,8 +492,7 @@ export type PodspecModel = {
 // Decouples podspec reading from SPM-specific shaping so each side can be
 // tested in isolation.
 export type SpmScaffoldSpec = {
-  // Swift target / module name. Default: toSwiftName(podspec.name); overridden
-  // by `header_dir` when present.
+  // Swift target / module name, as resolved by expandSpmDependencies.
   swiftName: string,
   // Source file paths relative to the dep root, ready for `sources: [...]`
   // emission after the `root/` wrapper-dir prefix is applied at emit time.
@@ -482,10 +510,13 @@ export type SpmScaffoldSpec = {
   // Bucketed dependency references — pre-computed by the translation layer.
   // `coreReactNative` is true when ANY React-* / RCT* / RCT-Folly / glog
   // dep is present (so we add React's invariant header products).
-  // `siblingNames` are npm names that match other autolinked deps — resolved
-  // to Swift names by the scaffold orchestrator before emit.
+  // `siblingNames` are npm names that match other autolinked deps.
+  // `siblingSwiftNames` carries each one's resolved Swift name (honoring the
+  // sibling's `spm.name`); a sibling absent from it falls back to
+  // toSwiftName(npmName) at emit time.
   coreReactNative: boolean,
   siblingNames: Array<string>,
+  siblingSwiftNames?: {[npmName: string]: string},
   // Extra frameworks beyond the autolinker's default UIKit/Foundation/CoreGraphics
   // set. Merged with the defaults at emit time.
   extraFrameworks: Array<string>,
@@ -520,6 +551,9 @@ export type ScaffoldResult =
       // changed, --force, etc.); false on first-time scaffolds. The CLI
       // orchestrator prompts only for first-time scaffolds.
       previouslyExisted: boolean,
+      // What became of `swiftpmConfig.name` in the library's package.json.
+      // Absent when the name was not podspec-derived, so nothing was attempted.
+      swiftpmName?: SwiftpmNameOutcome,
     }
   | {
       depName: string,
@@ -539,6 +573,5 @@ export type ScaffoldResult =
       status: 'error',
       reason: string,
     };
-*/
 
 module.exports = {};

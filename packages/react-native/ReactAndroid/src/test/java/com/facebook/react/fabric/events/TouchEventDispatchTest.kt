@@ -16,6 +16,8 @@ import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.bridge.queue.MessageQueueThread
+import com.facebook.react.bridge.queue.ReactQueueConfiguration
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.DisplayMetricsHolder
@@ -25,7 +27,11 @@ import com.facebook.react.uimanager.events.TouchEvent
 import com.facebook.react.uimanager.events.TouchEventCoalescingKeyHelper
 import com.facebook.react.uimanager.events.TouchEventType
 import com.facebook.testutils.shadows.ShadowArguments
+import com.facebook.testutils.shadows.ShadowNativeLoader
+import com.facebook.testutils.shadows.ShadowNativeMap
 import com.facebook.testutils.shadows.ShadowSoLoader
+import com.facebook.testutils.shadows.ShadowTouchesHelper
+import com.facebook.testutils.shadows.ShadowWritableNativeMap
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -36,459 +42,482 @@ import org.mockito.ArgumentMatchers.*
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [ShadowSoLoader::class, ShadowArguments::class])
+@Config(
+    shadows =
+        [
+            ShadowSoLoader::class,
+            ShadowNativeLoader::class,
+            ShadowArguments::class,
+            ShadowWritableNativeMap::class,
+            ShadowTouchesHelper::class,
+        ]
+)
 class TouchEventDispatchTest {
   private val touchEventCoalescingKeyHelper = TouchEventCoalescingKeyHelper()
 
   /** Events (1 pointer): START -> MOVE -> MOVE -> UP */
-  private val startMoveEndSequence = listOf(
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_DOWN,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_MOVE,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 2f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_MOVE,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 3f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_UP,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 3f)),
-      ),
-  )
+  private val startMoveEndSequence =
+      listOf(
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_DOWN,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_MOVE,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 2f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_MOVE,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 3f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_UP,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 3f)),
+          ),
+      )
 
   /** Expected values for [startMoveEndSequence] */
-  private val startMoveEndExpectedSequence = listOf(
-      /*
-       * START event for touch 1:
-       * {
-       *   touches: [touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-      ),
-      /*
-       * MOVE event for touch 1:
-       * {
-       *   touches: [touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 2f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
-      ),
-      /*
-       * MOVE event for touch 1:
-       * {
-       *   touches: [touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 3f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
-      ),
-      /*
-       * END event for touch 1:
-       * {
-       *   touches: [],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 3f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = emptyList(),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
-      ),
-  )
+  private val startMoveEndExpectedSequence =
+      listOf(
+          /*
+           * START event for touch 1:
+           * {
+           *   touches: [touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+          ),
+          /*
+           * MOVE event for touch 1:
+           * {
+           *   touches: [touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 2f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
+          ),
+          /*
+           * MOVE event for touch 1:
+           * {
+           *   touches: [touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 3f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
+          ),
+          /*
+           * END event for touch 1:
+           * {
+           *   touches: [],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 3f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches = emptyList(),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0)),
+          ),
+      )
 
   /** Events (2 pointer): START 1st -> START 2nd -> MOVE 1st -> UP 2st -> UP 1st */
-  private val startPointerMoveUpSequence = listOf(
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_DOWN,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_POINTER_DOWN,
-          pointerId = 1,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 1f), pointerCoords(2f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_MOVE,
-          pointerId = 0,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_POINTER_UP,
-          pointerId = 1,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_POINTER_UP,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 2f)),
-      ),
-  )
+  private val startPointerMoveUpSequence =
+      listOf(
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_DOWN,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_POINTER_DOWN,
+              pointerId = 1,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 1f), pointerCoords(2f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_MOVE,
+              pointerId = 0,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_POINTER_UP,
+              pointerId = 1,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_POINTER_UP,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 2f)),
+          ),
+      )
 
   /** Expected values for [startPointerMoveUpSequence] */
-  private val startPointerMoveUpExpectedSequence = listOf(
-      /*
-       * START event for touch 1:
-       * {
-       *   touch: 0,
-       *   touches: [touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-      ),
-      /*
-       * START event for touch 2:
-       * {
-       *   touch: 1,
-       *   touches: [touch0, touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 2f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 1,
-          touches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
-      ),
-      /*
-       * MOVE event for touch 1:
-       * {
-       *   touch: 0,
-       *   touches: [touch0, touch1],
-       *   changed: [touch0, touch1]
-       * }
-       * {
-       *   touch: 1,
-       *   touches: [touch0, touch1],
-       *   changed: [touch0, touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 2f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-          changedTouches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-      ),
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 2f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 1,
-          touches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-          changedTouches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-      ),
-      /*
-       * UP event pointer 1:
-       * {
-       *   touch: 1,
-       *   touches: [touch0],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 2f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 1,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
-      ),
-      /*
-       * UP event pointer 0:
-       * {
-       *   touch: 0,
-       *   touches: [],
-       *   changed: [touch0]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 2f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = emptyList(),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
-      ),
-  )
+  private val startPointerMoveUpExpectedSequence =
+      listOf(
+          /*
+           * START event for touch 1:
+           * {
+           *   touch: 0,
+           *   touches: [touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+          ),
+          /*
+           * START event for touch 2:
+           * {
+           *   touch: 1,
+           *   touches: [touch0, touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 2f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 1,
+              touches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
+          ),
+          /*
+           * MOVE event for touch 1:
+           * {
+           *   touch: 0,
+           *   touches: [touch0, touch1],
+           *   changed: [touch0, touch1]
+           * }
+           * {
+           *   touch: 1,
+           *   touches: [touch0, touch1],
+           *   changed: [touch0, touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 2f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+              changedTouches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+          ),
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 2f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 1,
+              touches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+              changedTouches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+          ),
+          /*
+           * UP event pointer 1:
+           * {
+           *   touch: 1,
+           *   touches: [touch0],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 2f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 1,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
+          ),
+          /*
+           * UP event pointer 0:
+           * {
+           *   touch: 0,
+           *   touches: [],
+           *   changed: [touch0]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 2f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches = emptyList(),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0)),
+          ),
+      )
 
   /** Events (2 pointer): START 1st -> START 2nd -> MOVE 1st -> CANCEL */
-  private val startMoveCancelSequence = listOf(
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_DOWN,
-          pointerId = 0,
-          pointerIds = intArrayOf(0),
-          pointerCoords = arrayOf(pointerCoords(1f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_POINTER_DOWN,
-          pointerId = 1,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 1f), pointerCoords(2f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_MOVE,
-          pointerId = 0,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
-      ),
-      createTouchEvent(
-          gestureTime = GESTURE_START_TIME,
-          action = MotionEvent.ACTION_CANCEL,
-          pointerId = 0,
-          pointerIds = intArrayOf(0, 1),
-          pointerCoords = arrayOf(pointerCoords(1f, 3f), pointerCoords(2f, 1f)),
-      ),
-  )
+  private val startMoveCancelSequence =
+      listOf(
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_DOWN,
+              pointerId = 0,
+              pointerIds = intArrayOf(0),
+              pointerCoords = arrayOf(pointerCoords(1f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_POINTER_DOWN,
+              pointerId = 1,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 1f), pointerCoords(2f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_MOVE,
+              pointerId = 0,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 2f), pointerCoords(2f, 1f)),
+          ),
+          createTouchEvent(
+              gestureTime = GESTURE_START_TIME,
+              action = MotionEvent.ACTION_CANCEL,
+              pointerId = 0,
+              pointerIds = intArrayOf(0, 1),
+              pointerCoords = arrayOf(pointerCoords(1f, 3f), pointerCoords(2f, 1f)),
+          ),
+      )
 
   /** Expected values for [startMoveCancelSequence] */
-  private val startMoveCancelExpectedSequence = listOf(
-      /*
-       * START event for touch 1:
-       * {
-       *   touch: 0,
-       *   touches: [touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
-      ),
-      /*
-       * START event for touch 2:
-       * {
-       *   touch: 1,
-       *   touches: [touch0, touch1],
-       *   changed: [touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 2f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 1,
-          touches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-          changedTouches =
-              listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
-      ),
-      /*
-       * MOVE event for touch 1:
-       * {
-       *   touch: 0,
-       *   touches: [touch0, touch1],
-       *   changed: [touch0, touch1]
-       * }
-       * {
-       *   touch: 1,
-       *   touches: [touch0, touch1],
-       *   changed: [touch0, touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 2f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches =
+  private val startMoveCancelExpectedSequence =
+      listOf(
+          /*
+           * START event for touch 1:
+           * {
+           *   touch: 0,
+           *   touches: [touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0)),
+          ),
+          /*
+           * START event for touch 2:
+           * {
+           *   touch: 1,
+           *   touches: [touch0, touch1],
+           *   changed: [touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 2f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 1,
+              touches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 1f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+              changedTouches =
+                  listOf(buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1)),
+          ),
+          /*
+           * MOVE event for touch 1:
+           * {
+           *   touch: 0,
+           *   touches: [touch0, touch1],
+           *   changed: [touch0, touch1]
+           * }
+           * {
+           *   touch: 1,
+           *   touches: [touch0, touch1],
+           *   changed: [touch0, touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 2f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+              changedTouches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+          ),
+          buildGestureEvent(
+              SURFACE_ID,
+              TARGET_VIEW_ID,
+              2f,
+              1f,
+              GESTURE_START_TIME,
+              1,
               listOf(
                   buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
                   buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
               ),
-          changedTouches =
               listOf(
                   buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
                   buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
               ),
-      ),
-      buildGestureEvent(
-          SURFACE_ID,
-          TARGET_VIEW_ID,
-          2f,
-          1f,
-          GESTURE_START_TIME,
-          1,
-          listOf(
-              buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-              buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
           ),
-          listOf(
-              buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 2f, GESTURE_START_TIME, 0),
-              buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+          /*
+           * CANCEL event:
+           * {
+           *   touch: 0,
+           *   touches: [],
+           *   changed: [touch0, touch1]
+           * }
+           * {
+           *   touch: 1,
+           *   touches: [],
+           *   changed: [touch0, touch1]
+           * }
+           */
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 1f,
+              locationY = 3f,
+              time = GESTURE_START_TIME,
+              pointerId = 0,
+              touches = emptyList(),
+              changedTouches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
           ),
-      ),
-      /*
-       * CANCEL event:
-       * {
-       *   touch: 0,
-       *   touches: [],
-       *   changed: [touch0, touch1]
-       * }
-       * {
-       *   touch: 1,
-       *   touches: [],
-       *   changed: [touch0, touch1]
-       * }
-       */
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 1f,
-          locationY = 3f,
-          time = GESTURE_START_TIME,
-          pointerId = 0,
-          touches = emptyList(),
-          changedTouches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-      ),
-      buildGestureEvent(
-          surfaceId = SURFACE_ID,
-          viewTag = TARGET_VIEW_ID,
-          locationX = 2f,
-          locationY = 1f,
-          time = GESTURE_START_TIME,
-          pointerId = 1,
-          touches = emptyList(),
-          changedTouches =
-              listOf(
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0),
-                  buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
-              ),
-      ),
-  )
+          buildGestureEvent(
+              surfaceId = SURFACE_ID,
+              viewTag = TARGET_VIEW_ID,
+              locationX = 2f,
+              locationY = 1f,
+              time = GESTURE_START_TIME,
+              pointerId = 1,
+              touches = emptyList(),
+              changedTouches =
+                  listOf(
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 1f, 3f, GESTURE_START_TIME, 0),
+                      buildGesture(SURFACE_ID, TARGET_VIEW_ID, 2f, 1f, GESTURE_START_TIME, 1),
+                  ),
+          ),
+      )
 
   private lateinit var eventDispatcher: EventDispatcher
   private lateinit var eventEmitter: FabricEventEmitter
@@ -504,7 +533,14 @@ class TouchEventDispatchTest {
     metrics.density = 1f
     DisplayMetricsHolder.setScreenDisplayMetrics(metrics)
 
-    val reactContext = ReactTestHelper.createCatalystContextForTest()
+    val reactContext = ReactTestHelper.createTestReactApplicationContext()
+    val uiQueueThread: MessageQueueThread = mock()
+    whenever(uiQueueThread.isOnThread()).thenReturn(true)
+    val queueConfig: ReactQueueConfiguration = mock()
+    whenever(queueConfig.getUIQueueThread()).thenReturn(uiQueueThread)
+    whenever(queueConfig.getNativeModulesQueueThread()).thenReturn(uiQueueThread)
+    whenever(queueConfig.getJSQueueThread()).thenReturn(uiQueueThread)
+    reactContext.initializeMessageQueueThreads(queueConfig)
 
     eventEmitter = mock()
     eventDispatcher = FabricEventDispatcher(reactContext, eventEmitter)
@@ -536,7 +572,7 @@ class TouchEventDispatchTest {
             anyInt(),
             anyLong(),
         )
-    assertThat(startMoveEndExpectedSequence).isEqualTo(argument.allValues)
+    assertThat(startMoveEndExpectedSequence).isEqualTo(argument.payloads())
   }
 
   @Test
@@ -556,7 +592,7 @@ class TouchEventDispatchTest {
             anyInt(),
             anyLong(),
         )
-    assertThat(startMoveCancelExpectedSequence).isEqualTo(argument.allValues)
+    assertThat(startMoveCancelExpectedSequence).isEqualTo(argument.payloads())
   }
 
   @Test
@@ -576,7 +612,7 @@ class TouchEventDispatchTest {
             anyInt(),
             anyLong(),
         )
-    assertThat(startPointerMoveUpExpectedSequence).isEqualTo(argument.allValues)
+    assertThat(startPointerMoveUpExpectedSequence).isEqualTo(argument.payloads())
   }
 
   private fun createTouchEvent(
@@ -673,6 +709,10 @@ class TouchEventDispatchTest {
         }
   }
 }
+
+/** The contents of the captured payloads, which are shadowed native maps. */
+private fun ArgumentCaptor<WritableMap>.payloads(): List<JavaOnlyMap> =
+    allValues.map { Shadow.extract<ShadowNativeMap>(it).backingMap }
 
 private fun IntArray.toPointerProperties(): Array<PointerProperties> =
     this.map { PointerProperties().apply { id = it } }.toTypedArray()

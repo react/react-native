@@ -10,6 +10,7 @@
 
 import type {SectionData} from '../types/RNTesterTypes';
 
+import {maxContentWidthStyle} from './RNTesterLayout';
 import {RNTesterThemeContext} from './RNTesterTheme';
 
 const RNTesterListFilters = require('./RNTesterListFilters');
@@ -24,11 +25,12 @@ const {
 } = require('react-native');
 
 type Props<T> = {
-  filter: Function,
-  render: Function,
+  filter: any,
+  render: any,
   disableSearch?: boolean,
   testID?: string,
   hideFilterPills?: boolean,
+  bottomInset?: number,
   page: 'examples_page' | 'components_page',
   sections: ReadonlyArray<SectionData<T>>,
   ...
@@ -90,6 +92,14 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
     if (this.props.page === 'examples_page') {
       return (
         <ScrollView
+          contentContainerStyle={
+            this.props.bottomInset != null
+              ? {paddingBottom: this.props.bottomInset}
+              : undefined
+          }
+          automaticallyAdjustContentInsets={
+            this.props.bottomInset != null ? false : undefined
+          }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive">
           {this.props.render({filteredSections})}
@@ -118,7 +128,7 @@ class RNTesterExampleFilter<T> extends React.Component<Props<T>, State> {
                       : theme.BackgroundColor,
                 },
               ]}>
-              <View style={styles.textInputStyle}>
+              <View style={[styles.textInputStyle, maxContentWidthStyle]}>
                 <Image
                   source={require('../assets/search-icon.png')}
                   style={styles.searchIcon}

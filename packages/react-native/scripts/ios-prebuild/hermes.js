@@ -8,8 +8,14 @@
  * @format
  */
 
-const {createLogger, getMavenRepositoryUrls} = require('./utils');
-const {execSync} = require('node:child_process');
+const {validateHermesVersion} = require('./hermes-version');
+const {
+  createLogger,
+  getMavenRepositoryUrls,
+  isMavenArtifactVersionPublished,
+} = require('./utils');
+const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const stream = require('node:stream');
@@ -69,6 +75,8 @@ async function prepareHermesArtifactsAsync(
       resolvedVersion = hermesVersion;
     }
 
+    resolvedVersion = validateHermesVersion(resolvedVersion);
+
     // Check if the Hermes artifacts are already downloaded
     if (
       checkExistingVersion(
@@ -97,7 +105,7 @@ async function prepareHermesArtifactsAsync(
   }
 
   // Extract the tar.gz
-  execSync(`tar -xzf "${localPath}" -C "${artifactsPath}"`, {
+  execFileSync('tar', ['-xzf', localPath, '-C', artifactsPath], {
     stdio: 'inherit',
   });
 
@@ -113,6 +121,7 @@ async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
   // TODO: rename 'latest-v1' to 'latest' once V1 is the only Hermes on npm
   const npmResponse /*: Response */ = await fetch(
     'https://registry.npmjs.org/hermes-compiler/latest-v1',
+    {signal: AbortSignal.timeout(60000)},
   );
 
   if (!npmResponse.ok) {
@@ -122,7 +131,7 @@ async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
   }
 
   const json = await npmResponse.json();
-  const latestVersion = json.version;
+  const latestVersion = validateHermesVersion(json.version);
   hermesLog(`Using version ${latestVersion}`);
   return latestVersion;
 }
@@ -188,22 +197,14 @@ function hermesEngineTarballEnvvarDefined() /*: boolean */ {
   return !!process.env.HERMES_ENGINE_TARBALL_PATH;
 }
 
-async function getTarballUrl(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-) /*: Promise<string> */ {
-  const existingUrl = await findExistingTarballUrl(version, buildType);
-  if (existingUrl != null) {
-    return existingUrl;
-  }
-
-  return getTarballUrls(version, buildType)[0];
-}
-
 async function findExistingTarballUrl(
   version /*: string */,
   buildType /*: BuildFlavor */,
 ) /*: Promise<?string> */ {
+  if (!isMavenArtifactVersionPublished(version)) {
+    return null;
+  }
+
   const candidates = getTarballUrls(version, buildType);
   for (const url of candidates) {
     if (await hermesArtifactExists(url)) {
@@ -237,6 +238,7 @@ async function hermesArtifactExists(
 
   try {
     const response /*: Response */ = await fetch(tarballUrl, {
+      signal: AbortSignal.timeout(60000),
       method: 'HEAD',
     });
 
@@ -310,8 +312,6 @@ async function downloadPrebuildTarball(
   buildType /*: BuildFlavor */,
   artifactsPath /*: string*/,
 ) /*: Promise<string> */ {
-  const url = await getTarballUrl(version, buildType);
-  hermesLog(`Using release tarball from URL: ${url}`);
   return downloadStableHermes(version, buildType, artifactsPath);
 }
 
@@ -320,8 +320,24 @@ async function downloadStableHermes(
   buildType /*: BuildFlavor */,
   artifactsPath /*: string */,
 ) /*: Promise<string> */ {
-  const tarballUrl = await getTarballUrl(version, buildType);
-  return downloadHermesTarball(tarballUrl, version, buildType, artifactsPath);
+  const failures = [];
+  for (const tarballUrl of getTarballUrls(version, buildType)) {
+    try {
+      return await downloadHermesTarball(
+        tarballUrl,
+        version,
+        buildType,
+        artifactsPath,
+      );
+    } catch (error) {
+      failures.push(error.message);
+      hermesLog(`Could not verify ${tarballUrl}; trying the next repository.`);
+    }
+  }
+  abort(
+    `No repository supplied a verified Hermes archive: ${failures.join('; ')}`,
+  );
+  return '';
 }
 
 /**
@@ -341,9 +357,16 @@ async function downloadHermesTarball(
     const tmpFile = `${artifactsPath}/hermes-ios.download`;
     try {
       fs.mkdirSync(artifactsPath, {recursive: true});
+      if (!isMavenArtifactVersionPublished(version)) {
+        throw new Error(
+          `Maven artifacts are not published for the development version ${version}`,
+        );
+      }
       hermesLog(`Downloading Hermes tarball from ${tarballUrl}`);
 
-      const response /*: Response */ = await fetch(tarballUrl);
+      const response /*: Response */ = await fetch(tarballUrl, {
+        signal: AbortSignal.timeout(120000),
+      });
 
       if (!response.ok) {
         throw new Error(
@@ -351,17 +374,37 @@ async function downloadHermesTarball(
         );
       }
 
-      // Create a write stream to the temporary file
-      const fileStream = fs.createWriteStream(tmpFile);
-
       // Use Node.js stream pipeline to safely pipe the response body to the file
       if (response.body) {
+        const fileStream = fs.createWriteStream(tmpFile);
         await pipeline(response.body, fileStream);
       } else {
         // For older fetch implementations that don't support response.body as a stream
         const buffer = await response.arrayBuffer();
 
         fs.writeFileSync(tmpFile, Buffer.from(buffer));
+      }
+
+      // Verify Maven's SHA-256 sidecar before committing or extracting the archive.
+      const checksumResponse /*: Response */ = await fetch(
+        `${tarballUrl}.sha256`,
+        {
+          signal: AbortSignal.timeout(60000),
+        },
+      );
+      if (!checksumResponse.ok) {
+        throw new Error(
+          `Failed to download Hermes checksum: ${checksumResponse.status}`,
+        );
+      }
+      const expectedChecksum = (await checksumResponse.text()).trim();
+      if (!/^[a-fA-F0-9]{64}$/.test(expectedChecksum)) {
+        throw new Error('Invalid Hermes SHA-256 checksum');
+      }
+      const hash = createHash('sha256');
+      await pipeline(fs.createReadStream(tmpFile), hash);
+      if (hash.digest('hex') !== expectedChecksum.toLowerCase()) {
+        throw new Error('Hermes archive SHA-256 checksum mismatch');
       }
 
       // Move the temporary file to the destination path

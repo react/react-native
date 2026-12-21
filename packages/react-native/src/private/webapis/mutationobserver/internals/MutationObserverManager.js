@@ -19,9 +19,8 @@
  */
 
 import type ReactNativeElement from '../../dom/nodes/ReactNativeElement';
-import type MutationObserver, {
-  MutationObserverCallback,
-} from '../MutationObserver';
+import type MutationObserver from '../MutationObserver';
+import type {MutationObserverCallback} from '../MutationObserver';
 import type MutationRecord from '../MutationRecord';
 
 import {trace} from '../../../../../Libraries/Performance/Systrace';
@@ -188,6 +187,7 @@ function doNotifyMutationObservers(): void {
     try {
       callback.call(observer, entriesForObserver, observer);
     } catch (error) {
+      // TODO: Use reportError once it is available and does not crash the app.
       console.error(error);
     }
   }

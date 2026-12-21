@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/PrivateGuard.h>
 
 #include <react/renderer/components/text/ParagraphShadowNode.h>
 
@@ -28,6 +28,17 @@ class SelectableParagraphShadowNode : public ParagraphShadowNode {
   static ComponentHandle Handle()
   {
     return ComponentHandle(Name());
+  }
+
+  static ShadowNodeTraits BaseTraits()
+  {
+    auto traits = ParagraphShadowNode::BaseTraits();
+#ifdef ANDROID
+    // Selectable text is always rendered by `ReactTextView`, which can't mount
+    // views inside of it.
+    traits.unset(ShadowNodeTraits::Trait::FormsStackingContext);
+#endif
+    return traits;
   }
 };
 

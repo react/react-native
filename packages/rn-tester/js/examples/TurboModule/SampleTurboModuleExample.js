@@ -11,16 +11,20 @@
 import type {EventSubscription, RootTag} from 'react-native';
 
 import RNTesterText from '../../components/RNTesterText';
+import NativeSampleTurboModule, {EnumInt} from './NativeSampleTurboModule';
 import styles from './TurboModuleExampleCommon';
 import * as React from 'react';
-import {FlatList, RootTagContext, TouchableOpacity, View} from 'react-native';
-import NativeSampleTurboModule, {
-  EnumInt,
-} from 'react-native/Libraries/TurboModule/samples/NativeSampleTurboModule';
+import {
+  FlatList,
+  Platform,
+  RootTagContext,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 type State = {
   testResults: {
-    [string]: {
+    [key: string]: {
       type: string,
       value: unknown,
       ...
@@ -68,6 +72,8 @@ type ErrorExamples =
   | 'getObjectAssert'
   | 'promiseAssert'
   | 'installJSIBindings';
+
+type AndroidExamples = 'requestSamplePermission';
 
 class SampleTurboModuleExample extends React.Component<{}, State> {
   static contextType: React.Context<RootTag> = RootTagContext;
@@ -176,8 +182,22 @@ class SampleTurboModuleExample extends React.Component<{}, State> {
     installJSIBindings: () => global.__SampleTurboModuleJSIBindings,
   };
 
+  // $FlowFixMe[missing-local-annot]
+  _androidTests = {
+    requestSamplePermission: async () => {
+      try {
+        const isGranted =
+          await NativeSampleTurboModule.requestSamplePermission?.();
+        this._setResult('requestSamplePermission', isGranted);
+      } catch (e) {
+        this._setResult('requestSamplePermission', e.message);
+        return e.message;
+      }
+    },
+  };
+
   _setResult(
-    name: Examples | ErrorExamples,
+    name: Examples | ErrorExamples | AndroidExamples,
     result:
       | $FlowFixMe
       | void
@@ -192,9 +212,6 @@ class SampleTurboModuleExample extends React.Component<{}, State> {
     this.setState(({testResults}) => ({
       testResults: {
         ...testResults,
-        /* $FlowFixMe[invalid-computed-prop] (>=0.111.0 site=react_native_fb)
-         * This comment suppresses an error found when Flow v0.111 was
-         * deployed. To see the error, delete this comment and run Flow. */
         [name]: {value: result, type: typeof result},
       },
     }));
@@ -260,7 +277,6 @@ class SampleTurboModuleExample extends React.Component<{}, State> {
             style={[styles.column, styles.button]}
             onPress={() =>
               Object.keys(this._tests).forEach(item =>
-                // $FlowFixMe[incompatible-type]
                 this._setResult(item, this._tests[item]()),
               )
             }>
@@ -277,7 +293,6 @@ class SampleTurboModuleExample extends React.Component<{}, State> {
           </TouchableOpacity>
         </View>
         <FlatList
-          // $FlowFixMe[incompatible-type]
           data={Object.keys(this._tests)}
           keyExtractor={item => item}
           renderItem={({item}: {item: Examples, ...}) => (
@@ -291,13 +306,40 @@ class SampleTurboModuleExample extends React.Component<{}, State> {
             </View>
           )}
         />
+        {Platform.OS === 'android' && (
+          <>
+            <View style={styles.item}>
+              <RNTesterText style={styles.buttonTextLarge}>
+                Activity result tests (Android)
+              </RNTesterText>
+            </View>
+            <FlatList
+              data={Object.keys(this._androidTests)}
+              keyExtractor={item => item}
+              renderItem={({item}: {item: AndroidExamples, ...}) => (
+                <View style={styles.item}>
+                  <TouchableOpacity
+                    style={[styles.column, styles.button]}
+                    onPress={e => this._androidTests[item]()}>
+                    <RNTesterText style={styles.buttonText}>
+                      {item}
+                    </RNTesterText>
+                  </TouchableOpacity>
+                  <View style={[styles.column]}>
+                    {/* $FlowFixMe[incompatible-type] */}
+                    {this._renderResult(item)}
+                  </View>
+                </View>
+              )}
+            />
+          </>
+        )}
         <View style={styles.item}>
           <RNTesterText style={styles.buttonTextLarge}>
             Report errors tests
           </RNTesterText>
         </View>
         <FlatList
-          // $FlowFixMe[incompatible-type]
           data={Object.keys(this._errorTests)}
           keyExtractor={item => item}
           renderItem={({item}: {item: ErrorExamples, ...}) => (

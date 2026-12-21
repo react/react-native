@@ -7,12 +7,12 @@
 
 #pragma once
 
-#include <react/cxxstableapi/UmbrellaGuard.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/ComponentRegistry.h>
+#include <React/RendererCore.h>
 
 #include <jsi/jsi.h>
-
-#include <react/renderer/componentregistry/ComponentDescriptorFactory.h>
-#include <react/renderer/core/RawValue.h>
 
 namespace facebook::react {
 

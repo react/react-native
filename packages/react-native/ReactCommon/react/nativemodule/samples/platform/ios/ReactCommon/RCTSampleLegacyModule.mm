@@ -5,11 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#if !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)
+
 #import "RCTSampleLegacyModule.h"
 
-@implementation RCTSampleLegacyModule {
-  RCTBridge *_bridge;
-}
+@implementation RCTSampleLegacyModule
 
 // Backward-compatible export
 RCT_EXPORT_MODULE()
@@ -18,11 +18,6 @@ RCT_EXPORT_MODULE()
 + (BOOL)requiresMainQueueSetup
 {
   return YES;
-}
-
-- (void)setBridge:(RCTBridge *)bridge
-{
-  _bridge = bridge;
 }
 
 - (dispatch_queue_t)methodQueue
@@ -209,3 +204,5 @@ RCT_EXPORT_METHOD(
 }
 
 @end
+
+#endif // !defined(RCT_REMOVE_LEGACY_MODULE_INTEROP) || !defined(RCT_REMOVE_LEGACY_COMPONENT_INTEROP)

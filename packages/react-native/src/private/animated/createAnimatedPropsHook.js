@@ -16,7 +16,6 @@ import AnimatedProps from '../../../Libraries/Animated/nodes/AnimatedProps';
 import AnimatedValue from '../../../Libraries/Animated/nodes/AnimatedValue';
 import {isPublicInstance as isFabricPublicInstance} from '../../../Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstanceUtils';
 import {RootTagContext} from '../../../Libraries/ReactNative/RootTag';
-import useRefEffect from '../../../Libraries/Utilities/useRefEffect';
 import warnOnce from '../../../Libraries/Utilities/warnOnce';
 import * as ReactNativeFeatureFlags from '../featureflags/ReactNativeFeatureFlags';
 import {createAnimatedPropsMemoHook} from './createAnimatedPropsMemoHook';
@@ -57,7 +56,7 @@ export default function createAnimatedPropsHook(
   ): [ReducedProps<TProps>, React.RefCallback<TInstance>] {
     const [, scheduleUpdate] = useReducer<number, void>(count => count + 1, 0);
     const onUpdateRef = useRef<UpdateCallback | null>(null);
-    const timerRef = useRef<TimeoutID | null>(null);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const rootTag = useContext(RootTagContext);
 
@@ -73,13 +72,6 @@ export default function createAnimatedPropsHook(
     );
 
     useEffect(() => {
-      // Animated queue flush is handled deterministically in setImmediate for the following feature flags:
-      // cxxNativeAnimatedEnabled
-      if (!NativeAnimatedHelper.shouldSignalBatch) {
-        // If multiple components call `flushQueue`, the first one will flush the
-        // queue and subsequent ones will do nothing.
-        NativeAnimatedHelper.API.flushQueue();
-      }
       let drivenAnimationEndedListener: ?EventSubscription = null;
       if (node.__isNative) {
         drivenAnimationEndedListener =
@@ -112,10 +104,16 @@ export default function createAnimatedPropsHook(
     // But there is no way to transparently compose three separate callback refs,
     // so we just combine them all into one for now.
     const refEffect = useCallback(
-      (instance: TInstance) => {
+      (instance: TInstance | null) => {
+        // React only adopts the returned cleanup if this callback returns
+        // normally, so it falls back to re-invoking it with null to detach if a
+        // previous call threw.
+        if (instance == null) {
+          return;
+        }
+
         // NOTE: This may be called more often than necessary (e.g. when `props`
         // changes), but `setNativeView` already optimizes for that.
-        // $FlowFixMe[incompatible-type]
         node.setNativeView(instance);
 
         // NOTE: When using the JS animation driver, this callback is called on
@@ -132,13 +130,6 @@ export default function createAnimatedPropsHook(
           if (node.__isNative) {
             // Check 2: this is an animation driven by native.
             // In native driven animations, this callback is only called once the animation completes.
-            const shouldRemoveJsSync =
-              ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
-            if (isFabricNode && !shouldRemoveJsSync) {
-              // Call `scheduleUpdate` to synchronise Fiber and Shadow tree.
-              // Must not be called in Paper.
-              scheduleUpdate();
-            }
             return;
           }
 
@@ -163,7 +154,6 @@ export default function createAnimatedPropsHook(
 
           if (!isFabricNode) {
             // Check 4: this is a paper instance, call setNativeProps.
-            // $FlowFixMe[not-a-function] - Assume it's still a function.
             // $FlowFixMe[incompatible-use]
             return instance.setNativeProps(node.__getAnimatedValue());
           }
@@ -178,7 +168,6 @@ export default function createAnimatedPropsHook(
           // This is a Fabric instance and setNativeProps is supported.
 
           // $FlowFixMe[not-a-function] - Assume it's still a function.
-          // $FlowFixMe[incompatible-use]
           instance.setNativeProps(node.__getAnimatedValue());
 
           // Keeping state of Fiber tree and Shadow tree in sync.
@@ -224,9 +213,8 @@ export default function createAnimatedPropsHook(
       },
       [node],
     );
-    const callbackRef = useRefEffect<TInstance>(refEffect);
 
-    return [reduceAnimatedProps<TProps>(node, props), callbackRef];
+    return [reduceAnimatedProps<TProps>(node, props), refEffect];
   };
 }
 

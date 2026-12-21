@@ -19,9 +19,11 @@
 #include <functional>
 #include <memory>
 #include <semaphore>
+#include <string>
 #include <thread>
 #include <unordered_set>
 #include <variant>
+#include <vector>
 
 #include "StubClock.h"
 #include "StubErrorUtils.h"
@@ -34,24 +36,15 @@ using namespace std::chrono_literals;
 class RuntimeSchedulerTestFeatureFlags
     : public ReactNativeFeatureFlagsDefaults {
  public:
-  explicit RuntimeSchedulerTestFeatureFlags(
-      bool enableEventLoop,
-      bool enableRuntimeSchedulerQueueClearingOnError = false)
-      : enableEventLoop_(enableEventLoop),
-        enableRuntimeSchedulerQueueClearingOnError_(
-            enableRuntimeSchedulerQueueClearingOnError) {}
+  explicit RuntimeSchedulerTestFeatureFlags(bool enableEventLoop)
+      : enableEventLoop_(enableEventLoop) {}
 
   bool enableBridgelessArchitecture() override {
     return enableEventLoop_;
   }
 
-  bool enableRuntimeSchedulerQueueClearingOnError() override {
-    return enableRuntimeSchedulerQueueClearingOnError_;
-  }
-
  private:
   bool enableEventLoop_;
-  bool enableRuntimeSchedulerQueueClearingOnError_;
 };
 
 class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
@@ -97,12 +90,10 @@ class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
     ReactNativeFeatureFlags::dangerouslyReset();
   }
 
-  void setUpFeatureFlags(
-      bool enableRuntimeSchedulerQueueClearingOnError = false) {
+  void setUpFeatureFlags() {
     ReactNativeFeatureFlags::dangerouslyReset();
     ReactNativeFeatureFlags::override(
-        std::make_unique<RuntimeSchedulerTestFeatureFlags>(
-            GetParam(), enableRuntimeSchedulerQueueClearingOnError));
+        std::make_unique<RuntimeSchedulerTestFeatureFlags>(GetParam()));
   }
 
   jsi::Function createHostFunctionFromLambda(
@@ -120,6 +111,20 @@ class RuntimeSchedulerTest : public testing::TestWithParam<bool> {
           auto didUserCallbackTimeout = arguments[0].getBool();
           return callback(didUserCallbackTimeout);
         });
+  }
+
+  void enqueueMicrotask(std::function<void(jsi::Runtime&)> callback) {
+    auto microtask = jsi::Function::createFromHostFunction(
+        *runtime_,
+        jsi::PropNameID::forAscii(*runtime_, "testMicrotask"),
+        0,
+        [callback = std::move(callback)](
+            jsi::Runtime& runtime, const jsi::Value&, const jsi::Value*, size_t)
+            -> jsi::Value {
+          callback(runtime);
+          return jsi::Value::undefined();
+        });
+    runtime_->queueMicrotask(microtask);
   }
 
   uint hostFunctionCallCount_{};
@@ -925,8 +930,6 @@ TEST_P(RuntimeSchedulerTest, clearsQueuesOnError) {
     return;
   }
 
-  setUpFeatureFlags(/*enableRuntimeSchedulerQueueClearingOnError=*/true);
-
   bool didRunThrowingTask = false;
   bool didRunQueuedTask = false;
   bool didRunRenderingUpdate = false;
@@ -956,6 +959,48 @@ TEST_P(RuntimeSchedulerTest, clearsQueuesOnError) {
   EXPECT_FALSE(didRunQueuedTask);
   EXPECT_FALSE(didRunRenderingUpdate);
   EXPECT_EQ(stubQueue_->size(), 0);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+}
+
+TEST_P(RuntimeSchedulerTest, clearQueuesAllowsTaskDestructorsToScheduleTasks) {
+  // Only for event loop
+  if (!GetParam()) {
+    return;
+  }
+
+  bool didRunScheduledFromDestructor = false;
+
+  auto scheduleTask = [&]() {
+    runtimeScheduler_->scheduleTask(
+        SchedulerPriority::NormalPriority, [&](jsi::Runtime& /*runtime*/) {
+          didRunScheduledFromDestructor = true;
+        });
+  };
+  // Schedules a task when it is destroyed.
+  auto scheduleOnDestroy =
+      std::make_shared<OnScopeExit<decltype(scheduleTask)>>(
+          std::move(scheduleTask));
+
+  auto throwingCallback =
+      createHostFunctionFromLambda([&](bool /*unused*/) -> jsi::Value {
+        throw jsi::JSError(*runtime_, "Test error");
+      });
+
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::ImmediatePriority, std::move(throwingCallback));
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::LowPriority,
+      [scheduleOnDestroy =
+           std::move(scheduleOnDestroy)](jsi::Runtime& /*runtime*/) {});
+
+  EXPECT_EQ(stubQueue_->size(), 1);
+
+  // The throwing task clears the queues, which destroys the low priority task
+  // and runs its capture's destructor. That must not deadlock, and the task it
+  // schedules must still run.
+  stubQueue_->tick();
+
+  EXPECT_TRUE(didRunScheduledFromDestructor);
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
 }
 
@@ -1470,7 +1515,9 @@ TEST_P(RuntimeSchedulerTest, reportsLongTasksWithYielding) {
 class StubResizeObserverDelegate
     : public RuntimeSchedulerResizeObserverDelegate {
  public:
-  void runResizeObservations(jsi::Runtime& runtime) override {
+  void runResizeObservations(
+      jsi::Runtime& runtime,
+      const CallbackInvoker& invokeCallback) override {
     callCount++;
     lastRuntime = &runtime;
 
@@ -1482,7 +1529,7 @@ class StubResizeObserverDelegate
     OnScopeExit onExit([this]() { concurrentInvocationCount--; });
 
     if (onRunResizeObservations != nullptr) {
-      onRunResizeObservations(runtime);
+      invokeCallback([&]() { onRunResizeObservations(runtime); });
     }
   }
 
@@ -1820,7 +1867,78 @@ TEST_P(RuntimeSchedulerTest, resizeObservationsSchedulingWorkDoesNotReenter) {
   EXPECT_EQ(secondResizeObservationsPosition, 4);
 }
 
-TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
+TEST_P(
+    RuntimeSchedulerTest,
+    resizeObserverMicrotasksRunBeforeRenderingUpdates) {
+  if (!GetParam()) {
+    return;
+  }
+
+  std::vector<std::string> events;
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations = [&](jsi::Runtime&) {
+    events.emplace_back("callback:start");
+    enqueueMicrotask([&](jsi::Runtime&) { events.emplace_back("microtask"); });
+    events.emplace_back("callback:end");
+  };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime&) {
+        events.emplace_back("task");
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { events.emplace_back("rendering update"); });
+      });
+
+  stubQueue_->tick();
+
+  const std::vector<std::string> expected{
+      "task",
+      "callback:start",
+      "callback:end",
+      "microtask",
+      "rendering update"};
+  EXPECT_EQ(events, expected);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, fatalResizeObserverMicrotasksDiscardPendingWork) {
+  if (!GetParam()) {
+    return;
+  }
+
+  std::vector<std::string> events;
+  StubResizeObserverDelegate resizeObserverDelegate;
+  resizeObserverDelegate.onRunResizeObservations = [&](jsi::Runtime&) {
+    if (resizeObserverDelegate.callCount > 1) {
+      return;
+    }
+    events.emplace_back("callback");
+    enqueueMicrotask([&](jsi::Runtime& runtime) {
+      events.emplace_back("throwing microtask");
+      throw jsi::JSError(runtime, "ResizeObserver microtask error");
+    });
+    enqueueMicrotask(
+        [&](jsi::Runtime&) { events.emplace_back("later microtask"); });
+    runtimeScheduler_->scheduleTask(
+        SchedulerPriority::NormalPriority,
+        [&](jsi::Runtime&) { events.emplace_back("later task"); });
+  };
+  runtimeScheduler_->setResizeObserverDelegate(&resizeObserverDelegate);
+  runtimeScheduler_->scheduleTask(
+      SchedulerPriority::NormalPriority, [&](jsi::Runtime&) {
+        runtimeScheduler_->scheduleRenderingUpdate(
+            0, [&]() { events.emplace_back("rendering update"); });
+      });
+
+  stubQueue_->tick();
+
+  const std::vector<std::string> expected{"callback", "throwing microtask"};
+  EXPECT_EQ(events, expected);
+  EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
+  EXPECT_EQ(stubQueue_->size(), 0);
+}
+
+TEST_P(RuntimeSchedulerTest, fatalErrorInResizeObservationsStopsRendering) {
   // Only for event loop
   if (!GetParam()) {
     return;
@@ -1846,12 +1964,11 @@ TEST_P(RuntimeSchedulerTest, errorInResizeObservationsDoesNotStopUpdate) {
 
   stubQueue_->tick();
 
-  // Delivering observations to JS synchronously happens outside the error
-  // boundary of the task, so the step handles the error itself and carries on.
+  // Fatal handling can destroy delegates; no later rendering phase may run.
   EXPECT_EQ(stubErrorUtils_->getReportFatalCallCount(), 1);
   EXPECT_EQ(resizeObserverDelegate.callCount, 1);
-  EXPECT_EQ(intersectionObserverDelegate.callCount, 1);
-  EXPECT_TRUE(didRunRenderingUpdate);
+  EXPECT_EQ(intersectionObserverDelegate.callCount, 0);
+  EXPECT_FALSE(didRunRenderingUpdate);
   EXPECT_EQ(stubQueue_->size(), 0);
 }
 

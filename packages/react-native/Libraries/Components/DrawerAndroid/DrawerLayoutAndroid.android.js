@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -46,6 +46,7 @@ class DrawerLayoutAndroid
   extends React.Component<DrawerLayoutAndroidProps, DrawerLayoutAndroidState>
   implements DrawerLayoutAndroidMethods
 {
+  // $FlowFixMe[unsafe-getters-setters]
   static get positions(): unknown {
     console.warn(
       'Setting DrawerLayoutAndroid drawerPosition using `DrawerLayoutAndroid.positions` is deprecated. Instead pass the string value "left" or "right"',
@@ -123,7 +124,6 @@ class DrawerLayoutAndroid
    * LTI update could not be added via codemod */
   _onDrawerSlide = event => {
     if (this.props.onDrawerSlide) {
-      // $FlowFixMe[unused-promise]
       this.props.onDrawerSlide(event);
     }
     if (this.props.keyboardDismissMode === 'on-drag') {
@@ -204,7 +204,7 @@ class DrawerLayoutAndroid
     );
   }
 
-  setNativeProps(nativeProps: Object) {
+  setNativeProps(nativeProps: {...}) {
     nullthrows(this._nativeRef.current).setNativeProps(nativeProps);
   }
 }

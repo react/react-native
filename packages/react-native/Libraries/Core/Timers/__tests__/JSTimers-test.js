@@ -31,8 +31,7 @@ describe('JSTimers', () => {
   });
 
   afterEach(() => {
-    // $FlowFixMe[prop-missing]
-    console.warn.mockRestore();
+    jest.mocked(console.warn).mockRestore();
   });
 
   it('should call function with setTimeout', () => {

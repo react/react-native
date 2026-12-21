@@ -14,11 +14,9 @@ import typeof XMLHttpRequestT from '../../../../../Libraries/Network/XMLHttpRequ
 
 const XMLHttpRequest: XMLHttpRequestT =
   require('../../../../../Libraries/Network/XMLHttpRequest').default;
-// $FlowFixMe[method-unbinding]
+
 const originalXHROpen = XMLHttpRequest.prototype.open;
-// $FlowFixMe[method-unbinding]
 const originalXHRSend = XMLHttpRequest.prototype.send;
-// $FlowFixMe[method-unbinding]
 const originalXHRSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
 
 type XHRInterceptorOpenCallback = (
@@ -122,6 +120,8 @@ const XHRInterceptor = {
       if (openCallback) {
         openCallback(method, url, this);
       }
+      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+       * unsoundness in flow */
       originalXHROpen.apply(this, arguments);
     };
 
@@ -136,6 +136,8 @@ const XHRInterceptor = {
       if (requestHeaderCallback) {
         requestHeaderCallback(header, value, this);
       }
+      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+       * unsoundness in flow */
       originalXHRSetRequestHeader.apply(this, arguments);
     };
 
@@ -190,6 +192,8 @@ const XHRInterceptor = {
           false,
         );
       }
+      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+       * unsoundness in flow */
       originalXHRSend.apply(this, arguments);
     };
     isInterceptorEnabled = true;

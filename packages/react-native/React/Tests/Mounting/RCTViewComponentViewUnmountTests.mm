@@ -8,6 +8,9 @@
 #import <React/RCTAssert.h>
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
+#import <react/renderer/components/view/ViewProps.h>
+
+using namespace facebook::react;
 
 @interface RCTViewComponentViewUnmountTests : XCTestCase
 @end
@@ -81,6 +84,51 @@ static NSString *RCTUnmountAndReportAssert(
   XCTAssertNotNil(message);
   XCTAssertFalse([message containsString:@"out of bounds"]);
   XCTAssertNotEqualObjects(thrownName, NSRangeException);
+}
+
+// When a zero-sized view stops needing its clipping container, layer
+// invalidation returns early and does not move the children out of it. Unmount
+// must reconcile the container before checking the child's parent.
+- (void)testUnmountReconcilesStaleContainerAtZeroSize
+{
+  RCTViewComponentView *parent = [[RCTViewComponentView alloc] initWithFrame:CGRectZero];
+  auto clippingProps = std::make_shared<ViewProps>();
+  clippingProps->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  clippingProps->outlineWidth = 1;
+  [parent updateProps:clippingProps oldProps:parent.props];
+  [parent finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  RCTViewComponentView *child = [RCTViewComponentView new];
+  [parent mountChildComponentView:child index:0];
+  UIView *previousContainer = child.superview;
+  XCTAssertNotEqual(previousContainer, parent);
+  XCTAssertNotNil(previousContainer);
+
+  [parent updateProps:std::make_shared<ViewProps>() oldProps:parent.props];
+  [parent finalizeUpdates:RNComponentViewUpdateMaskAll];
+  XCTAssertTrue(CGSizeEqualToSize(parent.bounds.size, CGSizeZero));
+  XCTAssertEqual(child.superview, previousContainer);
+
+  NSString *message = nil;
+  NSString *thrownName = RCTUnmountAndReportAssert(parent, child, 0, &message);
+
+  XCTAssertNil(message, @"Container migration must precede the ownership check");
+  XCTAssertNil(thrownName);
+  XCTAssertNil(child.superview);
+  XCTAssertNil(previousContainer.superview, @"The stale container must be removed");
+}
+
+- (void)testUnmountStillReportsChildMountedUnderAnotherParent
+{
+  RCTViewComponentView *parent = [RCTViewComponentView new];
+  RCTViewComponentView *otherParent = [RCTViewComponentView new];
+  RCTViewComponentView *child = [RCTViewComponentView new];
+  [otherParent mountChildComponentView:child index:0];
+
+  NSString *message = nil;
+  RCTUnmountAndReportAssert(parent, child, 0, &message);
+
+  XCTAssertTrue([message containsString:@"mounted inside a different view"]);
 }
 
 @end

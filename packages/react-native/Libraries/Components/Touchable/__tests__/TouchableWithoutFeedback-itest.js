@@ -12,11 +12,13 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {AccessibilityProps} from 'react-native';
 
+import accessibilityPropsSuite, {
+  rolePropSuite,
+} from '../../../../src/private/__tests__/utilities/accessibilityPropsSuite';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {Text, TouchableWithoutFeedback, View} from 'react-native';
-import accessibilityPropsSuite from 'react-native/src/private/__tests__/utilities/accessibilityPropsSuite';
 
 describe('<TouchableWithoutFeedback>', () => {
   describe('props', () => {
@@ -47,6 +49,59 @@ describe('<TouchableWithoutFeedback>', () => {
     }
 
     accessibilityPropsSuite(ComponentWithAccessibilityProps);
+    rolePropSuite(ComponentWithAccessibilityProps);
+
+    describe('aria-label', () => {
+      it('is mapped to accessibilityLabel', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableWithoutFeedback aria-label="Close">
+              <View />
+            </TouchableWithoutFeedback>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(<rn-view accessibilityLabel="Close" />);
+      });
+
+      it('takes precedence over accessibilityLabel', () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableWithoutFeedback
+              aria-label="aria value"
+              accessibilityLabel="native value">
+              <View />
+            </TouchableWithoutFeedback>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(<rn-view accessibilityLabel="aria value" />);
+      });
+
+      it("keeps the child's own label when neither is set", () => {
+        const root = Fantom.createRoot();
+
+        Fantom.runTask(() => {
+          root.render(
+            <TouchableWithoutFeedback>
+              <View accessibilityLabel="child label" />
+            </TouchableWithoutFeedback>,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(<rn-view accessibilityLabel="child label" />);
+      });
+    });
 
     describe('disabled', () => {
       it('sets accessibilityState disabled to true', () => {
@@ -63,7 +118,7 @@ describe('<TouchableWithoutFeedback>', () => {
         expect(
           root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
         ).toEqual(
-          <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+          <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
         );
       });
 
@@ -81,7 +136,7 @@ describe('<TouchableWithoutFeedback>', () => {
         expect(
           root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
         ).toEqual(
-          <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+          <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
         );
       });
 
@@ -101,7 +156,7 @@ describe('<TouchableWithoutFeedback>', () => {
         expect(
           root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
         ).toEqual(
-          <rn-view accessibilityState="{disabled:true,selected:false,checked:Checked,busy:false,expanded:null}" />,
+          <rn-view accessibilityState="{disabled:true,selected:null,checked:Checked,busy:false,expanded:null}" />,
         );
       });
 
@@ -121,7 +176,7 @@ describe('<TouchableWithoutFeedback>', () => {
         expect(
           root.getRenderedOutput({props: ['accessibilityState']}).toJSX(),
         ).toEqual(
-          <rn-view accessibilityState="{disabled:true,selected:false,checked:None,busy:false,expanded:null}" />,
+          <rn-view accessibilityState="{disabled:true,selected:null,checked:None,busy:false,expanded:null}" />,
         );
       });
     });
@@ -141,7 +196,9 @@ describe('<TouchableWithoutFeedback>', () => {
         });
 
         expect(
-          nullthrows(root.document.documentElement.firstElementChild).tagName,
+          nullthrows(
+            nullthrows(root.document.documentElement).firstElementChild,
+          ).tagName,
         ).toBe('RN:Paragraph');
 
         Fantom.runTask(() => {
@@ -155,7 +212,9 @@ describe('<TouchableWithoutFeedback>', () => {
         });
 
         expect(
-          nullthrows(root.document.documentElement.firstElementChild).tagName,
+          nullthrows(
+            nullthrows(root.document.documentElement).firstElementChild,
+          ).tagName,
         ).toBe('RN:View');
       });
     });

@@ -7,13 +7,30 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 
 namespace facebook::react {
 
 class ReactNativeFeatureFlagsOverridesOSSStable : public ReactNativeFeatureFlagsDefaults {
  public:
+  bool enableImmediateUpdateModeForScrollContentView() override
+  {
+    return true;
+  }
+
+  bool optimizedAnimatedPropUpdates() override
+  {
+    return true;
+  }
+
   bool useNativeViewConfigsInBridgelessMode() override
+  {
+    return true;
+  }
+
+  bool useSharedAnimatedBackend() override
   {
     return true;
   }
