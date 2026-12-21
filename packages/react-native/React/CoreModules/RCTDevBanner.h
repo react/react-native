@@ -30,6 +30,19 @@ NS_ASSUME_NONNULL_BEGIN
     backgroundColor:(UIColor *)backgroundColor
       dismissButton:(BOOL)dismissButton;
 
+/**
+ * Shows the capsule, and its dimming where the banner dims the app, as a still image in the key window, for when the
+ * main thread is blocked and can't put the banner's window on screen, including from inside a Core Animation commit,
+ * where not even a flush of the current transaction reaches the screen. The image is drawn on the main thread and
+ * committed from a background queue, into a layer that each window gets when it becomes key while banners are in use;
+ * a window without one shows nothing. It doesn't animate or take touches, and sits below the status bar and other
+ * windows. The next show, -hide or -dismissImmediately removes it. Main queue only, and only when the main thread
+ * blocks right after it returns, such as from a debugger interrupt on JavaScript paused there: the background commit
+ * lays out anything the main thread marks as needing layout in the meantime, off the main thread, which UIKit doesn't
+ * allow.
+ */
+- (void)showSnapshotOfMessage:(NSString *)message color:(UIColor *)color backgroundColor:(UIColor *)backgroundColor;
+
 /** Replaces the text of the capsule on screen, for updates that arrive quickly such as progress. Main queue only. */
 - (void)updateMessage:(NSString *)message;
 
