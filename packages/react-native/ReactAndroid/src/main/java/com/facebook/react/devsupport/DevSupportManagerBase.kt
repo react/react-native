@@ -221,7 +221,8 @@ public abstract class DevSupportManagerBase(
       devLoadingViewManager = DefaultDevLoadingViewImplementation(reactInstanceDevHelper)
     }
     if (pausedInDebuggerOverlayManager == null) {
-      pausedInDebuggerOverlayManager = DefaultPausedInDebuggerOverlayManager(reactInstanceDevHelper)
+      pausedInDebuggerOverlayManager =
+          DefaultPausedInDebuggerOverlayManager(reactInstanceDevHelper, applicationContext)
     }
     if (
         ReactNativeNewArchitectureFeatureFlags.enableBridgelessArchitecture() &&
