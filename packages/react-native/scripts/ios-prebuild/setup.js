@@ -15,6 +15,10 @@ const {
 } = require('../codegen/generate-artifacts-executor/generateFBReactNativeSpecIOS');
 const {prepareHermesArtifactsAsync} = require('./hermes');
 const {
+  isPerfettoEnabled,
+  preparePerfettoArtifactsAsync,
+} = require('./perfetto');
+const {
   prepareReactNativeDependenciesArtifactsAsync,
 } = require('./reactNativeDependencies');
 const {createFolderIfNotExists, createLogger} = require('./utils');
@@ -44,6 +48,10 @@ async function setup(
   await prepareHermesArtifactsAsync(currentVersion, buildType);
 
   await prepareReactNativeDependenciesArtifactsAsync(currentVersion, buildType);
+
+  if (isPerfettoEnabled()) {
+    await preparePerfettoArtifactsAsync(buildFolder);
+  }
 
   // CODEGEN
   const codegenPath = path.join(root, '.build/codegen');

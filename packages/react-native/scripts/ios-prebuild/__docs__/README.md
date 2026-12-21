@@ -48,6 +48,24 @@ If no options are passed, the script executes all the steps in this order:
 | `--mergeable` | -     | boolean | -                                          | Build Release frameworks that Xcode can merge into the app executable. Release only, off by default |
 | `--help`      | -     | boolean | -                                          | Show help information                                                                               |
 
+### Perfetto tracing
+
+`RCT_ENABLE_PERFETTO=1` builds React Native with its Perfetto integration, which
+adds **Start Perfetto Trace** to the dev menu of Debug builds. The setup step
+downloads the Perfetto SDK into `.build/artifacts/perfetto/sdk`. `Package.swift`
+then compiles the SDK into `React.framework` and defines `WITH_PERFETTO` for
+React Native's targets. Set the variable for every step:
+
+```bash
+cd packages/react-native
+RCT_ENABLE_PERFETTO=1 node scripts/ios-prebuild -f Debug
+```
+
+The React core tarball is written to
+`.build/output/xcframeworks/Debug/React.xcframework.tar.gz`. A SwiftPM app uses
+it through `RN_CORE_TARBALL_PATH`; see
+[Perfetto traces](../../spm/__docs__/spm-scripts.md#perfetto-traces).
+
 ### Output Structure
 
 The build produces:
