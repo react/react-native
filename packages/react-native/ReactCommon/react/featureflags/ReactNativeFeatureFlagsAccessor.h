@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a43d7bceef5ec82e5f55492a41c25465>>
+ * @generated SignedSource<<9a191eb104764058769ad08ec0765373>>
  */
 
 /**
@@ -49,6 +49,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableBridgelessArchitecture();
   bool enableCppPropsIteratorSetter();
   bool enableCustomFocusSearchOnClippedElementsAndroid();
+  bool enableDedicatedInspectorQueueOnIOS();
   bool enableDestroyShadowTreeRevisionAsync();
   bool enableDirectSubtreeMutations();
   bool enableDoubleMeasurementFixAndroid();
@@ -152,7 +153,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 107> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 108> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -169,6 +170,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableBridgelessArchitecture_;
   std::atomic<std::optional<bool>> enableCppPropsIteratorSetter_;
   std::atomic<std::optional<bool>> enableCustomFocusSearchOnClippedElementsAndroid_;
+  std::atomic<std::optional<bool>> enableDedicatedInspectorQueueOnIOS_;
   std::atomic<std::optional<bool>> enableDestroyShadowTreeRevisionAsync_;
   std::atomic<std::optional<bool>> enableDirectSubtreeMutations_;
   std::atomic<std::optional<bool>> enableDoubleMeasurementFixAndroid_;
