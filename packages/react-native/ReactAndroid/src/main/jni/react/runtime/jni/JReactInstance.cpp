@@ -241,7 +241,8 @@ void JReactInstance::registerNatives() {
       makeNativeMethod(
           "getJavaScriptContext", JReactInstance::getJavaScriptContext),
       makeNativeMethod(
-          "unregisterFromInspector", JReactInstance::unregisterFromInspector),
+          "nativeUnregisterFromInspector",
+          JReactInstance::unregisterFromInspector),
   });
 }
 } // namespace facebook::react
