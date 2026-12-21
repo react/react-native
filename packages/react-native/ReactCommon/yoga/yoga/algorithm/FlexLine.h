@@ -11,6 +11,7 @@
 
 #include <yoga/Yoga.h>
 #include <yoga/algorithm/OrderedChildren.h>
+#include <yoga/event/event.h>
 #include <yoga/node/Node.h>
 
 namespace facebook::yoga {
@@ -81,5 +82,26 @@ FlexLine calculateFlexLine(
     OrderedChildren::Iterator& iterator,
     OrderedChildren::Iterator childrenEnd,
     size_t lineCount);
+
+void alignFlexLines(
+    yoga::Node* node,
+    const OrderedChildren& orderedChildren,
+    size_t lineCount,
+    FlexDirection mainAxis,
+    FlexDirection crossAxis,
+    Direction direction,
+    SizingMode sizingModeCrossDim,
+    float ownerWidth,
+    float ownerHeightForChildren,
+    float crossAxisOwnerSize,
+    float availableInnerWidth,
+    float availableInnerCrossDim,
+    float leadingPaddingAndBorderCross,
+    float paddingAndBorderAxisCross,
+    float totalLineCrossDim,
+    float crossAxisGap,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount);
 
 } // namespace facebook::yoga
