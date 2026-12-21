@@ -123,6 +123,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   NSSet<NSString *> *_Nullable _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN;
   UIView *_containerView;
   BOOL _useCustomContainerView;
+  BOOL _drawsBoxShadowOnOwnLayer;
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
   BOOL _useSwiftUIWrapper;
@@ -148,6 +149,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
     _useCustomContainerView = NO;
     _useSwiftUIWrapper = NO;
     _removeClippedSubviews = NO;
+    _drawsBoxShadowOnOwnLayer = NO;
   }
   return self;
 }
@@ -896,6 +898,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
     [_boxShadowLayers removeAllObjects];
     _boxShadowLayers = nil;
   }
+  [self removeBoxShadowFromLayer:self.layer];
 
   // Clean up other visual layers
   [_backgroundColorLayer removeFromSuperlayer];
@@ -1214,6 +1217,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   return effectiveContentView;
 }
 
+- (void)removeBoxShadowFromLayer:(CALayer *)layer
+{
+  if (!_drawsBoxShadowOnOwnLayer) {
+    return;
+  }
+  _drawsBoxShadowOnOwnLayer = NO;
+  layer.shadowColor =
+      _props->shadowColor ? RCTUIColorFromSharedColor(_props->shadowColor).CGColor : UIColor.blackColor.CGColor;
+  layer.shadowOffset = RCTCGSizeFromSize(_props->shadowOffset);
+  layer.shadowOpacity = (float)_props->shadowOpacity;
+  layer.shadowRadius = (CGFloat)_props->shadowRadius;
+  layer.shadowPath = nil;
+}
+
 - (void)invalidateLayer
 {
   // Mounting can run outside UIKit callbacks, where the current traits may
@@ -1233,6 +1250,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   }
 
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+
+  [self removeBoxShadowFromLayer:layer];
 
   // Stage 1. Shadow Path
   BOOL const layerHasShadow = layer.shadowOpacity > 0 && CGColorGetAlpha(layer.shadowColor) > 0;
@@ -1555,7 +1574,16 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [boxShadowLayer removeFromSuperlayer];
   }
   [_boxShadowLayers removeAllObjects];
-  if (!_props->boxShadow.empty()) {
+  // Only an opaque background with circular corners hides the part of the shadow that the mask would cut out.
+  const bool ownLayerCanDrawShadow = _props->boxShadow.size() == 1 && !_props->boxShadow[0].inset &&
+      useCoreAnimationBorderRendering && _props->shadowOpacity == 0 && layer == self.layer &&
+      layer.allowsGroupOpacity && borderMetrics.borderCurves.topLeft == BorderCurve::Circular &&
+      CGColorGetAlpha(backgroundColor.CGColor) > 0.999;
+  if (ownLayerCanDrawShadow) {
+    RCTApplyOutsetBoxShadowToLayer(
+        _props->boxShadow[0], RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), layer);
+    _drawsBoxShadowOnOwnLayer = YES;
+  } else if (!_props->boxShadow.empty()) {
     if (!_boxShadowLayers) {
       _boxShadowLayers = [NSMutableArray new];
     }
@@ -2029,6 +2057,8 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   sourceView.layer.shadowOpacity = 0;
   destinationView.layer.shadowRadius = sourceView.layer.shadowRadius;
   sourceView.layer.shadowRadius = 0;
+  destinationView.layer.shadowPath = sourceView.layer.shadowPath;
+  sourceView.layer.shadowPath = nil;
 
   // background
   destinationView.layer.backgroundColor = sourceView.layer.backgroundColor;

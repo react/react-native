@@ -550,4 +550,104 @@ static CAGradientLayer *findGradientLayer(CALayer *layer)
   XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
+#pragma mark - box shadow on the view's own layer
+
+static RCTViewComponentView *makeViewWithBoxShadow(
+    SharedColor backgroundColor,
+    std::vector<BoxShadow> boxShadow,
+    BorderCurve borderCurve = BorderCurve::Circular)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = CGRectMake(0, 0, 100, 100);
+
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = backgroundColor;
+  props->boxShadow = std::move(boxShadow);
+  props->borderRadii.all = ValueUnit{16, UnitType::Point};
+  props->borderCurves.all = borderCurve;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  return view;
+}
+
+static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = colorFromRGBA(0, 0, 0, 64)};
+
+- (void)testOutsetBoxShadowOnOpaqueBackgroundIsDrawnByTheViewLayer
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+
+  XCTAssertEqual(shadowLayers.count, 0u);
+  XCTAssertTrue(view.layer.shadowPath != nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 1.0, 0.001);
+  XCTAssertEqualWithAccuracy(view.layer.shadowRadius, 6.0, 0.001);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOffset.height, 0.0, 0.001);
+  XCTAssertEqualWithAccuracy(view.layer.contentsScale, UIScreen.mainScreen.scale, 0.001);
+
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = colorFromRGBA(255, 255, 255, 255);
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  XCTAssertTrue(view.layer.shadowPath == nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
+}
+
+- (void)testLegacyShadowWithoutColorIsDrawnAfterTheBoxShadowIsRemoved
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = colorFromRGBA(255, 255, 255, 255);
+  props->shadowOpacity = 0.5;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  XCTAssertTrue(view.layer.shadowPath != nil);
+  XCTAssertEqualWithAccuracy(CGColorGetAlpha(view.layer.shadowColor), 1.0, 0.001);
+}
+
+- (void)testRecycledViewDropsTheBoxShadowFromItsLayer
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  [view prepareForRecycle];
+
+  XCTAssertTrue(view.layer.shadowPath == nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
+}
+
+- (void)testFilterWrapperLeavesNoBoxShadowPathOnTheViewLayer
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = colorFromRGBA(255, 255, 255, 255);
+  props->boxShadow = {kOutsetShadow};
+  props->borderRadii.all = ValueUnit{16, UnitType::Point};
+  props->filter = {FilterFunction{.type = FilterType::Blur, .parameters = Float{4}}};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  XCTAssertNotNil([view valueForKey:@"_swiftUIWrapper"]);
+  XCTAssertTrue(view.layer.shadowPath == nil);
+}
+
+- (void)testBoxShadowsTheViewLayerCannotDrawKeepTheirMaskedLayer
+{
+  const BoxShadow insetShadow{.blurRadius = 12, .color = colorFromRGBA(0, 0, 0, 64), .inset = true};
+  const std::vector<std::tuple<SharedColor, std::vector<BoxShadow>, BorderCurve>> cases = {
+      {colorFromRGBA(255, 255, 255, 128), {kOutsetShadow}, BorderCurve::Circular},
+      {colorFromRGBA(255, 255, 255, 255), {kOutsetShadow, kOutsetShadow}, BorderCurve::Circular},
+      {colorFromRGBA(255, 255, 255, 255), {insetShadow}, BorderCurve::Circular},
+      {colorFromRGBA(255, 255, 255, 255), {kOutsetShadow}, BorderCurve::Continuous},
+  };
+  for (const auto &[backgroundColor, boxShadow, borderCurve] : cases) {
+    RCTViewComponentView *view = makeViewWithBoxShadow(backgroundColor, boxShadow, borderCurve);
+    NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+
+    XCTAssertEqual(shadowLayers.count, boxShadow.size());
+    XCTAssertNotNil(shadowLayers.firstObject.mask);
+    XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
+  }
+}
+
 @end

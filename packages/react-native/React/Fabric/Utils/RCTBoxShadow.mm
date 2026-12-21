@@ -53,10 +53,8 @@ static CGColorRef colorRefFromSharedColor(const SharedColor &color)
   return (colorRef != nullptr) ? colorRef : [UIColor blackColor].CGColor;
 }
 
-static CALayer *initBoxShadowLayer(const BoxShadow &shadow, CGSize layerSize)
+static void setBoxShadowStyle(const BoxShadow &shadow, CALayer *shadowLayer)
 {
-  CALayer *shadowLayer = [CALayer layer];
-  shadowLayer.frame = CGRectMake(0, 0, layerSize.width, layerSize.height);
   shadowLayer.shadowColor = colorRefFromSharedColor(shadow.color);
   // Default is (0, -3) believe it or not
   shadowLayer.shadowOffset = CGSizeMake(0, 0);
@@ -66,8 +64,38 @@ static CALayer *initBoxShadowLayer(const BoxShadow &shadow, CGSize layerSize)
   // more like the web.
   shadowLayer.shadowRadius = shadow.blurRadius / 2;
   shadowLayer.contentsScale = [UIScreen mainScreen].scale;
+}
+
+static CALayer *initBoxShadowLayer(const BoxShadow &shadow, CGSize layerSize)
+{
+  CALayer *shadowLayer = [CALayer layer];
+  shadowLayer.frame = CGRectMake(0, 0, layerSize.width, layerSize.height);
+  setBoxShadowStyle(shadow, shadowLayer);
 
   return shadowLayer;
+}
+
+static CGRect outsetShadowRect(const BoxShadow &shadow, CGRect bounds)
+{
+  // A negative spread can shrink the shadow rect to zero but not past it: CGRectInset would return CGRectNull, which
+  // ends up as NaN in CoreGraphics. Capping each inset at half the size keeps the rect centred on the layer.
+  const CGRect shadowRect = CGRectInset(
+      bounds,
+      fmin(-shadow.spreadDistance, bounds.size.width / 2),
+      fmin(-shadow.spreadDistance, bounds.size.height / 2));
+  return CGRectOffset(shadowRect, shadow.offsetX, shadow.offsetY);
+}
+
+void RCTApplyOutsetBoxShadowToLayer(const BoxShadow &shadow, RCTCornerRadii cornerRadii, CALayer *layer)
+{
+  setBoxShadowStyle(shadow, layer);
+  CGPathRef shadowPath = RCTPathCreateWithRoundedRect(
+      outsetShadowRect(shadow, layer.bounds),
+      RCTGetCornerInsets(cornerRadiiForBoxShadow(cornerRadii, shadow.spreadDistance), UIEdgeInsetsZero),
+      nil,
+      NO);
+  layer.shadowPath = shadowPath;
+  CGPathRelease(shadowPath);
 }
 
 static CALayer *
@@ -77,15 +105,7 @@ RCTGetOutsetBoxShadowLayer(const facebook::react::BoxShadow &shadow, RCTCornerRa
 
   const RCTCornerInsets shadowRectCornerInsets =
       RCTGetCornerInsets(cornerRadiiForBoxShadow(cornerRadii, shadow.spreadDistance), UIEdgeInsetsZero);
-
-  // A negative spread can shrink the shadow rect to zero but not past it: CGRectInset would return CGRectNull, which
-  // ends up as NaN in CoreGraphics. Capping each inset at half the size keeps the rect centred on the layer.
-  const CGRect bounds = shadowLayer.bounds;
-  CGRect shadowRect = CGRectInset(
-      bounds,
-      fmin(-shadow.spreadDistance, bounds.size.width / 2),
-      fmin(-shadow.spreadDistance, bounds.size.height / 2));
-  shadowRect = CGRectOffset(shadowRect, shadow.offsetX, shadow.offsetY);
+  const CGRect shadowRect = outsetShadowRect(shadow, shadowLayer.bounds);
   CGPathRef shadowRectPath = RCTPathCreateWithRoundedRect(shadowRect, shadowRectCornerInsets, nil, NO);
   shadowLayer.shadowPath = shadowRectPath;
 
