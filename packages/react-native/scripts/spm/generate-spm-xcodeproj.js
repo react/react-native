@@ -68,6 +68,7 @@ const {
   xcconfigIncludes,
   xcconfigReferencePaths,
 } = require('./xcconfig-files');
+const {usesXcprojFormat} = require('./xcode-project-file');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -2539,6 +2540,8 @@ class PluginFrameworkMismatchError extends Error {
  * framework's id with its name. For an older marker they come from the embed
  * phase, which cannot pair them: null without one, and null names when the
  * frameworks manifest that tells plugin names from built-in ones is missing.
+ * Null for an older marker on a `project.xcproj` project, where the embed phase
+ * gets a new UUID on each conversion.
  */
 function readLinkedFrameworks(
   appRoot /*: string */,
@@ -2566,6 +2569,9 @@ function readLinkedFrameworks(
   }
 
   // Markers written before `linkedFrameworks` existed: read the embed phase.
+  if (usesXcprojFormat(xcodeprojPath)) {
+    return null;
+  }
   const text = fs.readFileSync(
     path.join(xcodeprojPath, 'project.pbxproj'),
     'utf8',
