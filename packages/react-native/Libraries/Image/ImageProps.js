@@ -79,7 +79,8 @@ export type ImagePropsIOS = Readonly<{
   /**
    * Invoked on download progress.
    *
-   * @platform ios
+   * On Android, `loaded` and `total` are not bytes: `total` is always `10000`
+   * and `loaded` is the progress on that scale.
    */
   onProgress?: ?(event: ImageProgressEventIOS) => void,
 }>;
