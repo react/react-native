@@ -12,45 +12,37 @@
 
 import type {Root} from '@react-native/fantom';
 
+import memoryBaselinesKB, {BASELINE_TOLERANCE_PERCENT} from './memoryBaselines';
 import {
   getJSAllocatedBytes,
   getJSAllocatedBytesBeforeFantomSetup,
 } from '@react-native/fantom/src/memoryStats';
 import nullthrows from 'nullthrows';
 
-/**
- * These memory limits are set arbitrarily based on the current memory usage,
- * and should be very stable.
- *
- * If you're seeing this test failing after a change, please evaluate whether
- * the memory increase is justified. If it is, you can just update the limits
- * and set a new baseline. Otherwise, please try to optimize your code.
- */
-const MEMORY_LIMITS_KB = {
-  beforeFantomSetup: {
-    dev: 610,
-    opt: 290,
-  },
-  fantomSetupDelta: {
-    dev: 70,
-    opt: 30,
-  },
-  environmentSetupDelta: {
-    dev: 130,
-    opt: 80,
-  },
-  basicSurfaceRenderDelta: {
-    dev: 420,
-    opt: 220,
-  },
-  feedScreenRenderDelta: {
-    dev: 690,
-    opt: 360,
-  },
-};
-
-function limitFor(scenario: keyof typeof MEMORY_LIMITS_KB): number {
-  return MEMORY_LIMITS_KB[scenario][__DEV__ ? 'dev' : 'opt'];
+function expectWithinBaseline(
+  scenario: keyof typeof memoryBaselinesKB,
+  actualKB: number,
+): void {
+  const mode = __DEV__ ? 'dev' : 'opt';
+  const expectedKB = nullthrows(
+    memoryBaselinesKB[scenario][mode],
+    `No measured memory baseline for ${scenario} (${mode}).`,
+  );
+  const toleranceKB = (expectedKB * BASELINE_TOLERANCE_PERCENT) / 100;
+  if (
+    actualKB >= expectedKB - toleranceKB &&
+    actualKB <= expectedKB + toleranceKB
+  ) {
+    return;
+  }
+  const guidance = Number.isFinite(actualKB)
+    ? actualKB < expectedKB
+      ? `Memory decreased by more than ${BASELINE_TOLERANCE_PERCENT}% (possible optimization). Confirm the improvement and lower the baseline to capture it.`
+      : `Memory increased by more than ${BASELINE_TOLERANCE_PERCENT}% (possible regression). Investigate the increase before raising the baseline.`
+    : 'The memory measurement is not finite.';
+  throw new Error(
+    `${scenario} (${mode}): measured ${actualKB.toFixed(2)} KB, expected ${expectedKB} KB ±${BASELINE_TOLERANCE_PERCENT}%. ${guidance}`,
+  );
 }
 
 const BYTES_PER_KB = 1024;
@@ -119,40 +111,39 @@ describe('Memory baseline', () => {
       heapAfterEnvironmentSetup - heapAfterFantomSetup;
 
     console.info(
-      `Fantom startup heap (${__DEV__ ? 'dev' : 'opt'}, KB): ${JSON.stringify({
+      `FANTOM_MEMORY_BASELINE_KB ${JSON.stringify({
+        mode: __DEV__ ? 'dev' : 'opt',
         beforeFantomSetup: heapBeforeFantomSetupKB,
-        afterFantomSetup: heapAfterFantomSetup,
-        afterEnvironmentSetup: heapAfterEnvironmentSetup,
-        afterBasicRender: heapAfterBasicRender,
         fantomSetupDelta,
         environmentSetupDelta,
-        renderDelta,
-        retainedDelta,
+        basicSurfaceRenderDelta: renderDelta,
+        basicSurfaceRetainedDelta: retainedDelta,
+        afterBasicDestroy: heapAfterDestroy,
+        afterRepeatedRenders: valueAfterSubsequentRenders,
       })}`,
     );
 
-    expect(heapBeforeFantomSetupKB).toBeGreaterThan(0);
-    expect(heapBeforeFantomSetupKB).toBeLessThanOrEqual(
-      limitFor('beforeFantomSetup'),
-    );
-    expect(fantomSetupDelta).toBeGreaterThan(0);
-    expect(fantomSetupDelta).toBeLessThanOrEqual(limitFor('fantomSetupDelta'));
-    expect(environmentSetupDelta).toBeGreaterThan(0);
-    expect(environmentSetupDelta).toBeLessThanOrEqual(
-      limitFor('environmentSetupDelta'),
-    );
-    expect(renderDelta).toBeLessThanOrEqual(
-      limitFor('basicSurfaceRenderDelta'),
-    );
-    expect(retainedDelta).toBeLessThanOrEqual(
-      limitFor('basicSurfaceRenderDelta'),
-    );
+    expectWithinBaseline('beforeFantomSetup', heapBeforeFantomSetupKB);
+    expectWithinBaseline('fantomSetupDelta', fantomSetupDelta);
+    expectWithinBaseline('environmentSetupDelta', environmentSetupDelta);
+    expectWithinBaseline('basicSurfaceRenderDelta', renderDelta);
+    expectWithinBaseline('basicSurfaceRetainedDelta', retainedDelta);
 
     // All these additional renders that go through the same paths shouldn't
     // increase memory usage by more than 5%, or there's probably a leak.
     expect(valueAfterSubsequentRenders).toBeLessThanOrEqual(
       heapAfterDestroy * 1.05,
     );
+  });
+
+  it('explains non-finite memory measurements', () => {
+    let errorMessage = '';
+    try {
+      expectWithinBaseline('beforeFantomSetup', Number.NaN);
+    } catch (error: unknown) {
+      errorMessage = error instanceof Error ? error.message : String(error);
+    }
+    expect(errorMessage).toContain('The memory measurement is not finite.');
   });
 
   it('keeps the first feed screen render within its heap budget', () => {
@@ -171,8 +162,12 @@ describe('Memory baseline', () => {
     const feedRenderDelta = getJSMemoryKB() - heapBeforeFeedRender;
     Fantom.runTask(() => root.destroy());
 
-    expect(feedRenderDelta).toBeLessThanOrEqual(
-      limitFor('feedScreenRenderDelta'),
+    console.info(
+      `FANTOM_MEMORY_BASELINE_KB ${JSON.stringify({
+        mode: __DEV__ ? 'dev' : 'opt',
+        feedScreenRenderDelta: feedRenderDelta,
+      })}`,
     );
+    expectWithinBaseline('feedScreenRenderDelta', feedRenderDelta);
   });
 });
