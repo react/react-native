@@ -10,14 +10,13 @@
  * @format
  */
 
-import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
+import type {Root} from '@react-native/fantom';
 
-import type Performance from '../webapis/performance/Performance';
-
-import * as Fantom from '@react-native/fantom';
+import {
+  getJSAllocatedBytes,
+  getJSAllocatedBytesBeforeFantomSetup,
+} from '@react-native/fantom/src/memoryStats';
 import nullthrows from 'nullthrows';
-
-declare var performance: Performance;
 
 /**
  * These memory limits are set arbitrarily based on the current memory usage,
@@ -28,13 +27,25 @@ declare var performance: Performance;
  * and set a new baseline. Otherwise, please try to optimize your code.
  */
 const MEMORY_LIMITS_KB = {
-  environmentSetup: {
-    dev: 1000,
-    opt: 500,
+  beforeFantomSetup: {
+    dev: 610,
+    opt: 290,
   },
-  basicSurfaceRender: {
-    dev: 1250,
-    opt: 700,
+  fantomSetupDelta: {
+    dev: 70,
+    opt: 30,
+  },
+  environmentSetupDelta: {
+    dev: 130,
+    opt: 80,
+  },
+  basicSurfaceRenderDelta: {
+    dev: 420,
+    opt: 220,
+  },
+  feedScreenRenderDelta: {
+    dev: 690,
+    opt: 360,
   },
 };
 
@@ -42,20 +53,24 @@ function limitFor(scenario: keyof typeof MEMORY_LIMITS_KB): number {
   return MEMORY_LIMITS_KB[scenario][__DEV__ ? 'dev' : 'opt'];
 }
 
-function getCurrentMemoryUsageKB(): number {
-  global.gc();
-  return nullthrows(performance.memory.usedJSHeapSize) / 1024;
+const BYTES_PER_KB = 1024;
+
+function getJSMemoryKB(): number {
+  return getJSAllocatedBytes() / BYTES_PER_KB;
 }
 
 describe('Memory baseline', () => {
-  it(`should be below ${limitFor('environmentSetup')} KB after environment setup`, () => {
-    expect(getCurrentMemoryUsageKB()).toBeLessThanOrEqual(
-      limitFor('environmentSetup'),
-    );
-  });
+  it('keeps startup and rendering within their heap budgets', () => {
+    const heapBeforeFantomSetupKB =
+      getJSAllocatedBytesBeforeFantomSetup() / BYTES_PER_KB;
+    const heapAfterFantomSetup = getJSMemoryKB();
+    require('../setup/setUpDefaultReactNativeEnvironment').default(false);
+    const heapAfterEnvironmentSetup = getJSMemoryKB();
 
-  it(`should be below ${limitFor('basicSurfaceRender')} after basic surface renders`, () => {
-    let root: ?Fantom.Root = Fantom.createRoot();
+    // Include the rendering helpers and first-use modules in the render delta.
+    require('@react-native/fantom/src/setUpDefaultReactNativeEnvironment');
+    const Fantom = require('@react-native/fantom');
+    let root: ?Root = Fantom.createRoot();
 
     const View = require('react-native').View;
     const Text = require('react-native').Text;
@@ -68,9 +83,7 @@ describe('Memory baseline', () => {
       );
     });
 
-    expect(getCurrentMemoryUsageKB()).toBeLessThanOrEqual(
-      limitFor('basicSurfaceRender'),
-    );
+    const heapAfterBasicRender = getJSMemoryKB();
 
     Fantom.runTask(() => {
       nullthrows(root).destroy();
@@ -78,11 +91,9 @@ describe('Memory baseline', () => {
 
     root = null;
 
-    const baselineAfterBasicRender = getCurrentMemoryUsageKB();
-
-    expect(baselineAfterBasicRender).toBeLessThanOrEqual(
-      limitFor('basicSurfaceRender'),
-    );
+    const heapAfterDestroy = getJSMemoryKB();
+    const renderDelta = heapAfterBasicRender - heapAfterEnvironmentSetup;
+    const retainedDelta = heapAfterDestroy - heapAfterEnvironmentSetup;
 
     for (let i = 0; i < 100; i++) {
       root = Fantom.createRoot();
@@ -102,12 +113,66 @@ describe('Memory baseline', () => {
       root = null;
     }
 
-    const valueAfterSubsequentRenders = getCurrentMemoryUsageKB();
+    const valueAfterSubsequentRenders = getJSMemoryKB();
+    const fantomSetupDelta = heapAfterFantomSetup - heapBeforeFantomSetupKB;
+    const environmentSetupDelta =
+      heapAfterEnvironmentSetup - heapAfterFantomSetup;
+
+    console.info(
+      `Fantom startup heap (${__DEV__ ? 'dev' : 'opt'}, KB): ${JSON.stringify({
+        beforeFantomSetup: heapBeforeFantomSetupKB,
+        afterFantomSetup: heapAfterFantomSetup,
+        afterEnvironmentSetup: heapAfterEnvironmentSetup,
+        afterBasicRender: heapAfterBasicRender,
+        fantomSetupDelta,
+        environmentSetupDelta,
+        renderDelta,
+        retainedDelta,
+      })}`,
+    );
+
+    expect(heapBeforeFantomSetupKB).toBeGreaterThan(0);
+    expect(heapBeforeFantomSetupKB).toBeLessThanOrEqual(
+      limitFor('beforeFantomSetup'),
+    );
+    expect(fantomSetupDelta).toBeGreaterThan(0);
+    expect(fantomSetupDelta).toBeLessThanOrEqual(limitFor('fantomSetupDelta'));
+    expect(environmentSetupDelta).toBeGreaterThan(0);
+    expect(environmentSetupDelta).toBeLessThanOrEqual(
+      limitFor('environmentSetupDelta'),
+    );
+    expect(renderDelta).toBeLessThanOrEqual(
+      limitFor('basicSurfaceRenderDelta'),
+    );
+    expect(retainedDelta).toBeLessThanOrEqual(
+      limitFor('basicSurfaceRenderDelta'),
+    );
 
     // All these additional renders that go through the same paths shouldn't
     // increase memory usage by more than 5%, or there's probably a leak.
     expect(valueAfterSubsequentRenders).toBeLessThanOrEqual(
-      baselineAfterBasicRender * 1.05,
+      heapAfterDestroy * 1.05,
+    );
+  });
+
+  it('keeps the first feed screen render within its heap budget', () => {
+    require('@react-native/fantom/src/setUpDefaultReactNativeEnvironment');
+    const Fantom = require('@react-native/fantom');
+    // The basic case runs first. Measure only what the feed adds to that heap.
+    const heapBeforeFeedRender = getJSMemoryKB();
+    const FeedScreen =
+      require('@react-native/fantom/src/__tests__/fixtures/FeedScreen').default;
+    const root = Fantom.createRoot({
+      viewportWidth: 402,
+      viewportHeight: 874,
+      devicePixelRatio: 3,
+    });
+    Fantom.runTask(() => root.render(<FeedScreen />));
+    const feedRenderDelta = getJSMemoryKB() - heapBeforeFeedRender;
+    Fantom.runTask(() => root.destroy());
+
+    expect(feedRenderDelta).toBeLessThanOrEqual(
+      limitFor('feedScreenRenderDelta'),
     );
   });
 });
