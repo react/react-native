@@ -82,6 +82,9 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 }
 
 #if RCT_DEV_MENU | RCT_PACKAGER_LOADING_FUNCTIONALITY
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 + (BOOL)isPackagerRunning:(NSString *)hostPort
 {
   return [RCTBundleURLProvider isPackagerRunning:hostPort scheme:nil];
@@ -135,6 +138,7 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
   }
   return isRunning;
 }
+#pragma clang diagnostic pop
 
 + (void)isPackagerRunningAsync:(NSString *)hostPort completion:(void (^)(BOOL isRunning))completion
 {
@@ -220,12 +224,17 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 - (NSString *)guessPackagerHost
 {
   NSString *host = [self packagerHostGuess];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
   if ([RCTBundleURLProvider isPackagerRunning:host]) {
     return host;
   }
+#pragma clang diagnostic pop
   return nil;
 }
 #else
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 + (BOOL)isPackagerRunning:(NSString *)hostPort
 {
   return false;
@@ -235,6 +244,7 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 {
   return false;
 }
+#pragma clang diagnostic pop
 
 + (void)isPackagerRunningAsync:(NSString *)hostPort completion:(void (^)(BOOL isRunning))completion
 {
@@ -285,10 +295,13 @@ static NSString *hostFromHostPort(NSString *location)
   NSString *scheme = [self packagerScheme];
   // A location saved in the defaults can be stale, so one whose packager does not answer gives way to a guessed host.
   // A location passed as a launch argument is this launch's instruction, so it is used however late /status answers.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
   if ([location length] > 0 && [self launchArgumentJsLocation] == nil &&
       ![RCTBundleURLProvider isPackagerRunning:location scheme:scheme]) {
     location = nil;
   }
+#pragma clang diagnostic pop
 #endif
   if (location != nil) {
     return location;
