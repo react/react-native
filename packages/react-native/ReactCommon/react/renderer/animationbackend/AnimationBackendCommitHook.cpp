@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
 #include <react/renderer/animationbackend/AnimationBackendCommitHook.h>
 
 #include <utility>
@@ -43,7 +44,6 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
               const ShadowNodeFragment& fragment) {
             auto newProps = ShadowNodeFragment::propsPlaceholder();
             auto children = fragment.children;
-            std::shared_ptr<BaseViewProps> viewProps = nullptr;
             if (auto updatesIter = updates.find(shadowNode.getTag());
                 updatesIter != updates.end() &&
                 surfaceFamilies.contains(shadowNode.getFamilyShared())) {
@@ -52,24 +52,18 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                 PropsParserContext propsParserContext{
                     shadowNode.getSurfaceId(),
                     *shadowNode.getContextContainer()};
-                if (snapshot->rawProps) {
+                if (!snapshot->propNames.empty()) {
+                  newProps = shadowNode.getComponentDescriptor().cloneProps(
+                      propsParserContext,
+                      shadowNode.getProps(),
+                      RawProps(
+                          animationbackend::packPropsSnapshotForClone(
+                              *snapshot)));
+                } else if (snapshot->rawProps) {
                   newProps = shadowNode.getComponentDescriptor().cloneProps(
                       propsParserContext,
                       shadowNode.getProps(),
                       RawProps(*snapshot->rawProps));
-                } else {
-                  newProps = shadowNode.getComponentDescriptor().cloneProps(
-                      propsParserContext, shadowNode.getProps(), {});
-                }
-                if (!snapshot->propNames.empty()) {
-                  viewProps = std::const_pointer_cast<BaseViewProps>(
-                      std::dynamic_pointer_cast<const BaseViewProps>(newProps));
-                }
-              }
-
-              if (viewProps) {
-                for (const auto& propName : snapshot->propNames) {
-                  updateProp(propName, *viewProps, *snapshot);
                 }
               }
 
