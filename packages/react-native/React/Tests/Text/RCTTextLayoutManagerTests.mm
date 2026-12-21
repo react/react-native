@@ -467,4 +467,25 @@ static std::vector<std::pair<std::string, TextMeasurement>> Measurements()
   }
 }
 
+- (void)testRightAlignedZeroWidthSpaceMeasuresOneLine
+{
+  RCTTextLayoutManager *textLayoutManager = [RCTTextLayoutManager new];
+  LayoutConstraints layoutConstraints;
+  layoutConstraints.maximumSize = {.width = 200, .height = std::numeric_limits<Float>::infinity()};
+
+  auto measureHeight = [&](std::string string) {
+    auto fragment = Fragment(std::move(string), 14);
+    fragment.textAttributes.alignment = facebook::react::TextAlignment::Right;
+    auto measurement = [textLayoutManager measureAttributedString:Text({std::move(fragment)})
+        paragraphAttributes:ParagraphAttributes {}
+        layoutContext:TextLayoutContext {}
+        layoutConstraints:layoutConstraints];
+    return measurement.size.height;
+  };
+
+  auto singleLineHeight = measureHeight("A");
+  XCTAssertGreaterThan(singleLineHeight, 0);
+  XCTAssertEqual(measureHeight("\u200B"), singleLineHeight);
+}
+
 @end
