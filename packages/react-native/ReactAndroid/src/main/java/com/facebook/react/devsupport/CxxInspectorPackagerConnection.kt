@@ -8,7 +8,6 @@
 package com.facebook.react.devsupport
 
 import android.os.Handler
-import android.os.Looper
 import com.facebook.common.logging.FLog
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
@@ -39,11 +38,25 @@ internal class CxxInspectorPackagerConnection(
     mHybridData = initHybrid(url, deviceName, packageName, DelegateImpl())
   }
 
-  external override fun connect()
+  // InspectorPackagerConnection runs on the inspector thread, where its WebSocket callbacks arrive,
+  // but callers such as DevServerHelper's AsyncTasks run on other threads.
+  override fun connect() {
+    InspectorThread.runOnInspectorThread { nativeConnect() }
+  }
 
-  external override fun closeQuietly()
+  override fun closeQuietly() {
+    InspectorThread.runOnInspectorThread { nativeCloseQuietly() }
+  }
 
-  external override fun sendEventToAllConnections(event: String?)
+  override fun sendEventToAllConnections(event: String?) {
+    InspectorThread.runOnInspectorThread { nativeSendEventToAllConnections(event) }
+  }
+
+  private external fun nativeConnect()
+
+  private external fun nativeCloseQuietly()
+
+  private external fun nativeSendEventToAllConnections(event: String?)
 
   /** Java wrapper around a C++ IWebSocketDelegate, allowing us to call the interface from Java. */
   @DoNotStrip
@@ -174,7 +187,7 @@ internal class CxxInspectorPackagerConnection(
   private class DelegateImpl {
     private val httpClient = DevSupportHttpClient.websocketClient
 
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler = InspectorThread.handler
 
     @Suppress("unused")
     @DoNotStrip
