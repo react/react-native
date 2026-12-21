@@ -110,6 +110,11 @@ class HermesRuntimeTargetDelegate::Impl final : public RuntimeTargetDelegate {
     return *cdpDebugAPI_;
   }
 
+  void scheduleDebuggerInterrupt(std::function<void()> callback) override {
+    cdpDebugAPI_->asyncDebuggerAPI().triggerInterrupt_TS(
+        [callback = std::move(callback)](HermesRuntime&) { callback(); });
+  }
+
   // RuntimeTargetDelegate methods
 
   std::unique_ptr<RuntimeAgentDelegate> createAgentDelegate(
@@ -372,6 +377,11 @@ HermesRuntimeTargetDelegate::collectSamplingProfile() {
 std::optional<folly::dynamic> HermesRuntimeTargetDelegate::serializeStackTrace(
     const StackTrace& stackTrace) {
   return impl_->serializeStackTrace(stackTrace);
+}
+
+void HermesRuntimeTargetDelegate::scheduleDebuggerInterrupt(
+    std::function<void()> callback) {
+  impl_->scheduleDebuggerInterrupt(std::move(callback));
 }
 
 #ifdef HERMES_ENABLE_DEBUGGER
