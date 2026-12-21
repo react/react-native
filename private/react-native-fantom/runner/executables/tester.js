@@ -14,8 +14,12 @@ import type {
   HermesVariant,
 } from '../utils';
 
-import {debugCpp, isCI, profileCpp} from '../EnvironmentOptions';
-import {CPP_TRACES_OUTPUT_PATH, NATIVE_BUILD_OUTPUT_PATH} from '../paths';
+import {debugCpp, isCI, isOSS, profileCpp} from '../EnvironmentOptions';
+import {
+  CPP_TRACES_OUTPUT_PATH,
+  NATIVE_BUILD_OUTPUT_PATH,
+  OSS_NATIVE_BUILD_OUTPUT_PATH,
+} from '../paths';
 import {
   getBuckModesForPlatform,
   getBuckOptionsForHermes,
@@ -42,6 +46,14 @@ export function getFantomTesterPath({
   hermesVariant,
   ...options
 }: TesterOptions): string {
+  if (isOSS) {
+    return path.join(
+      OSS_NATIVE_BUILD_OUTPUT_PATH,
+      options.enableOptimized ? 'tester-opt' : 'tester',
+      'fantom_tester',
+    );
+  }
+
   return path.join(
     NATIVE_BUILD_OUTPUT_PATH,
     `fantom-tester-${(hermesVariant as string).toLowerCase()}-${options.enableOptimized ? 'opt' : 'dev'}${options.enableCoverage ? '-coverage' : ''}`,
@@ -125,6 +137,10 @@ export function run(
   options: TesterOptions,
   env: EnvironmentOverrides,
 ): AsyncCommandResult {
+  if (isOSS) {
+    return runCommand(getFantomTesterPath(options), args, env);
+  }
+
   if (!isCI && !debugCpp) {
     build(options, env);
   }

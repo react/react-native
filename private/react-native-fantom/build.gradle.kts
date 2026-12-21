@@ -60,9 +60,13 @@ val reactAndroidDownloadsDir =
 
 val testerDir = File("$projectDir/tester")
 val testerBuildDir = File("$buildDir/tester")
-val testerBuildOutputFileTree =
-    fileTree(testerBuildDir.toString())
+val testerOptBuildDir = File("$buildDir/tester-opt")
+
+fun testerBuildOutputFileTree(dir: File) =
+    fileTree(dir.toString())
         .include("**/*.cmake", "**/*.marks", "**/compiler_depends.ts", "**/Makefile", "**/link.txt")
+
+val testerBuildOutputFileTree = testerBuildOutputFileTree(testerBuildDir)
 
 val createNativeDepsDirectories by
     tasks.registering {
@@ -313,66 +317,90 @@ val prepareAllDependencies by
       dependsOn(prepareRNCodegen, prepareHermesDependencies, prepareNative3pDependencies)
     }
 
-val configureFantomTester by
-    tasks.registering(CustomExecTask::class) {
-      dependsOn(prepareAllDependencies)
-      workingDir(testerDir)
-      inputs.dir(testerDir)
-      inputs.property(
-          "hermesSourceTag",
-          providers.gradleProperty("react.internal.fantomHermesTag").orElse(""),
-      )
-      outputs.files(testerBuildOutputFileTree)
-      val cmdArgs =
-          mutableListOf(
-              cmakeBinaryPath,
-              // Suppress all warnings as this is the Hermes build and we can't fix them.
-              "--log-level=ERROR",
-              "-S",
-              ".",
-              "-B",
-              testerBuildDir.toString(),
-              "-DCMAKE_BUILD_TYPE=Debug",
-              "-DFANTOM_CODEGEN_DIR=$buildDir/codegen",
-              "-DFANTOM_THIRD_PARTY_DIR=$buildDir/third-party",
-              "-DFANTOM_NINJA=$cmakePath/bin/ninja",
-              "-DREACT_ANDROID_DIR=$reactAndroidDir",
-              "-DREACT_COMMON_DIR=$reactNativeDir/ReactCommon",
-              "-DREACT_CXX_PLATFORM_DIR=$reactNativeDir/ReactCxxPlatform",
-              "-DREACT_THIRD_PARTY_NDK_DIR=$reactAndroidBuildDir/third-party-ndk",
-              "-DRN_ENABLE_DEBUG_STRING_CONVERTIBLE=ON",
-          )
+fun registerFantomTesterTasks(
+    variant: String,
+    buildType: String,
+    variantBuildDir: File,
+): TaskProvider<CustomExecTask> {
+  val variantBuildOutputFileTree = testerBuildOutputFileTree(variantBuildDir)
+  val logSuffix = if (variant == "Dev") "" else "-${variant.lowercase()}"
 
-      cmdArgs.add("-DHERMES_V1_ENABLED=1")
+  val configure =
+      tasks.register<CustomExecTask>("configureFantomTester$variant") {
+        dependsOn(prepareAllDependencies)
+        workingDir(testerDir)
+        inputs.dir(testerDir)
+        inputs.property(
+            "hermesSourceTag",
+            providers.gradleProperty("react.internal.fantomHermesTag").orElse(""),
+        )
+        outputs.files(variantBuildOutputFileTree)
+        commandLine(
+            cmakeBinaryPath,
+            // Suppress all warnings as this is the Hermes build and we can't fix them.
+            "--log-level=ERROR",
+            "-S",
+            ".",
+            "-B",
+            variantBuildDir.toString(),
+            "-DCMAKE_BUILD_TYPE=$buildType",
+            "-DFANTOM_CODEGEN_DIR=$buildDir/codegen",
+            "-DFANTOM_THIRD_PARTY_DIR=$buildDir/third-party",
+            "-DFANTOM_NINJA=$cmakePath/bin/ninja",
+            "-DREACT_ANDROID_DIR=$reactAndroidDir",
+            "-DREACT_COMMON_DIR=$reactNativeDir/ReactCommon",
+            "-DREACT_CXX_PLATFORM_DIR=$reactNativeDir/ReactCxxPlatform",
+            "-DREACT_THIRD_PARTY_NDK_DIR=$reactAndroidBuildDir/third-party-ndk",
+            // Tests rely on props in getRenderedOutput() in every mode.
+            "-DRN_ENABLE_DEBUG_STRING_CONVERTIBLE=ON",
+            "-DHERMES_V1_ENABLED=1",
+        )
+        standardOutputFile.set(
+            project.file("$buildDir/reports/configure-fantom_tester$logSuffix.log")
+        )
+        errorOutputFile.set(
+            project.file("$buildDir/reports/configure-fantom_tester$logSuffix.error.log")
+        )
+      }
 
-      commandLine(cmdArgs)
-      standardOutputFile.set(project.file("$buildDir/reports/configure-fantom_tester.log"))
-      errorOutputFile.set(project.file("$buildDir/reports/configure-fantom_tester.error.log"))
+  return tasks.register<CustomExecTask>("buildFantomTester$variant") {
+    dependsOn(configure)
+    workingDir(testerDir)
+    inputs.dir(testerDir)
+    inputs.files(variantBuildOutputFileTree)
+    outputs.upToDateWhen { false }
+    commandLine(
+        cmakeBinaryPath,
+        "--build",
+        variantBuildDir.toString(),
+        "--target",
+        "fantom_tester",
+        "-j",
+        ndkBuildJobs,
+    )
+    standardOutputFile.set(project.file("$buildDir/reports/build-fantom_tester$logSuffix.log"))
+    errorOutputFile.set(project.file("$buildDir/reports/build-fantom_tester$logSuffix.error.log"))
+  }
+}
+
+val buildFantomTesterDev = registerFantomTesterTasks("Dev", "Debug", testerBuildDir)
+val buildFantomTesterOpt = registerFantomTesterTasks("Opt", "Release", testerOptBuildDir)
+
+// Compiles bytecode for `@fantom_mode opt` and `@fantom_js_bytecode` tests.
+// It comes from the same Hermes build as the VM linked into the tester.
+val copyHermesCompiler by
+    tasks.registering(Copy::class) {
+      dependsOn(prepareHermesDependencies)
+      from("$reactAndroidDir/hermes-engine/build/hermes/bin") { include("hermesc") }
+      into("$buildDir/hermesc")
     }
 
 val buildFantomTester by
-    tasks.registering(CustomExecTask::class) {
-      dependsOn(configureFantomTester)
-      workingDir(testerDir)
-      inputs.dir(testerDir)
-      inputs.files(testerBuildOutputFileTree)
-      outputs.upToDateWhen { false }
-      commandLine(
-          cmakeBinaryPath,
-          "--build",
-          testerBuildDir.toString(),
-          "--target",
-          "fantom_tester",
-          "-j",
-          ndkBuildJobs,
-      )
-      standardOutputFile.set(project.file("$buildDir/reports/build-fantom_tester.log"))
-      errorOutputFile.set(project.file("$buildDir/reports/build-fantom_tester.error.log"))
-    }
+    tasks.registering { dependsOn(buildFantomTesterDev, buildFantomTesterOpt, copyHermesCompiler) }
 
 val buildReactCommonTests by
     tasks.registering(CustomExecTask::class) {
-      dependsOn(configureFantomTester)
+      dependsOn("configureFantomTesterDev")
       workingDir(testerDir)
       inputs.files(testerBuildOutputFileTree)
       outputs.upToDateWhen { false }

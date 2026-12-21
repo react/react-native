@@ -21,6 +21,12 @@ export const NATIVE_BUILD_OUTPUT_PATH: string = path.join(
   OUTPUT_PATH,
   'native-builds',
 );
+// Native binaries built by `build.sh` (Gradle + CMake) in OSS.
+export const OSS_NATIVE_BUILD_OUTPUT_PATH: string = path.resolve(
+  __dirname,
+  '..',
+  'build',
+);
 export const JS_TRACES_OUTPUT_PATH: string = path.join(
   OUTPUT_PATH,
   'js-traces',

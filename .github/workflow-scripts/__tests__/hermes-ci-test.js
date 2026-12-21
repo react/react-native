@@ -307,7 +307,15 @@ echo "$CI_TEST_RESPONSE"
     );
     fs.writeFileSync(
       path.join(directory, 'gradlew'),
-      '#!/bin/bash\nprintf "%s\\n" "$@" >> "$CI_TEST_GRADLE_ARGS"\ntouch private/react-native-fantom/build/tester/fantom_tester\nchmod +x private/react-native-fantom/build/tester/fantom_tester\n',
+      [
+        '#!/bin/bash',
+        'printf "%s\\n" "$@" >> "$CI_TEST_GRADLE_ARGS"',
+        'cd private/react-native-fantom/build',
+        'mkdir -p tester tester-opt hermesc',
+        'touch tester/fantom_tester tester-opt/fantom_tester hermesc/hermesc',
+        'chmod +x tester/fantom_tester tester-opt/fantom_tester hermesc/hermesc',
+        '',
+      ].join('\n'),
       {mode: 0o755},
     );
     const gradleArgs = path.join(directory, 'gradle-args');
@@ -374,6 +382,23 @@ echo "$CI_TEST_RESPONSE"
     );
     expect(fs.readFileSync(stamp, 'utf8').trim()).toBe('hermes-v260318099.0.9');
   });
+
+  it.each(['tester-opt/fantom_tester', 'hermesc/hermesc'])(
+    'rebuilds a local Fantom tester when %s is missing',
+    binary => {
+      const {build, gradleArgs} = prepareFantomBuild();
+      setCompilerVersion('260318099.0.8');
+      expect(build().status).toBe(0);
+      fs.unlinkSync(gradleArgs);
+      fs.unlinkSync(
+        path.join(directory, 'private/react-native-fantom/build', binary),
+      );
+      expect(build().status).toBe(0);
+      expect(fs.readFileSync(gradleArgs, 'utf8')).toContain(
+        'hermes-v260318099.0.8',
+      );
+    },
+  );
 
   it.each([
     [2, 'has no matching GitHub tag'],
