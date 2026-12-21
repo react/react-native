@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3bfdefbc2dee0133b428f519e7e92801>>
+ * @generated SignedSource<<78721b82297368848c5b1b50f6588ed9>>
  */
 
 /**
@@ -460,6 +460,11 @@ class ReactNativeFeatureFlags {
    * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
    */
   RN_EXPORT static bool redBoxV2IOS();
+
+  /**
+   * Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.
+   */
+  RN_EXPORT static bool serializeModalPresentationIOS();
 
   /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks

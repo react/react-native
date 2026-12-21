@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1f958b46939c84f8dc0a724233edb07c>>
+ * @generated SignedSource<<14b7addfb74303640bac4cb4fefac0a4>>
  */
 
 /**
@@ -111,6 +111,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool preventShadowTreeCommitExhaustion() = 0;
   virtual bool redBoxV2Android() = 0;
   virtual bool redBoxV2IOS() = 0;
+  virtual bool serializeModalPresentationIOS() = 0;
   virtual bool shouldPressibilityUseW3CPointerEventsForHover() = 0;
   virtual bool shouldTriggerResponderTransferOnScrollAndroid() = 0;
   virtual bool skipActivityIdentityAssertionOnHostPause() = 0;

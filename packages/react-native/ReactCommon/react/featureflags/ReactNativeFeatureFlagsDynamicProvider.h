@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3af78340a778428f4fcf02cad8f6ca61>>
+ * @generated SignedSource<<fb31973fd1c40c5100126b5445059619>>
  */
 
 /**
@@ -801,6 +801,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::redBoxV2IOS();
+  }
+
+  bool serializeModalPresentationIOS() override {
+    auto value = values_["serializeModalPresentationIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::serializeModalPresentationIOS();
   }
 
   bool shouldPressibilityUseW3CPointerEventsForHover() override {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<da2b631b6c3ab9148da2c1ab2d10978c>>
+ * @generated SignedSource<<99daa3e58251e370c978db047cdcf190>>
  */
 
 /**
@@ -360,6 +360,10 @@ bool ReactNativeFeatureFlags::redBoxV2Android() {
 
 bool ReactNativeFeatureFlags::redBoxV2IOS() {
   return getAccessor().redBoxV2IOS();
+}
+
+bool ReactNativeFeatureFlags::serializeModalPresentationIOS() {
+  return getAccessor().serializeModalPresentationIOS();
 }
 
 bool ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover() {

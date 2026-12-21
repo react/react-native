@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5f8c77ac166222996c484181887b0362>>
+ * @generated SignedSource<<ce77818ec1880b9fb2dc56cec1f6dcd0>>
  */
 
 /**
@@ -462,6 +462,11 @@ bool NativeReactNativeFeatureFlags::redBoxV2Android(
 bool NativeReactNativeFeatureFlags::redBoxV2IOS(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::redBoxV2IOS();
+}
+
+bool NativeReactNativeFeatureFlags::serializeModalPresentationIOS(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::serializeModalPresentationIOS();
 }
 
 bool NativeReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover(
