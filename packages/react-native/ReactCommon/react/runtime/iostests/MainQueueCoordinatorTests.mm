@@ -11,7 +11,9 @@
 #import <ReactCommon/RuntimeExecutor.h>
 #import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
 #import <hermes/hermes.h>
+#import <atomic>
 #import <chrono>
+#import <memory>
 #import <thread>
 
 using namespace facebook::react;
@@ -94,6 +96,82 @@ using namespace facebook::react;
   XCTAssertTrue(state.runtimeWorkRanOnMain, @"runtimeWork should run on main");
   XCTAssertEqual(state.uiTaskOrder, 1, @"UI task should be pumped before runtimeWork");
   XCTAssertEqual(state.runtimeWorkOrder, 2, @"runtimeWork should run after the pumped UI task");
+}
+
+- (void)testExecuteOnMainThreadSyncWithTimeout_runsWorkOnMainFromBG
+{
+  XCTestExpectation *done = [self expectationWithDescription:@"BG-thread call completed"];
+  __block BOOL ran = NO;
+  __block BOOL ranOnMain = NO;
+
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    BOOL *ranOnMainPtr = &ranOnMain;
+    ran = executeOnMainThreadSyncWithTimeout(
+        [ranOnMainPtr]() { *ranOnMainPtr = RCTIsMainQueue(); }, std::chrono::milliseconds(2000));
+    [done fulfill];
+  });
+
+  [self waitForExpectations:@[ done ] timeout:5.0];
+  XCTAssertTrue(ran, @"Work must run while the main thread is free");
+  XCTAssertTrue(ranOnMain, @"Work must run on the main thread");
+}
+
+- (void)testExecuteOnMainThreadSyncWithTimeout_givesUpWhileMainIsBlocked
+{
+  struct State {
+    std::atomic<bool> workRan{false};
+    std::atomic<bool> returned{false};
+    std::atomic<bool> result{true};
+  };
+  auto state = std::make_shared<State>();
+
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    state->result =
+        executeOnMainThreadSyncWithTimeout([state]() { state->workRan = true; }, std::chrono::milliseconds(100));
+    state->returned = true;
+  });
+
+  // Blocks the main thread past the timeout.
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  XCTAssertTrue(state->returned, @"The call must return while the main thread is still blocked");
+  XCTAssertFalse(state->result, @"The call must report that the work didn't run");
+
+  // Lets the main queue run whatever was dispatched to it.
+  XCTestExpectation *drained = [self expectationWithDescription:@"Main queue drained"];
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [drained fulfill];
+  });
+  [self waitForExpectations:@[ drained ] timeout:5.0];
+  XCTAssertFalse(state->workRan, @"Work that timed out must never run");
+}
+
+- (void)testExecuteOnMainThreadSyncWithTimeout_isPumpedWhileMainWaitsForJS
+{
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  constexpr auto kJSDelay = std::chrono::milliseconds(300);
+  RuntimeExecutor slowJSExecutor = [&runtime, kJSDelay](std::function<void(facebook::jsi::Runtime &)> &&callback) {
+    std::thread([cb = std::move(callback), &runtime, kJSDelay]() mutable {
+      std::this_thread::sleep_for(kJSDelay);
+      cb(*runtime);
+    }).detach();
+  };
+
+  auto workRanOnMain = std::make_shared<std::atomic<bool>>(false);
+  auto result = std::make_shared<std::atomic<bool>>(false);
+  XCTestExpectation *bgDone = [self expectationWithDescription:@"BG-thread call completed"];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    *result = executeOnMainThreadSyncWithTimeout(
+        [workRanOnMain]() { *workRanOnMain = RCTIsMainQueue(); }, std::chrono::milliseconds(150));
+    [bgDone fulfill];
+  });
+
+  // Blocks the main thread in the coordinator's wait loop for longer than the timeout. The wait loop runs the work.
+  executeSynchronouslyOnSameThread_CAN_DEADLOCK(slowJSExecutor, [](facebook::jsi::Runtime & /*_*/) {});
+
+  [self waitForExpectations:@[ bgDone ] timeout:5.0];
+  XCTAssertTrue(*result, @"Work must run while the main thread waits for JS");
+  XCTAssertTrue(*workRanOnMain, @"Work must run on the main thread");
 }
 
 @end
