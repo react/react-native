@@ -970,6 +970,10 @@ export type ____ViewStyle_InternalBase = Readonly<{
     ReadonlyArray<BackgroundPositionValue> | string,
   backgroundRepeat?: ReadonlyArray<BackgroundRepeatValue> | string,
   experimental_backgroundRepeat?: ReadonlyArray<BackgroundRepeatValue> | string,
+  maskImage?: ReadonlyArray<BackgroundImageValue> | string,
+  maskSize?: ReadonlyArray<BackgroundSizeValue> | string,
+  maskPosition?: ReadonlyArray<BackgroundPositionValue> | string,
+  maskRepeat?: ReadonlyArray<BackgroundRepeatValue> | string,
   isolation?: 'auto' | 'isolate',
 }>;
 
