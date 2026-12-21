@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0f8ec59ee132ede02c669158eafc5587>>
+ * @generated SignedSource<<1066239d4f44601c82b0b63366490b53>>
  * @flow strict
  * @noformat
  */
@@ -109,6 +109,7 @@ export interface Spec extends TurboModule {
   readonly preventShadowTreeCommitExhaustion?: () => boolean;
   readonly redBoxV2Android?: () => boolean;
   readonly redBoxV2IOS?: () => boolean;
+  readonly scheduleTimersInTimerManager?: () => boolean;
   readonly shouldPressibilityUseW3CPointerEventsForHover?: () => boolean;
   readonly shouldTriggerResponderTransferOnScrollAndroid?: () => boolean;
   readonly skipActivityIdentityAssertionOnHostPause?: () => boolean;

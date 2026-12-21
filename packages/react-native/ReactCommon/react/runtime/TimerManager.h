@@ -10,10 +10,12 @@
 #include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <React/RuntimeExecutor.h>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
 #include "PlatformTimerRegistry.h"
+#include "TimerScheduler.h"
 
 namespace facebook::react {
 
@@ -58,6 +60,14 @@ class TimerManager {
 
   void callTimer(TimerHandle handle);
 
+  /**
+   * With scheduleTimersInTimerManager and a registry that supports timer
+   * scheduling: the platform's wake-up (scheduleTimerWakeUp) and animation
+   * frame (requestAnimationFrame). Any thread.
+   */
+  void onTimerWakeUp();
+  void onAnimationFrame();
+
   void attachGlobals(jsi::Runtime &runtime);
 
   void quit();
@@ -79,6 +89,16 @@ class TimerManager {
 
   void deleteRecurringTimer(jsi::Runtime &runtime, TimerHandle handle);
 
+  // Whether this TimerManager owns the timer queue (scheduleTimersInTimerManager
+  // and a registry that supports it). Decided on first use. JS thread.
+  bool usesScheduler();
+  // Posts the call of one timer, run at [nestingLevel].
+  void callTimer(TimerHandle handle, int nestingLevel);
+  // Aims the platform wake-up at the earliest timer, and requests a frame
+  // while animation frames are pending. JS thread.
+  void updatePlatformScheduling();
+  static double nowMs();
+
   RuntimeExecutor runtimeExecutor_;
   std::unique_ptr<PlatformTimerRegistry> platformTimerRegistry_;
 
@@ -90,6 +110,15 @@ class TimerManager {
   // As per WHATWG HTML 8.6.1 (Timers) ids must be greater than zero, i.e. start
   // at 1
   TimerHandle timerIndex_{1};
+
+  // With usesScheduler(); all JS thread only.
+  std::optional<bool> usesScheduler_;
+  TimerScheduler scheduler_;
+  // The due time the platform wake-up is aimed at, if one is pending.
+  std::optional<double> platformWakeUp_;
+  bool animationFrameRequested_{false};
+  // The nesting level of the timer callback running, or 0.
+  int runningNestingLevel_{0};
 };
 
 } // namespace facebook::react

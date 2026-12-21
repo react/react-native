@@ -30,6 +30,11 @@ class JavaTimerRegistry : public PlatformTimerRegistry {
   void createRecurringTimer(uint32_t timerID, double delayMS) override;
   void deleteTimer(uint32_t timerID) override;
 
+  bool supportsTimerScheduling() const override;
+  void scheduleTimerWakeUp(double delayMS) override;
+  void cancelTimerWakeUp() override;
+  void requestAnimationFrame() override;
+
  private:
   jni::global_ref<JJavaTimerManager::javaobject> javaTimerManager_;
 };

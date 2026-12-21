@@ -27,6 +27,10 @@ class JJSTimerExecutor : public jni::HybridClass<JJSTimerExecutor> {
 
   void callTimers(WritableNativeArray *timerIDs);
 
+  void onTimerWakeUp();
+
+  void onAnimationFrame();
+
  private:
   JJSTimerExecutor() = default;
 

@@ -28,6 +28,10 @@ internal class JSTimerExecutor() : HybridClassBase(), JavaScriptTimerExecutor {
     callTimers(timerIDs as WritableNativeArray)
   }
 
+  external override fun onTimerWakeUp()
+
+  external override fun onAnimationFrame()
+
   override fun callIdleCallbacks(frameTime: Double) {
     // TODO T52558331
   }

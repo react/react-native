@@ -33,4 +33,16 @@ public interface JavaScriptTimerExecutor {
    * @param warningMessage The message to show
    */
   public fun emitTimeDriftWarning(warningMessage: String)
+
+  /**
+   * With scheduleTimersInTimerManager: the wake-up requested by
+   * [JavaTimerManager.scheduleTimerWakeUp] is due. The default does nothing.
+   */
+  public fun onTimerWakeUp() {}
+
+  /**
+   * With scheduleTimersInTimerManager: the frame requested by
+   * [JavaTimerManager.requestAnimationFrame] has begun. The default does nothing.
+   */
+  public fun onAnimationFrame() {}
 }

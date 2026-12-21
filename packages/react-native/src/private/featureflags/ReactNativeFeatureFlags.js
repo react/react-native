@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<86063b838da3728055fb2ade8c32ee18>>
+ * @generated SignedSource<<405abd623fd90c8514f8804a9b8c44f5>>
  * @flow strict
  * @noformat
  */
@@ -134,6 +134,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   preventShadowTreeCommitExhaustion: Getter<boolean>,
   redBoxV2Android: Getter<boolean>,
   redBoxV2IOS: Getter<boolean>,
+  scheduleTimersInTimerManager: Getter<boolean>,
   shouldPressibilityUseW3CPointerEventsForHover: Getter<boolean>,
   shouldTriggerResponderTransferOnScrollAndroid: Getter<boolean>,
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
@@ -573,6 +574,10 @@ export const redBoxV2Android: Getter<boolean> = createNativeFlagGetter('redBoxV2
  * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
  */
 export const redBoxV2IOS: Getter<boolean> = createNativeFlagGetter('redBoxV2IOS', false);
+/**
+ * Let the C++ TimerManager own the JS timer queue and its scheduling on platforms whose PlatformTimerRegistry supports it (Android and iOS): timers fire at their due time from one platform wake-up, repeating timers keep their period, and requestAnimationFrame callbacks run on the next display frame.
+ */
+export const scheduleTimersInTimerManager: Getter<boolean> = createNativeFlagGetter('scheduleTimersInTimerManager', false);
 /**
  * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
  */
