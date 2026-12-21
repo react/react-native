@@ -46,6 +46,7 @@ describe('EventHandlerAttributes', () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.lastCall[0]).toBe(event);
+    expect(listener.mock.contexts[0]).toBe(target);
   });
 
   it('should NOT register values assigned to the attributes if they are not an event listener', () => {
