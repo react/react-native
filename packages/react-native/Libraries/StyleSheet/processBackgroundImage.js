@@ -284,13 +284,6 @@ export default function processBackgroundImage(
           from = parsedFrom;
         }
 
-        if (
-          processedColorStops.filter(colorStop => colorStop.color != null)
-            .length < 2
-        ) {
-          return [];
-        }
-
         result = result.concat({
           type: 'conic-gradient',
           from,
@@ -382,6 +375,11 @@ function processColorStops(
         });
       }
     }
+  }
+
+  if (!hasEnoughColorStops(processedColorStops)) {
+    // A gradient needs at least two color stops. Same as web.
+    return null;
   }
 
   return processedColorStops;
@@ -882,10 +880,7 @@ function parseConicGradientCSSString(
   }
 
   const colorStops = parseColorStopsCSSString(parts, true);
-  if (
-    colorStops == null ||
-    colorStops.filter(colorStop => colorStop.color != null).length < 2
-  ) {
+  if (colorStops == null) {
     return null;
   }
 
@@ -1058,7 +1053,18 @@ function parseColorStopsCSSString(
     prevStop = colorStopParts;
   }
 
+  if (!hasEnoughColorStops(colorStops)) {
+    // A gradient needs at least two color stops. Same as web.
+    return null;
+  }
+
   return colorStops;
+}
+
+function hasEnoughColorStops(
+  colorStops: ReadonlyArray<{color: ColorStopColor, ...}>,
+): boolean {
+  return colorStops.filter(colorStop => colorStop.color != null).length >= 2;
 }
 
 function getDirectionForKeyword(direction?: string): ?LinearGradientDirection {
