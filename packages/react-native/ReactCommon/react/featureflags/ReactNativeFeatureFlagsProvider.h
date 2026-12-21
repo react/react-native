@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<14b7addfb74303640bac4cb4fefac0a4>>
+ * @generated SignedSource<<4147fee29103d287adf4ec2ba8d64830>>
  */
 
 /**
@@ -42,6 +42,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableBridgelessArchitecture() = 0;
   virtual bool enableCppPropsIteratorSetter() = 0;
   virtual bool enableCustomFocusSearchOnClippedElementsAndroid() = 0;
+  virtual bool enableDedicatedInspectorQueueOnIOS() = 0;
   virtual bool enableDestroyShadowTreeRevisionAsync() = 0;
   virtual bool enableDirectSubtreeMutations() = 0;
   virtual bool enableDoubleMeasurementFixAndroid() = 0;
