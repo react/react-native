@@ -8,8 +8,11 @@
 package com.facebook.react
 
 import com.facebook.react.model.ModelAutolinkingDependenciesJson
+import com.facebook.react.tasks.GenerateAutolinkingNewArchitecturesFileTask
+import com.facebook.react.utils.JsonUtils
 import java.io.File
 import org.assertj.core.api.Assertions.assertThat
+import org.gradle.testfixtures.ProjectBuilder
 import org.intellij.lang.annotations.Language
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +21,53 @@ import org.junit.rules.TemporaryFolder
 class ReactPluginTest {
 
   @get:Rule val tempFolder = TemporaryFolder()
+
+  @Test
+  fun autolinking_usesLibraryBuildDirectoryForGeneratedCmake() {
+    val root = ProjectBuilder.builder().withProjectDir(tempFolder.root).build()
+    val app = ProjectBuilder.builder().withName("app").withParent(root).build()
+    val lib = ProjectBuilder.builder().withName("worklets").withParent(root).build()
+    app.projectDir.mkdirs()
+    lib.projectDir.mkdirs()
+    val sourceDir = lib.projectDir.invariantSeparatorsPath
+    val jniDir = "generated/source/codegen/jni"
+    val config =
+        root.layout.buildDirectory.file("generated/autolinking/autolinking.json").get().asFile
+    config.parentFile.mkdirs()
+    config.writeText(
+        """
+        {
+          "reactNativeVersion": "1000.0.0",
+          "dependencies": {
+            "worklets": {
+              "root": "$sourceDir", "name": "worklets",
+              "platforms": {"android": {
+                "sourceDir": "$sourceDir", "libraryName": "rnworklets",
+                "componentDescriptors": [], "buildTypes": [],
+                "packageImportPath": "import test.Worklets;", "packageInstance": "new Worklets()",
+                "cmakeListsPath": "$sourceDir/build/$jniDir/CMakeLists.txt"
+              }}
+            }
+          }
+        }
+        """
+            .trimIndent()
+    )
+    app.plugins.apply("com.android.application")
+    app.plugins.apply(ReactPlugin::class.java)
+    val task =
+        app.tasks.getByName("generateAutolinkingNewArchitectureFiles")
+            as GenerateAutolinkingNewArchitecturesFileTask
+    val moved = root.layout.buildDirectory.dir("modules/worklets")
+    lib.layout.buildDirectory.set(moved)
+    task.taskAction()
+    val cmake =
+        task.generatedOutputDirectory.file("Android-autolinking.cmake").get().asFile.readText()
+    assertThat(cmake)
+        .contains(
+            "add_subdirectory(\"${moved.get().asFile.invariantSeparatorsPath}/$jniDir/\" rnworklets_autolinked_build)"
+        )
+  }
 
   @Test
   fun getPureCxxCodegenDependencies_filtersDependenciesCorrectly() {
@@ -109,7 +159,9 @@ class ReactPluginTest {
                 .trimIndent(),
         )
 
-    val result = ReactPlugin().getPureCxxCodegenDependencies(autolinkingFile)
+    val dependencies =
+        JsonUtils.fromAutolinkingConfigJson(autolinkingFile)?.dependencies?.values.orEmpty()
+    val result = ReactPlugin().getPureCxxCodegenDependencies(dependencies)
 
     assertThat(result.map { it.name })
         .containsExactly("without-generated-code", "without-includes-generated-code")

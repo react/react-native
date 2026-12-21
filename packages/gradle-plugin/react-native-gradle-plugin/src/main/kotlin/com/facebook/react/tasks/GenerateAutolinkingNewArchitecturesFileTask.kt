@@ -14,6 +14,8 @@ import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
@@ -27,6 +29,8 @@ abstract class GenerateAutolinkingNewArchitecturesFileTask : DefaultTask() {
   }
 
   @get:InputFile abstract val autolinkInputFile: RegularFileProperty
+
+  @get:Input abstract val generatedCmakePaths: MapProperty<String, String>
 
   @get:OutputDirectory abstract val generatedOutputDirectory: DirectoryProperty
 
@@ -50,7 +54,11 @@ abstract class GenerateAutolinkingNewArchitecturesFileTask : DefaultTask() {
   internal fun filterAndroidPackages(
       model: ModelAutolinkingConfigJson?,
   ): List<ModelAutolinkingDependenciesPlatformAndroidJson> =
-      model?.dependencies?.values?.mapNotNull { it.platforms?.android } ?: emptyList()
+      model?.dependencies?.values?.mapNotNull { dependency ->
+        val android = dependency.platforms?.android ?: return@mapNotNull null
+        val generatedPath = generatedCmakePaths.get()[dependency.name] ?: return@mapNotNull android
+        android.copy(cmakeListsPath = generatedPath)
+      } ?: emptyList()
 
   internal fun generateCmakeFileContent(
       packages: List<ModelAutolinkingDependenciesPlatformAndroidJson>,
