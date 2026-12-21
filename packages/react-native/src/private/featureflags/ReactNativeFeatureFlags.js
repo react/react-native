@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5357c5a2e2121b32cb33634ed4e0be25>>
+ * @generated SignedSource<<2a9a4cf14b05351938b1824bcfcea2eb>>
  * @flow strict
  * @noformat
  */
@@ -81,6 +81,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
+  enableIOSViewNativeUniformBorder: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
   enableImageTransparentTintColor: Getter<boolean>,
@@ -362,6 +363,10 @@ export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createN
  * iOS Views will clip to their padding box vs border box
  */
 export const enableIOSViewClipToPaddingBox: Getter<boolean> = createNativeFlagGetter('enableIOSViewClipToPaddingBox', false);
+/**
+ * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+ */
+export const enableIOSViewNativeUniformBorder: Getter<boolean> = createNativeFlagGetter('enableIOSViewNativeUniformBorder', false);
 /**
  * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
  */

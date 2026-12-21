@@ -1286,10 +1286,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [self setHoverStyle:hoverStyle];
   }
 #endif
-  const bool useCoreAnimationBorderRendering =
-      borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
+  // A border Core Animation can draw: one width, one color, solid, equal circular corners.
+  const bool isSimpleBorder = borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
       borderMetrics.borderStyles.isUniform() && borderMetrics.borderStyles.left == BorderStyle::Solid &&
-      areBorderRadiiCircular(borderMetrics.borderRadii) &&
+      areBorderRadiiCircular(borderMetrics.borderRadii);
+  const bool useCoreAnimationBorderRendering =
+      isSimpleBorder &&
       (
           // iOS draws borders in front of the content whereas CSS draws them behind
           // the content. For this reason, only use iOS border drawing when clipping
@@ -1297,6 +1299,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           borderMetrics.borderWidths.left == 0 || self.currentContainerView.clipsToBounds ||
           (colorComponentsFromColor(borderMetrics.borderColors.left).alpha == 0 &&
            (*borderMetrics.borderColors.left).getUIColor() != nullptr));
+  // Otherwise a simple border is drawn by `_borderLayer` itself, which sits behind the
+  // children. Only borders Core Animation can't draw need a border image.
+  const bool useBorderLayerBorder =
+      isSimpleBorder && !useCoreAnimationBorderRendering && ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
 
   // background color
   UIColor *backgroundColor = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
@@ -1346,14 +1352,31 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = nil;
     layer.cornerRadius = 0;
 
-    RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+    if (useBorderLayerBorder) {
+      _borderLayer.contents = nil;
+      // Rounded to the pixel grid, like the border image.
+      _borderLayer.borderWidth = RCTRoundPixelValue((CGFloat)borderMetrics.borderWidths.left);
+      _borderLayer.borderColor = [RCTUIColorFromSharedColor(borderMetrics.borderColors.left)
+                                     resolvedColorWithTraitCollection:self.traitCollection]
+                                     .CGColor;
+      _borderLayer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
+      _borderLayer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      // `_borderLayer` isn't a view's layer, so these changes would animate implicitly.
+      [_borderLayer removeAllAnimations];
+    } else {
+      _borderLayer.borderWidth = 0;
+      _borderLayer.borderColor = nil;
+      _borderLayer.cornerRadius = 0;
 
-    RCTAddContourEffectToLayer(
-        _borderLayer,
-        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-        borderColors,
-        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-        RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+      RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+
+      RCTAddContourEffectToLayer(
+          _borderLayer,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          borderColors,
+          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+          RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+    }
   }
 
   // outline
@@ -1562,7 +1585,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
     // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
     // where the background shows, and a continuous outset ring covers part of the border.
-    const bool hasBorderImage = !useCoreAnimationBorderRendering &&
+    const bool hasBorderImage = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
         !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
     const CALayerCornerCurve shadowCornerCurve =
         hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);

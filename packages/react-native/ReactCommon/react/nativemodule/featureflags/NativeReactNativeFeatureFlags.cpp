@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ce77818ec1880b9fb2dc56cec1f6dcd0>>
+ * @generated SignedSource<<79d45555e52539e8af5d7602bd728d57>>
  */
 
 /**
@@ -197,6 +197,11 @@ bool NativeReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications(
 bool NativeReactNativeFeatureFlags::enableIOSViewClipToPaddingBox(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+}
+
+bool NativeReactNativeFeatureFlags::enableIOSViewNativeUniformBorder(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
 }
 
 bool NativeReactNativeFeatureFlags::enableImagePrefetchingAndroid(

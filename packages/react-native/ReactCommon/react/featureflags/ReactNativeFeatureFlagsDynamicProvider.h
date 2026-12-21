@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fb31973fd1c40c5100126b5445059619>>
+ * @generated SignedSource<<b159889411a4886749e27707f6a47e70>>
  */
 
 /**
@@ -324,6 +324,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSViewClipToPaddingBox();
+  }
+
+  bool enableIOSViewNativeUniformBorder() override {
+    auto value = values_["enableIOSViewNativeUniformBorder"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSViewNativeUniformBorder();
   }
 
   bool enableImagePrefetchingAndroid() override {

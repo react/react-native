@@ -383,6 +383,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSViewNativeUniformBorder: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-21',
+        description:
+          'iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableImagePrefetchingAndroid: {
       defaultValue: false,
       metadata: {
