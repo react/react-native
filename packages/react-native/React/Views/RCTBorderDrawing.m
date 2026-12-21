@@ -202,6 +202,160 @@ static CGPathRef RCTPathCreateOuterOutline(BOOL drawToEdge, CGRect rect, RCTCorn
   return RCTPathCreateWithRoundedRect(rect, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), NULL, NO);
 }
 
+static NSUInteger RCTHashCGFloat(CGFloat value)
+{
+  if (value == 0) {
+    // +0 and -0 compare equal, so they must hash equal.
+    return 0;
+  }
+  NSUInteger bits = 0;
+  memcpy(&bits, &value, MIN(sizeof(bits), sizeof(value)));
+  return bits;
+}
+
+static NSUInteger RCTHashCombine(NSUInteger seed, NSUInteger value)
+{
+  return seed ^ (value + 0x9e3779b9 + (seed << 6) + (seed >> 2));
+}
+
+static NSUInteger RCTHashCGColor(CGColorRef color)
+{
+  if (color == NULL) {
+    return 0;
+  }
+  const size_t count = CGColorGetNumberOfComponents(color);
+  const CGFloat *components = CGColorGetComponents(color);
+  NSUInteger hash = count;
+  for (size_t i = 0; i < count; i++) {
+    hash = RCTHashCombine(hash, RCTHashCGFloat(components[i]));
+  }
+  return hash;
+}
+
+static BOOL RCTCGColorsAreEqual(CGColorRef a, CGColorRef b)
+{
+  return a == b || (a != NULL && b != NULL && CGColorEqualToColor(a, b));
+}
+
+enum { RCTBorderImageCacheColorCount = 5 };
+
+// A stretchable image grows with the corner radii, so a large circle's border is
+// nearly as big as the view. Only keep the small ones that views tend to share.
+static const NSUInteger RCTBorderImageCacheMaxCost = 128 * 1024;
+static const NSUInteger RCTBorderImageCacheTotalCostLimit = 4 * 1024 * 1024;
+
+/**
+ * Everything a stretchable solid border image depends on. A stretchable image
+ * is only as large as the insets and corner radii, so it doesn't depend on the
+ * view's size, and views with the same border style can share one.
+ *
+ * Colors are keyed by their resolved CGColor, which is what the image is drawn
+ * with, so dynamic colors get a separate entry per appearance.
+ */
+@interface RCTBorderImageCacheKey : NSObject
+@end
+
+@implementation RCTBorderImageCacheKey {
+  UIEdgeInsets _borderInsets;
+  RCTCornerRadii _cornerRadii;
+  CGColorRef _colors[RCTBorderImageCacheColorCount];
+  BOOL _drawToEdge;
+  CGFloat _scale;
+  NSUInteger _hash;
+}
+
+- (instancetype)initWithBorderInsets:(UIEdgeInsets)borderInsets
+                         cornerRadii:(RCTCornerRadii)cornerRadii
+                        borderColors:(RCTBorderColors)borderColors
+                     backgroundColor:(UIColor *)backgroundColor
+                          drawToEdge:(BOOL)drawToEdge
+                               scale:(CGFloat)scale
+{
+  if (self = [super init]) {
+    _borderInsets = borderInsets;
+    _cornerRadii = cornerRadii;
+    _colors[0] = CGColorRetain(borderColors.top.CGColor);
+    _colors[1] = CGColorRetain(borderColors.left.CGColor);
+    _colors[2] = CGColorRetain(borderColors.bottom.CGColor);
+    _colors[3] = CGColorRetain(borderColors.right.CGColor);
+    _colors[4] = CGColorRetain(backgroundColor.CGColor);
+    _drawToEdge = drawToEdge;
+    _scale = scale;
+
+    const CGFloat values[] = {
+        borderInsets.top,
+        borderInsets.left,
+        borderInsets.bottom,
+        borderInsets.right,
+        cornerRadii.topLeftHorizontal,
+        cornerRadii.topLeftVertical,
+        cornerRadii.topRightHorizontal,
+        cornerRadii.topRightVertical,
+        cornerRadii.bottomLeftHorizontal,
+        cornerRadii.bottomLeftVertical,
+        cornerRadii.bottomRightHorizontal,
+        cornerRadii.bottomRightVertical,
+        scale,
+    };
+    NSUInteger hash = drawToEdge;
+    for (size_t i = 0; i < sizeof(values) / sizeof(*values); i++) {
+      hash = RCTHashCombine(hash, RCTHashCGFloat(values[i]));
+    }
+    for (int i = 0; i < RCTBorderImageCacheColorCount; i++) {
+      hash = RCTHashCombine(hash, RCTHashCGColor(_colors[i]));
+    }
+    _hash = hash;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  for (int i = 0; i < RCTBorderImageCacheColorCount; i++) {
+    CGColorRelease(_colors[i]);
+  }
+}
+
+- (NSUInteger)hash
+{
+  return _hash;
+}
+
+- (BOOL)isEqual:(id)object
+{
+  if (self == object) {
+    return YES;
+  }
+  if (![object isKindOfClass:[RCTBorderImageCacheKey class]]) {
+    return NO;
+  }
+  RCTBorderImageCacheKey *other = object;
+  if (_hash != other->_hash || _drawToEdge != other->_drawToEdge || _scale != other->_scale ||
+      !UIEdgeInsetsEqualToEdgeInsets(_borderInsets, other->_borderInsets) ||
+      memcmp(&_cornerRadii, &other->_cornerRadii, sizeof(_cornerRadii)) != 0) {
+    return NO;
+  }
+  for (int i = 0; i < RCTBorderImageCacheColorCount; i++) {
+    if (!RCTCGColorsAreEqual(_colors[i], other->_colors[i])) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+@end
+
+static NSCache<RCTBorderImageCacheKey *, UIImage *> *RCTBorderImageCache(void)
+{
+  static NSCache *cache;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    cache = [NSCache new];
+    cache.totalCostLimit = RCTBorderImageCacheTotalCostLimit;
+  });
+  return cache;
+}
+
 static UIGraphicsImageRenderer *
 RCTMakeUIGraphicsImageRenderer(CGSize size, UIColor *backgroundColor, BOOL hasCornerRadii, BOOL drawToEdge)
 {
@@ -223,6 +377,9 @@ static UIImage *RCTGetSolidBorderImage(
 {
   const BOOL hasCornerRadii = RCTCornerRadiiAreAboveThreshold(cornerRadii);
   const RCTCornerInsets cornerInsets = RCTGetCornerInsets(cornerRadii, borderInsets);
+
+  // The corner insets above use the unrounded widths, so the cache key must too.
+  const UIEdgeInsets unroundedBorderInsets = borderInsets;
 
   // Incorrect render for borders that are not proportional to device pixel: borders get stretched and become
   // significantly bigger than expected.
@@ -254,6 +411,23 @@ static UIImage *RCTGetSolidBorderImage(
     ceil(edgeInsets.left) + 1 + ceil(edgeInsets.right),
     ceil(edgeInsets.top) + 1 + ceil(edgeInsets.bottom),
   } : viewSize;
+
+  // Lists and cards often give hundreds of views the same border, and drawing
+  // each image is the expensive part, so share stretchable images between them.
+  RCTBorderImageCacheKey *cacheKey = nil;
+  if (makeStretchable) {
+    cacheKey =
+        [[RCTBorderImageCacheKey alloc] initWithBorderInsets:unroundedBorderInsets
+                                                 cornerRadii:cornerRadii
+                                                borderColors:borderColors
+                                             backgroundColor:backgroundColor
+                                                  drawToEdge:drawToEdge
+                                                       scale:[UIGraphicsImageRendererFormat defaultFormat].scale];
+    UIImage *cachedImage = [RCTBorderImageCache() objectForKey:cacheKey];
+    if (cachedImage != nil) {
+      return cachedImage;
+    }
+  }
 
   UIGraphicsImageRenderer *const imageRenderer =
       RCTMakeUIGraphicsImageRenderer(size, backgroundColor, hasCornerRadii, drawToEdge);
@@ -417,6 +591,11 @@ static UIImage *RCTGetSolidBorderImage(
 
   if (makeStretchable) {
     image = [image resizableImageWithCapInsets:edgeInsets];
+    const CGImageRef bitmap = image.CGImage;
+    const NSUInteger cost = bitmap != NULL ? CGImageGetBytesPerRow(bitmap) * CGImageGetHeight(bitmap) : 0;
+    if (cost > 0 && cost <= RCTBorderImageCacheMaxCost) {
+      [RCTBorderImageCache() setObject:image forKey:cacheKey cost:cost];
+    }
   }
 
   return image;
