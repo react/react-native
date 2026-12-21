@@ -10,7 +10,7 @@ include(${REACT_COMMON_DIR}/cmake-utils/react-native-flags.cmake)
 
 react_native_android_selector(platform_SRC
         platform/android/react/utils/*.cpp
-        cxx/android/react/utils/*.cpp)
+        platform/cxx/react/utils/*.cpp)
 
 file(GLOB react_utils_SRC CONFIGURE_DEPENDS
         *.cpp
