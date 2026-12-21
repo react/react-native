@@ -13,6 +13,17 @@
 
 namespace facebook::yoga {
 
+// Whether absolutely positioned children are placed as grid layout places
+// them: against the padding box, in the inline and block axes, by their
+// self-alignment.
+static bool isGridContainer(const yoga::Node* const node) {
+  const Display display = node->style().display();
+  return display == Display::Grid ||
+      (display == Display::GridLanes &&
+       node->getConfig()->isExperimentalFeatureEnabled(
+           ExperimentalFeature::GridLanes));
+}
+
 static inline void setFlexStartLayoutPosition(
     const yoga::Node* const parent,
     yoga::Node* child,
@@ -27,7 +38,7 @@ static inline void setFlexStartLayoutPosition(
   // absolute positioned grid items are positioned relative to the padding edge
   // of the grid container
   if (!child->hasErrata(Errata::AbsolutePositionWithoutInsetsExcludesPadding) &&
-      parent->style().display() != Display::Grid) {
+      !isGridContainer(parent)) {
     position += parent->getLayout().padding(flexStartEdge(axis));
   }
 
@@ -48,7 +59,7 @@ static inline void setFlexEndLayoutPosition(
   // absolute positioned grid items are positioned relative to the padding edge
   // of the grid container
   if (!child->hasErrata(Errata::AbsolutePositionWithoutInsetsExcludesPadding) &&
-      parent->style().display() != Display::Grid) {
+      !isGridContainer(parent)) {
     flexEndPosition += parent->getLayout().padding(flexEndEdge(axis));
   }
 
@@ -72,7 +83,7 @@ static inline void setCenterLayoutPosition(
   // absolute positioned grid items are positioned relative to the padding edge
   // of the grid container
   if (!child->hasErrata(Errata::AbsolutePositionWithoutInsetsExcludesPadding) &&
-      parent->style().display() != Display::Grid) {
+      !isGridContainer(parent)) {
     parentContentBoxSize -= parent->getLayout().padding(flexStartEdge(axis));
     parentContentBoxSize -= parent->getLayout().padding(flexEndEdge(axis));
   }
@@ -90,7 +101,7 @@ static inline void setCenterLayoutPosition(
   // absolute positioned grid items are positioned relative to the padding edge
   // of the grid container
   if (!child->hasErrata(Errata::AbsolutePositionWithoutInsetsExcludesPadding) &&
-      parent->style().display() != Display::Grid) {
+      !isGridContainer(parent)) {
     position += parent->getLayout().padding(flexStartEdge(axis));
   }
 
@@ -103,7 +114,7 @@ static void justifyAbsoluteChild(
     const Direction direction,
     const FlexDirection mainAxis,
     const float containingBlockWidth) {
-  const Justify justify = parent->style().display() == Display::Grid
+  const Justify justify = isGridContainer(parent)
       ? resolveChildJustification(parent, child)
       : parent->style().justifyContent();
   switch (justify) {
@@ -261,10 +272,10 @@ void layoutAbsoluteChild(
   // For grid containers, use inline (Row) and block (Column) axes for
   // positioning, since grid alignment properties (justify-self, align-self)
   // operate on inline/block axes, not main/cross axes based on flex-direction.
-  const FlexDirection mainAxis = node->style().display() == Display::Grid
+  const FlexDirection mainAxis = isGridContainer(node)
       ? resolveDirection(FlexDirection::Row, direction)
       : resolveDirection(node->style().flexDirection(), direction);
-  const FlexDirection crossAxis = node->style().display() == Display::Grid
+  const FlexDirection crossAxis = isGridContainer(node)
       ? FlexDirection::Column
       : resolveCrossDirection(mainAxis, direction);
   const bool isMainAxisRow = isRow(mainAxis);

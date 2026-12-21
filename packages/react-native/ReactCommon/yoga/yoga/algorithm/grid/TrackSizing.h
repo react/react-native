@@ -79,6 +79,11 @@ class TrackSizing {
   // Sizes the column tracks and then the row tracks (css-grid-1 §11.1).
   void runGridSizingAlgorithm();
 
+  // Sizes the tracks of one axis alone, for a layout whose other axis has no
+  // tracks to size, as grid lanes has. The size of an item's area in the other
+  // axis is then not known.
+  void runTrackSizingInOneAxis(Dimension dimension);
+
   // The size of the grid in an axis: its tracks and the gaps between them.
   float getTotalBaseSize(Dimension dimension);
 
@@ -98,6 +103,10 @@ class TrackSizing {
   // container has clamped the width that a run without one found.
   void setContainerInnerWidth(float width) {
     containerInnerWidth = width;
+  }
+
+  void setContainerInnerHeight(float height) {
+    containerInnerHeight = height;
   }
 
   ContentDistribution calculateContentDistribution(
@@ -297,6 +306,9 @@ class TrackSizing {
   uint32_t generationCount;
   // The other axis's track sizes while runTrackSizing runs, and null otherwise
   const CrossAxisTrackSizes* crossAxisTrackSizes = nullptr;
+  // Whether the rows shim their baseline-aligned items, which a layout that
+  // sizes one axis alone does not do
+  bool alignsBaselines = true;
   // Set by runTrackSizing for the columns
   float minContentWidth = 0.0f;
   // Set by initializeTrackSizes for the axis being sized, to skip steps that

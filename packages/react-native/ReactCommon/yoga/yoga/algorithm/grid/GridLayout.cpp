@@ -18,10 +18,6 @@
 
 namespace facebook::yoga {
 
-namespace {
-
-// boundAxis() for a content-box size. The min and max dimensions and the
-// padding and border floor that boundAxis() applies are border-box sizes.
 float boundContentBoxAxis(
     const yoga::Node* const node,
     const FlexDirection axis,
@@ -39,11 +35,6 @@ float boundContentBoxAxis(
                                     : boundSize - paddingAndBorder;
 }
 
-// The tracks of grid-template-columns or grid-template-rows, with the tracks
-// of a `repeat(auto-fill, ...)` repeated to fill the container's definite
-// size, or else its definite max size. Failing both they cover its definite
-// min size, and a container with none of the three repeats them once.
-// https://www.w3.org/TR/css-grid-1/#auto-repeat
 GridTrackList explicitGridTracks(
     const yoga::Node* const node,
     const Direction direction,
@@ -93,8 +84,6 @@ GridTrackList explicitGridTracks(
       sizeToFill,
       coverSize);
 }
-
-} // namespace
 
 void calculateGridLayoutInternal(
     Node* node,
@@ -413,33 +402,17 @@ void calculateGridLayoutInternal(
     if (item.rowEnd < rowTracks.size()) {
       containingBlockHeight -= finalEffectiveRowGap;
     }
-    float gridItemInlineStart = columnGridLineOffsets[item.columnStart];
-    float gridItemBlockStart = rowGridLineOffsets[item.rowStart];
-    const auto& itemStyle = item.node->style();
-
-    const auto marginInlineStart = itemStyle.computeInlineStartMargin(
-        FlexDirection::Row, direction, containingBlockWidth);
-    const auto marginInlineEnd = itemStyle.computeInlineEndMargin(
-        FlexDirection::Row, direction, containingBlockWidth);
-    const auto marginBlockStart = itemStyle.computeInlineStartMargin(
-        FlexDirection::Column, direction, containingBlockWidth);
-    const auto marginBlockEnd = itemStyle.computeInlineEndMargin(
-        FlexDirection::Column, direction, containingBlockWidth);
-
-    auto itemConstraints = trackSizing.calculateItemConstraints(
-        item, containingBlockWidth, containingBlockHeight);
-
-    calculateLayoutInternal(
-        item.node,
-        itemConstraints.width,
-        itemConstraints.height,
+    layoutGridItemInArea(
+        node,
+        item,
+        trackSizing,
         direction,
-        itemConstraints.widthSizingMode,
-        itemConstraints.heightSizingMode,
+        leadingPaddingAndBorderInline + gridInlineStartOffset +
+            columnGridLineOffsets[item.columnStart],
+        leadingPaddingAndBorderBlock + gridBlockStartOffset +
+            rowGridLineOffsets[item.rowStart],
         containingBlockWidth,
         containingBlockHeight,
-        true,
-        LayoutPassReason::kGridLayout,
         layoutMarkerData,
         depth,
         generationCount);
@@ -448,107 +421,172 @@ void calculateGridLayoutInternal(
     if (item.node->getLayout().hadOverflow()) {
       node->setLayoutHadOverflow(true);
     }
-
-    auto justifySelf = resolveChildJustification(node, item.node);
-    auto alignSelf = resolveChildAlignment(node, item.node);
-
-    // since we know the item width and grid width, we can do the alignment
-    // here. alignment of grid items happen in the grid area measured dimension
-    // includes padding and border
-    float actualItemWidth =
-        item.node->getLayout().measuredDimension(Dimension::Width);
-    auto freeSpaceInlineAxisItem = containingBlockWidth - actualItemWidth -
-        marginInlineStart - marginInlineEnd;
-    float startAutoMarginOffset = 0.0f;
-    // https://www.w3.org/TR/css-grid-1/#auto-margins
-    // auto margins in either axis absorb positive free space prior to alignment
-    // via the box alignment properties, thereby disabling the effects of any
-    // self-alignment properties in that axis.
-    if (freeSpaceInlineAxisItem > 0.0f) {
-      if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Row, direction) &&
-          itemStyle.inlineEndMarginIsAuto(FlexDirection::Row, direction)) {
-        startAutoMarginOffset = freeSpaceInlineAxisItem / 2;
-        freeSpaceInlineAxisItem = 0.0f;
-      } else if (itemStyle.inlineStartMarginIsAuto(
-                     FlexDirection::Row, direction)) {
-        startAutoMarginOffset = freeSpaceInlineAxisItem;
-        freeSpaceInlineAxisItem = 0.0f;
-      } else if (itemStyle.inlineEndMarginIsAuto(
-                     FlexDirection::Row, direction)) {
-        startAutoMarginOffset = 0.0f;
-        freeSpaceInlineAxisItem = 0.0f;
-      }
-    }
-
-    float justifySelfOffset = 0.0f;
-    if (justifySelf == Justify::End || justifySelf == Justify::FlexEnd) {
-      justifySelfOffset = freeSpaceInlineAxisItem;
-    } else if (justifySelf == Justify::Center) {
-      justifySelfOffset = freeSpaceInlineAxisItem / 2;
-    }
-
-    float finalLeft = leadingPaddingAndBorderInline + gridItemInlineStart +
-        marginInlineStart + startAutoMarginOffset + justifySelfOffset +
-        gridInlineStartOffset;
-
-    if (direction == Direction::RTL) {
-      finalLeft = getPositionOfOppositeEdge(
-          finalLeft, FlexDirection::Row, node, item.node);
-    }
-
-    // Add relative position offset for relatively positioned items.
-    // For RTL, the relative position is in logical coordinates so we subtract
-    // it from the physical left.
-    float relativePositionInline = item.node->relativePosition(
-        FlexDirection::Row, direction, containingBlockWidth);
-    if (direction == Direction::RTL) {
-      item.node->setLayoutPosition(
-          finalLeft - relativePositionInline, PhysicalEdge::Left);
-    } else {
-      item.node->setLayoutPosition(
-          finalLeft + relativePositionInline, PhysicalEdge::Left);
-    }
-
-    float actualItemHeight =
-        item.node->getLayout().measuredDimension(Dimension::Height);
-    auto freeSpaceBlockAxisItem = containingBlockHeight - actualItemHeight -
-        marginBlockStart - marginBlockEnd;
-    float topAutoMarginOffset = 0.0f;
-    if (freeSpaceBlockAxisItem > 0.0f) {
-      if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Column, direction) &&
-          itemStyle.inlineEndMarginIsAuto(FlexDirection::Column, direction)) {
-        topAutoMarginOffset = freeSpaceBlockAxisItem / 2;
-        freeSpaceBlockAxisItem = 0.0f;
-      } else if (itemStyle.inlineStartMarginIsAuto(
-                     FlexDirection::Column, direction)) {
-        topAutoMarginOffset = freeSpaceBlockAxisItem;
-        freeSpaceBlockAxisItem = 0.0f;
-      } else if (itemStyle.inlineEndMarginIsAuto(
-                     FlexDirection::Column, direction)) {
-        freeSpaceBlockAxisItem = 0.0f;
-      }
-    }
-
-    float alignSelfOffset = 0.0f;
-    if (alignSelf == Align::End || alignSelf == Align::FlexEnd) {
-      alignSelfOffset = freeSpaceBlockAxisItem;
-    } else if (alignSelf == Align::Center) {
-      alignSelfOffset = freeSpaceBlockAxisItem / 2;
-    } else if (alignSelf == Align::Baseline) {
-      alignSelfOffset = item.baselineShim;
-    }
-
-    float finalTop = gridItemBlockStart + marginBlockStart +
-        topAutoMarginOffset + alignSelfOffset + gridBlockStartOffset +
-        leadingPaddingAndBorderBlock;
-
-    // Add relative position offset for relatively positioned items
-    float relativePositionBlock = item.node->relativePosition(
-        FlexDirection::Column, direction, containingBlockHeight);
-    item.node->setLayoutPosition(
-        finalTop + relativePositionBlock, PhysicalEdge::Top);
   }
 
+  layoutGridAbsoluteDescendants(
+      node,
+      direction,
+      widthSizingMode,
+      availableInnerWidth,
+      availableInnerHeight,
+      layoutMarkerData,
+      depth,
+      generationCount);
+}
+
+void layoutGridItemInArea(
+    yoga::Node* node,
+    const GridItem& item,
+    TrackSizing& trackSizing,
+    Direction direction,
+    float areaInlineStart,
+    float areaBlockStart,
+    float containingBlockWidth,
+    float containingBlockHeight,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  const auto& itemStyle = item.node->style();
+
+  const auto marginInlineStart = itemStyle.computeInlineStartMargin(
+      FlexDirection::Row, direction, containingBlockWidth);
+  const auto marginInlineEnd = itemStyle.computeInlineEndMargin(
+      FlexDirection::Row, direction, containingBlockWidth);
+  const auto marginBlockStart = itemStyle.computeInlineStartMargin(
+      FlexDirection::Column, direction, containingBlockWidth);
+  const auto marginBlockEnd = itemStyle.computeInlineEndMargin(
+      FlexDirection::Column, direction, containingBlockWidth);
+
+  auto itemConstraints = trackSizing.calculateItemConstraints(
+      item, containingBlockWidth, containingBlockHeight);
+
+  calculateLayoutInternal(
+      item.node,
+      itemConstraints.width,
+      itemConstraints.height,
+      direction,
+      itemConstraints.widthSizingMode,
+      itemConstraints.heightSizingMode,
+      containingBlockWidth,
+      containingBlockHeight,
+      true,
+      LayoutPassReason::kGridLayout,
+      layoutMarkerData,
+      depth,
+      generationCount);
+
+  auto justifySelf = resolveChildJustification(node, item.node);
+  auto alignSelf = resolveChildAlignment(node, item.node);
+
+  // since we know the item width and grid width, we can do the alignment
+  // here. alignment of grid items happen in the grid area measured dimension
+  // includes padding and border
+  float actualItemWidth =
+      item.node->getLayout().measuredDimension(Dimension::Width);
+  // An area without a definite size, as a grid lanes area has in the stacking
+  // axis, has no free space to align the item in
+  auto freeSpaceInlineAxisItem = yoga::isUndefined(containingBlockWidth)
+      ? 0.0f
+      : containingBlockWidth - actualItemWidth - marginInlineStart -
+          marginInlineEnd;
+  float startAutoMarginOffset = 0.0f;
+  // https://www.w3.org/TR/css-grid-1/#auto-margins
+  // auto margins in either axis absorb positive free space prior to alignment
+  // via the box alignment properties, thereby disabling the effects of any
+  // self-alignment properties in that axis.
+  if (freeSpaceInlineAxisItem > 0.0f) {
+    if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Row, direction) &&
+        itemStyle.inlineEndMarginIsAuto(FlexDirection::Row, direction)) {
+      startAutoMarginOffset = freeSpaceInlineAxisItem / 2;
+      freeSpaceInlineAxisItem = 0.0f;
+    } else if (itemStyle.inlineStartMarginIsAuto(
+                   FlexDirection::Row, direction)) {
+      startAutoMarginOffset = freeSpaceInlineAxisItem;
+      freeSpaceInlineAxisItem = 0.0f;
+    } else if (itemStyle.inlineEndMarginIsAuto(FlexDirection::Row, direction)) {
+      startAutoMarginOffset = 0.0f;
+      freeSpaceInlineAxisItem = 0.0f;
+    }
+  }
+
+  float justifySelfOffset = 0.0f;
+  if (justifySelf == Justify::End || justifySelf == Justify::FlexEnd) {
+    justifySelfOffset = freeSpaceInlineAxisItem;
+  } else if (justifySelf == Justify::Center) {
+    justifySelfOffset = freeSpaceInlineAxisItem / 2;
+  }
+
+  float finalLeft = areaInlineStart + marginInlineStart +
+      startAutoMarginOffset + justifySelfOffset;
+
+  if (direction == Direction::RTL) {
+    finalLeft = getPositionOfOppositeEdge(
+        finalLeft, FlexDirection::Row, node, item.node);
+  }
+
+  // Add relative position offset for relatively positioned items.
+  // For RTL, the relative position is in logical coordinates so we subtract
+  // it from the physical left.
+  float relativePositionInline = item.node->relativePosition(
+      FlexDirection::Row, direction, containingBlockWidth);
+  if (direction == Direction::RTL) {
+    item.node->setLayoutPosition(
+        finalLeft - relativePositionInline, PhysicalEdge::Left);
+  } else {
+    item.node->setLayoutPosition(
+        finalLeft + relativePositionInline, PhysicalEdge::Left);
+  }
+
+  float actualItemHeight =
+      item.node->getLayout().measuredDimension(Dimension::Height);
+  auto freeSpaceBlockAxisItem = yoga::isUndefined(containingBlockHeight)
+      ? 0.0f
+      : containingBlockHeight - actualItemHeight - marginBlockStart -
+          marginBlockEnd;
+  float topAutoMarginOffset = 0.0f;
+  if (freeSpaceBlockAxisItem > 0.0f) {
+    if (itemStyle.inlineStartMarginIsAuto(FlexDirection::Column, direction) &&
+        itemStyle.inlineEndMarginIsAuto(FlexDirection::Column, direction)) {
+      topAutoMarginOffset = freeSpaceBlockAxisItem / 2;
+      freeSpaceBlockAxisItem = 0.0f;
+    } else if (itemStyle.inlineStartMarginIsAuto(
+                   FlexDirection::Column, direction)) {
+      topAutoMarginOffset = freeSpaceBlockAxisItem;
+      freeSpaceBlockAxisItem = 0.0f;
+    } else if (itemStyle.inlineEndMarginIsAuto(
+                   FlexDirection::Column, direction)) {
+      freeSpaceBlockAxisItem = 0.0f;
+    }
+  }
+
+  float alignSelfOffset = 0.0f;
+  if (alignSelf == Align::End || alignSelf == Align::FlexEnd) {
+    alignSelfOffset = freeSpaceBlockAxisItem;
+  } else if (alignSelf == Align::Center) {
+    alignSelfOffset = freeSpaceBlockAxisItem / 2;
+  } else if (alignSelf == Align::Baseline) {
+    alignSelfOffset = item.baselineShim;
+  }
+
+  float finalTop =
+      areaBlockStart + marginBlockStart + topAutoMarginOffset + alignSelfOffset;
+
+  // Add relative position offset for relatively positioned items
+  float relativePositionBlock = item.node->relativePosition(
+      FlexDirection::Column, direction, containingBlockHeight);
+  item.node->setLayoutPosition(
+      finalTop + relativePositionBlock, PhysicalEdge::Top);
+}
+
+void layoutGridAbsoluteDescendants(
+    yoga::Node* node,
+    Direction direction,
+    SizingMode widthSizingMode,
+    float availableInnerWidth,
+    float availableInnerHeight,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
   for (auto child : node->getLayoutChildren()) {
     if (child->style().display() == Display::None) {
       zeroOutLayoutRecursively(child);
@@ -564,7 +602,7 @@ void calculateGridLayoutInternal(
   // Lay out the absolutely positioned descendants that this node is the
   // containing block of, against its padding box. A child's grid lines do not
   // yet select a grid area as its containing block (css-grid-1 §9.1).
-  if (nodeStyle.positionType() != PositionType::Static ||
+  if (node->style().positionType() != PositionType::Static ||
       node->alwaysFormsContainingBlock() || depth == 1) {
     layoutAbsoluteDescendants(
         node,
