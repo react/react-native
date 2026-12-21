@@ -749,6 +749,8 @@ interface RCTBundleURLProvider : public NSObject {
   public virtual static instancetype sharedSettings();
   public virtual static void isPackagerRunningAsync:completion:(NSString* hostPort, void(^)(BOOL isRunning) completion);
   public virtual static void isPackagerRunningAsync:scheme:completion:(NSString* hostPort, NSString* _Nullable scheme, void(^)(BOOL isRunning) completion);
+  public virtual void packagerServerHostPortWithCompletion:(void(^)(NSString* _Nullable hostPort) completion);
+  public virtual void packagerServerHostWithCompletion:(void(^)(NSString* _Nullable host) completion);
   public virtual void resetToDefaults();
 }
 
