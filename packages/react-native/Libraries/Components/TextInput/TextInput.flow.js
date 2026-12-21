@@ -529,6 +529,8 @@ export type TextInputAndroidProps = Readonly<{
    * - `noExcludeDescendants` - this view and its children aren't important for autofill
    * - `yes` - is important for autofill
    * - `yesExcludeDescendants` - this view is important for autofill but its children aren't
+   *
+   * @platform android
    */
   importantForAutofill?: ?(
     'auto' | 'no' | 'noExcludeDescendants' | 'yes' | 'yesExcludeDescendants'
@@ -556,7 +558,8 @@ export type TextInputAndroidProps = Readonly<{
   /**
    * Sets the number of lines for a `TextInput`. Use it with multiline set to
    * `true` to be able to fill the lines.
-   * @platform android
+   *
+   * On iOS, this is only available on the New Architecture.
    */
   numberOfLines?: ?number,
 
@@ -569,7 +572,8 @@ export type TextInputAndroidProps = Readonly<{
   /**
    * Sets the number of rows for a `TextInput`. Use it with multiline set to
    * `true` to be able to fill the lines.
-   * @platform android
+   *
+   * On iOS, this is only available on the New Architecture.
    */
   rows?: ?number,
 
