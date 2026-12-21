@@ -379,9 +379,7 @@ fun registerFantomTesterTasks(
         ndkBuildJobs,
     )
     standardOutputFile.set(project.file("$buildDir/reports/build-fantom_tester$logSuffix.log"))
-    errorOutputFile.set(
-        project.file("$buildDir/reports/build-fantom_tester$logSuffix.error.log")
-    )
+    errorOutputFile.set(project.file("$buildDir/reports/build-fantom_tester$logSuffix.error.log"))
   }
 }
 
@@ -398,9 +396,7 @@ val copyHermesCompiler by
     }
 
 val buildFantomTester by
-    tasks.registering {
-      dependsOn(buildFantomTesterDev, buildFantomTesterOpt, copyHermesCompiler)
-    }
+    tasks.registering { dependsOn(buildFantomTesterDev, buildFantomTesterOpt, copyHermesCompiler) }
 
 val buildReactCommonTests by
     tasks.registering(CustomExecTask::class) {
