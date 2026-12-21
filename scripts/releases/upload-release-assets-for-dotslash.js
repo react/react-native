@@ -344,7 +344,7 @@ async function fetchAndValidateUpstreamAsset(
 /**
  * Uploads the specified asset to a GitHub release.
  *
- * By the time we call this function, we have already commited (and published!)
+ * By the time we call this function, we have already committed (and published!)
  * a reference to the asset's eventual URL, so we also verify that the URL path
  * hasn't changed in the process.
  */
