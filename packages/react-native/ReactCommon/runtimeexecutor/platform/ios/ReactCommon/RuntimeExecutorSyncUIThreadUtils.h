@@ -15,6 +15,8 @@
 
 #include <chrono>
 
+#include <chrono>
+
 namespace facebook::react {
 
 void unsafeExecuteOnMainThreadSync(std::function<void()> work);

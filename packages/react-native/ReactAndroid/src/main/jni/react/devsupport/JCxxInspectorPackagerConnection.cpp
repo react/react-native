@@ -47,11 +47,12 @@ void JCxxInspectorPackagerConnection::registerNatives() {
   registerHybrid(
       {makeNativeMethod(
            "initHybrid", JCxxInspectorPackagerConnection::initHybrid),
-       makeNativeMethod("connect", JCxxInspectorPackagerConnection::connect),
        makeNativeMethod(
-           "closeQuietly", JCxxInspectorPackagerConnection::closeQuietly),
+           "nativeConnect", JCxxInspectorPackagerConnection::connect),
        makeNativeMethod(
-           "sendEventToAllConnections",
+           "nativeCloseQuietly", JCxxInspectorPackagerConnection::closeQuietly),
+       makeNativeMethod(
+           "nativeSendEventToAllConnections",
            JCxxInspectorPackagerConnection::sendEventToAllConnections)});
 }
 } // namespace facebook::react::jsinspector_modern
