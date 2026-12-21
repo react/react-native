@@ -73,10 +73,6 @@ void* Config::getContext() const {
   return context_;
 }
 
-uint32_t Config::getVersion() const noexcept {
-  return version_;
-}
-
 void Config::setLogger(YGLogger logger) {
   logger_ = logger;
 }

@@ -7,7 +7,11 @@
 
 #include <yoga/Yoga.h>
 
+#include <yoga/algorithm/Align.h>
+#include <yoga/algorithm/Baseline.h>
 #include <yoga/algorithm/BoundAxis.h>
+#include <yoga/algorithm/CalculateLayout.h>
+#include <yoga/algorithm/FlexBasis.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/algorithm/FlexLine.h>
 #include <yoga/numeric/Comparison.h>
@@ -134,6 +138,260 @@ FlexLine calculateFlexLine(
           totalFlexGrowFactors,
           totalFlexShrinkScaledFactors,
       }};
+}
+
+void alignFlexLines(
+    yoga::Node* node,
+    const OrderedChildren& orderedChildren,
+    size_t lineCount,
+    FlexDirection mainAxis,
+    FlexDirection crossAxis,
+    Direction direction,
+    SizingMode sizingModeCrossDim,
+    float ownerWidth,
+    float ownerHeightForChildren,
+    float crossAxisOwnerSize,
+    float availableInnerWidth,
+    float availableInnerCrossDim,
+    float leadingPaddingAndBorderCross,
+    float paddingAndBorderAxisCross,
+    float totalLineCrossDim,
+    float crossAxisGap,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount) {
+  const bool isMainAxisRow = isRow(mainAxis);
+  float leadPerLine = 0;
+  float currentLead = leadingPaddingAndBorderCross;
+  float extraSpacePerLine = 0;
+
+  const float unclampedCrossDim = sizingModeCrossDim == SizingMode::StretchFit
+      ? availableInnerCrossDim + paddingAndBorderAxisCross
+      : node->hasDefiniteLength(dimension(crossAxis), crossAxisOwnerSize)
+      ? node->getResolvedDimension(
+                direction, dimension(crossAxis), crossAxisOwnerSize, ownerWidth)
+            .unwrap()
+      : totalLineCrossDim + paddingAndBorderAxisCross;
+
+  const float innerCrossDim = boundAxis(
+                                  node,
+                                  crossAxis,
+                                  direction,
+                                  unclampedCrossDim,
+                                  crossAxisOwnerSize,
+                                  ownerWidth) -
+      paddingAndBorderAxisCross;
+
+  const float remainingAlignContentDim = innerCrossDim - totalLineCrossDim;
+
+  const auto alignContent = remainingAlignContentDim >= 0
+      ? node->style().alignContent()
+      : fallbackAlignment(node->style().alignContent());
+
+  switch (alignContent) {
+    case Align::FlexEnd:
+      currentLead += remainingAlignContentDim;
+      break;
+    case Align::Center:
+      currentLead += remainingAlignContentDim / 2;
+      break;
+    case Align::Stretch:
+      extraSpacePerLine =
+          remainingAlignContentDim / static_cast<float>(lineCount);
+      break;
+    case Align::SpaceAround:
+      currentLead +=
+          remainingAlignContentDim / (2 * static_cast<float>(lineCount));
+      leadPerLine = remainingAlignContentDim / static_cast<float>(lineCount);
+      break;
+    case Align::SpaceEvenly:
+      currentLead +=
+          remainingAlignContentDim / static_cast<float>(lineCount + 1);
+      leadPerLine =
+          remainingAlignContentDim / static_cast<float>(lineCount + 1);
+      break;
+    case Align::SpaceBetween:
+      if (lineCount > 1) {
+        leadPerLine =
+            remainingAlignContentDim / static_cast<float>(lineCount - 1);
+      }
+      break;
+    default:
+      break;
+  }
+  OrderedChildren::Iterator endIterator = orderedChildren.begin();
+  for (size_t i = 0; i < lineCount; i++) {
+    const OrderedChildren::Iterator startIterator = endIterator;
+    auto iterator = startIterator;
+
+    // compute the line's height and find the endIndex
+    float lineHeight = 0;
+    float maxAscentForCurrentLine = 0;
+    float maxDescentForCurrentLine = 0;
+    for (; iterator != orderedChildren.end(); iterator++) {
+      const auto child = *iterator;
+      if (child->style().display() == Display::None) {
+        continue;
+      }
+      if (child->style().positionType() != PositionType::Absolute) {
+        if (child->getLineIndex() != i) {
+          break;
+        }
+        if (child->isLayoutDimensionDefined(crossAxis)) {
+          lineHeight = yoga::maxOrDefined(
+              lineHeight,
+              child->getLayout().measuredDimension(dimension(crossAxis)) +
+                  child->style().computeMarginForAxis(
+                      crossAxis, availableInnerWidth));
+        }
+        if (resolveChildAlignment(node, child) == Align::Baseline) {
+          const float ascent = calculateBaseline(child) +
+              child->style().computeFlexStartMargin(
+                  FlexDirection::Column, direction, availableInnerWidth);
+          const float descent =
+              child->getLayout().measuredDimension(Dimension::Height) +
+              child->style().computeMarginForAxis(
+                  FlexDirection::Column, availableInnerWidth) -
+              ascent;
+          maxAscentForCurrentLine =
+              yoga::maxOrDefined(maxAscentForCurrentLine, ascent);
+          maxDescentForCurrentLine =
+              yoga::maxOrDefined(maxDescentForCurrentLine, descent);
+          lineHeight = yoga::maxOrDefined(
+              lineHeight, maxAscentForCurrentLine + maxDescentForCurrentLine);
+        }
+      }
+    }
+    endIterator = iterator;
+    currentLead += i != 0 ? crossAxisGap : 0;
+    lineHeight += extraSpacePerLine;
+
+    for (iterator = startIterator; iterator != endIterator; iterator++) {
+      const auto child = *iterator;
+      if (child->style().display() == Display::None) {
+        continue;
+      }
+      if (child->style().positionType() != PositionType::Absolute) {
+        const float marginStart = child->style().computeFlexStartMargin(
+            crossAxis, direction, availableInnerWidth);
+        const float marginEnd = child->style().computeFlexEndMargin(
+            crossAxis, direction, availableInnerWidth);
+        // The start of the line, shifted by the item's relative offset
+        const float lineStart = currentLead +
+            child->relativePosition(
+                crossAxis, direction, availableInnerCrossDim);
+        const bool respectCrossSize = aspectRatioRespectsCrossSize(child);
+        if (respectCrossSize) {
+          const bool autoStart =
+              child->style().flexStartMarginIsAuto(crossAxis, direction);
+          const bool autoEnd =
+              child->style().flexEndMarginIsAuto(crossAxis, direction);
+          if (autoStart || autoEnd) {
+            const float freeSpace = yoga::maxOrDefined(
+                0.0f,
+                lineHeight -
+                    child->dimensionWithMargin(crossAxis, availableInnerWidth));
+            const float offset =
+                autoStart ? (autoEnd ? freeSpace / 2 : freeSpace) : 0.0f;
+            child->setLayoutPosition(
+                lineStart + marginStart + offset, flexStartEdge(crossAxis));
+            continue;
+          }
+        }
+        switch (resolveChildAlignment(node, child)) {
+          case Align::Start:
+          case Align::End:
+            // Not yet implemented
+            break;
+          case Align::FlexStart: {
+            child->setLayoutPosition(
+                lineStart + marginStart, flexStartEdge(crossAxis));
+            break;
+          }
+          case Align::FlexEnd: {
+            child->setLayoutPosition(
+                lineStart + lineHeight - marginEnd -
+                    child->getLayout().measuredDimension(dimension(crossAxis)),
+                flexStartEdge(crossAxis));
+            break;
+          }
+          case Align::Center: {
+            const float outerSize = marginStart + marginEnd +
+                child->getLayout().measuredDimension(dimension(crossAxis));
+
+            child->setLayoutPosition(
+                lineStart + marginStart + (lineHeight - outerSize) / 2,
+                flexStartEdge(crossAxis));
+            break;
+          }
+          case Align::Stretch: {
+            child->setLayoutPosition(
+                lineStart + marginStart, flexStartEdge(crossAxis));
+
+            // Remeasure child with the line height as it as been only
+            // measured with the owners height yet.
+            if (hasStretchableCrossSize(
+                    node, child, crossAxis, availableInnerCrossDim) &&
+                (!respectCrossSize || isAutomaticCrossSize(child, crossAxis))) {
+              const float stretchedCrossSize =
+                  respectCrossSize ? lineHeight : leadPerLine + lineHeight;
+              const float childWidth = isMainAxisRow
+                  ? (child->getLayout().measuredDimension(Dimension::Width) +
+                     child->style().computeMarginForAxis(
+                         mainAxis, availableInnerWidth))
+                  : stretchedCrossSize;
+
+              const float childHeight = !isMainAxisRow
+                  ? (child->getLayout().measuredDimension(Dimension::Height) +
+                     child->style().computeMarginForAxis(
+                         respectCrossSize ? mainAxis : crossAxis,
+                         availableInnerWidth))
+                  : stretchedCrossSize;
+
+              if (!(yoga::inexactEquals(
+                        childWidth,
+                        child->getLayout().measuredDimension(
+                            Dimension::Width)) &&
+                    yoga::inexactEquals(
+                        childHeight,
+                        child->getLayout().measuredDimension(
+                            Dimension::Height)))) {
+                calculateLayoutInternal(
+                    child,
+                    childWidth,
+                    childHeight,
+                    direction,
+                    SizingMode::StretchFit,
+                    SizingMode::StretchFit,
+                    availableInnerWidth,
+                    ownerHeightForChildren,
+                    true,
+                    LayoutPassReason::kMultilineStretch,
+                    layoutMarkerData,
+                    depth,
+                    generationCount);
+              }
+            }
+            break;
+          }
+          case Align::Baseline: {
+            child->setLayoutPosition(
+                lineStart + maxAscentForCurrentLine - calculateBaseline(child),
+                PhysicalEdge::Top);
+
+            break;
+          }
+          case Align::Auto:
+          case Align::SpaceBetween:
+          case Align::SpaceAround:
+          case Align::SpaceEvenly:
+            break;
+        }
+      }
+    }
+
+    currentLead = currentLead + leadPerLine + lineHeight;
+  }
 }
 
 } // namespace facebook::yoga
