@@ -55,4 +55,40 @@ TEST(Utf8Test, TruncateToValidUtf8) {
   EXPECT_EQ(std::string(buffer.begin(), buffer.end()), wholeString);
 }
 
+TEST(Utf8Test, TruncateToValidUtf8StandaloneMultiByteAndPrefixes) {
+  // Valid multi-byte code points starting at offset 0 should remain intact.
+  for (const std::string& codePoint : {"é", "✓", "€", "😀"}) {
+    std::vector<char> buffer(codePoint.begin(), codePoint.end());
+    truncateToValidUTF8(buffer);
+    EXPECT_EQ(std::string(buffer.begin(), buffer.end()), codePoint);
+  }
+
+  // Truncated multi-byte prefixes starting at offset 0 should truncate to
+  // empty rather than throwing.
+  for (const std::string& prefix : {
+           "\xC3",
+           "\xE2",
+           "\xE2\x82",
+           "\xF0",
+           "\xF0\x9F",
+           "\xF0\x9F\x98",
+       }) {
+    std::vector<char> buffer(prefix.begin(), prefix.end());
+    truncateToValidUTF8(buffer);
+    EXPECT_TRUE(buffer.empty());
+  }
+
+  // Buffers containing only continuation bytes or more than 3 trailing
+  // continuation bytes are invalid UTF-8 and should still throw.
+  for (const std::string& invalid : {
+           "\x80",
+           "\x80\x80",
+           "\x80\x80\x80\x80",
+           "a\x80\x80\x80\x80",
+       }) {
+    std::vector<char> buffer(invalid.begin(), invalid.end());
+    EXPECT_THROW(truncateToValidUTF8(buffer), std::runtime_error);
+  }
+}
+
 } // namespace facebook::react::jsinspector_modern
