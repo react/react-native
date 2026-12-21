@@ -9,6 +9,7 @@
 
 @interface RCTPausedInDebuggerOverlayController : NSObject
 
+// Without onResume, the banner asks to resume from the debugger and ignores taps.
 - (void)showWithMessage:(NSString *)message onResume:(void (^)(void))onResume;
 - (void)hide;
 
