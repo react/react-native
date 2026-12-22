@@ -211,9 +211,98 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
-  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+  // `previousTraitCollection` is nullable, and resolving a system color against nil throws.
+  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] &&
+      (previousTraitCollection == nil ||
+       [self layerColorsDifferBetweenTraitCollection:previousTraitCollection
+                                  andTraitCollection:self.traitCollection])) {
     [self invalidateLayer];
   }
+}
+
+static BOOL RCTUIColorDiffers(UIColor *color, UITraitCollection *previous, UITraitCollection *current)
+{
+  // A static color resolves to itself under any traits, so it never differs.
+  return color != nil &&
+      ![[color resolvedColorWithTraitCollection:previous] isEqual:[color resolvedColorWithTraitCollection:current]];
+}
+
+static BOOL RCTSharedColorDiffers(const SharedColor &color, UITraitCollection *previous, UITraitCollection *current)
+{
+  return color && RCTUIColorDiffers(RCTUIColorFromSharedColor(color), previous, current);
+}
+
+static BOOL
+RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection *previous, UITraitCollection *current)
+{
+  for (const auto &colorStop : colorStops) {
+    if (RCTSharedColorDiffers(colorStop.color, previous, current)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// Whether any color drawn by `invalidateLayer` resolves differently under the
+// two trait collections. On iOS 26+, a new view gets a trait change when it
+// first joins the window that leaves every public trait alone (a private
+// vibrancy trait). Redrawing the layer for it only matters when a color it
+// uses actually changes.
+- (BOOL)layerColorsDifferBetweenTraitCollection:(UITraitCollection *)previous
+                             andTraitCollection:(UITraitCollection *)current
+{
+  if (RCTUIColorDiffers(_backgroundColor, previous, current)) {
+    return YES;
+  }
+
+  const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const auto &borderColors = borderMetrics.borderColors;
+  if (RCTSharedColorDiffers(borderColors.left, previous, current) ||
+      RCTSharedColorDiffers(borderColors.top, previous, current) ||
+      RCTSharedColorDiffers(borderColors.right, previous, current) ||
+      RCTSharedColorDiffers(borderColors.bottom, previous, current)) {
+    return YES;
+  }
+
+  if (RCTSharedColorDiffers(_props->shadowColor, previous, current)) {
+    return YES;
+  }
+
+  if (_props->outlineWidth != 0 && RCTSharedColorDiffers(_props->outlineColor, previous, current)) {
+    return YES;
+  }
+
+  for (const auto &boxShadow : _props->boxShadow) {
+    if (RCTSharedColorDiffers(boxShadow.color, previous, current)) {
+      return YES;
+    }
+  }
+
+  for (const auto &primitive : _props->filter) {
+    if (const auto *dropShadowParams = std::get_if<DropShadowParams>(&primitive.parameters)) {
+      if (RCTSharedColorDiffers(dropShadowParams->color, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  for (const auto &backgroundImage : _props->backgroundImage) {
+    if (const auto *linearGradient = std::get_if<LinearGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(linearGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *radialGradient = std::get_if<RadialGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(radialGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *conicGradient = std::get_if<ConicGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(conicGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  return NO;
 }
 
 #pragma mark - RCTComponentViewProtocol
@@ -1214,6 +1303,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   return effectiveContentView;
 }
 
+// Keep `layerColorsDifferBetweenTraitCollection:andTraitCollection:` in sync with the colors used here.
 - (void)invalidateLayer
 {
   // Mounting can run outside UIKit callbacks, where the current traits may
