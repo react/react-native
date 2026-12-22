@@ -45,7 +45,7 @@
     "open": "^8.4.2",
     "pretty-format": "^29.7.0",
     "semver": "^7.1.3",
-    "ws": "^7.5.10"
+    "ws": "^7.5.14"
   },
   "devDependencies": {
     "metro-resolver": "^0.88.0"
