@@ -209,8 +209,11 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
+  // `previousTraitCollection` is nullable, and resolving a system color against nil throws.
   if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] &&
-      [self layerColorsDifferBetweenTraitCollection:previousTraitCollection andTraitCollection:self.traitCollection]) {
+      (previousTraitCollection == nil ||
+       [self layerColorsDifferBetweenTraitCollection:previousTraitCollection
+                                  andTraitCollection:self.traitCollection])) {
     [self invalidateLayer];
   }
 }
