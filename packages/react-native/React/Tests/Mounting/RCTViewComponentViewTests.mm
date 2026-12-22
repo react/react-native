@@ -672,6 +672,50 @@ static RCTViewComponentView *makeBorderView()
   }
 }
 
+static RCTViewComponentView *makeDynamicBorderViewInWindow(UIWindow *window)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+
+  auto props = std::make_shared<ViewProps>();
+  // A rounded border on a view that doesn't clip is drawn as a border image. The odd width keeps
+  // this test's images apart from other entries in the process-wide image cache.
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(3.25));
+  props->borderColors.all = redInLightGreenInDark();
+  props->borderRadii.all = ValueUnit{7, UnitType::Point};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  layout.borderWidth = {3.25, 3.25, 3.25, 3.25};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  return view;
+}
+
+- (void)testViewsWithTheSameDynamicBorderShareTheBorderImage
+{
+  // A simple uniform border is drawn natively, without an image, when this flag is on.
+  ScopedNativeUniformBorderFeatureFlags flags(false);
+  UIWindow *darkWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  darkWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  UIWindow *lightWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  lightWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+
+  CALayer *firstDark = [makeDynamicBorderViewInWindow(darkWindow) valueForKey:@"_borderLayer"];
+  CALayer *secondDark = [makeDynamicBorderViewInWindow(darkWindow) valueForKey:@"_borderLayer"];
+  CALayer *light = [makeDynamicBorderViewInWindow(lightWindow) valueForKey:@"_borderLayer"];
+
+  XCTAssertNotNil(firstDark.contents);
+  XCTAssertEqual(firstDark.contents, secondDark.contents);
+  XCTAssertNotNil(light.contents);
+  XCTAssertNotEqual(firstDark.contents, light.contents);
+
+  darkWindow.windowScene = nil;
+  lightWindow.windowScene = nil;
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
