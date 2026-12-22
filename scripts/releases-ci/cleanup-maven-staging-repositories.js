@@ -16,27 +16,23 @@ const DEFAULT_PORTAL_API_URL = 'https://central.sonatype.com/';
 const DEFAULT_PORTAL_POLL_INTERVAL_MS = 10_000;
 const DEFAULT_PORTAL_STATUS_ATTEMPTS = 60;
 
-/*::
-type Credentials = {
-  password: string,
-  username: string,
-};
-*/
+/**
+ * @typedef {{
+ *   password: string,
+ *   username: string,
+ * }} Credentials
+ */
 
-function createAuthorizationHeader(
-  credentials /*: Credentials */,
-) /*: string */ {
+/** @type {(credentials: Credentials) => string} */
+function createAuthorizationHeader(credentials) {
   const token = Buffer.from(
     `${credentials.username}:${credentials.password}`,
   ).toString('base64');
   return `Bearer ${token}`;
 }
 
-async function request(
-  url /*: URL */,
-  credentials /*: Credentials */,
-  method /*: string */ = 'GET',
-) /*: Promise<Response> */ {
+/** @type {(url: URL, credentials: Credentials, method?: string) => Promise<Response>} */
+async function request(url, credentials, method = 'GET') {
   const response = await fetch(url, {
     method,
     headers: {
@@ -59,13 +55,22 @@ function sleep(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+/**
+ * @type {(
+ *   deploymentId: string,
+ *   credentials: Credentials,
+ *   portalApiUrl: string,
+ *   pollIntervalMs: number,
+ *   maxStatusAttempts: number,
+ * ) => Promise<void>}
+ */
 async function cleanupPortalDeployment(
-  deploymentId /*: string */,
-  credentials /*: Credentials */,
-  portalApiUrl /*: string */,
-  pollIntervalMs /*: number */,
-  maxStatusAttempts /*: number */,
-) /*: Promise<void> */ {
+  deploymentId,
+  credentials,
+  portalApiUrl,
+  pollIntervalMs,
+  maxStatusAttempts,
+) {
   const statusUrl = new URL('api/v1/publisher/status', portalApiUrl);
   statusUrl.searchParams.set('id', deploymentId);
 
@@ -115,14 +120,24 @@ async function cleanupPortalDeployment(
   }
 }
 
+/**
+ * @type {(
+ *   repositoryDescription: string,
+ *   credentials: Credentials,
+ *   stagingApiUrl?: string,
+ *   portalApiUrl?: string,
+ *   portalPollIntervalMs?: number,
+ *   maxPortalStatusAttempts?: number,
+ * ) => Promise<number>}
+ */
 async function cleanupMavenStagingRepositories(
-  repositoryDescription /*: string */,
-  credentials /*: Credentials */,
-  stagingApiUrl /*: string */ = DEFAULT_API_URL,
-  portalApiUrl /*: string */ = DEFAULT_PORTAL_API_URL,
-  portalPollIntervalMs /*: number */ = DEFAULT_PORTAL_POLL_INTERVAL_MS,
-  maxPortalStatusAttempts /*: number */ = DEFAULT_PORTAL_STATUS_ATTEMPTS,
-) /*: Promise<number> */ {
+  repositoryDescription,
+  credentials,
+  stagingApiUrl = DEFAULT_API_URL,
+  portalApiUrl = DEFAULT_PORTAL_API_URL,
+  portalPollIntervalMs = DEFAULT_PORTAL_POLL_INTERVAL_MS,
+  maxPortalStatusAttempts = DEFAULT_PORTAL_STATUS_ATTEMPTS,
+) {
   if (repositoryDescription === '') {
     throw new Error('A Maven staging repository description is required.');
   }

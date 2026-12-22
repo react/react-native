@@ -21,47 +21,56 @@ const execFile = require('node:util').promisify(
 );
 const signedsource = require('signedsource');
 
-/*::
-export type DotSlashHttpProvider = {
-  type?: 'http',
-  url: string,
-};
-
-export type DotSlashProvider = DotSlashHttpProvider | {
-  type: 'github-release',
-  repo: string,
-  tag: string,
-  name: string,
-};
-
-type DotSlashPlatformSpec = {
-  providers: DotSlashProvider[],
-  hash: 'blake3' | 'sha256',
-  digest: string,
-  size: number,
-  format?: string,
-  ...
-};
-
-export type DotSlashArtifactInfo = Readonly<{
-  size: number,
-  hash: 'blake3' | 'sha256',
-  digest: string,
-  ...
-}>;
-
-type JSONCFormattingOptions = {
-  tabSize?: number,
-  insertSpaces?: boolean,
-  eol?: string,
-};
-
-type DotSlashProvidersTransformFn = (
-  providers: ReadonlyArray<DotSlashProvider>,
-  suggestedFilename: string,
-  artifactInfo: DotSlashArtifactInfo,
-) => ?ReadonlyArray<DotSlashProvider> | Promise<?ReadonlyArray<DotSlashProvider>>;
-*/
+/**
+ * @typedef {{
+ *   type?: 'http',
+ *   url: string,
+ * }} DotSlashHttpProvider
+ */
+/**
+ * @typedef {DotSlashHttpProvider | {
+ *   type: 'github-release',
+ *   repo: string,
+ *   tag: string,
+ *   name: string,
+ * }} DotSlashProvider
+ */
+/**
+ * @typedef {{
+ *   providers: DotSlashProvider[],
+ *   hash: 'blake3' | 'sha256',
+ *   digest: string,
+ *   size: number,
+ *   format?: string,
+ *   ...
+ * }} DotSlashPlatformSpec
+ */
+/**
+ * @typedef {Readonly<{
+ *   size: number,
+ *   hash: 'blake3' | 'sha256',
+ *   digest: string,
+ *   ...
+ * }>} DotSlashArtifactInfo
+ */
+/**
+ * @typedef {{
+ *   tabSize?: number,
+ *   insertSpaces?: boolean,
+ *   eol?: string,
+ * }} JSONCFormattingOptions
+ */
+/**
+ * @typedef {(
+ *   providers: ReadonlyArray<DotSlashProvider>,
+ *   suggestedFilename: string,
+ *   artifactInfo: DotSlashArtifactInfo,
+ * ) =>
+ *   | ReadonlyArray<DotSlashProvider>
+ *   | null
+ *   | void
+ *   | Promise<ReadonlyArray<DotSlashProvider> | null | void>} DotSlashProvidersTransformFn
+ */
 
 /** @type {Readonly<{tabSize?: number, insertSpaces?: boolean, eol?: string}>} */
 const DEFAULT_FORMATTING_OPTIONS = {
@@ -75,12 +84,18 @@ const DEFAULT_FORMATTING_OPTIONS = {
  * The callback can return a new providers array to update the file.
  * The function will preserve formatting and comments in the file (except any comments
  * that are within the providers array).
+ *
+ * @type {(
+ *   filename: string,
+ *   transformProviders: DotSlashProvidersTransformFn,
+ *   formattingOptions?: Readonly<JSONCFormattingOptions>,
+ * ) => Promise<void>}
  */
 async function processDotSlashFileInPlace(
-  filename /*: string */,
-  transformProviders /*: DotSlashProvidersTransformFn */,
-  formattingOptions /*: Readonly<JSONCFormattingOptions> */ = DEFAULT_FORMATTING_OPTIONS,
-) /*: Promise<void> */ {
+  filename,
+  transformProviders,
+  formattingOptions = DEFAULT_FORMATTING_OPTIONS,
+) {
   // Validate the file using `dotslash` itself so we can be reasonably sure that it conforms
   // to the expected format.
   await validateAndParseDotSlashFile(filename);
@@ -90,9 +105,9 @@ async function processDotSlashFileInPlace(
     splitShebangFromContents(originalContents);
   const json = parse(originalContentsJson);
   let intermediateContentsJson = originalContentsJson;
-  for (const [platform, platformSpec] of Object.entries(
-    json.platforms,
-  ) /*:: as ReadonlyArray<[string, DotSlashPlatformSpec]> */) {
+  /** @type {ReadonlyArray<[string, DotSlashPlatformSpec]>} */
+  const platformEntries = Object.entries(json.platforms);
+  for (const [platform, platformSpec] of platformEntries) {
     const providers = platformSpec.providers;
     const suggestedFilename =
       `${sanitizeFileNameComponent(json.name)}-${platform}` +
@@ -171,11 +186,10 @@ async function dangerouslyResignGeneratedFile(filename) {
  * Checks that the given buffer matches the given hash and size. This is
  * equivalent to the validation that DotSlash performs after fetching a blob
  * and before extracting/executing it.
+ *
+ * @type {(data: Buffer, artifactInfo: DotSlashArtifactInfo) => Promise<void>}
  */
-async function validateDotSlashArtifactData(
-  data /*: Buffer */,
-  artifactInfo /*: DotSlashArtifactInfo */,
-) /*: Promise<void> */ {
+async function validateDotSlashArtifactData(data, artifactInfo) {
   const {digest: expectedDigest, hash, size} = artifactInfo;
   if (data.length !== size) {
     throw new Error(`size mismatch: expected ${size}, got ${data.length}`);
@@ -200,9 +214,8 @@ async function validateDotSlashArtifactData(
   }
 }
 
-function isHttpProvider(
-  provider /*: DotSlashProvider */,
-) /*: implies provider is DotSlashHttpProvider */ {
+/** @type {(provider: DotSlashProvider) => implies provider is DotSlashHttpProvider} */
+function isHttpProvider(provider) {
   return provider.type === 'http' || provider.type == null;
 }
 
