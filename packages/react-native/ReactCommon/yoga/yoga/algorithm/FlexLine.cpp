@@ -57,13 +57,6 @@ FlexLine calculateFlexLine(
       firstElementInLine = child;
     }
 
-    if (child->style().flexStartMarginIsAuto(mainAxis, ownerDirection)) {
-      numberOfAutoMargins++;
-    }
-    if (child->style().flexEndMarginIsAuto(mainAxis, ownerDirection)) {
-      numberOfAutoMargins++;
-    }
-
     child->setLineIndex(lineCount);
     const float childMarginMainAxis =
         child->style().computeMarginForAxis(mainAxis, availableInnerWidth);
@@ -101,6 +94,13 @@ FlexLine calculateFlexLine(
         !yoga::inexactEquals(requiredMainDim, availableInnerMainDim) &&
         isNodeFlexWrap && !itemsInFlow.empty()) {
       break;
+    }
+
+    if (child->style().flexStartMarginIsAuto(mainAxis, ownerDirection)) {
+      numberOfAutoMargins++;
+    }
+    if (child->style().flexEndMarginIsAuto(mainAxis, ownerDirection)) {
+      numberOfAutoMargins++;
     }
 
     sizeConsumedIncludingMinConstraint += flexBasisWithMinAndMaxConstraints +
