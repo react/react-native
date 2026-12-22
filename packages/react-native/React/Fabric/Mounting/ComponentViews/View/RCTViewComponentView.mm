@@ -1371,13 +1371,23 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     _outlineLayer.frame = CGRectInset(
         layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-    // Core Animation can only draw solid contours, so dotted and dashed outlines
-    // have to be drawn with Core Graphics, the same way non-solid borders are.
+    // Core Animation can only draw solid contours with one radius, so dotted and dashed outlines and
+    // uneven corners have to be drawn with Core Graphics, the same way such borders are. So does a
+    // rounded outline off the pixel grid, since the image snaps its edges to pixels.
+    const Float borderRadius = borderMetrics.borderRadii.topLeft.horizontal;
     if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
-        borderMetrics.borderRadii.topLeft.horizontal == 0) {
+        (borderRadius == 0 ||
+         (RCTRoundPixelValue(_props->outlineWidth) == _props->outlineWidth &&
+          RCTRoundPixelValue(_props->outlineOffset) == _props->outlineOffset))) {
       UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
       _outlineLayer.borderWidth = _props->outlineWidth;
       _outlineLayer.borderColor = outlineColor.CGColor;
+      // The outer radius of the outline image (RCTCreateOutlineCornerRadiiFromBorderRadii), with its
+      // circular corners.
+      _outlineLayer.cornerRadius =
+          borderRadius == 0 ? 0 : MAX(0, borderRadius + _props->outlineWidth + _props->outlineOffset);
+      _outlineLayer.cornerCurve = kCACornerCurveCircular;
+      [_outlineLayer removeAllAnimations];
     } else {
       UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
 

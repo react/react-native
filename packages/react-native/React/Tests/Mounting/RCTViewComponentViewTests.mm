@@ -410,6 +410,7 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   XCTAssertNotNil(outlineLayer);
   XCTAssertEqualWithAccuracy(outlineLayer.borderWidth, 8.0, 0.001);
   XCTAssertNil(outlineLayer.contents);
+  XCTAssertEqual(outlineLayer.cornerRadius, 0);
 }
 
 - (void)testSquareDottedAndDashedOutlinesAreDrawnWithCoreGraphics
@@ -423,6 +424,64 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
     XCTAssertNotNil(outlineLayer);
     XCTAssertEqualWithAccuracy(outlineLayer.borderWidth, 0.0, 0.001);
     XCTAssertNotNil(outlineLayer.contents);
+  }
+}
+
+static RCTViewComponentView *makeViewWithRoundedOutline(
+    OutlineStyle outlineStyle,
+    Float outlineWidth,
+    Float outlineOffset,
+    bool unevenCorners = false)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->outlineWidth = outlineWidth;
+  props->outlineOffset = outlineOffset;
+  props->outlineStyle = outlineStyle;
+  props->outlineColor = blackColor();
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  if (unevenCorners) {
+    props->borderRadii.topLeft = ValueUnit{16, UnitType::Point};
+  }
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  return view;
+}
+
+- (void)testRoundedSolidOutlineUsesCoreAnimationBorder
+{
+  RCTViewComponentView *view = makeViewWithRoundedOutline(OutlineStyle::Solid, 2, 3);
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  XCTAssertNil(outlineLayer.contents);
+  XCTAssertEqual(outlineLayer.borderWidth, 2);
+  // The outline's outer radius: border radius + outline width + outline offset.
+  XCTAssertEqual(outlineLayer.cornerRadius, 8 + 2 + 3);
+  XCTAssertEqualObjects(outlineLayer.cornerCurve, kCACornerCurveCircular);
+  XCTAssertTrue(CGSizeEqualToSize(outlineLayer.frame.size, CGSizeMake(100 + 2 * 5, 60 + 2 * 5)));
+}
+
+- (void)testRoundedOutlineWithANegativeOffsetBeyondTheRadiusHasSquareCorners
+{
+  RCTViewComponentView *view = makeViewWithRoundedOutline(OutlineStyle::Solid, 2, -20);
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  XCTAssertNil(outlineLayer.contents);
+  XCTAssertEqual(outlineLayer.cornerRadius, 0);
+}
+
+- (void)testRoundedOutlinesCoreAnimationCannotDrawUseAnImage
+{
+  for (RCTViewComponentView *view in @[
+         makeViewWithRoundedOutline(OutlineStyle::Dashed, 2, 3),
+         makeViewWithRoundedOutline(OutlineStyle::Solid, 2, 3, /* unevenCorners */ true),
+         // Off the pixel grid (on any screen scale): the image snaps its edges to pixels.
+         makeViewWithRoundedOutline(OutlineStyle::Solid, 1.1, 3),
+       ]) {
+    CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+    XCTAssertNotNil(outlineLayer.contents);
+    XCTAssertEqual(outlineLayer.borderWidth, 0);
   }
 }
 
