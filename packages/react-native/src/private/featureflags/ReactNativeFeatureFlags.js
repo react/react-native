@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5ab03cb25e8a26940d48f8b1cdd8d80f>>
+ * @generated SignedSource<<958c74fd0999f3632304c7b849192ee1>>
  * @flow strict
  * @noformat
  */
@@ -101,6 +101,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableMountingCoordinatorPullModelAndroid: Getter<boolean>,
   enableMutationObserverByDefault: Getter<boolean>,
   enableNativeCSSParsing: Getter<boolean>,
+  enableNativePointerHoverOnIOS: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
   enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
@@ -444,6 +445,10 @@ export const enableMutationObserverByDefault: Getter<boolean> = createNativeFlag
  * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
  */
 export const enableNativeCSSParsing: Getter<boolean> = createNativeFlagGetter('enableNativeCSSParsing', false);
+/**
+ * Derive mouse and pen hover enter and leave events on the main thread in iOS Fabric when W3C pointer events are enabled.
+ */
+export const enableNativePointerHoverOnIOS: Getter<boolean> = createNativeFlagGetter('enableNativePointerHoverOnIOS', false);
 /**
  * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
  */

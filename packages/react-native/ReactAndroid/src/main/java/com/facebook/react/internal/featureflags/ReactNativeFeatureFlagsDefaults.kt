@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7ea6318fba05c43a8a724b64f2758d3c>>
+ * @generated SignedSource<<840a8dae618ae04b05cca05c54aab0a4>>
  */
 
 /**
@@ -124,6 +124,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableMutationObserverByDefault(): Boolean = false
 
   override fun enableNativeCSSParsing(): Boolean = false
+
+  override fun enableNativePointerHoverOnIOS(): Boolean = false
 
   override fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = false
 
