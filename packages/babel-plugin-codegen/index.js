@@ -63,7 +63,8 @@ try {
 const flowParser = new FlowParser();
 const typeScriptParser = new TypeScriptParser();
 
-function parseFile(filename /*: string */, code /*: string */) {
+/** @type {(filename: string, code: string) => unknown} */
+function parseFile(filename, code) {
   if (filename.endsWith('js')) {
     return flowParser.parseString(code);
   }
@@ -77,7 +78,8 @@ function parseFile(filename /*: string */, code /*: string */) {
   );
 }
 
-function generateViewConfig(filename /*: string */, code /*: string */) {
+/** @type {(filename: string, code: string) => unknown} */
+function generateViewConfig(filename, code) {
   const schema = parseFile(filename, code);
 
   const libraryName = basename(filename).replace(

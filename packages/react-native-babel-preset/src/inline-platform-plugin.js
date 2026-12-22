@@ -4,47 +4,45 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
 
-// This file uses Flow comment syntax so that it may be used from source as part
-// of a transformer without itself requiring transformation, matching
+// This file uses JSDoc type annotations so that it may be used from source as
+// part of a transformer without itself requiring transformation, matching
 // ./index.js.
 
 'use strict';
 
-/*::
-import type {PluginObj} from '@babel/core';
-import type {Binding, NodePath} from '@babel/traverse';
-import type {
-  CallExpression,
-  MemberExpression,
-  Node,
-  ObjectExpression,
-  ObjectPattern,
-} from '@babel/types';
-// Type-only import. No runtime dependency.
-// eslint-disable-next-line import/no-extraneous-dependencies
-import typeof * as Types from '@babel/types';
-
-export type Options = {
-  platform: ?string,
-};
-
-// What a proven expression refers to.
-//
-// PLATFORM        the Platform object itself
-// RN_BARREL       the `react-native` module's exports object
-// PLATFORM_MODULE the exports object of Libraries/Utilities/Platform
-type Provenance = 'platform' | 'rn-barrel' | 'platform-module';
-
-type State = {
-  opts: Options,
-  filename?: ?string,
-  ...
-};
-*/
+/** @typedef {import('@babel/core').PluginObj<State>} PluginObjState */
+/** @typedef {import('@babel/traverse').Binding} Binding */
+/** @typedef {import('@babel/types').CallExpression} CallExpression */
+/** @typedef {import('@babel/types').MemberExpression} MemberExpression */
+/** @typedef {import('@babel/types').Node} Node */
+/** @typedef {import('@babel/types').ObjectExpression} ObjectExpression */
+/** @typedef {import('@babel/types').ObjectPattern} ObjectPattern */
+/** @typedef {typeof import('@babel/types')} Types */
+/**
+ * @template {Node} T
+ * @typedef {import('@babel/traverse').NodePath<T>} NodePath
+ */
+/** @typedef {{platform: string | null | void}} Options */
+/**
+ * What a proven expression refers to.
+ *
+ * PLATFORM        the Platform object itself
+ * RN_BARREL       the `react-native` module's exports object
+ * PLATFORM_MODULE the exports object of Libraries/Utilities/Platform
+ * @typedef {'platform' | 'rn-barrel' | 'platform-module'} Provenance
+ */
+/**
+ * @typedef {{
+ *   opts: Options,
+ *   filename?: string | null | void,
+ *   ...
+ * }} State
+ */
 
 const nodePath = require('node:path');
 
@@ -53,18 +51,23 @@ const PLATFORM_MODULE_PATH = 'Libraries/Utilities/Platform';
 const RN_PLATFORM_SPECIFIER = RN_PACKAGE_NAME + '/' + PLATFORM_MODULE_PATH;
 const SOURCE_EXTENSIONS = ['.js', '.jsx', '.ts', '.tsx'];
 
-const PLATFORM /*: Provenance */ = 'platform';
-const RN_BARREL /*: Provenance */ = 'rn-barrel';
-const PLATFORM_MODULE /*: Provenance */ = 'platform-module';
+/** @type {Provenance} */
+const PLATFORM = 'platform';
+/** @type {Provenance} */
+const RN_BARREL = 'rn-barrel';
+/** @type {Provenance} */
+const PLATFORM_MODULE = 'platform-module';
 
 // Sentinel stored while a binding is being resolved, to break alias cycles.
 const RESOLVING = 'resolving';
 
-function toPosix(filePath /*: string */) /*: string */ {
+/** @type {(filePath: string) => string} */
+function toPosix(filePath) {
   return filePath.split(nodePath.sep).join('/').split('\\').join('/');
 }
 
-function stripSourceExtension(filePath /*: string */) /*: string */ {
+/** @type {(filePath: string) => string} */
+function stripSourceExtension(filePath) {
   for (const extension of SOURCE_EXTENSIONS) {
     if (filePath.endsWith(extension)) {
       return filePath.slice(0, -extension.length);
@@ -100,11 +103,10 @@ function stripSourceExtension(filePath /*: string */) /*: string */ {
  * We deliberately do not accept a path that merely ends in
  * `Libraries/Utilities/Platform`: an app with its own module of that name must
  * not be inlined.
+ *
+ * @type {(specifier: string, filename: string | null | void) => boolean}
  */
-function isRelativeReactNativePlatformImport(
-  specifier /*: string */,
-  filename /*: ?string */,
-) /*: boolean */ {
+function isRelativeReactNativePlatformImport(specifier, filename) {
   if (filename == null || filename === '') {
     return false;
   }
@@ -138,16 +140,17 @@ function isRelativeReactNativePlatformImport(
   return nodePath.posix.basename(reactNativeRoot) === RN_PACKAGE_NAME;
 }
 
-function isRelativeSpecifier(specifier /*: string */) /*: boolean */ {
+/** @type {(specifier: string) => boolean} */
+function isRelativeSpecifier(specifier) {
   return specifier.startsWith('./') || specifier.startsWith('../');
 }
 
 /**
  * Non-computed, identifier-keyed property name, or null.
+ *
+ * @type {(node: MemberExpression) => string | null}
  */
-function getStaticPropertyName(
-  node /*: MemberExpression */,
-) /*: string | null */ {
+function getStaticPropertyName(node) {
   if (node.computed === true) {
     return null;
   }
@@ -157,22 +160,20 @@ function getStaticPropertyName(
   return null;
 }
 
-module.exports = function inlinePlatformPlugin(
-  {types: t} /*: {types: Types} */,
-) /*: PluginObj<State> */ {
+/** @type {(babel: {types: Types}) => PluginObjState} */
+module.exports = function inlinePlatformPlugin({types: t}) {
   // Per-file cache of resolved binding provenance, reset in `pre()`. Held in a
   // closure rather than on the plugin pass so the visitor need not reference
   // `this`.
-  let rnBindingCache /*: WeakMap<Binding, Provenance | null | 'resolving'> */ =
-    new WeakMap();
+  /** @type {WeakMap<Binding, Provenance | null | 'resolving'>} */
+  let rnBindingCache = new WeakMap();
 
   /**
    * What module a specifier resolves to, from React Native's point of view.
+   *
+   * @type {(specifier: string, state: State) => Provenance | null}
    */
-  function getModuleProvenance(
-    specifier /*: string */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  function getModuleProvenance(specifier, state) {
     if (specifier === RN_PACKAGE_NAME) {
       return RN_BARREL;
     }
@@ -189,11 +190,10 @@ module.exports = function inlinePlatformPlugin(
 
   /**
    * Reading `propertyName` off an expression with `objectProvenance`.
+   *
+   * @type {(objectProvenance: Provenance | null, propertyName: string) => Provenance | null}
    */
-  function getMemberProvenance(
-    objectProvenance /*: Provenance | null */,
-    propertyName /*: string */,
-  ) /*: Provenance | null */ {
+  function getMemberProvenance(objectProvenance, propertyName) {
     if (objectProvenance === RN_BARREL && propertyName === 'Platform') {
       return PLATFORM;
     }
@@ -203,10 +203,8 @@ module.exports = function inlinePlatformPlugin(
     return null;
   }
 
-  function getRequireCallProvenance(
-    path /*: NodePath<CallExpression> */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  /** @type {(path: NodePath<CallExpression>, state: State) => Provenance | null} */
+  function getRequireCallProvenance(path, state) {
     if (!path.get('callee').isIdentifier({name: 'require'})) {
       return null;
     }
@@ -222,10 +220,8 @@ module.exports = function inlinePlatformPlugin(
     return getModuleProvenance(args[0].value, state);
   }
 
-  function getExpressionProvenance(
-    path /*: NodePath<$FlowFixMe> */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  /** @type {(path: NodePath<$FlowFixMe>, state: State) => Provenance | null} */
+  function getExpressionProvenance(path, state) {
     if (path.isIdentifier()) {
       const binding = path.scope.getBinding(path.node.name);
       return binding == null ? null : getBindingProvenance(binding, state);
@@ -246,10 +242,8 @@ module.exports = function inlinePlatformPlugin(
     return null;
   }
 
-  function getImportBindingProvenance(
-    binding /*: Binding */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  /** @type {(binding: Binding, state: State) => Provenance | null} */
+  function getImportBindingProvenance(binding, state) {
     const specifierPath = binding.path;
     const declaration = specifierPath.parent;
 
@@ -298,12 +292,10 @@ module.exports = function inlinePlatformPlugin(
   /**
    * Provenance of a `const {Platform} = require('react-native')` style
    * binding.
+   *
+   * @type {(binding: Binding, pattern: ObjectPattern, initProvenance: Provenance | null) => Provenance | null}
    */
-  function getDestructuredProvenance(
-    binding /*: Binding */,
-    pattern /*: ObjectPattern */,
-    initProvenance /*: Provenance | null */,
-  ) /*: Provenance | null */ {
+  function getDestructuredProvenance(binding, pattern, initProvenance) {
     if (initProvenance == null) {
       return null;
     }
@@ -329,10 +321,8 @@ module.exports = function inlinePlatformPlugin(
     return null;
   }
 
-  function getVariableBindingProvenance(
-    binding /*: Binding */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  /** @type {(binding: Binding, state: State) => Provenance | null} */
+  function getVariableBindingProvenance(binding, state) {
     const declaratorPath = binding.path;
     const declarator = declaratorPath.node;
     if (declarator == null || declarator.type !== 'VariableDeclarator') {
@@ -357,10 +347,8 @@ module.exports = function inlinePlatformPlugin(
     return getExpressionProvenance(initPath, state);
   }
 
-  function getBindingProvenance(
-    binding /*: Binding */,
-    state /*: State */,
-  ) /*: Provenance | null */ {
+  /** @type {(binding: Binding, state: State) => Provenance | null} */
+  function getBindingProvenance(binding, state) {
     const cache = rnBindingCache;
     const cached = cache.get(binding);
     if (cached !== undefined) {
@@ -382,19 +370,17 @@ module.exports = function inlinePlatformPlugin(
     return provenance;
   }
 
-  function isPlatform(
-    path /*: NodePath<$FlowFixMe> */,
-    state /*: State */,
-  ) /*: boolean */ {
+  /** @type {(path: NodePath<$FlowFixMe>, state: State) => boolean} */
+  function isPlatform(path, state) {
     return getExpressionProvenance(path, state) === PLATFORM;
   }
 
   /**
    * Contexts in which replacing an expression with a literal is invalid.
+   *
+   * @type {(path: NodePath<MemberExpression>) => boolean}
    */
-  function isWriteTarget(
-    path /*: NodePath<MemberExpression> */,
-  ) /*: boolean */ {
+  function isWriteTarget(path) {
     const {parent, node} = path;
     if (parent.type === 'AssignmentExpression' && parent.left === node) {
       return true;
@@ -411,9 +397,8 @@ module.exports = function inlinePlatformPlugin(
   // The following two helpers intentionally mirror Metro's inline-plugin so
   // that a Platform.select call inlines identically whichever pass reaches it
   // first.
-  function hasStaticProperties(
-    objectExpression /*: ObjectExpression */,
-  ) /*: boolean */ {
+  /** @type {(objectExpression: ObjectExpression) => boolean} */
+  function hasStaticProperties(objectExpression) {
     return objectExpression.properties.every(property => {
       if (property.computed === true || t.isSpreadElement(property)) {
         return false;
@@ -425,11 +410,8 @@ module.exports = function inlinePlatformPlugin(
     });
   }
 
-  function findProperty(
-    objectExpression /*: ObjectExpression */,
-    key /*: string */,
-    fallback /*: () => Node */,
-  ) /*: Node */ {
+  /** @type {(objectExpression: ObjectExpression, key: string, fallback: () => Node) => Node} */
+  function findProperty(objectExpression, key, fallback) {
     // Object literal evaluation keeps the last definition of a duplicate key.
     for (let i = objectExpression.properties.length - 1; i >= 0; i--) {
       const property = objectExpression.properties[i];
@@ -456,22 +438,23 @@ module.exports = function inlinePlatformPlugin(
    * so: Metro passes `null` for platform-agnostic builds, while React Native's
    * own Jest preprocessor passes the empty string. Inlining to `""` in either
    * case would be actively wrong, so treat both as "no platform".
+   *
+   * @type {(state: State) => string | null}
    */
-  function getTargetPlatform(state /*: State */) /*: string | null */ {
+  function getTargetPlatform(state) {
     const platform = state.opts.platform;
     return platform == null || platform === '' ? null : platform;
   }
 
   return {
     name: 'inline-platform',
-    pre() /*: void */ {
+    /** @type {() => void} */
+    pre() {
       rnBindingCache = new WeakMap();
     },
     visitor: {
-      MemberExpression(
-        path /*: NodePath<MemberExpression> */,
-        state /*: State */,
-      ) /*: void */ {
+      /** @type {(path: NodePath<MemberExpression>, state: State) => void} */
+      MemberExpression(path, state) {
         const platform = getTargetPlatform(state);
         if (platform == null) {
           return;
@@ -487,10 +470,8 @@ module.exports = function inlinePlatformPlugin(
         }
         path.replaceWith(t.stringLiteral(platform));
       },
-      CallExpression(
-        path /*: NodePath<CallExpression> */,
-        state /*: State */,
-      ) /*: void */ {
+      /** @type {(path: NodePath<CallExpression>, state: State) => void} */
+      CallExpression(path, state) {
         const platform = getTargetPlatform(state);
         if (platform == null) {
           return;
