@@ -1081,9 +1081,9 @@ class facebook::react::AndroidDrawerLayoutProps : public facebook::react::HostPl
   public facebook::react::AndroidDrawerLayoutDrawerLockMode drawerLockMode;
   public facebook::react::AndroidDrawerLayoutDrawerPosition drawerPosition;
   public facebook::react::AndroidDrawerLayoutKeyboardDismissMode keyboardDismissMode;
-  public facebook::react::Float drawerWidth;
   public facebook::react::SharedColor drawerBackgroundColor;
-  public facebook::react::SharedColor statusBarBackgroundColor;
+  public std::optional<facebook::react::Float> drawerWidth;
+  public std::optional<facebook::react::SharedColor> statusBarBackgroundColor;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
