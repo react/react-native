@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f80f6f7eaaec2fe259e4ef573068fddb>>
+ * @generated SignedSource<<28f550aa3438823514f33c20a94eacc5>>
  */
 
 /**
@@ -154,6 +154,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSViewNativeUniformBorder() override {
+    return false;
+  }
+
+  bool enableIdleTimerStopAndroid() override {
     return false;
   }
 
