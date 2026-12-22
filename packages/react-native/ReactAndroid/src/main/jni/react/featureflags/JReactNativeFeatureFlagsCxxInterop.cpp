@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a17c202aa6a4310f4bdc3b3e882fc8b>>
+ * @generated SignedSource<<60d43dcd8b1f25f740b65ae71746b27f>>
  */
 
 /**
@@ -132,6 +132,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableDedicatedInspectorQueueOnIOS() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableDedicatedInspectorQueueOnIOS");
+    return method(javaProvider_);
+  }
+
+  bool enableDedicatedInspectorThreadAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableDedicatedInspectorThreadAndroid");
     return method(javaProvider_);
   }
 
@@ -771,6 +777,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableDedicatedInspectorQueueOnIOS(
   return ReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableDedicatedInspectorThreadAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableDedicatedInspectorThreadAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableDestroyShadowTreeRevisionAsync(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync();
@@ -1310,6 +1321,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableDedicatedInspectorQueueOnIOS",
         JReactNativeFeatureFlagsCxxInterop::enableDedicatedInspectorQueueOnIOS),
+      makeNativeMethod(
+        "enableDedicatedInspectorThreadAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableDedicatedInspectorThreadAndroid),
       makeNativeMethod(
         "enableDestroyShadowTreeRevisionAsync",
         JReactNativeFeatureFlagsCxxInterop::enableDestroyShadowTreeRevisionAsync),

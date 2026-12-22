@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<773b1afc666f7bbc4d03a7546ecd75c8>>
+ * @generated SignedSource<<acffbe618b0791ab29089aa917d11728>>
  */
 
 /**
@@ -40,6 +40,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
   private var enableDedicatedInspectorQueueOnIOSCache: Boolean? = null
+  private var enableDedicatedInspectorThreadAndroidCache: Boolean? = null
   private var enableDestroyShadowTreeRevisionAsyncCache: Boolean? = null
   private var enableDirectSubtreeMutationsCache: Boolean? = null
   private var enableDoubleMeasurementFixAndroidCache: Boolean? = null
@@ -289,6 +290,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableDedicatedInspectorQueueOnIOS()
       accessedFeatureFlags.add("enableDedicatedInspectorQueueOnIOS")
       enableDedicatedInspectorQueueOnIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun enableDedicatedInspectorThreadAndroid(): Boolean {
+    var cached = enableDedicatedInspectorThreadAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableDedicatedInspectorThreadAndroid()
+      accessedFeatureFlags.add("enableDedicatedInspectorThreadAndroid")
+      enableDedicatedInspectorThreadAndroidCache = cached
     }
     return cached
   }

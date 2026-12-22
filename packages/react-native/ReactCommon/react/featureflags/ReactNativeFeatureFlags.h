@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7cb6a1d20bc11c653b9a1cea5d39ef87>>
+ * @generated SignedSource<<166cdfb9c1a19a38882ed57e9f1a6259>>
  */
 
 /**
@@ -120,6 +120,11 @@ class ReactNativeFeatureFlags {
    * Runs inspector (debugger) related code on a dedicated queue on iOS.
    */
   RN_EXPORT static bool enableDedicatedInspectorQueueOnIOS();
+
+  /**
+   * Runs inspector (debugger) related code on a dedicated thread on Android.
+   */
+  RN_EXPORT static bool enableDedicatedInspectorThreadAndroid();
 
   /**
    * Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.
