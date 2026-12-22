@@ -22,6 +22,7 @@
 
 #import <React/RCTUtilsUIOverride.h>
 #import <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 #import "RCTAssert.h"
 #import "RCTLog.h"
 
@@ -285,6 +286,22 @@ BOOL RCTIsMainQueue(void)
     dispatch_queue_set_specific(dispatch_get_main_queue(), mainQueueKey, mainQueueKey, NULL);
   });
   return dispatch_get_specific(mainQueueKey) == mainQueueKey;
+}
+
+dispatch_queue_t RCTGetInspectorOrMainQueue(void)
+{
+  if (!ReactNativeFeatureFlags::enableDedicatedInspectorQueueOnIOS()) {
+    return dispatch_get_main_queue();
+  }
+
+  static dispatch_queue_t inspectorQueue;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    inspectorQueue = dispatch_queue_create(
+        "com.facebook.react.jsinspector-modern",
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+  });
+  return inspectorQueue;
 }
 
 void RCTExecuteOnMainQueue(dispatch_block_t block)
