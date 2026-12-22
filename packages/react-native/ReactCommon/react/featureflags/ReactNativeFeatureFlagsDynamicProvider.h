@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7c397c9f658110579cfd60c2dd94cbb1>>
+ * @generated SignedSource<<8d70ccde77a92ecfd5a7a8ff05af37c5>>
  */
 
 /**
@@ -342,6 +342,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSViewNativeUniformBorder();
+  }
+
+  bool enableIdleTimerStopAndroid() override {
+    auto value = values_["enableIdleTimerStopAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIdleTimerStopAndroid();
   }
 
   bool enableImagePrefetchingAndroid() override {

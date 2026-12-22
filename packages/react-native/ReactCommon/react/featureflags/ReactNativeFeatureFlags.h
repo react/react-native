@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1f0d7dc92fc222cac4fd20c1d25a779d>>
+ * @generated SignedSource<<1cd34ae9043fb5dfb675eac775492586>>
  */
 
 /**
@@ -205,6 +205,11 @@ class ReactNativeFeatureFlags {
    * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
    */
   RN_EXPORT static bool enableIOSViewNativeUniformBorder();
+
+  /**
+   * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+   */
+  RN_EXPORT static bool enableIdleTimerStopAndroid();
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

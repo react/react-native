@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7fc137f6410fcc42537eeb0a4d429eae>>
+ * @generated SignedSource<<f181ed7c8e9308dfb5b5bc544754b05d>>
  */
 
 /**
@@ -156,6 +156,10 @@ bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
 
 bool ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder() {
   return getAccessor().enableIOSViewNativeUniformBorder();
+}
+
+bool ReactNativeFeatureFlags::enableIdleTimerStopAndroid() {
+  return getAccessor().enableIdleTimerStopAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {

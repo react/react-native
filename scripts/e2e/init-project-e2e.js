@@ -11,7 +11,7 @@
 
 'use strict';
 
-/*:: import type {ProjectInfo} from '../shared/monorepoUtils'; */
+/** @typedef {import('../shared/monorepoUtils').ProjectInfo} ProjectInfo */
 
 const {PRIVATE_DIR, REPO_ROOT} = require('../shared/consts');
 const {getPackages} = require('../shared/monorepoUtils');
@@ -237,11 +237,8 @@ async function installProjectUsingProxy(/** @type {string} */ cwd) {
   }
 }
 
-function _prepareHelloWorld(
-  version /*: string */,
-  pathToLocalReactNative /*: ?string*/,
-  packages /*: ProjectInfo */,
-) {
+/** @type {(version: string, pathToLocalReactNative: string | null | void, packages: ProjectInfo) => void} */
+function _prepareHelloWorld(version, pathToLocalReactNative, packages) {
   const helloworldDir = path.join(PRIVATE_DIR, 'helloworld');
   const helloworldPackageJson = path.join(helloworldDir, 'package.json');
   const packageJson = JSON.parse(

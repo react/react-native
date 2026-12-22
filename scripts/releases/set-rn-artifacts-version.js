@@ -9,9 +9,8 @@
  * @format
  */
 
-/*::
-import type {BuildType, Version} from './utils/version-utils';
-*/
+/** @typedef {import('./utils/version-utils').BuildType} BuildType */
+/** @typedef {import('./utils/version-utils').Version} Version */
 
 const {getNpmInfo} = require('../releases/utils/npm-utils');
 const {REPO_ROOT} = require('../shared/consts');
@@ -74,10 +73,8 @@ async function main() {
   );
 }
 
-async function updateReactNativeArtifacts(
-  version /*: string */,
-  buildType /*: ?BuildType */,
-) {
+/** @type {(version: string, buildType?: BuildType | null | void) => Promise<void>} */
+async function updateReactNativeArtifacts(version, buildType) {
   const versionInfo = parseVersion(version, buildType);
 
   await updateSourceFiles(versionInfo);
@@ -85,9 +82,8 @@ async function updateReactNativeArtifacts(
   await updateGradleFile(versionInfo.version);
 }
 
-function updateSourceFiles(
-  versionInfo /*: Version */,
-) /*: Promise<Array<void>>*/ {
+/** @type {(versionInfo: Version) => Promise<Array<void>>} */
+function updateSourceFiles(versionInfo) {
   const templateData = {version: versionInfo};
 
   return Promise.all([
@@ -119,9 +115,8 @@ function updateSourceFiles(
   ]);
 }
 
-function updateTestFiles(
-  versionInfo /*: Version */,
-) /*: Promise<Array<void>>*/ {
+/** @type {(versionInfo: Version) => Promise<Array<void>>} */
+function updateTestFiles(versionInfo) {
   const oldVersion = /"\d+\.\d+\.\d+(-rc\.\d+)?\\/g;
   const newVersion = `"${versionInfo.version}\\`;
 

@@ -182,7 +182,7 @@ describe('main', () => {
   });
 
   // Writes the app package.json so findProjectRoot/readPackageJson resolve.
-  function writeAppPkg(name /*: string */ = 'my-app') {
+  function writeAppPkg(name: string = 'my-app') {
     fs.writeFileSync(
       path.join(appRoot, 'package.json'),
       JSON.stringify({name, version: '1.0.0'}),
@@ -190,7 +190,7 @@ describe('main', () => {
     );
   }
 
-  function writeArtifacts(entries /*: Array<string> */) {
+  function writeArtifacts(entries: Array<string>) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-pkg-art-'));
     const json = {};
     for (const name of entries) {
@@ -207,9 +207,9 @@ describe('main', () => {
   }
 
   function run(
-    debugArtifactsDir /*:: ?: ?string */,
-    releaseArtifactsDir /*:: ?: ?string */,
-    prepare /*:: ?: ?Function */,
+    debugArtifactsDir?: ?string,
+    releaseArtifactsDir?: ?string,
+    prepare?: ?Function,
   ) {
     const argv = [
       '--app-root',

@@ -11,16 +11,17 @@
 
 const VERSION_REGEX = /^v?((\d+)\.(\d+)\.(\d+)(?:-(.+))?)$/;
 
-/*::
-export type BuildType = 'dry-run' | 'release' | 'nightly';
-export type Version = {
-    version: string,
-    major: string,
-    minor: string,
-    patch: string,
-    prerelease: ?string,
-}
-*/
+/** @typedef {'dry-run' | 'release' | 'nightly'} BuildType */
+/**
+ * @typedef {{
+ *   version: string,
+ *   major: string,
+ *   minor: string,
+ *   patch: string,
+ *   prerelease: string | null | void,
+ * }} Version
+ */
+
 /**
  * Parses a version string and performs some checks to verify its validity.
  * A valid version is in the format vX.Y.Z[-KKK] where X, Y, Z are numbers and KKK can be something else.
@@ -33,15 +34,15 @@ export type Version = {
  * - e2e-test: X.Y.Z-20221116-2018
  * - nightly: X.Y.Z-20221116-0bc4547fc
  * - dryrun: 1000.0.0
+ *
+ * @type {(versionStr: string, buildType?: BuildType | null | void) => Version}
  */
-function parseVersion(
-  versionStr /*: string */,
-  buildType /*: ?BuildType */,
-) /*: Version */ {
+function parseVersion(versionStr, buildType) {
   const match = extractMatchIfValid(versionStr);
   const [, version, major, minor, patch, prerelease] = match;
 
-  const parsedVersion /*: Version */ = {
+  /** @type {Version} */
+  const parsedVersion = {
     version,
     major,
     minor,
@@ -59,9 +60,8 @@ function parseVersion(
   return parsedVersion;
 }
 
-function validateBuildType(
-  buildType /*: string */,
-) /*: buildType is BuildType */ {
+/** @type {(buildType: string) => buildType is BuildType} */
+function validateBuildType(buildType) {
   const validBuildTypes = new Set(['release', 'dry-run', 'nightly']);
 
   // $FlowFixMe[incompatible-type-guard]
@@ -78,10 +78,8 @@ function extractMatchIfValid(/** @type {string} */ versionStr) {
   return match;
 }
 
-function validateVersion(
-  versionObject /*: Version */,
-  buildType /*: BuildType */,
-) {
+/** @type {(versionObject: Version, buildType: BuildType) => void} */
+function validateVersion(versionObject, buildType) {
   const map = {
     release: validateRelease,
     'dry-run': validateDryRun,
@@ -94,15 +92,18 @@ function validateVersion(
 
 /**
  * Releases are in the form of 0.Y.Z[-RC.0]
+ *
+ * @type {(version: Version) => void}
  */
-function validateRelease(version /*: Version */) {
+function validateRelease(version) {
   const validRelease = isStableRelease(version) || isStablePrerelease(version);
   if (!validRelease) {
     throw new Error(`Version ${version.version} is not valid for Release`);
   }
 }
 
-function validateDryRun(version /*: Version */) {
+/** @type {(version: Version) => void} */
+function validateDryRun(version) {
   if (
     !isMain(version) &&
     !isNightly(version) &&
@@ -113,14 +114,16 @@ function validateDryRun(version /*: Version */) {
   }
 }
 
-function validateNightly(version /*: Version */) {
+/** @type {(version: Version) => void} */
+function validateNightly(version) {
   // a valid nightly is a prerelease
   if (!isNightly(version)) {
     throw new Error(`Version ${version.version} is not valid for nightlies`);
   }
 }
 
-function isStableRelease(version /*: Version */) /*: boolean */ {
+/** @type {(version: Version) => boolean} */
+function isStableRelease(version) {
   return (
     version.major === '0' &&
     !!version.minor.match(/^\d+$/) &&
@@ -129,7 +132,8 @@ function isStableRelease(version /*: Version */) /*: boolean */ {
   );
 }
 
-function isStablePrerelease(version /*: Version */) /*: boolean */ {
+/** @type {(version: Version) => boolean} */
+function isStablePrerelease(version) {
   return !!(
     version.major === '0' &&
     version.minor.match(/^\d+$/) &&
@@ -140,7 +144,8 @@ function isStablePrerelease(version /*: Version */) /*: boolean */ {
   );
 }
 
-function isNightly(version /*: Version */) /*: boolean */ {
+/** @type {(version: Version) => boolean} */
+function isNightly(version) {
   // Check if older nightly version
   if (version.major === '0' && version.minor === '0' && version.patch === '0') {
     return true;
@@ -149,7 +154,8 @@ function isNightly(version /*: Version */) /*: boolean */ {
   return version.version.includes('nightly');
 }
 
-function isMain(version /*: Version */) /*: boolean */ {
+/** @type {(version: Version) => boolean} */
+function isMain(version) {
   return (
     version.major === '1000' && version.minor === '0' && version.patch === '0'
   );

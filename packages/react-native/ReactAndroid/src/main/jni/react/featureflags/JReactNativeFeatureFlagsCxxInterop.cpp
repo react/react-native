@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5e0ad6a07b2a5c65a82bda6c24668e8f>>
+ * @generated SignedSource<<0b496c1d7d4c32f493924588ccd40ad7>>
  */
 
 /**
@@ -234,6 +234,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableIOSViewNativeUniformBorder() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIOSViewNativeUniformBorder");
+    return method(javaProvider_);
+  }
+
+  bool enableIdleTimerStopAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIdleTimerStopAndroid");
     return method(javaProvider_);
   }
 
@@ -862,6 +868,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableIOSViewNativeUniformBorder(
   return ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableIdleTimerStopAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableIdleTimerStopAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableImagePrefetchingAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableImagePrefetchingAndroid();
@@ -1372,6 +1383,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableIOSViewNativeUniformBorder",
         JReactNativeFeatureFlagsCxxInterop::enableIOSViewNativeUniformBorder),
+      makeNativeMethod(
+        "enableIdleTimerStopAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableIdleTimerStopAndroid),
       makeNativeMethod(
         "enableImagePrefetchingAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableImagePrefetchingAndroid),

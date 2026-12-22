@@ -59,9 +59,7 @@ const PBXPROJ_STRING_OR_COMMENT =
   /"(?:[^"\\]|\\.)*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const PBXPROJ_OBJECT_ID = /\b[0-9A-Fa-f]{24}\b/g;
 
-/*::
 type Violation = {rule: string, file: string, detail: string};
-*/
 
 function readIfExists(filePath) {
   try {
@@ -537,15 +535,13 @@ function checkLinkedFrameworks(report, file, marker, pbxproj) {
  * expects to be checked, such as scaffolded ones, which are otherwise only
  * found by their marker. `file` in each violation is relative to `appRoot`.
  */
-function checkSpmInvariants(
-  options /*: {
-    appRoot: string,
-    xcodeprojPath: string,
-    expectedDeploymentTarget: string,
-    forbiddenPaths: ReadonlyArray<string>,
-    requiredManifests?: ReadonlyArray<string>,
-  } */,
-) /*: Array<Violation> */ {
+function checkSpmInvariants(options: {
+  appRoot: string,
+  xcodeprojPath: string,
+  expectedDeploymentTarget: string,
+  forbiddenPaths: ReadonlyArray<string>,
+  requiredManifests?: ReadonlyArray<string>,
+}): Array<Violation> {
   const {
     appRoot,
     xcodeprojPath,

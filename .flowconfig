@@ -82,7 +82,6 @@ ban_spread_key_props=true
 
 experimental.strict_es6_import_export=true
 experimental.export_star_excludes_default=true
-experimental.check_jsdoc=true
 
 unsuppressable_error_codes=invalid-type-cast-syntax
 unsuppressable_error_codes=deprecated-utility
@@ -115,4 +114,4 @@ untyped-import
 untyped-type-import
 
 [version]
-^0.349.0
+^0.351.0

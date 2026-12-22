@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<323518def026cc68e6c06726a85623d8>>
+ * @generated SignedSource<<b46d1f25b195b9e6d24490a6281cba5e>>
  */
 
 /**
@@ -60,6 +60,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableIOSTextStorageWithoutNotifications() = 0;
   virtual bool enableIOSViewClipToPaddingBox() = 0;
   virtual bool enableIOSViewNativeUniformBorder() = 0;
+  virtual bool enableIdleTimerStopAndroid() = 0;
   virtual bool enableImagePrefetchingAndroid() = 0;
   virtual bool enableImagePrepareForDisplayIOS() = 0;
   virtual bool enableImageTransparentTintColor() = 0;

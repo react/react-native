@@ -4,23 +4,25 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
 
 'use strict';
 
-/*::
-// Conforms to the `PackagerAsset` type from `react-native`.
-export type PackagerAsset = Readonly<{
-  httpServerLocation: string,
-  name: string,
-  type: string,
-  ...
-}>;
-*/
+/**
+ * Conforms to the `PackagerAsset` type from `react-native`.
+ * @typedef {Readonly<{
+ *   httpServerLocation: string,
+ *   name: string,
+ *   type: string,
+ *   ...
+ * }>} PackagerAsset
+ */
 
-const androidScaleSuffix /*: {[key: string]: string} */ = {
+/** @type {{[key: string]: string}} */
+const androidScaleSuffix = {
   '0.75': 'ldpi',
   '1': 'mdpi',
   '1.5': 'hdpi',
@@ -33,7 +35,8 @@ const ANDROID_BASE_DENSITY = 160;
 
 // FIXME: Using number to represent discrete scale numbers is fragile in
 // essence because of floating point number imprecision.
-function getAndroidAssetSuffix(scale /*: number */) /*: string */ {
+/** @type {(scale: number) => string} */
+function getAndroidAssetSuffix(scale) {
   if (scale.toString() in androidScaleSuffix) {
     return androidScaleSuffix[scale.toString()];
   }
@@ -51,7 +54,8 @@ function getAndroidAssetSuffix(scale /*: number */) /*: string */ {
 // HEIC and HEIF are absent because the Android Gradle plugin fails the build on
 // such a file in a drawable folder, so those images are packaged as raw
 // resources.
-const drawableFileTypes /*: Set<string> */ = new Set([
+/** @type {Set<string>} */
+const drawableFileTypes = new Set([
   'gif',
   'jpeg',
   'jpg',
@@ -61,10 +65,8 @@ const drawableFileTypes /*: Set<string> */ = new Set([
   'xml',
 ]);
 
-function getAndroidResourceFolderName(
-  asset /*: PackagerAsset */,
-  scale /*: number */,
-) /*: string */ {
+/** @type {(asset: PackagerAsset, scale: number) => string} */
+function getAndroidResourceFolderName(asset, scale) {
   if (!drawableFileTypes.has(asset.type)) {
     return 'raw';
   }
@@ -72,9 +74,8 @@ function getAndroidResourceFolderName(
   return 'drawable-' + getAndroidAssetSuffix(scale);
 }
 
-function getAndroidResourceIdentifier(
-  asset /*: PackagerAsset */,
-) /*: string */ {
+/** @type {(asset: PackagerAsset) => string} */
+function getAndroidResourceIdentifier(asset) {
   return (getBasePath(asset) + '/' + asset.name)
     .toLowerCase()
     .replace(/\//g, '_') // Encode folder structure in file name
@@ -82,7 +83,8 @@ function getAndroidResourceIdentifier(
     .replace(/^(?:assets|assetsunstable_path)_/, ''); // Remove "assets_" or "assetsunstable_path_" prefix
 }
 
-function getBasePath(asset /*: PackagerAsset */) /*: string */ {
+/** @type {(asset: PackagerAsset) => string} */
+function getBasePath(asset) {
   const basePath = asset.httpServerLocation;
   return basePath.startsWith('/') ? basePath.slice(1) : basePath;
 }

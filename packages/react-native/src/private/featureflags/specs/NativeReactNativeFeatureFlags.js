@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f5f361e64224f7aee0a452b0564ea7e0>>
+ * @generated SignedSource<<29ea461a3eea5b8d5c10033f766d6842>>
  * @flow strict
  * @noformat
  */
@@ -58,6 +58,7 @@ export interface Spec extends TurboModule {
   readonly enableIOSTextStorageWithoutNotifications?: () => boolean;
   readonly enableIOSViewClipToPaddingBox?: () => boolean;
   readonly enableIOSViewNativeUniformBorder?: () => boolean;
+  readonly enableIdleTimerStopAndroid?: () => boolean;
   readonly enableImagePrefetchingAndroid?: () => boolean;
   readonly enableImagePrepareForDisplayIOS?: () => boolean;
   readonly enableImageTransparentTintColor?: () => boolean;

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<72085ee19d78c2d9f2cae1f7fe8142f2>>
+ * @generated SignedSource<<3e1e978babd9f1776a4e8bbb4854a39a>>
  */
 
 /**
@@ -227,6 +227,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSViewNativeUniformBorder(): Boolean = accessor.enableIOSViewNativeUniformBorder()
+
+  /**
+   * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+   */
+  @JvmStatic
+  public fun enableIdleTimerStopAndroid(): Boolean = accessor.enableIdleTimerStopAndroid()
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

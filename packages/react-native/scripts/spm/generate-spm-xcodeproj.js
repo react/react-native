@@ -2686,7 +2686,8 @@ function findInjectedXcodeproj(appRoot) {
 }
 
 class PluginFrameworkMismatchError extends Error {
-  /*:: problems: Array<string>; */
+  /** @type {Array<string>} */
+  problems;
   constructor(/** @type {Array<string>} */ problems) {
     super(
       'The precompiled frameworks that autolinking plugins provide differ ' +
