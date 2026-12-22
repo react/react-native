@@ -24,7 +24,7 @@ function checkPodfileInSyncWithManifest(lockfilePath, manifestLockfilePath) {
         'Please run: yarn bootstrap ios, Podfile.lock and Pods/Manifest.lock are out of sync',
       );
     }
-  } catch (e /*: unknown */) {
+  } catch (e) {
     throw new Error('Please run: yarn run bootstrap ios: ' + String(e));
   }
 }
@@ -52,7 +52,7 @@ function assertReadable(cwd, files, fix) {
         /* eslint-disable-next-line no-bitwise */
         fs.constants.F_OK | fs.constants.R_OK,
       );
-    } catch (e /*: unknown */) {
+    } catch (e) {
       throw new Error(`Please run: ${fix}: ` + String(e));
     }
   }
