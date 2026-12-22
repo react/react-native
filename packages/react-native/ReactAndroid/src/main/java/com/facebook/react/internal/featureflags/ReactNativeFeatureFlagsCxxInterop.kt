@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7d0ccc2d2962ae63cf3d32b81030c900>>
+ * @generated SignedSource<<73737122d66b3b32fe15457f136c4661>>
  */
 
 /**
@@ -91,6 +91,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableIOSViewClipToPaddingBox(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableIOSViewNativeUniformBorder(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableIdleTimerStopAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableImagePrefetchingAndroid(): Boolean
 

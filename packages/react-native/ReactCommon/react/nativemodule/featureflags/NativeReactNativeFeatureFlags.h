@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a128660ef330d4d093e4cdada2514bae>>
+ * @generated SignedSource<<e7d18dee7fba30bb39e442f3e5544a31>>
  */
 
 /**
@@ -101,6 +101,8 @@ class NativeReactNativeFeatureFlags
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
 
   bool enableIOSViewNativeUniformBorder(jsi::Runtime& runtime);
+
+  bool enableIdleTimerStopAndroid(jsi::Runtime& runtime);
 
   bool enableImagePrefetchingAndroid(jsi::Runtime& runtime);
 

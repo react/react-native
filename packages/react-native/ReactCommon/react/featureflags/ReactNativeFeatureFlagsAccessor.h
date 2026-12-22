@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<66607f36b0620d5827e429b21539c50b>>
+ * @generated SignedSource<<e0c0a0d5ab8c9fb827d88e87e72c1540>>
  */
 
 /**
@@ -66,6 +66,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableIOSTextStorageWithoutNotifications();
   bool enableIOSViewClipToPaddingBox();
   bool enableIOSViewNativeUniformBorder();
+  bool enableIdleTimerStopAndroid();
   bool enableImagePrefetchingAndroid();
   bool enableImagePrepareForDisplayIOS();
   bool enableImageTransparentTintColor();
@@ -153,7 +154,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 108> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 109> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -187,6 +188,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableIOSTextStorageWithoutNotifications_;
   std::atomic<std::optional<bool>> enableIOSViewClipToPaddingBox_;
   std::atomic<std::optional<bool>> enableIOSViewNativeUniformBorder_;
+  std::atomic<std::optional<bool>> enableIdleTimerStopAndroid_;
   std::atomic<std::optional<bool>> enableImagePrefetchingAndroid_;
   std::atomic<std::optional<bool>> enableImagePrepareForDisplayIOS_;
   std::atomic<std::optional<bool>> enableImageTransparentTintColor_;
