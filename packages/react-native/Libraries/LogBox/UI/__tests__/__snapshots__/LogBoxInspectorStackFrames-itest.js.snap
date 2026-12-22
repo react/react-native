@@ -42,7 +42,6 @@ exports[`LogBoxInspectorStackFrames should render stack frames with 1 frame coll
     This call stack is not symbolicated. Some features are unavailable such as viewing the function name or tapping to open files.
   </rn-paragraph>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
     flex="1"
     paddingHorizontal="10"
@@ -81,7 +80,6 @@ exports[`LogBoxInspectorStackFrames should render stack frames with 1 frame coll
     </rn-paragraph>
   </rn-view>
   <rn-view
-    accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
     accessible="true"
   >
     <rn-paragraph

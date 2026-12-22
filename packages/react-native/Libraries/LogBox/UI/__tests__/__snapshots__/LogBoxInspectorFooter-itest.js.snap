@@ -36,7 +36,6 @@ exports[`LogBoxInspectorFooter should render two buttons for error 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_dismiss"
     >
@@ -59,7 +58,6 @@ exports[`LogBoxInspectorFooter should render two buttons for error 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_minimize"
     >
@@ -82,7 +80,6 @@ exports[`LogBoxInspectorFooter should render two buttons for error 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_copy"
     >
@@ -113,7 +110,6 @@ exports[`LogBoxInspectorFooter should render two buttons for fatal 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_dismiss"
     >
@@ -136,7 +132,6 @@ exports[`LogBoxInspectorFooter should render two buttons for fatal 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_minimize"
     >
@@ -159,7 +154,6 @@ exports[`LogBoxInspectorFooter should render two buttons for fatal 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_copy"
     >
@@ -190,7 +184,6 @@ exports[`LogBoxInspectorFooter should render two buttons for warning 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_dismiss"
     >
@@ -213,7 +206,6 @@ exports[`LogBoxInspectorFooter should render two buttons for warning 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_minimize"
     >
@@ -236,7 +228,6 @@ exports[`LogBoxInspectorFooter should render two buttons for warning 1`] = `
     flex="1"
   >
     <rn-view
-      accessibilityState="{disabled:false,selected:null,checked:None,busy:false,expanded:null}"
       accessible="true"
       nativeID="logbox_footer_button_copy"
     >
