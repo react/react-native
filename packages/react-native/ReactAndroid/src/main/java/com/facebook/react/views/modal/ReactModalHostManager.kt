@@ -97,6 +97,11 @@ internal class ReactModalHostManager :
     view.setDialogRootViewGroupTestId(value)
   }
 
+  // Names the dialog window; the placeholder view in the parent hierarchy stays unlabelled.
+  override fun setAccessibilityLabel(view: ReactModalHostView, accessibilityLabel: String?) {
+    view.dialogTitle = accessibilityLabel
+  }
+
   override fun addEventEmitters(reactContext: ThemedReactContext, view: ReactModalHostView) {
     val dispatcher = UIManagerHelper.getEventDispatcher(reactContext)
     if (dispatcher != null) {

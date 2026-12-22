@@ -98,6 +98,9 @@ public class ReactModalHostView(context: ThemedReactContext) :
   public var onShowListener: DialogInterface.OnShowListener? = null
   public var onRequestCloseListener: OnRequestCloseListener? = null
 
+  internal var dialogTitle: String? = null
+  private var dialogTitleApplied = false
+
   internal var contentSized: Boolean = false
     set(value) {
       if (field != value) {
@@ -338,6 +341,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
         }
       }
       dialog = null
+      dialogTitleApplied = false
       createNewDialog = true
 
       // We need to remove the mHostView from the parent
@@ -527,6 +531,15 @@ public class ReactModalHostView(context: ThemedReactContext) :
       return
     }
     try {
+      val title = dialogTitle
+      if (title != null) {
+        dialogTitleApplied = true
+        dialogWindow.setTitle(title)
+      } else if (dialogTitleApplied) {
+        // The window manager keeps the previous title when given null.
+        dialogWindow.setTitle("")
+        dialogTitleApplied = false
+      }
       if (contentSized) {
         dialog.setCanceledOnTouchOutside(allowOutsidePressDismissal)
       }
