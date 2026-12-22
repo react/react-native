@@ -369,8 +369,10 @@ describe('spm lifecycle on a fixture app', () => {
   // `scaffold` injects too and has no flag to skip that, so `add` never sees a
   // pristine project here; deinit's byte comparison covers the pristine side.
   it('adds SwiftPM to the app', async () => {
+    app.takePluginCore();
     await spm(['add', ...artifactArgs(CURRENT_VERSION)]);
 
+    expect(app.takePluginCore()).toBe('prebuilt');
     afterAdd = {
       outputs: committedOutputs(),
       inodes: libInodes(),
@@ -520,9 +522,11 @@ describe('spm lifecycle on a fixture app', () => {
     });
 
     it('replaces the prebuilt React with the source package', async () => {
+      app.takePluginCore();
       await withoutPrebuiltReact(useSource);
 
       expectInvariants();
+      expect(app.takePluginCore()).toBe('source');
       expect(JSON.parse(committedOutputs().marker).core).toBe('source');
       expect(committedOutputs().pbxproj).toContain(
         'relativePath = build/ReactNativeSource;',
@@ -579,6 +583,12 @@ describe('spm lifecycle on a fixture app', () => {
       expect(buildTree()).toEqual(before.build);
     });
 
+    it('tells autolinking plugins about the mode on a build-time sync', async () => {
+      app.takePluginCore();
+      await spm(['sync']);
+      expect(app.takePluginCore()).toBe('source');
+    });
+
     it('restores a fresh clone, which has no build folder', async () => {
       const before = {
         outputs: committedOutputs(),
@@ -614,6 +624,7 @@ describe('spm lifecycle on a fixture app', () => {
     });
 
     it('goes back to exactly the prebuilt project', async () => {
+      app.takePluginCore();
       await spm([
         'update',
         '--core',
@@ -622,6 +633,7 @@ describe('spm lifecycle on a fixture app', () => {
       ]);
 
       expectInvariants();
+      expect(app.takePluginCore()).toBe('prebuilt');
       expect(outputsWithoutGitignore()).toEqual(prebuilt.outputs);
       expect(generatedFiles()).toEqual(prebuilt.files);
     });
@@ -657,5 +669,19 @@ describe('spm lifecycle on a fixture app', () => {
     expect(fs.readFileSync(app.pbxprojPath, 'utf8')).toBe(original.pbxproj);
     expect(fs.readFileSync(app.schemePath, 'utf8')).toBe(original.scheme);
     expect(fs.existsSync(app.markerPath)).toBe(false);
+  });
+
+  // The project has no recorded mode yet when the plugins run.
+  it('tells autolinking plugins about the mode on a first add from source', async () => {
+    app.takePluginCore();
+    await spm([
+      'add',
+      '--core',
+      'source',
+      '--config-command',
+      JSON.stringify(app.configCommand),
+      ...artifactArgs(NEXT_VERSION),
+    ]);
+    expect(app.takePluginCore()).toBe('source');
   });
 });

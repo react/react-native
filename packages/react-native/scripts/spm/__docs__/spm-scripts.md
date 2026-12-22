@@ -243,7 +243,8 @@ after switching.
   Yoga) and with `-O2` in the others.
 - A framework from an [autolinking plugin](./spm-autolinking-plugins.md) that
   links the prebuilt `React.framework` does not work in this mode. Setup stops
-  and names it.
+  and names it. Plugins can read the mode from
+  [`context.core`](./spm-autolinking-plugins.md#context-input).
 - The first build compiles all of React Native, so it takes longer.
 
 ### Debug/Release flavor is automatic

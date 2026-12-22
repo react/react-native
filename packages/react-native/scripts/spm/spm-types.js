@@ -113,6 +113,8 @@ export type AutolinkingArgs = {
   xcframeworksPath: string | null,
   // Platform floor of every manifest this run writes; sanitized by parseArgs.
   iosDeploymentTarget: string,
+  // Passed to the autolinking plugins; the generated manifests do not differ.
+  core: CoreMode,
   // React Native C++ stable API macros (CXX_API_DEFINES) the app opted into;
   // defined in the synth packages of its spm.modules.
   cxxApiDefines: ReadonlyArray<string>,
@@ -353,6 +355,9 @@ export type PluginContext = {
   appRoot: string,
   projectRoot: string,
   reactNativeRoot: string,
+  // Whether the app links the prebuilt React.framework or builds React Native
+  // from source. In 'source', no plugin framework may link React.framework.
+  core: CoreMode,
   autolinking: {readonly [key: string]: unknown},
   outputDir: string,
   // How to depend on React (package ref + product set); null only when there is

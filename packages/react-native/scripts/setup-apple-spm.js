@@ -1421,6 +1421,8 @@ async function main(argv) {
         reactNativeRoot,
         '--ios-deployment-target',
         iosDeploymentTarget,
+        '--core',
+        core,
         ...cxxApiDefineArgs,
       ]);
     } catch (e) {
@@ -1502,6 +1504,8 @@ async function main(argv) {
       reactNativeRoot,
       '--ios-deployment-target',
       iosDeploymentTarget,
+      '--core',
+      core,
       ...cxxApiDefineArgs,
     ]);
   } catch (e) {

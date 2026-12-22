@@ -102,6 +102,11 @@ async function main(argv, overrides) {
       type: 'string',
       describe: 'Platform floor forwarded to the autolinker',
     })
+    .option('core', {
+      type: 'string',
+      choices: ['prebuilt', 'source'],
+      describe: 'How the app gets React Native; forwarded to the autolinker',
+    })
     .option('cxx-api-define', {
       type: 'string',
       array: true,
@@ -159,6 +164,9 @@ async function main(argv, overrides) {
   const iosDeploymentTarget = parsed['ios-deployment-target'];
   if (iosDeploymentTarget != null) {
     autolinkingArgv.push('--ios-deployment-target', iosDeploymentTarget);
+  }
+  if (parsed.core != null) {
+    autolinkingArgv.push('--core', parsed.core);
   }
   for (const name of cxxApiDefines) {
     autolinkingArgv.push('--cxx-api-define', name);
