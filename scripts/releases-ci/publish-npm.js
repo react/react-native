@@ -11,9 +11,7 @@
 
 'use strict';
 
-/*::
-import type {BuildType} from '../releases/utils/version-utils';
-*/
+/** @typedef {import('../releases/utils/version-utils').BuildType} BuildType */
 
 const {
   updateReactNativeArtifacts,
@@ -96,10 +94,11 @@ async function publishMonorepoPackages(
   }
 }
 
+/** @type {(buildType: BuildType, hermesVersion?: string | null | void) => Promise<void>} */
 async function publishNpm(
-  buildType /*: BuildType */,
-  hermesVersion /*: ?string */ = process.env.REACT_NATIVE_CI_HERMES_VERSION,
-) /*: Promise<void> */ {
+  buildType,
+  hermesVersion = process.env.REACT_NATIVE_CI_HERMES_VERSION,
+) {
   const {version, tag} = getNpmInfo(buildType);
 
   // Reuse the version selected for the Apple prebuild instead of querying npm

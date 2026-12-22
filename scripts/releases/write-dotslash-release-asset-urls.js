@@ -11,9 +11,9 @@
 
 'use strict';
 
-/*::
-import type {DotSlashHttpProvider, DotSlashProvider, DotSlashArtifactInfo} from './utils/dotslash-utils';
-*/
+/** @typedef {import('./utils/dotslash-utils').DotSlashHttpProvider} DotSlashHttpProvider */
+/** @typedef {import('./utils/dotslash-utils').DotSlashProvider} DotSlashProvider */
+/** @typedef {import('./utils/dotslash-utils').DotSlashArtifactInfo} DotSlashArtifactInfo */
 
 const {REPO_ROOT} = require('../shared/consts');
 const {getWithCurl} = require('./utils/curl-utils');
@@ -38,9 +38,10 @@ async function main() {
     values: {help},
   } = parseArgs({
     allowPositionals: true,
+    /** @type {{[key: string]: util$ParseArgsOption}} */
     options: {
       help: {type: 'boolean'},
-    } /*:: as {[key: string]: util$ParseArgsOption} */,
+    },
   });
 
   if (help) {
@@ -96,14 +97,20 @@ async function writeReleaseAssetUrlsToDotSlashFile({filename, releaseTag}) {
   await validateAndParseDotSlashFile(fullPath);
 }
 
-async function updateAndVerifyProviders(
-  {providers: providersArg, suggestedFilename, artifactInfo, releaseTag} /*:
-  {providers: ReadonlyArray<DotSlashProvider>,
-  suggestedFilename: string,
-  artifactInfo: DotSlashArtifactInfo,
-  releaseTag: string,}
-*/,
-) {
+/**
+ * @type {(args: {
+ *   providers: ReadonlyArray<DotSlashProvider>,
+ *   suggestedFilename: string,
+ *   artifactInfo: DotSlashArtifactInfo,
+ *   releaseTag: string,
+ * }) => Promise<Array<DotSlashProvider>>}
+ */
+async function updateAndVerifyProviders({
+  providers: providersArg,
+  suggestedFilename,
+  artifactInfo,
+  releaseTag,
+}) {
   const providers = providersArg.filter(
     provider => !isPreviousReleaseAssetProvider(provider),
   );
@@ -127,9 +134,8 @@ async function updateAndVerifyProviders(
   return providers;
 }
 
-function isPreviousReleaseAssetProvider(
-  provider /*: DotSlashProvider */,
-) /*: boolean */ {
+/** @type {(provider: DotSlashProvider) => boolean} */
+function isPreviousReleaseAssetProvider(provider) {
   return (
     isHttpProvider(provider) &&
     provider.url.startsWith(
@@ -138,21 +144,15 @@ function isPreviousReleaseAssetProvider(
   );
 }
 
-function createReleaseAssetProvider(
-  {
-    releaseTag,
-    suggestedFilename,
-  } /*: {releaseTag: string, suggestedFilename: string} */,
-) /*: DotSlashProvider */ {
+/** @type {(args: {releaseTag: string, suggestedFilename: string}) => DotSlashProvider} */
+function createReleaseAssetProvider({releaseTag, suggestedFilename}) {
   return {
     url: `https://github.com/facebook/react-native/releases/download/${encodeURIComponent(releaseTag)}/${encodeURIComponent(suggestedFilename)}`,
   };
 }
 
-function diffProviderArrays(
-  original /*: ReadonlyArray<DotSlashProvider> */,
-  updated /*: ReadonlyArray<DotSlashProvider> */,
-) {
+/** @type {(original: ReadonlyArray<DotSlashProvider>, updated: ReadonlyArray<DotSlashProvider>) => string | null} */
+function diffProviderArrays(original, updated) {
   return jestDiff(original, updated, {
     aAnnotation: 'Original',
     bAnnotation: 'Updated',
