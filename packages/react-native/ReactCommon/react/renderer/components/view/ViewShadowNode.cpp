@@ -26,7 +26,9 @@ ViewShadowNode::ViewShadowNode(
     const ShadowNode& sourceShadowNode,
     const ShadowNodeFragment& fragment)
     : ConcreteViewShadowNode(sourceShadowNode, fragment) {
-  initialize();
+  if (fragment.props) {
+    initialize();
+  }
 }
 
 void ViewShadowNode::initialize() noexcept {

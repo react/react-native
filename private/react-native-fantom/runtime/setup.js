@@ -19,7 +19,15 @@ import type {
 
 import {getConstants} from '../src/Constants';
 import expect from './expect';
-import {createMockFunction} from './mocks';
+import {
+  clearAllMocks,
+  createMockFunction,
+  isMockFunction,
+  replaceProperty,
+  resetAllMocks,
+  restoreAllMocks,
+  spyOn,
+} from './mocks';
 import patchWeakRef from './patchWeakRef';
 import {screenshotContext} from './ScreenshotContext';
 import {
@@ -207,6 +215,21 @@ global.it.skip =
 
 global.jest = {
   fn: createMockFunction,
+  isMockFunction,
+  replaceProperty,
+  spyOn,
+  clearAllMocks() {
+    clearAllMocks();
+    return global.jest;
+  },
+  resetAllMocks() {
+    resetAllMocks();
+    return global.jest;
+  },
+  restoreAllMocks() {
+    restoreAllMocks();
+    return global.jest;
+  },
 };
 
 global.expect = expect;

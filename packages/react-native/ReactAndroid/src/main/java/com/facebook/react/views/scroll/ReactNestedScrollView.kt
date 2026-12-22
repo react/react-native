@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<02801cd0d1f273d8e09e59eda92f4a5e>>
+ * @generated SignedSource<<66aaf543604d8655ee8801a948754d0e>>
  */
 
 /**
@@ -64,7 +64,9 @@ import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_DISA
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_END
 import com.facebook.react.views.scroll.ReactScrollViewHelper.SNAP_ALIGNMENT_START
 import com.facebook.react.views.scroll.ReactScrollViewHelper.findNextFocusableView
+import com.facebook.react.views.scroll.ReactScrollViewHelper.isVerticallyInverted
 import com.facebook.react.views.view.ImportantForInteractionHelper
+import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.systrace.Systrace
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -206,6 +208,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private var snapToStart = true
   private var snapToEnd = true
   private var snapToAlignment = SNAP_ALIGNMENT_DISABLED
+  private var stepTarget: Int? = null
   private var contentView: View? = null
   private var currentContentOffset: ReadableMap? = null
   private var pendingContentOffsetX = UNSET_CONTENT_OFFSET
@@ -256,6 +259,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     snapToStart = true
     snapToEnd = true
     snapToAlignment = SNAP_ALIGNMENT_DISABLED
+    stepTarget = null
     contentView = null
     currentContentOffset = null
     pendingContentOffsetX = UNSET_CONTENT_OFFSET
@@ -634,55 +638,51 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
     if (!scrollEnabled) return false
     if (!PointerEvents.canChildrenBeTouchTarget(pointerEvents)) return false
-
-    if (ev.actionMasked == MotionEvent.ACTION_SCROLL) {
-      val vScroll = ev.getAxisValue(MotionEvent.AXIS_VSCROLL)
-      if (vScroll != 0f) {
-        enableFpsListener()
-        val result = super.dispatchGenericMotionEvent(ev)
-        if (
-            result &&
-                (pagingEnabled ||
-                    snapInterval != 0 ||
-                    snapOffsets != null ||
-                    snapToAlignment != SNAP_ALIGNMENT_DISABLED)
-        ) {
-          if (postTouchRunnable != null) {
-            removeCallbacks(postTouchRunnable)
-            postTouchRunnable = null
-          }
-          postTouchRunnable = Runnable {
-            postTouchRunnable = null
-            var velocityY = (if (isVerticallyInverted()) vScroll.sign else -vScroll.sign).toInt()
-            if (disableIntervalMomentum) {
-              velocityY = 0
-            }
-            flingAndSnap(velocityY)
-            handlePostTouchScrolling(0, velocityY)
-          }
-          postOnAnimationDelayed(postTouchRunnable, ReactScrollViewHelper.MOMENTUM_DELAY)
-        } else {
-          handlePostTouchScrolling(0, 0)
-        }
-        return result
-      }
-    }
-
     return super.dispatchGenericMotionEvent(ev)
   }
 
   override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
-    if (ev.actionMasked != MotionEvent.ACTION_SCROLL || !isVerticallyInverted()) {
-      return super.onGenericMotionEvent(ev)
+    if (ev.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(ev)
+    val vScroll = ev.getAxisValue(MotionEvent.AXIS_VSCROLL)
+    if (vScroll == 0f) return super.onGenericMotionEvent(ev)
+
+    val isInverted = isVerticallyInverted(this)
+    val result =
+        if (isInverted) {
+          // Android maps pointer coordinates through view transforms but not scroll axis values,
+          // so wheel and joystick input would otherwise scroll a vertically inverted view
+          // backwards.
+          val invertedEvent = obtainWithInvertedVerticalScroll(ev)
+          try {
+            super.onGenericMotionEvent(invertedEvent)
+          } finally {
+            invertedEvent.recycle()
+          }
+        } else {
+          super.onGenericMotionEvent(ev)
+        }
+    if (!result) return false
+
+    enableFpsListener()
+    if (hasSnapPositions()) {
+      if (postTouchRunnable != null) {
+        removeCallbacks(postTouchRunnable)
+        postTouchRunnable = null
+      }
+      postTouchRunnable = Runnable {
+        postTouchRunnable = null
+        var velocityY = (if (isInverted) vScroll.sign else -vScroll.sign).toInt()
+        if (disableIntervalMomentum) {
+          velocityY = 0
+        }
+        flingAndSnap(velocityY)
+        handlePostTouchScrolling(0, velocityY)
+      }
+      postOnAnimationDelayed(postTouchRunnable, ReactScrollViewHelper.MOMENTUM_DELAY)
+    } else {
+      handlePostTouchScrolling(0, 0)
     }
-    // Android maps pointer coordinates through view transforms but not scroll axis values, so wheel
-    // and joystick input would otherwise scroll a vertically inverted view backwards.
-    val invertedEvent = obtainWithInvertedVerticalScroll(ev)
-    return try {
-      super.onGenericMotionEvent(invertedEvent)
-    } finally {
-      invertedEvent.recycle()
-    }
+    return true
   }
 
   override fun executeKeyEvent(event: KeyEvent): Boolean {
@@ -961,6 +961,80 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (finalTargetOffset != currentOffset) {
       activelyScrolling = true
       reactSmoothScrollTo(scrollX, finalTargetOffset.toInt())
+    }
+  }
+
+  /**
+   * Animates to the adjacent snap position in [direction]: negative toward smaller scroll offsets,
+   * positive toward larger ones, as in [canScrollVertically]. A call while a previous step is still
+   * animating continues from that step's target.
+   *
+   * Returns false, without moving, when [direction] is 0, when the view has no snap positions
+   * (paging, a snap interval, snap offsets or a snap alignment) or does not snap at both ends, or
+   * when it is at rest and finds no snap position in [direction]. Returns true without moving
+   * further when a step still animating is already heading to the last position in [direction].
+   */
+  fun scrollToAdjacentSnapPosition(direction: Int): Boolean {
+    if (direction == 0 || !snapToStart || !snapToEnd || !hasSnapPositions()) return false
+    val animatingTarget =
+        stepTarget?.takeIf {
+          getFlingAnimator().isRunning &&
+              reactScrollViewScrollState.finalAnimatedPositionScroll.y == it
+        }
+    val target =
+        findAdjacentSnapOffset(animatingTarget ?: scrollY, direction)
+            ?: return animatingTarget != null
+    // Like a drag, a step stops any running scroll animation and the snap of an earlier scroll.
+    abortAnimation()
+    getFlingAnimator().cancel()
+    if (postTouchRunnable != null) {
+      removeCallbacks(postTouchRunnable)
+      postTouchRunnable = null
+      disableFpsListener()
+    }
+    stepTarget = target
+    reactSmoothScrollTo(scrollX, target)
+    return true
+  }
+
+  private fun hasSnapPositions(): Boolean =
+      pagingEnabled ||
+          snapInterval != 0 ||
+          snapOffsets != null ||
+          snapToAlignment != SNAP_ALIGNMENT_DISABLED
+
+  /** The adjacent snap position from [from] in [direction], or null when there is none. */
+  private fun findAdjacentSnapOffset(from: Int, direction: Int): Int? {
+    val viewportHeight = height - paddingBottom - paddingTop
+    val maximumOffset = getMaxScrollY()
+    val offsets = snapOffsets
+    val alignsItems = snapToAlignment != SNAP_ALIGNMENT_DISABLED
+    return ReactScrollViewHelper.findAdjacentSnapOffset(
+        from,
+        direction,
+        maximumOffset,
+        positions =
+            when {
+              offsets != null -> offsets + listOf(0, maximumOffset)
+              alignsItems && snapInterval == 0 -> getItemSnapOffsets(viewportHeight)
+              else -> null
+            },
+        interval = getSnapInterval(),
+        shift =
+            if (alignsItems) getItemStartOffset(snapToAlignment, 0, snapInterval, viewportHeight)
+            else 0,
+    )
+  }
+
+  /** The scroll offsets that align each item to [snapToAlignment], including clipped items. */
+  private fun getItemSnapOffsets(viewportHeight: Int): List<Int> {
+    val content = getContentView() as? ViewGroup ?: return emptyList()
+    val clippingContent = (content as? ReactViewGroup)?.takeIf { it.removeClippedSubviews }
+    return (0 until (clippingContent?.allChildrenCount ?: content.childCount)).mapNotNull { i ->
+      val item =
+          if (clippingContent != null) clippingContent.getChildAtWithSubviewClippingEnabled(i)
+          else content.getChildAt(i)
+      item?.let { getItemStartOffset(snapToAlignment, it.top, it.height, viewportHeight) }
     }
   }
 
@@ -1380,17 +1454,6 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
 
   override fun getFlingExtrapolatedDistance(velocity: Int): Int =
       ReactScrollViewHelper.predictFinalScrollPosition(this, 0, velocity, 0, getMaxScrollY()).y
-}
-
-/** Whether transforms on this view or its ancestors flip it vertically on screen. */
-private fun View.isVerticallyInverted(): Boolean {
-  val down = floatArrayOf(0f, 1f)
-  var view: View? = this
-  while (view != null) {
-    view.matrix.mapVectors(down)
-    view = view.parent as? View
-  }
-  return down[1] < 0
 }
 
 /** Copies [event] with its vertical scroll axis negated. The caller must recycle the copy. */

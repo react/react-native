@@ -216,6 +216,8 @@ export function runCommand(
   );
 
   const result: AsyncCommandResult = {
+    // $FlowFixMe[incompatible-type]
+    // $FlowFixMe[incompatible-variance]
     childProcess,
     done: new Promise(resolve => {
       childProcess.on('close', (code: number, signal: string) => {

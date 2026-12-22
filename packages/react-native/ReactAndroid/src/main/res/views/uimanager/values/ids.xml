@@ -66,6 +66,10 @@
   <!-- tag is used to store role tag-->
   <item type="id" name="role"/>
 
+  <!-- tag stores the typed transform last applied by the shared animation backend while the
+       raw transform tag is cleared, so layout changes can recompute it -->
+  <item type="id" name="animated_transform"/>
+
   <!-- tag is used to invalidate transform style in view manager -->
   <item type="id" name="invalidate_transform"/>
 

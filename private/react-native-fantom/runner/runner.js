@@ -65,7 +65,6 @@ import {
   HermesVariant as HermesVariantEnum,
   getDebugInfoFromCommandResult,
   printConsoleLog,
-  runCommand,
   symbolicateJSTrace,
   symbolicateStackTrace,
 } from './utils';
@@ -116,16 +115,19 @@ async function processRNTesterCommandResult(
   const stdoutChunks = [];
   const stderrChunks = [];
 
+  // $FlowFixMe[incompatible-use]
   result.childProcess.stdout.on('data', chunk => {
     stdoutChunks.push(chunk);
   });
 
+  // $FlowFixMe[incompatible-use]
   result.childProcess.stderr.on('data', chunk => {
     stderrChunks.push(chunk);
   });
 
   let testResult, benchmarkResult;
 
+  // $FlowFixMe[incompatible-type]
   const rl = readline.createInterface({input: result.childProcess.stdout});
   rl.on('line', (rawLine: string) => {
     const line = rawLine.trim();
@@ -299,16 +301,6 @@ module.exports = async function runTest(
   ];
 
   for (const testConfig of testConfigs) {
-    if (EnvironmentOptions.isOSS && testConfig.isNativeOptimized) {
-      testResultsByConfig.push(
-        skippedTestResults({
-          ancestorTitles: ['"@fantom_mode opt" in docblock'],
-          title: 'Optimized mode is not yet supported in OSS',
-        }),
-      );
-      continue;
-    }
-
     if (
       EnvironmentOptions.isOSS &&
       testConfig.hermesVariant !== HermesVariantEnum.Hermes
@@ -319,16 +311,6 @@ module.exports = async function runTest(
             '"@fantom_hermes_variant static_hermes" in docblock (shermes 🧪)',
           ],
           title: 'Static Hermes is not yet supported in OSS',
-        }),
-      );
-      continue;
-    }
-
-    if (EnvironmentOptions.isOSS && testConfig.isJsBytecode) {
-      testResultsByConfig.push(
-        skippedTestResults({
-          ancestorTitles: ['"@fantom_mode dev" in docblock'],
-          title: 'Hermes bytecode is not yet supported in OSS',
         }),
       );
       continue;
@@ -444,13 +426,11 @@ module.exports = async function runTest(
       hermesVariant: testConfig.hermesVariant,
       enableCoverage: collectCoverage,
     };
-    const rnTesterCommandResult = EnvironmentOptions.isOSS
-      ? runCommand(
-          path.join(__dirname, '..', 'build', 'tester', 'fantom_tester'),
-          rnTesterCommandArgs,
-          env,
-        )
-      : runFantomTester(rnTesterCommandArgs, rnTesterOptions, env);
+    const rnTesterCommandResult = runFantomTester(
+      rnTesterCommandArgs,
+      rnTesterOptions,
+      env,
+    );
 
     const [processedResult, benchmarkResult] =
       await processRNTesterCommandResult(rnTesterCommandResult);
@@ -574,9 +554,7 @@ module.exports = async function runTest(
 
     if (globalConfig.collectCoverage) {
       try {
-        const binaryPath = EnvironmentOptions.isOSS
-          ? path.join(__dirname, '..', 'build', 'tester', 'fantom_tester')
-          : getFantomTesterPath(rnTesterOptions);
+        const binaryPath = getFantomTesterPath(rnTesterOptions);
 
         const cppCoverageMap = await processLLVMCoverage(
           testCoveragePath,

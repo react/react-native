@@ -15,6 +15,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 
 export interface DOMRectInit {
   x?: ?number;
@@ -198,3 +199,5 @@ export default class DOMRectReadOnly {
 setPlatformObject(DOMRectReadOnly, {
   clone: rect => new DOMRectReadOnly(rect.x, rect.y, rect.width, rect.height),
 });
+
+setWebInterfaceToStringTag(DOMRectReadOnly.prototype, 'DOMRectReadOnly');

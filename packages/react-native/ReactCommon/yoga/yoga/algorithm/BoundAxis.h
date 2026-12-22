@@ -21,11 +21,22 @@ inline float paddingAndBorderForAxis(
     const FlexDirection axis,
     const Direction direction,
     const float widthSize) {
+  if (!node->style().hasPaddingOrBorder()) {
+    return 0.0f;
+  }
   return node->style().computeInlineStartPaddingAndBorder(
              axis, direction, widthSize) +
       node->style().computeInlineEndPaddingAndBorder(
           axis, direction, widthSize);
 }
+
+FloatOptional boundAxisWithAuthoredBounds(
+    const Style& style,
+    Direction direction,
+    Dimension dimension,
+    FloatOptional value,
+    float axisSize,
+    float widthSize);
 
 inline FloatOptional boundAxisWithinMinAndMax(
     const yoga::Node* const node,
@@ -34,34 +45,21 @@ inline FloatOptional boundAxisWithinMinAndMax(
     const FloatOptional value,
     const float axisSize,
     const float widthSize) {
-  FloatOptional min;
-  FloatOptional max;
-
-  if (isColumn(axis)) {
-    min = node->style().resolvedMinDimension(
-        direction, Dimension::Height, axisSize, widthSize);
-    max = node->style().resolvedMaxDimension(
-        direction, Dimension::Height, axisSize, widthSize);
-  } else if (isRow(axis)) {
-    min = node->style().resolvedMinDimension(
-        direction, Dimension::Width, axisSize, widthSize);
-    max = node->style().resolvedMaxDimension(
-        direction, Dimension::Width, axisSize, widthSize);
+  const auto& style = node->style();
+  const auto dimension = isColumn(axis) ? Dimension::Height : Dimension::Width;
+  if (!style.hasMinOrMaxDimension(dimension) ||
+      (dimension == Dimension::Width && !isRow(axis))) {
+    return value;
   }
-
-  if (max >= FloatOptional{0} && value > max) {
-    return max;
-  }
-
-  if (min >= FloatOptional{0} && value < min) {
-    return min;
-  }
-
-  return value;
+  return boundAxisWithAuthoredBounds(
+      style, direction, dimension, value, axisSize, widthSize);
 }
 
 // Like boundAxisWithinMinAndMax but also ensures that the value doesn't
 // go below the padding and border amount.
+#if __has_cpp_attribute(gnu::always_inline)
+[[gnu::always_inline]]
+#endif
 inline float boundAxis(
     const yoga::Node* const node,
     const FlexDirection axis,

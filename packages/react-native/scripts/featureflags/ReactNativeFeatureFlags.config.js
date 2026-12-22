@@ -71,17 +71,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    cxxNativeAnimatedEnabled: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2025-03-14',
-        description:
-          'Use a C++ implementation of Native Animated instead of the platform implementation.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'stable',
-    },
     deferPreparedLayoutReactTagsToMountAndroid: {
       defaultValue: false,
       metadata: {
@@ -193,7 +182,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     enableAsyncDiskCacheCheckInMultiSourceImageAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-27',
         description:
@@ -319,6 +308,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFlexItemPercentMinMaxAgainstContainerInStrictMode: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          "Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.",
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexboxAutoMinSizeInStrictMode: {
       defaultValue: false,
       metadata: {
@@ -373,11 +373,33 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSTextStorageWithoutNotifications: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-11-19',
+        description:
+          'Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSViewClipToPaddingBox: {
       defaultValue: false,
       metadata: {
         dateAdded: '2024-08-30',
         description: 'iOS Views will clip to their padding box vs border box',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIOSViewNativeUniformBorder: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-21',
+        description:
+          'iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -439,14 +461,14 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'stable',
     },
     enableImperativeEvents: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         description:
           'When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.',
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     enableImperativeFocus: {
       defaultValue: false,
@@ -576,12 +598,34 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enablePercentHeightAgainstDefiniteOwnerInStrictMode: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          'Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePreallocatedPropsDiffOnInsertAndroid: {
       defaultValue: false,
       metadata: {
         dateAdded: '2026-09-30',
         description:
           'When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enablePreparedTextAccessibilityCharacterLocations: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'Expose accessibility character locations for prepared text on Android 14 and later.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -933,6 +977,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    serializeModalPresentationIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'canary',
+    },
     shouldPressibilityUseW3CPointerEventsForHover: {
       defaultValue: false,
       metadata: {
@@ -1047,6 +1102,17 @@ const definitions: FeatureFlagDefinitions = {
           'Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.',
         expectedReleaseValue: false,
         purpose: 'operational',
+      },
+      ossReleaseStage: 'none',
+    },
+    useJavaPreparedLayoutCacheAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
     },

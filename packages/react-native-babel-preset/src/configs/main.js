@@ -177,6 +177,11 @@ const getPreset = (src, options, babel) => {
   if (!disableImportExportTransform) {
     extraPlugins.push(
       [require('@babel/plugin-proposal-export-default-from')],
+      // Defers evaluating `import defer * as ns` modules within the CommonJS
+      // transform. A caller that lowers imports itself sees the declaration.
+      // It treats any other import of the same module as eager, so it must run
+      // after the TypeScript transform has removed type-only imports.
+      [require('@babel/plugin-proposal-import-defer')],
       [
         require('@babel/plugin-transform-modules-commonjs'),
         {
@@ -252,6 +257,12 @@ const getPreset = (src, options, babel) => {
     ]);
   }
 
+  const flowParserPluginOptions = {
+    parseLangTypes: 'flow',
+    reactRuntimeTarget: '19',
+    ...options.hermesParserOptions,
+  };
+
   return {
     comments: false,
     compact: options.compact !== false,
@@ -265,15 +276,15 @@ const getPreset = (src, options, babel) => {
         ],
       },
       {
+        parserOpts: {
+          // The mode `flow-parser/babel-plugin` uses when this is unset.
+          flow:
+            (flowParserPluginOptions.parseLangTypes ?? 'all') === 'all'
+              ? 'all'
+              : 'detect',
+        },
         plugins: [
-          [
-            require('flow-parser/babel-plugin'),
-            {
-              parseLangTypes: 'flow',
-              reactRuntimeTarget: '19',
-              ...options.hermesParserOptions,
-            },
-          ],
+          [require('flow-parser/babel-plugin'), flowParserPluginOptions],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),

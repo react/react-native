@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3396859fec677ed9085dbc39f10e56b4>>
+ * @generated SignedSource<<323518def026cc68e6c06726a85623d8>>
  */
 
 /**
@@ -29,7 +29,6 @@ class ReactNativeFeatureFlagsProvider {
 
   virtual bool commonTestFlag() = 0;
   virtual bool cdpInteractionMetricsEnabled() = 0;
-  virtual bool cxxNativeAnimatedEnabled() = 0;
   virtual bool deferPreparedLayoutReactTagsToMountAndroid() = 0;
   virtual bool deferTextInputTruncationIOS() = 0;
   virtual bool disableEarlyViewCommandExecution() = 0;
@@ -52,12 +51,15 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableFabricCommitBranching() = 0;
   virtual bool enableFabricCommitBranchingMergeOnMainThread() = 0;
   virtual bool enableFabricLogs() = 0;
+  virtual bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() = 0;
   virtual bool enableFlexboxAutoMinSizeInStrictMode() = 0;
   virtual bool enableFlushSync() = 0;
   virtual bool enableFollowUpMountItemDispatchAndroid() = 0;
   virtual bool enableIOSCompressedTextFrameAdjustment() = 0;
   virtual bool enableIOSTextBaselineOffsetPerLine() = 0;
+  virtual bool enableIOSTextStorageWithoutNotifications() = 0;
   virtual bool enableIOSViewClipToPaddingBox() = 0;
+  virtual bool enableIOSViewNativeUniformBorder() = 0;
   virtual bool enableImagePrefetchingAndroid() = 0;
   virtual bool enableImagePrepareForDisplayIOS() = 0;
   virtual bool enableImageTransparentTintColor() = 0;
@@ -76,7 +78,9 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableMountingCoordinatorPullModelAndroid() = 0;
   virtual bool enableMutationObserverByDefault() = 0;
   virtual bool enableNativeCSSParsing() = 0;
+  virtual bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() = 0;
   virtual bool enablePreallocatedPropsDiffOnInsertAndroid() = 0;
+  virtual bool enablePreparedTextAccessibilityCharacterLocations() = 0;
   virtual bool enablePreparedTextLayout() = 0;
   virtual bool enablePropsUpdateReconciliationAndroid() = 0;
   virtual bool enableResizeObserverByDefault() = 0;
@@ -109,6 +113,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool preventShadowTreeCommitExhaustion() = 0;
   virtual bool redBoxV2Android() = 0;
   virtual bool redBoxV2IOS() = 0;
+  virtual bool serializeModalPresentationIOS() = 0;
   virtual bool shouldPressibilityUseW3CPointerEventsForHover() = 0;
   virtual bool shouldTriggerResponderTransferOnScrollAndroid() = 0;
   virtual bool skipActivityIdentityAssertionOnHostPause() = 0;
@@ -120,6 +125,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool updateRuntimeShadowNodeReferencesOnCommit() = 0;
   virtual bool updateRuntimeShadowNodeReferencesOnCommitThread() = 0;
   virtual bool useFabricInterop() = 0;
+  virtual bool useJavaPreparedLayoutCacheAndroid() = 0;
   virtual bool useNativeViewConfigsInBridgelessMode() = 0;
   virtual bool useNestedScrollViewAndroid() = 0;
   virtual bool useSharedAnimatedBackend() = 0;

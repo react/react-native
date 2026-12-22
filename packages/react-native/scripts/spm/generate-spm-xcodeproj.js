@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -71,13 +72,6 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*:: import type {
-  FlavoredFrameworkManifestEntry,
-  GitignoreRecord,
-  PluginScriptPhase,
-  XcframeworkSlice,
-} from './spm-types'; */
-
 const {log, warn} = makeLogger('generate-spm-xcodeproj');
 
 // Sidecar inside a USER-OWNED xcodeproj that SPM packages were injected into in
@@ -135,7 +129,8 @@ const SPM_GENERATED_SOURCES_GROUP_NAME = 'SPM Generated Sources';
 // pbxproj `lastKnownFileType` per source extension. v1 plugins emit Swift only;
 // .m/.mm are mapped as future-proofing (the plugin contract permits ObjC/ObjC++
 // sources). An unmapped extension is skipped with a loud log.
-const GENERATED_SOURCE_FILE_TYPES /*: {[key: string]: string} */ = {
+/** @type {{[key: string]: string}} */
+const GENERATED_SOURCE_FILE_TYPES = {
   '.swift': 'sourcecode.swift',
   '.m': 'sourcecode.c.objc',
   '.mm': 'sourcecode.cpp.objcpp',
@@ -144,73 +139,26 @@ const GENERATED_SOURCE_FILE_TYPES /*: {[key: string]: string} */ = {
 // Maps each SPM product to its sub-package path (relative to app root).
 // The xcodeproj must reference each sub-package directly so Xcode can
 // resolve the product dependencies — SPM doesn't expose transitive products.
-const SPM_PRODUCT_PACKAGES /*: Array<{product: string, packagePath: string, packageName: string}> */ =
-  [
-    ...REACT_NATIVE_PRODUCTS.map(product => ({
-      product,
-      packagePath: 'build/xcframeworks',
-      packageName: REACT_NATIVE_PACKAGE_NAME,
-    })),
-    {
-      product: AUTOLINKED_PACKAGE_NAME,
-      packagePath: 'build/generated/autolinking',
-      packageName: AUTOLINKED_PACKAGE_NAME,
-    },
-    ...REACT_CODEGEN_APP_PRODUCTS.map(product => ({
-      product,
-      packagePath: 'build/generated/ios',
-      packageName: REACT_CODEGEN_PACKAGE_NAME,
-    })),
-  ];
-
-/*::
-type RemoteCfg = {url: string, version: string, identity: string};
-// Precise record of the build-setting edits injection made to ONE build config,
-// written by versions that put the React build settings into project.pbxproj
-// directly. Now only read back, so the next sync or deinit can reverse exactly
-// those edits (and nothing the user already had).
-type BuildSettingChange = {
-  configUuid: string,
-  createdArrayKeys: Array<string>,
-  appendedArrayValues: {[key: string]: Array<string>},
-  createdScalars: Array<string>,
-  // Scalars whose pre-injection value was replaced (key → original raw
-  // value), e.g. a ${PODS_ROOT}-anchored REACT_NATIVE_PATH that dangles once
-  // CocoaPods is deintegrated. Deinit restores the original.
-  replacedScalars?: {[key: string]: string},
-  // Array settings that existed as a SCALAR and were promoted to a `( … )`
-  // array (key → the pre-injection raw value text, quotes included). Deinit
-  // restores that value verbatim; removing the injected members would leave
-  // the promoted array and its `"$(inherited)"` seed behind.
-  promotedArrayScalars?: {[key: string]: string},
-};
-// An array field injection CREATED (rather than appended to a pre-existing
-// one), so deinit removes the whole field and lands byte-identical.
-type CreatedArrayField = {container: 'project' | 'target', key: string};
-// How the app configurations were based on the generated xcconfig. Deinit
-// clears `baseConfigurationReference` only on these, and only while it still
-// points at `fileRefUuid`. `includedByConfigUuids` keep a base of the user's
-// own whose xcconfig #includes the generated one, so deinit keeps that file;
-// markers written before it existed lack it. `removedPodsRootReactNativePath`
-// is sticky and informational: deinit does not put that value back, because it
-// resolves empty without CocoaPods.
-type XcconfigRecord = {
-  fileRefUuid: string,
-  configUuids: Array<string>,
-  includedByConfigUuids?: Array<string>,
-  removedPodsRootReactNativePath: boolean,
-};
-// A plugin-contributed source, normalized for pbxproj emission. `path` is
-// SRCROOT-relative when under the app root, else absolute; `sourceTree` is the
-// matching pbxproj token ('SOURCE_ROOT' or '"<absolute>"').
-type GeneratedSource = {path: string, name: string, sourceTree: string, fileType: string};
-type SpmGraph = {
-  uniquePackages: Array<{packagePath: string, packageName: string}>,
-  localPkgRefs: Array<{uuid: string, packagePath: string, comment: string}>,
-  remotePkgRef: ?{uuid: string, url: string, version: string, identity: string, comment: string},
-  products: Array<{product: string, depUuid: string, buildFileUuid: string, pkgRefUuid: string, refComment: string}>,
-};
-*/
+/**
+ * @type {Array<{product: string, packagePath: string, packageName: string}>}
+ */
+const SPM_PRODUCT_PACKAGES = [
+  ...REACT_NATIVE_PRODUCTS.map(product => ({
+    product,
+    packagePath: 'build/xcframeworks',
+    packageName: REACT_NATIVE_PACKAGE_NAME,
+  })),
+  {
+    product: AUTOLINKED_PACKAGE_NAME,
+    packagePath: 'build/generated/autolinking',
+    packageName: AUTOLINKED_PACKAGE_NAME,
+  },
+  ...REACT_CODEGEN_APP_PRODUCTS.map(product => ({
+    product,
+    packagePath: 'build/generated/ios',
+    packageName: REACT_CODEGEN_PACKAGE_NAME,
+  })),
+];
 
 /**
  * Resolve the SPM dependency graph (package references + product
@@ -218,10 +166,13 @@ type SpmGraph = {
  * `mkUuid(section, id)` supplies UUIDs, seeded with the host project's root
  * UUID so injected IDs are stable across re-runs and collision-safe.
  */
-function buildSpmDependencyGraph(
-  mkUuid /*: (section: string, id: string) => string */,
-  remote /*: ?RemoteCfg */,
-) /*: SpmGraph */ {
+/**
+ * @type {(
+ *   mkUuid: (section: string, id: string) => string,
+ *   remote: {url: string, version: string, identity: string} | null | undefined,
+ * ) => import('./spm-types').SpmGraph}
+ */
+function buildSpmDependencyGraph(mkUuid, remote) {
   // Remote mode: ReactNative-family products move to the remote package.
   const productPackages = SPM_PRODUCT_PACKAGES.map(e =>
     remote != null && e.packagePath === 'build/xcframeworks'
@@ -281,12 +232,18 @@ function buildSpmDependencyGraph(
  * Render the SPM graph into pbxproj section entry objects the in-place injector
  * splices into an existing project.
  */
-/*:: type PbxEntryT = {uuid: string, comment: string, fields: {[key: string]: string}}; */
 
-function spmGraphToEntries(
-  graph /*: SpmGraph */,
-) /*: {localRefs: Array<PbxEntryT>, remoteRef: ?PbxEntryT, productDeps: Array<PbxEntryT>, buildFiles: Array<PbxEntryT>} */ {
-  const localRefs /*: Array<PbxEntryT> */ = graph.localPkgRefs.map(ref => ({
+/**
+ * @type {(graph: import('./spm-types').SpmGraph) => {
+ *   localRefs: Array<import('./spm-types').PbxEntryT>,
+ *   remoteRef: import('./spm-types').PbxEntryT | null | undefined,
+ *   productDeps: Array<import('./spm-types').PbxEntryT>,
+ *   buildFiles: Array<import('./spm-types').PbxEntryT>,
+ * }}
+ */
+function spmGraphToEntries(graph) {
+  /** @type {Array<import('./spm-types').PbxEntryT>} */
+  const localRefs = graph.localPkgRefs.map(ref => ({
     uuid: ref.uuid,
     comment: ref.comment,
     fields: {
@@ -295,7 +252,8 @@ function spmGraphToEntries(
     },
   }));
   const remote = graph.remotePkgRef;
-  const remoteRef /*: ?PbxEntryT */ =
+  /** @type {import('./spm-types').PbxEntryT | null | undefined} */
+  const remoteRef =
     remote != null
       ? {
           uuid: remote.uuid,
@@ -307,7 +265,8 @@ function spmGraphToEntries(
           },
         }
       : null;
-  const productDeps /*: Array<PbxEntryT> */ = graph.products.map(p => ({
+  /** @type {Array<import('./spm-types').PbxEntryT>} */
+  const productDeps = graph.products.map(p => ({
     uuid: p.depUuid,
     comment: p.product,
     fields: {
@@ -316,7 +275,8 @@ function spmGraphToEntries(
       productName: quoteIfNeeded(p.product),
     },
   }));
-  const buildFiles /*: Array<PbxEntryT> */ = graph.products.map(p => ({
+  /** @type {Array<import('./spm-types').PbxEntryT>} */
+  const buildFiles = graph.products.map(p => ({
     uuid: p.buildFileUuid,
     comment: `${p.product} in Frameworks`,
     fields: {
@@ -335,16 +295,27 @@ function spmGraphToEntries(
  * entirely when false. `comment` overrides the cosmetic `/* … *​/` label, which
  * otherwise derives from `name`.
  */
-function shellScriptPhase(
-  phaseUUID /*: string */,
-  name /*: string */,
-  script /*: string */,
-  options /*: {inputPaths?: ?(string | ReadonlyArray<string>), outputPaths?: ?(string | ReadonlyArray<string>), alwaysOutOfDate?: ?boolean, comment?: string} */ = {},
-) /*: {uuid: string, comment: string, fields: {[key: string]: string}} */ {
+/**
+ * @type {(
+ *   phaseUUID: string,
+ *   name: string,
+ *   script: string,
+ *   options?: {
+ *     inputPaths?: string | ReadonlyArray<string> | null | undefined,
+ *     outputPaths?: string | ReadonlyArray<string> | null | undefined,
+ *     alwaysOutOfDate?: boolean | null | undefined,
+ *     comment?: string,
+ *   },
+ * ) => {uuid: string, comment: string, fields: {[key: string]: string}}}
+ */
+function shellScriptPhase(phaseUUID, name, script, options = {}) {
   const empty = '(\n\t\t\t)';
-  const pathList = (
-    value /*: ?(string | ReadonlyArray<string>) */,
-  ) /*: string */ => {
+  /**
+   * @type {(
+   *   value: string | ReadonlyArray<string> | null | undefined,
+   * ) => string}
+   */
+  const pathList = value => {
     if (value == null) {
       return empty;
     }
@@ -374,23 +345,21 @@ function shellScriptPhase(
   };
 }
 
-function frameworkSettingPrefix(id /*: string */) /*: string */ {
+/** @type {(id: string) => string} */
+function frameworkSettingPrefix(id) {
   return `RN_SPM_${id.replace(/[^A-Za-z0-9]/g, '_').toUpperCase()}`;
 }
 
-function flavorForBuildConfiguration(
-  configurationName /*: string */,
-) /*: 'debug' | 'release' */ {
+/** @type {(configurationName: string) => 'debug' | 'release'} */
+function flavorForBuildConfiguration(configurationName) {
   const lower = configurationName.toLowerCase();
   return lower.includes('debug') || lower.includes('development')
     ? 'debug'
     : 'release';
 }
 
-function buildConfigurationName(
-  text /*: string */,
-  configUuid /*: string */,
-) /*: string */ {
+/** @type {(text: string, configUuid: string) => string} */
+function buildConfigurationName(text, configUuid) {
   const config = findObjectByUuid(text, configUuid);
   const name = config != null ? findField(text, config, 'name') : null;
   if (name == null) {
@@ -400,13 +369,20 @@ function buildConfigurationName(
 }
 
 /** The per-slice framework locations, as xcconfig keys and values. */
-function frameworkConditionalSettings(
-  frameworks /*: ReadonlyArray<FlavoredFrameworkManifestEntry> */,
-) /*: Array<{key: string, value: string}> */ {
-  const settings /*: Array<{key: string, value: string}> */ = [];
+/**
+ * @type {(
+ *   frameworks: ReadonlyArray<
+ *     import('./spm-types').FlavoredFrameworkManifestEntry,
+ *   >,
+ * ) => Array<{key: string, value: string}>}
+ */
+function frameworkConditionalSettings(frameworks) {
+  /** @type {Array<{key: string, value: string}>} */
+  const settings = [];
   for (const framework of frameworks) {
     const prefix = frameworkSettingPrefix(framework.id);
-    const bySdk /*: Map<string, Array<XcframeworkSlice>> */ = new Map();
+    /** @type {Map<string, Array<import('./spm-types').XcframeworkSlice>>} */
+    const bySdk = new Map();
     // The injected target is an Apple mobile/Catalyst application. Native
     // macOS slices share `sdk=macosx*` with Catalyst and cannot be
     // distinguished by an XCBuildConfiguration condition, so use the Catalyst
@@ -419,7 +395,10 @@ function frameworkConditionalSettings(
       bySdk.set(slice.sdk, existing);
     }
     for (const [sdk, slices] of bySdk) {
-      const emit = (slice /*: XcframeworkSlice */, condition /*: string */) => {
+      const emit = (
+        /** @type {import('./spm-types').XcframeworkSlice} */ slice,
+        /** @type {string} */ condition,
+      ) => {
         const root =
           `$(SRCROOT)/build/xcframeworks/$(RN_SPM_FLAVOR)/` +
           `${framework.artifactRelativePath}/${slice.libraryIdentifier}`;
@@ -439,7 +418,8 @@ function frameworkConditionalSettings(
         emit(slices[0], `[sdk=${sdk}]`);
         continue;
       }
-      const seenArchitectures /*: Set<string> */ = new Set();
+      /** @type {Set<string>} */
+      const seenArchitectures = new Set();
       for (const slice of slices) {
         for (const architecture of slice.architectures) {
           if (seenArchitectures.has(architecture)) {
@@ -458,9 +438,14 @@ function frameworkConditionalSettings(
 
 // List-valued settings, in xcconfig syntax: quotes group a value whose expansion
 // may contain spaces into one list element.
-function frameworkListSettings(
-  frameworks /*: ReadonlyArray<FlavoredFrameworkManifestEntry> */,
-) /*: Array<{key: string, values: Array<string>}> */ {
+/**
+ * @type {(
+ *   frameworks: ReadonlyArray<
+ *     import('./spm-types').FlavoredFrameworkManifestEntry,
+ *   >,
+ * ) => Array<{key: string, values: Array<string>}>}
+ */
+function frameworkListSettings(frameworks) {
   return [
     {
       key: 'OTHER_LDFLAGS',
@@ -484,7 +469,8 @@ function frameworkListSettings(
   ];
 }
 
-function generatedScript(body /*: string */) /*: string */ {
+/** @type {(body: string) => string} */
+function generatedScript(body) {
   return `#!/bin/bash
 # Generated by React Native on every \`spm add\` and \`spm update\`.
 # Do not edit: changes are overwritten.
@@ -497,7 +483,8 @@ ${body}`;
 // GENERATED_XCCONFIG_PATH's comment) so a fresh clone always has it; the
 // guard below is for the rarer case of a checkout that predates this
 // mechanism, or the file having been deleted by hand.
-function generatedScriptWrapper(scriptPath /*: string */) /*: string */ {
+/** @type {(scriptPath: string) => string} */
+function generatedScriptWrapper(scriptPath) {
   return `SCRIPT="$SRCROOT/${scriptPath}"
 if [ ! -f "$SCRIPT" ]; then
   echo "error: $SCRIPT is missing. Run 'npx react-native spm update' to generate it."
@@ -506,7 +493,8 @@ fi
 exec /bin/bash "$SCRIPT"`;
 }
 
-function pbxPathList(paths /*: ReadonlyArray<string> */) /*: string */ {
+/** @type {(paths: ReadonlyArray<string>) => string} */
+function pbxPathList(paths) {
   if (paths.length === 0) {
     return '(\n\t\t\t)';
   }
@@ -515,9 +503,14 @@ function pbxPathList(paths /*: ReadonlyArray<string> */) /*: string */ {
     .join('')}\t\t\t)`;
 }
 
-function buildEmbedFrameworksScript(
-  frameworks /*: ReadonlyArray<FlavoredFrameworkManifestEntry> */,
-) /*: string */ {
+/**
+ * @type {(
+ *   frameworks: ReadonlyArray<
+ *     import('./spm-types').FlavoredFrameworkManifestEntry,
+ *   >,
+ * ) => string}
+ */
+function buildEmbedFrameworksScript(frameworks) {
   const validations = frameworks
     .map(framework => {
       const variable = `${frameworkSettingPrefix(framework.id)}_FRAMEWORK`;
@@ -575,10 +568,13 @@ ${copies}
  * extra member — leaving the actual order permanently at odds with the declared
  * one, and offering a non-member as a re-seating anchor.
  */
-function buildPhaseOrder(
-  text /*: string */,
-  target /*: {bodyOpen: number, bodyClose: number, ...} */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   target: {bodyOpen: number, bodyClose: number, ...},
+ * ) => Array<string>}
+ */
+function buildPhaseOrder(text, target) {
   const field = findField(text, target, 'buildPhases');
   if (field == null) {
     return [];
@@ -595,18 +591,13 @@ function buildPhaseOrder(
  * (after a plugin renames a phase) plants a spurious diff in the user's repo.
  * No-op when the comment already reads `comment`.
  */
-function setUuidComment(
-  text /*: string */,
-  uuid /*: string */,
-  comment /*: string */,
-) /*: string */ {
+/** @type {(text: string, uuid: string, comment: string) => string} */
+function setUuidComment(text, uuid, comment) {
   return text.replace(
     new RegExp(`(\\n[\\t ]*${uuid})(?: /\\* [^\\n]*? \\*/)?( = \\{|,)`, 'g'),
     (_match, head, tail) => `${head}${uuidComment(comment)}${tail}`,
   );
 }
-
-/*:: type SeatedPhase = {uuid: string, comment: string, position: 'beforeCompile' | 'end'}; */
 
 /**
  * Seat the plugin phases in the order the manifest declares: `beforeCompile`
@@ -627,13 +618,26 @@ function setUuidComment(
  * so re-placing has to be driven from here. A phase a user dragged elsewhere in
  * Xcode is therefore moved back: the declared position wins.
  */
+/**
+ * @type {(
+ *   input: string,
+ *   targetUuid: string,
+ *   syncPhaseUuid: string,
+ *   phases: ReadonlyArray<{
+ *     uuid: string,
+ *     comment: string,
+ *     position: 'beforeCompile' | 'end',
+ *   }>,
+ *   sourcesPhaseUuid: string | null | undefined,
+ * ) => string}
+ */
 function seatScriptPhases(
-  input /*: string */,
-  targetUuid /*: string */,
-  syncPhaseUuid /*: string */,
-  phases /*: ReadonlyArray<SeatedPhase> */,
-  sourcesPhaseUuid /*: ?string */,
-) /*: string */ {
+  input,
+  targetUuid,
+  syncPhaseUuid,
+  phases,
+  sourcesPhaseUuid,
+) {
   const pluginUuids = new Set(phases.map(p => p.uuid));
   const actual = buildPhaseOrder(
     input,
@@ -683,12 +687,15 @@ function seatScriptPhases(
   return text;
 }
 
-function addBuildPhaseAfter(
-  text /*: string */,
-  target /*: {bodyOpen: number, bodyClose: number, ...} */,
-  afterUuid /*: string */,
-  member /*: {uuid: string, comment: string, ...} */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   target: {bodyOpen: number, bodyClose: number, ...},
+ *   afterUuid: string,
+ *   member: {uuid: string, comment: string, ...},
+ * ) => string}
+ */
+function addBuildPhaseAfter(text, target, afterUuid, member) {
   const field = findField(text, target, 'buildPhases');
   if (field == null || field.value.includes(member.uuid)) {
     return text;
@@ -711,7 +718,8 @@ function addBuildPhaseAfter(
 // scripts rather than through 'npx react-native' — that CLI requires
 // @react-native-community/cli (absent in e.g. Expo apps), so it would exit
 // non-zero and the failure would be silently swallowed.
-function nodeAndRnDirPreamble(reactNativePath /*: string */) /*: string */ {
+/** @type {(reactNativePath: string) => string} */
+function nodeAndRnDirPreamble(reactNativePath) {
   return `set -euo pipefail
 
 # ---------------------------------------------------------------------------
@@ -752,7 +760,8 @@ fi`;
 
 // Shared: the STALE-input check + conditional codegen/autolinking sync dispatch.
 // Runtime framework slots are never touched here; add/update owns them.
-function syncStaleCheckAndDispatch() /*: string */ {
+/** @type {() => string} */
+function syncStaleCheckAndDispatch() {
   return `STAMP="$SRCROOT/build/generated/autolinking/.spm-sync-stamp"
 PLUGIN_MISMATCH="$SRCROOT/build/generated/autolinking/.spm-plugin-mismatch"
 PLUGIN_FRAMEWORKS="$SRCROOT/build/generated/autolinking/.spm-plugin-flavored-frameworks.json"
@@ -941,9 +950,8 @@ fi
 }
 
 // Scheme pre-action: syncs only while the Autolinked manifest is missing.
-function buildSchemePreActionScript(
-  reactNativePath /*: string */,
-) /*: string */ {
+/** @type {(reactNativePath: string) => string} */
+function buildSchemePreActionScript(reactNativePath) {
   return `# Runs after package resolution: rewriting the manifest here goes stale.
 if [ -f "$SRCROOT/build/generated/autolinking/Package.swift" ]; then
   exit 0
@@ -958,9 +966,8 @@ ${syncStaleCheckAndDispatch()}
 // The in-target phase keeps autolinking current. Runtime framework
 // selection is expressed entirely through build settings and the independent
 // Embed React Native Flavored Frameworks phase.
-function buildSyncAutolinkingScript(
-  reactNativePath /*: string */,
-) /*: string */ {
+/** @type {(reactNativePath: string) => string} */
+function buildSyncAutolinkingScript(reactNativePath) {
   return `${nodeAndRnDirPreamble(reactNativePath)}
 
 AUTOLINKED_MANIFEST="$SRCROOT/build/generated/autolinking/Package.swift"
@@ -983,7 +990,8 @@ fi
 // Xcode's scheme parser if left raw. Raw line breaks and tabs are legal but an
 // XML parser turns them into spaces (XML 1.0 §3.3.3), collapsing the script
 // onto one line, so they are written as character references, as Xcode does.
-function escapeXmlAttribute(s /*: string */) /*: string */ {
+/** @type {(s: string) => string} */
+function escapeXmlAttribute(s) {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -995,12 +1003,15 @@ function escapeXmlAttribute(s /*: string */) /*: string */ {
     .replace(/\t/g, '&#9;');
 }
 
-function generateXcscheme(
-  appName /*: string */,
-  targetUUID /*: string */,
-  projName /*: string */,
-  syncScript /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   appName: string,
+ *   targetUUID: string,
+ *   projName: string,
+ *   syncScript: string,
+ * ) => string}
+ */
+function generateXcscheme(appName, targetUUID, projName, syncScript) {
   const escapedSync = escapeXmlAttribute(syncScript);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Scheme
@@ -1107,14 +1118,8 @@ function generateXcscheme(
 // stub Package.swift files to let resolution succeed. The real generators
 // (sync-spm-autolinking.js) overwrite these during the first build.
 
-/*::
-type StubPackageDef = {
-  packageName: string,
-  products: Array<string>,
-};
-*/
-
-function generateStubPackageSwift(def /*: StubPackageDef */) /*: string */ {
+/** @type {(def: {packageName: string, products: Array<string>}) => string} */
+function generateStubPackageSwift(def) {
   const {packageName, products} = def;
   const stubTarget = `${packageName.replace(/[^a-zA-Z0-9]/g, '')}Stub`;
   const productLines = products
@@ -1141,9 +1146,11 @@ ${productLines}
  * so Xcode can resolve packages before any build phase runs.
  * Skips directories that already contain a Package.swift (from a previous build).
  */
-function ensureStubPackages(appRoot /*: string */) /*: void */ {
+/** @type {(appRoot: string) => void} */
+function ensureStubPackages(appRoot) {
   // Derive stub definitions from SPM_PRODUCT_PACKAGES
-  const byPath = new Map /*:: <string, StubPackageDef> */();
+  /** @type {Map<string, {packageName: string, products: Array<string>}>} */
+  const byPath = new Map();
   for (const entry of SPM_PRODUCT_PACKAGES) {
     const existing = byPath.get(entry.packagePath);
     if (existing != null) {
@@ -1238,9 +1245,12 @@ const DEBUG_LIST_SETTINGS = [
 
 // The React Native C++ stable API macros the app opted into (CXX_API_DEFINES),
 // defined for the app target's own C++.
-function cxxApiListSettings(
-  cxxApiDefines /*: ReadonlyArray<string> */,
-) /*: Array<{key: string, values: Array<string>}> */ {
+/**
+ * @type {(
+ *   cxxApiDefines: ReadonlyArray<string>,
+ * ) => Array<{key: string, values: Array<string>}>}
+ */
+function cxxApiListSettings(cxxApiDefines) {
   return cxxApiDefines.length > 0
     ? [{key: 'GCC_PREPROCESSOR_DEFINITIONS', values: [...cxxApiDefines]}]
     : [];
@@ -1253,15 +1263,28 @@ function cxxApiListSettings(
  * settings extend `$(inherited)`, the project-level value; a target's own
  * value still outranks all of them (see listSettingsHidingXcconfig).
  */
+/**
+ * @type {(
+ *   configNames: ReadonlyArray<string>,
+ *   reactNativePathFromSrcRoot: string,
+ *   flavoredFrameworks: ReadonlyArray<
+ *     import('./spm-types').FlavoredFrameworkManifestEntry,
+ *   >,
+ *   cxxApiDefines: ReadonlyArray<string>,
+ * ) => string}
+ */
 function generateReactNativeXcconfig(
-  configNames /*: ReadonlyArray<string> */,
-  reactNativePathFromSrcRoot /*: string */,
-  flavoredFrameworks /*: ReadonlyArray<FlavoredFrameworkManifestEntry> */,
-  cxxApiDefines /*: ReadonlyArray<string> */,
-) /*: string */ {
-  const listLine = (key /*: string */, values /*: ReadonlyArray<string> */) =>
-    `${key} = ${['$(inherited)', ...values].join(' ')}`;
-  const sections /*: Array<Array<string>> */ = [
+  configNames,
+  reactNativePathFromSrcRoot,
+  flavoredFrameworks,
+  cxxApiDefines,
+) {
+  const listLine = (
+    /** @type {string} */ key,
+    /** @type {ReadonlyArray<string>} */ values,
+  ) => `${key} = ${['$(inherited)', ...values].join(' ')}`;
+  /** @type {Array<Array<string>>} */
+  const sections = [
     [
       '// Generated by React Native on every `spm add` and `spm update`.',
       '// Do not edit: changes are overwritten.',
@@ -1305,15 +1328,19 @@ function generateReactNativeXcconfig(
   );
 }
 
-function xcconfigFileRefUuid(rootUuid /*: string */) /*: string */ {
+/** @type {(rootUuid: string) => string} */
+function xcconfigFileRefUuid(rootUuid) {
   return namespacedUUID(rootUuid, 'PBXFileReference', GENERATED_XCCONFIG_PATH);
 }
 
 /** A build configuration's `buildSettings` dict, as a body range. */
-function buildSettingsRange(
-  text /*: string */,
-  configUuid /*: string */,
-) /*: ?{bodyOpen: number, bodyClose: number} */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configUuid: string,
+ * ) => {bodyOpen: number, bodyClose: number} | null | undefined}
+ */
+function buildSettingsRange(text, configUuid) {
   const config = findObjectByUuid(text, configUuid);
   const settings =
     config != null ? findField(text, config, 'buildSettings') : null;
@@ -1328,12 +1355,16 @@ function buildSettingsRange(
  * target's own value outranks the xcconfig it is based on, so each of these
  * would silently drop the value React Native provides.
  */
-function listSettingsHidingXcconfig(
-  text /*: string */,
-  configUuids /*: ReadonlyArray<string> */,
-  cxxApiDefines /*: ReadonlyArray<string> */,
-) /*: Map<string, Array<string>> */ {
-  const hiding /*: Map<string, Array<string>> */ = new Map();
+/**
+ * @type {(
+ *   text: string,
+ *   configUuids: ReadonlyArray<string>,
+ *   cxxApiDefines: ReadonlyArray<string>,
+ * ) => Map<string, Array<string>>}
+ */
+function listSettingsHidingXcconfig(text, configUuids, cxxApiDefines) {
+  /** @type {Map<string, Array<string>>} */
+  const hiding = new Map();
   for (const configUuid of configUuids) {
     const name = buildConfigurationName(text, configUuid);
     const settings = buildSettingsRange(text, configUuid);
@@ -1359,11 +1390,14 @@ function listSettingsHidingXcconfig(
 }
 
 // Xcode writes a PBXFileReference on one line, which findField can't read.
-function fileReferenceField(
-  text /*: string */,
-  ref /*: {bodyOpen: number, bodyClose: number, ...} */,
-  key /*: string */,
-) /*: ?string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   ref: {bodyOpen: number, bodyClose: number, ...},
+ *   key: string,
+ * ) => string | null | undefined}
+ */
+function fileReferenceField(text, ref, key) {
   const value = new RegExp(
     `[\\s{;]${key} = ("(?:[^"\\\\]|\\\\.)*"|[^;]*);`,
   ).exec(text.slice(ref.bodyOpen, ref.bodyClose))?.[1];
@@ -1376,12 +1410,20 @@ function fileReferenceField(
  * those configurations on its own. `file` is the reference's path, and
  * `absPath`/`content` the file on disk when it can be read.
  */
-function foreignBaseConfigurations(
-  text /*: string */,
-  configUuids /*: ReadonlyArray<string> */,
-  ownFileRefUuid /*: string */,
-  srcRoot /*: ?string */,
-) /*: Array<{configUuid: string, config: string, file: string, onDisk: ?{absPath: string, content: string}}> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configUuids: ReadonlyArray<string>,
+ *   ownFileRefUuid: string,
+ *   srcRoot: string | null | undefined,
+ * ) => Array<{
+ *   configUuid: string,
+ *   config: string,
+ *   file: string,
+ *   onDisk: {absPath: string, content: string} | null | undefined,
+ * }>}
+ */
+function foreignBaseConfigurations(text, configUuids, ownFileRefUuid, srcRoot) {
   const foreign = [];
   for (const configUuid of configUuids) {
     const config = findObjectByUuid(text, configUuid);
@@ -1395,7 +1437,8 @@ function foreignBaseConfigurations(
     }
     const ref = findObjectByUuid(text, refUuid);
     const refPath = ref != null ? fileReferenceField(text, ref, 'path') : null;
-    let onDisk /*: ?{absPath: string, content: string} */ = null;
+    /** @type {{absPath: string, content: string} | null | undefined} */
+    let onDisk = null;
     if (ref != null && refPath != null && srcRoot != null) {
       const candidates = xcconfigReferencePaths(
         text,
@@ -1425,10 +1468,13 @@ function foreignBaseConfigurations(
 }
 
 /** The XCBuildConfiguration UUIDs of a target (via its buildConfigurationList). */
-function targetBuildConfigUuids(
-  text /*: string */,
-  targetObj /*: {bodyOpen: number, bodyClose: number, ...} */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   targetObj: {bodyOpen: number, bodyClose: number, ...},
+ * ) => Array<string>}
+ */
+function targetBuildConfigUuids(text, targetObj) {
   const listField = findField(text, targetObj, 'buildConfigurationList');
   if (listField == null) {
     return [];
@@ -1450,10 +1496,8 @@ function targetBuildConfigUuids(
 }
 
 /** True when a build config layers a CocoaPods `Pods-*.xcconfig`. */
-function configUsesPods(
-  text /*: string */,
-  configUuid /*: string */,
-) /*: boolean */ {
+/** @type {(text: string, configUuid: string) => boolean} */
+function configUsesPods(text, configUuid) {
   const obj = findObjectByUuid(text, configUuid);
   if (obj == null) {
     return false;
@@ -1467,12 +1511,33 @@ function configUsesPods(
  * the chosen app target + its config/frameworks anchors, or a refusal reason
  * the caller surfaces (fail-loud).
  */
-function planInjection(
-  text /*: string */,
-  opts /*: {appName?: ?string, appRoot?: ?string, srcRoot?: ?string, cxxApiDefines?: ReadonlyArray<string>} */,
-) /*:
-  | {ok: true, rootUuid: string, target: {uuid: string, name: string, bodyOpen: number, bodyClose: number}, configUuids: Array<string>, includedByConfigUuids: Array<string>, frameworksPhaseUuid: string, sourcesPhaseUuid: ?string}
-  | {ok: false, reason: string} */ {
+/**
+ * @type {(
+ *   text: string,
+ *   opts: {
+ *     appName?: string | null | undefined,
+ *     appRoot?: string | null | undefined,
+ *     srcRoot?: string | null | undefined,
+ *     cxxApiDefines?: ReadonlyArray<string>,
+ *   },
+ * ) =>
+ *   | {
+ *       ok: true,
+ *       rootUuid: string,
+ *       target: {
+ *         uuid: string,
+ *         name: string,
+ *         bodyOpen: number,
+ *         bodyClose: number,
+ *       },
+ *       configUuids: Array<string>,
+ *       includedByConfigUuids: Array<string>,
+ *       frameworksPhaseUuid: string,
+ *       sourcesPhaseUuid: string | null | undefined,
+ *     }
+ *   | {ok: false, reason: string}}
+ */
+function planInjection(text, opts) {
   const project = findProjectObject(text);
   if (project == null) {
     return {ok: false, reason: 'no PBXProject object found'};
@@ -1518,7 +1583,8 @@ function planInjection(
     opts.appRoot != null
       ? path.resolve(opts.appRoot, GENERATED_XCCONFIG_PATH)
       : null;
-  const includedByConfigUuids /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const includedByConfigUuids = [];
   for (const foreign of foreignBaseConfigurations(
     text,
     configUuids,
@@ -1621,27 +1687,65 @@ function planInjection(
  * already present (by UUID) and array members / fields already applied are
  * skipped, so a second run is a no-op.
  */
+/**
+ * @type {(
+ *   input: string,
+ *   plan: {
+ *     rootUuid: string,
+ *     targetUuid: string,
+ *     configUuids: Array<string>,
+ *     includedByConfigUuids?: ReadonlyArray<string> | null | undefined,
+ *     frameworksPhaseUuid: string,
+ *     sourcesPhaseUuid?: string | null | undefined,
+ *   },
+ *   reactNativePaths: {fromAppRoot: string, fromSrcRoot: string},
+ *   remote: {url: string, version: string, identity: string} | null | undefined,
+ *   generatedSources?: ReadonlyArray<import('./spm-types').GeneratedSource>,
+ *   flavoredFrameworks?: ReadonlyArray<
+ *     import('./spm-types').FlavoredFrameworkManifestEntry,
+ *   >,
+ *   scriptPhases?: ReadonlyArray<import('./spm-types').PluginScriptPhase>,
+ *   cxxApiDefines?: ReadonlyArray<string>,
+ * ) => {
+ *   text: string,
+ *   injectedUuids: Array<string>,
+ *   createdArrayFields: Array<import('./spm-types').CreatedArrayField>,
+ *   xcconfig: import('./spm-types').XcconfigRecord,
+ *   generatedFiles: {[key: string]: string},
+ *   generatedSourceUuids: {[key: string]: Array<string>},
+ *   scriptPhaseUuids: {[key: string]: string},
+ * }}
+ */
 function injectSpmIntoPbxproj(
-  input /*: string */,
-  plan /*: {rootUuid: string, targetUuid: string, configUuids: Array<string>, includedByConfigUuids?: ?ReadonlyArray<string>, frameworksPhaseUuid: string, sourcesPhaseUuid?: ?string} */,
-  reactNativePaths /*: {fromAppRoot: string, fromSrcRoot: string} */,
-  remote /*: ?RemoteCfg */,
-  generatedSources /*: ReadonlyArray<GeneratedSource> */ = [],
-  flavoredFrameworks /*: ReadonlyArray<FlavoredFrameworkManifestEntry> */ = [],
-  scriptPhases /*: ReadonlyArray<PluginScriptPhase> */ = [],
-  cxxApiDefines /*: ReadonlyArray<string> */ = [],
-) /*: {text: string, injectedUuids: Array<string>, createdArrayFields: Array<CreatedArrayField>, xcconfig: XcconfigRecord, generatedFiles: {[key: string]: string}, generatedSourceUuids: {[key: string]: Array<string>}, scriptPhaseUuids: {[key: string]: string}} */ {
+  input,
+  plan,
+  reactNativePaths,
+  remote,
+  generatedSources = [],
+  flavoredFrameworks = [],
+  scriptPhases = [],
+  cxxApiDefines = [],
+) {
   let text = input;
-  const mkUuid = (section /*: string */, id /*: string */) =>
+  const mkUuid = (/** @type {string} */ section, /** @type {string} */ id) =>
     namespacedUUID(plan.rootUuid, section, id);
   const graph = buildSpmDependencyGraph(mkUuid, remote);
   const entries = spmGraphToEntries(graph);
-  const injectedUuids /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const injectedUuids = [];
 
   // 1. Insert the new objects (skip any UUID already present — idempotency).
   const insertObjects = (
-    sectionName /*: string */,
-    objs /*: ReadonlyArray<{readonly uuid: string, readonly comment?: ?string, readonly fields: {readonly [key: string]: string}, ...}> */,
+    /** @type {string} */ sectionName,
+    /**
+     * @type {ReadonlyArray<{
+     *   readonly uuid: string,
+     *   readonly comment?: string | null | undefined,
+     *   readonly fields: {readonly [key: string]: string},
+     *   ...
+     * }>}
+     */
+    objs,
   ) => {
     const fresh = objs.filter(o => !text.includes(o.uuid));
     for (const o of objs) {
@@ -1663,7 +1767,8 @@ function injectSpmIntoPbxproj(
   insertObjects('XCSwiftPackageProductDependency', entries.productDeps);
   insertObjects('PBXBuildFile', entries.buildFiles);
 
-  const createdArrayFields /*: Array<CreatedArrayField> */ = [];
+  /** @type {Array<import('./spm-types').CreatedArrayField>} */
+  const createdArrayFields = [];
 
   // 2. packageReferences on the PBXProject.
   const pkgRefMembers = [
@@ -1770,7 +1875,8 @@ function injectSpmIntoPbxproj(
       removedPodsRootReactNativePath = true;
     }
   }
-  const generatedFiles /*: {[key: string]: string} */ = {
+  /** @type {{[key: string]: string}} */
+  const generatedFiles = {
     [GENERATED_XCCONFIG_PATH]: generateReactNativeXcconfig(
       plan.configUuids.map(uuid => buildConfigurationName(text, uuid)),
       reactNativePaths.fromSrcRoot,
@@ -1893,7 +1999,8 @@ function injectSpmIntoPbxproj(
   //    normalized path (deterministic → idempotent) and recorded so `deinit`
   //    reverts it and `update` reconciles it (removal is done by the caller,
   //    which owns the prior marker; emission here is purely additive).
-  const generatedSourceUuids /*: {[key: string]: Array<string>} */ = {};
+  /** @type {{[key: string]: Array<string>}} */
+  const generatedSourceUuids = {};
   const sourcesPhaseUuid = plan.sourcesPhaseUuid;
   if (generatedSources.length > 0) {
     if (sourcesPhaseUuid == null) {
@@ -1990,9 +2097,17 @@ function injectSpmIntoPbxproj(
   // 9. Plugin-declared build phases (SwiftPM has no `script_phase`). Each
   //    phase's UUID is keyed on its plugin id, so re-runs refresh in place and
   //    `deinit` reverses it.
-  const scriptPhaseUuids /*: {[key: string]: string} */ = {};
+  /** @type {{[key: string]: string}} */
+  const scriptPhaseUuids = {};
   if (scriptPhases.length > 0) {
-    const seated /*: Array<SeatedPhase> */ = [];
+    /**
+     * @type {Array<{
+     *   uuid: string,
+     *   comment: string,
+     *   position: 'beforeCompile' | 'end',
+     * }>}
+     */
+    const seated = [];
     for (const scriptPhase of scriptPhases) {
       const uuid = mkUuid(
         'PBXShellScriptBuildPhase',
@@ -2078,9 +2193,12 @@ function injectSpmIntoPbxproj(
   };
 }
 
-function mainGroupObject(
-  text /*: string */,
-) /*: ?{uuid: string, bodyOpen: number, bodyClose: number} */ {
+/**
+ * @type {(
+ *   text: string,
+ * ) => {uuid: string, bodyOpen: number, bodyClose: number} | null | undefined}
+ */
+function mainGroupObject(text) {
   const project = findProjectObject(text);
   const mainGroup =
     project != null ? findField(text, project, 'mainGroup') : null;
@@ -2089,10 +2207,13 @@ function mainGroupObject(
 }
 
 /** Re-locate an application target by UUID against the current text. */
-function findApplicationTargetByUuid(
-  text /*: string */,
-  targetUuid /*: string */,
-) /*: {uuid: string, bodyOpen: number, bodyClose: number} */ {
+/**
+ * @type {(
+ *   text: string,
+ *   targetUuid: string,
+ * ) => {uuid: string, bodyOpen: number, bodyClose: number}}
+ */
+function findApplicationTargetByUuid(text, targetUuid) {
   const obj = findObjectByUuid(text, targetUuid);
   if (obj == null) {
     throw new Error(`pbxproj: app target ${targetUuid} disappeared mid-edit`);
@@ -2101,15 +2222,14 @@ function findApplicationTargetByUuid(
 }
 
 /** Strip the surrounding plist quotes from a token, if any. */
-function unquotePlist(s /*: string */) /*: string */ {
+/** @type {(s: string) => string} */
+function unquotePlist(s) {
   return s.replace(/^"/, '').replace(/"$/, '');
 }
 
 // Write only when content changed (avoids spurious Xcode reloads / git churn).
-function writeIfChanged(
-  filePath /*: string */,
-  content /*: string */,
-) /*: boolean */ {
+/** @type {(filePath: string, content: string) => boolean} */
+function writeIfChanged(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), {recursive: true});
   try {
     if (fs.readFileSync(filePath, 'utf8') === content) {
@@ -2127,11 +2247,8 @@ function writeIfChanged(
  * BuildAction, reusing the scheme's own primary BuildableReference. Returns
  * the XML unchanged when the pre-action is already present.
  */
-function addPreActionToScheme(
-  xml /*: string */,
-  targetUuid /*: string */,
-  syncScript /*: string */,
-) /*: string */ {
+/** @type {(xml: string, targetUuid: string, syncScript: string) => string} */
+function addPreActionToScheme(xml, targetUuid, syncScript) {
   const titleIdx = xml.indexOf('title = "Sync SPM Autolinking"');
   if (titleIdx >= 0) {
     // Already injected on a prior run — refresh a possibly-stale scriptText
@@ -2191,7 +2308,7 @@ function addPreActionToScheme(
       `<BuildableReference\\b[^>]*BlueprintIdentifier = "${targetUuid}"[^>]*>`,
     ),
   );
-  const attr = (name /*: string */) => {
+  const attr = (/** @type {string} */ name) => {
     const m =
       refMatch != null
         ? refMatch[0].match(new RegExp(`${name} = "([^"]*)"`))
@@ -2239,12 +2356,21 @@ function addPreActionToScheme(
  * otherwise creates a fresh shared scheme. Returns 'updated' | 'created' |
  * 'unchanged'.
  */
-function injectOrCreateScheme(
-  xcodeprojDir /*: string */,
-  opts /*: {appName: string, targetUuid: string, projName: string, syncScript: string} */,
-) /*: {status: 'updated' | 'unchanged' | 'created', file: string} */ {
+/**
+ * @type {(
+ *   xcodeprojDir: string,
+ *   opts: {
+ *     appName: string,
+ *     targetUuid: string,
+ *     projName: string,
+ *     syncScript: string,
+ *   },
+ * ) => {status: 'updated' | 'unchanged' | 'created', file: string}}
+ */
+function injectOrCreateScheme(xcodeprojDir, opts) {
   const schemesDir = path.join(xcodeprojDir, 'xcshareddata', 'xcschemes');
-  let schemeFiles /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  let schemeFiles = [];
   try {
     schemeFiles = fs
       .readdirSync(schemesDir)
@@ -2283,7 +2409,8 @@ function injectOrCreateScheme(
  * Called by `add --deintegrate` after deintegration so the converted project is
  * visually clean. No-op when absent or when the group still has children.
  */
-function cleanupLeftoverPodsGroup(xcodeprojPath /*: string */) /*: boolean */ {
+/** @type {(xcodeprojPath: string) => boolean} */
+function cleanupLeftoverPodsGroup(xcodeprojPath) {
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   if (!fs.existsSync(pbxprojPath)) {
     return false;
@@ -2300,9 +2427,8 @@ function cleanupLeftoverPodsGroup(xcodeprojPath /*: string */) /*: boolean */ {
  * the safety gate that leaves a still-linked reference untouched. No-op when
  * absent or when the pbxproj is missing.
  */
-function cleanupDanglingJavaScriptCoreRef(
-  xcodeprojPath /*: string */,
-) /*: boolean */ {
+/** @type {(xcodeprojPath: string) => boolean} */
+function cleanupDanglingJavaScriptCoreRef(xcodeprojPath) {
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   if (!fs.existsSync(pbxprojPath)) {
     return false;
@@ -2319,10 +2445,13 @@ function cleanupDanglingJavaScriptCoreRef(
  * an absolute path (`sourceTree = "<absolute>"`) otherwise. Returns null (with a
  * loud log) for an extension the pbxproj can't compile.
  */
-function normalizeGeneratedSource(
-  appRoot /*: string */,
-  srcPath /*: string */,
-) /*: ?GeneratedSource */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ *   srcPath: string,
+ * ) => import('./spm-types').GeneratedSource | null | undefined}
+ */
+function normalizeGeneratedSource(appRoot, srcPath) {
   const ext = path.extname(srcPath).toLowerCase();
   const fileType = GENERATED_SOURCE_FILE_TYPES[ext];
   if (fileType == null) {
@@ -2357,17 +2486,22 @@ function normalizeGeneratedSource(
  * the build-time sync regenerates it before compile, and a PBXFileReference to a
  * not-yet-created path is valid.
  */
-function readGeneratedSourcesManifest(
-  appRoot /*: string */,
-) /*: Array<GeneratedSource> */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => Array<import('./spm-types').GeneratedSource>}
+ */
+function readGeneratedSourcesManifest(appRoot) {
   const manifestPath = path.join(appRoot, SPM_GENERATED_SOURCES_MANIFEST);
-  let raw /*: string */ = '';
+  /** @type {string} */
+  let raw = '';
   try {
     raw = fs.readFileSync(manifestPath, 'utf8');
   } catch {
     return [];
   }
-  let entries /*: unknown */ = null;
+  /** @type {unknown} */
+  let entries = null;
   try {
     entries = JSON.parse(raw);
   } catch {
@@ -2380,7 +2514,8 @@ function readGeneratedSourcesManifest(
   if (!Array.isArray(entries)) {
     return [];
   }
-  const out /*: Array<GeneratedSource> */ = [];
+  /** @type {Array<import('./spm-types').GeneratedSource>} */
+  const out = [];
   for (const entry of entries) {
     if (
       entry == null ||
@@ -2399,7 +2534,8 @@ function readGeneratedSourcesManifest(
   return out;
 }
 
-const nonEmptyStrings = (value /*: unknown */) /*: ?Array<string> */ =>
+/** @type {(value: unknown) => Array<string> | null | undefined} */
+const nonEmptyStrings = value =>
   Array.isArray(value)
     ? value.filter(p => typeof p === 'string' && p.length > 0)
     : null;
@@ -2414,17 +2550,22 @@ const nonEmptyStrings = (value /*: unknown */) /*: ?Array<string> */ =>
  * such a file, so it applies the same id/name rules (from spm-utils) that
  * invokePlugins enforces fatally.
  */
-function readScriptPhasesManifest(
-  appRoot /*: string */,
-) /*: Array<PluginScriptPhase> */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => Array<import('./spm-types').PluginScriptPhase>}
+ */
+function readScriptPhasesManifest(appRoot) {
   const manifestPath = path.join(appRoot, SPM_SCRIPT_PHASES_MANIFEST);
-  let raw /*: string */ = '';
+  /** @type {string} */
+  let raw = '';
   try {
     raw = fs.readFileSync(manifestPath, 'utf8');
   } catch {
     return [];
   }
-  let entries /*: unknown */ = null;
+  /** @type {unknown} */
+  let entries = null;
   try {
     entries = JSON.parse(raw);
   } catch {
@@ -2437,7 +2578,8 @@ function readScriptPhasesManifest(
   if (!Array.isArray(entries)) {
     return [];
   }
-  const out /*: Array<PluginScriptPhase> */ = [];
+  /** @type {Array<import('./spm-types').PluginScriptPhase>} */
+  const out = [];
   for (const entry of entries) {
     if (
       entry == null ||
@@ -2457,7 +2599,8 @@ function readScriptPhasesManifest(
     ) {
       continue;
     }
-    const phase /*: PluginScriptPhase */ = {
+    /** @type {import('./spm-types').PluginScriptPhase} */
+    const phase = {
       id: entry.id,
       name: entry.name,
       script: entry.script,
@@ -2484,9 +2627,27 @@ function readScriptPhasesManifest(
  * null when absent/unreadable. Used to reconcile generated sources on `update`
  * and to read back a pinned `artifactsVersionOverride` (see below).
  */
-function readMarker(
-  xcodeprojPath /*: string */,
-) /*: ?{targetUuid?: ?string, generatedSources?: {[key: string]: Array<string>}, scriptPhases?: {[key: string]: string}, linkedFrameworks?: Array<{id: string, frameworkName: string}>, artifactsVersionOverride?: ?string, configCommand?: ?Array<string>, cxxApiDefines?: unknown, buildSettingChanges?: Array<BuildSettingChange>, xcconfig?: XcconfigRecord, createdArrayFields?: Array<CreatedArrayField>, scheme?: {file?: ?string, created?: ?boolean}, gitignore?: GitignoreRecord, ...} */ {
+/**
+ * @type {(xcodeprojPath: string) => {
+ *   targetUuid?: string | null | undefined,
+ *   generatedSources?: {[key: string]: Array<string>},
+ *   scriptPhases?: {[key: string]: string},
+ *   linkedFrameworks?: Array<{id: string, frameworkName: string}>,
+ *   artifactsVersionOverride?: string | null | undefined,
+ *   configCommand?: Array<string> | null | undefined,
+ *   cxxApiDefines?: unknown,
+ *   buildSettingChanges?: Array<import('./spm-types').BuildSettingChange>,
+ *   xcconfig?: import('./spm-types').XcconfigRecord,
+ *   createdArrayFields?: Array<import('./spm-types').CreatedArrayField>,
+ *   scheme?: {
+ *     file?: string | null | undefined,
+ *     created?: boolean | null | undefined,
+ *   },
+ *   gitignore?: import('./spm-types').GitignoreRecord,
+ *   ...
+ * } | null | undefined}
+ */
+function readMarker(xcodeprojPath) {
   const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
   try {
     return JSON.parse(fs.readFileSync(markerPath, 'utf8'));
@@ -2501,8 +2662,10 @@ function readMarker(
 // marker readers below, and for callers that only locate the project (setup-
 // apple-spm.js's action defaulting and `deinit`), to call without exercising
 // any pbxproj-editing machinery.
-function findInjectedXcodeproj(appRoot /*: string */) /*: string | null */ {
-  let entries /*: Array<{name: string, isDirectory(): boolean}> */ = [];
+/** @type {(appRoot: string) => string | null} */
+function findInjectedXcodeproj(appRoot) {
+  /** @type {Array<{name: string, isDirectory(): boolean}>} */
+  let entries = [];
   try {
     // $FlowFixMe[incompatible-type] Dirent typing
     entries = fs.readdirSync(appRoot, {withFileTypes: true});
@@ -2511,8 +2674,9 @@ function findInjectedXcodeproj(appRoot /*: string */) /*: string | null */ {
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
+    /** @type {string} */
     // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow stubs
-    const name /*: string */ = entry.name;
+    const name = entry.name;
     if (!name.endsWith('.xcodeproj')) continue;
     if (fs.existsSync(path.join(appRoot, name, SPM_INJECTED_MARKER))) {
       return path.join(appRoot, name);
@@ -2523,7 +2687,7 @@ function findInjectedXcodeproj(appRoot /*: string */) /*: string | null */ {
 
 class PluginFrameworkMismatchError extends Error {
   /*:: problems: Array<string>; */
-  constructor(problems /*: Array<string> */) {
+  constructor(/** @type {Array<string>} */ problems) {
     super(
       'The precompiled frameworks that autolinking plugins provide differ ' +
         'from the frameworks that the Xcode project links.',
@@ -2540,14 +2704,14 @@ class PluginFrameworkMismatchError extends Error {
  * phase, which cannot pair them: null without one, and null names when the
  * frameworks manifest that tells plugin names from built-in ones is missing.
  */
-function readLinkedFrameworks(
-  appRoot /*: string */,
-  xcodeprojPath /*: string */,
-) /*: ?{
-  settingPrefixes: Set<string>,
-  pluginNames: ?Set<string>,
-  pluginFrameworks?: Array<{id: string, frameworkName: string}>,
-} */ {
+/**
+ * @type {(appRoot: string, xcodeprojPath: string) => {
+ *   settingPrefixes: Set<string>,
+ *   pluginNames: Set<string> | null | undefined,
+ *   pluginFrameworks?: Array<{id: string, frameworkName: string}>,
+ * } | null | undefined}
+ */
+function readLinkedFrameworks(appRoot, xcodeprojPath) {
   const builtinIds = new Set(BUILTIN_FRAMEWORKS.map(({id}) => id));
   const recorded = readMarker(xcodeprojPath)?.linkedFrameworks;
   if (recorded != null) {
@@ -2619,10 +2783,13 @@ function readLinkedFrameworks(
  * The committed project is the team's contract: every machine precompiles the
  * frameworks it links.
  */
-function assertPluginFrameworksLinked(
-  appRoot /*: string */,
-  env /*: {readonly [key: string]: ?string} */ = process.env,
-) /*: void */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ *   env?: {readonly [key: string]: string | null | undefined},
+ * ) => void}
+ */
+function assertPluginFrameworksLinked(appRoot, env = process.env) {
   const builtProjectPath = env.PROJECT_FILE_PATH;
   const xcodeprojPath =
     builtProjectPath != null &&
@@ -2643,10 +2810,11 @@ function assertPluginFrameworksLinked(
     pluginFrameworks.map(framework => framework.frameworkName),
   );
   const pairKey = (
-    {id, frameworkName} /*: {id: string, frameworkName: string, ...} */,
+    /** @type {{id: string, frameworkName: string, ...}} */ {id, frameworkName},
   ) => JSON.stringify([id, frameworkName]);
   const pairedPairs = new Set(pluginFrameworks.map(pairKey));
-  const problems /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const problems = [];
   for (const {id, frameworkName} of pluginFrameworks) {
     // A name linked under another id is reported once, from the linked side.
     const notLinked =
@@ -2702,7 +2870,8 @@ function assertPluginFrameworksLinked(
  * (and `download`) stays on the SAME artifact slot the explicit `--version`
  * selected.
  */
-function readArtifactsVersionOverride(appRoot /*: string */) /*: ?string */ {
+/** @type {(appRoot: string) => string | null | undefined} */
+function readArtifactsVersionOverride(appRoot) {
   const xcodeprojPath = findInjectedXcodeproj(appRoot);
   if (xcodeprojPath == null) {
     return null;
@@ -2721,7 +2890,8 @@ function readArtifactsVersionOverride(appRoot /*: string */) /*: ?string */ {
  * hand-edited marker degrades to the env-var/default command instead of
  * injecting a bogus argv into the build.
  */
-function readPinnedConfigCommand(appRoot /*: string */) /*: ?Array<string> */ {
+/** @type {(appRoot: string) => Array<string> | null | undefined} */
+function readPinnedConfigCommand(appRoot) {
   const xcodeprojPath = findInjectedXcodeproj(appRoot);
   if (xcodeprojPath == null) {
     return null;
@@ -2745,7 +2915,8 @@ function readPinnedConfigCommand(appRoot /*: string */) /*: ?Array<string> */ {
  * throws; empty when nothing is injected or the marker can't be read, and a
  * hand-edited marker can only yield known macro names.
  */
-function readCxxApiDefines(appRoot /*: string */) /*: Array<string> */ {
+/** @type {(appRoot: string) => Array<string>} */
+function readCxxApiDefines(appRoot) {
   const xcodeprojPath = findInjectedXcodeproj(appRoot);
   if (xcodeprojPath == null) {
     return [];
@@ -2772,10 +2943,13 @@ function readCxxApiDefines(appRoot /*: string */) /*: Array<string> */ {
  * carrying forward a field the user has since taken over — or deleted by hand —
  * is safe.
  */
-function mergeCreatedArrayFields(
-  previous /*: ReadonlyArray<CreatedArrayField> */,
-  current /*: ReadonlyArray<CreatedArrayField> */,
-) /*: Array<CreatedArrayField> */ {
+/**
+ * @type {(
+ *   previous: ReadonlyArray<import('./spm-types').CreatedArrayField>,
+ *   current: ReadonlyArray<import('./spm-types').CreatedArrayField>,
+ * ) => Array<import('./spm-types').CreatedArrayField>}
+ */
+function mergeCreatedArrayFields(previous, current) {
   const merged = [...previous];
   for (const field of current) {
     if (
@@ -2793,10 +2967,8 @@ function mergeCreatedArrayFields(
 // the nearest ancestor of `appRoot` where that link resolves to
 // `reactNativeRoot`. Config commands report the realpath, which under pnpm is a
 // version- and hash-named store dir that must not end up in committed files.
-function linkedReactNativeRoot(
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-) /*: string */ {
+/** @type {(appRoot: string, reactNativeRoot: string) => string} */
+function linkedReactNativeRoot(appRoot, reactNativeRoot) {
   try {
     const target = fs.realpathSync(reactNativeRoot);
     let dir = path.resolve(appRoot);
@@ -2820,9 +2992,24 @@ function linkedReactNativeRoot(
  * {status: 'injected', target} on success, or {status: 'refused', reason}
  * when the project can't be safely edited (caller surfaces it; fail-loud).
  */
-function injectSpmIntoExistingXcodeproj(
-  opts /*: {appRoot: string, reactNativeRoot: string, xcodeprojPath: string, appName?: ?string, artifactsVersionOverride?: ?string, configCommand?: ?Array<string>, cxxApiDefines?: ReadonlyArray<string>, gitignoreAppended?: ?GitignoreRecord} */,
-) /*: {status: 'injected', target: string} | {status: 'refused', reason: string} */ {
+/**
+ * @type {(opts: {
+ *   appRoot: string,
+ *   reactNativeRoot: string,
+ *   xcodeprojPath: string,
+ *   appName?: string | null | undefined,
+ *   artifactsVersionOverride?: string | null | undefined,
+ *   configCommand?: Array<string> | null | undefined,
+ *   cxxApiDefines?: ReadonlyArray<string>,
+ *   gitignoreAppended?:
+ *     | import('./spm-types').GitignoreRecord
+ *     | null
+ *     | undefined,
+ * }) =>
+ *   | {status: 'injected', target: string}
+ *   | {status: 'refused', reason: string}}
+ */
+function injectSpmIntoExistingXcodeproj(opts) {
   const {appRoot, reactNativeRoot, xcodeprojPath} = opts;
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   if (!fs.existsSync(pbxprojPath)) {
@@ -2867,10 +3054,11 @@ function injectSpmIntoExistingXcodeproj(
   // idempotently skips) everything that remains, so an unchanged run stays
   // byte-identical. deinit needs none of this: the removed objects live in
   // `injectedUuids`.
-  const prevGeneratedSources /*: {[key: string]: Array<string>} */ =
-    prevMarker?.generatedSources ?? {};
+  /** @type {{[key: string]: Array<string>}} */
+  const prevGeneratedSources = prevMarker?.generatedSources ?? {};
   const currentPaths = new Set(generatedSources.map(s => s.path));
-  const staleUuids /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const staleUuids = [];
   for (const p of Object.keys(prevGeneratedSources)) {
     if (!currentPaths.has(p)) {
       staleUuids.push(...prevGeneratedSources[p]);
@@ -2886,8 +3074,8 @@ function injectSpmIntoExistingXcodeproj(
     );
   }
   // Same reconciliation for script phases, keyed on the plugin-supplied id.
-  const prevScriptPhases /*: {[key: string]: string} */ =
-    prevMarker?.scriptPhases ?? {};
+  /** @type {{[key: string]: string}} */
+  const prevScriptPhases = prevMarker?.scriptPhases ?? {};
   const currentPhaseIds = new Set(scriptPhases.map(p => p.id));
   for (const id of Object.keys(prevScriptPhases)) {
     if (!currentPhaseIds.has(id)) {
@@ -2979,7 +3167,8 @@ function injectSpmIntoExistingXcodeproj(
   // keeps the record. Without one (an older marker), deinit leaves .gitignore
   // untouched.
   const appended = opts.gitignoreAppended;
-  const gitignore /*: ?GitignoreRecord */ =
+  /** @type {import('./spm-types').GitignoreRecord | null | undefined} */
+  const gitignore =
     appended == null
       ? prevMarker?.gitignore
       : {
@@ -3047,7 +3236,8 @@ function injectSpmIntoExistingXcodeproj(
 
 // The scheme with the sync pre-action's scriptText emptied, so the compare
 // ignores how the script was encoded; null when there is no pre-action.
-function withoutPreActionScript(xml /*: string */) /*: ?string */ {
+/** @type {(xml: string) => string | null | undefined} */
+function withoutPreActionScript(xml) {
   const titleIdx = xml.indexOf('title = "Sync SPM Autolinking"');
   if (titleIdx < 0) {
     return null;
@@ -3077,12 +3267,15 @@ function withoutPreActionScript(xml /*: string */) /*: ?string */ {
  * behind is not — so the harmless way of being wrong wins: a generated scheme the
  * user has since edited leaks, minus its pre-action.
  */
-function isGeneratedScheme(
-  xml /*: string */,
-  appName /*: string */,
-  targetUuid /*: string */,
-  projName /*: string */,
-) /*: boolean */ {
+/**
+ * @type {(
+ *   xml: string,
+ *   appName: string,
+ *   targetUuid: string,
+ *   projName: string,
+ * ) => boolean}
+ */
+function isGeneratedScheme(xml, appName, targetUuid, projName) {
   return (
     withoutPreActionScript(xml) ===
     generateXcscheme(appName, targetUuid, projName, '')
@@ -3094,7 +3287,8 @@ function isGeneratedScheme(
  * to a scheme, and drop the `<PreActions>` wrapper if it is left empty (the
  * byte-identical inverse for the common case where injection created it).
  */
-function removePreActionFromScheme(xml /*: string */) /*: string */ {
+/** @type {(xml: string) => string} */
+function removePreActionFromScheme(xml) {
   const withoutAction = xml.replace(
     /[ \t]*<ExecutionAction\b(?:(?!<\/ExecutionAction>)[\s\S])*?title = "Sync SPM Autolinking"(?:(?!<\/ExecutionAction>)[\s\S])*?<\/ExecutionAction>\n?/,
     '',
@@ -3102,10 +3296,13 @@ function removePreActionFromScheme(xml /*: string */) /*: string */ {
   return withoutAction.replace(/\n[ \t]*<PreActions>\s*<\/PreActions>/, '');
 }
 
-function removeRecordedBuildSettings(
-  input /*: string */,
-  changes /*: ReadonlyArray<BuildSettingChange> */,
-) /*: string */ {
+/**
+ * @type {(
+ *   input: string,
+ *   changes: ReadonlyArray<import('./spm-types').BuildSettingChange>,
+ * ) => string}
+ */
+function removeRecordedBuildSettings(input, changes) {
   let text = input;
   for (const change of changes) {
     const dict = () => {
@@ -3134,8 +3331,8 @@ function removeRecordedBuildSettings(
         );
       }
     }
-    const promotedArrayScalars /*: {[key: string]: string} */ =
-      change.promotedArrayScalars ?? {};
+    /** @type {{[key: string]: string}} */
+    const promotedArrayScalars = change.promotedArrayScalars ?? {};
     for (const key of Object.keys(promotedArrayScalars)) {
       const current = dict();
       const originalValue = promotedArrayScalars[key];
@@ -3165,8 +3362,8 @@ function removeRecordedBuildSettings(
         text = removeField(text, current, key);
       }
     }
-    const replacedScalars /*: {[key: string]: string} */ =
-      change.replacedScalars ?? {};
+    /** @type {{[key: string]: string}} */
+    const replacedScalars = change.replacedScalars ?? {};
     for (const key of Object.keys(replacedScalars)) {
       const current = dict();
       if (current != null) {
@@ -3189,11 +3386,14 @@ function removeRecordedBuildSettings(
  * deinit has un-based its own: those based on any other xcconfig, and those
  * recorded as including it.
  */
-function configsThatMayInclude(
-  text /*: string */,
-  targetUuid /*: string */,
-  xcconfig /*: XcconfigRecord */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   targetUuid: string,
+ *   xcconfig: import('./spm-types').XcconfigRecord,
+ * ) => Array<string>}
+ */
+function configsThatMayInclude(text, targetUuid, xcconfig) {
   const target = findObjectByUuid(text, targetUuid);
   const rebased = (
     target != null ? targetBuildConfigUuids(text, target) : []
@@ -3221,9 +3421,12 @@ function configsThatMayInclude(
  * `git checkout`, no prompt. Returns {status:'absent'} when the project was
  * never injected.
  */
-function removeSpmInjection(
-  opts /*: {appRoot: string, xcodeprojPath: string} */,
-) /*: {status: 'removed', target: string} | {status: 'absent'} */ {
+/**
+ * @type {(opts: {appRoot: string, xcodeprojPath: string}) =>
+ *   | {status: 'removed', target: string}
+ *   | {status: 'absent'}}
+ */
+function removeSpmInjection(opts) {
   const {appRoot, xcodeprojPath} = opts;
   const markerPath = path.join(xcodeprojPath, SPM_INJECTED_MARKER);
   if (!fs.existsSync(markerPath)) {
@@ -3233,7 +3436,8 @@ function removeSpmInjection(
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   let text = fs.readFileSync(pbxprojPath, 'utf8');
 
-  const injectedUuids /*: Array<string> */ = marker.injectedUuids ?? [];
+  /** @type {Array<string>} */
+  const injectedUuids = marker.injectedUuids ?? [];
 
   // 1. Drop our array members, then the array fields we created (now empty),
   //    then the injected object definitions.
@@ -3272,7 +3476,8 @@ function removeSpmInjection(
   //    recorded in `includedByConfigUuids` do. A ${PODS_ROOT}-anchored
   //    REACT_NATIVE_PATH injection removed is deliberately not put back: it
   //    resolves empty without CocoaPods.
-  const xcconfig /*: ?XcconfigRecord */ = marker.xcconfig;
+  /** @type {import('./spm-types').XcconfigRecord | null | undefined} */
+  const xcconfig = marker.xcconfig;
   let ownsXcconfig = false;
   if (xcconfig != null) {
     for (const configUuid of xcconfig.configUuids) {
@@ -3349,7 +3554,10 @@ function removeSpmInjection(
 
 // Never follows a symlink, which could lead outside `stopAt`. A failure only
 // warns: deinit has more to undo after this.
-function removeEmptyDirsUpTo(dir /*: string */, stopAt /*: string */) {
+function removeEmptyDirsUpTo(
+  /** @type {string} */ dir,
+  /** @type {string} */ stopAt,
+) {
   let current = dir;
   try {
     const root = fs.realpathSync(stopAt);

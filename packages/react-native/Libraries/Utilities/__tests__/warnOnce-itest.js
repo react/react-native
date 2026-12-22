@@ -12,17 +12,12 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 import warnOnce from '../warnOnce';
 
 describe('warnOnce', () => {
-  const originalConsoleWarn = console.warn;
-
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('logs warning messages to the console exactly once', () => {
-    const mockConsoleWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockConsoleWarn;
+    const mockConsoleWarn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => {});
 
     warnOnce('test-message', 'This is a log message');
     warnOnce('test-message', 'This is a second log message');

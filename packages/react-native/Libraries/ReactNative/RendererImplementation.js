@@ -8,6 +8,7 @@
  * @format
  */
 
+import type {RootConfig} from './AppRegistry.flow';
 import type {RootTag} from './RootTag';
 
 import {
@@ -21,9 +22,11 @@ import * as React from 'react';
 export function renderElement({
   element,
   rootTag,
+  renderRootOptions,
 }: {
   element: React.MixedElement,
   rootTag: RootTag,
+  renderRootOptions?: RootConfig,
 }): void {
   ReactFabric.render(
     element,
@@ -31,9 +34,11 @@ export function renderElement({
     /* callback */ null,
     /* useConcurrentRoot */ true,
     {
-      onCaughtError,
-      onUncaughtError,
-      onRecoverableError,
+      identifierPrefix: renderRootOptions?.identifierPrefix,
+      onCaughtError: renderRootOptions?.onCaughtError ?? onCaughtError,
+      onUncaughtError: renderRootOptions?.onUncaughtError ?? onUncaughtError,
+      onRecoverableError:
+        renderRootOptions?.onRecoverableError ?? onRecoverableError,
     },
   );
 }

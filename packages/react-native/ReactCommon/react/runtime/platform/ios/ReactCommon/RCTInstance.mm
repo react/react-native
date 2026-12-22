@@ -427,13 +427,11 @@ using namespace facebook::react;
   contextContainer->insert(
       "RCTEventDispatcher",
       facebook::react::wrapManagedObject([_turboModuleManager moduleForName:"RCTEventDispatcher"]));
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled()) {
-    // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
-    // observers, outside Fabric event emitters.
-    _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
-    contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
-    [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
-  }
+  // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
+  // observers, outside Fabric event emitters.
+  _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
+  contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
+  [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
   contextContainer->insert("RCTBridgeModuleDecorator", facebook::react::wrapManagedObject(_bridgeModuleDecorator));
   contextContainer->insert(RuntimeSchedulerKey, std::weak_ptr<RuntimeScheduler>(_reactInstance->getRuntimeScheduler()));
   contextContainer->insert("RCTBridgeProxy", facebook::react::wrapManagedObject(bridgeProxy));
@@ -484,7 +482,16 @@ using namespace facebook::react;
 
     // Attempt to load bundle synchronously, fallback to asynchronously.
     [strongSelf->_performanceLogger markStartForTag:RCTPLScriptDownload];
-    [strongSelf _loadJSBundle:[strongSelf->_bridgeModuleDecorator.bundleManager bundleURL]];
+    RCTJSThreadManager *jsThreadManager = strongSelf->_jsThreadManager;
+    [strongSelf->_delegate instance:strongSelf
+                   resolveBundleURL:^(NSURL *bundleURL) {
+                     [jsThreadManager dispatchToJSThread:^{
+                       __strong __typeof(self) loadingSelf = weakSelf;
+                       if (loadingSelf && loadingSelf->_valid) {
+                         [loadingSelf _loadJSBundle:bundleURL];
+                       }
+                     }];
+                   }];
   });
 
   [_performanceLogger markStopForTag:RCTPLReactInstanceInit];

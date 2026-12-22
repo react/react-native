@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e13395ae810a0020348bf4ee5736d88a>>
+ * @generated SignedSource<<72085ee19d78c2d9f2cae1f7fe8142f2>>
  */
 
 /**
@@ -41,12 +41,6 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun cdpInteractionMetricsEnabled(): Boolean = accessor.cdpInteractionMetricsEnabled()
-
-  /**
-   * Use a C++ implementation of Native Animated instead of the platform implementation.
-   */
-  @JvmStatic
-  public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
 
   /**
    * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
@@ -181,6 +175,12 @@ public object ReactNativeFeatureFlags {
   public fun enableFabricLogs(): Boolean = accessor.enableFabricLogs()
 
   /**
+   * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
+   */
+  @JvmStatic
+  public fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean = accessor.enableFlexItemPercentMinMaxAgainstContainerInStrictMode()
+
+  /**
    * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
    */
   @JvmStatic
@@ -211,10 +211,22 @@ public object ReactNativeFeatureFlags {
   public fun enableIOSTextBaselineOffsetPerLine(): Boolean = accessor.enableIOSTextBaselineOffsetPerLine()
 
   /**
+   * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+   */
+  @JvmStatic
+  public fun enableIOSTextStorageWithoutNotifications(): Boolean = accessor.enableIOSTextStorageWithoutNotifications()
+
+  /**
    * iOS Views will clip to their padding box vs border box
    */
   @JvmStatic
   public fun enableIOSViewClipToPaddingBox(): Boolean = accessor.enableIOSViewClipToPaddingBox()
+
+  /**
+   * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+   */
+  @JvmStatic
+  public fun enableIOSViewNativeUniformBorder(): Boolean = accessor.enableIOSViewNativeUniformBorder()
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
@@ -325,10 +337,22 @@ public object ReactNativeFeatureFlags {
   public fun enableNativeCSSParsing(): Boolean = accessor.enableNativeCSSParsing()
 
   /**
+   * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
+   */
+  @JvmStatic
+  public fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = accessor.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
+
+  /**
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
    */
   @JvmStatic
   public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = accessor.enablePreallocatedPropsDiffOnInsertAndroid()
+
+  /**
+   * Expose accessibility character locations for prepared text on Android 14 and later.
+   */
+  @JvmStatic
+  public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = accessor.enablePreparedTextAccessibilityCharacterLocations()
 
   /**
    * Enables caching text layout artifacts for later reuse
@@ -523,6 +547,12 @@ public object ReactNativeFeatureFlags {
   public fun redBoxV2IOS(): Boolean = accessor.redBoxV2IOS()
 
   /**
+   * Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.
+   */
+  @JvmStatic
+  public fun serializeModalPresentationIOS(): Boolean = accessor.serializeModalPresentationIOS()
+
+  /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
    */
   @JvmStatic
@@ -587,6 +617,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun useFabricInterop(): Boolean = accessor.useFabricInterop()
+
+  /**
+   * When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.
+   */
+  @JvmStatic
+  public fun useJavaPreparedLayoutCacheAndroid(): Boolean = accessor.useJavaPreparedLayoutCacheAndroid()
 
   /**
    * When enabled, the native view configs are used in bridgeless mode.

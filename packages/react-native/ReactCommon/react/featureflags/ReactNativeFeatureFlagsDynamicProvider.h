@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0f49ddac3089edb99e48d425bc24474c>>
+ * @generated SignedSource<<7c397c9f658110579cfd60c2dd94cbb1>>
  */
 
 /**
@@ -63,15 +63,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::cdpInteractionMetricsEnabled();
-  }
-
-  bool cxxNativeAnimatedEnabled() override {
-    auto value = values_["cxxNativeAnimatedEnabled"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
   }
 
   bool deferPreparedLayoutReactTagsToMountAndroid() override {
@@ -272,6 +263,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
   }
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
+    auto value = values_["enableFlexItemPercentMinMaxAgainstContainerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     auto value = values_["enableFlexboxAutoMinSizeInStrictMode"];
     if (!value.isNull()) {
@@ -317,6 +317,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableIOSTextBaselineOffsetPerLine();
   }
 
+  bool enableIOSTextStorageWithoutNotifications() override {
+    auto value = values_["enableIOSTextStorageWithoutNotifications"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSTextStorageWithoutNotifications();
+  }
+
   bool enableIOSViewClipToPaddingBox() override {
     auto value = values_["enableIOSViewClipToPaddingBox"];
     if (!value.isNull()) {
@@ -324,6 +333,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSViewClipToPaddingBox();
+  }
+
+  bool enableIOSViewNativeUniformBorder() override {
+    auto value = values_["enableIOSViewNativeUniformBorder"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSViewNativeUniformBorder();
   }
 
   bool enableImagePrefetchingAndroid() override {
@@ -488,6 +506,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableNativeCSSParsing();
   }
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
+    auto value = values_["enablePercentHeightAgainstDefiniteOwnerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+  }
+
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
     auto value = values_["enablePreallocatedPropsDiffOnInsertAndroid"];
     if (!value.isNull()) {
@@ -495,6 +522,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePreallocatedPropsDiffOnInsertAndroid();
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
+    auto value = values_["enablePreparedTextAccessibilityCharacterLocations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePreparedTextAccessibilityCharacterLocations();
   }
 
   bool enablePreparedTextLayout() override {
@@ -752,7 +788,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double preparedTextCacheSize() override {
     auto value = values_["preparedTextCacheSize"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::preparedTextCacheSize();
@@ -783,6 +819,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::redBoxV2IOS();
+  }
+
+  bool serializeModalPresentationIOS() override {
+    auto value = values_["serializeModalPresentationIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::serializeModalPresentationIOS();
   }
 
   bool shouldPressibilityUseW3CPointerEventsForHover() override {
@@ -884,6 +929,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::useFabricInterop();
   }
 
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    auto value = values_["useJavaPreparedLayoutCacheAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useJavaPreparedLayoutCacheAndroid();
+  }
+
   bool useNativeViewConfigsInBridgelessMode() override {
     auto value = values_["useNativeViewConfigsInBridgelessMode"];
     if (!value.isNull()) {
@@ -941,7 +995,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double viewCullingOutsetRatio() override {
     auto value = values_["viewCullingOutsetRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::viewCullingOutsetRatio();
@@ -968,7 +1022,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double virtualViewPrerenderRatio() override {
     auto value = values_["virtualViewPrerenderRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::virtualViewPrerenderRatio();

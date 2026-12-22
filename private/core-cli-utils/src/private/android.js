@@ -4,39 +4,22 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
-/*::
-import type {Task} from './types';
-import type {ExecaPromise} from 'execa';
-*/
-
 const {isWindows, task} = require('./utils');
 const execa = require('execa');
 
-/*::
-type AndroidBuildMode = 'Debug' | 'Release';
-
-type Path = string;
-type Args = ReadonlyArray<string>;
-
-type Config = {
-  cwd: Path,
-  hermes?: boolean,
-  mode: AndroidBuildMode,
-  name: string,
-  newArchitecture?: boolean,
-  sdk?: Path,
-};
-*/
-
-function gradle(
-  taskName /*: string */,
-  args /*: Args */,
-  options /*: {cwd: string, env?: {[k: string]: string | void}} */,
-) /*: ExecaPromise */ {
+/**
+ * @type {(
+ *   taskName: string,
+ *   args: import('./types').AndroidArgs,
+ *   options: {cwd: string, env?: {[k: string]: string | void}},
+ * ) => import('execa').ExecaPromise}
+ */
+function gradle(taskName, args, options) {
   const gradlew = isWindows ? 'gradlew.bat' : './gradlew';
   return execa(gradlew, [taskName, ...args], {
     cwd: options.cwd,
@@ -44,11 +27,13 @@ function gradle(
   });
 }
 
-function androidSdkPath(sdk /*: ?string */) /*: string */ {
+/** @type {(sdk: string | null | undefined) => string} */
+function androidSdkPath(sdk) {
   return sdk ?? process.env.ANDROID_HOME ?? process.env.ANDROID_SDK ?? '';
 }
 
-function boolToStr(value /*: boolean */) /*: string */ {
+/** @type {(value: boolean) => string} */
+function boolToStr(value) {
   return value ? 'true' : 'false';
 }
 
@@ -57,22 +42,10 @@ const FIRST = 1;
 //
 // Android Tasks
 //
-/*::
-type AndroidTasks = {
-  assemble: (...gradleArgs: Args) => {
-    run: Task<ExecaPromise>,
-  },
-  build: (...gradleArgs: Args) => {
-    run: Task<ExecaPromise>,
-  },
-  install: (...gradleArgs: Args) => {
-    run: Task<ExecaPromise>,
-  },
-};
-*/
 
-const tasks = (config /*: Config */) /*: AndroidTasks */ => ({
-  assemble: (...gradleArgs /*: Args */) => ({
+/** @type {(config: import('./types').AndroidConfig) => import('./types').AndroidTasks} */
+const tasks = config => ({
+  assemble: (...gradleArgs) => ({
     run: task(FIRST, 'Assemble Android App', () => {
       const args = [];
       if (config.hermes != null) {
@@ -88,7 +61,7 @@ const tasks = (config /*: Config */) /*: AndroidTasks */ => ({
       });
     }),
   }),
-  build: (...gradleArgs /*: Args */) => ({
+  build: (...gradleArgs) => ({
     run: task(FIRST, 'Assembles and tests Android App', () => {
       const args = [];
       if (config.hermes != null) {
@@ -111,7 +84,7 @@ const tasks = (config /*: Config */) /*: AndroidTasks */ => ({
    * -PreactNativeDevServerPort=8081 sets the port for the installed app to point towards a Metro
    *                                 server on (for example) 8081.
    */
-  install: (...gradleArgs /*: Args */) => ({
+  install: (...gradleArgs) => ({
     run: task(FIRST, 'Installs the assembled Android App', () =>
       gradle(`${config.name}:install${config.mode}`, gradleArgs, {
         cwd: config.cwd,

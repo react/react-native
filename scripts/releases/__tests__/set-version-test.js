@@ -87,7 +87,7 @@ describe('setVersion', () => {
   });
 
   test('updates monorepo on main after release cut', async () => {
-    customWriteFileExpect = (filePath /*: string */, content /*: string */) => {
+    customWriteFileExpect = (filePath: string, content: string) => {
       const reactNativePath = path.join('react-native', 'package.json');
       if (filePath.endsWith(reactNativePath)) {
         expect(JSON.parse(content).version).toBe('1000.0.0');

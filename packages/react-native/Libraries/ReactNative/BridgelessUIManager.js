@@ -64,6 +64,11 @@ const getUIManagerConstants: ?() => {
   [viewManagerName: string]: ViewManagerConfig,
 } = global.RN$LegacyInterop_UIManager_getConstants;
 
+const getConstantsForViewManager: ?(
+  viewManagerName: string,
+) => ?ViewManagerConfig =
+  global.RN$LegacyInterop_UIManager_getConstantsForViewManager;
+
 const getUIManagerConstantsCached = (function () {
   let wasCalledOnce = false;
   let result: {[viewManagerName: string]: ViewManagerConfig} = {};
@@ -71,15 +76,22 @@ const getUIManagerConstantsCached = (function () {
     if (!wasCalledOnce) {
       result = nullthrows(getUIManagerConstants)();
       wasCalledOnce = true;
+      // Android sends only the names of the eager view managers. Build each
+      // view config on first use. The config is the same.
+      const eagerViewManagerNames = result.EagerViewManagerNames;
+      if (Array.isArray(eagerViewManagerNames)) {
+        delete result.EagerViewManagerNames;
+        const constants = result;
+        eagerViewManagerNames.forEach((viewManagerName: string) => {
+          defineLazyObjectProperty(constants, viewManagerName, {
+            get: () => nullthrows(getConstantsForViewManager)(viewManagerName),
+          });
+        });
+      }
     }
     return result;
   };
 })();
-
-const getConstantsForViewManager: ?(
-  viewManagerName: string,
-) => ?ViewManagerConfig =
-  global.RN$LegacyInterop_UIManager_getConstantsForViewManager;
 
 const getDefaultEventTypes: ?() => ViewManagerConfig =
   global.RN$LegacyInterop_UIManager_getDefaultEventTypes;
@@ -453,8 +465,20 @@ const UIManagerJS: UIManagerJSInterface & {[key: string]: ViewManagerConfig} = {
 };
 
 if (getUIManagerConstants) {
-  Object.keys(getUIManagerConstantsCached()).forEach(viewConfigName => {
-    UIManagerJS[viewConfigName] = getUIManagerConstantsCached()[viewConfigName];
+  const constants = getUIManagerConstantsCached();
+  Object.keys(constants).forEach(viewConfigName => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      constants,
+      viewConfigName,
+    );
+    if (descriptor != null && descriptor.get != null) {
+      // Do not build a lazy view config here.
+      defineLazyObjectProperty(UIManagerJS, viewConfigName, {
+        get: () => constants[viewConfigName],
+      });
+    } else {
+      UIManagerJS[viewConfigName] = constants[viewConfigName];
+    }
   });
 
   if (UIManagerJS.getConstants().ViewManagerNames) {

@@ -8,8 +8,6 @@
  * @format
  */
 
-/* global console: writable */
-
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {Root, RootConfig} from '@react-native/fantom';
@@ -19,14 +17,11 @@ import * as React from 'react';
 import {Dimensions, PixelRatio, View, useWindowDimensions} from 'react-native';
 
 let roots: Array<Root>;
-let originalConsole: typeof console;
 let warn: JestMockFn<Array<unknown>, void>;
 
 beforeEach(() => {
   roots = [];
-  originalConsole = console;
-  warn = jest.fn();
-  console = Object.create(originalConsole, {warn: {value: warn}});
+  warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -34,7 +29,7 @@ afterEach(() => {
     Fantom.runTask(() => root.render(<></>));
     root.destroy();
   }
-  console = originalConsole;
+  jest.restoreAllMocks();
 });
 
 function createRoot(config?: RootConfig): Root {

@@ -4,25 +4,16 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-// This file uses Flow comment syntax so that it may be used from source as a
+// This file uses JSDoc type annotations so that it may be used from source as a
 // transformer without itself requiring transformation, such as in
 // facebook/react-native's own tests.
 
 'use strict';
-
-/*::
-import type {BabelCoreOptions, Plugins, TransformResult} from '@babel/core';
-import type {File as BabelNodeFile} from '@babel/types';
-import type {
-  BabelTransformer,
-  BabelTransformerArgs,
-  MetroBabelFileMetadata,
-} from 'metro-babel-transformer';
-*/
 
 const {parseSync, transformFromAstSync} = require('@babel/core');
 const {getCacheKey: getPresetCacheKey} = require('@react-native/babel-preset');
@@ -35,11 +26,11 @@ const nullthrows = require('nullthrows');
 const cacheKeyParts = [getPresetCacheKey(), fs.readFileSync(__filename)];
 
 // TS detection conditions copied from @react-native/babel-preset
-function isTypeScriptSource(fileName /*: string */) {
+function isTypeScriptSource(/** @type {string} */ fileName) {
   return !!fileName && fileName.endsWith('.ts');
 }
 
-function isTSXSource(fileName /*: string */) {
+function isTSXSource(/** @type {string} */ fileName) {
   return !!fileName && fileName.endsWith('.tsx');
 }
 
@@ -49,7 +40,8 @@ function isTSXSource(fileName /*: string */) {
  * default RN babelrc file and uses that.
  */
 const getBabelRC = (function () {
-  let babelRC /*: ?BabelCoreOptions */ = null;
+  /** @type {import('@babel/core').BabelCoreOptions | null | undefined} */
+  let babelRC = null;
 
   /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
    * LTI update could not be added via codemod */
@@ -137,15 +129,14 @@ const getBabelRC = (function () {
 /**
  * Given a filename and options, build a Babel
  * config object with the appropriate plugins.
+ *
+ * @type {(filename: string, options: import('metro-babel-transformer').BabelTransformerArgs['options'], plugins?: import('@babel/core').Plugins) => import('@babel/core').BabelCoreOptions}
  */
-function buildBabelConfig(
-  filename /*: string */,
-  options /*: BabelTransformerArgs['options'] */,
-  plugins /*:: ?: Plugins*/ = [],
-) /*: BabelCoreOptions*/ {
+function buildBabelConfig(filename, options, plugins = []) {
   const babelRC = getBabelRC(options);
 
-  const extraConfig /*: BabelCoreOptions */ = {
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  const extraConfig = {
     babelrc:
       typeof options.enableBabelRCLookup === 'boolean'
         ? options.enableBabelRCLookup
@@ -159,7 +150,8 @@ function buildBabelConfig(
     highlightCode: true,
   };
 
-  let config /*: BabelCoreOptions */ = {
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  let config = {
     ...babelRC,
     ...extraConfig,
   };
@@ -194,14 +186,11 @@ function buildBabelConfig(
   };
 }
 
-const transform /*: BabelTransformer['transform'] */ = ({
-  filename,
-  options,
-  src,
-  plugins,
-}) => {
+/** @type {import('metro-babel-transformer').BabelTransformer['transform']} */
+const transform = ({filename, options, src, plugins}) => {
   const {babelRuntimeModuleName, babelRuntimeVersion} = options;
-  const babelConfig /*: BabelCoreOptions */ = {
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  const babelConfig = {
     // ES modules require sourceType='module' but OSS may not always want that
     sourceType: 'unambiguous',
     ...buildBabelConfig(filename, options, plugins),
@@ -230,7 +219,8 @@ const transform /*: BabelTransformer['transform'] */ = ({
     // You get this behavior by default when using Babel's `transform` method directly.
     cloneInputAst: false,
   };
-  const sourceAst /*: BabelNodeFile */ =
+  /** @type {import('@babel/types').File} */
+  const sourceAst =
     isTypeScriptSource(filename) ||
     isTSXSource(filename) ||
     !options.hermesParser
@@ -238,12 +228,13 @@ const transform /*: BabelTransformer['transform'] */ = ({
       : // $FlowFixMe[incompatible-exact]
         require('flow-parser').parse(src, {
           babel: true,
+          flow: 'detect',
           reactRuntimeTarget: '19',
           sourceType: babelConfig.sourceType,
         });
 
-  const result /*: TransformResult<MetroBabelFileMetadata> */ =
-    transformFromAstSync(sourceAst, src, babelConfig);
+  /** @type {import('@babel/core').TransformResult<import('metro-babel-transformer').MetroBabelFileMetadata>} */
+  const result = transformFromAstSync(sourceAst, src, babelConfig);
 
   // The result from `transformFromAstSync` can be null (if the file is ignored)
   if (!result) {
@@ -261,7 +252,8 @@ function getCacheKey() {
   return key.digest('hex');
 }
 
-const babelTransformer /*: BabelTransformer */ = {
+/** @type {import('metro-babel-transformer').BabelTransformer} */
+const babelTransformer = {
   transform,
   getCacheKey,
 };

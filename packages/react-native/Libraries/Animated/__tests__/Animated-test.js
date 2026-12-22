@@ -275,7 +275,7 @@ describe('Animated', () => {
       expect(console.warn).toBeCalledWith(
         'Animated: `useNativeDriver` was not specified. This is a required option and must be explicitly set to `true` or `false`',
       );
-      console.warn.mockRestore();
+      jest.mocked(console.warn).mockRestore();
     });
 
     it('throws if `useNativeDriver` is incompatible with AnimatedValue', () => {
@@ -703,6 +703,30 @@ describe('Animated', () => {
       animation.start.mock.calls[0][0]({finished: false}); // Interrupt loop
       expect(animation.reset).toHaveBeenCalledTimes(1);
       expect(cb).toBeCalledWith({finished: false});
+    });
+
+    it('loops on the JS thread when the native driver falls back to JS', () => {
+      jest
+        .spyOn(
+          require('../../../src/private/animated/NativeAnimatedHelper').default,
+          'shouldUseNativeDriver',
+        )
+        .mockReturnValue(false);
+      Animated = require('../Animated').default;
+
+      const value = new Animated.Value(0);
+      const animation = Animated.timing(value, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      });
+      expect(animation._isUsingNativeDriver()).toBe(false);
+
+      const cb = jest.fn();
+      Animated.loop(animation, {iterations: 3}).start(cb);
+      jest.runAllTimers();
+
+      expect(cb).toBeCalledWith({finished: true});
     });
   });
 

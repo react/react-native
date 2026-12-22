@@ -18,10 +18,13 @@ runs:
       uses: ./.github/actions/download-artifact
       with:
         name: fantom-runner-binary
-        path: private/react-native-fantom/build/tester
-    - name: Make binary executable
+        path: private/react-native-fantom/build
+    - name: Make binaries executable
       shell: bash
-      run: chmod +x private/react-native-fantom/build/tester/fantom_tester
+      run: |
+        chmod +x private/react-native-fantom/build/tester/fantom_tester
+        chmod +x private/react-native-fantom/build/tester-opt/fantom_tester
+        chmod +x private/react-native-fantom/build/hermesc/hermesc
     - name: Run Fantom Tests
       shell: bash
       run: |
@@ -37,6 +40,7 @@ runs:
         echo "All 3 attempts failed."
         exit 1
       env:
+        REACT_NATIVE_CI_USE_PREBUILT_FANTOM_TESTER: '1'
         LD_LIBRARY_PATH: ${{ github.workspace }}/private/react-native-fantom/build/tester
     - name: Upload failed screenshot comparisons
       if: ${{ always() }}

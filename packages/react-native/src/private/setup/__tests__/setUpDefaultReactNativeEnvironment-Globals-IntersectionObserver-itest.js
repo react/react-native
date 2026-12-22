@@ -22,12 +22,41 @@ declare var IntersectionObserverEntry: unknown;
 describe('setUpDefaultReactNativeEnvironment (IntersectionObserver globals)', () => {
   if (ReactNativeFeatureFlags.enableIntersectionObserverByDefault()) {
     describe('when enableIntersectionObserverByDefault is enabled', () => {
+      it('should define the Web interface brands on their prototypes', () => {
+        for (const [name, constructor] of Object.entries({
+          IntersectionObserver,
+          IntersectionObserverEntry,
+        })) {
+          const prototype = Object.getOwnPropertyDescriptor(
+            constructor,
+            'prototype',
+          )?.value;
+          expect(
+            Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+          ).toEqual({
+            configurable: true,
+            enumerable: false,
+            value: name,
+            writable: false,
+          });
+        }
+      });
+
       it('should provide IntersectionObserver', () => {
         expect(typeof IntersectionObserver).toBe('function');
       });
 
       it('should provide IntersectionObserverEntry', () => {
         expect(typeof IntersectionObserverEntry).toBe('function');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            Object.getOwnPropertyDescriptor(
+              IntersectionObserverEntry,
+              'prototype',
+            )?.value,
+            'constructor',
+          )?.value,
+        ).toBe(IntersectionObserverEntry);
       });
     });
   } else {

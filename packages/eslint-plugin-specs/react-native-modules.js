@@ -35,6 +35,7 @@ function requireModuleParser() {
         babelrc: false,
         configFile: false,
         only: [/react-native-codegen\/src\//],
+        parserOpts: {flow: 'all'},
         plugins: [
           require('flow-parser/babel-plugin'),
           require('@babel/plugin-transform-flow-strip-types').default,
@@ -53,6 +54,7 @@ function requireModuleParser() {
         babelrc: false,
         configFile: false,
         only: [/@react-native\/codegen\/lib\//],
+        parserOpts: {flow: 'all'},
         plugins: [
           require('flow-parser/babel-plugin'),
           require('@babel/plugin-transform-flow-strip-types').default,

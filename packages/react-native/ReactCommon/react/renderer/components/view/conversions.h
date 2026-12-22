@@ -129,6 +129,7 @@ inline DisplayType displayTypeFromYGDisplay(YGDisplay display)
       return DisplayType::None;
     case YGDisplayContents:
       return DisplayType::Contents;
+    case YGDisplayGridLanes:
     case YGDisplayFlex:
       return DisplayType::Flex;
     case YGDisplayGrid:
@@ -732,6 +733,10 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
   }
   if (stringValue == "url") {
     result = Cursor::Url;
+    return;
+  }
+  if (stringValue == "vertical-text") {
+    result = Cursor::VerticalText;
     return;
   }
   if (stringValue == "w-resize") {

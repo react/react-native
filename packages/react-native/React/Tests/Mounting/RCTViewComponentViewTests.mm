@@ -7,6 +7,8 @@
 
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
+#import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/components/view/ViewShadowNode.h>
 #import <react/renderer/graphics/Color.h>
@@ -141,6 +143,24 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   [parent unmountChildComponentView:(id)child2 index:1];
   XCTAssertEqual(parent.subviews.count, 1u);
   XCTAssertNil(child2.superview);
+}
+
+- (void)testReactSubviewsAllocatedOnFirstClippedMountAndReleasedOnRecycle
+{
+  auto parent = [RCTViewComponentView new];
+  auto child = [RCTViewComponentView new];
+  [parent mountChildComponentView:child index:0];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
+  [parent mountChildComponentView:child index:0];
+  XCTAssertEqualObjects([parent valueForKey:@"_reactSubviews"], @[ child ]);
+  [parent unmountChildComponentView:child index:0];
+
+  [parent prepareForRecycle];
+  XCTAssertNil([parent valueForKey:@"_reactSubviews"]);
 }
 
 - (void)testRemoveClippedSubviewsIsKeptOnRecycledView
@@ -406,6 +426,294 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
     XCTAssertEqualWithAccuracy(outlineLayer.borderWidth, 0.0, 0.001);
     XCTAssertNotNil(outlineLayer.contents);
   }
+}
+
+#pragma mark - dynamic layer colors
+
+static SharedColor redInLightGreenInDark()
+{
+  return SharedColor(Color(
+      DynamicColor{
+          .lightColor = static_cast<int32_t>(0xFFFF0000),
+          .darkColor = static_cast<int32_t>(0xFF00FF00),
+      }));
+}
+
+- (void)testDynamicLayerColorsUseViewTraitsDuringMounting
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = window.bounds;
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  auto dynamicColor = redInLightGreenInDark();
+  auto props = std::make_shared<ViewProps>();
+  // Clipping selects the Core Animation border path.
+  props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
+  props->borderColors.all = dynamicColor;
+  props->outlineWidth = 4;
+  props->outlineColor = dynamicColor;
+  props->boxShadow = {BoxShadow{.offsetY = 2, .color = dynamicColor}};
+
+  UITraitCollection *lightTraits = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  [lightTraits performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+    XCTAssertEqual(UITraitCollection.currentTraitCollection.userInterfaceStyle, UIUserInterfaceStyleLight);
+  }];
+
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(view.layer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(outlineLayer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(shadowLayers.firstObject.shadowColor, green.CGColor));
+
+  window.windowScene = nil;
+}
+
+static CAGradientLayer *findGradientLayer(CALayer *layer)
+{
+  if ([layer isKindOfClass:CAGradientLayer.class]) {
+    return (CAGradientLayer *)layer;
+  }
+  for (CALayer *sublayer in layer.sublayers) {
+    CAGradientLayer *gradient = findGradientLayer(sublayer);
+    if (gradient != nil) {
+      return gradient;
+    }
+  }
+  return nil;
+}
+
+- (void)testDynamicGradientUsesViewTraitsAfterResize
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundImage = {LinearGradient{
+      .direction = 90.0f,
+      .colorStops = {ColorStop{.color = redInLightGreenInDark()}, ColorStop{.color = blackColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:nullptr];
+    [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  CAGradientLayer *gradient = findGradientLayer(view.layer);
+  XCTAssertEqual(gradient.bounds.size.width, 100);
+  XCTAssertEqualObjects(gradient.colors.firstObject, (__bridge id)green.CGColor);
+
+  // A layout-only update can run outside UIKit's callbacks, with light traits current.
+  UITraitCollection *lightTraits = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  [lightTraits performAsCurrentTraitCollection:^{
+    LayoutMetrics resized = layout;
+    resized.frame.size.width = 150;
+    [view updateLayoutMetrics:resized oldLayoutMetrics:layout];
+    [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+  }];
+
+  gradient = findGradientLayer(view.layer);
+  XCTAssertEqual(gradient.bounds.size.width, 150);
+  XCTAssertEqualObjects(gradient.colors.firstObject, (__bridge id)green.CGColor);
+
+  window.windowScene = nil;
+}
+
+#pragma mark - border rendering paths
+
+class NativeUniformBorderFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableIOSViewNativeUniformBorder() override
+  {
+    return true;
+  }
+};
+
+class ScopedNativeUniformBorderFeatureFlags {
+ public:
+  explicit ScopedNativeUniformBorderFeatureFlags(bool enabled)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (enabled) {
+      ReactNativeFeatureFlags::override(std::make_unique<NativeUniformBorderFeatureFlags>());
+    }
+  }
+
+  ~ScopedNativeUniformBorderFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+enum class BorderCase { Simple, Dashed, Clipped, PerSideColors, UnevenCorners };
+
+static std::shared_ptr<ViewProps> makeBorderProps(BorderCase borderCase)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  props->borderColors.all = colorFromRGBA(255, 0, 0, 255);
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  switch (borderCase) {
+    case BorderCase::Simple:
+      break;
+    case BorderCase::Dashed:
+      props->borderStyles.all = BorderStyle::Dashed;
+      break;
+    case BorderCase::Clipped:
+      props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+      break;
+    case BorderCase::PerSideColors:
+      props->borderColors.left = colorFromRGBA(0, 0, 255, 255);
+      break;
+    case BorderCase::UnevenCorners:
+      props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
+      break;
+  }
+  return props;
+}
+
+static RCTViewComponentView *makeBorderView()
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  return view;
+}
+
+// Applies `props` to `view` (after `oldProps`) and returns how its border is drawn.
+- (NSString *)applyBorderProps:(const std::shared_ptr<ViewProps> &)props
+                        toView:(RCTViewComponentView *)view
+                      oldProps:(const Props::Shared &)oldProps
+{
+  [view updateProps:props oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  if (borderLayer == nil) {
+    return view.layer.borderWidth > 0 ? @"view layer" : @"none";
+  }
+  XCTAssertEqualWithAccuracy(view.layer.borderWidth, 0.0, 0.001);
+  XCTAssertNil((__bridge id)view.layer.borderColor);
+  if (borderLayer.contents != nil) {
+    // Nothing is left from the border layer path.
+    XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 0.0, 0.001);
+    XCTAssertNil((__bridge id)borderLayer.borderColor);
+    XCTAssertEqualWithAccuracy(borderLayer.cornerRadius, 0.0, 0.001);
+    return @"image";
+  }
+  return borderLayer.borderWidth > 0 ? @"border layer" : @"none";
+}
+
+- (void)testSimpleBorderIsDrawnByBorderLayerWhenFlagIsOn
+{
+  ScopedNativeUniformBorderFeatureFlags flags(true);
+  RCTViewComponentView *view = makeBorderView();
+  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertEqualObjects(path, @"border layer");
+
+  CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  XCTAssertNotNil(borderLayer);
+  XCTAssertNil(borderLayer.contents);
+  XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 2.0, 0.001);
+  XCTAssertEqualWithAccuracy(borderLayer.cornerRadius, 8.0, 0.001);
+  UIColor *red = [UIColor colorWithRed:1 green:0 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(borderLayer.borderColor, red.CGColor));
+  // Behind the children, like the border image.
+  XCTAssertLessThan(borderLayer.zPosition, 0);
+  XCTAssertEqual(borderLayer.animationKeys.count, 0u);
+}
+
+- (void)testSimpleBorderIsDrawnAsImageWhenFlagIsOff
+{
+  ScopedNativeUniformBorderFeatureFlags flags(false);
+  RCTViewComponentView *view = makeBorderView();
+  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertEqualObjects(path, @"image");
+}
+
+- (void)testSwitchingBorderPathsLeavesNothingFromThePreviousPath
+{
+  ScopedNativeUniformBorderFeatureFlags flags(true);
+  RCTViewComponentView *view = makeBorderView();
+
+  const std::vector<std::pair<BorderCase, NSString *>> steps = {
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::Dashed, @"image"},
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::Clipped, @"view layer"},
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::PerSideColors, @"image"},
+      {BorderCase::Clipped, @"view layer"},
+      {BorderCase::UnevenCorners, @"image"},
+      {BorderCase::Simple, @"border layer"},
+  };
+
+  Props::Shared oldProps = ViewShadowNode::defaultSharedProps();
+  for (const auto &[borderCase, expectedPath] : steps) {
+    auto props = makeBorderProps(borderCase);
+    XCTAssertEqualObjects([self applyBorderProps:props toView:view oldProps:oldProps], expectedPath);
+    oldProps = props;
+  }
+}
+
+static RCTViewComponentView *makeDynamicBorderViewInWindow(UIWindow *window)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+
+  auto props = std::make_shared<ViewProps>();
+  // A rounded border on a view that doesn't clip is drawn as a border image. The odd width keeps
+  // this test's images apart from other entries in the process-wide image cache.
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(3.25));
+  props->borderColors.all = redInLightGreenInDark();
+  props->borderRadii.all = ValueUnit{7, UnitType::Point};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  layout.borderWidth = {3.25, 3.25, 3.25, 3.25};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  return view;
+}
+
+- (void)testViewsWithTheSameDynamicBorderShareTheBorderImage
+{
+  // A simple uniform border is drawn natively, without an image, when this flag is on.
+  ScopedNativeUniformBorderFeatureFlags flags(false);
+  UIWindow *darkWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  darkWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  UIWindow *lightWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  lightWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+
+  CALayer *firstDark = [makeDynamicBorderViewInWindow(darkWindow) valueForKey:@"_borderLayer"];
+  CALayer *secondDark = [makeDynamicBorderViewInWindow(darkWindow) valueForKey:@"_borderLayer"];
+  CALayer *light = [makeDynamicBorderViewInWindow(lightWindow) valueForKey:@"_borderLayer"];
+
+  XCTAssertNotNil(firstDark.contents);
+  XCTAssertEqual(firstDark.contents, secondDark.contents);
+  XCTAssertNotNil(light.contents);
+  XCTAssertNotEqual(firstDark.contents, light.contents);
+
+  darkWindow.windowScene = nil;
+  lightWindow.windowScene = nil;
 }
 
 #pragma mark - box shadow paint order

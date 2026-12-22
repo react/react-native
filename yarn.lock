@@ -365,6 +365,14 @@
     "@babel/helper-plugin-utils" "^7.18.9"
     "@babel/plugin-syntax-export-namespace-from" "^7.8.3"
 
+"@babel/plugin-proposal-import-defer@^7.27.1":
+  version "7.27.1"
+  resolved "https://registry.yarnpkg.com/@babel/plugin-proposal-import-defer/-/plugin-proposal-import-defer-7.27.1.tgz#4cfde1d8ef94416f069b0369244880c7e99c8b9f"
+  integrity sha512-2VQxPn3shsnL9KjGkyZ1Oa4zS6zTDSqppkoiAGa8UFaqeJoCuM8b2m14Kpjx0MdLOds/udM0nYOUkJ1vvS9JUQ==
+  dependencies:
+    "@babel/helper-plugin-utils" "^7.27.1"
+    "@babel/plugin-transform-modules-commonjs" "^7.27.1"
+
 "@babel/plugin-proposal-private-property-in-object@7.21.0-placeholder-for-preset-env.2":
   version "7.21.0-placeholder-for-preset-env.2"
   resolved "https://registry.yarnpkg.com/@babel/plugin-proposal-private-property-in-object/-/plugin-proposal-private-property-in-object-7.21.0-placeholder-for-preset-env.2.tgz#7844f9289546efa9febac2de4cfe358a050bd703"
@@ -439,6 +447,13 @@
   integrity sha512-e2dttdsJ1ZTpi3B9UYGLw41hifAubg19AtCu/2I/F1QNVclOBr1dYpTdmdyZ84Xiz43BS/tCUkMAZNLv12Pi+A==
   dependencies:
     "@babel/helper-plugin-utils" "^7.25.9"
+
+"@babel/plugin-syntax-import-defer@^7.28.6":
+  version "7.28.6"
+  resolved "https://registry.yarnpkg.com/@babel/plugin-syntax-import-defer/-/plugin-syntax-import-defer-7.28.6.tgz#da874bdb4117b812fb195bd0e22e1d47b7b70ec5"
+  integrity sha512-v2Uif54MjVWta7M8tjyahLw5YofA9m5NYI8LiFYJ6TcolTm7ljdHNAfneyL5TaCX97xD0oBcoKgsc4mbS6ZdtQ==
+  dependencies:
+    "@babel/helper-plugin-utils" "^7.28.6"
 
 "@babel/plugin-syntax-import-meta@^7.10.4":
   version "7.10.4"
@@ -726,6 +741,14 @@
   dependencies:
     "@babel/helper-module-transforms" "^7.26.0"
     "@babel/helper-plugin-utils" "^7.25.9"
+
+"@babel/plugin-transform-modules-commonjs@^7.27.1":
+  version "7.28.6"
+  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-modules-commonjs/-/plugin-transform-modules-commonjs-7.28.6.tgz#c0232e0dfe66a734cc4ad0d5e75fc3321b6fdef1"
+  integrity sha512-jppVbf8IV9iWWwWTQIxJMAJCWBuuKx71475wHwYytrRGQ2CWiDvYlADQno3tcYpS/T2UUWFQp3nVtYfK/YBQrA==
+  dependencies:
+    "@babel/helper-module-transforms" "^7.28.6"
+    "@babel/helper-plugin-utils" "^7.28.6"
 
 "@babel/plugin-transform-modules-systemjs@^7.25.9":
   version "7.29.4"
@@ -4846,49 +4869,49 @@ flora-colossus@^3.0.2:
   dependencies:
     debug "^4.4.1"
 
-flow-api-translator@0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-api-translator/-/flow-api-translator-0.346.0.tgz#068fbee5b7f1575201dbf755c24df94e4e20a1ac"
-  integrity sha512-t1+topMxnu4XLKuCCsm+snUBzaSnapb16BBeauB1RQyrPYRBA4JNerT7+jfwOwVbyW0G2r2sWpxjOPxF+Zn3QQ==
+flow-api-translator@0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-api-translator/-/flow-api-translator-0.348.0.tgz#314aa77da97c33da208a15c0dd90c87fc32b6b70"
+  integrity sha512-4stJMkWBySGmd4G48jQwHK+VzgDg2w7NBC4AzokYqv6cVL69XoTF4pqp+1Mke+9E/64JhA6+TuMZuiyOATBXvA==
   dependencies:
     "@babel/code-frame" "^7.16.0"
     "@typescript-eslint/parser" "8.38.0"
     "@typescript-eslint/visitor-keys" "8.38.0"
     flow-enums-runtime "^0.0.6"
-    flow-eslint "0.346.0"
-    flow-estree "0.346.0"
-    flow-parser "0.346.0"
-    flow-transform "0.346.0"
+    flow-eslint "0.348.0"
+    flow-estree "0.348.0"
+    flow-parser "0.348.0"
+    flow-transform "0.348.0"
     typescript "5.3.2"
 
-flow-bin@^0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.346.0.tgz#d824a96791f4e0e897e080c21ef073265bd66398"
-  integrity sha512-mywlFpKg7/piahf0TS8vWZPDNNMbVY7ZXMIuicqJ0lTiD+jJgib1dFZ1Ka2ULd58lCHXSmWtCmrfAtLeg+TJzA==
+flow-bin@^0.349.0:
+  version "0.349.0"
+  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.349.0.tgz#d4c4f91d08239b7b32b2371ab575d5702bcf000b"
+  integrity sha512-8niH50fEOAYYcWhmC25sMREMb7NZtNsSc//XdTHwtGJFugRFQfcMcR755b8oors9Wj49ymfohZn6CZ9V2528IQ==
 
 flow-enums-runtime@^0.0.6:
   version "0.0.6"
   resolved "https://registry.yarnpkg.com/flow-enums-runtime/-/flow-enums-runtime-0.0.6.tgz#5bb0cd1b0a3e471330f4d109039b7eba5cb3e787"
   integrity sha512-3PYnM29RFXwvAN6Pc/scUfkI7RwhQ/xqyLUyPNlXUp9S40zI8nup9tUSrTLSVnWGBN38FNiGWbwZOB6uR4OGdw==
 
-flow-eslint@0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-eslint/-/flow-eslint-0.346.0.tgz#9982c1c7021b9b92f3b779ff7de58cff1de3c352"
-  integrity sha512-aN+32v1U9cogMZMiMRvMEAUzTb6YVhNU4/QXPf4nJ4SIbQF7lxXQXksd8R9K/hhfyI82ScMrl50jvp/UQ7vhPQ==
+flow-eslint@0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-eslint/-/flow-eslint-0.348.0.tgz#2645f9dbd09dcbc6faaf134db64f766eba50a8eb"
+  integrity sha512-17mlLYEUHmZeI+LuVz/wmCEqT+nfgZpyyIW8taic9fmbN5PNdEyEi6hcTsdYlLYNLXsx2gMM7sqKTRxcbYxOHQ==
   dependencies:
     esrecurse "^4.3.0"
-    flow-estree "0.346.0"
-    flow-parser "0.346.0"
+    flow-estree "0.348.0"
+    flow-parser "0.348.0"
 
 flow-estree@0.336.0:
   version "0.336.0"
   resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.336.0.tgz#e9e90c68ac69b078b2d167588e47a11e5d240d86"
   integrity sha512-0VaGWHJourzh88otU5bVJ4Z/oIsD+R6yaeR0Q8t8dezsKQI/RLi5m3fNzkiLYLhJ+YwM3JRSKlOqGplOI5Yo3w==
 
-flow-estree@0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.346.0.tgz#5c3c3f67cb5e6163fe8a48d91104cb9fd814d433"
-  integrity sha512-N8JA91oKiEYz73t+kHtDHMYvHjHJXQDrl6PEItAmc1ejujzEGiWSV8KE4QDFt/HVp6aehCdngR7Ctmx5OhKp6g==
+flow-estree@0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.348.0.tgz#b3c18e4340334f07e74ab2b8e1675900b833ddc5"
+  integrity sha512-LKUP6beqGQheiSjnpbEwjr/OygqeXq050y1uNRFjhNrts0dR/t3LfBRBjkRm7RanDUwJemZkWCphaW+7t0c2EA==
 
 flow-parser@0.336.0:
   version "0.336.0"
@@ -4897,35 +4920,35 @@ flow-parser@0.336.0:
   dependencies:
     flow-estree "0.336.0"
 
-flow-parser@0.346.0, flow-parser@^0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.346.0.tgz#ea306b0351384afddaf5995b5b5c3207cd46922c"
-  integrity sha512-rKC1hda4ovqMg0Fcw8eEd3W69eZVnZdOMeJooJekxgiC8Bf7S99nkESzaLXjLk8sjDnIRWTdVqZ0dGVnlC9+UA==
+flow-parser@0.348.0, flow-parser@^0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.348.0.tgz#3a0f138a93a9f4a254cc74f925ec8e52a7ee92be"
+  integrity sha512-vJzytWSq6fszUHa5Jsj5c8lgvYFiep5z27jq84WxA9kMyaVYtesivci3IrYV/HAKHgcpp1a3tow0wLNMtHfxQw==
   dependencies:
-    flow-estree "0.346.0"
+    flow-estree "0.348.0"
 
-flow-remove-types@^2.346.0:
-  version "2.346.0"
-  resolved "https://registry.yarnpkg.com/flow-remove-types/-/flow-remove-types-2.346.0.tgz#c1937468940c610f5eeb81d8977e670252ff009e"
-  integrity sha512-1qldcFJGXGPJtbfsjzBqaJnlx70jrQ+xzPQkneytEHkn4Fv4pBkouP+boNXgm5A09vml3wWLjHX/YXab8ulUJw==
+flow-remove-types@^2.348.0:
+  version "2.348.0"
+  resolved "https://registry.yarnpkg.com/flow-remove-types/-/flow-remove-types-2.348.0.tgz#b5247253271ff459455fa4668c03584705e90e41"
+  integrity sha512-1UsIgkAtWqiVu+WB9AVtP7SnkJNPYiROkQpzyJKyD6ArYeIlDENT2h6Rs+LEr23Howy/3GEUuzqfWV9/QYHXZg==
   dependencies:
     flow-enums-runtime "^0.0.6"
-    flow-parser "^0.346.0"
+    flow-parser "^0.348.0"
     pirates "^3.0.2"
     source-map-support "^0.5.21"
     vlq "^0.2.1"
 
-flow-transform@0.346.0:
-  version "0.346.0"
-  resolved "https://registry.yarnpkg.com/flow-transform/-/flow-transform-0.346.0.tgz#998ced038d205662ea1530fba439aad75e3bd8ba"
-  integrity sha512-ASeFtvNgRMLVHNsjNRqCVaST19/EzTf0ln+/SCIwtHpt5+hIzyW3LDzTDsfLsChJJ1xMx15spGXq6qHpOQh2kQ==
+flow-transform@0.348.0:
+  version "0.348.0"
+  resolved "https://registry.yarnpkg.com/flow-transform/-/flow-transform-0.348.0.tgz#39d31f9091bff3f41339464fb752092c4354bcc4"
+  integrity sha512-bJGQ7LEAWYZMdUdD9nRTrAHF5PDPHVEQTLlNOIx4PmxXlFueK9lUSk5kWR6hvFSlPveFDPqi1M4a37GHFNt1Ag==
   dependencies:
     "@babel/code-frame" "^7.16.0"
     esquery "^1.4.0"
     flow-enums-runtime "^0.0.6"
-    flow-eslint "0.346.0"
-    flow-estree "0.346.0"
-    flow-parser "0.346.0"
+    flow-eslint "0.348.0"
+    flow-estree "0.348.0"
+    flow-parser "0.348.0"
     string-width "4.2.3"
 
 for-each@^0.3.3:

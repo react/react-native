@@ -275,20 +275,10 @@ describe('<Text>', () => {
     });
 
     describe('numberOfLines', () => {
-      let originalConsoleError = null;
-
-      afterEach(() => {
-        if (originalConsoleError != null) {
-          // $FlowExpectedError[cannot-write]
-          console.error = originalConsoleError;
-          originalConsoleError = null;
-        }
-      });
+      afterEach(() => jest.restoreAllMocks());
 
       it(`doesn't allow negative numbers`, () => {
-        originalConsoleError = console.error;
-        // $FlowExpectedError[cannot-write]
-        console.error = jest.fn();
+        jest.spyOn(console, 'error').mockImplementation(() => {});
 
         const root = Fantom.createRoot();
 
@@ -1688,6 +1678,50 @@ describe('<Text>', () => {
         .getRenderedOutput({props: ['fontVariant']})
         .toJSONObject().props.fontVariant;
       expect(fontVariant).toContain('small-caps');
+    });
+
+    it('applies numeric fontWeight and verticalAlign from nested style arrays and honors undefined overrides', () => {
+      const root = Fantom.createRoot();
+
+      Fantom.runTask(() => {
+        root.render(
+          <Text
+            style={[
+              false,
+              null,
+              [{fontWeight: 700, verticalAlign: 'middle'}],
+              {fontWeight: undefined},
+            ]}>
+            {TEST_TEXT}
+          </Text>,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['fontWeight', 'textAlignVertical']})
+          .toJSX(),
+      ).toEqual(
+        <rn-paragraph textAlignVertical="center">{TEST_TEXT}</rn-paragraph>,
+      );
+
+      Fantom.runTask(() => {
+        root.render(
+          <Text style={[false, [{fontWeight: 600}], {verticalAlign: 'bottom'}]}>
+            {TEST_TEXT}
+          </Text>,
+        );
+      });
+
+      expect(
+        root
+          .getRenderedOutput({props: ['fontWeight', 'textAlignVertical']})
+          .toJSX(),
+      ).toEqual(
+        <rn-paragraph fontWeight="600" textAlignVertical="bottom">
+          {TEST_TEXT}
+        </rn-paragraph>,
+      );
     });
   });
 

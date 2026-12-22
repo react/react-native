@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
@@ -24,7 +25,8 @@ const FANTOM_TEST_NAME_SUFFIX = new RegExp(
   `-itest${FANTOM_TEST_FILE_EXTENSION}$`,
 );
 
-function isFantomTestFile(filename /*: string */) /*: boolean */ {
+/** @type {(filename: string) => boolean} */
+function isFantomTestFile(filename) {
   // Jest matches `testRegex` against a Windows path by rewriting its `/`.
   const normalizedFilename = filename.replaceAll('\\', '/');
   return (
@@ -34,7 +36,8 @@ function isFantomTestFile(filename /*: string */) /*: boolean */ {
   );
 }
 
-function getFantomTestName(testPath /*: string */) /*: string */ {
+/** @type {(testPath: string) => string} */
+function getFantomTestName(testPath) {
   return path.basename(testPath).replace(FANTOM_TEST_NAME_SUFFIX, '');
 }
 

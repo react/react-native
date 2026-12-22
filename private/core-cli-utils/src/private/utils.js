@@ -4,22 +4,22 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
-/*::
-import type {Task} from './types';
-*/
-
 const execa = require('execa');
 const os = require('node:os');
 
-function task /*:: <R> */(
-  order /*: number */,
-  label /*: string */,
-  action /*: Task<R>['action'] */,
-) /*: Task<R> */ {
+/**
+ * @type {<R>(
+ *   order: number,
+ *   label: string,
+ *   action: import('./types').Task<R>['action'],
+ * ) => import('./types').Task<R>}
+ */
+function task(order, label, action) {
   return {
     action,
     label,
@@ -30,21 +30,17 @@ function task /*:: <R> */(
 const isWindows = os.platform() === 'win32';
 const isMacOS = os.platform() === 'darwin';
 
-const toPascalCase = (label /*: string */) /*: string */ =>
+/** @type {(label: string) => string} */
+const toPascalCase = label =>
   label.length === 0 ? '' : label[0].toUpperCase() + label.slice(1);
 
-/*::
-type PathCheckResult = {
-  found: boolean,
-  dep: string,
-  description: string,
-};
-*/
-
-function isOnPath(
-  dep /*: string */,
-  description /*: string */,
-) /*: PathCheckResult */ {
+/**
+ * @type {(
+ *   dep: string,
+ *   description: string,
+ * ) => import('./types').PathCheckResult}
+ */
+function isOnPath(dep, description) {
   const cmd = isWindows ? ['where', [dep]] : ['command', ['-v', dep]];
   try {
     return {
@@ -61,9 +57,8 @@ function isOnPath(
   }
 }
 
-function assertDependencies(
-  ...deps /*: ReadonlyArray<ReturnType<typeof isOnPath>> */
-) {
+/** @type {(...deps: ReadonlyArray<ReturnType<typeof isOnPath>>) => void} */
+function assertDependencies(...deps) {
   for (const {found, dep, description} of deps) {
     if (!found) {
       throw new Error(`"${dep}" not found, ${description}`);

@@ -1369,7 +1369,7 @@ declare class HTMLCollection<out Elem extends HTMLElement> {
   item(nameOrIndex?: any, optionalIndex?: any): Elem | null;
   namedItem(name: string): Elem | null;
   // $FlowFixMe[incompatible-variance]
-  [index: number | string]: Elem;
+  [index: number]: Elem;
 }
 
 // from https://www.w3.org/TR/custom-elements/#extensions-to-document-interface-to-register
@@ -5510,9 +5510,7 @@ declare class HTMLSelectElement extends HTMLElement {
   setCustomValidity(error: string): void;
 }
 
-// $FlowFixMe[incompatible-variance]
 declare class HTMLOptionsCollection extends HTMLCollection<HTMLOptionElement> {
-  // $FlowFixMe[incompatible-type]
   selectedIndex: number;
   add(
     element: HTMLOptionElement | HTMLOptGroupElement,

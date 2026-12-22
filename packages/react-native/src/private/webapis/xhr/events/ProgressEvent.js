@@ -16,6 +16,7 @@
 import type {EventInit} from '../../dom/events/Event';
 
 import Event from '../../dom/events/Event';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 
 export interface ProgressEventInit extends EventInit {
   readonly lengthComputable: boolean;
@@ -51,3 +52,5 @@ export default class ProgressEvent extends Event {
     return this._total;
   }
 }
+
+setWebInterfaceToStringTag(ProgressEvent.prototype, 'ProgressEvent');

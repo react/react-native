@@ -11,7 +11,7 @@
 
 #include "SchedulerPriorityUtils.h"
 
-#include <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
+#include <ReactCommon/RuntimeExecutorSyncUtils.h>
 #include <cxxreact/TraceSection.h>
 #include <react/renderer/consistency/ScopedShadowTreeRevisionLock.h>
 #include <utility>

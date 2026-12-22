@@ -74,6 +74,7 @@ if (__DEV__) {
   let consoleWarnImpl: (...args: Array<unknown>) => void;
 
   let isLogBoxInstalled: boolean = false;
+  let isExceptionListenerRegistered: boolean = false;
 
   LogBox = {
     install(): void {
@@ -83,12 +84,19 @@ if (__DEV__) {
 
       isLogBoxInstalled = true;
 
-      if (global.RN$registerExceptionListener != null) {
+      if (
+        !isExceptionListenerRegistered &&
+        global.RN$registerExceptionListener != null
+      ) {
+        isExceptionListenerRegistered = true;
         global.RN$registerExceptionListener(
           (
             error: ExtendedExceptionData & {preventDefault: () => unknown, ...},
           ) => {
-            if (global.RN$isRuntimeReady?.() || !error.isFatal) {
+            if (
+              isLogBoxInstalled &&
+              (global.RN$isRuntimeReady?.() || !error.isFatal)
+            ) {
               error.preventDefault();
               addException(error);
             }
@@ -139,6 +147,7 @@ if (__DEV__) {
       // Before uninstalling: original > LogBox > OtherErrorHandler
       // After uninstalling:  original > LogBox (noop) > OtherErrorHandler
       consoleWarnImpl = originalConsoleWarn;
+      RCTLog.setWarningHandler(originalConsoleWarn);
     },
 
     isInstalled(): boolean {

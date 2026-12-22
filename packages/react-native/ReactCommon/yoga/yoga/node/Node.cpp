@@ -265,17 +265,8 @@ void Node::setLayoutLastOwnerDirection(Direction direction) {
   layout_.lastOwnerDirection = direction;
 }
 
-void Node::setLayoutComputedFlexBasis(const FloatOptional computedFlexBasis) {
-  layout_.computedFlexBasis = computedFlexBasis;
-}
-
 void Node::setLayoutPosition(float position, PhysicalEdge edge) {
   layout_.setPosition(edge, position);
-}
-
-void Node::setLayoutComputedFlexBasisGeneration(
-    uint32_t computedFlexBasisGeneration) {
-  layout_.computedFlexBasisGeneration = computedFlexBasisGeneration;
 }
 
 void Node::setLayoutMeasuredDimension(
@@ -375,8 +366,22 @@ FloatOptional Node::resolveFlexBasis(
     FlexDirection flexDirection,
     float referenceLength,
     float ownerWidth) const {
-  FloatOptional value = processFlexBasis().resolve(referenceLength);
-  if (style_.boxSizing() == BoxSizing::BorderBox) {
+  return resolveProcessedFlexBasis(
+      processFlexBasis(),
+      direction,
+      flexDirection,
+      referenceLength,
+      ownerWidth);
+}
+
+FloatOptional Node::resolveProcessedFlexBasis(
+    Style::SizeLength flexBasis,
+    Direction direction,
+    FlexDirection flexDirection,
+    float referenceLength,
+    float ownerWidth) const {
+  FloatOptional value = flexBasis.resolve(referenceLength);
+  if (style_.boxSizing() == BoxSizing::BorderBox || value.isUndefined()) {
     return value;
   }
 

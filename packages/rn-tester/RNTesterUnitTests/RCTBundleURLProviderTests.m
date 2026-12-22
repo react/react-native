@@ -154,4 +154,68 @@ static NSURL *ipPortBundleURL(void)
   XCTAssertEqualObjects(URL, mainBundleURL());
 }
 
+- (void)stubAsyncPackagerStatus:(id)classMock isRunning:(BOOL)isRunning
+{
+  OCMStub([classMock isPackagerRunningAsync:[OCMArg any]
+                                     scheme:[OCMArg any]
+                                 completion:([OCMArg invokeBlockWithArgs:@(isRunning), nil])]);
+  OCMStub([classMock isPackagerRunningAsync:[OCMArg any] completion:([OCMArg invokeBlockWithArgs:@(isRunning), nil])]);
+}
+
+- (void)testAsyncLaunchArgumentLocationIsKeptWhenPackagerDoesNotAnswer
+{
+  id classMock = OCMClassMock([RCTBundleURLProvider class]);
+  [self stubAsyncPackagerStatus:classMock isRunning:NO];
+  NSMutableDictionary<NSString *, id> *launchArguments = [_launchArguments mutableCopy];
+  launchArguments[@"RCT_jsLocation"] = @"192.168.1.1:8099";
+  [self replaceLaunchArguments:launchArguments];
+  RCTBundleURLProvider *settings = [RCTBundleURLProvider sharedSettings];
+  settings.jsLocation = nil;
+
+  __block NSString *hostPort = nil;
+  [settings packagerServerHostPortWithCompletion:^(NSString *resolvedHostPort) {
+    hostPort = resolvedHostPort;
+  }];
+
+  XCTAssertEqualObjects(hostPort, @"192.168.1.1:8099");
+}
+
+- (void)testAsyncSavedLocationGivesWayWhenPackagerDoesNotAnswer
+{
+  id classMock = OCMClassMock([RCTBundleURLProvider class]);
+  [self stubAsyncPackagerStatus:classMock isRunning:NO];
+  RCTBundleURLProvider *settings = [RCTBundleURLProvider sharedSettings];
+  settings.jsLocation = @"192.168.1.1:8099";
+
+  __block BOOL completed = NO;
+  __block NSString *hostPort = @"unset";
+  [settings packagerServerHostPortWithCompletion:^(NSString *resolvedHostPort) {
+    completed = YES;
+    hostPort = resolvedHostPort;
+  }];
+
+  XCTAssertTrue(completed);
+  XCTAssertNil(hostPort);
+}
+
+- (void)testAsyncSavedLocationIsKeptWhenPackagerAnswers
+{
+  id classMock = OCMClassMock([RCTBundleURLProvider class]);
+  [self stubAsyncPackagerStatus:classMock isRunning:YES];
+  RCTBundleURLProvider *settings = [RCTBundleURLProvider sharedSettings];
+  settings.jsLocation = @"192.168.1.1:8099";
+
+  __block NSString *hostPort = nil;
+  [settings packagerServerHostPortWithCompletion:^(NSString *resolvedHostPort) {
+    hostPort = resolvedHostPort;
+  }];
+  __block NSString *host = nil;
+  [settings packagerServerHostWithCompletion:^(NSString *resolvedHost) {
+    host = resolvedHost;
+  }];
+
+  XCTAssertEqualObjects(hostPort, @"192.168.1.1:8099");
+  XCTAssertEqualObjects(host, @"192.168.1.1");
+}
+
 @end

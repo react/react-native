@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<20c14c3d3e61f0bebdaa4c6d27582f48>>
+ * @generated SignedSource<<1b616afed38b2a8dd0c27d51c68f3221>>
  */
 
 /**
@@ -35,10 +35,6 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool cdpInteractionMetricsEnabled() override {
     return false;
-  }
-
-  bool cxxNativeAnimatedEnabled() override {
-    return true;
   }
 
   bool deferPreparedLayoutReactTagsToMountAndroid() override {
@@ -82,7 +78,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableBridgelessArchitecture() override {
@@ -129,6 +125,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
+    return false;
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     return false;
   }
@@ -149,7 +149,15 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableIOSTextStorageWithoutNotifications() override {
+    return true;
+  }
+
   bool enableIOSViewClipToPaddingBox() override {
+    return false;
+  }
+
+  bool enableIOSViewNativeUniformBorder() override {
     return false;
   }
 
@@ -174,7 +182,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImperativeEvents() override {
-    return false;
+    return true;
   }
 
   bool enableImperativeFocus() override {
@@ -225,7 +233,15 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
+    return false;
+  }
+
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
+    return false;
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
     return false;
   }
 
@@ -357,6 +373,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool serializeModalPresentationIOS() override {
+    return false;
+  }
+
   bool shouldPressibilityUseW3CPointerEventsForHover() override {
     return false;
   }
@@ -399,6 +419,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool useFabricInterop() override {
     return true;
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    return false;
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {

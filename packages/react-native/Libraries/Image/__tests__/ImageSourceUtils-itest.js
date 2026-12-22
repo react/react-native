@@ -12,13 +12,8 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 const {getImageSourcesFromImageProps} = require('../ImageSourceUtils');
 
-const originalConsoleWarn = console.warn;
-
 describe('ImageSourceUtils', () => {
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('source prop provided', () => {
     const imageProps = {source: require('./img/img1.png')};
@@ -242,9 +237,7 @@ describe('ImageSourceUtils', () => {
   });
 
   it('should warn when an unsupported scale is provided in srcSet', () => {
-    const mockWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockWarn;
+    const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     let uri1 = 'uri1';
     let scale1 = '300w';
 

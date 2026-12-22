@@ -7,7 +7,6 @@
 
 #include "UIManager.h"
 
-#include <cxxreact/JSExecutor.h>
 #include <cxxreact/TraceSection.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -129,25 +128,26 @@ std::shared_ptr<ShadowNode> UIManager::cloneNode(
   auto props = ShadowNodeFragment::propsPlaceholder();
   if (!rawProps.isEmpty()) {
     std::optional<folly::dynamic> finalProps;
-    if (auto* holder = family.getNativePropsHolder(); holder != nullptr) {
-      std::lock_guard<std::mutex> lock(holder->mutex);
-      if (holder->nativeProps != nullptr) {
-        // 1. update the native props.
+    {
+      std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+      if (family.nativeProps_DEPRECATED != nullptr) {
+        // 1. update the nativeProps_DEPRECATED props.
         //
         // In this step, we want the most recent value for the props
         // managed by setNativeProps.
         // Values in `rawProps` patch (take precedence over)
-        // `nativeProps`. For example, if both `nativeProps` and `rawProps`
-        // contain key 'A'. Value from `rawProps` overrides what was
-        // previously in `nativeProps`. Notice that the `nativeProps` patch
-        // will not get more props from `rawProps`: if the key is not present
-        // in `nativeProps`, it will not be added.
+        // `nativeProps_DEPRECATED`. For example, if both
+        // `nativeProps_DEPRECATED` and `rawProps` contain key 'A'.
+        // Value from `rawProps` overrides what was previously in
+        // `nativeProps_DEPRECATED`. Notice that the `nativeProps_DEPRECATED`
+        // patch will not get more props from `rawProps`: if the key is not
+        // present in `nativeProps_DEPRECATED`, it will not be added.
         //
-        // The result of this operation is the new `nativeProps`.
-        holder->nativeProps =
+        // The result of this operation is the new `nativeProps_DEPRECATED`.
+        family.nativeProps_DEPRECATED =
             std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
                 mergeDynamicProps(
-                    holder->nativeProps->props, // source
+                    family.nativeProps_DEPRECATED->props, // source
                     (folly::dynamic)rawProps, // patch
                     NullValueStrategy::Ignore));
 
@@ -161,7 +161,7 @@ std::shared_ptr<ShadowNode> UIManager::cloneNode(
         // We use these finalProps as source of truth for the component.
         finalProps = mergeDynamicProps(
             (folly::dynamic)rawProps, // source
-            holder->nativeProps->props, // patch
+            family.nativeProps_DEPRECATED->props, // patch
             NullValueStrategy::Override);
       }
     }
@@ -266,7 +266,15 @@ void UIManager::startSurface(
 void UIManager::startEmptySurface(
     ShadowTree::Unique&& shadowTree) const noexcept {
   TraceSection s("UIManager::startEmptySurface");
+  auto surfaceId = shadowTree->getSurfaceId();
   shadowTreeRegistry_.add(std::move(shadowTree));
+
+  shadowTreeRegistry_.visit(
+      surfaceId, [delegate = delegate_](const ShadowTree& shadowTree) {
+        if (delegate != nullptr) {
+          delegate->uiManagerDidStartSurface(shadowTree);
+        }
+      });
 }
 
 void UIManager::setSurfaceProps(
@@ -468,20 +476,20 @@ void UIManager::setNativeProps_DEPRECATED(
     RawProps rawProps) const {
   auto& family = shadowNode->getFamily();
   {
-    auto& holder = family.getOrCreateNativePropsHolder();
-    std::lock_guard<std::mutex> lock(holder.mutex);
-    if (holder.nativeProps) {
-      // Values in `rawProps` patch (take precedence over) `nativeProps`. For
-      // example, if both `nativeProps` and `rawProps` contain key 'A'. Value
-      // from `rawProps` overrides what was previously in `nativeProps`.
-      holder.nativeProps =
+    std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+    if (family.nativeProps_DEPRECATED) {
+      // Values in `rawProps` patch (take precedence over)
+      // `nativeProps_DEPRECATED`. For example, if both
+      // `nativeProps_DEPRECATED` and `rawProps` contain key 'A'. Value from
+      // `rawProps` overrides what was previously in `nativeProps_DEPRECATED`.
+      family.nativeProps_DEPRECATED =
           std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
               mergeDynamicProps(
-                  holder.nativeProps->props,
+                  family.nativeProps_DEPRECATED->props,
                   (folly::dynamic)rawProps,
                   NullValueStrategy::Override));
     } else {
-      holder.nativeProps =
+      family.nativeProps_DEPRECATED =
           std::make_unique<ShadowNodeFamily::NativeProps_DEPRECATED>(
               (folly::dynamic)rawProps);
     }

@@ -17,6 +17,7 @@ ESLintTester.setDefaultConfig({
   parserOptions: {
     requireConfigFile: false,
     ecmaVersion: 6,
+    flow: 'all',
     sourceType: 'module',
     babelOptions: {
       presets: [require.resolve('flow-parser/babel-plugin')],

@@ -12,6 +12,7 @@
 
 import type {BlobOptions} from './BlobTypes';
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import Blob from './Blob';
 
 const invariant = require('invariant');
@@ -54,5 +55,7 @@ class File extends Blob {
     return this.data.lastModified || 0;
   }
 }
+
+setWebInterfaceToStringTag(File.prototype, 'File');
 
 export default File;

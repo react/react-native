@@ -286,9 +286,15 @@ class YG_EXPORT Node : public ::YGNode {
   void setDirty(bool isDirty);
   void setChildren(const std::vector<Node*>& children);
   void setLayoutLastOwnerDirection(Direction direction);
-  void setLayoutComputedFlexBasis(FloatOptional computedFlexBasis);
+  void setLayoutComputedFlexBasis(FloatOptional computedFlexBasis) {
+    layout_.computedFlexBasis = computedFlexBasis;
+  }
+
   void setLayoutComputedFlexBasisGeneration(
-      uint32_t computedFlexBasisGeneration);
+      uint32_t computedFlexBasisGeneration) {
+    layout_.computedFlexBasisGeneration = computedFlexBasisGeneration;
+  }
+
   void setLayoutMeasuredDimension(float measuredDimension, Dimension dimension);
   void setLayoutHadOverflow(bool hadOverflow);
   void setLayoutDimension(float lengthValue, Dimension dimension);
@@ -302,6 +308,12 @@ class YG_EXPORT Node : public ::YGNode {
   // Other methods
   Style::SizeLength processFlexBasis() const;
   FloatOptional resolveFlexBasis(
+      Direction direction,
+      FlexDirection flexDirection,
+      float referenceLength,
+      float ownerWidth) const;
+  FloatOptional resolveProcessedFlexBasis(
+      Style::SizeLength flexBasis,
       Direction direction,
       FlexDirection flexDirection,
       float referenceLength,

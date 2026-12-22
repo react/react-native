@@ -9,6 +9,8 @@
 
 // @flow
 const {log, sleep} = require('./utils');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const SLEEP_S = 60; // 1 minute
 const MAX_RETRIES = 90; // 90 attempts. Waiting between attempt: 1 min. Total time: 90 min.
@@ -33,6 +35,32 @@ const ARTIFACT_CLASSIFIERS = [
   'reactnative-dependencies-headers-release',
 ];
 
+function artifactFilenames(version /*: string */) /*: Array<string> */ {
+  return [
+    `${ARTIFACT_NAME}${version}.pom`,
+    ...ARTIFACT_CLASSIFIERS.map(
+      classifier => `${ARTIFACT_NAME}${version}-${classifier}.tar.gz`,
+    ),
+  ];
+}
+
+function verifyArtifactsAreOnMavenLocal(
+  version /*: string */,
+  repository /*: string */,
+) /*: void */ {
+  const directory = path.join(
+    repository,
+    'com/facebook/react/react-native-artifacts',
+    version,
+  );
+  for (const filename of artifactFilenames(version)) {
+    const artifact = path.join(directory, filename);
+    if (!fs.existsSync(artifact) || !fs.statSync(artifact).isFile()) {
+      throw new Error(`Missing local Maven artifact: ${artifact}`);
+    }
+  }
+}
+
 async function verifyArtifactsAreOnMaven(
   version /*: string */,
   retries /*: number */ = MAX_RETRIES,
@@ -41,13 +69,9 @@ async function verifyArtifactsAreOnMaven(
     version = version.substring(1);
   }
 
-  const urls = [
-    `${ARTIFACT_URL}${version}/${ARTIFACT_NAME}${version}.pom`,
-    ...ARTIFACT_CLASSIFIERS.map(
-      classifier =>
-        `${ARTIFACT_URL}${version}/${ARTIFACT_NAME}${version}-${classifier}.tar.gz`,
-    ),
-  ];
+  const urls = artifactFilenames(version).map(
+    filename => `${ARTIFACT_URL}${version}/${filename}`,
+  );
   for (let currentAttempt = 1; currentAttempt <= retries; currentAttempt++) {
     let missingUrl = null;
     for (const url of urls) {
@@ -82,4 +106,4 @@ async function verifyArtifactsAreOnMaven(
   process.exit(1);
 }
 
-module.exports = {verifyArtifactsAreOnMaven};
+module.exports = {verifyArtifactsAreOnMaven, verifyArtifactsAreOnMavenLocal};

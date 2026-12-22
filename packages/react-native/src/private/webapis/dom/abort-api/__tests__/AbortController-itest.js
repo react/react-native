@@ -259,9 +259,8 @@ describe('AbortController', () => {
 
     it("should throw a TypeError if 'this' is not an AbortController object", () => {
       expect(() => {
-        /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
-         * unsoundness in flow */
-        controller.abort.call({});
+        // $FlowExpectedError[incompatible-type] testing an invalid receiver
+        (controller.abort as () => void).call({});
       }).toThrow(
         "Expected 'this' to be an 'AbortController' object, but got object",
       );

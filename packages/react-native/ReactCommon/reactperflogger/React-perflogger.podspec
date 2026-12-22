@@ -19,6 +19,9 @@ end
 header_search_paths = [
   "\"$(PODS_TARGET_SRCROOT)/..\""
 ]
+if ENV['RCT_ENABLE_PERFETTO'] == '1'
+  header_search_paths << "\"${PODS_ROOT}/hermes-engine/destroot/include\""
+end
 
 Pod::Spec.new do |s|
   s.name                   = "React-perflogger"
@@ -42,6 +45,13 @@ Pod::Spec.new do |s|
 
   s.dependency "React-cxxstableapi"
   add_dependency(s, "React-timing")
+
+  if ENV['RCT_ENABLE_PERFETTO'] == '1'
+    s.dependency "perfetto"
+    # The Perfetto data sources sample JavaScript with the Hermes sampling profiler.
+    s.dependency "hermes-engine"
+    s.dependency "React-jsi"
+  end
 
   mark_as_react_native_build(s)
 end

@@ -226,9 +226,16 @@ folly::dynamic ImageProps::getDiffProps(const Props* prevProps) const {
     for (const auto& source : sources) {
       sourcesArray.push_back(toDynamic(source));
     }
-    // Matches Image.android.js, which sends the first source's headers.
+    // Image.android.js sends the first source's headers only when it has
+    // some. ReactImageManager ignores null headers, so an empty map clears the
+    // previous source's, and ReactVitoImageView builds a separate network
+    // request for any non-null headers, so a source without them gets none.
     if (!sources.empty()) {
-      result["headers"] = sourcesArray[0]["headers"];
+      bool previousHadHeaders =
+          !oldProps->sources.empty() && !oldProps->sources[0].headers.empty();
+      if (!sources[0].headers.empty() || previousHadHeaders) {
+        result["headers"] = sourcesArray[0]["headers"];
+      }
     }
     result["source"] = sourcesArray;
   }

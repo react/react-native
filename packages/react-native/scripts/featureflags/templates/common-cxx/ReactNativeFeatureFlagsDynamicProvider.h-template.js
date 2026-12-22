@@ -12,8 +12,8 @@ import type {FeatureFlagDefinitions} from '../../types';
 
 import {
   DO_NOT_MODIFY_COMMENT,
-  getCxxFollyDynamicAccessorFromDefaultValue,
   getCxxTypeFromDefaultValue,
+  getCxxValueFromFollyDynamic,
 } from '../../utils';
 import signedsource from 'signedsource';
 
@@ -67,7 +67,7 @@ ${Object.entries(definitions.common)
       )} ${flagName}() override {
     auto value = values_["${flagName}"];
     if (!value.isNull()) {
-      return value.${getCxxFollyDynamicAccessorFromDefaultValue(flagConfig.defaultValue)}();
+      return ${getCxxValueFromFollyDynamic(flagConfig.defaultValue, 'value')};
     }
 
     return ReactNativeFeatureFlagsDefaults::${flagName}();

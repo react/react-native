@@ -9,67 +9,27 @@
  */
 
 import type {EventConfig} from '../../../Libraries/Animated/AnimatedEvent';
-import type {
-  AnimationConfig,
-  EndCallback,
-} from '../../../Libraries/Animated/animations/Animation';
+import type {AnimationConfig} from '../../../Libraries/Animated/animations/Animation';
 import type {
   AnimatedNodeConfig,
   EventMapping,
 } from '../../../Libraries/Animated/NativeAnimatedModule';
-import type {Spec as NativeAnimatedTurboModuleSpec} from '../../../Libraries/Animated/NativeAnimatedTurboModule';
 import type {Node} from '../../../Libraries/Renderer/shims/ReactNativeTypes';
-import type {EventSubscription} from '../../../Libraries/vendor/emitter/EventEmitter';
 
-import NativeAnimatedNonTurboModule from '../../../Libraries/Animated/NativeAnimatedModule';
-import NativeAnimatedTurboModule from '../../../Libraries/Animated/NativeAnimatedTurboModule';
+import NativeAnimatedModule from '../../../Libraries/Animated/NativeAnimatedModule';
 import NativeEventEmitter from '../../../Libraries/EventEmitter/NativeEventEmitter';
-import RCTDeviceEventEmitter from '../../../Libraries/EventEmitter/RCTDeviceEventEmitter';
 import Platform from '../../../Libraries/Utilities/Platform';
 import * as ReactNativeFeatureFlags from '../featureflags/ReactNativeFeatureFlags';
 import invariant from 'invariant';
 import nullthrows from 'nullthrows';
-
-interface NativeAnimatedModuleSpec extends NativeAnimatedTurboModuleSpec {
-  // connectAnimatedNodeToShadowNodeFamily is available only in NativeAnimatedNonTurboModule
-  readonly connectAnimatedNodeToShadowNodeFamily?: (
-    nodeTag: number,
-    // $FlowExpectedError[unclear-type].
-    shadowNode: any,
-  ) => void;
-}
-
-// TODO T69437152 @petetheheat - Delete this fork when Fabric ships to 100%.
-const NativeAnimatedModule: ?NativeAnimatedModuleSpec =
-  NativeAnimatedNonTurboModule ?? NativeAnimatedTurboModule;
 
 let __nativeAnimatedNodeTagCount = 1; /* used for animated nodes */
 let __nativeAnimationIdCount = 1; /* used for started animations */
 
 let nativeEventEmitter;
 
-const waitingForQueuedOperations = new Set<string>();
-let queueOperations = false;
 const queue: Array<() => void> = [];
-const singleOpQueue: Array<unknown> = [];
-
-const isSingleOpBatching =
-  Platform.OS === 'android' &&
-  NativeAnimatedModule?.queueAndExecuteBatchedOperations != null &&
-  !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
 let flushQueueVersion = 0;
-
-const eventListenerGetValueCallbacks: {
-  [key: number]: (value: number) => void,
-} = {};
-const eventListenerAnimationFinishedCallbacks: {
-  [key: number]: EndCallback,
-} = {};
-let globalEventEmitterGetValueListener: ?EventSubscription = null;
-let globalEventEmitterAnimationFinishedListener: ?EventSubscription = null;
-
-const shouldSignalBatch: boolean =
-  ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
 
 // Schedules a flush after the current batch, replacing any pending flush.
 function scheduleQueueFlush(): void {
@@ -89,30 +49,29 @@ function scheduleQueueFlush(): void {
 
 function createNativeOperations(): NonNullable<typeof NativeAnimatedModule> {
   const methodNames = [
-    'createAnimatedNode', // 1
-    'updateAnimatedNodeConfig', // 2
-    'getValue', // 3
-    'startListeningToAnimatedNodeValue', // 4
-    'stopListeningToAnimatedNodeValue', // 5
-    'connectAnimatedNodes', // 6
-    'disconnectAnimatedNodes', // 7
-    'startAnimatingNode', // 8
-    'stopAnimation', // 9
-    'setAnimatedNodeValue', // 10
-    'setAnimatedNodeOffset', // 11
-    'flattenAnimatedNodeOffset', // 12
-    'extractAnimatedNodeOffset', // 13
-    'connectAnimatedNodeToView', // 14
-    'disconnectAnimatedNodeFromView', // 15
-    'restoreDefaultValues', // 16
-    'dropAnimatedNode', // 17
-    'addAnimatedEventToView', // 18
-    'removeAnimatedEventFromView', // 19
-    'addListener', // 20
-    'removeListener', // 21
+    'createAnimatedNode',
+    'updateAnimatedNodeConfig',
+    'getValue',
+    'startListeningToAnimatedNodeValue',
+    'stopListeningToAnimatedNodeValue',
+    'connectAnimatedNodes',
+    'disconnectAnimatedNodes',
+    'startAnimatingNode',
+    'stopAnimation',
+    'setAnimatedNodeValue',
+    'setAnimatedNodeOffset',
+    'flattenAnimatedNodeOffset',
+    'extractAnimatedNodeOffset',
+    'connectAnimatedNodeToView',
+    'disconnectAnimatedNodeFromView',
+    'restoreDefaultValues',
+    'dropAnimatedNode',
+    'addAnimatedEventToView',
+    'removeAnimatedEventFromView',
+    'addListener',
+    'removeListener',
   ];
   if (
-    ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() &&
     //eslint-disable-next-line
     ReactNativeFeatureFlags.useSharedAnimatedBackend() &&
     NativeAnimatedModule?.connectAnimatedNodeToShadowNodeFamily != null
@@ -124,40 +83,18 @@ function createNativeOperations(): NonNullable<typeof NativeAnimatedModule> {
       ...rest: ReadonlyArray<unknown>
     ) => void,
   } = {};
-  if (isSingleOpBatching) {
-    for (let ii = 0, length = methodNames.length; ii < length; ii++) {
-      const methodName = methodNames[ii];
-      const operationID = ii + 1;
-      nativeOperations[methodName] = (...args) => {
-        // `singleOpQueue` is a flat array of operation IDs and arguments, which
-        // is possible because # arguments is fixed for each operation. For more
-        // details, see `NativeAnimatedModule.queueAndExecuteBatchedOperations`.
-        singleOpQueue.push(operationID, ...args);
-        if (shouldSignalBatch) {
-          scheduleQueueFlush();
-        }
-      };
-    }
-  } else {
-    for (let ii = 0, length = methodNames.length; ii < length; ii++) {
-      const methodName = methodNames[ii];
-      nativeOperations[methodName] = (...args) => {
-        /* $FlowFixMe[prop-missing] Natural Inference rollout. See
-         * https://fburl.com/workplace/6291gfvu */
-        const method = nullthrows(NativeAnimatedModule)[methodName];
-        // If queueing is explicitly on, *or* the queue has not yet
-        // been flushed, use the queue. This is to prevent operations
-        // from being executed out of order.
-        if (queueOperations || queue.length !== 0) {
-          queue.push(() => method(...args));
-        } else if (shouldSignalBatch) {
-          queue.push(() => method(...args));
-          scheduleQueueFlush();
-        } else {
-          method(...args);
-        }
-      };
-    }
+  for (let ii = 0, length = methodNames.length; ii < length; ii++) {
+    const methodName = methodNames[ii];
+    nativeOperations[methodName] = (...args) => {
+      /* $FlowFixMe[prop-missing] Natural Inference rollout. See
+       * https://fburl.com/workplace/6291gfvu */
+      const method = nullthrows(NativeAnimatedModule)[methodName];
+      queue.push(() => method(...args));
+      // A non-empty queue already has a flush scheduled.
+      if (queue.length === 1) {
+        scheduleQueueFlush();
+      }
+    };
   }
   // $FlowExpectedError[incompatible-type] - Dynamism.
   return nativeOperations;
@@ -167,7 +104,7 @@ const NativeOperations = createNativeOperations();
 
 /**
  * Wrappers around NativeAnimatedModule to provide flow and autocomplete support for
- * the native module methods, and automatic queue management on Android
+ * the native module methods, and automatic queue management
  */
 const API = {
   addAnimatedEventToView(
@@ -199,11 +136,6 @@ const API = {
       NativeOperations.createAnimatedNode(tag, config);
     }
   },
-  disableQueue(): void {
-    invariant(NativeAnimatedModule, 'Native animated module is not available');
-
-    scheduleQueueFlush();
-  },
   disconnectAnimatedNodeFromView(nodeTag: number, viewTag: number): void {
     NativeOperations.disconnectAnimatedNodeFromView(nodeTag, viewTag);
   },
@@ -219,66 +151,26 @@ const API = {
   flattenAnimatedNodeOffset(nodeTag: number): void {
     NativeOperations.flattenAnimatedNodeOffset(nodeTag);
   },
-  flushQueue: (isSingleOpBatching
-    ? (): void => {
-        invariant(
-          NativeAnimatedModule,
-          'Native animated module is not available',
-        );
-        flushQueueVersion++;
+  flushQueue(): void {
+    invariant(NativeAnimatedModule, 'Native animated module is not available');
+    flushQueueVersion++;
 
-        if (singleOpQueue.length === 0) {
-          return;
-        }
+    if (queue.length === 0) {
+      return;
+    }
 
-        // Set up event listener for callbacks if it's not set up
-        ensureGlobalEventEmitterListeners();
+    NativeAnimatedModule?.startOperationBatch?.();
 
-        // Single op batching doesn't use callback functions, instead we
-        // use RCTDeviceEventEmitter. This reduces overhead of sending lots of
-        // JSI functions across to native code; but also, TM infrastructure currently
-        // does not support packing a function into native arrays.
-        NativeAnimatedModule?.queueAndExecuteBatchedOperations?.(singleOpQueue);
-        singleOpQueue.length = 0;
-      }
-    : (): void => {
-        invariant(
-          NativeAnimatedModule,
-          'Native animated module is not available',
-        );
-        flushQueueVersion++;
+    for (let q = 0, l = queue.length; q < l; q++) {
+      queue[q]();
+    }
+    queue.length = 0;
 
-        if (queue.length === 0) {
-          return;
-        }
-
-        if (Platform.OS === 'android' || shouldSignalBatch) {
-          NativeAnimatedModule?.startOperationBatch?.();
-        }
-
-        for (let q = 0, l = queue.length; q < l; q++) {
-          queue[q]();
-        }
-        queue.length = 0;
-
-        if (Platform.OS === 'android' || shouldSignalBatch) {
-          NativeAnimatedModule?.finishOperationBatch?.();
-        }
-      }) as () => void,
-  getValue: (isSingleOpBatching
-    ? (tag, saveValueCallback) => {
-        /* $FlowFixMe[constant-condition] Error discovered during Constant
-         * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-        if (saveValueCallback) {
-          eventListenerGetValueCallbacks[tag] = saveValueCallback;
-        }
-        /* $FlowExpectedError[incompatible-type] - `saveValueCallback` is handled
-            differently when `isSingleOpBatching` is enabled. */
-        NativeOperations.getValue(tag);
-      }
-    : (tag, saveValueCallback) => {
-        NativeOperations.getValue(tag, saveValueCallback);
-      }) as NonNullable<typeof NativeAnimatedModule>['getValue'],
+    NativeAnimatedModule?.finishOperationBatch?.();
+  },
+  getValue: ((tag, saveValueCallback) => {
+    NativeOperations.getValue(tag, saveValueCallback);
+  }) as NonNullable<typeof NativeAnimatedModule>['getValue'],
   removeAnimatedEventFromView(
     viewTag: number,
     eventName: string,
@@ -299,34 +191,14 @@ const API = {
   setAnimatedNodeValue(nodeTag: number, value: number): void {
     NativeOperations.setAnimatedNodeValue(nodeTag, value);
   },
-  setWaitingForIdentifier(id: string): void {
-    if (shouldSignalBatch) {
-      return;
-    }
-
-    waitingForQueuedOperations.add(id);
-    queueOperations = true;
-    flushQueueVersion++;
-  },
-  startAnimatingNode: (isSingleOpBatching
-    ? (animationId, nodeTag, config, endCallback) => {
-        /* $FlowFixMe[constant-condition] Error discovered during Constant
-         * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-        if (endCallback) {
-          eventListenerAnimationFinishedCallbacks[animationId] = endCallback;
-        }
-        /* $FlowExpectedError[incompatible-type] - `endCallback` is handled
-            differently when `isSingleOpBatching` is enabled. */
-        NativeOperations.startAnimatingNode(animationId, nodeTag, config);
-      }
-    : (animationId, nodeTag, config, endCallback) => {
-        NativeOperations.startAnimatingNode(
-          animationId,
-          nodeTag,
-          config,
-          endCallback,
-        );
-      }) as NonNullable<typeof NativeAnimatedModule>['startAnimatingNode'],
+  startAnimatingNode: ((animationId, nodeTag, config, endCallback) => {
+    NativeOperations.startAnimatingNode(
+      animationId,
+      nodeTag,
+      config,
+      endCallback,
+    );
+  }) as NonNullable<typeof NativeAnimatedModule>['startAnimatingNode'],
   startListeningToAnimatedNodeValue(tag: number): void {
     NativeOperations.startListeningToAnimatedNodeValue(tag);
   },
@@ -336,63 +208,10 @@ const API = {
   stopListeningToAnimatedNodeValue(tag: number): void {
     NativeOperations.stopListeningToAnimatedNodeValue(tag);
   },
-  unsetWaitingForIdentifier(id: string): void {
-    if (shouldSignalBatch) {
-      return;
-    }
-
-    waitingForQueuedOperations.delete(id);
-
-    if (waitingForQueuedOperations.size === 0) {
-      queueOperations = false;
-      API.disableQueue();
-    }
-  },
   updateAnimatedNodeConfig(tag: number, config: AnimatedNodeConfig): void {
     NativeOperations.updateAnimatedNodeConfig?.(tag, config);
   },
 };
-
-function ensureGlobalEventEmitterListeners() {
-  if (
-    globalEventEmitterGetValueListener &&
-    globalEventEmitterAnimationFinishedListener
-  ) {
-    return;
-  }
-  globalEventEmitterGetValueListener = RCTDeviceEventEmitter.addListener(
-    'onNativeAnimatedModuleGetValue',
-    params => {
-      const {tag} = params;
-      const callback = eventListenerGetValueCallbacks[tag];
-      /* $FlowFixMe[constant-condition] Error discovered during Constant
-       * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-      if (!callback) {
-        return;
-      }
-      callback(params.value);
-      delete eventListenerGetValueCallbacks[tag];
-    },
-  );
-  globalEventEmitterAnimationFinishedListener =
-    RCTDeviceEventEmitter.addListener(
-      'onNativeAnimatedModuleAnimationFinished',
-      params => {
-        // TODO: remove Array.isArray once native changes have propagated
-        const animations = Array.isArray(params) ? params : [params];
-        for (const animation of animations) {
-          const {animationId} = animation;
-          const callback = eventListenerAnimationFinishedCallbacks[animationId];
-          /* $FlowFixMe[constant-condition] Error discovered during Constant
-           * Condition roll out. See https://fburl.com/workplace/1v97vimq. */
-          if (callback) {
-            callback(animation);
-            delete eventListenerAnimationFinishedCallbacks[animationId];
-          }
-        }
-      },
-    );
-}
 
 function generateNewNodeTag(): number {
   return __nativeAnimatedNodeTagCount++;
@@ -416,7 +235,6 @@ let _warnedMissingNativeAnimated = false;
 function isNativeDriverForced(): boolean {
   return (
     ReactNativeFeatureFlags.animatedForceNativeDriver() &&
-    ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() &&
     // eslint-disable-next-line
     ReactNativeFeatureFlags.useSharedAnimatedBackend()
   );
@@ -490,7 +308,6 @@ export default {
     }
     return nativeEventEmitter;
   },
-  shouldSignalBatch,
   shouldUseNativeDriver,
   transformDataType,
 };

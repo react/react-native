@@ -178,10 +178,6 @@ export default class AnimatedColor extends AnimatedWithChildren {
    */
   setValue(value: RgbaValue | ColorValue): void {
     let shouldUpdateNodeConfig = false;
-    if (this.__isNative) {
-      const nativeTag = this.__getNativeTag();
-      NativeAnimatedAPI.setWaitingForIdentifier(nativeTag.toString());
-    }
 
     const processedColor: RgbaValue | NativeColorValue =
       processColor(value) ?? defaultColor;
@@ -215,7 +211,6 @@ export default class AnimatedColor extends AnimatedWithChildren {
           this.__getNativeConfig(),
         );
       }
-      NativeAnimatedAPI.unsetWaitingForIdentifier(nativeTag.toString());
     } else {
       flushValue(this);
     }

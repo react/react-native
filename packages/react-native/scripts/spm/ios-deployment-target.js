@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -33,7 +34,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Keep in sync with `min_ios_version_supported` in scripts/cocoapods/helpers.rb.
-const MIN_IOS_VERSION_SUPPORTED /*: string */ = '15.1';
+/** @type {string} */
+const MIN_IOS_VERSION_SUPPORTED = '15.1';
 
 const IOS_VERSION_RE = /^\d+(\.\d+){0,2}$/;
 
@@ -42,25 +44,19 @@ const DEPLOYMENT_TARGET_KEY = 'IPHONEOS_DEPLOYMENT_TARGET';
 // An xcconfig may `#include` another; cap the chain instead of trusting it.
 const MAX_XCCONFIG_DEPTH = 16;
 
-/*::
-// Everything the reader needs to follow a configuration's xcconfig. Without a
-// srcRoot the xcconfig step is skipped (a caller with only pbxproj text).
-type XcconfigContext = {srcRoot: ?string, readFile: (absPath: string) => ?string};
-*/
-
-function normalizeIosVersion(version /*: string */) /*: string */ {
+/** @type {(version: string) => string} */
+function normalizeIosVersion(version) {
   return version.includes('.') ? version : `${version}.0`;
 }
 
-function segment(
-  parts /*: Array<string> */,
-  index /*: number */,
-) /*: number */ {
+/** @type {(parts: Array<string>, index: number) => number} */
+function segment(parts, index) {
   return index < parts.length ? Number(parts[index]) : 0;
 }
 
 /** Numeric, not lexicographic: `9.0` < `10.0` and `16.4` < `16.10`. */
-function compareIosVersions(a /*: string */, b /*: string */) /*: number */ {
+/** @type {(a: string, b: string) => number} */
+function compareIosVersions(a, b) {
   const left = a.split('.');
   const right = b.split('.');
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
@@ -72,7 +68,8 @@ function compareIosVersions(a /*: string */, b /*: string */) /*: number */ {
   return 0;
 }
 
-function unquote(value /*: string */) /*: string */ {
+/** @type {(value: string) => string} */
+function unquote(value) {
   return value.replace(/^"|"$/g, '');
 }
 
@@ -80,7 +77,8 @@ function unquote(value /*: string */) /*: string */ {
  * A version reduced to something safe to interpolate into a manifest:
  * normalized, and never below React Native's own minimum.
  */
-function sanitizeIosDeploymentTarget(raw /*: ?string */) /*: string */ {
+/** @type {(raw: string | null | undefined) => string} */
+function sanitizeIosDeploymentTarget(raw) {
   if (raw == null || !IOS_VERSION_RE.test(raw)) {
     return MIN_IOS_VERSION_SUPPORTED;
   }
@@ -96,19 +94,29 @@ function sanitizeIosDeploymentTarget(raw /*: ?string */) /*: string */ {
  * is unreadable, sets no unconditional value, or sets one that is not a plain
  * version (`$(inherited)`).
  */
+/**
+ * @type {(
+ *   absPath: string,
+ *   content: string,
+ *   readFile: (absPath: string) => string | null | undefined,
+ *   visited?: Set<string>,
+ *   depth?: number,
+ * ) => string | null | undefined}
+ */
 function parseXcconfigSetting(
-  absPath /*: string */,
-  content /*: string */,
-  readFile /*: (absPath: string) => ?string */,
-  visited /*: Set<string> */ = new Set(),
-  depth /*: number */ = 0,
-) /*: ?string */ {
+  absPath,
+  content,
+  readFile,
+  visited = new Set(),
+  depth = 0,
+) {
   if (visited.has(absPath)) {
     return null;
   }
   visited.add(absPath);
   const assignment = new RegExp(`^${DEPLOYMENT_TARGET_KEY}\\s*=\\s*([^;]*);?$`);
-  let value /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let value = null;
   for (const rawLine of content.split('\n')) {
     const line = rawLine.replace(/\/\/.*$/, '').trim();
     const includePath = xcconfigIncludePath(absPath, line);
@@ -134,12 +142,15 @@ function parseXcconfigSetting(
 }
 
 /** parseXcconfigSetting for a path not read yet — the `#include` entry point. */
-function readXcconfigSetting(
-  absPath /*: string */,
-  readFile /*: (absPath: string) => ?string */,
-  visited /*: Set<string> */,
-  depth /*: number */,
-) /*: ?string */ {
+/**
+ * @type {(
+ *   absPath: string,
+ *   readFile: (absPath: string) => string | null | undefined,
+ *   visited: Set<string>,
+ *   depth: number,
+ * ) => string | null | undefined}
+ */
+function readXcconfigSetting(absPath, readFile, visited, depth) {
   if (depth > MAX_XCCONFIG_DEPTH) {
     return null;
   }
@@ -153,11 +164,14 @@ function readXcconfigSetting(
  * Absolute paths to try for the xcconfig a configuration is based on, in order:
  * the reference's own anchoring first, then plain `<srcRoot>/<path>`.
  */
-function xcconfigCandidates(
-  text /*: string */,
-  configObj /*: {bodyOpen: number, bodyClose: number, ...} */,
-  srcRoot /*: string */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configObj: {bodyOpen: number, bodyClose: number, ...},
+ *   srcRoot: string,
+ * ) => Array<string>}
+ */
+function xcconfigCandidates(text, configObj, srcRoot) {
   const base = findField(text, configObj, 'baseConfigurationReference');
   const refUuid = base?.value.match(/[0-9A-Fa-f]{24}/)?.[0];
   if (refUuid == null) {
@@ -183,19 +197,25 @@ function xcconfigCandidates(
   );
 }
 
-function configName(
-  text /*: string */,
-  configObj /*: {bodyOpen: number, bodyClose: number, ...} */,
-) /*: ?string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configObj: {bodyOpen: number, bodyClose: number, ...},
+ * ) => string | null | undefined}
+ */
+function configName(text, configObj) {
   const field = findField(text, configObj, 'name');
   return field != null ? unquote(field.value) : null;
 }
 
 /** A plain-version `IPHONEOS_DEPLOYMENT_TARGET` literal in a configuration. */
-function configLiteral(
-  text /*: string */,
-  configObj /*: {bodyOpen: number, bodyClose: number, ...} */,
-) /*: ?string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configObj: {bodyOpen: number, bodyClose: number, ...},
+ * ) => string | null | undefined}
+ */
+function configLiteral(text, configObj) {
   const settings = findField(text, configObj, 'buildSettings');
   if (settings == null) {
     return null;
@@ -216,11 +236,14 @@ function configLiteral(
  * What one configuration declares: its own literal, else the xcconfig it is
  * based on (Xcode's own precedence).
  */
-function configDeploymentTarget(
-  text /*: string */,
-  configObj /*: {bodyOpen: number, bodyClose: number, ...} */,
-  ctx /*: XcconfigContext */,
-) /*: ?string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   configObj: {bodyOpen: number, bodyClose: number, ...},
+ *   ctx: import('./spm-types').XcconfigContext,
+ * ) => string | null | undefined}
+ */
+function configDeploymentTarget(text, configObj, ctx) {
   const literal = configLiteral(text, configObj);
   if (literal != null || ctx.srcRoot == null) {
     return literal;
@@ -242,16 +265,20 @@ function configDeploymentTarget(
  * literal or the xcconfig it is based on), and the lowest wins — a single
  * manifest floor has to hold for every configuration.
  */
-function readIosDeploymentTargetFromPbxproj(
-  text /*: string */,
-  opts /*:: ?: {
-    targetUuid?: ?string,
-    targetName?: ?string,
-    srcRoot?: ?string,
-    readFile?: (absPath: string) => ?string,
-  } */,
-) /*: ?string */ {
-  const ctx /*: XcconfigContext */ = {
+/**
+ * @type {(
+ *   text: string,
+ *   opts?: {
+ *     targetUuid?: string | null | undefined,
+ *     targetName?: string | null | undefined,
+ *     srcRoot?: string | null | undefined,
+ *     readFile?: (absPath: string) => string | null | undefined,
+ *   },
+ * ) => string | null | undefined}
+ */
+function readIosDeploymentTargetFromPbxproj(text, opts) {
+  /** @type {import('./spm-types').XcconfigContext} */
+  const ctx = {
     srcRoot: opts?.srcRoot,
     readFile: opts?.readFile ?? readXcconfig,
   };
@@ -264,7 +291,8 @@ function readIosDeploymentTargetFromPbxproj(
       : null;
   const targets = marked != null ? [marked] : named != null ? [named] : apps;
 
-  const projectDefaults /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const projectDefaults = new Map();
   const project = findProjectObject(text);
   if (project != null) {
     for (const uuid of targetBuildConfigUuids(text, project)) {
@@ -278,7 +306,8 @@ function readIosDeploymentTargetFromPbxproj(
     }
   }
 
-  let floor /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let floor = null;
   for (const target of targets) {
     for (const uuid of targetBuildConfigUuids(text, target)) {
       const config = findObjectByUuid(text, uuid);
@@ -305,9 +334,14 @@ function readIosDeploymentTargetFromPbxproj(
  * The sanitized floor read from `<xcodeprojPath>/project.pbxproj`, or null when
  * there is no project, it cannot be read, or it declares nothing usable.
  */
-function resolveIosDeploymentTarget(
-  opts /*: {xcodeprojPath: ?string, targetUuid?: ?string, targetName?: ?string} */,
-) /*: ?string */ {
+/**
+ * @type {(opts: {
+ *   xcodeprojPath: string | null | undefined,
+ *   targetUuid?: string | null | undefined,
+ *   targetName?: string | null | undefined,
+ * }) => string | null | undefined}
+ */
+function resolveIosDeploymentTarget(opts) {
   const {xcodeprojPath, targetUuid, targetName} = opts;
   if (xcodeprojPath == null) {
     return null;

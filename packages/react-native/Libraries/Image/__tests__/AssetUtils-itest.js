@@ -12,20 +12,15 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import {getUrlCacheBreaker, setUrlCacheBreaker} from '../AssetUtils';
 
-const originalConsoleWarn = console.warn;
-
 describe('AssetUtils', () => {
   afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
+    jest.restoreAllMocks();
     // $FlowFixMe[cannot-write]
     global.__DEV__ = true;
   });
 
   it('should return empty string and warn once if no cacheBreaker set (DEV)', () => {
-    const mockWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockWarn;
+    const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     // $FlowFixMe[cannot-write]
     global.__DEV__ = true;
     expect(getUrlCacheBreaker()).toEqual('');
@@ -34,9 +29,7 @@ describe('AssetUtils', () => {
   });
 
   it('should return empty string if no cacheBreaker set in prod', () => {
-    const mockWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockWarn;
+    const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     // $FlowFixMe[cannot-write]
     global.__DEV__ = false;
     expect(getUrlCacheBreaker()).toEqual('');

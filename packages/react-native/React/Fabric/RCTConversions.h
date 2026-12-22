@@ -10,6 +10,7 @@
 #import <UIKit/UIKit.h>
 
 #import <React/Graphics.h>
+#import <React/RCTUtils.h>
 #import <React/RendererCore.h>
 #import <React/Timing.h>
 #import <React/View.h>
@@ -43,18 +44,6 @@ inline NSString *_Nullable RCTNSStringFromStringNilIfEmpty(
     const NSStringEncoding &encoding = NSUTF8StringEncoding)
 {
   return string.empty() ? nil : RCTNSStringFromString(string, encoding);
-}
-
-inline std::string RCTStringFromNSString(NSString *string)
-{
-  if (string == nil) {
-    return "";
-  }
-  NSData *data = [string dataUsingEncoding:NSUTF8StringEncoding];
-  if (data == nil) {
-    return "";
-  }
-  return std::string{static_cast<const char *>(data.bytes), data.length};
 }
 
 inline UIColor *_Nullable RCTUIColorFromSharedColor(const facebook::react::SharedColor &sharedColor)

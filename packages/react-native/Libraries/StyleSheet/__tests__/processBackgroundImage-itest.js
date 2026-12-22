@@ -10,7 +10,10 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import type {BackgroundImageValue} from '../StyleSheetTypes';
+import type {
+  BackgroundImageValue,
+  RadialGradientPosition,
+} from '../StyleSheetTypes';
 
 import processBackgroundImage from '../processBackgroundImage';
 
@@ -166,6 +169,78 @@ describe('processBackgroundImage', () => {
     expect(processBackgroundImage('conic-gradient(red 10px, blue)')).toEqual(
       [],
     );
+  });
+
+  it('should reject linear and radial gradients with fewer than two color stops', () => {
+    expect(processBackgroundImage('linear-gradient(red)')).toEqual([]);
+    expect(processBackgroundImage('linear-gradient(to right, red)')).toEqual(
+      [],
+    );
+    expect(processBackgroundImage('radial-gradient(red)')).toEqual([]);
+    expect(processBackgroundImage('radial-gradient(circle, red)')).toEqual([]);
+
+    const radial = {
+      type: 'radial-gradient' as const,
+      shape: 'ellipse' as const,
+      size: 'farthest-corner' as const,
+      position: {top: '50%', left: '50%'} as RadialGradientPosition,
+    };
+    const inputs: ReadonlyArray<ReadonlyArray<BackgroundImageValue>> = [
+      [{type: 'linear-gradient', colorStops: []}],
+      [{type: 'linear-gradient', colorStops: [{color: 'red'}]}],
+      [
+        {
+          type: 'linear-gradient',
+          colorStops: [{color: 'red'}, {color: null, positions: ['50%']}],
+        },
+      ],
+      [{...radial, colorStops: []}],
+      [{...radial, colorStops: [{color: 'red'}]}],
+      [
+        {
+          ...radial,
+          colorStops: [{color: 'red'}, {color: null, positions: ['50%']}],
+        },
+      ],
+    ];
+    for (const input of inputs) {
+      expect(processBackgroundImage(input)).toEqual([]);
+    }
+  });
+
+  it('should accept linear and radial gradients with one color stop with two positions', () => {
+    expect(processBackgroundImage('linear-gradient(red 0% 100%)')).toEqual([
+      {
+        type: 'linear-gradient',
+        direction: {type: 'angle', value: 180},
+        colorStops: [
+          {color: processColor('red'), position: '0%'},
+          {color: processColor('red'), position: '100%'},
+        ],
+      },
+    ]);
+    expect(
+      processBackgroundImage([
+        {
+          type: 'radial-gradient',
+          shape: 'ellipse',
+          size: 'farthest-corner',
+          position: {top: '50%', left: '50%'},
+          colorStops: [{color: 'red', positions: ['0%', '100%']}],
+        },
+      ]),
+    ).toEqual([
+      {
+        type: 'radial-gradient',
+        shape: 'ellipse',
+        size: 'farthest-corner',
+        position: {top: '50%', left: '50%'},
+        colorStops: [
+          {color: processColor('red'), position: '0%'},
+          {color: processColor('red'), position: '100%'},
+        ],
+      },
+    ]);
   });
 
   it('should process a diagonal linear gradient', () => {

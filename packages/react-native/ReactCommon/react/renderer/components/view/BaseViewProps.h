@@ -112,6 +112,11 @@ class BaseViewProps : public YogaStylableProps, public AccessibilityProps {
 
   bool removeClippedSubviews{false};
 
+  // Whether the view can take focus from a non-touch input device, such as a
+  // keyboard or a TV remote. Each platform decides what this means in its
+  // `HostPlatformViewTraitsInitializer`.
+  bool focusable{false};
+
 #pragma mark - Convenience Methods
 
   CascadedBorderWidths getBorderWidths() const;

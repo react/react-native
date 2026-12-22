@@ -12,7 +12,7 @@ import failures from '../__test_fixtures__/failures.js';
 import fixtures from '../__test_fixtures__/fixtures.js';
 import {transformSync} from '@babel/core';
 
-const transform = (fixture /*: string */, filename /*: string */) =>
+const transform = (fixture: string, filename: string) =>
   transformSync(fixture, {
     babelrc: false,
     browserslistConfigFile: false,

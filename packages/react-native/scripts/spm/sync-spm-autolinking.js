@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -77,10 +78,13 @@ const defaultDeps = {
   findProjectRoot,
 };
 
-async function main(
-  argv /*:: ?: Array<string> */,
-  overrides /*:: ?: Partial<typeof defaultDeps> */,
-) /*: Promise<void> */ {
+/**
+ * @type {(
+ *   argv?: Array<string>,
+ *   overrides?: Partial<typeof defaultDeps>,
+ * ) => Promise<void>}
+ */
+async function main(argv, overrides) {
   const deps = {...defaultDeps, ...(overrides ?? {})};
   const parsed = yargs(argv ?? process.argv.slice(2))
     .version(false)
@@ -112,7 +116,8 @@ async function main(
   const appRoot = path.resolve(parsed['app-root']);
   const reactNativeRoot = path.resolve(parsed['react-native-root']);
   const projectRoot = deps.findProjectRoot(appRoot);
-  const cxxApiDefines /*: Array<string> */ = parsed['cxx-api-define'];
+  /** @type {Array<string>} */
+  const cxxApiDefines = parsed['cxx-api-define'];
 
   // The caller (setup-apple-spm.js) already generated autolinking.json before
   // invoking this script, so codegen reuses it here.
@@ -193,12 +198,14 @@ async function main(
   log('SPM autolinking sync complete.');
 }
 
-function writeStamp(stampPath /*: string */) /*: void */ {
+/** @type {(stampPath: string) => void} */
+function writeStamp(stampPath) {
   fs.mkdirSync(path.dirname(stampPath), {recursive: true});
   fs.writeFileSync(stampPath, new Date().toISOString() + '\n', 'utf8');
 }
 
-function reportFailure(e /*: unknown */) /*: void */ {
+/** @type {(e: unknown) => void} */
+function reportFailure(e) {
   if (
     e instanceof RemoteVersionError ||
     e instanceof MissingManifestError ||

@@ -159,6 +159,19 @@ class NetworkHandler {
    */
   void recordRequestInitiatorStack(const std::string &requestId, folly::dynamic stackTrace);
 
+  /**
+   * Associate the given stack trace with one later request to the given URL
+   * that has no stack trace associated with its request ID. For a request
+   * that native code makes under a request ID of its own. Requests to a URL
+   * take its stack traces most recent first.
+   */
+  void recordRequestInitiatorStackForUrl(const std::string &url, folly::dynamic stackTrace);
+
+  /**
+   * Drop every stack trace associated with a request that is yet to be sent.
+   */
+  void clearRequestInitiators();
+
  private:
   NetworkHandler() = default;
   NetworkHandler(const NetworkHandler &) = delete;
@@ -173,6 +186,8 @@ class NetworkHandler {
   }
 
   std::optional<folly::dynamic> consumeStoredRequestInitiator(const std::string &requestId);
+
+  std::optional<folly::dynamic> consumeStoredRequestInitiatorForUrl(const std::string &url);
 
   /**
    * Send a message to all registered frontend channels.
@@ -190,6 +205,8 @@ class NetworkHandler {
 
   std::map<std::string, std::string> resourceTypeMap_{};
   std::map<std::string, folly::dynamic> requestInitiatorById_{};
+  // Oldest first.
+  std::list<std::pair<std::string, folly::dynamic>> requestInitiatorsByUrl_{};
   std::mutex requestMetadataMutex_{};
 
   BoundedRequestBuffer responseBodyBuffer_{};
