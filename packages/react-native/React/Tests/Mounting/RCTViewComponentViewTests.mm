@@ -696,6 +696,8 @@ static RCTViewComponentView *makeDynamicBorderViewInWindow(UIWindow *window)
 
 - (void)testViewsWithTheSameDynamicBorderShareTheBorderImage
 {
+  // A simple uniform border is drawn natively, without an image, when this flag is on.
+  ScopedNativeUniformBorderFeatureFlags flags(false);
   UIWindow *darkWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
   darkWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   UIWindow *lightWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
