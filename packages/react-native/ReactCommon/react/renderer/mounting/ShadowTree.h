@@ -146,7 +146,8 @@ class ShadowTree final {
 
   /**
    * Promotes the current React revision to be merged into the main branch of the
-   * ShadowTree. Returns `true` if a revision was promoted.
+   * ShadowTree. Returns `true` if a revision was promoted. No-op if the current
+   * React revision was already promoted, unless its merge was cancelled.
    */
   bool promoteReactRevision() const;
 
@@ -170,6 +171,8 @@ class ShadowTree final {
   mutable CommitMode commitMode_{CommitMode::Normal}; // Protected by `revisionMutex_`.
   mutable ShadowTreeRevision currentRevision_; // Protected by `revisionMutex_`.
   mutable std::optional<ShadowTreeRevision> currentReactRevision_; // Protected by `revisionMutex_`.
+  // Whether `currentReactRevision_` was already promoted. Stays set while the revision is being merged.
+  mutable bool currentReactRevisionPromoted_{false}; // Protected by `revisionMutex_`.
   mutable std::optional<ShadowTreeRevision> reactRevisionToBePromoted_; // Protected by `revisionMutex_`.
   mutable std::vector<ShadowTreeRevision> queuedReactRevisions_; // Protected by `revisionMutex_`.
   mutable std::vector<ShadowTreeRevision> promotedReactRevisions_; // Protected by `revisionMutex_`.
