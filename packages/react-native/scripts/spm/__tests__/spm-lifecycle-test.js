@@ -150,12 +150,12 @@ function artifactArgs(version) {
   ];
 }
 
-async function spm(argv, expectedExitCode = 0, options = undefined) {
+async function spm(argv, expectedExitCode = 0) {
   output = [];
   process.exitCode = undefined;
   let exitCode;
   try {
-    await main(argv, options);
+    await main(argv);
   } finally {
     exitCode = process.exitCode ?? 0;
     process.exitCode = undefined;
@@ -497,7 +497,7 @@ describe('spm lifecycle on a fixture app', () => {
       return {...outputs, marker: {...JSON.parse(marker), gitignore: null}};
     };
     const useSource = () =>
-      spm(['update', ...artifactArgs(NEXT_VERSION)], 0, {core: 'source'});
+      spm(['update', '--core', 'source', ...artifactArgs(NEXT_VERSION)]);
     let prebuilt;
 
     // A slot as a source build downloads it, without React Native itself.
@@ -579,17 +579,47 @@ describe('spm lifecycle on a fixture app', () => {
       expect(buildTree()).toEqual(before.build);
     });
 
+    it('restores a fresh clone, which has no build folder', async () => {
+      const before = {
+        outputs: committedOutputs(),
+        manifest: readInApp('build/ReactNativeSource/Package.swift'),
+      };
+      fs.rmSync(inApp('build'), {recursive: true});
+
+      await withoutPrebuiltReact(() => spm(artifactArgs(NEXT_VERSION)));
+
+      expectInvariants();
+      expect({
+        outputs: committedOutputs(),
+        manifest: readInApp('build/ReactNativeSource/Package.swift'),
+      }).toEqual(before);
+    });
+
+    it.each(['sync', 'codegen', 'deinit'])(
+      'refuses --core on `spm %s`, changing nothing',
+      async action => {
+        const before = committedOutputs();
+        await spm([action, '--core', 'prebuilt'], 1);
+        expect(output.join('\n')).toContain('--core has no effect on');
+        expect(committedOutputs()).toEqual(before);
+      },
+    );
+
     it('needs the prebuilt React again to go back', async () => {
       await withoutPrebuiltReact(() =>
-        spm(['update', ...artifactArgs(NEXT_VERSION)], 1, {core: 'prebuilt'}),
+        spm(['update', '--core', 'prebuilt', ...artifactArgs(NEXT_VERSION)], 1),
       );
       expect(output.join('\n')).toContain('xcframework for "React" not found');
+      expect(JSON.parse(committedOutputs().marker).core).toBe('source');
     });
 
     it('goes back to exactly the prebuilt project', async () => {
-      await spm(['update', ...artifactArgs(NEXT_VERSION)], 0, {
-        core: 'prebuilt',
-      });
+      await spm([
+        'update',
+        '--core',
+        'prebuilt',
+        ...artifactArgs(NEXT_VERSION),
+      ]);
 
       expectInvariants();
       expect(outputsWithoutGitignore()).toEqual(prebuilt.outputs);
@@ -600,9 +630,10 @@ describe('spm lifecycle on a fixture app', () => {
       process.env.RN_SPM_REMOTE_URL = 'https://example.com/react-native.git';
       process.env.RN_SPM_REMOTE_VERSION = NEXT_VERSION;
       try {
-        await spm(['update', ...artifactArgs(NEXT_VERSION)], 2, {
-          core: 'source',
-        });
+        await spm(
+          ['update', '--core', 'source', ...artifactArgs(NEXT_VERSION)],
+          2,
+        );
         expect(output.join('\n')).toContain('cannot be built from source');
       } finally {
         delete process.env.RN_SPM_REMOTE_URL;

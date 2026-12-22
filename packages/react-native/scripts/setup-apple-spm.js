@@ -13,7 +13,8 @@
 
 /**
  * setup-apple-spm.js – Entry point for setting up Swift Package Manager support
- * in a React Native app using prebuilt XCFrameworks.
+ * in a React Native app, with React Native prebuilt (the default) or built from
+ * source.
  *
  * Usage (from your app directory):
  *   node node_modules/react-native/scripts/setup-apple-spm.js [action] [options]
@@ -48,6 +49,10 @@
  *                               .spm-injected.json and reused by later runs
  *                               until a new one is passed (default: the
  *                               resolved node_modules/react-native version).
+ *   --core <prebuilt|source>    Link the prebuilt React Native, or build it from
+ *                               the sources in node_modules/react-native.
+ *                               Recorded in .spm-injected.json and reused by
+ *                               later runs (default: prebuilt).
  *   --yes                       Skip the dirty-pbxproj confirmation prompt.
  *   [add] --xcodeproj <path>    Which .xcodeproj to inject into (when several).
  *   [add] --product-name <name> Which app target to inject into (when several).
@@ -154,6 +159,9 @@ const VALID_ACTIONS = new Set([
   'scaffold',
 ]);
 
+// The actions `--core` applies to.
+const CORE_ACTIONS = new Set(['add', 'update', 'scaffold', 'download']);
+
 /** @type {(argv: Array<string>) => import('./spm/spm-types').SetupArgs} */
 function parseArgs(argv) {
   const parsed = yargs(argv)
@@ -170,6 +178,12 @@ function parseArgs(argv) {
       type: 'string',
       describe:
         'React Native version (e.g. 0.80.0). Sticks: later runs reuse it until you pass a new one. Defaults to the version in node_modules/react-native/package.json',
+    })
+    .option('core', {
+      type: 'string',
+      choices: ['prebuilt', 'source'],
+      describe:
+        '[add, update] Link the prebuilt React Native, or build it from source. Sticks: later runs reuse it until you pass the other one. Defaults to prebuilt.',
     })
     .option('yes', {
       type: 'boolean',
@@ -236,9 +250,17 @@ function parseArgs(argv) {
     );
   }
 
+  // yargs returns an array for a repeated option.
+  /** @type {unknown} */
+  const core = parsed.core;
+  if (Array.isArray(core)) {
+    throw new Error('Pass --core only once.');
+  }
+
   return {
     action: requestedAction,
     version: parsed.version ?? null,
+    core: core === 'source' || core === 'prebuilt' ? core : null,
     artifacts: parsed.artifacts ?? null,
     skipCodegen: parsed['skip-codegen'],
     configCommand:
@@ -1213,16 +1235,8 @@ function generateAutolinkingConfigOrFailClosed(opts) {
   }
 }
 
-/**
- * `options.core` turns building React Native from source on or off. It has no
- * command-line flag yet. The injection marker records it, so later runs keep it.
- *
- * @type {(
- *   argv?: Array<string>,
- *   options?: {core?: import('./spm/spm-types').CoreMode},
- * ) => Promise<void>}
- */
-async function main(argv, options = {}) {
+/** @type {(argv?: Array<string>) => Promise<void>} */
+async function main(argv) {
   let appRoot = process.cwd();
   const projectRoot = findProjectRoot(appRoot);
   const args = parseArgs(argv ?? process.argv.slice(2));
@@ -1241,6 +1255,14 @@ async function main(argv, options = {}) {
   }
 
   const action = resolveAction(args.action, appRoot);
+
+  if (args.core != null && !CORE_ACTIONS.has(action)) {
+    logError(
+      `--core has no effect on \`spm ${action}\`. Pass it to \`spm add\` or \`spm update\`.`,
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   log(`Running SPM ${action} in: ${displayPath(appRoot)}`);
   if (projectRoot !== appRoot) {
@@ -1339,7 +1361,7 @@ async function main(argv, options = {}) {
   const version = determineVersion(args, reactNativeRoot, appRoot);
   log(`React Native version: ${version}`);
 
-  const core = options.core ?? readCoreMode(appRoot);
+  const core = args.core ?? readCoreMode(appRoot);
   if (core === 'source') {
     log('Building React Native from source');
   }

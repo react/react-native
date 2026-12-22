@@ -41,6 +41,8 @@ export type SetupArgs = {
     | 'scaffold'
     | null,
   version: string | null,
+  // Whether to build React Native from source; null keeps the recorded mode.
+  core: CoreMode | null,
   // Local two-flavor artifact source (advanced). The directory contains
   // `debug/` and `release/` cache slots, each with artifacts.json.
   artifacts: string | null,

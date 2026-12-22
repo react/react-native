@@ -194,6 +194,15 @@ describe('parseArgs', () => {
       /--config-command/,
     );
   });
+
+  it('parses --core, null when omitted', () => {
+    expect(parseArgs(['update', '--core', 'source']).core).toBe('source');
+    expect(parseArgs(['update', '--core', 'prebuilt']).core).toBe('prebuilt');
+    expect(parseArgs(['update']).core).toBeNull();
+    expect(() =>
+      parseArgs(['update', '--core', 'source', '--core', 'prebuilt']),
+    ).toThrow('Pass --core only once');
+  });
 });
 
 // ---------------------------------------------------------------------------

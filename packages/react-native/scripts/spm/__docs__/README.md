@@ -8,9 +8,11 @@
 
 The scripts in `scripts/spm/` let a React Native iOS app consume React Native
 through **Swift Package Manager** instead of CocoaPods, using prebuilt
-XCFrameworks. Support is opt-in and additive: `npx react-native spm` injects
-package references into the app's existing `.xcodeproj` in place, and `deinit`
-reverses exactly what it injected.
+XCFrameworks. It can also
+[build React Native from source](./spm-scripts.md#building-react-native-from-source).
+Support is opt-in and additive: `npx react-native spm` injects package
+references into the app's existing `.xcodeproj` in place, and `deinit` reverses
+exactly what it injected.
 
 [RFC0994](https://github.com/react-native-community/discussions-and-proposals/blob/main/proposals/0994-swift-package-manager-support-for-react-native-ios-projects.md)
 holds the motivation, the staged migration plan, and the open questions. The
@@ -76,7 +78,8 @@ Two ideas explain most of the architecture:
 
 - **Prebuilt XCFrameworks** from [`scripts/ios-prebuild/`](../../ios-prebuild) —
   produces the `React`, `ReactNativeDependencies`, `hermes-engine`, and
-  headers-only artifacts that these scripts download, stage, and link.
+  headers-only artifacts that these scripts download, stage, and link. Its
+  staging functions also prepare the headers and resources of a source build.
 - **Codegen** (`generate-codegen-artifacts.js`) — its output is installed as a
   local `React-GeneratedCode` package rather than a Pod.
 - **`@react-native-community/cli config`** — supplies the autolinking metadata
