@@ -184,7 +184,8 @@ const PLUGIN_SCRIPT = `'use strict';
 const fs = require('fs');
 const path = require('path');
 // Read at call time: Jest caches this module, and the tests change the list.
-module.exports = function plugin() {
+module.exports = function plugin(context) {
+  fs.writeFileSync(path.join(__dirname, 'core.txt'), String(context.core));
   const names = JSON.parse(
     fs.readFileSync(path.join(__dirname, 'frameworks.json'), 'utf8'),
   );
@@ -382,6 +383,13 @@ function createSpmFixtureApp() {
     forbiddenPaths: [
       ...new Set([tmpRoot, createdRoot, os.homedir(), REACT_NATIVE_ROOT]),
     ].filter(p => p !== path.parse(p).root),
+    /** The `context.core` the plugin got since the last call, or null. */
+    takePluginCore() {
+      const file = path.join(libs.pluginHost, 'core.txt');
+      const core = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      fs.rmSync(file, {force: true});
+      return core;
+    },
     setPluginFrameworks(names) {
       writeJson(pluginFrameworksFile, names);
     },

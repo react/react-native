@@ -39,6 +39,13 @@ exists because the binary `ReactNativeDependencies.xcframework` is
 framework-type and cannot expose those headers to SwiftPM. Targets that compile
 against React take all four products in the table as product dependencies.
 
+In a [source build](./spm-scripts.md#building-react-native-from-source) the
+products keep their names and namespaces, so manifests do not change.
+`ReactHeaders` and `ReactNativeHeaders` are then Clang targets over symlinks to
+the headers in the React Native sources. `build/ReactNativeSource`, the package
+that compiles React Native, is linked by the app only. Its header search paths
+stay inside it.
+
 The one remaining materialized header tree is the per-app farm at
 `<appRoot>/build/generated/ios/ReactAppHeaders`. `buildPerAppHeaderTree` in
 `spm-utils.js` builds it, called from the orchestrators. It is vended as the

@@ -216,6 +216,12 @@ function parseArgs(argv) {
       type: 'string',
       describe: `Platform floor of the generated manifests (default: ${MIN_IOS_VERSION_SUPPORTED})`,
     })
+    .option('core', {
+      type: 'string',
+      choices: ['prebuilt', 'source'],
+      default: 'prebuilt',
+      describe: 'How the app gets React Native; passed to autolinking plugins',
+    })
     .option('cxx-api-define', {
       type: 'string',
       array: true,
@@ -239,6 +245,7 @@ function parseArgs(argv) {
     iosDeploymentTarget: sanitizeIosDeploymentTarget(
       parsed['ios-deployment-target'],
     ),
+    core: parsed.core === 'source' ? 'source' : 'prebuilt',
     cxxApiDefines: parsed['cxx-api-define'],
   };
 }
@@ -1991,6 +1998,7 @@ function main(argv) {
         appRoot,
         projectRoot: findProjectRoot(appRoot),
         reactNativeRoot: rnRoot,
+        core: args.core,
         autolinking: autolinkingData ?? {},
         outputDir,
         react: reactDescriptor(

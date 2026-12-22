@@ -39,8 +39,10 @@
  * Contract:
  *
  *     module.exports = function plugin(context) {
- *       // context: {appRoot, projectRoot, reactNativeRoot, autolinking,
+ *       // context: {appRoot, projectRoot, reactNativeRoot, core, autolinking,
  *       //           outputDir, react}
+ *       // context.core: 'prebuilt' or 'source' (React Native built from
+ *       //   source, where no framework may link React.framework)
  *       // context.react (?ReactDescriptor): how to depend on React —
  *       //   {packageRef, products}. packageRef is local ({name, path (absolute),
  *       //   relPath}) or remote ({name, url, version}); products is the set RN

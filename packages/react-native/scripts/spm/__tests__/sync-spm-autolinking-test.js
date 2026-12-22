@@ -116,6 +116,16 @@ describe('sync-spm-autolinking main', () => {
     expect(withoutFlag.generateAutolinking).toHaveBeenCalledWith(baseArgv());
   });
 
+  it('forwards --core to the autolinker', async () => {
+    const deps = makeDeps();
+    await main([...baseArgv(), '--core', 'source'], deps);
+    expect(deps.generateAutolinking).toHaveBeenCalledWith([
+      ...baseArgv(),
+      '--core',
+      'source',
+    ]);
+  });
+
   it('forwards --cxx-api-define to the codegen template and the autolinker', async () => {
     const deps = makeDeps();
     const defineArgs = [

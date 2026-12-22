@@ -12,6 +12,7 @@ import type {Command, Config} from '@react-native-community/cli-types';
 
 export type SpmCommandArgs = {
   version?: string,
+  core?: string,
   yes?: boolean,
   xcodeproj?: string,
   productName?: string,
@@ -32,6 +33,12 @@ const spmCommand: Command = {
       name: '--version <string>',
       description:
         'React Native version (e.g. 0.80.0). Defaults to the version in node_modules/react-native/package.json.',
+    },
+    {
+      name: '--core <string>',
+      description:
+        '[add, update] Link the prebuilt React Native (prebuilt), or build it ' +
+        'from source (source). Later runs reuse the choice. Defaults to prebuilt.',
     },
     {
       name: '--yes',
@@ -80,11 +87,19 @@ const spmCommand: Command = {
     }
     const stringOpts: Array<
       [
-        'version' | 'productName' | 'xcodeproj' | 'artifacts' | 'download',
+        (
+          | 'version'
+          | 'core'
+          | 'productName'
+          | 'xcodeproj'
+          | 'artifacts'
+          | 'download'
+        ),
         string,
       ],
     > = [
       ['version', '--version'],
+      ['core', '--core'],
       ['productName', '--product-name'],
       ['xcodeproj', '--xcodeproj'],
       ['artifacts', '--artifacts'],
