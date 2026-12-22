@@ -75,7 +75,9 @@ internal class PreparedLayoutTextViewManager :
       val preparedLayout = extraData as PreparedLayout
       view.preparedLayout = preparedLayout
 
-      val text = preparedLayout.layout.text
+      // Classify links on the whole text: a link that ends where an ellipsized layout's drawn text
+      // is trimmed doesn't cover the whole text.
+      val text = EllipsisTrimmedLayout.untrimmedText(preparedLayout.layout)
       if (text is Spanned) {
         ReactTextViewAccessibilityDelegate.updateAccessibilityLinks(view, text)
       }
