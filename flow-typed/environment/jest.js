@@ -163,7 +163,91 @@ type JestMatcherResult = {
   ...
 };
 
+type JestMatcherContext = {
+  readonly isNot: boolean,
+  readonly promise: string,
+  readonly dontThrow?: () => void,
+  readonly assertionCalls?: number,
+  readonly expectedAssertionsNumber?: ?number,
+  readonly isExpectingAssertions?: boolean,
+  readonly suppressedErrors?: Array<any>,
+  readonly expand?: boolean,
+  readonly testPath?: string,
+  readonly currentTestName?: string,
+  equals: (
+    a: any,
+    b: any,
+    customTesters?: Array<(a: any, b: any) => boolean | void>,
+    strictCheck?: boolean,
+  ) => boolean,
+  utils: {
+    readonly EXPECTED_COLOR: (str: string) => string,
+    readonly RECEIVED_COLOR: (str: string) => string,
+    readonly INVERTED_COLOR: (str: string) => string,
+    readonly BOLD_WEIGHT: (str: string) => string,
+    readonly DIM_COLOR: (str: string) => string,
+    readonly SUGGEST_TO_CONTAIN_EQUAL: string,
+    diff: (a: any, b: any, options?: any) => ?string,
+    ensureActualIsNumber: (
+      actual: any,
+      matcherName: string,
+      options?: any,
+    ) => void,
+    ensureExpectedIsNumber: (
+      actual: any,
+      matcherName: string,
+      options?: any,
+    ) => void,
+    ensureNoExpected: (actual: any, matcherName: string, options?: any) => void,
+    ensureNumbers: (
+      actual: any,
+      expected: any,
+      matcherName: string,
+      options?: any,
+    ) => void,
+    ensureExpectedIsNonNegativeInteger: (
+      expected: any,
+      matcherName: string,
+      options?: any,
+    ) => void,
+    matcherHint: (
+      matcherName: string,
+      received?: string,
+      expected?: string,
+      options?: any,
+    ) => string,
+    matcherErrorMessage: (
+      hint: string,
+      generic: string,
+      specific: string,
+    ) => string,
+    pluralize: (word: string, count: number) => string,
+    printReceived: (object: any) => string,
+    printExpected: (value: any) => string,
+    printWithType: (
+      name: string,
+      value: any,
+      print: (value: any) => string,
+    ) => string,
+    stringify: (object: any, maxDepth?: number) => string,
+    highlightTrailingWhitespace: (text: string) => string,
+    printDiffOrStringify: (
+      expected: any,
+      received: any,
+      expectedLabel: string,
+      receivedLabel: string,
+      expand: boolean,
+    ) => string,
+    getLabelPrinter: (...strings: Array<string>) => (str: string) => string,
+    iterableEquality: (a: any, b: any) => boolean | void,
+    subsetEquality: (a: any, b: any) => boolean | void,
+    ...
+  },
+  [other: string]: any,
+};
+
 type JestMatcher = (
+  this: JestMatcherContext,
   received: any,
   ...actual: Array<any>
 ) => JestMatcherResult | Promise<JestMatcherResult>;
