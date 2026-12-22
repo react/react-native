@@ -350,6 +350,11 @@ void RuntimeTargetController::emitTracingStateChange(bool isTracing) {
   target_.emitTracingStateChange(isTracing);
 }
 
+void RuntimeTargetController::scheduleDebuggerInterrupt(
+    std::function<void()> callback) {
+  target_.delegate_.scheduleDebuggerInterrupt(std::move(callback));
+}
+
 void RuntimeTargetController::notifyDomainStateChanged(
     Domain domain,
     bool enabled,
