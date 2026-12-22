@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b159889411a4886749e27707f6a47e70>>
+ * @generated SignedSource<<1c079a20d08f0a2499fa79724037749f>>
  */
 
 /**
@@ -621,6 +621,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableVirtualViewContainerStateExperimental();
+  }
+
+  bool fireExpiredTimersInCurrentFrameAndroid() override {
+    auto value = values_["fireExpiredTimersInCurrentFrameAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::fireExpiredTimersInCurrentFrameAndroid();
   }
 
   bool fixBorderlessRippleAndroid() override {

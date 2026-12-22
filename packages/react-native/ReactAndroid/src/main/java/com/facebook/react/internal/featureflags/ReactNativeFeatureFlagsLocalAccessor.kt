@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9a4f36d18283954da43df533ad9d9b64>>
+ * @generated SignedSource<<161d7edec3f59ed66de52972ffbde9b9>>
  */
 
 /**
@@ -88,6 +88,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableViewRecyclingForTextCache: Boolean? = null
   private var enableViewRecyclingForViewCache: Boolean? = null
   private var enableVirtualViewContainerStateExperimentalCache: Boolean? = null
+  private var fireExpiredTimersInCurrentFrameAndroidCache: Boolean? = null
   private var fixBorderlessRippleAndroidCache: Boolean? = null
   private var fixMappingOfEventPrioritiesBetweenFabricAndReactCache: Boolean? = null
   private var fixMultilineContentJumpAndroidCache: Boolean? = null
@@ -769,6 +770,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableVirtualViewContainerStateExperimental()
       accessedFeatureFlags.add("enableVirtualViewContainerStateExperimental")
       enableVirtualViewContainerStateExperimentalCache = cached
+    }
+    return cached
+  }
+
+  override fun fireExpiredTimersInCurrentFrameAndroid(): Boolean {
+    var cached = fireExpiredTimersInCurrentFrameAndroidCache
+    if (cached == null) {
+      cached = currentProvider.fireExpiredTimersInCurrentFrameAndroid()
+      accessedFeatureFlags.add("fireExpiredTimersInCurrentFrameAndroid")
+      fireExpiredTimersInCurrentFrameAndroidCache = cached
     }
     return cached
   }

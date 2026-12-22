@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0ee7306ae86a01169761599c9f23d854>>
+ * @generated SignedSource<<232c23deafa17dd347ed3be1cb19dfd2>>
  */
 
 /**
@@ -280,6 +280,10 @@ bool ReactNativeFeatureFlags::enableViewRecyclingForView() {
 
 bool ReactNativeFeatureFlags::enableVirtualViewContainerStateExperimental() {
   return getAccessor().enableVirtualViewContainerStateExperimental();
+}
+
+bool ReactNativeFeatureFlags::fireExpiredTimersInCurrentFrameAndroid() {
+  return getAccessor().fireExpiredTimersInCurrentFrameAndroid();
 }
 
 bool ReactNativeFeatureFlags::fixBorderlessRippleAndroid() {

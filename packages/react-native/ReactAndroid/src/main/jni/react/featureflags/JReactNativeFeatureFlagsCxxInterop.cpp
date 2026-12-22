@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c0e7b4d39b09d237366736b0553225fb>>
+ * @generated SignedSource<<240be365a8ae45f707fd8ed00d77aa6c>>
  */
 
 /**
@@ -420,6 +420,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableVirtualViewContainerStateExperimental() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableVirtualViewContainerStateExperimental");
+    return method(javaProvider_);
+  }
+
+  bool fireExpiredTimersInCurrentFrameAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("fireExpiredTimersInCurrentFrameAndroid");
     return method(javaProvider_);
   }
 
@@ -1011,6 +1017,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperime
   return ReactNativeFeatureFlags::enableVirtualViewContainerStateExperimental();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::fireExpiredTimersInCurrentFrameAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::fireExpiredTimersInCurrentFrameAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::fixBorderlessRippleAndroid();
@@ -1454,6 +1465,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableVirtualViewContainerStateExperimental",
         JReactNativeFeatureFlagsCxxInterop::enableVirtualViewContainerStateExperimental),
+      makeNativeMethod(
+        "fireExpiredTimersInCurrentFrameAndroid",
+        JReactNativeFeatureFlagsCxxInterop::fireExpiredTimersInCurrentFrameAndroid),
       makeNativeMethod(
         "fixBorderlessRippleAndroid",
         JReactNativeFeatureFlagsCxxInterop::fixBorderlessRippleAndroid),

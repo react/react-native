@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3a0421f9cd980fbfd1baad4535ddda9e>>
+ * @generated SignedSource<<5b0d3dcd06e44c71c3cf71a723e5aeb2>>
  */
 
 /**
@@ -413,6 +413,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableVirtualViewContainerStateExperimental(): Boolean = accessor.enableVirtualViewContainerStateExperimental()
+
+  /**
+   * Fire JS timers on Android that have expired by the time the frame callback runs, instead of only those that had expired at the frame time, which can be a whole frame earlier.
+   */
+  @JvmStatic
+  public fun fireExpiredTimersInCurrentFrameAndroid(): Boolean = accessor.fireExpiredTimersInCurrentFrameAndroid()
 
   /**
    * Prevents a borderless ripple feedback underlay from projecting the entire view background on Android, which could hide the background and ripple.

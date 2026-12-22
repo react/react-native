@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f80f6f7eaaec2fe259e4ef573068fddb>>
+ * @generated SignedSource<<8a487214a176363bcaeb7ed47ff04c54>>
  */
 
 /**
@@ -282,6 +282,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableVirtualViewContainerStateExperimental() override {
+    return false;
+  }
+
+  bool fireExpiredTimersInCurrentFrameAndroid() override {
     return false;
   }
 
