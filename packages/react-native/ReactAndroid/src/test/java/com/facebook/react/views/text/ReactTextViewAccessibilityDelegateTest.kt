@@ -8,6 +8,7 @@
 package com.facebook.react.views.text
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Layout
@@ -22,8 +23,11 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LocaleSpan
 import android.text.style.TtsSpan
 import android.util.DisplayMetrics
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -47,7 +51,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(UnstableReactNativeAPI::class)
 @RunWith(RobolectricTestRunner::class)
@@ -219,6 +225,20 @@ class ReactTextViewAccessibilityDelegateTest {
         .containsExactly("Hello", "big", "world", "world", "w", "Hello", "Read", "Read", "Delete")
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `explore by touch finds the link under the finger in prepared layout text`() {
+    val accessibilityManager =
+        RuntimeEnvironment.getApplication().getSystemService(Context.ACCESSIBILITY_SERVICE)
+            as AccessibilityManager
+    shadowOf(accessibilityManager).setEnabled(true)
+    shadowOf(accessibilityManager).setTouchExplorationEnabled(true)
+    val view = preparedLayoutTextView(textWithLink())
+
+    assertThat(hoverOverCharacter(view, 1)).isFalse()
+    assertThat(hoverOverCharacter(view, 11)).isTrue()
+  }
+
   private fun delegate(): AccessibilityDelegateCompat? = ViewCompat.getAccessibilityDelegate(view)
 
   private fun textWithLink(): Spanned =
@@ -271,6 +291,15 @@ class ReactTextViewAccessibilityDelegateTest {
 
   private fun installDelegate(view: View, text: Spanned) {
     ReactTextViewAccessibilityDelegate.updateAccessibilityLinks(view, text)
+  }
+
+  private fun hoverOverCharacter(view: PreparedLayoutTextView, offset: Int): Boolean {
+    val x = checkNotNull(view.preparedLayout).layout.getPrimaryHorizontal(offset)
+    // Guard: the text is really measured, so each character has its own position.
+    assertThat(x).isPositive()
+    val event = MotionEvent.obtain(0, 0, MotionEvent.ACTION_HOVER_MOVE, x, 0f, 0)
+    event.source = InputDevice.SOURCE_TOUCHSCREEN
+    return view.dispatchGenericMotionEvent(event).also { event.recycle() }
   }
 
   private fun step(view: View, granularity: Int, forward: Boolean = true): Boolean =
