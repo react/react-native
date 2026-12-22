@@ -1356,9 +1356,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _borderLayer.contents = nil;
       // Rounded to the pixel grid, like the border image.
       _borderLayer.borderWidth = RCTRoundPixelValue((CGFloat)borderMetrics.borderWidths.left);
-      _borderLayer.borderColor = [RCTUIColorFromSharedColor(borderMetrics.borderColors.left)
-                                     resolvedColorWithTraitCollection:self.traitCollection]
-                                     .CGColor;
+      _borderLayer.borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left).CGColor;
       _borderLayer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
       _borderLayer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
       // `_borderLayer` isn't a view's layer, so these changes would animate implicitly.
