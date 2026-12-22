@@ -210,70 +210,72 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   [super traitCollectionDidChange:previousTraitCollection];
 
   if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] &&
-      [self layerUsesDynamicColors]) {
+      [self layerColorsDifferBetweenTraitCollection:previousTraitCollection andTraitCollection:self.traitCollection]) {
     [self invalidateLayer];
   }
 }
 
-static BOOL RCTUIColorIsDynamic(UIColor *color, UITraitCollection *traitCollection)
+static BOOL RCTUIColorDiffers(UIColor *color, UITraitCollection *previous, UITraitCollection *current)
 {
-  // A static color resolves to itself, a dynamic one to a different color object.
-  return color != nil && [color resolvedColorWithTraitCollection:traitCollection] != color;
+  // A static color resolves to itself under any traits, so it never differs.
+  return color != nil &&
+      ![[color resolvedColorWithTraitCollection:previous] isEqual:[color resolvedColorWithTraitCollection:current]];
 }
 
-static BOOL RCTSharedColorIsDynamic(const SharedColor &color, UITraitCollection *traitCollection)
+static BOOL RCTSharedColorDiffers(const SharedColor &color, UITraitCollection *previous, UITraitCollection *current)
 {
-  return color && RCTUIColorIsDynamic(RCTUIColorFromSharedColor(color), traitCollection);
+  return color && RCTUIColorDiffers(RCTUIColorFromSharedColor(color), previous, current);
 }
 
-static BOOL RCTColorStopsAreDynamic(const std::vector<ColorStop> &colorStops, UITraitCollection *traitCollection)
+static BOOL
+RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection *previous, UITraitCollection *current)
 {
   for (const auto &colorStop : colorStops) {
-    if (RCTSharedColorIsDynamic(colorStop.color, traitCollection)) {
+    if (RCTSharedColorDiffers(colorStop.color, previous, current)) {
       return YES;
     }
   }
   return NO;
 }
 
-// Whether any color drawn by `invalidateLayer` depends on the trait collection.
-// On iOS 26+, a new view gets a trait change that leaves every public trait
-// alone (a private vibrancy trait) when it first joins the window. Redrawing
-// the layer for it only matters when a color can resolve differently.
-- (BOOL)layerUsesDynamicColors
+// Whether any color drawn by `invalidateLayer` resolves differently under the
+// two trait collections. On iOS 26+, a new view gets a trait change when it
+// first joins the window that leaves every public trait alone (a private
+// vibrancy trait). Redrawing the layer for it only matters when a color it
+// uses actually changes.
+- (BOOL)layerColorsDifferBetweenTraitCollection:(UITraitCollection *)previous
+                             andTraitCollection:(UITraitCollection *)current
 {
-  UITraitCollection *traitCollection = self.traitCollection;
-
-  if (RCTUIColorIsDynamic(_backgroundColor, traitCollection)) {
+  if (RCTUIColorDiffers(_backgroundColor, previous, current)) {
     return YES;
   }
 
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
   const auto &borderColors = borderMetrics.borderColors;
-  if (RCTSharedColorIsDynamic(borderColors.left, traitCollection) ||
-      RCTSharedColorIsDynamic(borderColors.top, traitCollection) ||
-      RCTSharedColorIsDynamic(borderColors.right, traitCollection) ||
-      RCTSharedColorIsDynamic(borderColors.bottom, traitCollection)) {
+  if (RCTSharedColorDiffers(borderColors.left, previous, current) ||
+      RCTSharedColorDiffers(borderColors.top, previous, current) ||
+      RCTSharedColorDiffers(borderColors.right, previous, current) ||
+      RCTSharedColorDiffers(borderColors.bottom, previous, current)) {
     return YES;
   }
 
-  if (RCTSharedColorIsDynamic(_props->shadowColor, traitCollection)) {
+  if (RCTSharedColorDiffers(_props->shadowColor, previous, current)) {
     return YES;
   }
 
-  if (_props->outlineWidth != 0 && RCTSharedColorIsDynamic(_props->outlineColor, traitCollection)) {
+  if (_props->outlineWidth != 0 && RCTSharedColorDiffers(_props->outlineColor, previous, current)) {
     return YES;
   }
 
   for (const auto &boxShadow : _props->boxShadow) {
-    if (RCTSharedColorIsDynamic(boxShadow.color, traitCollection)) {
+    if (RCTSharedColorDiffers(boxShadow.color, previous, current)) {
       return YES;
     }
   }
 
   for (const auto &primitive : _props->filter) {
     if (const auto *dropShadowParams = std::get_if<DropShadowParams>(&primitive.parameters)) {
-      if (RCTSharedColorIsDynamic(dropShadowParams->color, traitCollection)) {
+      if (RCTSharedColorDiffers(dropShadowParams->color, previous, current)) {
         return YES;
       }
     }
@@ -281,15 +283,15 @@ static BOOL RCTColorStopsAreDynamic(const std::vector<ColorStop> &colorStops, UI
 
   for (const auto &backgroundImage : _props->backgroundImage) {
     if (const auto *linearGradient = std::get_if<LinearGradient>(&backgroundImage)) {
-      if (RCTColorStopsAreDynamic(linearGradient->colorStops, traitCollection)) {
+      if (RCTColorStopsDiffer(linearGradient->colorStops, previous, current)) {
         return YES;
       }
     } else if (const auto *radialGradient = std::get_if<RadialGradient>(&backgroundImage)) {
-      if (RCTColorStopsAreDynamic(radialGradient->colorStops, traitCollection)) {
+      if (RCTColorStopsDiffer(radialGradient->colorStops, previous, current)) {
         return YES;
       }
     } else if (const auto *conicGradient = std::get_if<ConicGradient>(&backgroundImage)) {
-      if (RCTColorStopsAreDynamic(conicGradient->colorStops, traitCollection)) {
+      if (RCTColorStopsDiffer(conicGradient->colorStops, previous, current)) {
         return YES;
       }
     }
@@ -1268,7 +1270,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   return effectiveContentView;
 }
 
-// Keep `layerUsesDynamicColors` in sync with the colors used here.
+// Keep `layerColorsDifferBetweenTraitCollection:andTraitCollection:` in sync with the colors used here.
 - (void)invalidateLayer
 {
   CALayer *layer = self.effectiveContentView.layer;
