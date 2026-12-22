@@ -739,6 +739,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    fireExpiredTimersInCurrentFrameAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-22',
+        description:
+          'Fire JS timers on Android that have expired by the time the frame callback runs, instead of only those that had expired at the frame time, which can be a whole frame earlier.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     fixBorderlessRippleAndroid: {
       defaultValue: false,
       metadata: {

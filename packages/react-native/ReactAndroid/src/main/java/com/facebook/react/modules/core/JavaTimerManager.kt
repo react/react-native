@@ -398,8 +398,15 @@ public open class JavaTimerManager(
         return
       }
       val frameTimeMillis = frameTimeNanos / 1000000
+      // The frame time can be a whole frame before this callback runs.
+      val expiryTimeMillis =
+          if (ReactNativeFeatureFlags.fireExpiredTimersInCurrentFrameAndroid()) {
+            max(frameTimeMillis, nanoTime() / 1000000)
+          } else {
+            frameTimeMillis
+          }
       synchronized(timerGuard) {
-        while (!timers.isEmpty() && timers.peek()!!.targetTime < frameTimeMillis) {
+        while (!timers.isEmpty() && timers.peek()!!.targetTime < expiryTimeMillis) {
           val timer = timers.poll()
           if (timer == null) {
             break
@@ -409,7 +416,8 @@ public open class JavaTimerManager(
           }
           timersToCall?.pushInt(timer.timerId)
           if (timer.repeat) {
-            timer.targetTime = frameTimeMillis + timer.interval
+            // At least the expiry time, so that this loop does not see the timer again.
+            timer.targetTime = max(frameTimeMillis + timer.interval, expiryTimeMillis)
             timers.add(timer)
           } else {
             timerIdsToTimers.remove(timer.timerId)

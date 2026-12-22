@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2a9a4cf14b05351938b1824bcfcea2eb>>
+ * @generated SignedSource<<6739bef4c08a9d08a356a42369503cad>>
  * @flow strict
  * @noformat
  */
@@ -114,6 +114,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableViewRecyclingForText: Getter<boolean>,
   enableViewRecyclingForView: Getter<boolean>,
   enableVirtualViewContainerStateExperimental: Getter<boolean>,
+  fireExpiredTimersInCurrentFrameAndroid: Getter<boolean>,
   fixBorderlessRippleAndroid: Getter<boolean>,
   fixMappingOfEventPrioritiesBetweenFabricAndReact: Getter<boolean>,
   fixMultilineContentJumpAndroid: Getter<boolean>,
@@ -495,6 +496,10 @@ export const enableViewRecyclingForView: Getter<boolean> = createNativeFlagGette
  * Enables the experimental version of `VirtualViewContainerState`.
  */
 export const enableVirtualViewContainerStateExperimental: Getter<boolean> = createNativeFlagGetter('enableVirtualViewContainerStateExperimental', false);
+/**
+ * Fire JS timers on Android that have expired by the time the frame callback runs, instead of only those that had expired at the frame time, which can be a whole frame earlier.
+ */
+export const fireExpiredTimersInCurrentFrameAndroid: Getter<boolean> = createNativeFlagGetter('fireExpiredTimersInCurrentFrameAndroid', false);
 /**
  * Prevents a borderless ripple feedback underlay from projecting the entire view background on Android, which could hide the background and ripple.
  */
