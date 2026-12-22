@@ -23,6 +23,8 @@ import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import androidx.autofill.HintConstants
 import androidx.core.content.res.ResourcesCompat.ID_NULL
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
@@ -701,6 +703,65 @@ class ReactTextInputPropertyTest {
     manager.updateProperties(view, buildStyles("borderRadius", null))
     assertThat(BackgroundStyleApplicator.getBorderRadius(view, BorderRadiusProp.BORDER_RADIUS))
         .isNull()
+  }
+
+  @Test
+  fun testAccessibilityLabelUsesHintTextInsteadOfContentDescription() {
+    manager.updateProperties(
+        view,
+        buildStyles("accessibilityLabel", "Your GUID (lbl)", "placeholder", "Your GUID (plac)"),
+    )
+
+    assertThat(view.contentDescription).isNull()
+    assertThat(view.hint).isEqualTo("Your GUID (plac)")
+
+    val delegate = checkNotNull(ViewCompat.getAccessibilityDelegate(view))
+
+    val emptyNode = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(view, emptyNode)
+    assertThat(emptyNode.hintText).isEqualTo("Your GUID (lbl)")
+    assertThat(emptyNode.text).isEqualTo("Your GUID (lbl)")
+    assertThat(emptyNode.isShowingHintText).isTrue()
+    assertThat(emptyNode.contentDescription).isNull()
+
+    view.setText("abc-123")
+    val filledNode = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(view, filledNode)
+    assertThat(filledNode.hintText).isEqualTo("Your GUID (lbl)")
+    assertThat(filledNode.text.toString()).isEqualTo("abc-123")
+    assertThat(filledNode.isShowingHintText).isFalse()
+    assertThat(filledNode.contentDescription).isNull()
+
+    manager.updateProperties(view, buildStyles("accessibilityLabel", null))
+    val clearedLabelNode = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(view, clearedLabelNode)
+    assertThat(clearedLabelNode.hintText).isEqualTo("Your GUID (plac)")
+    assertThat(clearedLabelNode.text.toString()).isEqualTo("abc-123")
+    assertThat(clearedLabelNode.isShowingHintText).isFalse()
+    assertThat(clearedLabelNode.contentDescription).isNull()
+  }
+
+  @Test
+  fun testAccessibilityPropsDoNotSetContentDescriptionOnEditText() {
+    manager.updateProperties(
+        view,
+        buildStyles(
+            "accessibilityLabel",
+            "Account number",
+            "accessibilityState",
+            JavaOnlyMap.of("busy", true),
+            "accessibilityValue",
+            JavaOnlyMap.of("text", "1234"),
+        ),
+    )
+
+    assertThat(view.contentDescription).isNull()
+
+    val delegate = checkNotNull(ViewCompat.getAccessibilityDelegate(view))
+    val node = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(view, node)
+    assertThat(node.contentDescription).isNull()
+    assertThat(node.hintText).isEqualTo("Account number")
   }
 
   private fun buildStyles(vararg keysAndValues: Any?): ReactStylesDiffMap {
