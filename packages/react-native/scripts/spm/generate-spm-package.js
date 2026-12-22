@@ -24,6 +24,8 @@
  *   --version <ver>              RN version for Maven artifact URLs
  *   --debug-artifacts-dir <path>   Complete Debug artifact cache slot
  *   --release-artifacts-dir <path> Complete Release artifact cache slot
+ *   --core <mode>                prebuilt (default), or source to build React
+ *                                Native itself from source
  *   --app-name <name>            App/package name (default: from package.json)
  *   --target-name <name>         Main app target name (default: derived from app-name)
  *   --source-path <path>         Path to app source relative to app-root (default: auto-detected)
@@ -34,7 +36,13 @@
  * is needed.
  */
 
-const {prepareFlavoredFrameworks} = require('./flavored-frameworks');
+const {
+  REACT_NATIVE_HEADERS_TARGET_DIR,
+  headersFolder,
+  prepareFlavoredFrameworks,
+  readArtifactIndex,
+} = require('./flavored-frameworks');
+const {generateSourcePackage} = require('./source-package');
 const {
   REACT_HEADERS_TARGET_DIR,
   REACT_NATIVE_HEADERS_PRODUCT,
@@ -81,6 +89,12 @@ function parseArgs(argv) {
       type: 'string',
       describe: 'Path to the complete Release artifacts cache slot',
     })
+    .option('core', {
+      type: 'string',
+      choices: ['prebuilt', 'source'],
+      default: 'prebuilt',
+      describe: 'Link the prebuilt React Native, or build it from source',
+    })
     .option('app-name', {
       type: 'string',
       describe: 'App/package name (default: from package.json)',
@@ -111,6 +125,7 @@ function parseArgs(argv) {
     version: parsed.version ?? null,
     debugArtifactsDir: parsed['debug-artifacts-dir'] ?? null,
     releaseArtifactsDir: parsed['release-artifacts-dir'] ?? null,
+    core: parsed.core === 'source' ? 'source' : 'prebuilt',
     appName: parsed['app-name'] ?? null,
     targetName: parsed['target-name'] ?? null,
     sourcePath: parsed['source-path'] ?? null,
@@ -171,8 +186,8 @@ function findSourcePath(appRoot, packageName) {
  * references this sub-package via XCLocalSwiftPackageReference; the codegen
  * Package.swift also imports it as a named package dependency.
  */
-/** @type {() => string} */
-function generateXCFrameworksPackageSwift() {
+/** @type {(core?: import('./spm-types').CoreMode) => string} */
+function generateXCFrameworksPackageSwift(core = 'prebuilt') {
   // Each product's target follows from its KIND, not from its position in the
   // list: the umbrella is a Clang target over the staged headers, and every
   // xcframework-backed product gets a binaryTarget of the same name.
@@ -186,8 +201,14 @@ function generateXCFrameworksPackageSwift() {
             path: "${REACT_HEADERS_TARGET_DIR}",
             publicHeadersPath: "include"
         ),`,
-    ...REACT_NATIVE_XCFRAMEWORK_PRODUCTS.map(
-      product => `        .binaryTarget(
+    ...REACT_NATIVE_XCFRAMEWORK_PRODUCTS.map(product =>
+      core === 'source' && product === REACT_NATIVE_HEADERS_PRODUCT
+        ? `        .target(
+            name: "${product}",
+            path: "${REACT_NATIVE_HEADERS_TARGET_DIR}",
+            publicHeadersPath: "include"
+        ),`
+        : `        .binaryTarget(
             name: "${product}",
             path: "${product}.xcframework"
         ),`,
@@ -214,6 +235,7 @@ ${targets.join('\n')}
  * @type {(
  *   argv?: Array<string>,
  *   dependencies?: {
+ *     generateSourcePackage?: typeof generateSourcePackage,
  *     prepareFlavoredFrameworks?: typeof prepareFlavoredFrameworks,
  *   },
  * ) => void}
@@ -270,13 +292,30 @@ function main(argv, dependencies) {
   if (debugArtifactsDir != null && releaseArtifactsDir != null) {
     const prepare =
       dependencies?.prepareFlavoredFrameworks ?? prepareFlavoredFrameworks;
+    /** @type {string | null} */
+    let sourcePackageRoot = null;
+    if (args.core === 'source') {
+      // From the slot whose binaries the app links, so that the headers match.
+      const artifacts = readArtifactIndex(debugArtifactsDir);
+      sourcePackageRoot = (
+        dependencies?.generateSourcePackage ?? generateSourcePackage
+      )({
+        appRoot,
+        reactNativeRoot: rnRoot,
+        depsHeaders: headersFolder(
+          artifacts.ReactNativeDependenciesHeaders.xcframeworkPath,
+        ),
+        hermesHeaders: path.join(debugArtifactsDir, 'hermes-headers'),
+      });
+    }
     prepare({
       appRoot,
       debugArtifactsDir,
       releaseArtifactsDir,
+      ...(sourcePackageRoot != null ? {sourcePackageRoot} : {}),
     });
     const xcfwLinksDir = path.join(appRoot, 'build', 'xcframeworks');
-    const xcfwPkgContent = generateXCFrameworksPackageSwift();
+    const xcfwPkgContent = generateXCFrameworksPackageSwift(args.core);
     const xcfwPkgPath = path.join(xcfwLinksDir, 'Package.swift');
     let packageChanged = true;
     try {

@@ -51,6 +51,12 @@ jest.mock('node:child_process', () => {
 let mockInjectorCalls = null;
 let mockInjectorRefusal = null;
 let mockCleanupError = null;
+// A test that sets mockDownload replaces the download of an artifact slot.
+let mockDownload = null;
+jest.mock('../download-spm-artifacts', () => {
+  const actual = jest.requireActual('../download-spm-artifacts');
+  return {...actual, main: argv => (mockDownload ?? actual.main)(argv)};
+});
 jest.mock('../generate-spm-package', () => {
   const actual = jest.requireActual('../generate-spm-package');
   return {
@@ -581,6 +587,31 @@ describe('dual-flavor artifact input', () => {
     await expect(ensureBothArtifactFlavors(args(), '0.85.0')).rejects.toThrow(
       /complete release slot/,
     );
+  });
+
+  it.each([
+    ['keeps the prebuilt React of a shared slot', true, 'prebuilt'],
+    ['leaves out React when the slot had none', false, 'source'],
+  ])('a forced source-mode download %s', async (_, hadReact, expected) => {
+    const downloads = [];
+    mockDownload = async argv => {
+      downloads.push(argv[argv.indexOf('--core') + 1]);
+      writeCompleteSlot(argv[argv.indexOf('--flavor') + 1]);
+    };
+    try {
+      if (hadReact) {
+        writeCompleteSlot('debug');
+        writeCompleteSlot('release');
+      }
+      await ensureBothArtifactFlavors(
+        {...args(), downloadPolicy: 'force'},
+        '0.85.0',
+        'source',
+      );
+      expect(downloads).toEqual([expected, expected]);
+    } finally {
+      mockDownload = null;
+    }
   });
 
   it('rejects a single XCFramework as local artifact input', async () => {

@@ -26,6 +26,10 @@ export type SwiftpmConfig = {
 // inexact object type and access properties dynamically.
 export type RnConfig = {...};
 
+// Where the app gets React Native's native code: the prebuilt React.xcframework,
+// or a SwiftPM package that compiles the react-native package it installed.
+export type CoreMode = 'prebuilt' | 'source';
+
 export type SetupArgs = {
   action:
     | 'add'
@@ -68,6 +72,7 @@ export type GitignoreRecord = {
 export type DownloadArgs = {
   version: string | null,
   flavor: string,
+  core: CoreMode,
   output: string | null,
   coreTarball: string | null,
   headersTarball: string | null,
@@ -421,6 +426,7 @@ export type GeneratePackageArgs = {
   version: string | null,
   debugArtifactsDir: string | null,
   releaseArtifactsDir: string | null,
+  core: CoreMode,
   appName: string | null,
   targetName: string | null,
   sourcePath: string | null,

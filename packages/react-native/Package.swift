@@ -11,16 +11,35 @@ import PackageDescription
 
 let BUILD_FROM_SOURCE = false
 
+/// How an app that builds React Native from source uses this manifest. `scripts/spm/source-package.js`
+/// copies the manifest into the app's build folder and gives the copy a value for `SOURCE_BUILD`.
+/// The copy describes the same targets, but it:
+/// - finds each target's sources through the symlink `targets/<name>/src`,
+/// - is linked statically into the app, which links and embeds Hermes and ReactNativeDependencies,
+/// - exposes no headers: apps and libraries get those from the header products.
+struct SourceBuild {
+  /// The absolute path of the react-native package.
+  let reactNativeRoot: String
+  /// The absolute path of the folder that holds the copy.
+  let packageRoot: String
+}
+// The generator replaces this exact line.
+let SOURCE_BUILD: SourceBuild? = nil
+
+/// Build-time options for the prebuilt React.xcframework. A source build ignores them, because
+/// Xcode does not see the environment of the shell that generated the package.
+func isEnabled(_ variable: String) -> Bool {
+  return SOURCE_BUILD == nil && ProcessInfo.processInfo.environment[variable] == "1"
+}
+
 // Removing the legacy TurboModule and component interop layers is opt-in while those
 // layers are still supported. Both will default to on in a future React Native release.
-let REMOVE_LEGACY_MODULE_INTEROP =
-  ProcessInfo.processInfo.environment["RCT_REMOVE_LEGACY_MODULE_INTEROP"] == "1"
-let REMOVE_LEGACY_COMPONENT_INTEROP =
-  ProcessInfo.processInfo.environment["RCT_REMOVE_LEGACY_COMPONENT_INTEROP"] == "1"
+let REMOVE_LEGACY_MODULE_INTEROP = isEnabled("RCT_REMOVE_LEGACY_MODULE_INTEROP")
+let REMOVE_LEGACY_COMPONENT_INTEROP = isEnabled("RCT_REMOVE_LEGACY_COMPONENT_INTEROP")
 
 // Compiles React Native's Perfetto integration, which records traces from the dev menu.
 // `RCT_ENABLE_PERFETTO=1 node scripts/ios-prebuild -s` downloads the Perfetto SDK it builds.
-let ENABLE_PERFETTO = ProcessInfo.processInfo.environment["RCT_ENABLE_PERFETTO"] == "1"
+let ENABLE_PERFETTO = isEnabled("RCT_ENABLE_PERFETTO")
 
 /**
  This is the `Package.swift` file that allows to build React Native core using Swift PM.
@@ -50,17 +69,24 @@ let FBLazyVectorPath = "Libraries/FBLazyVector" // header only
 let virtualViewPath = "ReactCommon/react/renderer/components/virtualview" // header only
 
 // MARK: Prebuilt Dependencies declaration
-let reactNativeDependencies = BinaryTarget(
-  name: .reactNativeDependencies,
-  path: "third-party/ReactNativeDependencies.xcframework",
-  searchPaths: ["third-party/ReactNativeDependencies.xcframework/Headers"]
-)
+// A source build only reads their headers here: the app links the binaries per configuration.
+let reactNativeDependencies =
+  SOURCE_BUILD != nil
+  ? BinaryTarget(name: .reactNativeDependencies, path: "deps-headers")
+  : BinaryTarget(
+    name: .reactNativeDependencies,
+    path: "third-party/ReactNativeDependencies.xcframework",
+    searchPaths: ["third-party/ReactNativeDependencies.xcframework/Headers"]
+  )
 
-let hermesPrebuilt = BinaryTarget(
-  name: .hermesPrebuilt,
-  path: ".build/artifacts/hermes/destroot/Library/Frameworks/universal/hermesvm.xcframework",
-  searchPaths: [".build/artifacts/hermes/destroot/include"]
-)
+let hermesPrebuilt =
+  SOURCE_BUILD != nil
+  ? BinaryTarget(name: .hermesPrebuilt, path: "hermes-headers")
+  : BinaryTarget(
+    name: .hermesPrebuilt,
+    path: ".build/artifacts/hermes/destroot/Library/Frameworks/universal/hermesvm.xcframework",
+    searchPaths: [".build/artifacts/hermes/destroot/include"]
+  )
 
 // MARK: React Native targets declaration
 /// RCTDeprecation.podspec
@@ -418,7 +444,7 @@ let reactNativeModuleDom = RNTarget(
 /// RCTTypeSafety.podspec
 let rctTypesafety = RNTarget(
   name: .rctTypesafety,
-  path: "Libraries/Typesafety",
+  path: "Libraries/TypeSafety",
   searchPaths: [FBLazyVectorPath],
   dependencies: [.reactNativeDependencies, .yoga]
 )
@@ -789,17 +815,20 @@ if ENABLE_PERFETTO {
 
 // MARK: Package object
 
+let builtTargets = SOURCE_BUILD == nil ? targets : targets.filter { !($0 is BinaryTarget) }
+let packageName = SOURCE_BUILD == nil ? react : "ReactNativeSource"
+
 let package = Package(
-  name: react,
+  name: packageName,
   platforms: [.iOS(.v15), .macCatalyst(SupportedPlatform.MacCatalystVersion.v13)],
   products: [
     .library(
-      name: react,
-      type: .dynamic,
-      targets: targets.map { $0.name }
+      name: packageName,
+      type: SOURCE_BUILD == nil ? .dynamic : .static,
+      targets: builtTargets.map { swiftPMTargetName($0.name) }
     )
   ],
-  targets: targets.map { $0.target(targets: targets) }
+  targets: builtTargets.map { $0.target(targets: targets) }
 )
 
 // MARK: Support & Utility Classes
@@ -984,6 +1013,15 @@ func relativeSearchPath(_ depth: Int, _ path: String) -> String {
   return "\(slashes)\(path)"
 }
 
+/// SwiftPM requires target names to be unique across an app's whole package graph, so a source
+/// build prefixes them. RCTSwiftUI keeps its name: that is the Swift module RCTSwiftUIWrapper imports.
+func swiftPMTargetName(_ name: String) -> String {
+  if SOURCE_BUILD == nil || name == .rctSwiftUI {
+    return name
+  }
+  return "ReactNativeSource_" + name.replacingOccurrences(of: "/", with: "_")
+}
+
 extension Target {
   static func reactNativeTarget(
     name: String,
@@ -996,16 +1034,18 @@ extension Target {
     linkerSettings: [LinkerSetting] = [],
     defines: [CXXSetting] = []
   ) -> Target {
-    let dependencies = dependencies.map { Dependency.byNameItem(name: $0, condition: nil) }
-    let excludes = excludedPaths
-    let numOfSlash = path.count { $0 == "/" }
+    let targetName = swiftPMTargetName(name)
+    let targetPath = SOURCE_BUILD == nil ? path : "targets/\(targetName)"
+    let headersFolder = SOURCE_BUILD == nil ? ".build/headers" : "headers"
+    let numOfSlash = targetPath.count { $0 == "/" }
 
     let cxxCommonHeaderPaths: [CXXSetting] =
-      Set(searchPaths).map {
+      // Sorted, since a set's order would change the compile flags on every evaluation.
+      Set(searchPaths).sorted().map {
         CXXSetting.headerSearchPath(relativeSearchPath(numOfSlash + 1, $0))
       } + [
-        CXXSetting.headerSearchPath(relativeSearchPath(numOfSlash + 1, ".build/headers")),
-        CXXSetting.headerSearchPath(relativeSearchPath(numOfSlash + 1, ".build/headers/React")),
+        CXXSetting.headerSearchPath(relativeSearchPath(numOfSlash + 1, headersFolder)),
+        CXXSetting.headerSearchPath(relativeSearchPath(numOfSlash + 1, "\(headersFolder)/React")),
       ]
 
     let legacyInteropDefines: [CXXSetting] =
@@ -1029,11 +1069,40 @@ extension Target {
         .define("RN_BUILDING", to: "1"),
       ] + legacyInteropDefines + perfettoDefines + defines + cxxCommonHeaderPaths
 
+    if let sourceBuild = SOURCE_BUILD {
+      let sourcePath = { (relativePath: String) in relativePath == "." ? "src" : "src/\(relativePath)" }
+      // Debug info names the real sources, so that breakpoints set in them bind. The generator
+      // also reads this mapping to create the `src` symlinks.
+      let debugPrefixMap =
+        "-fdebug-prefix-map=\(sourceBuild.packageRoot)/\(targetPath)/src=\(sourceBuild.reactNativeRoot)/\(path)"
+      return .target(
+        name: targetName,
+        dependencies:
+          dependencies
+          .filter { $0 != .reactNativeDependencies && $0 != .hermesPrebuilt }
+          .map { Dependency.byNameItem(name: swiftPMTargetName($0), condition: nil) },
+        path: targetPath,
+        exclude: excludedPaths.map(sourcePath),
+        sources: (sources ?? ["."]).map(sourcePath),
+        publicHeadersPath: "include",
+        // Release matches the optimization level of the prebuilt React.xcframework.
+        cSettings: [
+          .unsafeFlags([debugPrefixMap]),
+          .unsafeFlags(["-O2"], .when(configuration: .release)),
+        ],
+        cxxSettings: cxxSettings + [
+          .unsafeFlags([debugPrefixMap]),
+          .unsafeFlags(["-O2"], .when(configuration: .release)),
+        ],
+        linkerSettings: linkerSettings
+      )
+    }
+
     return .target(
       name: name,
-      dependencies: dependencies,
+      dependencies: dependencies.map { Dependency.byNameItem(name: $0, condition: nil) },
       path: path,
-      exclude: excludes,
+      exclude: excludedPaths,
       sources: sources,
       publicHeadersPath: publicHeadersPath,
       cxxSettings: cxxSettings,

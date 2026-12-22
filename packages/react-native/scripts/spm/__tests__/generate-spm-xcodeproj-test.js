@@ -793,6 +793,59 @@ describe('embed framework phase script', () => {
     expect(script).not.toContain('ln -s');
     expect(script).not.toContain('SourcePackages');
   });
+
+  it('puts the resources of a React built from source into the app', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-embed-source-'));
+    try {
+      const write = (relPath, contents) => {
+        const file = path.join(tmp, relPath);
+        fs.mkdirSync(path.dirname(file), {recursive: true});
+        fs.writeFileSync(file, contents);
+      };
+      const resources = 'my app/build/ReactNativeSource/resources';
+      const strings = 'RCTI18nStrings.bundle/en.lproj/Localizable.strings';
+      write(`${resources}/${strings}`, 'new');
+      write(`${resources}/PrivacyInfo.xcprivacy`, 'privacy');
+      // What earlier builds left: the prebuilt React, and a removed language.
+      write('out/App.app/Frameworks/React.framework/React', 'prebuilt');
+      write('out/App.app/Frameworks/Other.framework/Other', 'other');
+      write('out/App.app/RCTI18nStrings.bundle/old.lproj/a.strings', 'old');
+
+      // Every folder the script deletes from is set, and inside `tmp`.
+      execFileSync(
+        '/bin/bash',
+        ['-c', buildEmbedFrameworksScript([], 'source')],
+        {
+          env: {
+            PATH: process.env.PATH,
+            SRCROOT: path.join(tmp, 'my app'),
+            TARGET_BUILD_DIR: path.join(tmp, 'out'),
+            FRAMEWORKS_FOLDER_PATH: 'App.app/Frameworks',
+            UNLOCALIZED_RESOURCES_FOLDER_PATH: 'App.app',
+            CONFIGURATION: 'Debug',
+            SDK_NAME: 'iphonesimulator',
+          },
+        },
+      );
+
+      const app = path.join(tmp, 'out', 'App.app');
+      expect(fs.readdirSync(path.join(app, 'Frameworks'))).toEqual([
+        'Other.framework',
+      ]);
+      expect(fs.readFileSync(path.join(app, strings), 'utf8')).toBe('new');
+      expect(fs.readdirSync(path.join(app, 'RCTI18nStrings.bundle'))).toEqual([
+        'en.lproj',
+      ]);
+      expect(
+        fs.readFileSync(
+          path.join(app, 'ReactPrivacy.bundle', 'PrivacyInfo.xcprivacy'),
+          'utf8',
+        ),
+      ).toBe('privacy');
+    } finally {
+      fs.rmSync(tmp, {recursive: true, force: true});
+    }
+  });
 });
 
 describe('readScriptPhasesManifest', () => {
