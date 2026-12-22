@@ -1408,14 +1408,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.backgroundColor = backgroundColor.CGColor;
   } else {
     layer.backgroundColor = nil;
-    if (!_backgroundColorLayer) {
-      _backgroundColorLayer = [CALayer layer];
-      _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-      [layer addSublayer:_backgroundColorLayer];
+    if (backgroundColor == nil || CGColorGetAlpha(backgroundColor.CGColor) == 0) {
+      // Nothing to paint, so no layer (and no mask for uneven corners) is needed.
+      [_backgroundColorLayer removeFromSuperlayer];
+      _backgroundColorLayer = nil;
+    } else {
+      if (!_backgroundColorLayer) {
+        _backgroundColorLayer = [CALayer layer];
+        _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
+        [layer addSublayer:_backgroundColorLayer];
+      }
+      [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
+      _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
+      [_backgroundColorLayer removeAllAnimations];
     }
-    [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
-    _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
-    [_backgroundColorLayer removeAllAnimations];
   }
 
   // borders
