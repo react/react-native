@@ -4,15 +4,13 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-/*::
-import type { Dependency, Platform } from './types';
-*/
-
-const platforms /*: ReadonlyArray<Platform> */ = [
+/** @type {ReadonlyArray<import('./types').Platform>} */
+const platforms = [
   'ios',
   'ios-simulator',
   'macos',
@@ -25,7 +23,8 @@ const platforms /*: ReadonlyArray<Platform> */ = [
 
 const CPP_STANDARD = 'c++20';
 
-const dependencies /*: ReadonlyArray<Dependency> */ = [
+/** @type {ReadonlyArray<import('./types').Dependency>} */
+const dependencies = [
   {
     name: 'glog',
     version: '0.3.5',

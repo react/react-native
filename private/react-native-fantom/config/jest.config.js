@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
@@ -22,7 +23,8 @@ const path = require('node:path');
 // high-core machines, while still using all available CPUs on smaller
 // ones. The cap pairs with the Node heap size set in scripts/fantom.sh
 // (16 GB) to leave comfortable headroom over the observed peak.
-function getNumCpus() /*: number */ {
+/** @type {() => number} */
+function getNumCpus() {
   if (typeof os.availableParallelism === 'function') {
     return os.availableParallelism();
   }
@@ -30,26 +32,22 @@ function getNumCpus() /*: number */ {
   return cpus != null ? cpus.length : 1;
 }
 
-const FANTOM_MAX_WORKERS /*: number */ = Math.max(
-  1,
-  Math.min(getNumCpus() - 1, 16),
-);
+/** @type {number} */
+const FANTOM_MAX_WORKERS = Math.max(1, Math.min(getNumCpus() - 1, 16));
 
 module.exports = {
   displayName: 'fantom',
   maxWorkers: FANTOM_MAX_WORKERS,
-  rootDir: path.resolve(__dirname, '../../..') /*:: as string */,
+  /** @type {string} */
+  rootDir: path.resolve(__dirname, '../../..'),
   roots: [
     '<rootDir>/packages/react-native',
     '<rootDir>/packages/rn-tester',
     '<rootDir>/packages/polyfills',
     '<rootDir>/private/react-native-fantom',
   ],
-  moduleFileExtensions: [
-    ...baseConfig.moduleFileExtensions,
-    'cpp',
-    'h',
-  ] /*:: as ReadonlyArray<string> */,
+  /** @type {ReadonlyArray<string>} */
+  moduleFileExtensions: [...baseConfig.moduleFileExtensions, 'cpp', 'h'],
   testRegex: FANTOM_TEST_REGEX,
   testPathIgnorePatterns: baseConfig.testPathIgnorePatterns,
   transformIgnorePatterns: ['.*'],

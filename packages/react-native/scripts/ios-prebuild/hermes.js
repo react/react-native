@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -23,11 +24,8 @@ const {promisify} = require('node:util');
 
 const pipeline = promisify(stream.pipeline);
 const hermesLog = createLogger('Hermes');
-const artifactExistenceCache /*: Map<string, boolean> */ = new Map();
-
-/*::
-import type {BuildFlavor, Destination, Platform} from './types';
-*/
+/** @type {Map<string, boolean>} */
+const artifactExistenceCache = new Map();
 
 /**
  * Downloads hermes artifacts from the specified version and build type.
@@ -39,18 +37,18 @@ import type {BuildFlavor, Destination, Platform} from './types';
  *    - any semver string → use that exact version from Maven Central
  * The resolved version is downloaded from Maven Central (stable) or from a
  * Maven snapshot repo as fallback.
+ *
+ * @type {(reactNativeVersion: string, buildType: import('./types').BuildFlavor) => Promise<string>}
  */
-async function prepareHermesArtifactsAsync(
-  reactNativeVersion /*:string*/,
-  buildType /*: BuildFlavor */,
-) /*: Promise<string> */ {
+async function prepareHermesArtifactsAsync(reactNativeVersion, buildType) {
   hermesLog(`Preparing Hermes...`);
 
   // See if the user has set the HERMES_ENGINE_TARBALL_PATH environment variable
   let localPath = process.env.HERMES_ENGINE_TARBALL_PATH ?? '';
 
   // Create artifacts folder
-  const artifactsPath /*: string*/ = path.resolve(
+  /** @type {string} */
+  const artifactsPath = path.resolve(
     process.cwd(),
     '.build',
     'artifacts',
@@ -117,9 +115,11 @@ async function prepareHermesArtifactsAsync(
   return artifactsPath;
 }
 
-async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function getLatestHermesVersionFromNPM() {
   // TODO: rename 'latest-v1' to 'latest' once V1 is the only Hermes on npm
-  const npmResponse /*: Response */ = await fetch(
+  /** @type {Response} */
+  const npmResponse = await fetch(
     'https://registry.npmjs.org/hermes-compiler/latest-v1',
     {signal: AbortSignal.timeout(60000)},
   );
@@ -136,16 +136,11 @@ async function getLatestHermesVersionFromNPM() /*: Promise<string> */ {
   return latestVersion;
 }
 
-/*::
-type HermesEngineSourceType =
-  | 'local_prebuilt_tarball'
-  | 'download_prebuild_tarball'
-*/
-
-const HermesEngineSourceTypes /*:{
+/** @type {{
   readonly DOWNLOAD_PREBUILD_TARBALL: "download_prebuild_tarball",
   readonly LOCAL_PREBUILT_TARBALL: "local_prebuilt_tarball"
-} */ = {
+}} */
+const HermesEngineSourceTypes = {
   LOCAL_PREBUILT_TARBALL: 'local_prebuilt_tarball',
   DOWNLOAD_PREBUILD_TARBALL: 'download_prebuild_tarball',
 };
@@ -155,10 +150,10 @@ const HermesEngineSourceTypes /*:{
  * Returns true if the artifacts are up to date, false otherwise.
  */
 function checkExistingVersion(
-  versionFilePath /*: string */,
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  artifactsPath /*: string */,
+  /** @type {string} */ versionFilePath,
+  /** @type {string} */ version,
+  /** @type {import('./types').BuildFlavor} */ buildType,
+  /** @type {string} */ artifactsPath,
 ) {
   const resolvedVersion = `${version}-${buildType}`;
   const hermesXCFramework = path.join(
@@ -193,14 +188,13 @@ function checkExistingVersion(
   return false;
 }
 
-function hermesEngineTarballEnvvarDefined() /*: boolean */ {
+/** @type {() => boolean} */
+function hermesEngineTarballEnvvarDefined() {
   return !!process.env.HERMES_ENGINE_TARBALL_PATH;
 }
 
-async function findExistingTarballUrl(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-) /*: Promise<?string> */ {
+/** @type {(version: string, buildType: import('./types').BuildFlavor) => Promise<string | null | undefined>} */
+async function findExistingTarballUrl(version, buildType) {
   if (!isMavenArtifactVersionPublished(version)) {
     return null;
   }
@@ -214,10 +208,8 @@ async function findExistingTarballUrl(
   return null;
 }
 
-function getTarballUrls(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-) /*: Array<string> */ {
+/** @type {(version: string, buildType: import('./types').BuildFlavor) => Array<string>} */
+function getTarballUrls(version, buildType) {
   const namespace = 'com/facebook/hermes';
   return getMavenRepositoryUrls().map(
     mavenRepoUrl =>
@@ -227,17 +219,18 @@ function getTarballUrls(
 
 /**
  * Checks if a Hermes artifact exists at the given URL using fetch instead of curl
+ *
+ * @type {(tarballUrl: string) => Promise<boolean>}
  */
-async function hermesArtifactExists(
-  tarballUrl /*: string */,
-) /*: Promise<boolean> */ {
+async function hermesArtifactExists(tarballUrl) {
   const cached = artifactExistenceCache.get(tarballUrl);
   if (cached != null) {
     return cached;
   }
 
   try {
-    const response /*: Response */ = await fetch(tarballUrl, {
+    /** @type {Response} */
+    const response = await fetch(tarballUrl, {
       signal: AbortSignal.timeout(60000),
       method: 'HEAD',
     });
@@ -253,11 +246,10 @@ async function hermesArtifactExists(
 
 /**
  * Determines the source type for Hermes based on availability
+ *
+ * @type {(version: string, buildType: import('./types').BuildFlavor) => Promise<'local_prebuilt_tarball' | 'download_prebuild_tarball'>}
  */
-async function hermesSourceType(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-) /*: Promise<HermesEngineSourceType> */ {
+async function hermesSourceType(version, buildType) {
   if (hermesEngineTarballEnvvarDefined()) {
     hermesLog('Using local prebuild tarball');
     return HermesEngineSourceTypes.LOCAL_PREBUILT_TARBALL;
@@ -274,12 +266,13 @@ async function hermesSourceType(
   return HermesEngineSourceTypes.DOWNLOAD_PREBUILD_TARBALL;
 }
 
+/** @type {(sourceType: 'local_prebuilt_tarball' | 'download_prebuild_tarball', version: string, buildType: import('./types').BuildFlavor, artifactsPath: string) => Promise<string>} */
 async function resolveSourceFromSourceType(
-  sourceType /*: HermesEngineSourceType */,
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  artifactsPath /*: string*/,
-) /*: Promise<string> */ {
+  sourceType,
+  version,
+  buildType,
+  artifactsPath,
+) {
   switch (sourceType) {
     case HermesEngineSourceTypes.LOCAL_PREBUILT_TARBALL:
       return localPrebuiltTarball();
@@ -293,7 +286,8 @@ async function resolveSourceFromSourceType(
   }
 }
 
-function localPrebuiltTarball() /*: string */ {
+/** @type {() => string} */
+function localPrebuiltTarball() {
   const tarballPath = process.env.HERMES_ENGINE_TARBALL_PATH;
   if (tarballPath && fs.existsSync(tarballPath)) {
     hermesLog(
@@ -307,19 +301,13 @@ function localPrebuiltTarball() /*: string */ {
   return '';
 }
 
-async function downloadPrebuildTarball(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  artifactsPath /*: string*/,
-) /*: Promise<string> */ {
+/** @type {(version: string, buildType: import('./types').BuildFlavor, artifactsPath: string) => Promise<string>} */
+async function downloadPrebuildTarball(version, buildType, artifactsPath) {
   return downloadStableHermes(version, buildType, artifactsPath);
 }
 
-async function downloadStableHermes(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  artifactsPath /*: string */,
-) /*: Promise<string> */ {
+/** @type {(version: string, buildType: import('./types').BuildFlavor, artifactsPath: string) => Promise<string>} */
+async function downloadStableHermes(version, buildType, artifactsPath) {
   const failures = [];
   for (const tarballUrl of getTarballUrls(version, buildType)) {
     try {
@@ -343,12 +331,13 @@ async function downloadStableHermes(
 /**
  * Downloads a Hermes tarball using fetch instead of curl
  */
+/** @type {(tarballUrl: string, version: string, buildType: import('./types').BuildFlavor, artifactsPath: string) => Promise<string>} */
 async function downloadHermesTarball(
-  tarballUrl /*: string */,
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  artifactsPath /*: string */,
-) /*: Promise<string> */ {
+  tarballUrl,
+  version,
+  buildType,
+  artifactsPath,
+) {
   const destPath = buildType
     ? `${artifactsPath}/hermes-ios-${version}-${buildType}.tar.gz`
     : `${artifactsPath}/hermes-ios-${version}.tar.gz`;
@@ -364,7 +353,8 @@ async function downloadHermesTarball(
       }
       hermesLog(`Downloading Hermes tarball from ${tarballUrl}`);
 
-      const response /*: Response */ = await fetch(tarballUrl, {
+      /** @type {Response} */
+      const response = await fetch(tarballUrl, {
         signal: AbortSignal.timeout(120000),
       });
 
@@ -386,12 +376,10 @@ async function downloadHermesTarball(
       }
 
       // Verify Maven's SHA-256 sidecar before committing or extracting the archive.
-      const checksumResponse /*: Response */ = await fetch(
-        `${tarballUrl}.sha256`,
-        {
-          signal: AbortSignal.timeout(60000),
-        },
-      );
+      /** @type {Response} */
+      const checksumResponse = await fetch(`${tarballUrl}.sha256`, {
+        signal: AbortSignal.timeout(60000),
+      });
       if (!checksumResponse.ok) {
         throw new Error(
           `Failed to download Hermes checksum: ${checksumResponse.status}`,
@@ -422,7 +410,7 @@ async function downloadHermesTarball(
   return destPath;
 }
 
-function abort(message /*: string */) {
+function abort(/** @type {string} */ message) {
   hermesLog(message, 'error');
   throw new Error(message);
 }

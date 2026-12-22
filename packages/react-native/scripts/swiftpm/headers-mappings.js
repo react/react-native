@@ -4,25 +4,22 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 const path = require('node:path');
 
-/*::
-type MappingOption = {
-  destination: string;
-  excludeFolders: Array<string>;
-  preserveStructure: boolean
-}
-*/
-
-function reactCommonMappings(
-  reactCommonPath /*: string */,
-  headersOutput /*: string */,
-) /*: { [key: string]: MappingOption } */ {
-  let mappings /*: { [key: string]: MappingOption } */ = {};
+/**
+ * @type {(
+ *   reactCommonPath: string,
+ *   headersOutput: string,
+ * ) => {[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}}
+ */
+function reactCommonMappings(reactCommonPath, headersOutput) {
+  /** @type {{[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}} */
+  let mappings = {};
   mappings[`${reactCommonPath}/react`] = {
     destination: path.join(headersOutput, 'react'),
     excludeFolders: [],
@@ -97,11 +94,15 @@ function reactCommonMappings(
   return mappings;
 }
 
-function reactMappings(
-  reactNativePath /*: string */,
-  headersOutput /*: string */,
-) /*: { [key: string]: MappingOption } */ {
-  let mappings /*: { [key: string]: MappingOption } */ = {};
+/**
+ * @type {(
+ *   reactNativePath: string,
+ *   headersOutput: string,
+ * ) => {[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}}
+ */
+function reactMappings(reactNativePath, headersOutput) {
+  /** @type {{[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}} */
+  let mappings = {};
   mappings[`${reactNativePath}/React`] = {
     destination: path.join(headersOutput, 'React'),
     excludeFolders: ['includes', 'headers', 'tests'],
@@ -116,11 +117,15 @@ function reactMappings(
   return mappings;
 }
 
-function librariesMappings(
-  reactNativePath /*: string */,
-  headersOutput /*: string */,
-) /*: { [key: string]: MappingOption } */ {
-  let mappings /*: { [key: string]: MappingOption } */ = {};
+/**
+ * @type {(
+ *   reactNativePath: string,
+ *   headersOutput: string,
+ * ) => {[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}}
+ */
+function librariesMappings(reactNativePath, headersOutput) {
+  /** @type {{[key: string]: {destination: string, excludeFolders: Array<string>, preserveStructure: boolean}}} */
+  let mappings = {};
   mappings[`${reactNativePath}/Libraries`] = {
     destination: path.join(headersOutput, 'React'),
     excludeFolders: ['tests'],

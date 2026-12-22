@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -60,7 +61,8 @@ const CP_FLAGS = process.platform === 'darwin' ? '-Rc' : '-R';
 // __tests__/headers-compose-test.js enforces that by parsing this file's
 // source and diffing it against this list, so an added require without a
 // matching entry here fails the test instead of silently going stale.
-const COMPOSE_TOOLING_FILES /*: Array<string> */ = [
+/** @type {Array<string>} */
+const COMPOSE_TOOLING_FILES = [
   'framework-resources.js',
   'headers-inventory.js',
   'headers-spec.js',
@@ -68,7 +70,8 @@ const COMPOSE_TOOLING_FILES /*: Array<string> */ = [
   'headers-compose.js',
 ];
 
-function composeToolingHash() /*: string */ {
+/** @type {() => string} */
+function composeToolingHash() {
   const hash = crypto.createHash('sha256');
   for (const name of COMPOSE_TOOLING_FILES) {
     hash.update(fs.readFileSync(path.join(__dirname, name)));
@@ -76,14 +79,14 @@ function composeToolingHash() /*: string */ {
   return hash.digest('hex');
 }
 
-/*:: import type {HeadersSpecPlan, SpecEntry} from './headers-spec'; */
-
 /**
  * Computes the spec plan from the live source tree. Throws on collisions
  * (R8) — a collision means the spec and the source tree disagree and the
  * artifact must not be produced.
+ *
+ * @type {(rnRoot: string) => import('./types').HeadersSpecPlan}
  */
-function computeSpecPlan(rnRoot /*: string */) /*: HeadersSpecPlan */ {
+function computeSpecPlan(rnRoot) {
   const inventory = computeInventory(rnRoot);
   // R8, part 1: two distinct sources mapping to the same natural Headers/ path.
   // addIdentity merges these and planFromInventory keeps only identities[0], so
@@ -109,13 +112,10 @@ function computeSpecPlan(rnRoot /*: string */) /*: HeadersSpecPlan */ {
 /**
  * Copies spec entries (each `{relPath, source}`) into a staging dir, creating
  * parent dirs. Shared by the React.framework and ReactNativeHeaders emission.
+ *
+ * @type {(stage: string, entries: Array<import('./types').SpecEntry>, rnRoot: string, overlayDir?: string | null | undefined) => void}
  */
-function stageEntries(
-  stage /*: string */,
-  entries /*: Array<SpecEntry> */,
-  rnRoot /*: string */,
-  overlayDir /*: ?string */ = null,
-) /*: void */ {
+function stageEntries(stage, entries, rnRoot, overlayDir = null) {
   for (const e of entries) {
     const dest = path.join(stage, e.relPath);
     fs.mkdirSync(path.dirname(dest), {recursive: true});
@@ -158,13 +158,10 @@ function stageEntries(
  * generated umbrella + framework module map. Replaces each slice's Headers
  * and Modules. The xcframework's ROOT Headers/ (the CocoaPods header surface)
  * is left untouched.
+ *
+ * @type {(xcfwPath: string, plan: import('./types').HeadersSpecPlan, rnRoot: string, overlayDir?: string | null | undefined) => void}
  */
-function emitReactFrameworkHeaders(
-  xcfwPath /*: string */,
-  plan /*: HeadersSpecPlan */,
-  rnRoot /*: string */,
-  overlayDir /*: ?string */ = null,
-) /*: void */ {
+function emitReactFrameworkHeaders(xcfwPath, plan, rnRoot, overlayDir = null) {
   const stage = fs.mkdtempSync(
     path.join(path.dirname(xcfwPath), '.react-stage-'),
   );
@@ -247,19 +244,21 @@ function emitReactFrameworkHeaders(
  * in the ReactNativeDependenciesHeaders sidecar built by the deps prebuild
  * (and by ensureHeadersLayout on the consumer side) — never here. SPM serves
  * its Headers automatically to dependents — no flags.
+ *
+ * @type {(outDir: string, plan: import('./types').HeadersSpecPlan, rnRoot: string, includeCatalyst?: boolean, hermesHeaders?: string | null | undefined, overlayDir?: string | null | undefined) => string}
  */
 function buildReactNativeHeadersXcframework(
-  outDir /*: string */,
-  plan /*: HeadersSpecPlan */,
-  rnRoot /*: string */,
-  includeCatalyst /*: boolean */ = false,
+  outDir,
+  plan,
+  rnRoot,
+  includeCatalyst = false,
   // Optional dir containing a `hermes/` namespace (Hermes public headers from
   // the hermes-ios tarball's destroot/include). Folded in as a textual
   // namespace so `<hermes/...>` resolves without per-library wiring. null
   // when unstaged — then `<hermes/...>` stays unavailable.
-  hermesHeaders /*: ?string */ = null,
-  overlayDir /*: ?string */ = null,
-) /*: string */ {
+  hermesHeaders = null,
+  overlayDir = null,
+) {
   // ---- stage headers ----
   const stage = fs.mkdtempSync(path.join(outDir, '.rnh-stage-'));
   stageEntries(stage, plan.reactNativeHeaders, rnRoot, overlayDir);
@@ -330,13 +329,10 @@ function buildReactNativeHeadersXcframework(
  * realpath + Info.plist mtime) unless `force`. Any consumer with a cache slot
  * gets composed artifacts automatically — no published ReactNativeHeaders /
  * ReactNativeDependenciesHeaders required.
+ *
+ * @type {(artifactsDir: string, rnRoot: string, outDir: string, force?: boolean) => {reactXcfw: string, headersXcfw: string, depsHeadersXcfw: string}}
  */
-function ensureHeadersLayout(
-  artifactsDir /*: string */,
-  rnRoot /*: string */,
-  outDir /*: string */,
-  force /*: boolean */ = false,
-) /*: {reactXcfw: string, headersXcfw: string, depsHeadersXcfw: string} */ {
+function ensureHeadersLayout(artifactsDir, rnRoot, outDir, force = false) {
   const sourceXcfw = fs.realpathSync(
     path.join(artifactsDir, 'React.xcframework'),
   );

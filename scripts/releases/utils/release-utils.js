@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -16,7 +17,8 @@ const {echo, exec, exit, test} = require('shelljs');
 type BuildType = 'dry-run' | 'release' | 'nightly';
 */
 
-function generateAndroidArtifacts(releaseVersion /*: string */) {
+/** @type {(releaseVersion: string) => void} */
+function generateAndroidArtifacts(releaseVersion) {
   // -------- Generating Android Artifacts
   echo('Generating Android artifacts inside /tmp/maven-local');
   if (exec('./gradlew publishAllToMavenTempLocal').code) {
@@ -132,7 +134,8 @@ function failIfTagExists(version /*: string */, buildType /*: BuildType */) {
   }
 }
 
-function checkIfTagExists(version /*: string */) {
+/** @type {(version: string) => boolean} */
+function checkIfTagExists(version) {
   const {code, stdout} = exec('git tag -l', {silent: true});
   if (code !== 0) {
     throw new Error('Failed to retrieve the list of tags');

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -30,10 +31,10 @@ const MODULE_PROVIDERS_MM_TEMPLATE_PATH = path.join(
 );
 
 function generateRCTModuleProviders(
-  projectRoot /*: string */,
-  pkgJson /*: $FlowFixMe */,
-  libraries /*: ReadonlyArray<$FlowFixMe> */,
-  outputDir /*: string */,
+  /** @type {string} */ projectRoot,
+  /** @type {$FlowFixMe} */ pkgJson,
+  /** @type {ReadonlyArray<$FlowFixMe>} */ libraries,
+  /** @type {string} */ outputDir,
 ) {
   fs.mkdirSync(outputDir, {recursive: true});
   // Generate Header File
@@ -44,7 +45,8 @@ function generateRCTModuleProviders(
   codegenLog(`Generated artifact: ${finalPathH}`);
 
   codegenLog('Generating RCTModuleProviders.mm');
-  let modulesInLibraries /*: {[key: string]: Array<$FlowFixMe>} */ = {};
+  /** @type {{[key: string]: Array<$FlowFixMe>}} */
+  let modulesInLibraries = {};
 
   let app = pkgJson.codegenConfig
     ? {config: pkgJson.codegenConfig, libraryPath: projectRoot}

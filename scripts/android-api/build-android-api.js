@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -25,19 +26,19 @@ const API_FILE = path.join(
 // The internal backend is stripped from the open source repo. Its existence is
 // checked first so that a failure to load it is not mistaken for its absence.
 const INTERNAL_BACKEND = path.join(__dirname, 'build-android-api.fb.js');
-const generateWithBuck /*: ?(outputFile: string) => number */ = fs.existsSync(
-  INTERNAL_BACKEND,
-)
+/** @type {((outputFile: string) => number) | null | undefined} */
+const generateWithBuck = fs.existsSync(INTERNAL_BACKEND)
   ? createRequire(__filename)(INTERNAL_BACKEND)
   : null;
 
-function generateWithGradle(outputFile /*: string */) /*: number */ {
+/** @type {(outputFile: string) => number} */
+function generateWithGradle(outputFile) {
   const gradlew = path.join(
     REPO_ROOT,
     process.platform === 'win32' ? 'gradlew.bat' : 'gradlew',
   );
   // cmd.exe runs gradlew.bat and splits unquoted arguments on spaces.
-  const quote = (arg /*: string */) =>
+  const quote = (/** @type {string} */ arg) =>
     process.platform === 'win32' ? `"${arg}"` : arg;
   const {status, error} = spawnSync(
     quote(gradlew),
@@ -98,9 +99,8 @@ function renderApi(classes /*: ReadonlyArray<ApiClass> */) /*: string */ {
     .join('');
 }
 
-function parseMember(
-  member /*: string */,
-) /*: [string, string, string, string] */ {
+/** @type {(member: string) => [string, string, string, string]} */
+function parseMember(member) {
   const match = MEMBER.exec(member);
   if (match == null) {
     throw new Error(`Unexpected API member: ${member}`);
@@ -110,8 +110,10 @@ function parseMember(
 
 // The binary-compatibility-validator dump order: fields, then methods, each by
 // name and then descriptor.
-function compareMembers(a /*: string */, b /*: string */) /*: number */ {
-  const sortKey = (member /*: string */) /*: Array<string> */ => {
+/** @type {(a: string, b: string) => number} */
+function compareMembers(a, b) {
+  /** @type {(member: string) => Array<string>} */
+  const sortKey = member => {
     const [, kind, name, desc] = parseMember(member);
     return [kind === 'field' ? '1' : '2', name, desc];
   };
@@ -137,32 +139,35 @@ function compareMembers(a /*: string */, b /*: string */) /*: number */ {
  * forwarders and bridges go away with the class or default method they belong
  * to. New Buck-only entries are not predicted; internal CI reports them, and
  * the internal build adds them.
+ * @type {(snapshot: string, dump: string) => string}
  */
-function mergeBuckOnlyEntries(
-  snapshot /*: string */,
-  dump /*: string */,
-) /*: string */ {
+function mergeBuckOnlyEntries(snapshot, dump) {
   const committed = new Map(
     parseApi(snapshot).map(apiClass => [apiClass.name, apiClass]),
   );
   const dumped = new Map(
     parseApi(dump).map(apiClass => [apiClass.name, apiClass]),
   );
-  const memberKey = (member /*: string */) /*: string */ => {
+  /** @type {(member: string) => string} */
+  const memberKey = member => {
     const [, , name, desc] = parseMember(member);
     return `${name} ${desc}`;
   };
-  const hasModifier = (member /*: string */, modifier /*: string */) =>
-    new RegExp(`\\b${modifier}\\b`).test(parseMember(member)[0]);
+  const hasModifier = (
+    /** @type {string} */ member,
+    /** @type {string} */ modifier,
+  ) => new RegExp(`\\b${modifier}\\b`).test(parseMember(member)[0]);
 
   // Default methods of an interface, including those inherited from
   // interfaces that have `$DefaultImpls` themselves.
+  /** @type {(name: string, seen?: Set<string>) => Map<string, string>} */
   const interfaceDefaults = (
-    name /*: string */,
-    seen /*: Set<string> */ = new Set(),
-  ) /*: Map<string, string> */ => {
+    name,
+    /** @type {Set<string>} */ seen = new Set(),
+  ) => {
     const apiClass = dumped.get(name);
-    const defaults = new Map /*:: <string, string> */();
+    /** @type {Map<string, string>} */
+    const defaults = new Map();
     if (apiClass == null || seen.has(name)) {
       return defaults;
     }
@@ -206,8 +211,10 @@ function mergeBuckOnlyEntries(
     return inherited;
   };
 
-  const defaultImpls = (name /*: string */) /*: Array<string> */ => {
-    const members = new Set /*:: <string> */();
+  /** @type {(name: string) => Array<string>} */
+  const defaultImpls = name => {
+    /** @type {Set<string>} */
+    const members = new Set();
     for (const key of interfaceDefaults(name).keys()) {
       const [memberName, desc] = key.split(' ');
       members.add(
@@ -266,9 +273,9 @@ function mergeBuckOnlyEntries(
 }
 
 function reportDifference(
-  expected /*: string */,
-  actual /*: string */,
-  tempDir /*: string */,
+  /** @type {string} */ expected,
+  /** @type {string} */ actual,
+  /** @type {string} */ tempDir,
 ) {
   for (const [directory, content] of [
     ['committed', expected],
@@ -308,7 +315,8 @@ function reportDifference(
   }
 }
 
-function main() /*: number */ {
+/** @type {() => number} */
+function main() {
   const args = process.argv.slice(2);
   if (args.includes('--help') || args.includes('-h')) {
     console.log(`
@@ -334,7 +342,8 @@ function main() /*: number */ {
   }
 }
 
-function run(validate /*: boolean */, tempDir /*: string */) /*: number */ {
+/** @type {(validate: boolean, tempDir: string) => number} */
+function run(validate, tempDir) {
   const rawFile = path.join(tempDir, 'ReactAndroid.raw.api');
   const status = (generateWithBuck ?? generateWithGradle)(rawFile);
   if (status !== 0 || !fs.existsSync(rawFile)) {

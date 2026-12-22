@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -69,7 +70,9 @@ async function main() {
   await publishNpm(buildType);
 }
 
-async function publishMonorepoPackages(tag /*: ?string */) {
+async function publishMonorepoPackages(
+  /** @type {string | null | undefined} */ tag,
+) {
   const projectInfo = await getPackages({
     includePrivate: false,
     includeReactNative: false,

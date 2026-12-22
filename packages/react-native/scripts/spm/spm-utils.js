@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -29,44 +30,53 @@ const path = require('node:path');
 //   - download-spm-artifacts.js REQUIRED_ARTIFACTS — if it ships as its own
 //     downloadable artifact (that list names ARTIFACTS, which overlap with
 //     product names without being the same set)
-const REACT_NATIVE_PACKAGE_NAME /*: string */ = 'ReactNative';
-const REACT_CODEGEN_PACKAGE_NAME /*: string */ = 'React-GeneratedCode';
+/** @type {string} */
+const REACT_NATIVE_PACKAGE_NAME = 'ReactNative';
+/** @type {string} */
+const REACT_CODEGEN_PACKAGE_NAME = 'React-GeneratedCode';
 // The autolinking aggregator package, whose single product shares its name.
-const AUTOLINKED_PACKAGE_NAME /*: string */ = 'Autolinked';
+/** @type {string} */
+const AUTOLINKED_PACKAGE_NAME = 'Autolinked';
 // React Native's products by KIND, so no consumer has to infer the kind from a
 // position in a flat list. The umbrella is a Clang target over the staged
 // headers that re-exports the pure-RN namespaces; the rest are each backed by
 // an xcframework of the same name.
-const REACT_NATIVE_UMBRELLA_PRODUCT /*: string */ = 'ReactHeaders';
-const REACT_NATIVE_HEADERS_PRODUCT /*: string */ = 'ReactNativeHeaders';
-const REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT /*: string */ =
+/** @type {string} */
+const REACT_NATIVE_UMBRELLA_PRODUCT = 'ReactHeaders';
+/** @type {string} */
+const REACT_NATIVE_HEADERS_PRODUCT = 'ReactNativeHeaders';
+/** @type {string} */
+const REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT =
   'ReactNativeDependenciesHeaders';
-const REACT_NATIVE_XCFRAMEWORK_PRODUCTS /*: ReadonlyArray<string> */ =
-  Object.freeze([
-    REACT_NATIVE_HEADERS_PRODUCT,
-    REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT,
-  ]);
+/** @type {ReadonlyArray<string>} */
+const REACT_NATIVE_XCFRAMEWORK_PRODUCTS = Object.freeze([
+  REACT_NATIVE_HEADERS_PRODUCT,
+  REACT_NATIVE_DEPENDENCIES_HEADERS_PRODUCT,
+]);
 // Derived, so a new product cannot be added without choosing a kind above.
-const REACT_NATIVE_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
+/** @type {ReadonlyArray<string>} */
+const REACT_NATIVE_PRODUCTS = Object.freeze([
   REACT_NATIVE_UMBRELLA_PRODUCT,
   ...REACT_NATIVE_XCFRAMEWORK_PRODUCTS,
 ]);
 // The codegen package product every autolinked target depends on for the app's
 // generated headers.
-const REACT_CODEGEN_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
-  'ReactAppHeaders',
-]);
+/** @type {ReadonlyArray<string>} */
+const REACT_CODEGEN_PRODUCTS = Object.freeze(['ReactAppHeaders']);
 // The codegen package products the APP target links, declared by the static
 // template rather than by any emitter here.
-const REACT_CODEGEN_APP_PRODUCTS /*: ReadonlyArray<string> */ = Object.freeze([
+/** @type {ReadonlyArray<string>} */
+const REACT_CODEGEN_APP_PRODUCTS = Object.freeze([
   'ReactCodegen',
   'ReactAppDependencyProvider',
 ]);
-const REACT_HEADERS_TARGET_DIR /*: string */ = 'ReactHeadersTarget';
+/** @type {string} */
+const REACT_HEADERS_TARGET_DIR = 'ReactHeadersTarget';
 // Target names only have to be unique within their own package, so
 // REACT_HEADERS_TARGET_DIR is deliberately absent: a dependency named after it
 // collides with nothing.
-const RESERVED_SWIFT_NAMES /*: ReadonlyArray<string> */ = Object.freeze([
+/** @type {ReadonlyArray<string>} */
+const RESERVED_SWIFT_NAMES = Object.freeze([
   REACT_NATIVE_PACKAGE_NAME,
   REACT_CODEGEN_PACKAGE_NAME,
   AUTOLINKED_PACKAGE_NAME,
@@ -81,14 +91,18 @@ const RESERVED_SWIFT_NAMES /*: ReadonlyArray<string> */ = Object.freeze([
  *   warn – yellow prefix, writes to stderr
  *   die  – red prefix, writes to stderr, sets exitCode=1, throws
  */
-function makeLogger(name /*: string */) /*: {
-  log: (msg: string) => void,
-  warn: (msg: string) => void,
-  die: (msg: string) => empty,
-} */ {
+/**
+ * @type {(name: string) => {
+ *   log: (msg: string) => void,
+ *   warn: (msg: string) => void,
+ *   die: (msg: string) => empty,
+ * }}
+ */
+function makeLogger(name) {
   // Prefix every newline-separated line of the message so multi-line output
   // wraps cleanly when terminal log scrapers look for the `[name]` tag.
-  function format(color /*: string */, msg /*: string */) /*: string */ {
+  /** @type {(color: string, msg: string) => string} */
+  function format(color, msg) {
     const prefix = `\x1b[${color}m[${name}]\x1b[0m`;
     return msg
       .split('\n')
@@ -96,13 +110,16 @@ function makeLogger(name /*: string */) /*: {
       .join('\n');
   }
   return {
-    log(msg /*: string */) /*: void */ {
+    /** @type {(msg: string) => void} */
+    log(msg) {
       console.log(format('32', msg));
     },
-    warn(msg /*: string */) /*: void */ {
+    /** @type {(msg: string) => void} */
+    warn(msg) {
       console.warn(format('33', msg));
     },
-    die(msg /*: string */) /*: empty */ {
+    /** @type {(msg: string) => empty} */
+    die(msg) {
       console.error(format('31', msg));
       process.exitCode = 1;
       throw new Error(msg);
@@ -116,7 +133,8 @@ function makeLogger(name /*: string */) /*: {
  *   - Paths under cwd are shown as relative (if ≤2 levels up)
  *   - Otherwise the absolute path is returned unchanged
  */
-function displayPath(p /*: string */) /*: string */ {
+/** @type {(p: string) => string} */
+function displayPath(p) {
   const home = os.homedir();
   if (p === home) return '~';
   if (p.startsWith(home + path.sep)) {
@@ -137,7 +155,8 @@ function displayPath(p /*: string */) /*: string */ {
  * Honor `RCT_SKIP_CACHES=1` (same env var as CocoaPods) to bypass the shared
  * tarball cache.
  */
-function sharedCacheDir() /*: string */ {
+/** @type {() => string} */
+function sharedCacheDir() {
   return path.join(os.homedir(), 'Library', 'Caches', 'ReactNative');
 }
 
@@ -151,10 +170,8 @@ function sharedCacheDir() /*: string */ {
  *                             cache slot is stable regardless of the resolved hash.
  * @param {string} flavor      'debug' or 'release'
  */
-function defaultCacheDir(
-  versionKey /*: string */,
-  flavor /*: string */,
-) /*: string */ {
+/** @type {(versionKey: string, flavor: string) => string} */
+function defaultCacheDir(versionKey, flavor) {
   return path.join(sharedCacheDir(), 'spm-artifacts', versionKey, flavor);
 }
 
@@ -162,7 +179,8 @@ function defaultCacheDir(
  * Sanitize a package/app name to a valid Swift identifier.
  * e.g. "@react-native/tester" -> "RNTester", "my-app" -> "MyApp"
  */
-function toSwiftName(name /*: string */) /*: string */ {
+/** @type {(name: string) => string} */
+function toSwiftName(name) {
   const base = name.replace(/^@[^/]+\//, '');
   return base
     .split(/[^a-zA-Z0-9]+/)
@@ -174,7 +192,8 @@ function toSwiftName(name /*: string */) /*: string */ {
 // The charset a declared SwiftPM name must satisfy — permissive on purpose,
 // since it has to admit header-dir style (lowercase with hyphens) as well as
 // Swift identifiers.
-function isValidSwiftName(name /*: unknown */) /*: boolean */ {
+/** @type {(name: unknown) => boolean} */
+function isValidSwiftName(name) {
   return typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name);
 }
 
@@ -183,14 +202,16 @@ function isValidSwiftName(name /*: unknown */) /*: boolean */ {
  * with every character C99 rejects replaced by `_`. `react-native-svg` and
  * `react_native_svg` share one, so they cannot both be targets.
  */
-function toC99Name(name /*: string */) /*: string */ {
+/** @type {(name: string) => string} */
+function toC99Name(name) {
   const mangled = name.replace(/[^A-Za-z0-9_]/g, '_');
   return /^[0-9]/.test(mangled) ? `_${mangled}` : mangled;
 }
 
 // Collision key for a Swift target name: two names that share one collide, as a
 // module (punctuation) or as a headers directory (case).
-function swiftNameKey(name /*: string */) /*: string */ {
+/** @type {(name: string) => string} */
+function swiftNameKey(name) {
   return toC99Name(name).toLowerCase();
 }
 
@@ -199,10 +220,8 @@ function swiftNameKey(name /*: string */) /*: string */ {
  * Prefers the source directory name when it's meaningful (e.g. "RNTester"),
  * falls back to the package name for generic dirs like "ios" or "src".
  */
-function deriveAppName(
-  rawName /*: string */,
-  sourcePath /*: string */,
-) /*: string */ {
+/** @type {(rawName: string, sourcePath: string) => string} */
+function deriveAppName(rawName, sourcePath) {
   const genericSourceDirs = new Set(['ios', 'app', 'sources', 'src']);
   const cleanName = rawName.replace(/^@[^/]+\//, '');
   return toSwiftName(
@@ -214,7 +233,8 @@ function deriveAppName(
 }
 
 // $FlowFixMe[unclear-type] JSON data has dynamic shape
-function readPackageJson(dir /*: string */) /*: any | null */ {
+/** @type {(dir: string) => any | null} */
+function readPackageJson(dir) {
   const pkgPath = path.join(dir, 'package.json');
   if (!fs.existsSync(pkgPath)) {
     return null;
@@ -227,7 +247,8 @@ function readPackageJson(dir /*: string */) /*: any | null */ {
  * Returns startDir itself if it contains package.json, or startDir as fallback
  * if no package.json is found anywhere up the tree.
  */
-function findProjectRoot(startDir /*: string */) /*: string */ {
+/** @type {(startDir: string) => string} */
+function findProjectRoot(startDir) {
   const start = path.resolve(startDir);
   let dir = start;
   // Bounded by filesystem depth — path.dirname converges to '/' or 'C:\\'.
@@ -252,14 +273,15 @@ function findProjectRoot(startDir /*: string */) /*: string */ {
  *
  * Returns null if react-native cannot be found.
  */
-function resolveReactNativeRoot(
-  appRoot /*: string */,
-  projectRoot /*: string */,
-) /*: string | null */ {
-  const candidates /*: Array<string> */ = [];
-  const seen /*: Set<string> */ = new Set();
+/** @type {(appRoot: string, projectRoot: string) => string | null} */
+function resolveReactNativeRoot(appRoot, projectRoot) {
+  /** @type {Array<string>} */
+  const candidates = [];
+  /** @type {Set<string>} */
+  const seen = new Set();
 
-  function addAncestorCandidates(startDir /*: string */) /*: void */ {
+  /** @type {(startDir: string) => void} */
+  function addAncestorCandidates(startDir) {
     let dir = path.resolve(startDir);
     while (true) {
       const candidate = path.join(dir, 'node_modules', 'react-native');
@@ -306,7 +328,8 @@ const SCAFFOLDER_MARKER =
 // RN_SPM_REMOTE_VERSION (persisted per-app so Xcode-phase re-syncs without
 // the env keep the mode).
 const REMOTE_CONFIG_REL = 'build/generated/autolinking/spm-remote.json';
-function remotePackageIdentity(url /*: string */) /*: string */ {
+/** @type {(url: string) => string} */
+function remotePackageIdentity(url) {
   const tail = url.replace(/\/+$/, '').split('/').pop() ?? '';
   return tail.replace(/\.git$/, '').toLowerCase();
 }
@@ -319,7 +342,7 @@ function remotePackageIdentity(url /*: string */) /*: string */ {
  * developer-facing message; the CLI turns it into a hard build error (exit 2).
  */
 class RemoteVersionError extends Error {
-  constructor(message /*: string */) {
+  constructor(/** @type {string} */ message) {
     super(message);
     this.name = 'RemoteVersionError';
   }
@@ -331,7 +354,8 @@ class RemoteVersionError extends Error {
  * appRoot-first, up-to-5-ancestors walk-up. Returns null when not found or the
  * package.json has no string version.
  */
-function resolveInstalledRnVersion(appRoot /*: string */) /*: ?string */ {
+/** @type {(appRoot: string) => string | null | undefined} */
+function resolveInstalledRnVersion(appRoot) {
   let dir = path.resolve(appRoot);
   for (let i = 0; i <= 5; i++) {
     const pkgPath = path.join(
@@ -363,7 +387,8 @@ function resolveInstalledRnVersion(appRoot /*: string */) /*: ?string */ {
  * for the monorepo dev placeholder ('1000.0.0') and 0.0.0-* dev builds, neither
  * of which is published — in remote mode these require an explicit override.
  */
-function isPublishableVersion(v /*: ?string */) /*: boolean */ {
+/** @type {(v: string | null | undefined) => boolean} */
+function isPublishableVersion(v) {
   if (v == null || v === '') {
     return false;
   }
@@ -388,17 +413,20 @@ function isPublishableVersion(v /*: ?string */) /*: boolean */ {
  * missing RN install) throws RemoteVersionError so the dev placeholder doesn't
  * silently pin an unpublished tag.
  */
-function remotePackageConfig(
-  appRoot /*: string */,
-) /*: ?{url: string, version: string, identity: string} */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => {url: string, version: string, identity: string} | null | undefined}
+ */
+function remotePackageConfig(appRoot) {
   const envUrl = process.env.RN_SPM_REMOTE_URL;
   const envVersion = process.env.RN_SPM_REMOTE_VERSION;
   const cfgPath = path.join(appRoot, REMOTE_CONFIG_REL);
 
   // Read any persisted config first. Legacy {url, version} (where `version`
   // was a hard pin) is read with `version` honored as an override.
-  let persisted /*: {url?: string, versionOverride?: string, version?: string} */ =
-    {};
+  /** @type {{url?: string, versionOverride?: string, version?: string}} */
+  let persisted = {};
   if (fs.existsSync(cfgPath)) {
     try {
       const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
@@ -444,7 +472,8 @@ function remotePackageConfig(
     (envUrl != null && envUrl !== '') ||
     (envVersion != null && envVersion !== '');
   if (envDriven) {
-    const toPersist /*: {url: string, versionOverride?: string} */ = {url};
+    /** @type {{url: string, versionOverride?: string}} */
+    const toPersist = {url};
     if (override != null) {
       toPersist.versionOverride = override;
     }
@@ -458,7 +487,8 @@ function remotePackageConfig(
     identity: remotePackageIdentity(url),
   };
 }
-function perAppHeadersDir(appRoot /*: string */) /*: string */ {
+/** @type {(appRoot: string) => string} */
+function perAppHeadersDir(appRoot) {
   return path.join(appRoot, PER_APP_HEADERS_REL);
 }
 
@@ -470,22 +500,24 @@ function perAppHeadersDir(appRoot /*: string */) /*: string */ {
  * Each header tree gets its OWN linker (own `seen` map) so first-wins does not
  * span the shared/per-app boundary.
  */
-function createHeaderLinker(
-  outDir /*: string */,
-  logger /*: {log: (msg: string) => void} */,
-) /*: {
-  seen: Map<string, string>,
-  stats: {collisions: number},
-  linkInto: (virtualPath: string, physical: string) => void,
-  foldDir: (srcRoot: string) => void,
-} */ {
-  const seen /*: Map<string, string> */ = new Map();
+/**
+ * @type {(
+ *   outDir: string,
+ *   logger: {log: (msg: string) => void},
+ * ) => {
+ *   seen: Map<string, string>,
+ *   stats: {collisions: number},
+ *   linkInto: (virtualPath: string, physical: string) => void,
+ *   foldDir: (srcRoot: string) => void,
+ * }}
+ */
+function createHeaderLinker(outDir, logger) {
+  /** @type {Map<string, string>} */
+  const seen = new Map();
   const stats = {collisions: 0};
 
-  function linkInto(
-    virtualPath /*: string */,
-    physical /*: string */,
-  ) /*: void */ {
+  /** @type {(virtualPath: string, physical: string) => void} */
+  function linkInto(virtualPath, physical) {
     let real;
     try {
       real = fs.realpathSync(physical);
@@ -508,7 +540,8 @@ function createHeaderLinker(
     fs.symlinkSync(real, dest);
   }
 
-  function foldDir(srcRoot /*: string */) /*: void */ {
+  /** @type {(srcRoot: string) => void} */
+  function foldDir(srcRoot) {
     let real;
     try {
       real = fs.realpathSync(srcRoot);
@@ -518,7 +551,8 @@ function createHeaderLinker(
     if (!fs.statSync(real).isDirectory()) {
       return;
     }
-    const dirs /*: Array<string> */ = [real];
+    /** @type {Array<string>} */
+    const dirs = [real];
     while (dirs.length > 0) {
       const dir = dirs.pop();
       if (dir == null) {
@@ -551,20 +585,19 @@ function createHeaderLinker(
   return {seen, stats, linkInto, foldDir};
 }
 
-/*::
-type HeaderTreeResult = {path: ?string, virtualPaths: Set<string>};
-*/
-
 /**
  * Materializes the PER-APP header tree at
  * <appRoot>/build/xcframeworks/ReactAppHeaders: autolinking dep headers + codegen
  * output. Per-app because it depends on which libraries the app links and the
  * app's generated specs. Returns {path, virtualPaths}.
  */
-function buildPerAppHeaderTree(
-  appRoot /*: string */,
-  logger /*: {log: (msg: string) => void} */ = {log() {}},
-) /*: HeaderTreeResult */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ *   logger?: {log: (msg: string) => void},
+ * ) => {path: string | null | undefined, virtualPaths: Set<string>}}
+ */
+function buildPerAppHeaderTree(appRoot, logger = {log() {}}) {
   const outDir = perAppHeadersDir(appRoot);
   // Build into a temp dir OUTSIDE every folded root, then swap into place. The
   // farm's final home (outDir) is INSIDE build/generated/ios — a tree foldDir
@@ -612,10 +645,8 @@ function buildPerAppHeaderTree(
 // code (app target, spm.modules, app codegen); libraries build with their own
 // Package.swift settings. RN_STRICT_API arms the react/cxxstableapi guards;
 // RN_ALLOW_FRAMEWORKS silences their "for frameworks" warning.
-const CXX_API_DEFINES /*: ReadonlyArray<string> */ = [
-  'RN_STRICT_API',
-  'RN_ALLOW_FRAMEWORKS',
-];
+/** @type {ReadonlyArray<string>} */
+const CXX_API_DEFINES = ['RN_STRICT_API', 'RN_ALLOW_FRAMEWORKS'];
 
 // The codegen template's C++ targets carry the config-gated DEBUG/NDEBUG
 // defines; the app's C++ API defines are added after each NDEBUG entry so every
@@ -623,11 +654,14 @@ const CXX_API_DEFINES /*: ReadonlyArray<string> */ = [
 const NDEBUG_DEFINE_LINE_RE =
   /^([ \t]*)\.define\("NDEBUG", \.when\(configuration: \.release\)\),$/gm;
 
-function withCxxApiDefines(
-  content /*: string */,
-  cxxApiDefines /*: ReadonlyArray<string> */,
-  logger /*: {log: (msg: string) => void} */,
-) /*: string */ {
+/**
+ * @type {(
+ *   content: string,
+ *   cxxApiDefines: ReadonlyArray<string>,
+ *   logger: {log: (msg: string) => void},
+ * ) => string}
+ */
+function withCxxApiDefines(content, cxxApiDefines, logger) {
   // The template already defines RN_ALLOW_FRAMEWORKS for its generated code.
   const missing = cxxApiDefines.filter(
     name => !content.includes(`.define("${name}")`),
@@ -664,12 +698,20 @@ function withCxxApiDefines(
  * ReactAppHeaders product — no loader, no absolute paths. In remote mode the
  * ReactNative path-dep is rewritten to the `.package(url:exact:)` identity.
  */
+/**
+ * @type {(
+ *   appRoot: string,
+ *   reactNativeRoot: string,
+ *   logger?: {log: (msg: string) => void},
+ *   opts?: {cxxApiDefines?: ReadonlyArray<string>},
+ * ) => void}
+ */
 function installSpmCodegenTemplate(
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-  logger /*: {log: (msg: string) => void} */ = {log() {}},
-  opts /*: {cxxApiDefines?: ReadonlyArray<string>} */ = {},
-) /*: void */ {
+  appRoot,
+  reactNativeRoot,
+  logger = {log() {}},
+  opts = {},
+) {
   const spmTemplate = path.join(
     reactNativeRoot,
     'scripts',
@@ -719,13 +761,25 @@ function installSpmCodegenTemplate(
   );
 }
 
+/**
+ * @type {(
+ *   projectRoot: string,
+ *   appRoot: string,
+ *   reactNativeRoot: string,
+ *   logger?: {log: (msg: string) => void},
+ *   opts?: {
+ *     installTemplate?: boolean,
+ *     cxxApiDefines?: ReadonlyArray<string>,
+ *   },
+ * ) => void}
+ */
 function runCodegenAndInstallTemplate(
-  projectRoot /*: string */,
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-  logger /*: {log: (msg: string) => void} */ = {log() {}},
-  opts /*: {installTemplate?: boolean, cxxApiDefines?: ReadonlyArray<string>} */ = {},
-) /*: void */ {
+  projectRoot,
+  appRoot,
+  reactNativeRoot,
+  logger = {log() {}},
+  opts = {},
+) {
   const codegenScript = path.join(
     reactNativeRoot,
     'scripts',
@@ -773,7 +827,8 @@ const RESERVED_SCRIPT_PHASE_IDS = new Set([
   'prototype',
 ]);
 
-function isValidScriptPhaseId(value /*: unknown */) /*: boolean */ {
+/** @type {(value: unknown) => boolean} */
+function isValidScriptPhaseId(value) {
   return (
     typeof value === 'string' &&
     SCRIPT_PHASE_ID_PATTERN.test(value) &&
@@ -788,7 +843,8 @@ function isValidScriptPhaseId(value /*: unknown */) /*: boolean */ {
  * thing left to refuse is a line break — which no Xcode phase display name can
  * carry anyway.
  */
-function isValidScriptPhaseName(value /*: unknown */) /*: boolean */ {
+/** @type {(value: unknown) => boolean} */
+function isValidScriptPhaseName(value) {
   return typeof value === 'string' && value.length > 0 && !/[\r\n]/.test(value);
 }
 

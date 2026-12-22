@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -49,33 +50,20 @@ const REACT_PRIVACY_MANIFESTS = [
 // Where React-Core's localized strings live, relative to the package root.
 const STRINGS_REL = path.join('React', 'I18n', 'strings');
 
-/*::
-type AccessedAPIType = {
-  NSPrivacyAccessedAPIType: string,
-  NSPrivacyAccessedAPITypeReasons?: Array<string>,
-  ...
-};
-type PrivacyManifest = {
-  NSPrivacyAccessedAPITypes?: Array<AccessedAPIType>,
-  NSPrivacyCollectedDataTypes?: Array<unknown>,
-  NSPrivacyTracking?: boolean,
-  NSPrivacyTrackingDomains?: Array<string>,
-  ...
-};
-*/
-
 // ---------------------------------------------------------------------------
 // Privacy manifest
 // ---------------------------------------------------------------------------
 
 // Recursively sorts object keys so structurally-equal values serialize
 // identically regardless of source key order (arrays keep their order).
-function canonicalize(value /*: unknown */) /*: unknown */ {
+/** @type {(value: unknown) => unknown} */
+function canonicalize(value) {
   if (Array.isArray(value)) {
     return value.map(canonicalize);
   }
   if (value != null && typeof value === 'object') {
-    const out /*: {[key: string]: unknown} */ = {};
+    /** @type {{[key: string]: unknown}} */
+    const out = {};
     for (const k of Object.keys(value).sort()) {
       out[k] = canonicalize(value[k]);
     }
@@ -91,19 +79,25 @@ function canonicalize(value /*: unknown */) /*: unknown */ {
  *  - NSPrivacyCollectedDataTypes: unioned, deduped structurally.
  *  - NSPrivacyTrackingDomains: unioned (deduped); omitted when empty.
  *  - NSPrivacyTracking: logical OR.
+ *
+ * @type {(manifests: Array<import('./types').PrivacyManifest | null | undefined>) => import('./types').PrivacyManifest}
  */
-function mergePrivacyManifests(
-  manifests /*: Array<?PrivacyManifest> */,
-) /*: PrivacyManifest */ {
-  const reasonsByType /*: Map<string, Array<string>> */ = new Map();
+function mergePrivacyManifests(manifests) {
+  /** @type {Map<string, Array<string>>} */
+  const reasonsByType = new Map();
   // Categories where at least one source actually declared the reasons key, so
   // a source that omitted it doesn't get a fabricated empty-array key on the way
   // out (keeps "a single manifest passes through unchanged" honest).
-  const typeHadReasonsKey /*: Set<string> */ = new Set();
-  const typeOrder /*: Array<string> */ = [];
-  const trackingDomains /*: Set<string> */ = new Set();
-  const collected /*: Array<unknown> */ = [];
-  const collectedSeen /*: Set<string> */ = new Set();
+  /** @type {Set<string>} */
+  const typeHadReasonsKey = new Set();
+  /** @type {Array<string>} */
+  const typeOrder = [];
+  /** @type {Set<string>} */
+  const trackingDomains = new Set();
+  /** @type {Array<unknown>} */
+  const collected = [];
+  /** @type {Set<string>} */
+  const collectedSeen = new Set();
   let tracking = false;
 
   for (const manifest of manifests) {
@@ -149,9 +143,11 @@ function mergePrivacyManifests(
     }
   }
 
-  const merged /*: PrivacyManifest */ = {
+  /** @type {import('./types').PrivacyManifest} */
+  const merged = {
     NSPrivacyAccessedAPITypes: typeOrder.map(category => {
-      const entry /*: AccessedAPIType */ = {
+      /** @type {import('./types').AccessedAPIType} */
+      const entry = {
         NSPrivacyAccessedAPIType: category,
       };
       if (typeHadReasonsKey.has(category)) {
@@ -169,19 +165,24 @@ function mergePrivacyManifests(
   return merged;
 }
 
-/** Parses a single `PrivacyInfo.xcprivacy` (plist) file into an object. */
-function readPrivacyManifest(filePath /*: string */) /*: PrivacyManifest */ {
+/**
+ * Parses a single `PrivacyInfo.xcprivacy` (plist) file into an object.
+ *
+ * @type {(filePath: string) => import('./types').PrivacyManifest}
+ */
+function readPrivacyManifest(filePath) {
   return plist.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
 /**
  * Finds every `PrivacyInfo.xcprivacy` under the React-core source roots of
  * `reactNativePath` (excluding third-party deps). Sorted for deterministic output.
+ *
+ * @type {(reactNativePath: string) => Array<string>}
  */
-function collectReactPrivacyManifestPaths(
-  reactNativePath /*: string */,
-) /*: Array<string> */ {
-  const found /*: Array<string> */ = [];
+function collectReactPrivacyManifestPaths(reactNativePath) {
+  /** @type {Array<string>} */
+  const found = [];
   for (const root of REACT_PRIVACY_ROOTS) {
     const dir = path.join(reactNativePath, root);
     if (!fs.existsSync(dir)) {
@@ -215,10 +216,10 @@ function collectReactPrivacyManifestPaths(
 /**
  * Builds the aggregated React.framework privacy manifest from the source pods,
  * or null when there are none.
+ *
+ * @type {(reactNativePath: string) => import('./types').PrivacyManifest | null | undefined}
  */
-function buildReactPrivacyManifest(
-  reactNativePath /*: string */,
-) /*: ?PrivacyManifest */ {
+function buildReactPrivacyManifest(reactNativePath) {
   const paths = collectReactPrivacyManifestPaths(reactNativePath);
   if (paths.length === 0) {
     return null;
@@ -226,10 +227,12 @@ function buildReactPrivacyManifest(
   return mergePrivacyManifests(paths.map(readPrivacyManifest));
 }
 
-/** Serializes a manifest object back to a plist XML string. */
-function serializePrivacyManifest(
-  manifest /*: PrivacyManifest */,
-) /*: string */ {
+/**
+ * Serializes a manifest object back to a plist XML string.
+ *
+ * @type {(manifest: import('./types').PrivacyManifest) => string}
+ */
+function serializePrivacyManifest(manifest) {
   return plist.build(manifest);
 }
 
@@ -237,8 +240,12 @@ function serializePrivacyManifest(
 // RCTI18nStrings bundle
 // ---------------------------------------------------------------------------
 
-/** The Info.plist contents that make the copied .lproj dirs load as an NSBundle. */
-function i18nBundleInfoPlist() /*: {[key: string]: string} */ {
+/**
+ * The Info.plist contents that make the copied .lproj dirs load as an NSBundle.
+ *
+ * @type {() => {[key: string]: string}}
+ */
+function i18nBundleInfoPlist() {
   return {
     CFBundleDevelopmentRegion: 'en',
     CFBundleIdentifier: 'org.reactnative.RCTI18nStrings',
@@ -251,8 +258,12 @@ function i18nBundleInfoPlist() /*: {[key: string]: string} */ {
   };
 }
 
-/** Absolute paths of the React i18n `.lproj` locale dirs, sorted. */
-function collectLprojDirs(reactNativePath /*: string */) /*: Array<string> */ {
+/**
+ * Absolute paths of the React i18n `.lproj` locale dirs, sorted.
+ *
+ * @type {(reactNativePath: string) => Array<string>}
+ */
+function collectLprojDirs(reactNativePath) {
   const stringsDir = path.join(reactNativePath, STRINGS_REL);
   if (!fs.existsSync(stringsDir)) {
     return [];
@@ -268,11 +279,10 @@ function collectLprojDirs(reactNativePath /*: string */) /*: Array<string> */ {
  * Builds `RCTI18nStrings.bundle` at `outBundlePath` from the React i18n .lproj
  * dirs + an Info.plist. Returns the number of locales copied (0 when there are
  * none, in which case nothing is written).
+ *
+ * @type {(reactNativePath: string, outBundlePath: string) => number}
  */
-function buildI18nStringsBundle(
-  reactNativePath /*: string */,
-  outBundlePath /*: string */,
-) /*: number */ {
+function buildI18nStringsBundle(reactNativePath, outBundlePath) {
   const lprojDirs = collectLprojDirs(reactNativePath);
   if (lprojDirs.length === 0) {
     return 0;

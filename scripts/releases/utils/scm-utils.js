@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -13,12 +14,9 @@
 const isGitRepo = require('../../shared/isGitRepo');
 const {echo, exec, exit} = require('shelljs');
 
-function exitIfNotOnGit /*::<T>*/(
-  command /*: () => T */,
-  errorMessage /*: string */,
-  gracefulExit /*: boolean */ = false,
-  // $FlowFixMe[incompatible-type] Asserts return value
-) /*: T */ {
+// $FlowFixMe[incompatible-type] Asserts return value
+/** @type {<T>(command: () => T, errorMessage: string, gracefulExit?: boolean) => T} */
+function exitIfNotOnGit(command, errorMessage, gracefulExit = false) {
   if (isGitRepo()) {
     return command();
   } else {
@@ -27,7 +25,8 @@ function exitIfNotOnGit /*::<T>*/(
   }
 }
 
-function isTaggedLatest(commitSha /*: string */) /*: boolean */ {
+/** @type {(commitSha: string) => boolean} */
+function isTaggedLatest(commitSha) {
   return (
     exec(`git rev-list -1 latest | grep ${commitSha}`, {
       silent: true,
@@ -35,13 +34,15 @@ function isTaggedLatest(commitSha /*: string */) /*: boolean */ {
   );
 }
 
-function getBranchName() /*: string */ {
+/** @type {() => string} */
+function getBranchName() {
   return exec('git rev-parse --abbrev-ref HEAD', {
     silent: true,
   }).stdout.trim();
 }
 
-function getCurrentCommit() /*: string */ {
+/** @type {() => string} */
+function getCurrentCommit() {
   return isGitRepo()
     ? exec('git rev-parse HEAD', {
         silent: true,

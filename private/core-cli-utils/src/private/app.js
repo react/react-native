@@ -4,14 +4,10 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
-
-/*::
-import type {Task} from './types';
-import type {ExecaPromise} from 'execa';
-*/
 
 const {task} = require('./utils');
 const debug = require('debug');
@@ -21,84 +17,28 @@ const path = require('node:path');
 
 const log = debug('core-cli-utils');
 
-/*::
-type BundlerOptions = {
-  // Metro's config: https://metrobundler.dev/docs/configuration/
-  config?: string,
-  // Typically index.{ios,android}.js
-  entryFile: string,
-  readonly platform: 'ios' | 'android' | string,
-  dev: boolean,
-  // Metro built main bundle
-  outputJsBundle: string,
-  minify: boolean,
-  optimize: boolean,
-  // Generate a source map file
-  outputSourceMap: string,
-  // Where to pass the final bundle. Typically this is the App's resource
-  // folder, however this is app specific. React Native will need to know where
-  // this is to bootstrap your application.  See:
-  // - Android: https://reactnative.dev/docs/integration-with-existing-apps?language=kotlin#creating-a-release-build-in-android-studio
-  // - iOS: https://reactnative.dev/docs/integration-with-existing-apps?language=swift#2-event-handler
-  outputBundle: string,
-  cwd: string,
-
-  jsvm: 'hermes' | 'jsc',
-  hermes?: HermesConfig,
-
-  ...Bundler,
-};
-
-type HermesConfig = {
-  // Path where hermes is is installed
-  // iOS: Pods/hermes-engine
-  path: string,
-  // iOS: <hermes.path>/destroot/bin/hermesc
-  hermesc: string,
-};
-
-type BundlerWatch = {
-  readonly mode: 'watch',
-  callback?: (metro: ExecaPromise) => void,
-};
-
-type BundlerBuild = {
-  readonly mode: 'bundle',
-};
-
-type Bundler = BundlerWatch | BundlerBuild;
-
-type Bundle = {
-  validate?: Task<void>,
-  javascript: Task<ExecaPromise>,
-  sourcemap?: Task<void>,
-  validateHermesc?: Task<ExecaPromise>,
-  convert?: Task<ExecaPromise>,
-  compose?: Task<ExecaPromise>,
-};
-*/
-
 const FIRST = 1,
   SECOND = 2,
   THIRD = 3,
   FOURTH = 4;
 
-function getNodePackagePath(packageName /*: string */) /*: string */ {
+/** @type {(packageName: string) => string} */
+function getNodePackagePath(packageName) {
   // $FlowFixMe[prop-missing] type definition is incomplete
   return require.resolve(packageName, {cwd: [process.cwd(), ...module.paths]});
 }
 
-function metro(...args /*: ReadonlyArray<string> */) /*: ExecaPromise */ {
+/** @type {(...args: ReadonlyArray<string>) => import('execa').ExecaPromise} */
+function metro(...args) {
   log(`🚇 metro ${args.join(' ')} `);
   return execa('npx', ['--offline', 'metro', ...args]);
 }
 
 const tasks = {
-  bundle: (
-    options /*: BundlerOptions */,
-    ...args /*: ReadonlyArray<string> */
-  ) /*: Bundle */ => {
-    const steps /*: Bundle */ = {
+  /** @type {(options: import('./types').BundlerOptions, ...args: ReadonlyArray<string>) => import('./types').Bundle} */
+  bundle: (options, ...args) => {
+    /** @type {import('./types').Bundle} */
+    const steps = {
       /* eslint-disable sort-keys */
       validate: task(FIRST, 'Check if Metro is available', () => {
         try {
@@ -119,10 +59,8 @@ const tasks = {
   },
 };
 
-const bundleApp = (
-  options /*: BundlerOptions */,
-  ...metroArgs /*: ReadonlyArray<string> */
-) => {
+/** @type {(options: import('./types').BundlerOptions, ...metroArgs: ReadonlyArray<string>) => import('./types').Bundle} */
+const bundleApp = (options, ...metroArgs) => {
   if (options.outputJsBundle === options.outputBundle) {
     throw new Error('outputJsBundle and outputBundle cannot be the same.');
   }
@@ -137,7 +75,8 @@ const bundleApp = (
   }
 
   const isSourceMaps = options.outputSourceMap != null;
-  const bundle /*: Bundle */ = {
+  /** @type {import('./types').Bundle} */
+  const bundle = {
     javascript: task(SECOND, 'Metro generating an .jsbundle', () => {
       const args = [
         '--platform',
@@ -168,9 +107,11 @@ const bundleApp = (
     throw new Error('If jsvm == "hermes", hermes config must be provided.');
   }
 
-  const hermes /*: HermesConfig */ = options.hermes;
+  /** @type {import('./types').HermesConfig} */
+  const hermes = options.hermes;
 
-  const isHermesInstalled /*: boolean */ = fs.existsSync(hermes.path);
+  /** @type {boolean} */
+  const isHermesInstalled = fs.existsSync(hermes.path);
   if (!isHermesInstalled) {
     throw new Error(
       'Hermes Pod must be installed before bundling.\n' +
@@ -178,7 +119,8 @@ const bundleApp = (
     );
   }
 
-  const hermesc /*: string */ = path.join(hermes.path, hermes.hermesc);
+  /** @type {string} */
+  const hermesc = path.join(hermes.path, hermes.hermesc);
 
   let composeSourceMaps;
   if (isSourceMaps) {

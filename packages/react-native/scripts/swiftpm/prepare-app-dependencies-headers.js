@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -19,23 +20,25 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-type RequiredHeaders = 'react-native' | 'codegen' | 'third-party-dependencies' | 'all';
-*/
-
 /**
  * Prepares app dependencies headers for SwiftPM integration
  * @param {string} reactNativePath - Path to the React Native directory
  * @param {string} iosAppPath - Path to the iOS app directory
  * @param {string} outputFolder - Path to the output folder where headers will be hard linked
  * @param {string} requiredHeaders - Type of headers to include: 'react-native', 'codegen', 'third-party-dependencies', or 'all'
+ * @type {(
+ *   reactNativePath: string,
+ *   iosAppPath: string,
+ *   outputFolder: string,
+ *   requiredHeaders: 'react-native' | 'codegen' | 'third-party-dependencies' | 'all',
+ * ) => void}
  */
 function prepareAppDependenciesHeaders(
-  reactNativePath /*: string */,
-  iosAppPath /*: string */,
-  outputFolder /*: string */,
-  requiredHeaders /*: RequiredHeaders */,
-) /*: void */ {
+  reactNativePath,
+  iosAppPath,
+  outputFolder,
+  requiredHeaders,
+) {
   // Validate parameters
   if (!reactNativePath || !iosAppPath || !outputFolder || !requiredHeaders) {
     throw new Error(
@@ -119,12 +122,13 @@ function prepareAppDependenciesHeaders(
  * @param {string} reactNativePath - Path to the React Native directory
  * @param {string} outputFolder - Path to the output folder
  * @param {string} folderName - Name of the folder where headers will be created (default: 'headers')
+ * @type {(reactNativePath: string, outputFolder: string, folderName?: string) => void}
  */
 function symlinkReactNativeHeaders(
-  reactNativePath /*: string */,
-  outputFolder /*: string */,
-  folderName /*: string */ = 'headers',
-) /*: void */ {
+  reactNativePath,
+  outputFolder,
+  folderName = 'headers',
+) {
   console.log('Creating symlinks for React Native headers...');
 
   const headersOutput = path.join(outputFolder, folderName);

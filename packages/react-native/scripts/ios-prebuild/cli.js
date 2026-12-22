@@ -4,25 +4,20 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
 const yargs = require('yargs');
 
-/*::
-import type {BuildFlavor, Destination, Platform} from './types';
-*/
-
-const platforms /*: ReadonlyArray<Platform> */ = [
-  'ios',
-  'ios-simulator',
-  'mac-catalyst',
-];
+/** @type {ReadonlyArray<import('./types').Platform>} */
+const platforms = ['ios', 'ios-simulator', 'mac-catalyst'];
 
 // CI can't use commas in cache keys, so 'macOS,variant=Mac Catalyst' was creating troubles
 // This map that converts from platforms to valid Xcodebuild destinations.
-const platformToDestination /*: Readonly<Record<Platform, Destination>> */ = {
+/** @type {Readonly<Record<import('./types').Platform, import('./types').Destination>>} */
+const platformToDestination = {
   ios: 'iOS',
   'ios-simulator': 'iOS Simulator',
   'mac-catalyst': 'macOS,variant=Mac Catalyst',
@@ -80,19 +75,20 @@ const cli = yargs
 
 /**
  * Returns the tasks that need to be run based on the command line arguments
+ * @type {() => Promise<{
+ *   tasks: {
+ *     setup: boolean,
+ *     build: boolean,
+ *     compose: boolean,
+ *   },
+ *   flavor: import('./types').BuildFlavor,
+ *   destinations: ReadonlyArray<import('./types').Destination>,
+ *   identity: string | null | undefined,
+ *   requireHermes: boolean,
+ *   mergeable: boolean,
+ * } | null | undefined>}
  */
-async function getCLIConfiguration() /*: Promise<?{
-  tasks: {
-    setup: boolean,
-    build: boolean,
-    compose: boolean,
-  },
-  flavor: BuildFlavor,
-  destinations: ReadonlyArray<Destination>,
-  identity: ?string,
-  requireHermes: boolean,
-  mergeable: boolean,
-}> */ {
+async function getCLIConfiguration() {
   // Run input parsing
   const argv = await cli.argv;
 

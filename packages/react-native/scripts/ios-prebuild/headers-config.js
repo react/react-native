@@ -4,22 +4,13 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-/*::
-export type PodSpecConfiguration = Readonly<{
-  name: string,
-  headerPatterns: Array<string>,
-  headerDir?: string,
-  excludePatterns?: Array<string>,
-  subSpecs?: ReadonlyArray<PodSpecConfiguration>,
-  preservePaths?: Array<string>,
-} | {disabled: true}>;
-*/
-
-const PodspecExceptions /*: {[key: string]: PodSpecConfiguration} */ = {
+/** @type {{[key: string]: import('./types').PodSpecConfiguration}} */
+const PodspecExceptions = {
   'ReactCommon/jsi/React-jsi.podspec': {
     name: 'React-jsi',
     headerPatterns: ['**/*.h'],

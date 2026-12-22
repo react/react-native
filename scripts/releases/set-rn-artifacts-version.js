@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -137,7 +138,8 @@ function updateTestFiles(
     'generate-artifacts-executor-test.js.snap',
   );
 
-  const promise /*: Promise<void> */ = new Promise(async (resolve, reject) => {
+  /** @type {Promise<void>} */
+  const promise = new Promise(async (resolve, reject) => {
     try {
       let snapshot = String(await fs.readFile(snapshotTestPath, 'utf8')).trim();
       // Replace all occurrences of the old version pattern with the new version
@@ -152,7 +154,8 @@ function updateTestFiles(
   return Promise.all([promise]);
 }
 
-async function updateGradleFile(version /*: string */) /*: Promise<void> */ {
+/** @type {(version: string) => Promise<void>} */
+async function updateGradleFile(version) {
   const contents = await fs.readFile(GRADLE_FILE_PATH, 'utf-8');
 
   return fs.writeFile(

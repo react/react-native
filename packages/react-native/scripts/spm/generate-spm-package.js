@@ -4,13 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*:: import type {GeneratePackageArgs} from './spm-types'; */
 
 /**
  * generate-spm-package.js – Generates the xcframeworks sub-package for a
@@ -57,7 +56,8 @@ const yargs = require('yargs');
 
 const {log} = makeLogger('generate-spm-package');
 
-function parseArgs(argv /*: Array<string> */) /*: GeneratePackageArgs */ {
+/** @type {(argv: Array<string>) => import('./spm-types').GeneratePackageArgs} */
+function parseArgs(argv) {
   const parsed = yargs(argv)
     .version(false)
     .option('app-root', {
@@ -122,10 +122,8 @@ function parseArgs(argv /*: Array<string> */) /*: GeneratePackageArgs */ {
  * Find the app's main Swift/ObjC source directory.
  * Looks for directories that contain native iOS source files.
  */
-function findSourcePath(
-  appRoot /*: string */,
-  packageName /*: string */,
-) /*: string */ {
+/** @type {(appRoot: string, packageName: string) => string} */
+function findSourcePath(appRoot, packageName) {
   // Derive from package name (e.g. "@react-native/tester" -> "Tester")
   const derived = toSwiftName(packageName.replace(/^@[^/]+\//, ''));
 
@@ -141,7 +139,8 @@ function findSourcePath(
   // Scan for a directory that looks like an iOS source root
   // (contains .m, .mm, .swift, or .h files)
   try {
-    const entries /*: Array<{name: string, isDirectory(): boolean}> */ =
+    /** @type {Array<{name: string, isDirectory(): boolean}>} */
+    const entries =
       // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow but always string here
       fs.readdirSync(appRoot, {withFileTypes: true});
     for (const entry of entries) {
@@ -149,8 +148,9 @@ function findSourcePath(
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
       const dirPath = path.join(appRoot, entry.name);
       const subEntries = fs.readdirSync(dirPath);
-      const hasNativeSources = subEntries.some((f /*: string | Buffer */) =>
-        /\.(m|mm|swift|cpp|h|hpp)$/.test(String(f)),
+      const hasNativeSources = subEntries.some(
+        (/** @type {string | Buffer} */ f) =>
+          /\.(m|mm|swift|cpp|h|hpp)$/.test(String(f)),
       );
       if (hasNativeSources) {
         return entry.name;
@@ -171,7 +171,8 @@ function findSourcePath(
  * references this sub-package via XCLocalSwiftPackageReference; the codegen
  * Package.swift also imports it as a named package dependency.
  */
-function generateXCFrameworksPackageSwift() /*: string */ {
+/** @type {() => string} */
+function generateXCFrameworksPackageSwift() {
   // Each product's target follows from its KIND, not from its position in the
   // list: the umbrella is a Clang target over the staged headers, and every
   // xcframework-backed product gets a binaryTarget of the same name.
@@ -209,10 +210,15 @@ ${targets.join('\n')}
 `;
 }
 
-function main(
-  argv /*:: ?: Array<string> */,
-  dependencies /*:: ?: {prepareFlavoredFrameworks?: typeof prepareFlavoredFrameworks} */,
-) /*: void */ {
+/**
+ * @type {(
+ *   argv?: Array<string>,
+ *   dependencies?: {
+ *     prepareFlavoredFrameworks?: typeof prepareFlavoredFrameworks,
+ *   },
+ * ) => void}
+ */
+function main(argv, dependencies) {
   const args = parseArgs(argv ?? process.argv.slice(2));
   // Ensure appRoot is always absolute so path.join/path.resolve produce absolute paths
   // even when called with --app-root . or other relative paths.
