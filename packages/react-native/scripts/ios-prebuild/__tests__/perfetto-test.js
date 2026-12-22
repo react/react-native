@@ -15,12 +15,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const SDK_CONTENTS /*: {[name: string]: string} */ = {
+const SDK_CONTENTS: {[name: string]: string} = {
   'perfetto.h': '// perfetto.h\n',
   'perfetto.cc': '// perfetto.cc\n',
 };
 
-const PINNED_SHA256 /*: {[name: string]: string} */ = {
+const PINNED_SHA256: {[name: string]: string} = {
   'perfetto.h':
     'f27d9f53e6ae6a9562d7002f3ee82e03060f10a3383b63adc07cba936854895c',
   'perfetto.cc':
@@ -29,19 +29,19 @@ const PINNED_SHA256 /*: {[name: string]: string} */ = {
 
 // The tests serve small stand-ins for the SDK files, so hashing a stand-in
 // reports the checksum mapped to its contents.
-let mockChecksums /*: {[contents: string]: string} */ = {};
+let mockChecksums: {[contents: string]: string} = {};
 
-/*:: type MockHash = {
+type MockHash = {
   update: (chunk: Buffer) => MockHash,
   digest: () => string,
-}; */
+};
 
 jest.mock('node:crypto', () => ({
   ...jest.requireActual('node:crypto'),
   createHash: () => {
     let data = '';
-    const hash /*: MockHash */ = {
-      update(chunk /*: Buffer */) {
+    const hash: MockHash = {
+      update(chunk: Buffer) {
         data += chunk.toString();
         return hash;
       },
@@ -51,7 +51,7 @@ jest.mock('node:crypto', () => ({
   },
 }));
 
-function checksumsFor(sha256ByFile /*: {[name: string]: string} */) {
+function checksumsFor(sha256ByFile: {[name: string]: string}) {
   return Object.fromEntries(
     Object.keys(SDK_CONTENTS).map(name => [
       SDK_CONTENTS[name],
@@ -61,14 +61,14 @@ function checksumsFor(sha256ByFile /*: {[name: string]: string} */) {
 }
 
 describe('preparePerfettoArtifactsAsync', () => {
-  let buildFolder /*: string */ = '';
-  let fetchSpy /*: JestMockFn<[string], Promise<Response>> */ = jest.fn();
+  let buildFolder: string = '';
+  let fetchSpy: JestMockFn<[string], Promise<Response>> = jest.fn();
 
   beforeEach(() => {
     buildFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'perfetto-test-'));
     fetchSpy = jest
       .spyOn(global, 'fetch')
-      .mockImplementation(async (url /*: string */) => {
+      .mockImplementation(async (url: string) => {
         const name = path.basename(url);
         return new Response(SDK_CONTENTS[name]);
       });
