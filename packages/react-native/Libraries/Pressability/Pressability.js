@@ -369,6 +369,7 @@ let longPressDeactivationDistance = DEFAULT_LONG_PRESS_DEACTIVATION_DISTANCE;
  * responder is release while in the "press in" states.
  */
 export default class Pressability {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _config: PressabilityConfig;
   _eventHandlers: ?EventHandlers = null;
   _hoverInDelayTimeout: ?ReturnType<typeof setTimeout> = null;
