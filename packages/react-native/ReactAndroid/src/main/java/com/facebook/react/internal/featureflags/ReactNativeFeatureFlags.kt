@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c5e74d509de2356d6546db0d8924cd1d>>
+ * @generated SignedSource<<3a0421f9cd980fbfd1baad4535ddda9e>>
  */
 
 /**
@@ -215,6 +215,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSViewClipToPaddingBox(): Boolean = accessor.enableIOSViewClipToPaddingBox()
+
+  /**
+   * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+   */
+  @JvmStatic
+  public fun enableIOSViewNativeUniformBorder(): Boolean = accessor.enableIOSViewNativeUniformBorder()
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

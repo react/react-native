@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<78721b82297368848c5b1b50f6588ed9>>
+ * @generated SignedSource<<068d1d4d32d71e1129c883b520d2ddd2>>
  */
 
 /**
@@ -195,6 +195,11 @@ class ReactNativeFeatureFlags {
    * iOS Views will clip to their padding box vs border box
    */
   RN_EXPORT static bool enableIOSViewClipToPaddingBox();
+
+  /**
+   * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+   */
+  RN_EXPORT static bool enableIOSViewNativeUniformBorder();
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

@@ -7,6 +7,8 @@
 
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
+#import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/components/view/ViewShadowNode.h>
 #import <react/renderer/graphics/Color.h>
@@ -526,6 +528,148 @@ static CAGradientLayer *findGradientLayer(CALayer *layer)
   XCTAssertEqualObjects(gradient.colors.firstObject, (__bridge id)green.CGColor);
 
   window.windowScene = nil;
+}
+
+#pragma mark - border rendering paths
+
+class NativeUniformBorderFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableIOSViewNativeUniformBorder() override
+  {
+    return true;
+  }
+};
+
+class ScopedNativeUniformBorderFeatureFlags {
+ public:
+  explicit ScopedNativeUniformBorderFeatureFlags(bool enabled)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (enabled) {
+      ReactNativeFeatureFlags::override(std::make_unique<NativeUniformBorderFeatureFlags>());
+    }
+  }
+
+  ~ScopedNativeUniformBorderFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+enum class BorderCase { Simple, Dashed, Clipped, PerSideColors, UnevenCorners };
+
+static std::shared_ptr<ViewProps> makeBorderProps(BorderCase borderCase)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  props->borderColors.all = colorFromRGBA(255, 0, 0, 255);
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  switch (borderCase) {
+    case BorderCase::Simple:
+      break;
+    case BorderCase::Dashed:
+      props->borderStyles.all = BorderStyle::Dashed;
+      break;
+    case BorderCase::Clipped:
+      props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+      break;
+    case BorderCase::PerSideColors:
+      props->borderColors.left = colorFromRGBA(0, 0, 255, 255);
+      break;
+    case BorderCase::UnevenCorners:
+      props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
+      break;
+  }
+  return props;
+}
+
+static RCTViewComponentView *makeBorderView()
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  return view;
+}
+
+// Applies `props` to `view` (after `oldProps`) and returns how its border is drawn.
+- (NSString *)applyBorderProps:(const std::shared_ptr<ViewProps> &)props
+                        toView:(RCTViewComponentView *)view
+                      oldProps:(const Props::Shared &)oldProps
+{
+  [view updateProps:props oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  if (borderLayer == nil) {
+    return view.layer.borderWidth > 0 ? @"view layer" : @"none";
+  }
+  XCTAssertEqualWithAccuracy(view.layer.borderWidth, 0.0, 0.001);
+  XCTAssertNil((__bridge id)view.layer.borderColor);
+  if (borderLayer.contents != nil) {
+    // Nothing is left from the border layer path.
+    XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 0.0, 0.001);
+    XCTAssertNil((__bridge id)borderLayer.borderColor);
+    XCTAssertEqualWithAccuracy(borderLayer.cornerRadius, 0.0, 0.001);
+    return @"image";
+  }
+  return borderLayer.borderWidth > 0 ? @"border layer" : @"none";
+}
+
+- (void)testSimpleBorderIsDrawnByBorderLayerWhenFlagIsOn
+{
+  ScopedNativeUniformBorderFeatureFlags flags(true);
+  RCTViewComponentView *view = makeBorderView();
+  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertEqualObjects(path, @"border layer");
+
+  CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  XCTAssertNotNil(borderLayer);
+  XCTAssertNil(borderLayer.contents);
+  XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 2.0, 0.001);
+  XCTAssertEqualWithAccuracy(borderLayer.cornerRadius, 8.0, 0.001);
+  UIColor *red = [UIColor colorWithRed:1 green:0 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(borderLayer.borderColor, red.CGColor));
+  // Behind the children, like the border image.
+  XCTAssertLessThan(borderLayer.zPosition, 0);
+  XCTAssertEqual(borderLayer.animationKeys.count, 0u);
+}
+
+- (void)testSimpleBorderIsDrawnAsImageWhenFlagIsOff
+{
+  ScopedNativeUniformBorderFeatureFlags flags(false);
+  RCTViewComponentView *view = makeBorderView();
+  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
+  XCTAssertEqualObjects(path, @"image");
+}
+
+- (void)testSwitchingBorderPathsLeavesNothingFromThePreviousPath
+{
+  ScopedNativeUniformBorderFeatureFlags flags(true);
+  RCTViewComponentView *view = makeBorderView();
+
+  const std::vector<std::pair<BorderCase, NSString *>> steps = {
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::Dashed, @"image"},
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::Clipped, @"view layer"},
+      {BorderCase::Simple, @"border layer"},
+      {BorderCase::PerSideColors, @"image"},
+      {BorderCase::Clipped, @"view layer"},
+      {BorderCase::UnevenCorners, @"image"},
+      {BorderCase::Simple, @"border layer"},
+  };
+
+  Props::Shared oldProps = ViewShadowNode::defaultSharedProps();
+  for (const auto &[borderCase, expectedPath] : steps) {
+    auto props = makeBorderProps(borderCase);
+    XCTAssertEqualObjects([self applyBorderProps:props toView:view oldProps:oldProps], expectedPath);
+    oldProps = props;
+  }
 }
 
 #pragma mark - box shadow paint order
