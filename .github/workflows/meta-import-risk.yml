@@ -83,11 +83,18 @@ jobs:
         uses: actions/github-script@v8
         env:
           META_API_KEY: ${{ secrets.EXPO_CODE_REVIEW_API_KEY }}
+          META_IMPORT_RISK_MODEL: ${{ vars.META_IMPORT_RISK_MODEL }}
         with:
           script: |
-            const {assessPullRequest} = require('./.github/workflow-scripts/metaImportRisk');
+            const {
+              assessPullRequest,
+              isModelAvailabilityFailure,
+            } = require('./.github/workflow-scripts/metaImportRisk');
             const result = await assessPullRequest({
-              github, context, apiKey: process.env.META_API_KEY,
+              github,
+              context,
+              apiKey: process.env.META_API_KEY,
+              model: process.env.META_IMPORT_RISK_MODEL,
             });
             core.setOutput('risk', result.status);
             core.info(`Meta import risk: ${result.status}`);
@@ -95,7 +102,13 @@ jobs:
             // Never log the raw patch, model response, or API credential.
             core.info(`Meta import Muse trace: ${JSON.stringify(result.trace)}`);
             if (!result.aiComplete) {
-              core.setFailed('Muse did not assess the complete PR diff; the labeling job will conservatively request Meta review.');
+              const message =
+                'Muse did not assess the complete PR diff; the labeling job will conservatively request Meta review.';
+              if (isModelAvailabilityFailure(result.trace?.failure)) {
+                core.warning(message);
+              } else {
+                core.setFailed(message);
+              }
             }
 
   label:
