@@ -559,6 +559,52 @@ describe('<Modal>', () => {
         );
       });
     });
+
+    describe('accessibilityLabel', () => {
+      it('renders a Modal without accessibilityLabel by default', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView>
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('forwards accessibilityLabel to the host', () => {
+        Fantom.runTask(() => {
+          root.render(<Modal accessibilityLabel="Delete photo?" />);
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView accessibilityLabel="Delete photo?">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+
+      it('prefers aria-label over accessibilityLabel', () => {
+        Fantom.runTask(() => {
+          root.render(
+            <Modal accessibilityLabel="Delete" aria-label="Delete photo?" />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityLabel']}).toJSX(),
+        ).toEqual(
+          <rn-modalHostView accessibilityLabel="Delete photo?">
+            <rn-view />
+          </rn-modalHostView>,
+        );
+      });
+    });
     // ... more props
   });
   describe('ref', () => {

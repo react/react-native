@@ -385,6 +385,11 @@ class Modal extends React.Component<ModalProps, ModalState> {
         supportedOrientations={this.props.supportedOrientations}
         onOrientationChange={this.props.onOrientationChange}
         allowSwipeDismissal={this.props.allowSwipeDismissal}
+        accessibilityLabel={
+          Platform.OS === 'android'
+            ? (this.props['aria-label'] ?? this.props.accessibilityLabel)
+            : undefined
+        }
         testID={this.props.testID}>
         <VirtualizedListContextResetter>
           <ScrollView.Context.Provider value={null}>
