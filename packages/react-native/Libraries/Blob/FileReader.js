@@ -42,6 +42,7 @@ class FileReader extends EventTarget {
   LOADING: number = LOADING;
   DONE: number = DONE;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _readyState: ReadyState;
   _error: ?DOMException;
   _result: ?ReaderResult;

@@ -90,15 +90,19 @@ export type DeviceOptions = Readonly<{
  */
 export default class Device {
   // ID of the device.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #id: string;
 
   // Name of the device.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #name: string;
 
   // Package name of the app.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #app: string;
 
   // Stores socket connection between Inspector Proxy and device.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #deviceSocket: WS;
 
   // Stores the most recent listing of device's pages, keyed by the `id` field.
@@ -115,6 +119,7 @@ export default class Device {
 
   #deviceEventReporter: ?DeviceEventReporter;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #pagesPollingIntervalId: ReturnType<typeof setInterval>;
 
   // The device message middleware factory function allowing implementers to handle unsupported CDP messages.
@@ -122,12 +127,15 @@ export default class Device {
 
   // A base HTTP(S) URL to this server, reachable from the device. Derived from
   // the http request that created the connection.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #deviceRelativeBaseUrl: ReadonlyURL;
 
   // A base HTTP(S) URL to the server, relative to this server.
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #serverRelativeBaseUrl: ReadonlyURL;
 
   // Logging reporting batches of cdp messages
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #cdpDebugLogging: CdpDebugLogging;
 
   readonly #experiments: Experiments;

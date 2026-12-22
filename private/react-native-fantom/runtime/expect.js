@@ -259,6 +259,7 @@ class Expect {
     }
   }
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   toBeCalled: () => void;
   toHaveBeenCalled(): void {
     const mock = this.#requireMock();
@@ -270,6 +271,7 @@ class Expect {
     }
   }
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   toBeCalledTimes: (times: number) => void;
   toHaveBeenCalledTimes(times: number): void {
     const mock = this.#requireMock();
@@ -281,6 +283,7 @@ class Expect {
     }
   }
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   toBeCalledWith: (...args: Array<unknown>) => void;
   toHaveBeenCalledWith(...args: Array<unknown>): void {
     const mock = this.#requireMock();
@@ -296,6 +299,7 @@ class Expect {
     }
   }
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   lastCalledWith: (...args: Array<unknown>) => void;
   toHaveBeenLastCalledWith(...args: unknown[]): void {
     const mock = this.#requireMock();
@@ -317,6 +321,7 @@ class Expect {
     }
   }
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   nthCalledWith: (index: number, ...args: unknown[]) => void;
   toHaveBeenNthCalledWith(index: number, ...args: unknown[]): void {
     if (index < 1) {

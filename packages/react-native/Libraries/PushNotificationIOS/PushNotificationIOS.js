@@ -180,6 +180,7 @@ class PushNotificationIOS {
   _category: string | undefined;
   _contentAvailable: ContentAvailable;
   _badgeCount: number | undefined;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _notificationId: string;
   _isRemote: boolean;
   _remoteNotificationCompleteCallbackCalled: boolean;

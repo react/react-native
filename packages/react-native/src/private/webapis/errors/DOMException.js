@@ -98,30 +98,55 @@ export default class DOMException extends Error {
   static readonly INVALID_NODE_TYPE_ERR: 24;
   static readonly DATA_CLONE_ERR: 25;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INDEX_SIZE_ERR: 1;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly DOMSTRING_SIZE_ERR: 2;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly HIERARCHY_REQUEST_ERR: 3;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly WRONG_DOCUMENT_ERR: 4;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INVALID_CHARACTER_ERR: 5;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NO_DATA_ALLOWED_ERR: 6;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NO_MODIFICATION_ALLOWED_ERR: 7;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NOT_FOUND_ERR: 8;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NOT_SUPPORTED_ERR: 9;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INUSE_ATTRIBUTE_ERR: 10;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INVALID_STATE_ERR: 11;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly SYNTAX_ERR: 12;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INVALID_MODIFICATION_ERR: 13;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NAMESPACE_ERR: 14;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INVALID_ACCESS_ERR: 15;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly VALIDATION_ERR: 16;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly TYPE_MISMATCH_ERR: 17;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly SECURITY_ERR: 18;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NETWORK_ERR: 19;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly ABORT_ERR: 20;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly URL_MISMATCH_ERR: 21;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly QUOTA_EXCEEDED_ERR: 22;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly TIMEOUT_ERR: 23;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly INVALID_NODE_TYPE_ERR: 24;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly DATA_CLONE_ERR: 25;
 
   #name: string;

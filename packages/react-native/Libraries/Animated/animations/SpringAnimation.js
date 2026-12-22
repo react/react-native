@@ -90,7 +90,9 @@ export default class SpringAnimation extends Animation {
   _restDisplacementThreshold: number;
   _restSpeedThreshold: number;
   _lastVelocity: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _startPosition: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _lastPosition: number;
   _fromValue: number | undefined;
   _toValue: number;
@@ -101,8 +103,11 @@ export default class SpringAnimation extends Animation {
   _delay: number;
   _timeout: ?ReturnType<typeof setTimeout>;
   _startTime: number | undefined;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _lastTime: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _frameTime: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _onUpdate: (value: number) => void;
   _animationFrame: ?number;
   _platformConfig: ?PlatformConfig;
