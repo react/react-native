@@ -175,15 +175,15 @@ export interface PushNotification {
  */
 class PushNotificationIOS {
   _data: Object;
-  _alert: string | Object;
-  _sound: string;
-  _category: string;
+  _alert: string | Object | undefined;
+  _sound: string | undefined;
+  _category: string | undefined;
   _contentAvailable: ContentAvailable;
-  _badgeCount: number;
+  _badgeCount: number | undefined;
   _notificationId: string;
   _isRemote: boolean;
   _remoteNotificationCompleteCallbackCalled: boolean;
-  _threadID: string;
+  _threadID: string | undefined;
 
   /**
    * iOS fetch results that best describe the result of a finished remote notification handler.

@@ -92,7 +92,7 @@ export default class SpringAnimation extends Animation {
   _lastVelocity: number;
   _startPosition: number;
   _lastPosition: number;
-  _fromValue: number;
+  _fromValue: number | undefined;
   _toValue: number;
   _stiffness: number;
   _damping: number;
@@ -100,7 +100,7 @@ export default class SpringAnimation extends Animation {
   _initialVelocity: number;
   _delay: number;
   _timeout: ?ReturnType<typeof setTimeout>;
-  _startTime: number;
+  _startTime: number | undefined;
   _lastTime: number;
   _frameTime: number;
   _onUpdate: (value: number) => void;
