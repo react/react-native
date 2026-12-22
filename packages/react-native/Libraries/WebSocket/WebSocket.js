@@ -90,7 +90,7 @@ class WebSocket extends EventTarget {
   _subscriptions: Array<EventSubscription>;
   _binaryType: ?BinaryType;
 
-  bufferedAmount: number;
+  bufferedAmount: number | undefined;
   extension: ?string;
   protocol: ?string;
   readyState: number = CONNECTING;
