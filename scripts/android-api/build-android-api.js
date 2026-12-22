@@ -37,17 +37,17 @@ function generateWithGradle(outputFile) {
     REPO_ROOT,
     process.platform === 'win32' ? 'gradlew.bat' : 'gradlew',
   );
-  // cmd.exe runs gradlew.bat and splits unquoted arguments on spaces.
-  const quote = (/** @type {string} */ arg) =>
-    process.platform === 'win32' ? `"${arg}"` : arg;
-  const {status, error} = spawnSync(
-    quote(gradlew),
-    [
-      ':packages:react-native:ReactAndroid:publicApiDump',
-      quote(`-PpublicApiDumpFile=${outputFile}`),
-    ],
-    {cwd: REPO_ROOT, stdio: 'inherit', shell: process.platform === 'win32'},
-  );
+  const task = ':packages:react-native:ReactAndroid:publicApiDump';
+  const property = `-PpublicApiDumpFile=${outputFile}`;
+  const options = {cwd: REPO_ROOT, stdio: 'inherit'};
+  // gradlew.bat only runs through cmd.exe, which takes one command line.
+  const {status, error} =
+    process.platform === 'win32'
+      ? spawnSync(`"${gradlew}" ${task} "${property}"`, {
+          ...options,
+          shell: true,
+        })
+      : spawnSync(gradlew, [task, property], options);
   if (error != null) {
     console.error(`Failed to run ${gradlew}: ${error.message}`);
     return 1;
@@ -290,6 +290,8 @@ function reportDifference(
   const {error} = spawnSync(
     'git',
     [
+      '-c',
+      'core.autocrlf=false',
       '--no-pager',
       'diff',
       '--no-index',
