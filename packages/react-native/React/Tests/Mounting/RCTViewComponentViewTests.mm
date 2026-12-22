@@ -621,8 +621,8 @@ static RCTViewComponentView *makeBorderView()
   ScopedNativeUniformBorderFeatureFlags flags(true);
   RCTViewComponentView *view = makeBorderView();
   NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
-                                  toView:view
-                                oldProps:ViewShadowNode::defaultSharedProps()];
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
   XCTAssertEqualObjects(path, @"border layer");
 
   CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
@@ -641,7 +641,9 @@ static RCTViewComponentView *makeBorderView()
 {
   ScopedNativeUniformBorderFeatureFlags flags(false);
   RCTViewComponentView *view = makeBorderView();
-  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple) toView:view oldProps:ViewShadowNode::defaultSharedProps()];
+  NSString *path = [self applyBorderProps:makeBorderProps(BorderCase::Simple)
+                                   toView:view
+                                 oldProps:ViewShadowNode::defaultSharedProps()];
   XCTAssertEqualObjects(path, @"image");
 }
 
