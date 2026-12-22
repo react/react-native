@@ -1597,8 +1597,18 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         self.currentContainerView.layer.mask = maskLayer;
       }
 
+      BOOL hasBorder = !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0;
       for (UIView *subview in self.currentContainerView.subviews) {
         if ([subview isKindOfClass:[UIImageView class]]) {
+          // Without a border, the container already clips an image view that covers it to this shape.
+          // A mask would only make Core Animation render the image offscreen.
+          // The outset allows for rounding errors in the frame.
+          CGRect imageFrame = CGRectInset(subview.frame, -0.01, -0.01);
+          if (!hasBorder && CGRectContainsRect(imageFrame, self.currentContainerView.bounds)) {
+            subview.layer.mask = nil;
+            continue;
+          }
+
           RCTCornerInsets cornerInsets = RCTGetCornerInsets(
               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
               RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths));
