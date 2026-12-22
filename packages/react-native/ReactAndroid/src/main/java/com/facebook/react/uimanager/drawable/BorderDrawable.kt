@@ -22,6 +22,7 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.drawable.Drawable
 import android.os.Build
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.FloatUtil.floatsEqual
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.PixelUtil.dpToPx
@@ -164,13 +165,14 @@ internal class BorderDrawable(
             (Color.alpha(multiplyColorAlpha(computedBorderColors.bottom, borderAlpha))),
         )
 
-    /*
-     * If the lowest alpha value of all border edges is 255, then the drawable is OPAQUE.
-     * else the drawable is TRANSLUCENT.
-     */
-    return when (minBorderAlpha) {
-      255 -> PixelFormat.OPAQUE
-      else -> PixelFormat.TRANSLUCENT
+    // A border doesn't paint the inside of its bounds, so it isn't OPAQUE even when all its edges
+    // are.
+    return if (
+        minBorderAlpha == 255 && !ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow()
+    ) {
+      PixelFormat.OPAQUE
+    } else {
+      PixelFormat.TRANSLUCENT
     }
   }
 

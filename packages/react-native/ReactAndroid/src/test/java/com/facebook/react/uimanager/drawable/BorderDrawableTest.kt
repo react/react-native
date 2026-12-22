@@ -12,7 +12,11 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.util.DisplayMetrics
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.Spacing
 import com.facebook.react.uimanager.style.BorderInsets
@@ -35,12 +39,14 @@ class BorderDrawableTest {
 
   @Before
   fun setUp() {
+    ReactNativeFeatureFlagsForTests.setUp()
     DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics().apply { density = 1f })
   }
 
   @After
   fun tearDown() {
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
+    ReactNativeFeatureFlags.dangerouslyReset()
   }
 
   @Test
@@ -86,6 +92,27 @@ class BorderDrawableTest {
 
     // Uneven colors are drawn as filled quadrilaterals.
     assertThat(drawBorderPaint(drawable).style).isEqualTo(Paint.Style.FILL)
+  }
+
+  @Test
+  fun opaqueBorderIsTranslucent() {
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val drawable = createDrawable()
+    drawBorder(drawable)
+
+    @Suppress("DEPRECATION") assertThat(drawable.opacity).isEqualTo(PixelFormat.TRANSLUCENT)
+  }
+
+  @Test
+  fun opaqueBorderStaysOpaqueWithoutTheFlag() {
+    val drawable = createDrawable()
+    drawBorder(drawable)
+
+    @Suppress("DEPRECATION") assertThat(drawable.opacity).isEqualTo(PixelFormat.OPAQUE)
   }
 
   private fun createDrawable(): BorderDrawable {
