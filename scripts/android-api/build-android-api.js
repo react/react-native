@@ -55,21 +55,22 @@ function generateWithGradle(outputFile) {
   return status ?? 1;
 }
 
-/*::
-type ApiClass = {
-  header: string,
-  name: string,
-  isInterface: boolean,
-  supertypes: Array<string>,
-  members: Array<string>,
-};
-*/
+/**
+ * @typedef {{
+ *   header: string,
+ *   name: string,
+ *   isInterface: boolean,
+ *   supertypes: Array<string>,
+ *   members: Array<string>,
+ * }} ApiClass
+ */
 
 const MEMBER = /^\t(.*) (fun|field) (\S+) (\S+)$/;
 const DEFAULT_IMPLS = '$DefaultImpls';
 const MODULE_INFO_PROVIDER = '$$ReactModuleInfoProvider';
 
-function parseApi(text /*: string */) /*: Array<ApiClass> */ {
+/** @type {(text: string) => Array<ApiClass>} */
+function parseApi(text) {
   return text.split('\n}\n').flatMap(chunk => {
     const lines = chunk.split('\n').filter(line => line !== '');
     if (lines.length === 0) {
@@ -91,7 +92,8 @@ function parseApi(text /*: string */) /*: Array<ApiClass> */ {
   });
 }
 
-function renderApi(classes /*: ReadonlyArray<ApiClass> */) /*: string */ {
+/** @type {(classes: ReadonlyArray<ApiClass>) => string} */
+function renderApi(classes) {
   return classes
     .map(
       apiClass => `${[apiClass.header, ...apiClass.members].join('\n')}\n}\n\n`,
@@ -194,8 +196,10 @@ function mergeBuckOnlyEntries(snapshot, dump) {
     return defaults;
   };
 
-  const inheritedDefaults = (apiClass /*: ApiClass */) /*: Set<string> */ => {
-    const inherited = new Set /*:: <string> */();
+  /** @type {(apiClass: ApiClass) => Set<string>} */
+  const inheritedDefaults = apiClass => {
+    /** @type {Set<string>} */
+    const inherited = new Set();
     for (const supertype of apiClass.supertypes) {
       const superclass = dumped.get(supertype);
       if (superclass == null) {
@@ -232,7 +236,8 @@ function mergeBuckOnlyEntries(snapshot, dump) {
     return [...members].sort(compareMembers);
   };
 
-  const merged = new Map /*:: <string, ApiClass> */();
+  /** @type {Map<string, ApiClass>} */
+  const merged = new Map();
   for (const apiClass of dumped.values()) {
     const snapshotClass = committed.get(apiClass.name);
     const members = [...apiClass.members];
