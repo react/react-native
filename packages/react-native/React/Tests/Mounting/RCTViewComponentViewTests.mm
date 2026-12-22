@@ -426,6 +426,108 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   }
 }
 
+#pragma mark - dynamic layer colors
+
+static SharedColor redInLightGreenInDark()
+{
+  return SharedColor(Color(
+      DynamicColor{
+          .lightColor = static_cast<int32_t>(0xFFFF0000),
+          .darkColor = static_cast<int32_t>(0xFF00FF00),
+      }));
+}
+
+- (void)testDynamicLayerColorsUseViewTraitsDuringMounting
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  view.frame = window.bounds;
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  auto dynamicColor = redInLightGreenInDark();
+  auto props = std::make_shared<ViewProps>();
+  // Clipping selects the Core Animation border path.
+  props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
+  props->borderColors.all = dynamicColor;
+  props->outlineWidth = 4;
+  props->outlineColor = dynamicColor;
+  props->boxShadow = {BoxShadow{.offsetY = 2, .color = dynamicColor}};
+
+  UITraitCollection *lightTraits = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  [lightTraits performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+    XCTAssertEqual(UITraitCollection.currentTraitCollection.userInterfaceStyle, UIUserInterfaceStyleLight);
+  }];
+
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(view.layer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(outlineLayer.borderColor, green.CGColor));
+  XCTAssertTrue(CGColorEqualToColor(shadowLayers.firstObject.shadowColor, green.CGColor));
+
+  window.windowScene = nil;
+}
+
+static CAGradientLayer *findGradientLayer(CALayer *layer)
+{
+  if ([layer isKindOfClass:CAGradientLayer.class]) {
+    return (CAGradientLayer *)layer;
+  }
+  for (CALayer *sublayer in layer.sublayers) {
+    CAGradientLayer *gradient = findGradientLayer(sublayer);
+    if (gradient != nil) {
+      return gradient;
+    }
+  }
+  return nil;
+}
+
+- (void)testDynamicGradientUsesViewTraitsAfterResize
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundImage = {LinearGradient{
+      .direction = 90.0f,
+      .colorStops = {ColorStop{.color = redInLightGreenInDark()}, ColorStop{.color = blackColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:nullptr];
+    [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  CAGradientLayer *gradient = findGradientLayer(view.layer);
+  XCTAssertEqual(gradient.bounds.size.width, 100);
+  XCTAssertEqualObjects(gradient.colors.firstObject, (__bridge id)green.CGColor);
+
+  // A layout-only update can run outside UIKit's callbacks, with light traits current.
+  UITraitCollection *lightTraits = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  [lightTraits performAsCurrentTraitCollection:^{
+    LayoutMetrics resized = layout;
+    resized.frame.size.width = 150;
+    [view updateLayoutMetrics:resized oldLayoutMetrics:layout];
+    [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+  }];
+
+  gradient = findGradientLayer(view.layer);
+  XCTAssertEqual(gradient.bounds.size.width, 150);
+  XCTAssertEqualObjects(gradient.colors.firstObject, (__bridge id)green.CGColor);
+
+  window.windowScene = nil;
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer

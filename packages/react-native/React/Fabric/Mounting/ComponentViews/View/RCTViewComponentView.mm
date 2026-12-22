@@ -1216,6 +1216,16 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
 - (void)invalidateLayer
 {
+  // Mounting can run outside UIKit callbacks, where the current traits may
+  // differ from the view's. Converting dynamic colors to CGColor uses the
+  // current traits, including in helpers that draw gradients and box shadows.
+  [self.traitCollection performAsCurrentTraitCollection:^{
+    [self _invalidateLayer];
+  }];
+}
+
+- (void)_invalidateLayer
+{
   CALayer *layer = self.effectiveContentView.layer;
 
   if (CGSizeEqualToSize(layer.bounds.size, CGSizeZero)) {
