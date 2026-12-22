@@ -432,7 +432,7 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
   if (inspectorFlags.getFuseboxEnabled() && !_inspectorPageId.has_value()) {
     _inspectorTarget =
         facebook::react::jsinspector_modern::HostTarget::create(*_inspectorHostDelegate, [](auto callback) {
-          RCTExecuteOnMainQueue(^{
+          RCTExecuteOnInspectorOrMainQueue(^{
             callback();
           });
         });
@@ -525,9 +525,26 @@ class RCTHostHostTargetDelegate : public facebook::react::jsinspector_modern::Ho
 {
   [_instance invalidate];
   if (_inspectorPageId.has_value()) {
-    facebook::react::jsinspector_modern::getInspectorInstance().removePage(*_inspectorPageId);
+    int inspectorPageId = *_inspectorPageId;
+    // Shared by the blocks below, which release its members explicitly: copies of a block keep only
+    // the holder alive, so each member is destroyed on the queue that resets it.
+    struct InspectorTeardown {
+      std::shared_ptr<facebook::react::jsinspector_modern::HostTarget> target;
+      std::shared_ptr<RCTHostHostTargetDelegate> delegate;
+    };
+    auto teardown = std::make_shared<InspectorTeardown>(
+        InspectorTeardown{.target = std::move(_inspectorTarget), .delegate = std::move(_inspectorHostDelegate)});
     _inspectorPageId.reset();
-    _inspectorTarget.reset();
+    // Runs after the instance's unregistration, which invalidate above queued. The target references
+    // the delegate, so it's destroyed first. The delegate owns UIKit objects, so it's released on the
+    // main queue.
+    RCTExecuteOnInspectorOrMainQueue(^{
+      facebook::react::jsinspector_modern::getInspectorInstance().removePage(inspectorPageId);
+      teardown->target.reset();
+      RCTExecuteOnMainQueue(^{
+        teardown->delegate.reset();
+      });
+    });
   }
 }
 
