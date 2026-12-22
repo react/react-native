@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -20,13 +21,14 @@ const path = require('node:path');
  * @param {boolean} preserveStructure - Whether to preserve directory structure
  * @param {Array<string>} excludeFolders - Folder names to exclude
  * @returns {number} Number of symlinks created
+ * @type {(sourcePath: string, outputPath: string, preserveStructure: boolean, excludeFolders: Array<string>) => number}
  */
 function symlinkHeadersFromPath(
-  sourcePath /*: string */,
-  outputPath /*: string */,
-  preserveStructure /*: boolean */,
-  excludeFolders /*: Array<string> */,
-) /*: number */ {
+  sourcePath,
+  outputPath,
+  preserveStructure,
+  excludeFolders,
+) {
   let linkedCount = 0;
 
   try {
@@ -84,14 +86,13 @@ function symlinkHeadersFromPath(
  * @param {string} reactApplePath - Path to ReactApple directory
  * @param {string} headersOutput - Base headers output directory
  * @returns {number} Number of symlinks created
+ * @type {(reactApplePath: string, headersOutput: string) => number}
  */
-function symlinkReactAppleHeaders(
-  reactApplePath /*: string */,
-  headersOutput /*: string */,
-) /*: number */ {
+function symlinkReactAppleHeaders(reactApplePath, headersOutput) {
   let linkedCount = 0;
 
-  const mappings /*: {[key: string]: string } */ = {};
+  /** @type {{[key: string]: string}} */
+  const mappings = {};
   mappings[
     `${reactApplePath}/Libraries/RCTFoundation/RCTDeprecation/Exported`
   ] = `${headersOutput}/RCTDeprecation`;
@@ -127,11 +128,9 @@ function symlinkReactAppleHeaders(
  * @param {string} reactCommonPath - Path to ReactCommon directory
  * @param {string} headersOutput - Base headers output directory
  * @returns {number} Number of symlinks created
+ * @type {(reactCommonPath: string, headersOutput: string) => number}
  */
-function symlinkReactCommonHeaders(
-  reactCommonPath /*: string */,
-  headersOutput /*: string */,
-) /*: number */ {
+function symlinkReactCommonHeaders(reactCommonPath, headersOutput) {
   let linkedCount = 0;
   const mappings = reactCommonMappings(reactCommonPath, headersOutput);
 
@@ -166,12 +165,13 @@ function symlinkReactCommonHeaders(
  * @param {string} outputFolder - Path to the output folder
  * @param {string} folderName - Name of the folder where headers will be created (default: 'headers')
  * @returns {number} Number of symlinks created
+ * @type {(reactNativePath: string, outputFolder: string, folderName?: string) => number}
  */
 function symlinkThirdPartyDependenciesHeaders(
-  reactNativePath /*: string */,
-  outputFolder /*: string */,
-  folderName /*: string */ = 'headers',
-) /*: number */ {
+  reactNativePath,
+  outputFolder,
+  folderName = 'headers',
+) {
   console.log('Creating symlinks for Third-Party Dependencies headers...');
 
   // Look for ReactNativeDependencies.xcframework/Headers folder specifically
@@ -216,12 +216,9 @@ function symlinkThirdPartyDependenciesHeaders(
 
 /**
  * Create symlinks for Codegen headers in the output folder
+ * @type {(reactNativePath: string, iosAppPath: string, outputFolder: string) => number}
  */
-function symlinkCodegenHeaders(
-  reactNativePath /*: string */,
-  iosAppPath /*: string */,
-  outputFolder /*: string */,
-) /*: number */ {
+function symlinkCodegenHeaders(reactNativePath, iosAppPath, outputFolder) {
   console.log('Creating symlinks for Codegen headers...');
 
   // Look for ReactCodegen folder specifically
@@ -252,7 +249,8 @@ function symlinkCodegenHeaders(
       // Calculate relative path from ReactCodegen base
       const relativePath = path.relative(reactCodegenPath, sourcePath);
 
-      let destPath /*: string */ = '';
+      /** @type {string} */
+      let destPath = '';
 
       // If relative path contains no subpath (just a filename), put it in ReactCodegen folder
       if (path.dirname(relativePath) === '.') {

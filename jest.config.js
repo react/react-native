@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
@@ -46,27 +47,27 @@ module.exports = {
   },
   // This allows running Meta-internal tests with the `-test.fb.js` suffix.
   testRegex: '/__tests__/.*-test(\\.fb)?\\.js$',
+  /** @type {ReadonlyArray<string>} */
   testPathIgnorePatterns: [
     '/node_modules/',
     '<rootDir>/packages/react-native/sdks',
     '<rootDir>/packages/react-native/Libraries/Renderer',
     '<rootDir>/packages/react-native/sdks/hermes/',
     ...PODS_LOCATIONS,
-  ] /*:: as ReadonlyArray<string> */,
+  ],
   transformIgnorePatterns: ['node_modules/(?!@react-native/)'],
   haste: {
     defaultPlatform: 'ios',
     platforms: ['ios', 'android'],
   },
-  moduleFileExtensions: [
-    'fb.js',
-    ...defaults.moduleFileExtensions,
-  ] /*:: as ReadonlyArray<string> */,
+  /** @type {ReadonlyArray<string>} */
+  moduleFileExtensions: ['fb.js', ...defaults.moduleFileExtensions],
+  /** @type {ReadonlyArray<string>} */
   modulePathIgnorePatterns: [
     'scripts/.*/__fixtures__/',
     '<rootDir>/packages/react-native/sdks/hermes/',
     ...PODS_LOCATIONS,
-  ] /*:: as ReadonlyArray<string> */,
+  ],
   unmockedModulePathPatterns: [
     'node_modules/react/',
     'packages/react-native/Libraries/Renderer',

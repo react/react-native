@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -62,7 +63,8 @@ type DotSlashProvidersTransformFn = (
 ) => ?ReadonlyArray<DotSlashProvider> | Promise<?ReadonlyArray<DotSlashProvider>>;
 */
 
-const DEFAULT_FORMATTING_OPTIONS /*: Readonly<JSONCFormattingOptions> */ = {
+/** @type {Readonly<{tabSize?: number, insertSpaces?: boolean, eol?: string}>} */
+const DEFAULT_FORMATTING_OPTIONS = {
   tabSize: 4,
   insertSpaces: true,
   eol: '\n',
@@ -121,15 +123,13 @@ async function processDotSlashFileInPlace(
   }
 }
 
-function sanitizeFileNameComponent(
-  fileNameComponent /*: string */,
-) /*: string */ {
+/** @type {(fileNameComponent: string) => string} */
+function sanitizeFileNameComponent(fileNameComponent) {
   return fileNameComponent.replace(/[^a-zA-Z0-9.]/g, '.');
 }
 
-function splitShebangFromContents(
-  contents /*: string */,
-) /*: [string, string] */ {
+/** @type {(contents: string) => [string, string]} */
+function splitShebangFromContents(contents) {
   const shebangMatch = contents.match(/^#!.*\n/);
   const shebang = shebangMatch ? shebangMatch[0] : '';
   const contentsWithoutShebang = shebang
@@ -143,20 +143,20 @@ function splitShebangFromContents(
  * Throws an error if the file is not valid.
  *
  * See https://dotslash-cli.com/docs/dotslash-file/
+ *
+ * @type {(filename: string) => unknown}
  */
-async function validateAndParseDotSlashFile(
-  filename /*: string */,
-) /*: unknown */ {
+async function validateAndParseDotSlashFile(filename) {
   const {stdout} = await execFile(dotslash, ['--', 'parse', filename]);
   return JSON.parse(stdout);
 }
 
 /**
  * Re-sign a file previously signed with `signedsource`. Use with caution.
+ *
+ * @type {(filename: string) => Promise<void>}
  */
-async function dangerouslyResignGeneratedFile(
-  filename /*: string */,
-) /*: Promise<void> */ {
+async function dangerouslyResignGeneratedFile(filename) {
   const GENERATED = '@' + 'generated';
   const PATTERN = new RegExp(`${GENERATED} (?:SignedSource<<([a-f0-9]{32})>>)`);
   const originalContents = await fs.readFile(filename, 'utf-8');

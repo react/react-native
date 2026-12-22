@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -11,13 +12,10 @@
 const {dependencies, platforms} = require('./configuration');
 const yargs = require('yargs');
 
-/*::
-import type {Dependency, Destination, Platform} from './types';
-*/
-
 // CI can't use commas in cache keys, so 'macOS,variant=Mac Catalyst' was creating troubles
 // This map that converts from platforms to valid Xcodebuild destinations.
-const platformToDestination /*: Readonly<Record<Platform, Destination>> */ = {
+/** @type {Readonly<Record<import('./types').Platform, import('./types').Destination>>} */
+const platformToDestination = {
   ios: 'iOS',
   'ios-simulator': 'iOS Simulator',
   macos: 'macOS',
@@ -28,8 +26,8 @@ const platformToDestination /*: Readonly<Record<Platform, Destination>> */ = {
   'xros-simulator': 'visionOS Simulator',
 };
 
-const arrayLike = (value /*: Array<any> */) /*: Array<any> */ =>
-  Array.isArray(value) ? value : [value];
+/** @type {(value: Array<any>) => Array<any>} */
+const arrayLike = value => (Array.isArray(value) ? value : [value]);
 
 const cli = yargs
   .usage(
@@ -89,20 +87,22 @@ const cli = yargs
 
 /**
  * Returns the tasks that need to be run based on the command line arguments
+ *
+ * @type {() => Promise<{
+ *   tasks: {
+ *     setup: boolean,
+ *     swiftpackage: boolean,
+ *     build: boolean,
+ *     compose: boolean,
+ *   },
+ *   destinations: ReadonlyArray<import('./types').Destination>,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   configuration: string,
+ *   identity: string | null | undefined,
+ *   mergeable: boolean,
+ * } | null | undefined>}
  */
-async function getCLIConfiguration() /*: Promise<?{
-  tasks: {
-    setup: boolean,
-    swiftpackage: boolean,
-    build: boolean,
-    compose: boolean,
-  },
-  destinations: ReadonlyArray<Destination>,
-  dependencies: ReadonlyArray<Dependency>,
-  configuration: string,
-  identity: ?string,
-  mergeable: boolean,
-}> */ {
+async function getCLIConfiguration() {
   // Run input parsing
   const argv = await cli.argv;
 

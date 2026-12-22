@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -16,9 +17,10 @@ try {
   isMetaInternal = false;
 }
 
-let additionalConfig /*: Readonly<{
-  appVersionHash: ?string,
-}> */ = {
+/** @type {Readonly<{
+ *   appVersionHash: string | null | undefined,
+ * }>} */
+let additionalConfig = {
   appVersionHash: null,
 };
 
@@ -158,6 +160,7 @@ if (require.main === module) {
   });
 }
 
-function escapeRegex(str /*: string */) /*: string */ {
+/** @type {(str: string) => string} */
+function escapeRegex(str) {
   return str.replace(/[-[\]\\/{}()*+?.^$|]/g, '\\$&');
 }

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -16,17 +17,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {globSync} = require('tinyglobby');
 
-function generateSchemaInfos(
-  libraries /*: ReadonlyArray<$FlowFixMe> */,
-  platform /*: string */,
-) /*: Array<$FlowFixMe> */ {
+/** @type {(libraries: ReadonlyArray<$FlowFixMe>, platform: string) => Array<$FlowFixMe>} */
+function generateSchemaInfos(libraries, platform) {
   return libraries.map(library => generateSchemaInfo(library, platform));
 }
 
-function generateSchemaInfo(
-  library /*: $FlowFixMe */,
-  platform /*: string */,
-) /*: $FlowFixMe */ {
+/** @type {(library: $FlowFixMe, platform: string) => $FlowFixMe} */
+function generateSchemaInfo(library, platform) {
   const pathToJavaScriptSources = path.join(
     library.libraryPath,
     library.config.jsSrcsDir,
@@ -51,10 +48,8 @@ function generateSchemaInfo(
 
 const APPLE_PLATFORMS = ['ios', 'macos', 'tvos', 'visionos'];
 
-function extractSupportedApplePlatforms(
-  dependency /*: string */,
-  dependencyPath /*: string */,
-) /*: ?{[key: string]: boolean} */ {
+/** @type {(dependency: string, dependencyPath: string) => {[key: string]: boolean} | null | undefined} */
+function extractSupportedApplePlatforms(dependency, dependencyPath) {
   codegenLog('Searching for podspec in the project dependencies.', true);
   const podspecs = globSync('*.podspec', {
     cwd: dependencyPath,
@@ -109,7 +104,7 @@ function extractSupportedApplePlatforms(
 }
 
 // Cocoapods specific platform keys
-function getCocoaPodsPlatformKey(platformName /*: string */) {
+function getCocoaPodsPlatformKey(/** @type {string} */ platformName) {
   if (platformName === 'macos') {
     return 'osx';
   }

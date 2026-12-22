@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,7 +16,8 @@ const versionPattern = new RegExp(
   `^${numeric}\\.${numeric}\\.${numeric}(?:-${prerelease}(?:\\.${prerelease})*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$`,
 );
 
-function validateHermesVersion(version /*: unknown */) /*: string */ {
+/** @type {(version: unknown) => string} */
+function validateHermesVersion(version) {
   if (
     typeof version !== 'string' ||
     versionPattern.exec(version)?.[0] !== version

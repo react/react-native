@@ -5,6 +5,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -113,7 +114,10 @@ async function _getArtifacts(run_id /*: number */) /*: Promise<Artifacts> */ {
   return body;
 }
 
-function quote(text /*: string*/, prefix /*: string */ = ' > ') {
+function quote(
+  /** @type {string} */ text,
+  /** @type {string} */ prefix = ' > ',
+) {
   return text
     .split('\n')
     .map(line => prefix + line)
@@ -122,10 +126,10 @@ function quote(text /*: string*/, prefix /*: string */ = ' > ') {
 
 // === Public Interface === //
 async function initialize(
-  ciToken /*: string */,
-  baseTempPath /*: string */,
-  branchName /*: string */,
-  useLastSuccessfulPipeline /*: boolean */ = false,
+  /** @type {string} */ ciToken,
+  /** @type {string} */ baseTempPath,
+  /** @type {string} */ branchName,
+  /** @type {boolean} */ useLastSuccessfulPipeline = false,
 ) {
   console.info('Getting GHA information');
   baseTemporaryPath = baseTempPath;
@@ -189,8 +193,8 @@ ${styleText('magentaBright', quote(commit.message))}
 }
 
 function downloadArtifact(
-  artifactURL /*: string */,
-  destination /*: string */,
+  /** @type {string} */ artifactURL,
+  /** @type {string} */ destination,
 ) {
   exec(`rm -rf ${destination}`);
 
@@ -203,21 +207,23 @@ function downloadArtifact(
   exec(command, {stdio: 'inherit'});
 }
 
-async function artifactURLForRNTesterAPK() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForRNTesterAPK() {
   return getArtifactURL('rntester-debug');
 }
 
-async function artifactURLForHermesRNTesterApp() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForHermesRNTesterApp() {
   return getArtifactURL('RNTesterApp-NewArch-Debug');
 }
 
-async function artifactURLForMavenLocal() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForMavenLocal() {
   return getArtifactURL('maven-local');
 }
 
-async function getArtifactURL(
-  artifactName /*: string */,
-) /*: Promise<string> */ {
+/** @type {(artifactName: string) => Promise<string>} */
+async function getArtifactURL(artifactName) {
   const filteredUrls = artifacts.artifacts.filter(a => a.name === artifactName);
 
   if (filteredUrls.length === 0) {
@@ -229,15 +235,18 @@ async function getArtifactURL(
   return filteredUrls[0].archive_download_url;
 }
 
-async function artifactURLHermesDebug() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLHermesDebug() {
   return getArtifactURL('hermes-darwin-bin-Debug');
 }
 
-async function artifactURLForReactNative() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForReactNative() {
   return getArtifactURL('react-native-package');
 }
 
-function baseTmpPath() /*: string */ {
+/** @type {() => string} */
+function baseTmpPath() {
   return baseTemporaryPath;
 }
 

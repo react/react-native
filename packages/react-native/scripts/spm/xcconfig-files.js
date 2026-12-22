@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -23,11 +24,13 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
-function unquote(value /*: string */) /*: string */ {
+/** @type {(value: string) => string} */
+function unquote(value) {
   return value.replace(/^"|"$/g, '');
 }
 
-function readXcconfig(absPath /*: string */) /*: ?string */ {
+/** @type {(absPath: string) => string | null | undefined} */
+function readXcconfig(absPath) {
   try {
     return fs.readFileSync(absPath, 'utf8');
   } catch {
@@ -39,12 +42,16 @@ function readXcconfig(absPath /*: string */) /*: ?string */ {
  * Directory components of the PBXGroup chain holding `uuid`, outermost first —
  * how a `"<group>"` file reference's path is anchored to the project dir.
  */
-function groupPathPrefix(
-  text /*: string */,
-  uuid /*: string */,
-) /*: Array<string> */ {
-  const groups /*: Array<{uuid: string, path: ?string, children: Set<string>}> */ =
-    [];
+/** @type {(text: string, uuid: string) => Array<string>} */
+function groupPathPrefix(text, uuid) {
+  /**
+   * @type {Array<{
+   *   uuid: string,
+   *   path: string | null | undefined,
+   *   children: Set<string>,
+   * }>}
+   */
+  const groups = [];
   forEachObjectInSection(text, 'PBXGroup', ({uuid: groupUuid, ...body}) => {
     const children = findField(text, body, 'children');
     const groupPath = findField(text, body, 'path');
@@ -55,7 +62,8 @@ function groupPathPrefix(
     });
   });
 
-  const parts /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const parts = [];
   let current = uuid;
   for (let i = 0; i < groups.length; i++) {
     const parent = groups.find(group => group.children.has(current));
@@ -75,11 +83,14 @@ function groupPathPrefix(
  * reference's own anchoring first, then plain `<srcRoot>/<path>`. `ref.path`
  * and `ref.sourceTree` are unquoted.
  */
-function xcconfigReferencePaths(
-  text /*: string */,
-  ref /*: {uuid: string, path: string, sourceTree: string} */,
-  srcRoot /*: string */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   text: string,
+ *   ref: {uuid: string, path: string, sourceTree: string},
+ *   srcRoot: string,
+ * ) => Array<string>}
+ */
+function xcconfigReferencePaths(text, ref, srcRoot) {
   if (path.isAbsolute(ref.path)) {
     return [ref.path];
   }
@@ -100,10 +111,8 @@ function xcconfigReferencePaths(
  * at `absPath` names, or null for any other line. Xcode resolves it from the
  * folder of the file holding the line.
  */
-function xcconfigIncludePath(
-  absPath /*: string */,
-  line /*: string */,
-) /*: ?string */ {
+/** @type {(absPath: string, line: string) => string | null | undefined} */
+function xcconfigIncludePath(absPath, line) {
   const include = line
     .replace(/\/\/.*$/, '')
     .trim()
@@ -118,12 +127,15 @@ function xcconfigIncludePath(
  * through its `#include` chain. An included file that cannot be read ends its
  * branch of the chain.
  */
-function xcconfigIncludes(
-  absPath /*: string */,
-  content /*: string */,
-  targetPath /*: string */,
-  visited /*: Set<string> */ = new Set(),
-) /*: boolean */ {
+/**
+ * @type {(
+ *   absPath: string,
+ *   content: string,
+ *   targetPath: string,
+ *   visited?: Set<string>,
+ * ) => boolean}
+ */
+function xcconfigIncludes(absPath, content, targetPath, visited = new Set()) {
   visited.add(absPath);
   for (const line of content.split('\n')) {
     const included = xcconfigIncludePath(absPath, line);

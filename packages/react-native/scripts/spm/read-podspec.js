@@ -4,13 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*:: import type {PodspecModel, PreprocessorDefine} from './spm-types'; */
 
 /**
  * read-podspec.js — produces a flattened, SPM-friendly view of an iOS
@@ -31,10 +30,6 @@ const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-type RawSpec = {[key: string]: unknown};
-*/
-
 // ---------------------------------------------------------------------------
 // Pod-IPC primary path
 // ---------------------------------------------------------------------------
@@ -54,7 +49,8 @@ type RawSpec = {[key: string]: unknown};
  * RN libs do). Writes the patched content to a temp file and returns its
  * path; caller deletes when done.
  */
-function patchPodspecForPodIpc(podspecPath /*: string */) /*: string */ {
+/** @type {(podspecPath: string) => string} */
+function patchPodspecForPodIpc(podspecPath) {
   const content = fs.readFileSync(podspecPath, 'utf8');
   // Comment out RN-Podfile-only helpers. We do NOT remove the lines so
   // line numbers in any pod ipc errors still match the original file.
@@ -83,12 +79,16 @@ function patchPodspecForPodIpc(podspecPath /*: string */) /*: string */ {
   return tmpFile;
 }
 
-function runPodIpcSpec(podspecPath /*: string */) /*: RawSpec | null */ {
+/**
+ * @type {(podspecPath: string) => import('./spm-types').RawSpec | null}
+ */
+function runPodIpcSpec(podspecPath) {
   // RN podspecs often call `install_modules_dependencies(s)`, a helper
   // defined by RN's Podfile-side scripts. `pod ipc spec` doesn't load
   // those, so the helper is undefined and the whole spec fails to parse.
   // Pre-process to strip those calls before invoking pod ipc.
-  let patchedPath /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let patchedPath = null;
   try {
     patchedPath = patchPodspecForPodIpc(podspecPath);
   } catch {
@@ -157,7 +157,8 @@ function runPodIpcSpec(podspecPath /*: string */) /*: RawSpec | null */ {
   }
 }
 
-function cleanupPatchedPodspec(patchedPath /*: ?string */) /*: void */ {
+/** @type {(patchedPath: string | null | undefined) => void} */
+function cleanupPatchedPodspec(patchedPath) {
   if (patchedPath == null) return;
   try {
     fs.unlinkSync(patchedPath);
@@ -174,7 +175,8 @@ function cleanupPatchedPodspec(patchedPath /*: ?string */) /*: void */ {
 // Comment-only lines are dropped so a commented-out `# s.header_dir` cannot win
 // over the live one. A trailing `#` and a `#` inside a string survive: only the
 // first non-whitespace character counts.
-function readPodspecSource(podspecPath /*: string */) /*: string */ {
+/** @type {(podspecPath: string) => string} */
+function readPodspecSource(podspecPath) {
   return fs
     .readFileSync(podspecPath, 'utf8')
     .split('\n')
@@ -188,7 +190,8 @@ function readPodspecSource(podspecPath /*: string */) /*: string */ {
 const SHADOWING_SUBSPEC_RE =
   /\.subspec\s+["'][^"']*["']\s+do\s*\|\s*(?:s|spec)\s*\|/;
 
-function hasShadowingSubspec(source /*: string */) /*: boolean */ {
+/** @type {(source: string) => boolean} */
+function hasShadowingSubspec(source) {
   return SHADOWING_SUBSPEC_RE.test(source);
 }
 
@@ -199,15 +202,18 @@ function hasShadowingSubspec(source /*: string */) /*: boolean */ {
  * interpolation — appends a warning so the caller can surface it to the
  * user. Always returns a RawSpec; pure-JS, no Ruby dep required.
  */
-function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
+/** @type {(podspecPath: string) => import('./spm-types').RawSpec} */
+function regexPodspec(podspecPath) {
   const content = readPodspecSource(podspecPath);
-  const warnings /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const warnings = [];
 
   // Matches:  s.<field> = "value"   or   s.<field> = 'value'  — at ANY scope,
   // so a subspec's value counts. Right for the fields flattenSubspecs merges
   // (source globs, header mappings); wrong for the fields that identify the
   // spec, which use getSpecStringField.
-  function getStringField(name /*: string */) /*: string | null */ {
+  /** @type {(name: string) => string | null} */
+  function getStringField(name) {
     const re = new RegExp(`(?:s|spec)\\.${name}\\s*=\\s*["']([^"']+)["']`);
     const m = content.match(re);
     return m ? m[1] : null;
@@ -216,7 +222,8 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   // The same, but only where the receiver starts the statement — so a subspec's
   // block variable (`ss.header_dir`, the shape react-native-screens and
   // react-native-svg ship) cannot answer for the spec itself.
-  function getSpecStringField(name /*: string */) /*: string | null */ {
+  /** @type {(name: string) => string | null} */
+  function getSpecStringField(name) {
     const re = new RegExp(
       `(?:^|[;|])\\s*(?:s|spec)\\.${name}\\s*=\\s*["']([^"']+)["']`,
       'm',
@@ -229,19 +236,22 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   // still says which scope declared them: a subspec re-binding `s` puts its own
   // `header_dir` exactly where the library's would be.
   const shadowedIdentity = hasShadowingSubspec(content);
-  function getIdentityField(name /*: string */) /*: string | null */ {
+  /** @type {(name: string) => string | null} */
+  function getIdentityField(name) {
     return shadowedIdentity ? null : getSpecStringField(name);
   }
 
   // Matches:
   //   s.<field> = ["a", "b"]            (array)
   //   s.<field> = "single"              (single value treated as 1-element array)
-  function getArrayField(name /*: string */) /*: Array<string> */ {
+  /** @type {(name: string) => Array<string>} */
+  function getArrayField(name) {
     const reArr = new RegExp(`(?:s|spec)\\.${name}\\s*=\\s*\\[([^\\]]*)\\]`);
     const mArr = content.match(reArr);
     if (mArr != null) {
       const inner = mArr[1];
-      const out /*: Array<string> */ = [];
+      /** @type {Array<string>} */
+      const out = [];
       const itemRe = /["']([^"']+)["']/g;
       while (true) {
         const m = itemRe.exec(inner);
@@ -255,8 +265,10 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   }
 
   // Matches:  s.dependency "Name"  (with optional version constraint)
-  function getDependencies() /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {() => Array<string>} */
+  function getDependencies() {
+    /** @type {Array<string>} */
+    const out = [];
     const re = /(?:s|spec)\.dependency\s+["']([^"']+)["']/g;
     while (true) {
       const m = re.exec(content);
@@ -270,9 +282,11 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   //   s.framework "X"          → ["X"]
   //   s.framework = "X"        → ["X"]
   //   s.frameworks = ["X","Y"] → ["X","Y"]
-  function getFrameworks(weak /*: boolean */) /*: Array<string> */ {
+  /** @type {(weak: boolean) => Array<string>} */
+  function getFrameworks(weak) {
     const prefix = weak ? 'weak_framework' : 'framework';
-    const out /*: Array<string> */ = [];
+    /** @type {Array<string>} */
+    const out = [];
     // Plural form: s.frameworks = [...] or s.frameworks = "Foo"
     out.push(...getArrayField(`${prefix}s`));
     // Singular form: s.framework = "Foo" — single value treated as a 1-elem list
@@ -299,8 +313,10 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
   // Matches:  'HEADER_SEARCH_PATHS' => '...'   or  => ["...","..."]
   // Returns the raw token strings (still containing $(PODS_TARGET_SRCROOT)
   // etc.); substitution happens at translation time.
-  function getHeaderSearchPaths() /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {() => Array<string>} */
+  function getHeaderSearchPaths() {
+    /** @type {Array<string>} */
+    const out = [];
     // Array form
     const arrRe = /["']HEADER_SEARCH_PATHS["']\s*=>\s*\[([\s\S]*?)\]/g;
     while (true) {
@@ -382,11 +398,13 @@ function regexPodspec(podspecPath /*: string */) /*: RawSpec */ {
 // quotes (`"foo"`, `'foo'`) AND Ruby-escaped quotes (`\"foo\"`) which show
 // up verbatim when the regex captures something like
 // `"HEADER_SEARCH_PATHS" => "\"$(PODS_TARGET_SRCROOT)/x\""`.
-function stripWrappingQuotes(s /*: string */) /*: string */ {
+/** @type {(s: string) => string} */
+function stripWrappingQuotes(s) {
   return s.replace(/^\\?["']/, '').replace(/\\?["']$/, '');
 }
 
-function tokenizeFlags(value /*: string | null */) /*: Array<string> */ {
+/** @type {(value: string | null) => Array<string>} */
+function tokenizeFlags(value) {
   if (value == null) return [];
   return value.split(/\s+/).filter(Boolean);
 }
@@ -397,10 +415,13 @@ function tokenizeFlags(value /*: string | null */) /*: Array<string> */ {
  * (the quotes are part of the macro value). A naive whitespace split would
  * shred any define whose value contains spaces.
  */
-function shellTokenize(value /*: string */) /*: Array<string> */ {
-  const tokens /*: Array<string> */ = [];
+/** @type {(value: string) => Array<string>} */
+function shellTokenize(value) {
+  /** @type {Array<string>} */
+  const tokens = [];
   let cur = '';
-  let quote /*: string | null */ = null;
+  /** @type {string | null} */
+  let quote = null;
   let has = false;
   for (let i = 0; i < value.length; i++) {
     const c = value[i];
@@ -440,12 +461,20 @@ function shellTokenize(value /*: string */) /*: Array<string> */ {
  *   - pod_target_xcconfig HEADER_SEARCH_PATHS → array-union across all selected subspecs
  *   - dependencies  → array-union of name strings (version constraints dropped)
  */
-function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
-  const warnings /*: Array<string> */ = [];
-  const partial /*: boolean */ = rawSpec.__regex_partial__ === true;
+/**
+ * @type {(
+ *   rawSpec: import('./spm-types').RawSpec,
+ * ) => import('./spm-types').PodspecModel}
+ */
+function flattenSubspecs(rawSpec) {
+  /** @type {Array<string>} */
+  const warnings = [];
+  /** @type {boolean} */
+  const partial = rawSpec.__regex_partial__ === true;
   if (Array.isArray(rawSpec.__warnings__)) {
+    /** @type {ReadonlyArray<string>} */
     // $FlowFixMe[incompatible-type] runtime-validated dynamic shape
-    const rawWarnings /*: ReadonlyArray<string> */ = rawSpec.__warnings__;
+    const rawWarnings = rawSpec.__warnings__;
     for (const w of rawWarnings) {
       warnings.push(w);
     }
@@ -465,8 +494,10 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
   }
   const layers = [rawSpec, ...selected];
 
-  function mergeArrayField(key /*: string */) /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {(key: string) => Array<string>} */
+  function mergeArrayField(key) {
+    /** @type {Array<string>} */
+    const out = [];
     for (const layer of layers) {
       // $FlowFixMe[incompatible-use] layer narrowed from `mixed`; runtime-validated below
       const value = layer != null ? layer[key] : null;
@@ -483,12 +514,14 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
 
   // Only the spec's own value: a subspec's `header_dir` names that subspec's
   // headers, and several subspecs can disagree.
-  function specStringField(key /*: string */) /*: string | null */ {
+  /** @type {(key: string) => string | null} */
+  function specStringField(key) {
     const value = rawSpec[key];
     return typeof value === 'string' && value.length > 0 ? value : null;
   }
 
-  function mergeStringField(key /*: string */) /*: string | null */ {
+  /** @type {(key: string) => string | null} */
+  function mergeStringField(key) {
     for (const layer of layers) {
       // $FlowFixMe[incompatible-use] layer narrowed from `mixed`; runtime-validated below
       const value = layer != null ? layer[key] : null;
@@ -499,8 +532,10 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
     return null;
   }
 
-  function mergeHeaderSearchPaths() /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {() => Array<string>} */
+  function mergeHeaderSearchPaths() {
+    /** @type {Array<string>} */
+    const out = [];
     // HSP can live in any of the xcconfig blocks, and a single value often
     // PACKS multiple space-separated paths, each individually quoted, plus a
     // CocoaPods `/**` recursive-glob suffix (e.g. skia:
@@ -541,14 +576,17 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
   // `-D`s are safe to forward; arbitrary flags may be machine- or
   // example-app-specific. $(inherited), unresolved $(...) tokens, and invalid
   // C identifiers are skipped.
-  function mergePreprocessorDefines() /*: Array<PreprocessorDefine> */ {
-    const out /*: Array<PreprocessorDefine> */ = [];
-    const seen /*: Set<string> */ = new Set();
+  /** @type {() => Array<import('./spm-types').PreprocessorDefine>} */
+  function mergePreprocessorDefines() {
+    /** @type {Array<import('./spm-types').PreprocessorDefine>} */
+    const out = [];
+    /** @type {Set<string>} */
+    const seen = new Set();
     const validName = /^[A-Za-z_]\w*$/;
     const add = (
-      name /*: string */,
-      value /*: ?string */,
-      config /*: ?('debug' | 'release') */,
+      /** @type {string} */ name,
+      /** @type {string | null | undefined} */ value,
+      /** @type {'debug' | 'release' | null | undefined} */ config,
     ) => {
       if (!validName.test(name)) return;
       if (/\$[({]/.test(name) || (value != null && /\$[({]/.test(value))) {
@@ -603,7 +641,8 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
               if (tok === '$(inherited)') continue;
               // OTHER_CFLAGS: only `-D` tokens are defines; others are flags.
               // GCC_PREPROCESSOR_DEFINITIONS: every token is `NAME[=VALUE]`.
-              let body /*: ?string */ = null;
+              /** @type {string | null | undefined} */
+              let body = null;
               if (cflags != null) {
                 if (tok.startsWith('-D')) body = tok.slice(2);
               } else {
@@ -622,8 +661,10 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
     return out;
   }
 
-  function mergeDependencies() /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {() => Array<string>} */
+  function mergeDependencies() {
+    /** @type {Array<string>} */
+    const out = [];
     for (const layer of layers) {
       // $FlowFixMe[incompatible-use] layer narrowed from `mixed`; runtime-validated below
       const deps = layer != null ? layer.dependencies : null;
@@ -643,8 +684,10 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
     return Array.from(new Set(out));
   }
 
-  function mergeCompilerFlags() /*: Array<string> */ {
-    const out /*: Array<string> */ = [];
+  /** @type {() => Array<string>} */
+  function mergeCompilerFlags() {
+    /** @type {Array<string>} */
+    const out = [];
     for (const layer of layers) {
       // $FlowFixMe[incompatible-use] layer narrowed from `mixed`; runtime-validated below
       const value = layer != null ? layer.compiler_flags : null;
@@ -665,7 +708,8 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
     return out;
   }
 
-  const reqArc /*: unknown */ = rawSpec.requires_arc;
+  /** @type {unknown} */
+  const reqArc = rawSpec.requires_arc;
   const requiresArc =
     reqArc === false || (Array.isArray(reqArc) && reqArc.length === 0)
       ? false
@@ -718,7 +762,8 @@ function flattenSubspecs(rawSpec /*: RawSpec */) /*: PodspecModel */ {
  * caller, who can decide whether to proceed or abort scaffolding for that
  * dep.
  */
-function readPodspec(podspecPath /*: string */) /*: PodspecModel */ {
+/** @type {(podspecPath: string) => import('./spm-types').PodspecModel} */
+function readPodspec(podspecPath) {
   if (!fs.existsSync(podspecPath)) {
     throw new Error(`readPodspec: file does not exist: ${podspecPath}`);
   }
@@ -740,7 +785,8 @@ function readPodspec(podspecPath /*: string */) /*: PodspecModel */ {
   return model;
 }
 
-const podspecModels /*: Map<string, PodspecModel> */ = new Map();
+/** @type {Map<string, import('./spm-types').PodspecModel>} */
+const podspecModels = new Map();
 
 /**
  * readPodspec memoized on the resolved path. `pod ipc spec` costs a process
@@ -748,7 +794,8 @@ const podspecModels /*: Map<string, PodspecModel> */ = new Map();
  * (name resolution, header search paths, scaffolding). The model is shared, so
  * callers must treat it as read-only.
  */
-function readPodspecCached(podspecPath /*: string */) /*: PodspecModel */ {
+/** @type {(podspecPath: string) => import('./spm-types').PodspecModel} */
+function readPodspecCached(podspecPath) {
   const key = path.resolve(podspecPath);
   const cached = podspecModels.get(key);
   if (cached != null) {
@@ -771,11 +818,17 @@ function readPodspecCached(podspecPath /*: string */) /*: PodspecModel */ {
  * not the library's, so it neither answers nor defers — unless that subspec
  * re-binds `s` (or `spec`), which makes every field's scope unreadable.
  */
-function readPodspecNames(
-  podspecPath /*: string */,
-) /*: ?{name: ?string, moduleName: ?string, headerDir: ?string} */ {
+/**
+ * @type {(podspecPath: string) => {
+ *   name: string | null | undefined,
+ *   moduleName: string | null | undefined,
+ *   headerDir: string | null | undefined,
+ * } | null | undefined}
+ */
+function readPodspecNames(podspecPath) {
   const raw = regexPodspec(podspecPath);
-  const field = (key /*: string */) /*: ?string */ => {
+  /** @type {(key: string) => string | null | undefined} */
+  const field = key => {
     const value = raw[key];
     return typeof value === 'string' &&
       value.length > 0 &&
@@ -787,10 +840,8 @@ function readPodspecNames(
   if (hasShadowingSubspec(source)) {
     return null;
   }
-  const declaredUnread = (
-    key /*: string */,
-    value /*: ?string */,
-  ) /*: boolean */ =>
+  /** @type {(key: string, value: string | null | undefined) => boolean} */
+  const declaredUnread = (key, value) =>
     value == null &&
     new RegExp(`(?:^|[;|])\\s*(?:s|spec)\\.${key}\\s*=`, 'm').test(source);
 
@@ -813,7 +864,8 @@ function readPodspecNames(
  * every machine (readdir order is unspecified). Skips a crashed run's leftover
  * `.spm-scaffold-<pid>-<name>.podspec` copy.
  */
-function findPodspecs(dir /*: string */) /*: Array<string> */ {
+/** @type {(dir: string) => Array<string>} */
+function findPodspecs(dir) {
   try {
     return fs
       .readdirSync(dir)

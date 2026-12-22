@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -60,9 +61,8 @@ async function main() {
   await writeReleaseAssetUrlsToDotSlashFiles(version);
 }
 
-async function writeReleaseAssetUrlsToDotSlashFiles(
-  version /*: string */,
-) /*: Promise<void> */ {
+/** @type {(version: string) => Promise<void>} */
+async function writeReleaseAssetUrlsToDotSlashFiles(version) {
   const releaseTag = version.startsWith('v') ? version : `v${version}`;
   for (const filename of FIRST_PARTY_DOTSLASH_FILES) {
     await writeReleaseAssetUrlsToDotSlashFile({
@@ -72,9 +72,8 @@ async function writeReleaseAssetUrlsToDotSlashFiles(
   }
 }
 
-async function writeReleaseAssetUrlsToDotSlashFile(
-  {filename, releaseTag} /*: {filename: string, releaseTag: string} */,
-) /*: Promise<void> */ {
+/** @type {({filename: string, releaseTag: string}) => Promise<void>} */
+async function writeReleaseAssetUrlsToDotSlashFile({filename, releaseTag}) {
   const fullPath = path.resolve(REPO_ROOT, filename);
   console.log(`Updating ${filename}...`);
   await processDotSlashFileInPlace(

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -84,6 +85,14 @@ async function main() {
 }
 
 async function initNewProjectFromSource(
+  /** @type {{
+   *   projectName: string,
+   *   directory: string,
+   *   currentBranch: string,
+   *   pathToLocalReactNative: string,
+   *   verbose?: boolean,
+   *   useHelloWorld?: boolean,
+   * }} */
   {
     projectName,
     directory,
@@ -91,7 +100,7 @@ async function initNewProjectFromSource(
     pathToLocalReactNative,
     verbose = false,
     useHelloWorld = false,
-  } /*: {projectName: string, directory: string, currentBranch: string, pathToLocalReactNative: string, verbose?: boolean, useHelloWorld?: boolean} */,
+  },
 ) {
   console.log('Starting local npm proxy (Verdaccio)');
   const verdaccioPid = setupVerdaccio();
@@ -156,7 +165,8 @@ async function initNewProjectFromSource(
       console.log(
         `Running @react-native-community/cli@${cliVersion} init without install`,
       );
-      const cliEnvironment /*: {[key: string]: string | number | void} */ = {
+      /** @type {{[key: string]: string | number | void}} */
+      const cliEnvironment = {
         ...process.env,
         npm_config_fetch_retries: '3',
       };
@@ -206,7 +216,7 @@ async function initNewProjectFromSource(
   }
 }
 
-async function installProjectUsingProxy(cwd /*: string */) {
+async function installProjectUsingProxy(/** @type {string} */ cwd) {
   const execOptions = {
     cwd,
     stdio: 'inherit',
@@ -242,7 +252,7 @@ function _prepareHelloWorld(
   // the local proxy. Deps declared as `*` are unpublished reference packages
   // (e.g. @react-native/core-cli-utils, which lives in private/) and are absent
   // from the proxy, so resolve those to their local source via a `file:` path.
-  const updateDependencies = (deps /*: Record<string, string> */) => {
+  const updateDependencies = (/** @type {Record<string, string>} */ deps) => {
     for (const key of Object.keys(deps)) {
       if (!key.startsWith('@react-native/')) {
         continue;
@@ -269,9 +279,9 @@ function _prepareHelloWorld(
 }
 
 async function _prepareTemplate(
-  version /*: string */,
-  pathToLocalReactNative /*: ?string*/,
-  currentBranch /*: string*/,
+  /** @type {string} */ version,
+  /** @type {string | null | undefined} */ pathToLocalReactNative,
+  /** @type {string} */ currentBranch,
 ) {
   console.log('Prepare template locally');
 

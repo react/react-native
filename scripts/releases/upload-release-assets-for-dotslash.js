@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -95,15 +96,22 @@ async function main() {
   });
 }
 
-async function uploadReleaseAssetsForDotSlashFiles(
-  {version, token, releaseId, force = false, dryRun = false} /*: {
-    version: string,
-    token: string,
-    releaseId: string,
-    force?: boolean,
-    dryRun?: boolean,
-  } */,
-) /*: Promise<void> */ {
+/**
+ * @type {({
+ *   version: string,
+ *   token: string,
+ *   releaseId: string,
+ *   force?: boolean,
+ *   dryRun?: boolean,
+ * }) => Promise<void>}
+ */
+async function uploadReleaseAssetsForDotSlashFiles({
+  version,
+  token,
+  releaseId,
+  force = false,
+  dryRun = false,
+}) {
   const releaseTag = version.startsWith('v') ? version : `v${version}`;
   const octokit = new Octokit({auth: token});
   const existingAssetsByName = await getReleaseAssetMap(
@@ -347,19 +355,23 @@ async function fetchAndValidateUpstreamAsset(
  * By the time we call this function, we have already commited (and published!)
  * a reference to the asset's eventual URL, so we also verify that the URL path
  * hasn't changed in the process.
+ *
+ * @type {(
+ *   {
+ *     name: string,
+ *     data: Buffer,
+ *     contentType: string,
+ *     url: string,
+ *     releaseId: string,
+ *     dotslashFilename: string,
+ *   },
+ *   octokit: import('./utils/octokit-utils').IOctokit,
+ * ) => Promise<void>}
  */
 async function uploadAndVerifyReleaseAsset(
-  {name, data, contentType, url, releaseId, dotslashFilename} /*: {
-  name: string,
-  data: Buffer,
-  contentType: string,
-  url: string,
-  releaseId: string,
-  dotslashFilename: string,
-}
-*/,
-  octokit /*: IOctokit */,
-) /*: Promise<void> */ {
+  {name, data, contentType, url, releaseId, dotslashFilename},
+  octokit,
+) {
   console.log(`[${name}] Uploading to release...`);
   const {
     data: {browser_download_url},

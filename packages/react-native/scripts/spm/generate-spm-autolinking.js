@@ -4,31 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*:: import type {SwiftpmConfig} from './swiftpm-config';
-import type {
-  AggregatorInput,
-  AutolinkedDep,
-  AutolinkingArgs,
-  DiscoveredPlugin,
-  NpmDepRef,
-  PluginFlavoredFramework,
-  PluginPackageDep,
-  PluginProductDep,
-  PluginScriptPhase,
-  PodspecModel,
-  ReactDescriptor,
-  RawAutolinkingJson,
-  SpmModuleConfig,
-  SpmTarget,
-  SynthPackageSpec,
-  TargetEntry,
-} from './spm-types'; */
 
 /**
  * generate-spm-autolinking.js – Generates autolinked/Package.swift, the SPM
@@ -105,17 +86,21 @@ const {log, warn} = makeLogger('generate-spm-autolinking');
 // Remote mode (remotePackageConfig): the ReactNative-family products come
 // from the single remote package identity instead of the local path-based
 // package, so app + every library unify on one SPM-resolved version.
-let remoteCfg /*: ?{url: string, version: string, identity: string} */ = null;
+/** @type {{url: string, version: string, identity: string} | null | undefined} */
+let remoteCfg = null;
 
-function reactNativePackageLabel() /*: string */ {
+/** @type {() => string} */
+function reactNativePackageLabel() {
   return remoteCfg != null ? remoteCfg.identity : REACT_NATIVE_PACKAGE_NAME;
 }
 // In remote mode the RN package is labelled with the remote identity, so that
 // name is reserved for this run too.
-function reservedNamesForRun() /*: ?Array<string> */ {
+/** @type {() => Array<string> | null | undefined} */
+function reservedNamesForRun() {
   return remoteCfg != null ? [remoteCfg.identity] : undefined;
 }
-function reactNativePackageDecl(localDecl /*: string */) /*: string */ {
+/** @type {(localDecl: string) => string} */
+function reactNativePackageDecl(localDecl) {
   return remoteCfg != null
     ? `.package(url: "${remoteCfg.url}", exact: "${remoteCfg.version}")`
     : localDecl;
@@ -125,7 +110,8 @@ function reactNativePackageDecl(localDecl /*: string */) /*: string */ {
 // products come from the RN package (identity varies local vs remote);
 // ReactAppHeaders is in the separate, per-app React-GeneratedCode package
 // (easy to miss when hand-rolling — hence exposing it to plugins).
-function reactProducts() /*: Array<{name: string, package: string}> */ {
+/** @type {() => Array<{name: string, package: string}>} */
+function reactProducts() {
   const rn = reactNativePackageLabel();
   return [
     ...REACT_NATIVE_PRODUCTS.map(name => ({name, package: rn})),
@@ -135,7 +121,8 @@ function reactProducts() /*: Array<{name: string, package: string}> */ {
     })),
   ];
 }
-function reactProductDeps() /*: string */ {
+/** @type {() => string} */
+function reactProductDeps() {
   return reactProducts()
     .map(p => `.product(name: "${p.name}", package: "${p.package}")`)
     .join(', ');
@@ -157,11 +144,18 @@ function reactProductDeps() /*: string */ {
 // surface), filtered to only products whose package is resolvable this run —
 // the invariant is that any listed product can be depended on without guarding.
 // Returns null when there is no resolvable React dependency.
+/**
+ * @type {(
+ *   absXcframeworks: string | null | undefined,
+ *   xcframeworksRelPath: string | null | undefined,
+ *   codegenPackageExists: boolean,
+ * ) => import('./spm-types').ReactDescriptor | null | undefined}
+ */
 function reactDescriptor(
-  absXcframeworks /*: ?string */,
-  xcframeworksRelPath /*: ?string */,
-  codegenPackageExists /*: boolean */,
-) /*: ?ReactDescriptor */ {
+  absXcframeworks,
+  xcframeworksRelPath,
+  codegenPackageExists,
+) {
   let packageRef;
   if (remoteCfg != null) {
     packageRef = {
@@ -187,11 +181,13 @@ function reactDescriptor(
 
 // Normalize a (possibly Windows) path to posix separators for embedding in
 // a Package.swift `.package(path:)` literal — SPM expects forward slashes.
-function toPosix(p /*: string */) /*: string */ {
+/** @type {(p: string) => string} */
+function toPosix(p) {
   return p.split(path.sep).join('/');
 }
 
-function parseArgs(argv /*: Array<string> */) /*: AutolinkingArgs */ {
+/** @type {(argv: Array<string>) => import('./spm-types').AutolinkingArgs} */
+function parseArgs(argv) {
   const parsed = yargs(argv)
     .option('app-root', {
       type: 'string',
@@ -250,9 +246,12 @@ function parseArgs(argv /*: Array<string> */) /*: AutolinkingArgs */ {
 /**
  * Reads autolinking.json and returns dependencies with iOS platform support.
  */
-function readAutolinkingJson(
-  filePath /*: string */,
-) /*: RawAutolinkingJson | null */ {
+/**
+ * @type {(
+ *   filePath: string,
+ * ) => import('./spm-types').RawAutolinkingJson | null}
+ */
+function readAutolinkingJson(filePath) {
   if (!fs.existsSync(filePath)) {
     return null;
   }
@@ -266,10 +265,13 @@ function readAutolinkingJson(
  * codegen reads `codegenConfig` from), and `appRoot` — the Xcode project dir,
  * the settings' old home — fills the gaps.
  */
-function appConfigField(
-  appRoot /*: string */,
-  field /*: 'modules' | 'denyPlugins' */,
-) /*: ?{root: string, value: unknown} */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ *   field: 'modules' | 'denyPlugins',
+ * ) => {root: string, value: unknown} | null | undefined}
+ */
+function appConfigField(appRoot, field) {
   const projectRoot = findProjectRoot(appRoot);
   const roots = projectRoot === appRoot ? [appRoot] : [projectRoot, appRoot];
   for (const root of roots) {
@@ -303,24 +305,27 @@ function appConfigField(
  *     ]
  *   }
  */
-function readSpmModulesFromConfig(
-  appRoot /*: string */,
-) /*: {modules: Array<SpmModuleConfig>, root: string} */ {
+/**
+ * @type {(appRoot: string) => {
+ *   modules: Array<import('./spm-types').SpmModuleConfig>,
+ *   root: string,
+ * }}
+ */
+function readSpmModulesFromConfig(appRoot) {
   const declared = appConfigField(appRoot, 'modules');
   if (declared == null || !Array.isArray(declared.value)) {
     return {modules: [], root: appRoot};
   }
   // Entries stay unvalidated here: assertSpmModuleName checks each name, and
   // the emission loop reads the rest defensively.
+  /** @type {ReadonlyArray<import('./spm-types').SpmModuleConfig>} */
   // $FlowFixMe[incompatible-type] user-authored entries
-  const modules /*: ReadonlyArray<SpmModuleConfig> */ = declared.value;
+  const modules = declared.value;
   return {modules: [...modules], root: declared.root};
 }
 
-function moduleClashDiagnosis(
-  moduleName /*: string */,
-  clash /*: string */,
-) /*: string */ {
+/** @type {(moduleName: string, clash: string) => string} */
+function moduleClashDiagnosis(moduleName, clash) {
   if (clash === moduleName) {
     return `is already the name of another autolinked target.`;
   }
@@ -336,10 +341,8 @@ function moduleClashDiagnosis(
  * and not one already taken by another module or an autolinked dep.
  * `taken` is keyed by swiftNameKey, valued with the name as written.
  */
-function assertSpmModuleName(
-  name /*: unknown */,
-  taken /*: Map<string, string> */,
-) /*: void */ {
+/** @type {(name: unknown, taken: Map<string, string>) => void} */
+function assertSpmModuleName(name, taken) {
   const remedy =
     "Rename it in this app's package.json 'swiftpmConfig.modules'.";
   if (typeof name !== 'string' || !isValidSwiftName(name)) {
@@ -368,7 +371,8 @@ function assertSpmModuleName(
  * escape hatch for transitive plugin discovery (an app opts a framework's
  * plugin OUT); no allowlist is required.
  */
-function readDenyPluginsFromConfig(appRoot /*: string */) /*: Array<string> */ {
+/** @type {(appRoot: string) => Array<string>} */
+function readDenyPluginsFromConfig(appRoot) {
   return stringList(appConfigField(appRoot, 'denyPlugins')?.value);
 }
 
@@ -378,9 +382,18 @@ function readDenyPluginsFromConfig(appRoot /*: string */) /*: Array<string> */ {
  * Clang to reject the umbrella header).
  * Returns null otherwise.
  */
-function inferPublicHeadersPath(sourcePath /*: string */) /*: string | null */ {
+/** @type {(sourcePath: string) => string | null} */
+function inferPublicHeadersPath(sourcePath) {
   if (!fs.existsSync(sourcePath)) return null;
-  const entries /*: Array<{name: string, isDirectory(): boolean, isFile(): boolean, isSymbolicLink(): boolean}> */ =
+  /**
+   * @type {Array<{
+   *   name: string,
+   *   isDirectory(): boolean,
+   *   isFile(): boolean,
+   *   isSymbolicLink(): boolean,
+   * }>}
+   */
+  const entries =
     // $FlowFixMe[incompatible-type] Dirent typing
     fs.readdirSync(sourcePath, {withFileTypes: true});
   const hasHeaders = entries.some(
@@ -395,19 +408,12 @@ function inferPublicHeadersPath(sourcePath /*: string */) /*: string | null */ {
   return hasHeaders && !hasSubdirs ? '.' : null;
 }
 
-/*::
-type ExtensionFilter = ReadonlySet<string>;
-*/
-
-const HEADER_EXTENSIONS /*: ExtensionFilter */ = new Set(['.h', '.hpp']);
-const IMPL_EXTENSIONS /*: ExtensionFilter */ = new Set([
-  '.m',
-  '.mm',
-  '.c',
-  '.cpp',
-  '.swift',
-]);
-const ALL_SOURCE_EXTENSIONS /*: ExtensionFilter */ = new Set([
+/** @type {import('./spm-types').ExtensionFilter} */
+const HEADER_EXTENSIONS = new Set(['.h', '.hpp']);
+/** @type {import('./spm-types').ExtensionFilter} */
+const IMPL_EXTENSIONS = new Set(['.m', '.mm', '.c', '.cpp', '.swift']);
+/** @type {import('./spm-types').ExtensionFilter} */
+const ALL_SOURCE_EXTENSIONS = new Set([
   ...HEADER_EXTENSIONS,
   ...IMPL_EXTENSIONS,
 ]);
@@ -415,7 +421,8 @@ const ALL_SOURCE_EXTENSIONS /*: ExtensionFilter */ = new Set([
 // Directory names whose contents should never be included in an SPM target —
 // test fixtures, Android sources, vendored modules. Shared between the source
 // walker and the header linker so they agree on what to skip.
-const SKIP_DIRS_DEFAULT /*: ReadonlySet<string> */ = new Set([
+/** @type {ReadonlySet<string>} */
+const SKIP_DIRS_DEFAULT = new Set([
   'android',
   'tests',
   '__tests__',
@@ -441,9 +448,8 @@ const REACT_CXX_CONFIG_DEFINES = [
 
 // The config-gated defines plus the React Native C++ stable API macros the app
 // opted into (CXX_API_DEFINES).
-function reactCxxDefines(
-  cxxApiDefines /*: ReadonlyArray<string> */ = [],
-) /*: Array<string> */ {
+/** @type {(cxxApiDefines?: ReadonlyArray<string>) => Array<string>} */
+function reactCxxDefines(cxxApiDefines = []) {
   return [
     ...REACT_CXX_CONFIG_DEFINES,
     ...Array.from(new Set(cxxApiDefines)).map(name => `.define("${name}")`),
@@ -474,7 +480,8 @@ const AUTOGEN_MARKER =
  * when no candidate exists. That directory is what the aggregator hands to
  * SPM as `.package(path:)` — for layout 2 that means `<dep>/ios`.
  */
-function findSelfManagedPackageDir(absSource /*: string */) /*: ?string */ {
+/** @type {(absSource: string) => string | null | undefined} */
+function findSelfManagedPackageDir(absSource) {
   for (const sub of ['', 'ios']) {
     const dir = sub === '' ? absSource : path.join(absSource, sub);
     try {
@@ -494,7 +501,8 @@ function findSelfManagedPackageDir(absSource /*: string */) /*: ?string */ {
  * ios/.) A missing manifest is auto-scaffoldable only when a podspec exists —
  * the scaffolder translates the podspec into a Package.swift.
  */
-function hasPodspec(absSource /*: string */) /*: boolean */ {
+/** @type {(absSource: string) => boolean} */
+function hasPodspec(absSource) {
   return [absSource, path.join(absSource, 'ios')].some(
     dir => findPodspecs(dir).length > 0,
   );
@@ -509,9 +517,8 @@ function hasPodspec(absSource /*: string */) /*: boolean */ {
  * distinct error instead of emitting a manifest that fails with a cryptic SPM
  * resolve error.
  */
-function isMixedLanguageSourceList(
-  files /*: ReadonlyArray<string> */,
-) /*: boolean */ {
+/** @type {(files: ReadonlyArray<string>) => boolean} */
+function isMixedLanguageSourceList(files) {
   return (
     files.some(f => /\.swift$/i.test(f)) &&
     files.some(f => /\.(mm?|c|cc|cpp|cxx)$/i.test(f))
@@ -519,8 +526,10 @@ function isMixedLanguageSourceList(
 }
 
 // Heuristic filesystem scan (bounded depth; skips examples/tests/build noise).
-function hasMixedLanguageSources(absSource /*: string */) /*: boolean */ {
-  const SKIP /*: Set<string> */ = new Set([
+/** @type {(absSource: string) => boolean} */
+function hasMixedLanguageSources(absSource) {
+  /** @type {Set<string>} */
+  const SKIP = new Set([
     'node_modules',
     'Pods',
     'build',
@@ -530,10 +539,12 @@ function hasMixedLanguageSources(absSource /*: string */) /*: boolean */ {
     'Example',
     'examples',
   ]);
-  const files /*: Array<string> */ = [];
-  const walk = (dir /*: string */, depth /*: number */) => {
+  /** @type {Array<string>} */
+  const files = [];
+  const walk = (/** @type {string} */ dir, /** @type {number} */ depth) => {
     if (depth > 6) return;
-    let entries /*: Array<{name: string, isDirectory(): boolean}> */ = [];
+    /** @type {Array<{name: string, isDirectory(): boolean}>} */
+    let entries = [];
     try {
       // $FlowFixMe[incompatible-type] Dirent typing
       entries = fs.readdirSync(dir, {withFileTypes: true});
@@ -541,8 +552,9 @@ function hasMixedLanguageSources(absSource /*: string */) /*: boolean */ {
       return;
     }
     for (const e of entries) {
+      /** @type {string} */
       // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in stubs
-      const name /*: string */ = e.name;
+      const name = e.name;
       if (e.isDirectory()) {
         if (!name.startsWith('.') && !SKIP.has(name)) {
           walk(path.join(dir, name), depth + 1);
@@ -562,11 +574,14 @@ function hasMixedLanguageSources(absSource /*: string */) /*: boolean */ {
 // Podspec choice and glob root match scaffoldPackageSwiftForDep. Where the
 // scaffolder would give up (podspec missing or unreadable), the filesystem
 // heuristic still yields a verdict for the error message.
-function isMixedLanguageDep(
-  absSource /*: string */,
-  root /*: string */,
-  configuredPodspecPath /*: ?string */,
-) /*: boolean */ {
+/**
+ * @type {(
+ *   absSource: string,
+ *   root: string,
+ *   configuredPodspecPath: string | null | undefined,
+ * ) => boolean}
+ */
+function isMixedLanguageDep(absSource, root, configuredPodspecPath) {
   const podspecPath = configuredPodspecPath ?? findPodspecs(root)[0];
   if (podspecPath != null) {
     try {
@@ -580,16 +595,21 @@ function isMixedLanguageDep(
   return hasMixedLanguageSources(absSource);
 }
 
-function podspecSourceFiles(
-  root /*: string */,
-  model /*: PodspecModel */,
-) /*: {files: Array<string>, warnings: Array<string>} */ {
-  const warnings /*: Array<string> */ = [];
+/**
+ * @type {(
+ *   root: string,
+ *   model: import('./spm-types').PodspecModel,
+ * ) => {files: Array<string>, warnings: Array<string>}}
+ */
+function podspecSourceFiles(root, model) {
+  /** @type {Array<string>} */
+  const warnings = [];
   // SPM's `sources:` field does NOT accept CocoaPods-style globs — it wants
   // a list of explicit file paths (relative to the target's `path:`).
   // Expand the podspec globs against the actual filesystem so the emitted
   // Package.swift parses cleanly.
-  let expandedSources /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  let expandedSources = [];
   try {
     expandedSources = expandSpmSourceGlobs(root, model.sourceFiles);
   } catch (e) {
@@ -624,7 +644,15 @@ function podspecSourceFiles(
 class MissingManifestError extends Error {
   /*:: missingManifests: Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}>; */
   constructor(
-    deps /*: Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}> */,
+    /**
+     * @type {Array<{
+     *   name: string,
+     *   npmName: string,
+     *   hasPodspec: boolean,
+     *   mixed?: boolean,
+     * }>}
+     */
+    deps,
   ) {
     super(
       `${deps.length} autolinked native module(s) have no Package.swift. ` +
@@ -641,9 +669,17 @@ class MissingManifestError extends Error {
  * returns the MissingManifestError to throw. Kept together so the message and
  * the thrown error never drift.
  */
-function reportMissingManifests(
-  deps /*: Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}> */,
-) /*: MissingManifestError */ {
+/**
+ * @type {(
+ *   deps: Array<{
+ *     name: string,
+ *     npmName: string,
+ *     hasPodspec: boolean,
+ *     mixed?: boolean,
+ *   }>,
+ * ) => MissingManifestError}
+ */
+function reportMissingManifests(deps) {
   for (const d of deps) {
     if (d.mixed === true) {
       console.error(
@@ -682,11 +718,14 @@ function reportMissingManifests(
  * stale entries are pruned. Header symlinks here are inert to Xcode (it
  * doesn't navigate them as editable source — they're compiler-only).
  */
-function linkHeaderTree(
-  srcDir /*: string */,
-  destDir /*: string */,
-  skipDirNames /*: Set<string> */ = new Set(),
-) /*: void */ {
+/**
+ * @type {(
+ *   srcDir: string,
+ *   destDir: string,
+ *   skipDirNames?: Set<string>,
+ * ) => void}
+ */
+function linkHeaderTree(srcDir, destDir, skipDirNames = new Set()) {
   if (!srcDir || !path.isAbsolute(srcDir)) {
     throw new Error(
       `linkHeaderTree: srcDir must be a non-empty absolute path, got: "${srcDir}"`,
@@ -701,10 +740,18 @@ function linkHeaderTree(
     return;
   }
 
-  /*:: type HeaderEntry = {relSrc: string, absSrc: string}; */
-  const headers /*: Array<HeaderEntry> */ = [];
-  function collect(dir /*: string */, relBase /*: string */) /*: void */ {
-    const entries /*: Array<{name: string, isDirectory(): boolean, isFile(): boolean}> */ =
+  /** @type {Array<{relSrc: string, absSrc: string}>} */
+  const headers = [];
+  /** @type {(dir: string, relBase: string) => void} */
+  function collect(dir, relBase) {
+    /**
+     * @type {Array<{
+     *   name: string,
+     *   isDirectory(): boolean,
+     *   isFile(): boolean,
+     * }>}
+     */
+    const entries =
       // $FlowFixMe[incompatible-type] Dirent typing
       fs.readdirSync(dir, {withFileTypes: true});
     for (const entry of entries) {
@@ -735,7 +782,8 @@ function linkHeaderTree(
 
   fs.mkdirSync(destDir, {recursive: true});
 
-  const expected /*: Set<string> */ = new Set();
+  /** @type {Set<string>} */
+  const expected = new Set();
   for (const {relSrc, absSrc} of headers) {
     const linkPath = path.join(destDir, relSrc);
     expected.add(relSrc);
@@ -757,9 +805,18 @@ function linkHeaderTree(
   }
 
   // Prune stale entries: walk destDir and delete anything not in `expected`.
-  function pruneWalk(dir /*: string */, relBase /*: string */) /*: void */ {
+  /** @type {(dir: string, relBase: string) => void} */
+  function pruneWalk(dir, relBase) {
     if (!fs.existsSync(dir)) return;
-    const entries /*: Array<{name: string, isDirectory(): boolean, isFile(): boolean, isSymbolicLink(): boolean}> */ =
+    /**
+     * @type {Array<{
+     *   name: string,
+     *   isDirectory(): boolean,
+     *   isFile(): boolean,
+     *   isSymbolicLink(): boolean,
+     * }>}
+     */
+    const entries =
       // $FlowFixMe[incompatible-type] Dirent typing
       fs.readdirSync(dir, {withFileTypes: true});
     for (const entry of entries) {
@@ -784,14 +841,16 @@ function linkHeaderTree(
  * Searches sourcePath for a PrivacyInfo.xcprivacy file (at root or one level deep).
  * Returns the relative path from sourcePath if found, null otherwise.
  */
-function findPrivacyManifest(sourcePath /*: string */) /*: string | null */ {
+/** @type {(sourcePath: string) => string | null} */
+function findPrivacyManifest(sourcePath) {
   if (!fs.existsSync(sourcePath)) return null;
   // Check root level
   if (fs.existsSync(path.join(sourcePath, 'PrivacyInfo.xcprivacy'))) {
     return 'PrivacyInfo.xcprivacy';
   }
   // Check one level deep (e.g. ios/PrivacyInfo.xcprivacy)
-  const entries /*: Array<{name: string, isDirectory(): boolean}> */ =
+  /** @type {Array<{name: string, isDirectory(): boolean}>} */
+  const entries =
     // $FlowFixMe[incompatible-type] Dirent typing
     fs.readdirSync(sourcePath, {withFileTypes: true});
   for (const entry of entries) {
@@ -812,13 +871,24 @@ function findPrivacyManifest(sourcePath /*: string */) /*: string | null */ {
  * (collectSpmSources) and explicit-glob (expandSpmSourceGlobs) paths so they
  * agree on what's a candidate before extension/glob filtering applies.
  */
-function walkSourceFiles(sourcePath /*: string */) /*: Array<string> */ {
-  const out /*: Array<string> */ = [];
+/** @type {(sourcePath: string) => Array<string>} */
+function walkSourceFiles(sourcePath) {
+  /** @type {Array<string>} */
+  const out = [];
   if (!fs.existsSync(sourcePath)) {
     return out;
   }
-  function walk(dir /*: string */, rel /*: string */) /*: void */ {
-    const entries /*: Array<{name: string, isDirectory(): boolean, isFile(): boolean, isSymbolicLink(): boolean}> */ =
+  /** @type {(dir: string, rel: string) => void} */
+  function walk(dir, rel) {
+    /**
+     * @type {Array<{
+     *   name: string,
+     *   isDirectory(): boolean,
+     *   isFile(): boolean,
+     *   isSymbolicLink(): boolean,
+     * }>}
+     */
+    const entries =
       // $FlowFixMe[incompatible-type] Dirent typing
       fs.readdirSync(dir, {withFileTypes: true});
     for (const entry of entries) {
@@ -842,10 +912,8 @@ function walkSourceFiles(sourcePath /*: string */) /*: Array<string> */ {
  * or is a real file/directory, replace it. Returns true when the symlink
  * was created or replaced, false when it was already correct.
  */
-function ensureSymlink(
-  linkPath /*: string */,
-  target /*: string */,
-) /*: boolean */ {
+/** @type {(linkPath: string, target: string) => boolean} */
+function ensureSymlink(linkPath, target) {
   try {
     const stat = fs.lstatSync(linkPath);
     if (stat.isSymbolicLink() && fs.readlinkSync(linkPath) === target) {
@@ -865,7 +933,8 @@ function ensureSymlink(
 
 // Default sources allowlist when no explicit glob is provided — analog of
 // CocoaPods' `s.source_files` auto-discovery.
-function collectSpmSources(sourcePath /*: string */) /*: Array<string> */ {
+/** @type {(sourcePath: string) => Array<string>} */
+function collectSpmSources(sourcePath) {
   return walkSourceFiles(sourcePath)
     .filter(p => ALL_SOURCE_EXTENSIONS.has(path.extname(p)))
     .sort();
@@ -874,10 +943,8 @@ function collectSpmSources(sourcePath /*: string */) /*: Array<string> */ {
 // Filters walkSourceFiles output through CocoaPods-style globs via micromatch.
 // Skip-dir filtering applies before matching, so `**/*.{h,mm}` never returns
 // paths under `tests/`, `android/`, etc. — even if the pattern would match.
-function expandSpmSourceGlobs(
-  sourcePath /*: string */,
-  patterns /*: Array<string> */,
-) /*: Array<string> */ {
+/** @type {(sourcePath: string, patterns: Array<string>) => Array<string>} */
+function expandSpmSourceGlobs(sourcePath, patterns) {
   if (patterns.length === 0) {
     return [];
   }
@@ -890,10 +957,10 @@ function expandSpmSourceGlobs(
  * The Swift name expandSpmDependencies resolved for `npmName`, or a hard error:
  * re-deriving one here would emit a reference nothing in the graph matches.
  */
-function requireSwiftName(
-  npmName /*: string */,
-  resolved /*: ?string */,
-) /*: string */ {
+/**
+ * @type {(npmName: string, resolved: string | null | undefined) => string}
+ */
+function requireSwiftName(npmName, resolved) {
   if (resolved == null) {
     throw new Error(
       `react-native autolinking: no resolved Swift name for '${npmName}'. expandSpmDependencies must resolve every autolinked dep's name before SPM targets are generated.`,
@@ -911,12 +978,15 @@ function requireSwiftName(
  * `spm.name`). Every name this function emits comes from there — see
  * requireSwiftName.
  */
-function autolinkingDepToSpmTarget(
-  depName /*: string */,
-  dep /*: AutolinkedDep */,
-  outputDir /*: string */,
-  swiftNameByNpm /*: Map<string, string> */,
-) /*: SpmTarget | null */ {
+/**
+ * @type {(
+ *   depName: string,
+ *   dep: import('./spm-types').AutolinkedDep,
+ *   outputDir: string,
+ *   swiftNameByNpm: Map<string, string>,
+ * ) => import('./spm-types').SpmTarget | null}
+ */
+function autolinkingDepToSpmTarget(depName, dep, outputDir, swiftNameByNpm) {
   const iosPlatform = dep.platforms.ios;
   const sourceDir = iosPlatform.sourceDir ?? dep.root;
   if (sourceDir == null) {
@@ -939,7 +1009,8 @@ function autolinkingDepToSpmTarget(
 
   // Map declared spm.dependencies (npm names) to Swift target names so the
   // synth's .product(...) deps list reaches the consuming target.
-  const spmDeps /*: Array<string> */ = dep.spmDependencies ?? [];
+  /** @type {Array<string>} */
+  const spmDeps = dep.spmDependencies ?? [];
   const spmTargetDependencies =
     spmDeps.length > 0
       ? spmDeps.map(n => requireSwiftName(n, swiftNameByNpm.get(n)))
@@ -976,26 +1047,30 @@ function autolinkingDepToSpmTarget(
  *
  * input: { deps: Array<{swiftName: string}> }
  */
-function generateAutolinkedPackageSwift(
-  input /*: AggregatorInput */,
-) /*: string */ {
-  const npmDeps /*: ReadonlyArray<NpmDepRef> */ = input.npmDeps ?? [];
-  const inlineTargets /*: ReadonlyArray<SpmTarget> */ =
-    input.inlineTargets ?? [];
-  const hasReactDep /*: boolean */ = input.hasReactDep !== false;
+/** @type {(input: import('./spm-types').AggregatorInput) => string} */
+function generateAutolinkedPackageSwift(input) {
+  /** @type {ReadonlyArray<import('./spm-types').NpmDepRef>} */
+  const npmDeps = input.npmDeps ?? [];
+  /** @type {ReadonlyArray<import('./spm-types').SpmTarget>} */
+  const inlineTargets = input.inlineTargets ?? [];
+  /** @type {boolean} */
+  const hasReactDep = input.hasReactDep !== false;
   // Relative path from autolinked/ to build/xcframeworks/, e.g. "../build/xcframeworks".
-  const xcframeworksRelPath /*: ?string */ = input.xcframeworksRelPath;
+  /** @type {string | null | undefined} */
+  const xcframeworksRelPath = input.xcframeworksRelPath;
   // Autolinking-plugin contributions (Expo & other frameworks).
-  const pluginPackageDeps /*: ReadonlyArray<PluginPackageDep> */ =
-    input.pluginPackageDeps ?? [];
-  const pluginProductDeps /*: ReadonlyArray<PluginProductDep> */ =
-    input.pluginProductDeps ?? [];
-  const iosDeploymentTarget /*: string */ =
+  /** @type {ReadonlyArray<import('./spm-types').PluginPackageDep>} */
+  const pluginPackageDeps = input.pluginPackageDeps ?? [];
+  /** @type {ReadonlyArray<import('./spm-types').PluginProductDep>} */
+  const pluginProductDeps = input.pluginProductDeps ?? [];
+  /** @type {string} */
+  const iosDeploymentTarget =
     input.iosDeploymentTarget ?? MIN_IOS_VERSION_SUPPORTED;
 
   // Package-level dependencies: one .package(path:) per autolinked dep,
   // plus ReactNative if any inline target needs to import React headers.
-  const packageDeps /*: Array<string> */ = npmDeps.map(d => {
+  /** @type {Array<string>} */
+  const packageDeps = npmDeps.map(d => {
     const pkgPath = d.packagePath ?? `packages/${d.swiftName}`;
     return `.package(name: "${d.swiftName}", path: "${pkgPath}")`;
   });
@@ -1026,7 +1101,8 @@ function generateAutolinkedPackageSwift(
 
   // AutolinkedAggregate's target dependencies: .product(...) for npm sub-package
   // products and .target(...) for inline spmModule targets in the same package.
-  const aggregateDeps /*: Array<string> */ = [
+  /** @type {Array<string>} */
+  const aggregateDeps = [
     ...npmDeps.map(
       d => `.product(name: "${d.swiftName}", package: "${d.swiftName}")`,
     ),
@@ -1156,20 +1232,30 @@ ${packageDepsBlock}    targets: [
  * `siblingSynthAbsolutePaths` (production) or a `siblingPackageBaseRelative`
  * fallback (tests).
  */
-function generateSynthPackageSwift(spec /*: SynthPackageSpec */) /*: string */ {
-  const swiftName /*: string */ = spec.swiftName;
-  const exclude /*: Array<string> */ = spec.exclude ?? [];
-  const sources /*: ?Array<string> */ = spec.sources;
-  const publicHeadersPath /*: ?string */ = spec.publicHeadersPath ?? null;
-  const spmDependencies /*: Array<{swiftName: string}> */ =
-    spec.spmDependencies ?? [];
-  const hasReactDep /*: boolean */ = spec.hasReactDep !== false;
-  const resources /*: ?Array<string> */ = spec.resources;
-  const isDynamic /*: boolean */ = spec.isDynamic !== false;
-  const targetPath /*: string */ = spec.targetPath ?? `Sources/${swiftName}`;
-  const siblingSynthAbsolutePaths /*: {[key: string]: string} */ =
-    spec.siblingSynthAbsolutePaths ?? {};
-  const iosDeploymentTarget /*: string */ =
+/** @type {(spec: import('./spm-types').SynthPackageSpec) => string} */
+function generateSynthPackageSwift(spec) {
+  /** @type {string} */
+  const swiftName = spec.swiftName;
+  /** @type {Array<string>} */
+  const exclude = spec.exclude ?? [];
+  /** @type {Array<string> | null | undefined} */
+  const sources = spec.sources;
+  /** @type {string | null | undefined} */
+  const publicHeadersPath = spec.publicHeadersPath ?? null;
+  /** @type {Array<{swiftName: string}>} */
+  const spmDependencies = spec.spmDependencies ?? [];
+  /** @type {boolean} */
+  const hasReactDep = spec.hasReactDep !== false;
+  /** @type {Array<string> | null | undefined} */
+  const resources = spec.resources;
+  /** @type {boolean} */
+  const isDynamic = spec.isDynamic !== false;
+  /** @type {string} */
+  const targetPath = spec.targetPath ?? `Sources/${swiftName}`;
+  /** @type {{[key: string]: string}} */
+  const siblingSynthAbsolutePaths = spec.siblingSynthAbsolutePaths ?? {};
+  /** @type {string} */
+  const iosDeploymentTarget =
     spec.iosDeploymentTarget ?? MIN_IOS_VERSION_SUPPORTED;
 
   // Package dependencies — ReactNative + each spm sibling synth package.
@@ -1179,12 +1265,14 @@ function generateSynthPackageSwift(spec /*: SynthPackageSpec */) /*: string */ {
   // spm` run), so the manifest holds no runtime discovery. Siblings use their
   // absolute synth path when the caller provides one (production); else a
   // relative fallback.
-  const packageDeps /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const packageDeps = [];
   if (hasReactDep) {
-    const reactNativePackagePath /*: string */ =
+    /** @type {string} */
+    const reactNativePackagePath =
       spec.reactNativePackagePath ?? '../../../../xcframeworks';
-    const codegenPackagePath /*: string */ =
-      spec.codegenPackagePath ?? '../../../ios';
+    /** @type {string} */
+    const codegenPackagePath = spec.codegenPackagePath ?? '../../../ios';
     packageDeps.push(
       reactNativePackageDecl(
         `.package(name: "${REACT_NATIVE_PACKAGE_NAME}", path: "${reactNativePackagePath}")`,
@@ -1203,7 +1291,8 @@ function generateSynthPackageSwift(spec /*: SynthPackageSpec */) /*: string */ {
         `.package(name: "${dep.swiftName}", path: "${absPath}")`,
       );
     } else {
-      const siblingRel /*: string */ = spec.siblingPackageBaseRelative ?? '..';
+      /** @type {string} */
+      const siblingRel = spec.siblingPackageBaseRelative ?? '..';
       packageDeps.push(
         `.package(name: "${dep.swiftName}", path: "${siblingRel}/${dep.swiftName}")`,
       );
@@ -1211,7 +1300,8 @@ function generateSynthPackageSwift(spec /*: SynthPackageSpec */) /*: string */ {
   }
 
   // Target dependencies — products from each declared package dep.
-  const targetDeps /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const targetDeps = [];
   if (hasReactDep) {
     targetDeps.push(reactProductDeps());
   }
@@ -1275,7 +1365,8 @@ ${packageDepsBlock}    targets: [
 `;
 }
 
-function main(argv /*:: ?: Array<string> */) /*: void */ {
+/** @type {(argv?: Array<string>) => void} */
+function main(argv) {
   const args = parseArgs(argv ?? process.argv.slice(2));
   // Resolve to absolute so path.join() produces absolute paths everywhere —
   // entryAbsDirs, the headers farm, etc. all assume an absolute appRoot.
@@ -1324,10 +1415,12 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
       : path.join(appRoot, 'build', 'generated', 'autolinking');
 
   // Collect all targets along with their routing metadata.
-  const entries /*: Array<TargetEntry> */ = [];
+  /** @type {Array<import('./spm-types').TargetEntry>} */
+  const entries = [];
   // Autolinking plugins discovered from deps' react-native.config.js
   // (populated during the dep walk below; invoked before the aggregator write).
-  let discoveredPlugins /*: Array<DiscoveredPlugin> */ = [];
+  /** @type {Array<import('./spm-types').DiscoveredPlugin>} */
+  let discoveredPlugins = [];
 
   // 1. From autolinking.json (npm packages with iOS native modules), expanded
   //    with transitive deps declared via `spm.dependencies` in each package's
@@ -1337,7 +1430,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   if (depsMap != null) {
     // Narrow each on-disk AutolinkingDepJson into the validated AutolinkedDep
     // shape expected by expandSpmDependencies and autolinkingDepToSpmTarget.
-    const directDeps /*: Array<AutolinkedDep> */ = [];
+    /** @type {Array<import('./spm-types').AutolinkedDep>} */
+    const directDeps = [];
     for (const name of Object.keys(depsMap)) {
       const dep = depsMap[name];
       if (dep == null) continue;
@@ -1360,7 +1454,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
     // Map every autolinked npm name to its resolved Swift name so transitive
     // references inside autolinkingDepToSpmTarget find the right target
     // identifier.
-    const swiftNameByNpm /*: Map<string, string> */ = new Map();
+    /** @type {Map<string, string>} */
+    const swiftNameByNpm = new Map();
     for (const dep of allDeps) {
       if (dep.swiftName != null) {
         swiftNameByNpm.set(dep.name, dep.swiftName);
@@ -1387,9 +1482,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
     // pods; podspec autolinking doesn't also build Expo as a community lib.
     // Skipping here also keeps the dep out of `entries` → out of the
     // missing-manifest scan and the aggregator's package refs.
-    const pluginHostDeps /*: Set<string> */ = new Set(
-      discoveredPlugins.map(p => p.depName),
-    );
+    /** @type {Set<string>} */
+    const pluginHostDeps = new Set(discoveredPlugins.map(p => p.depName));
 
     // Skipped means no sibling package is created for the host either, so a
     // dep declaring it in `spm.dependencies` gets a package reference to a
@@ -1397,7 +1491,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
     // Only manifests React Native emits can carry that reference: a dep
     // shipping its own Package.swift declares its package references itself,
     // and the classification loop below would treat it as self-managed.
-    const pluginHostDependents /*: Map<string, Array<string>> */ = new Map();
+    /** @type {Map<string, Array<string>>} */
+    const pluginHostDependents = new Map();
     for (const dep of allDeps) {
       const declaredHosts = (dep.spmDependencies ?? []).filter(name =>
         pluginHostDeps.has(name),
@@ -1461,7 +1556,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // Module names land in the manifest exactly as written, so they get the same
   // checks a dep's Swift name gets. Seeded with the dep target names already
   // emitted so a module can't shadow an autolinked library either.
-  const takenSwiftNames /*: Map<string, string> */ = new Map(
+  /** @type {Map<string, string>} */
+  const takenSwiftNames = new Map(
     entries.map(entry => [swiftNameKey(entry.target.name), entry.target.name]),
   );
   for (const mod of configModules) {
@@ -1497,8 +1593,10 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // exist yet — on first run, step 2 (autolinking) runs before step 4
   // (xcframework symlinks), but the generated Swift code resolves paths at
   // Xcode build time, not generation time.
-  let xcframeworksRelPath /*: string | null */ = null;
-  const absXcframeworks /*: string */ =
+  /** @type {string | null} */
+  let xcframeworksRelPath = null;
+  /** @type {string} */
+  const absXcframeworks =
     args.xcframeworksPath != null
       ? path.resolve(appRoot, args.xcframeworksPath)
       : path.join(appRoot, 'build', 'xcframeworks');
@@ -1523,7 +1621,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // source dir stay real, so Xcode's atomic-save works through the dir
   // symlink (intermediate path components — even symlinks — resolve cleanly;
   // the issue was only file-symlinks as the final path component).
-  const entryAbsDirs /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const entryAbsDirs = new Map();
   for (const entry of entries) {
     entryAbsDirs.set(
       entry.target.name,
@@ -1542,14 +1641,18 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // package root, and recreating one it already resolved fails the build with
   // "Missing package product".
   const libsDir = path.join(outputDir, 'libs');
-  const wantedLibAliases /*: Set<string> */ = new Set();
+  /** @type {Set<string>} */
+  const wantedLibAliases = new Set();
   fs.mkdirSync(packagesDir, {recursive: true});
   fs.mkdirSync(headersDir, {recursive: true});
   fs.mkdirSync(libsDir, {recursive: true});
 
-  const wrapperDirs /*: Map<string, string> */ = new Map();
-  const selfManagedDirs /*: Map<string, string> */ = new Map();
-  const aggregatorPackageDeps /*: Array<NpmDepRef> */ = [];
+  /** @type {Map<string, string>} */
+  const wrapperDirs = new Map();
+  /** @type {Map<string, string>} */
+  const selfManagedDirs = new Map();
+  /** @type {Array<import('./spm-types').NpmDepRef>} */
+  const aggregatorPackageDeps = [];
   // Community npm deps that autolink but ship/scaffold no Package.swift. We no
   // longer silently synthesize one for them (that duplicated the scaffolder and
   // hid the gap from the developer and the library author) — collect them and
@@ -1557,12 +1660,20 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // (app-local, explicitly declared in react-native.config.js) keep their synth
   // wrappers: an app-local dir has no npm identity, so there is no package for
   // the aggregator to reference until one is written for it.
-  const missingManifests /*: Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}> */ =
-    [];
+  /**
+   * @type {Array<{
+   *   name: string,
+   *   npmName: string,
+   *   hasPodspec: boolean,
+   *   mixed?: boolean,
+   * }>}
+   */
+  const missingManifests = [];
 
   for (const entry of entries) {
     const {target} = entry;
-    const absSource /*: string */ = entryAbsDirs.get(target.name) ?? '';
+    /** @type {string} */
+    const absSource = entryAbsDirs.get(target.name) ?? '';
     if (!fs.existsSync(absSource)) {
       log(`Skipping ${target.name}: source dir missing (${absSource})`);
       continue;
@@ -1648,7 +1759,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // source dir for self-managed ones. SPM identity stays unique either way
   // (wrapper basename = SwiftName; self-managed manifests declare the same
   // package name).
-  const siblingPackagePaths /*: {[key: string]: string} */ = {};
+  /** @type {{[key: string]: string}} */
+  const siblingPackagePaths = {};
   for (const [name, wrapper] of wrapperDirs.entries()) {
     siblingPackagePaths[name] = wrapper;
   }
@@ -1658,7 +1770,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
 
   for (const entry of entries) {
     const {target} = entry;
-    const absSource /*: string */ = entryAbsDirs.get(target.name) ?? '';
+    /** @type {string} */
+    const absSource = entryAbsDirs.get(target.name) ?? '';
 
     // Self-managed deps: skip the synth step entirely. The dep's own
     // Package.swift handles its targets, headers, and React framework
@@ -1698,7 +1811,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
         .map(e => e.slice(0, -1)),
     );
 
-    const siblingSynthAbsolutePaths /*: {[key: string]: string} */ = {};
+    /** @type {{[key: string]: string}} */
+    const siblingSynthAbsolutePaths = {};
     for (const sibling of target.spmTargetDependencies ?? []) {
       const sibPath = siblingPackagePaths[sibling];
       if (sibPath != null) {
@@ -1713,22 +1827,24 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
     // `root/<...>` via the dir symlink — paths from auto-discovery or
     // user globs are relative to the dep's source dir, so we prefix with
     // `root/` to keep them inside target.path.
-    const withRoot = (p /*: string */) => `${WRAPPER_ROOT_NAME}/${p}`;
-    const prefixedExclude /*: Array<string> */ = (target.exclude ?? []).map(
-      withRoot,
-    );
-    const prefixedResources /*: ?Array<string> */ =
+    const withRoot = (/** @type {string} */ p) => `${WRAPPER_ROOT_NAME}/${p}`;
+    /** @type {Array<string>} */
+    const prefixedExclude = (target.exclude ?? []).map(withRoot);
+    /** @type {Array<string> | null | undefined} */
+    const prefixedResources =
       target.resources != null ? target.resources.map(withRoot) : undefined;
 
     // sources: explicit allowlist. Pre-resolved on the target (spmModule
     // glob expansion) or auto-collected here. We always emit `sources:` so
     // SPM never falls back to scanning the source dir verbatim (which would
     // pick up tests/, *.js, *.podspec, etc.).
-    const rawSources /*: Array<string> */ =
+    /** @type {Array<string>} */
+    const rawSources =
       target.sources != null && target.sources.length > 0
         ? target.sources
         : collectSpmSources(absSource);
-    const prefixedSources /*: ?Array<string> */ =
+    /** @type {Array<string> | null | undefined} */
+    const prefixedSources =
       rawSources.length > 0 ? rawSources.map(withRoot) : null;
 
     const synthContent = generateSynthPackageSwift({
@@ -1807,11 +1923,13 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // their own source dirs), but `headers/` has both since we populate the
   // central tree for everyone. `libs/` keeps only the aliases written above,
   // so a dep that stopped being self-managed loses its alias too.
-  const activeNames /*: Set<string> */ = new Set([
+  /** @type {Set<string>} */
+  const activeNames = new Set([
     ...wrapperDirs.keys(),
     ...selfManagedDirs.keys(),
   ]);
-  const pruneTargets /*: Array<[string, Set<string>]> */ = [
+  /** @type {Array<[string, Set<string>]>} */
+  const pruneTargets = [
     ['packages', activeNames],
     ['headers', activeNames],
     ['libs', wantedLibAliases],
@@ -1819,7 +1937,14 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   for (const [subdir, keptNames] of pruneTargets) {
     const dir = path.join(outputDir, subdir);
     try {
-      const existing /*: Array<{name: string, isSymbolicLink(): boolean, isDirectory(): boolean}> */ =
+      /**
+       * @type {Array<{
+       *   name: string,
+       *   isSymbolicLink(): boolean,
+       *   isDirectory(): boolean,
+       * }>}
+       */
+      const existing =
         // $FlowFixMe[incompatible-type] Dirent typing
         fs.readdirSync(dir, {withFileTypes: true});
       for (const entry of existing) {
@@ -1841,12 +1966,18 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // data are final. Their package/product contributions merge into the
   // aggregator below; this runs in add/update AND every build-time sync (both
   // call main), so a plugin's contribution survives every regeneration.
-  let pluginPackageDeps /*: Array<PluginPackageDep> */ = [];
-  let pluginProductDeps /*: Array<PluginProductDep> */ = [];
-  let pluginGeneratedSources /*: Array<{path: string}> */ = [];
-  let pluginFlavoredFrameworks /*: Array<PluginFlavoredFramework> */ = [];
-  let pluginWatchPaths /*: Array<string> */ = [];
-  let pluginScriptPhases /*: Array<PluginScriptPhase> */ = [];
+  /** @type {Array<import('./spm-types').PluginPackageDep>} */
+  let pluginPackageDeps = [];
+  /** @type {Array<import('./spm-types').PluginProductDep>} */
+  let pluginProductDeps = [];
+  /** @type {Array<{path: string}>} */
+  let pluginGeneratedSources = [];
+  /** @type {Array<import('./spm-types').PluginFlavoredFramework>} */
+  let pluginFlavoredFrameworks = [];
+  /** @type {Array<string>} */
+  let pluginWatchPaths = [];
+  /** @type {Array<import('./spm-types').PluginScriptPhase>} */
+  let pluginScriptPhases = [];
   if (discoveredPlugins.length > 0) {
     // React-GeneratedCode is the per-app codegen package (referenced as
     // `../ios` from outputDir). It may be absent (no codegen this run), so the
@@ -1946,7 +2077,8 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
   // not exist yet go to .spm-sync-watch-absent, where one that APPEARS forces a
   // re-sync; they stay out of this file because phases from older versions
   // treat a missing listed path as stale.
-  const watchCandidates /*: Array<string> */ = [...entryAbsDirs.values()];
+  /** @type {Array<string>} */
+  const watchCandidates = [...entryAbsDirs.values()];
   for (const entry of entries) {
     const root = entry.root;
     if (entry.origin !== 'npm' || root == null) {
@@ -1956,8 +2088,10 @@ function main(argv /*:: ?: Array<string> */) /*: void */ {
     watchCandidates.push(path.join(root, '.react-native'));
   }
   watchCandidates.push(...pluginWatchPaths);
-  const watchPaths /*: Array<string> */ = [];
-  const absentWatchPaths /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const watchPaths = [];
+  /** @type {Array<string>} */
+  const absentWatchPaths = [];
   for (const p of Array.from(new Set(watchCandidates)).sort()) {
     if (p.length > 0) {
       (fs.existsSync(p) ? watchPaths : absentWatchPaths).push(p);

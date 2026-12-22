@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -16,19 +17,19 @@ const yargs = require('yargs');
 
 const LAST_BUILD_FILENAME = 'ReactNativeDependencies/.last_build_configuration';
 
-function validateBuildConfiguration(configuration /*: string */) {
+function validateBuildConfiguration(/** @type {string} */ configuration) {
   if (!['Debug', 'Release'].includes(configuration)) {
     throw new Error(`Invalid configuration ${configuration}`);
   }
 }
 
-function validateVersion(version /*: ?string */) {
+function validateVersion(/** @type {string | null | undefined} */ version) {
   if (version == null || version === '') {
     throw new Error('Version cannot be empty');
   }
 }
 
-function shouldReplaceRnDepsConfiguration(configuration /*: string */) {
+function shouldReplaceRnDepsConfiguration(/** @type {string} */ configuration) {
   const fileExists = fs.existsSync(LAST_BUILD_FILENAME);
 
   if (fileExists) {
@@ -54,9 +55,9 @@ function shouldReplaceRnDepsConfiguration(configuration /*: string */) {
 }
 
 function replaceRNDepsConfiguration(
-  configuration /*: string */,
-  version /*: string */,
-  podsRoot /*: string */,
+  /** @type {string} */ configuration,
+  /** @type {string} */ version,
+  /** @type {string} */ podsRoot,
 ) {
   const tarballURLPath = `${podsRoot}/ReactNativeDependencies-artifacts/reactnative-dependencies-${version.toLowerCase()}-${configuration.toLowerCase()}.tar.gz`;
 
@@ -90,15 +91,15 @@ function replaceRNDepsConfiguration(
   }
 }
 
-function updateLastBuildConfiguration(configuration /*: string */) {
+function updateLastBuildConfiguration(/** @type {string} */ configuration) {
   console.log(`Updating ${LAST_BUILD_FILENAME} with ${configuration}`);
   fs.writeFileSync(LAST_BUILD_FILENAME, configuration);
 }
 
 function main(
-  configuration /*: string */,
-  version /*: string */,
-  podsRoot /*: string */,
+  /** @type {string} */ configuration,
+  /** @type {string} */ version,
+  /** @type {string} */ podsRoot,
 ) {
   validateBuildConfiguration(configuration);
   validateVersion(version);

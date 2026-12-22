@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -48,7 +49,8 @@ const GIT /*: CommitBackend */ = {
   ],
 };
 
-function moduleExists(modulePath /*: string */) /*: boolean */ {
+/** @type {(modulePath: string) => boolean} */
+function moduleExists(modulePath) {
   try {
     require.resolve(modulePath);
     return true;

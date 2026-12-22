@@ -4,65 +4,18 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
-
-/*::
-import type {Task} from './types';
-import type {ExecaPromise} from 'execa';
-*/
 
 const {assertDependencies, isOnPath, task} = require('./utils');
 const execa = require('execa');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-type AppleBuildMode = 'Debug' | 'Release';
-
-type AppleBuildOptions = {
-  isWorkspace: boolean,
-  name: string,
-  mode: AppleBuildMode,
-  scheme?: string,
-  destination: 'device' | 'simulator' | string,
-  // How the project gets its native dependencies. Defaults to 'cocoapods'.
-  dependencyManager?: AppleDependencyManager,
-  ...AppleOptions,
-};
-
-type AppleDependencyManager = 'cocoapods' | 'swiftpm';
-
-type AppleBootstrapOption = {
-  // Enabled by default
-  hermes: boolean,
-  newArchitecture: boolean,
-  frameworks?: 'static' | 'dynamic',
-  ...AppleOptions,
-};
-
-type AppleInstallApp = {
-  // Install the app on a simulator or device, typically this is the description from
-  // `xcrun simctl list devices`
-  device: string,
-  appPath: string,
-  bundleId: string,
-  ...AppleOptions,
-};
-
-type AppleOptions = {
-  // The directory where the Xcode project is located
-  cwd: string,
-  // The environment variables to pass to the build command
-  env?: {[key: string]: string | void, ...},
-};
-*/
-
-function checkPodfileInSyncWithManifest(
-  lockfilePath /*: string */,
-  manifestLockfilePath /*: string */,
-) {
+/** @type {(lockfilePath: string, manifestLockfilePath: string) => void} */
+function checkPodfileInSyncWithManifest(lockfilePath, manifestLockfilePath) {
   try {
     const expected = fs.readFileSync(lockfilePath, 'utf8');
     const found = fs.readFileSync(manifestLockfilePath, 'utf8');
@@ -90,11 +43,8 @@ const SWIFT_PACKAGE_DIRS = [
   'build/generated/ios',
 ];
 
-function assertReadable(
-  cwd /*: string */,
-  files /*: ReadonlyArray<string> */,
-  fix /*: string */,
-) {
+/** @type {(cwd: string, files: ReadonlyArray<string>, fix: string) => void} */
+function assertReadable(cwd, files, fix) {
   for (const file of files) {
     try {
       fs.accessSync(
@@ -108,36 +58,17 @@ function assertReadable(
   }
 }
 
-function getNodePackagePath(packageName /*: string */) /*: string */ {
+/** @type {(packageName: string) => string} */
+function getNodePackagePath(packageName) {
   // $FlowFixMe[prop-missing] type definition is incomplete
   return require.resolve(packageName, {cwd: [process.cwd(), ...module.paths]});
 }
 
-/*::
-type BootstrapTasks = {
-  cleanupBuildFolder: Task<void>,
-  runCodegen: Task<void>,
-  validate: Task<void>,
-  installRubyGems: Task<ExecaPromise>,
-  installDependencies: Task<ExecaPromise>,
-};
-
-type BuildTasks = {
-  validate: Task<void>,
-  hasDependenciesInstalled: Task<void>,
-  build: Task<ExecaPromise>,
-};
-
-type InstallTasks = {
-  validate: Task<void>,
-  install: Task<ExecaPromise>,
-};
-*/
-
 /* eslint sort-keys: "off" */
 const tasks = {
   // 1. Setup your environment for building the iOS apps
-  bootstrap: (options /*: AppleBootstrapOption */) /*: BootstrapTasks */ => ({
+  /** @type {(options: import('./types').AppleBootstrapOption) => import('./types').BootstrapTasks} */
+  bootstrap: options => ({
     cleanupBuildFolder: task(FIRST, 'Cleanup build folder', () => {
       execa.sync('rm', ['-rf', 'build'], {
         cwd: options.cwd,
@@ -172,7 +103,8 @@ const tasks = {
       }),
     ),
     installDependencies: task(FIFTH, 'Install CocoaPods dependencies', () => {
-      const env /*: {[key: string]: string | void} */ = {
+      /** @type {{[key: string]: string | void}} */
+      const env = {
         RCT_NEW_ARCH_ENABLED: options.newArchitecture ? '1' : '0',
         USE_FRAMEWORKS: options.frameworks,
         USE_HERMES: options.hermes ? '1' : '0',
@@ -189,10 +121,13 @@ const tasks = {
   }),
 
   // 2. Build the iOS app using a setup environment
-  build: (
-    options /*: AppleBuildOptions */,
-    ...args /*: ReadonlyArray<string> */
-  ) /*: BuildTasks */ => ({
+  /**
+   * @type {(
+   *   options: import('./types').AppleBuildOptions,
+   *   ...args: ReadonlyArray<string>
+   * ) => import('./types').BuildTasks}
+   */
+  build: (options, ...args) => ({
     validate: task(
       FIRST,
       "Check you've run xcode-select --install for xcodebuild",
@@ -252,7 +187,8 @@ const tasks = {
 
   // 3. Install the built app on a simulator or device
   ios: {
-    install: (options /*: AppleInstallApp */) /*: InstallTasks */ => ({
+    /** @type {(options: import('./types').AppleInstallApp) => import('./types').InstallTasks} */
+    install: options => ({
       validate: task(
         FIRST,
         "Check you've run xcode-select --install for xcrun",

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -67,7 +68,7 @@ function validateBuildType(
   return validBuildTypes.has(buildType);
 }
 
-function extractMatchIfValid(versionStr /*: string */) {
+function extractMatchIfValid(/** @type {string} */ versionStr) {
   const match = versionStr.match(VERSION_REGEX);
   if (!match) {
     throw new Error(
@@ -154,7 +155,8 @@ function isMain(version /*: Version */) /*: boolean */ {
   );
 }
 
-function isReleaseBranch(branch /*:string */) /*: boolean */ {
+/** @type {(branch: string) => boolean} */
+function isReleaseBranch(branch) {
   return branch.endsWith('-stable');
 }
 

@@ -4,18 +4,16 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
-/*::
-import type {InputConfigT} from 'metro-config';
-*/
-
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
 const path = require('node:path');
 
-function repositoryPath(relativePath /*: string */) {
+/** @type {(relativePath: string) => string} */
+function repositoryPath(relativePath) {
   return path.join(__dirname, '..', '..', relativePath);
 }
 
@@ -43,9 +41,7 @@ const config = {
   },
 };
 
-const mergedConfig /*: Readonly<InputConfigT> */ = mergeConfig(
-  getDefaultConfig(__dirname),
-  config,
-);
+/** @type {Readonly<import('metro-config').InputConfigT>} */
+const mergedConfig = mergeConfig(getDefaultConfig(__dirname), config);
 
 module.exports = mergedConfig;

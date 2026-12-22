@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -37,7 +38,8 @@ const GRADLE_PROPERTIES_PATH = path.join(
 );
 
 // TODO: rename 'latest-v1' to 'latest' once V1 is the only Hermes on npm
-async function getLatestHermesVersion() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function getLatestHermesVersion() {
   return getPackageVersionStrByTag('hermes-compiler', 'latest-v1');
 }
 
@@ -62,9 +64,8 @@ async function setStableHermesForReleaseBranch() {
   console.info('Switched gradle.properties to use stable Hermes');
 }
 
-async function updateHermesCompilerVersionInDependencies(
-  hermesVersion /*: string */,
-) /*: Promise<void> */ {
+/** @type {(hermesVersion: string) => Promise<void>} */
+async function updateHermesCompilerVersionInDependencies(hermesVersion) {
   const packages = await getPackages({
     includePrivate: true,
     includeReactNative: true,
@@ -83,15 +84,15 @@ async function updateHermesCompilerVersionInDependencies(
   );
 }
 
-async function updateHermesRuntimeDependenciesVersions(
-  hermesVersion /*: string */,
-) /*: Promise<void> */ {
+/** @type {(hermesVersion: string) => Promise<void>} */
+async function updateHermesRuntimeDependenciesVersions(hermesVersion) {
   const newVersionsFile = `HERMES_VERSION_NAME=${hermesVersion}`;
 
   await fs.writeFile(MAVEN_VERSIONS_FILE_PATH, newVersionsFile.trim() + '\n');
 }
 
-async function updateHermesVersionsToPrebuilt(hermesVersion /*: ?string */) {
+/** @type {(hermesVersion: string | null | undefined) => Promise<void>} */
+async function updateHermesVersionsToPrebuilt(hermesVersion) {
   let version = hermesVersion;
   if (version == null || version === '') {
     const {packageJson} = await getReactNativePackage();

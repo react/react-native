@@ -4,29 +4,36 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
 const {execSync} = require('node:child_process');
 
-/*::
-import type { Dependency, Destination, Platform } from './types';
-*/
-
 /**
  * Builds dependencies for the specified platforms. This function will use the generated
  * Package.swift file together with the extracted dependencies to build the frameworks for
  * the requested platforms.
+ *
+ * @type {(
+ *   scheme: string,
+ *   configuration: string,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   destinations: ReadonlyArray<import('./types').Destination>,
+ *   rootFolder: string,
+ *   buildFolder: string,
+ *   mergeable: boolean,
+ * ) => Promise<void>}
  */
 async function buildDepenencies(
-  scheme /*: string */,
-  configuration /*: string */,
-  dependencies /*: ReadonlyArray<Dependency> */,
-  destinations /*: ReadonlyArray<Destination> */,
-  rootFolder /*: string */,
-  buildFolder /*: string */,
-  mergeable /*: boolean */,
+  scheme,
+  configuration,
+  dependencies,
+  destinations,
+  rootFolder,
+  buildFolder,
+  mergeable,
 ) {
   console.log('✅ Building dependencies...');
 
@@ -46,14 +53,23 @@ async function buildDepenencies(
 
 /**
  * Builds a single platform.
+ *
+ * @type {(
+ *   scheme: string,
+ *   configuration: string,
+ *   destination: import('./types').Destination,
+ *   rootFolder: string,
+ *   buildFolder: string,
+ *   mergeable: boolean,
+ * ) => Promise<void>}
  */
 async function buildPlatform(
-  scheme /*: string */,
-  configuration /*: string */,
-  destination /*: Destination */,
-  rootFolder /*: string */,
-  buildFolder /*: string */,
-  mergeable /*: boolean */,
+  scheme,
+  configuration,
+  destination,
+  rootFolder,
+  buildFolder,
+  mergeable,
 ) {
   console.log(`Building ${destination}...`);
   const command = getPlatformBuildCommand(
@@ -72,13 +88,22 @@ async function buildPlatform(
 const MERGEABLE_SETTINGS =
   "'MERGEABLE_LIBRARY=$(MERGEABLE_LIBRARY_$(MACH_O_TYPE))' MERGEABLE_LIBRARY_mh_dylib=YES";
 
+/**
+ * @type {(
+ *   scheme: string,
+ *   configuration: string,
+ *   destination: import('./types').Destination,
+ *   buildFolder: string,
+ *   mergeable: boolean,
+ * ) => string}
+ */
 function getPlatformBuildCommand(
-  scheme /*: string */,
-  configuration /*: string */,
-  destination /*: Destination */,
-  buildFolder /*: string */,
-  mergeable /*: boolean */,
-) /*: string */ {
+  scheme,
+  configuration,
+  destination,
+  buildFolder,
+  mergeable,
+) {
   const command =
     `xcodebuild -scheme "${scheme}" -destination "generic/platform=${destination}" ` +
     `-derivedDataPath "${buildFolder}" ` +

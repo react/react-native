@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -117,7 +118,8 @@ async function publishUpdatedPackages() {
   console.log('Done ✅');
 }
 
-function getTagsFromCommitMessage(msg /*: string */) /*: Array<string> */ {
+/** @type {(msg: string) => Array<string>} */
+function getTagsFromCommitMessage(msg) {
   // ex message we're trying to parse tags out of
   // `_some_message_here_${PUBLISH_PACKAGES_TAG}&tagA&tagB\n`;
   return msg
@@ -128,9 +130,9 @@ function getTagsFromCommitMessage(msg /*: string */) /*: Array<string> */ {
 }
 
 function runPublish(
-  packageName /*: string */,
-  packagePath /*: string */,
-  tags /*: Array<string> */,
+  /** @type {string} */ packageName,
+  /** @type {string} */ packagePath,
+  /** @type {Array<string>} */ tags,
 ) {
   const result = publishPackage(packagePath, {
     tags,
