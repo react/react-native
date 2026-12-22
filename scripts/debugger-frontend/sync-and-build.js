@@ -41,9 +41,7 @@ const config = {
   },
 };
 
-/*::
-import type {CommitBackend} from './commit-backend';
-*/
+/** @typedef {import('./commit-backend').CommitBackend} CommitBackend */
 
 async function main() {
   const {
@@ -467,10 +465,8 @@ async function spawnSafe(cmd, args = [], opts = {}) {
   }
 }
 
-async function checkCanCommit(
-  packagePath /*: string */,
-  commitBackend /*: CommitBackend */,
-) {
+/** @type {(packagePath: string, commitBackend: CommitBackend) => Promise<void>} */
+async function checkCanCommit(packagePath, commitBackend) {
   process.stdout.write('Checking that we can commit' + '\n');
   const [statusCmd, statusArgs] = commitBackend.status;
   const {stdout} = await spawnSafe(statusCmd, statusArgs, {
@@ -561,23 +557,24 @@ function generateChangelogTable(checkoutPath, baseRevision, newRevision) {
   return changelogTable;
 }
 
-async function commitSync(
-  {
-    baseGitRevision,
-    checkoutPath,
-    commitBackend,
-    noBuild,
-    packagePath,
-    scratchPath,
-  } /*: Readonly<{
-    baseGitRevision: string,
-    checkoutPath: string,
-    commitBackend: CommitBackend,
-    noBuild: boolean,
-    packagePath: string,
-    scratchPath: string,
-  }> */,
-) {
+/**
+ * @type {(options: Readonly<{
+ *   baseGitRevision: string,
+ *   checkoutPath: string,
+ *   commitBackend: CommitBackend,
+ *   noBuild: boolean,
+ *   packagePath: string,
+ *   scratchPath: string,
+ * }>) => Promise<void>}
+ */
+async function commitSync({
+  baseGitRevision,
+  checkoutPath,
+  commitBackend,
+  noBuild,
+  packagePath,
+  scratchPath,
+}) {
   process.stdout.write('Committing updated files\n');
   const baseGitRevisionShort = baseGitRevision.slice(0, 7);
   const newGitRevision = await readGitRevision(packagePath);
