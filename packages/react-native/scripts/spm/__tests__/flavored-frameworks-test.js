@@ -14,11 +14,18 @@
 // Info.plists as JSON — plutil is macOS-only, so stand in with a portable
 // plist-parse for Linux CI. Module-level mock because the module destructures
 // `execFileSync` at require time (same pattern as the old swap-flavor-test).
+// `otool` describes the binaries of a test that validates them.
+let mockOtoolOutput = '';
 jest.mock('node:child_process', () => {
   const actual = jest.requireActual('node:child_process');
   return {
     ...actual,
     execFileSync: (cmd, args, opts) => {
+      if (cmd === 'otool') {
+        return args.at(-1).includes('PluginFramework')
+          ? mockOtoolOutput
+          : 'cmd LC_ID_DYLIB';
+      }
       if (cmd === 'plutil') {
         const fsActual = require('node:fs');
         const plistActual = jest.requireActual('plist');
@@ -413,6 +420,97 @@ describe('flavored framework preparation', () => {
       ]),
     );
     expect(prepare).toThrow(/duplicate flavored framework id 'react'/);
+  });
+
+  describe('when React Native is built from source', () => {
+    const LINKS_REACT =
+      'cmd LC_ID_DYLIB\ncmd LC_LOAD_DYLIB\n' +
+      'name @rpath/React.framework/React (offset 24)\n';
+
+    function writeSourcePackage(name) {
+      const sourcePackageRoot = path.join(root, name);
+      const react = path.join(
+        sourcePackageRoot,
+        'public-headers',
+        'React.framework',
+      );
+      fs.mkdirSync(path.join(react, 'Headers'), {recursive: true});
+      fs.mkdirSync(path.join(react, 'Modules'));
+      fs.writeFileSync(
+        path.join(react, 'Modules', 'module.modulemap'),
+        'framework module React {\n  umbrella header "React.h"\n  export *\n}\n',
+      );
+      return sourcePackageRoot;
+    }
+    const prepareFromSource = sourcePackageRoot =>
+      prepareFlavoredFrameworks({
+        appRoot,
+        debugArtifactsDir: debugRoot,
+        releaseArtifactsDir: releaseRoot,
+        sourcePackageRoot,
+      });
+    function writePlugin(id, frameworkName) {
+      const [debug, release] = ['debug', 'release'].map(flavor =>
+        writeFrameworkXcframework(
+          path.join(root, `plugin-${flavor}`),
+          'Plugin',
+          frameworkName,
+        ),
+      );
+      const manifest = path.join(appRoot, PLUGIN_FRAMEWORKS_MANIFEST);
+      fs.mkdirSync(path.dirname(manifest), {recursive: true});
+      fs.writeFileSync(
+        manifest,
+        JSON.stringify([
+          {id, frameworkName, linkage: 'dynamic', flavors: {debug, release}},
+        ]),
+      );
+    }
+
+    beforeEach(() => {
+      writeArtifactSlot(debugRoot, {missing: 'React'});
+      writeArtifactSlot(releaseRoot, {missing: 'React'});
+    });
+
+    it('points the headers at the package when it has moved', () => {
+      const headers = path.join(
+        appRoot,
+        'build/xcframeworks/ReactHeadersTarget/include/React',
+      );
+      for (const name of ['before', 'after']) {
+        const sourcePackageRoot = writeSourcePackage(name);
+        prepareFromSource(sourcePackageRoot);
+        finalizeArtifactPublication(appRoot);
+        expect(fs.realpathSync(headers)).toBe(
+          fs.realpathSync(
+            path.join(
+              sourcePackageRoot,
+              'public-headers/React.framework/Headers',
+            ),
+          ),
+        );
+      }
+    });
+
+    it('refuses a plugin framework that links the prebuilt React', () => {
+      writePlugin('plugin', 'PluginFramework');
+      const sourcePackageRoot = writeSourcePackage('source');
+      mockOtoolOutput = 'cmd LC_ID_DYLIB';
+      expect(
+        prepareFromSource(sourcePackageRoot).frameworks.map(({id}) => id),
+      ).toEqual(['react-native-dependencies', 'hermes', 'plugin']);
+      mockOtoolOutput = LINKS_REACT;
+      expect(() => prepareFromSource(sourcePackageRoot)).toThrow(
+        /PluginFramework links the prebuilt React\.framework/,
+      );
+    });
+
+    it('refuses a plugin that brings its own React', () => {
+      writePlugin('plugin', 'React');
+      expect(() => prepareFromSource(writeSourcePackage('source'))).toThrow(
+        /multiple flavored frameworks embed as React/,
+      );
+    });
   });
 });
 

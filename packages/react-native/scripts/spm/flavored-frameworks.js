@@ -51,6 +51,13 @@ const INVARIANT_BINARY_TARGETS = [
   'ReactNativeDependenciesHeaders',
 ];
 
+// What a source build compiles, or stages from the sources, instead of
+// linking the prebuilt artifact of that name.
+const BUILT_FROM_SOURCE = ['React', 'ReactNativeHeaders'];
+
+// The folder of the ReactNativeHeaders target in a source build.
+const REACT_NATIVE_HEADERS_TARGET_DIR = 'ReactNativeHeadersTarget';
+
 /** @type {(filePath: string) => unknown} */
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -308,6 +315,25 @@ function invariantHeadersHashes(xcframeworkPath) {
   });
 }
 
+/**
+ * The folder with the headers of a headers-only XCFramework. Its slices all
+ * hold the same headers (see assertOneHash), so any of them will do.
+ *
+ * @type {(xcframeworkPath: string) => string}
+ */
+function headersFolder(xcframeworkPath) {
+  const info = plistJson(path.join(xcframeworkPath, 'Info.plist'));
+  const library = info.AvailableLibraries?.[0];
+  if (library?.HeadersPath == null) {
+    throw new Error(`XCFramework has no headers: ${xcframeworkPath}`);
+  }
+  return path.join(
+    xcframeworkPath,
+    library.LibraryIdentifier,
+    library.HeadersPath,
+  );
+}
+
 /** @type {(label: string, hashes: Array<string>) => string} */
 function assertOneHash(label, hashes) {
   const distinct = Array.from(new Set(hashes));
@@ -317,8 +343,13 @@ function assertOneHash(label, hashes) {
   return distinct[0];
 }
 
-/** @type {(parsed: import('./spm-types').ParsedXcframework) => void} */
-function assertDynamicFramework(parsed) {
+/**
+ * @type {(
+ *   parsed: import('./spm-types').ParsedXcframework,
+ *   fromSource: boolean,
+ * ) => void}
+ */
+function assertDynamicFramework(parsed, fromSource) {
   for (const slice of parsed.slices) {
     const binary = path.join(
       parsed.path,
@@ -344,6 +375,14 @@ function assertDynamicFramework(parsed) {
         `${parsed.frameworkName} is not a dynamic framework: ${binary}`,
       );
     }
+    // It would crash the app at launch.
+    if (fromSource && output.includes('/React.framework/')) {
+      throw new Error(
+        `${parsed.frameworkName} links the prebuilt React.framework, so it ` +
+          'cannot be used while React Native is built from source: ' +
+          binary,
+      );
+    }
     const frameworkRoot = path.join(
       parsed.path,
       slice.libraryIdentifier,
@@ -367,6 +406,7 @@ function assertDynamicFramework(parsed) {
  *   releasePath: string,
  *   declaredFrameworkName: string | null | undefined,
  *   validateBinaries: boolean,
+ *   fromSource: boolean,
  * ) => {
  *   id: string,
  *   frameworkName: string,
@@ -381,6 +421,7 @@ function validatePair(
   releasePath,
   declaredFrameworkName,
   validateBinaries,
+  fromSource,
 ) {
   const debug = parseXcframework(debugPath);
   const release = parseXcframework(releasePath);
@@ -415,8 +456,8 @@ function validatePair(
     );
   }
   if (validateBinaries) {
-    assertDynamicFramework(debug);
-    assertDynamicFramework(release);
+    assertDynamicFramework(debug, fromSource);
+    assertDynamicFramework(release, fromSource);
   }
   return {
     id,
@@ -512,6 +553,54 @@ function stageReactHeadersTarget(packageRoot, canonicalReact) {
   });
 }
 
+/** @type {(sourcePackageRoot: string) => string} */
+function sourceReactModuleMap(sourcePackageRoot) {
+  return transformReactModuleMap(
+    fs.readFileSync(
+      path.join(
+        sourcePackageRoot,
+        'public-headers',
+        'React.framework',
+        'Modules',
+        'module.modulemap',
+      ),
+      'utf8',
+    ),
+  );
+}
+
+/**
+ * The ReactHeaders and ReactNativeHeaders targets of a source build: Clang
+ * targets over the header trees that source-package.js stages from the sources.
+ *
+ * @type {(packageRoot: string, sourcePackageRoot: string) => void}
+ */
+function stageSourceHeaderTargets(packageRoot, sourcePackageRoot) {
+  const publicHeaders = path.join(sourcePackageRoot, 'public-headers');
+  const react = path.join(packageRoot, 'ReactHeadersTarget');
+  ensureSymlink(
+    path.join(publicHeaders, 'React.framework', 'Headers'),
+    path.join(react, 'include', 'React'),
+  );
+  writeIfChanged(
+    path.join(react, 'include', 'module.modulemap'),
+    sourceReactModuleMap(sourcePackageRoot),
+  );
+  writeIfChanged(
+    path.join(react, 'empty.c'),
+    'void RNReactHeadersAnchor(void) {}\n',
+  );
+  const reactNative = path.join(packageRoot, REACT_NATIVE_HEADERS_TARGET_DIR);
+  ensureSymlink(
+    path.join(publicHeaders, 'ReactNativeHeaders'),
+    path.join(reactNative, 'include'),
+  );
+  writeIfChanged(
+    path.join(reactNative, 'empty.c'),
+    'void RNReactNativeHeadersAnchor(void) {}\n',
+  );
+}
+
 /** @type {(target: string, link: string) => void} */
 function ensureSymlink(target, link) {
   try {
@@ -597,6 +686,7 @@ function sourceIdentity(framework) {
  *   debugIndex: import('./spm-types').ArtifactIndex,
  *   stamp: string,
  *   manifestContents: string,
+ *   fromSource: boolean,
  * ) => boolean}
  */
 function publicationIsCurrent(
@@ -605,6 +695,7 @@ function publicationIsCurrent(
   debugIndex,
   stamp,
   manifestContents,
+  fromSource,
 ) {
   try {
     const pendingStamp = path.join(packageRoot, PENDING_ARTIFACT_STAMP);
@@ -618,7 +709,9 @@ function publicationIsCurrent(
         'utf8',
       ) !== manifestContents ||
       !fs.existsSync(
-        path.join(packageRoot, 'ReactHeadersTarget', '.headers-hash'),
+        fromSource
+          ? path.join(packageRoot, REACT_NATIVE_HEADERS_TARGET_DIR, 'empty.c')
+          : path.join(packageRoot, 'ReactHeadersTarget', '.headers-hash'),
       )
     ) {
       return false;
@@ -635,7 +728,7 @@ function publicationIsCurrent(
         }
       }
     }
-    return INVARIANT_BINARY_TARGETS.every(name =>
+    return invariantBinaryTargets(fromSource).every(name =>
       symlinkPointsTo(
         debugIndex[name].xcframeworkPath,
         path.join(packageRoot, `${name}.xcframework`),
@@ -644,6 +737,13 @@ function publicationIsCurrent(
   } catch {
     return false;
   }
+}
+
+/** @type {(fromSource: boolean) => Array<string>} */
+function invariantBinaryTargets(fromSource) {
+  return INVARIANT_BINARY_TARGETS.filter(
+    name => !fromSource || !BUILT_FROM_SOURCE.includes(name),
+  );
 }
 
 /** @type {(staged: string, destination: string) => void} */
@@ -665,10 +765,8 @@ function publishDirectoryAtomically(staged, destination) {
   fs.rmSync(previous, {recursive: true, force: true});
 }
 
-function writeIfChanged(
-  /** @type {string} */ filePath,
-  /** @type {string} */ contents,
-) {
+/** @type {(filePath: string, contents: string) => boolean} */
+function writeIfChanged(filePath, contents) {
   try {
     if (fs.readFileSync(filePath, 'utf8') === contents) {
       return false;
@@ -727,11 +825,16 @@ function readPluginFrameworks(appRoot) {
 }
 
 /**
+ * Publishes build/xcframeworks. With `sourcePackageRoot`, the package that
+ * source-package.js generated, React is built from source: it leaves the
+ * frameworks the app links and embeds, and its headers come from the sources.
+ *
  * @type {(opts: {
  *   appRoot: string,
  *   debugArtifactsDir: string,
  *   releaseArtifactsDir: string,
  *   validateBinaries?: boolean,
+ *   sourcePackageRoot?: string | null | undefined,
  * }) => import('./spm-types').FlavoredFrameworksManifest}
  */
 function prepareFlavoredFrameworks(opts) {
@@ -742,6 +845,8 @@ function prepareFlavoredFrameworks(opts) {
     path.resolve(opts.releaseArtifactsDir),
   );
   const validateBinaries = opts.validateBinaries !== false;
+  const {sourcePackageRoot} = opts;
+  const fromSource = sourcePackageRoot != null;
   /** @type {Array<import('./spm-types').StagedFramework>} */
   const sources = [];
   /** @type {Set<string>} */
@@ -750,6 +855,12 @@ function prepareFlavoredFrameworks(opts) {
   const frameworkIds = new Set();
 
   for (const builtin of BUILTIN_FRAMEWORKS) {
+    if (fromSource && BUILT_FROM_SOURCE.includes(builtin.artifactName)) {
+      // No plugin may bring its own.
+      frameworkIds.add(builtin.id);
+      destinations.add(builtin.artifactName);
+      continue;
+    }
     const debugEntry = debugIndex[builtin.artifactName];
     const releaseEntry = releaseIndex[builtin.artifactName];
     if (debugEntry == null || releaseEntry == null) {
@@ -763,6 +874,7 @@ function prepareFlavoredFrameworks(opts) {
       path.resolve(releaseEntry.xcframeworkPath),
       null,
       validateBinaries,
+      fromSource,
     );
     const artifactRelativePath = `${builtin.artifactName}.xcframework`;
     if (destinations.has(normalized.frameworkName)) {
@@ -811,6 +923,7 @@ function prepareFlavoredFrameworks(opts) {
       plugin.flavors.release,
       plugin.frameworkName,
       validateBinaries,
+      fromSource,
     );
     if (frameworkIds.has(normalized.id)) {
       throw new Error(`duplicate flavored framework id '${normalized.id}'`);
@@ -836,7 +949,7 @@ function prepareFlavoredFrameworks(opts) {
     });
   }
 
-  for (const name of INVARIANT_BINARY_TARGETS) {
+  for (const name of invariantBinaryTargets(fromSource)) {
     const debugEntry = debugIndex[name];
     const releaseEntry = releaseIndex[name];
     if (debugEntry == null || releaseEntry == null) {
@@ -855,7 +968,6 @@ function prepareFlavoredFrameworks(opts) {
     }
   }
 
-  const canonicalReact = parseXcframework(debugIndex.React.xcframeworkPath);
   /** @type {import('./spm-types').FlavoredFrameworksManifest} */
   const manifest = {
     version: 1,
@@ -872,8 +984,22 @@ function prepareFlavoredFrameworks(opts) {
     .createHash('sha256')
     .update(contents)
     .update(stampMaterial)
+    .update(
+      sourcePackageRoot != null
+        ? sourcePackageRoot + sourceReactModuleMap(sourcePackageRoot)
+        : '',
+    )
     .digest('hex')}\n`;
-  if (publicationIsCurrent(packageRoot, sources, debugIndex, stamp, contents)) {
+  if (
+    publicationIsCurrent(
+      packageRoot,
+      sources,
+      debugIndex,
+      stamp,
+      contents,
+      fromSource,
+    )
+  ) {
     return manifest;
   }
 
@@ -889,13 +1015,20 @@ function prepareFlavoredFrameworks(opts) {
         );
       }
     }
-    for (const name of INVARIANT_BINARY_TARGETS) {
+    for (const name of invariantBinaryTargets(fromSource)) {
       ensureSymlink(
         debugIndex[name].xcframeworkPath,
         path.join(staged, `${name}.xcframework`),
       );
     }
-    stageReactHeadersTarget(staged, canonicalReact);
+    if (sourcePackageRoot != null) {
+      stageSourceHeaderTargets(staged, sourcePackageRoot);
+    } else {
+      stageReactHeadersTarget(
+        staged,
+        parseXcframework(debugIndex.React.xcframeworkPath),
+      );
+    }
     writeIfChanged(path.join(staged, FLAVORED_FRAMEWORKS_MANIFEST), contents);
     writeIfChanged(path.join(staged, PENDING_ARTIFACT_STAMP), stamp);
     const existingPackage = path.join(packageRoot, 'Package.swift');
@@ -1040,11 +1173,16 @@ function readFlavoredFrameworksManifest(appRoot) {
 
 module.exports = {
   BUILTIN_FRAMEWORKS,
+  BUILT_FROM_SOURCE,
   FLAVORED_FRAMEWORKS_MANIFEST,
+  REACT_NATIVE_HEADERS_TARGET_DIR,
   PENDING_ARTIFACT_STAMP,
   INVARIANT_BINARY_TARGETS,
   PLUGIN_FRAMEWORKS_MANIFEST,
+  ensureSymlink,
+  headersFolder,
   parseXcframework,
+  readArtifactIndex,
   finalizeArtifactPublication,
   prepareFlavoredFrameworks,
   readFlavoredFrameworksManifest,
@@ -1052,4 +1190,5 @@ module.exports = {
   sdkConditionForSlice,
   transformReactModuleMap,
   validatePair,
+  writeIfChanged,
 };

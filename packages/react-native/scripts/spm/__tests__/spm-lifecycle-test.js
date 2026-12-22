@@ -11,19 +11,24 @@
 'use strict';
 
 // Drives `setup-apple-spm.js` through scaffold → add → sync → sync → update →
-// deinit on a fixture app, the way an adopter's project sees it. The Apple
+// source build and back → deinit on a fixture app, the way an adopter's project sees it. The Apple
 // tools it shells out to are faked below; everything else is the real code.
 
 jest.mock('node:child_process', () => {
   const actual = jest.requireActual('node:child_process');
+  const plutil = jest.requireActual(
+    '../../ios-prebuild/__tests__/plutil-stand-in',
+  );
   return {
     ...actual,
     execFileSync(command, args, options) {
       if (command === 'plutil') {
+        return plutil.execFileSync(command, args, options);
+      }
+      if (command === 'xcrun' && args.includes('dump-package')) {
         const fs = jest.requireActual('node:fs');
-        const plist = jest.requireActual('plist');
-        return Buffer.from(
-          JSON.stringify(plist.parse(fs.readFileSync(args.at(-1), 'utf8'))),
+        return mockDumpPackage(
+          fs.readFileSync(`${args[3]}/Package.swift`, 'utf8'),
         );
       }
       if (command === 'otool') {
@@ -61,6 +66,42 @@ jest.mock('node:child_process', () => {
     },
   };
 });
+
+// The source build generates React Native's own codegen into the package.
+jest.mock(
+  '../../codegen/generate-artifacts-executor/generateFBReactNativeSpecIOS',
+  () => ({generateFBReactNativeSpecIOS: jest.fn()}),
+);
+
+// Stands in for SwiftPM, which evaluates react-native's Package.swift: two of
+// its targets, with the flag that names each one's sources.
+function mockDumpPackage(manifest) {
+  const [, reactNativeRoot, packageRoot] =
+    /SourceBuild\(reactNativeRoot: "(.+)", packageRoot: "(.+)"\)$/m.exec(
+      manifest,
+    );
+  const target = (name, source) => ({
+    name,
+    settings: [
+      {kind: {define: {_0: 'USE_HERMES=1'}}},
+      {
+        kind: {
+          unsafeFlags: {
+            _0: [
+              `-fdebug-prefix-map=${packageRoot}/targets/${name}/src=${reactNativeRoot}/${source}`,
+            ],
+          },
+        },
+      },
+    ],
+  });
+  return JSON.stringify({
+    targets: [
+      target('ReactNativeSource_React', 'React'),
+      target('ReactNativeSource_Yoga', 'ReactCommon/yoga'),
+    ],
+  });
+}
 
 const {main} = require('../../setup-apple-spm');
 const {
@@ -109,12 +150,12 @@ function artifactArgs(version) {
   ];
 }
 
-async function spm(argv, expectedExitCode = 0) {
+async function spm(argv, expectedExitCode = 0, options = undefined) {
   output = [];
   process.exitCode = undefined;
   let exitCode;
   try {
-    await main(argv);
+    await main(argv, options);
   } finally {
     exitCode = process.exitCode ?? 0;
     process.exitCode = undefined;
@@ -438,6 +479,145 @@ describe('spm lifecycle on a fixture app', () => {
     await spm(['update', ...artifactArgs(NEXT_VERSION)]);
 
     expectInvariants();
+  });
+
+  describe('building React Native from source', () => {
+    const inApp = relPath => path.join(app.appRoot, relPath);
+    const readInApp = relPath => fs.readFileSync(inApp(relPath), 'utf8');
+    const generatedFiles = () => ({
+      xcconfig: readInApp('ReactNativeSPM/ReactNativeSPM.xcconfig'),
+      embedScript: readInApp(
+        'ReactNativeSPM/Scripts/embed-flavored-frameworks.sh',
+      ),
+      package: readInApp('build/xcframeworks/Package.swift'),
+    });
+    // The .gitignore entry stays after a switch back, and so does its record.
+    const outputsWithoutGitignore = () => {
+      const {marker, ...outputs} = committedOutputs();
+      return {...outputs, marker: {...JSON.parse(marker), gitignore: null}};
+    };
+    const useSource = () =>
+      spm(['update', ...artifactArgs(NEXT_VERSION)], 0, {core: 'source'});
+    let prebuilt;
+
+    // A slot as a source build downloads it, without React Native itself.
+    function withoutPrebuiltReact(run) {
+      const moved = ['debug', 'release'].flatMap(flavor =>
+        ['React', 'ReactNativeHeaders'].map(name => {
+          const dir = path.join(app.artifactsDirs[NEXT_VERSION], flavor);
+          const from = path.join(dir, `${name}.xcframework`);
+          fs.renameSync(from, `${from}.gone`);
+          return from;
+        }),
+      );
+      return run().finally(() =>
+        moved.forEach(from => fs.renameSync(`${from}.gone`, from)),
+      );
+    }
+
+    beforeAll(() => {
+      prebuilt = {outputs: outputsWithoutGitignore(), files: generatedFiles()};
+    });
+
+    it('replaces the prebuilt React with the source package', async () => {
+      await withoutPrebuiltReact(useSource);
+
+      expectInvariants();
+      expect(JSON.parse(committedOutputs().marker).core).toBe('source');
+      expect(committedOutputs().pbxproj).toContain(
+        'relativePath = build/ReactNativeSource;',
+      );
+      expect(committedOutputs().pbxproj).not.toContain(
+        'RN_SPM_REACT_FRAMEWORK',
+      );
+      const files = generatedFiles();
+      expect(files.xcconfig).not.toContain('RN_SPM_REACT_BINARY');
+      expect(files.xcconfig).toContain('RN_SPM_HERMES_BINARY');
+      expect(files.embedScript).not.toContain('RN_SPM_REACT_FRAMEWORK');
+      expect(files.embedScript).toContain(
+        'rm -rf "$destination/React.framework"',
+      );
+      expect(readInApp('.gitignore')).toContain('build/ReactNativeSource/');
+      for (const flavor of ['debug', 'release']) {
+        expect(
+          fs.readdirSync(inApp(`build/xcframeworks/${flavor}`)).sort(),
+        ).toEqual([
+          'ReactNativeDependencies.xcframework',
+          'hermes-engine.xcframework',
+          'plugins',
+        ]);
+      }
+    });
+
+    it('serves the public headers from the sources', () => {
+      expect(
+        fs.realpathSync(
+          inApp(
+            'build/xcframeworks/ReactHeadersTarget/include/React/RCTBridge.h',
+          ),
+        ),
+      ).toBe(
+        fs.realpathSync(path.join(REACT_NATIVE_ROOT, 'React/Base/RCTBridge.h')),
+      );
+      const include = 'build/xcframeworks/ReactNativeHeadersTarget/include';
+      expect(fs.realpathSync(inApp(`${include}/yoga/Yoga.h`))).toBe(
+        fs.realpathSync(
+          path.join(REACT_NATIVE_ROOT, 'ReactCommon/yoga/yoga/Yoga.h'),
+        ),
+      );
+      expect(fs.existsSync(inApp(`${include}/hermes/hermes.h`))).toBe(true);
+    });
+
+    it('stays in source mode on later updates, which change nothing', async () => {
+      const before = {outputs: committedOutputs(), build: buildTree()};
+
+      await withoutPrebuiltReact(() =>
+        spm(['update', ...artifactArgs(NEXT_VERSION)]),
+      );
+
+      expect(committedOutputs()).toEqual(before.outputs);
+      expect(buildTree()).toEqual(before.build);
+    });
+
+    it('needs the prebuilt React again to go back', async () => {
+      await withoutPrebuiltReact(() =>
+        spm(['update', ...artifactArgs(NEXT_VERSION)], 1, {core: 'prebuilt'}),
+      );
+      expect(output.join('\n')).toContain('xcframework for "React" not found');
+    });
+
+    it('goes back to exactly the prebuilt project', async () => {
+      await spm(['update', ...artifactArgs(NEXT_VERSION)], 0, {
+        core: 'prebuilt',
+      });
+
+      expectInvariants();
+      expect(outputsWithoutGitignore()).toEqual(prebuilt.outputs);
+      expect(generatedFiles()).toEqual(prebuilt.files);
+    });
+
+    it('refuses the remote React Native package', async () => {
+      process.env.RN_SPM_REMOTE_URL = 'https://example.com/react-native.git';
+      process.env.RN_SPM_REMOTE_VERSION = NEXT_VERSION;
+      try {
+        await spm(['update', ...artifactArgs(NEXT_VERSION)], 2, {
+          core: 'source',
+        });
+        expect(output.join('\n')).toContain('cannot be built from source');
+      } finally {
+        delete process.env.RN_SPM_REMOTE_URL;
+        delete process.env.RN_SPM_REMOTE_VERSION;
+        fs.rmSync(inApp('build/generated/autolinking/spm-remote.json'), {
+          force: true,
+        });
+      }
+    });
+
+    // The deinit below then starts from a source build.
+    it('switches to source again', async () => {
+      await useSource();
+      expect(JSON.parse(committedOutputs().marker).core).toBe('source');
+    });
   });
 
   it('deinit restores the project and scheme the app started with', async () => {

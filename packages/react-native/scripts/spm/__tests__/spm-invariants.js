@@ -16,8 +16,8 @@
 //   machine-path       committed outputs name a path on this machine (#58292)
 //   scheme-script      the scheme pre-action loses its line breaks (#58826)
 //   package-names      Package.swift names collide or do not resolve
-//   deployment-target  a manifest floor differs from the app's, or for the
-//                      fixed codegen template exceeds it (#58379)
+//   deployment-target  a manifest floor differs from the app's, or a
+//                      floor react-native fixes exceeds it (#58379)
 //   pbxproj-integrity  the pbxproj is malformed or disagrees with the marker
 
 const {SCAFFOLDER_MARKER} = require('../spm-utils');
@@ -34,10 +34,13 @@ const GENERATED_MANIFESTS = [
   'build/xcframeworks/Package.swift',
   'build/generated/ios/Package.swift',
 ];
-// Copied verbatim from react-native/scripts/codegen/templates, so its floor
-// (.v15) is fixed rather than derived from the app. A floor is a minimum: it
-// may sit below the app's, but one above it would not build.
-const FIXED_FLOOR_MANIFESTS = new Set(['build/generated/ios/Package.swift']);
+// The floor (.v15) comes from react-native, not from the app: the codegen
+// template, and react-native's own Package.swift for a source build. A floor is
+// a minimum: it may sit below the app's, but one above it would not build.
+const FIXED_FLOOR_MANIFESTS = new Set([
+  'build/generated/ios/Package.swift',
+  'build/ReactNativeSource/Package.swift',
+]);
 
 const ALLOWED_ABSOLUTE_PATHS = {
   '/bin/bash':

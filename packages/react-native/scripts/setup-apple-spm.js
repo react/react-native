@@ -108,6 +108,7 @@ const {
   findInjectedXcodeproj,
   injectSpmIntoExistingXcodeproj,
   readArtifactsVersionOverride,
+  readCoreMode,
   readCxxApiDefines,
   readMarker,
   readPinnedConfigCommand,
@@ -258,6 +259,7 @@ const SPM_GITIGNORE_ENTRIES = [
   'build/xcframeworks/',
   '.build/',
 ];
+const SOURCE_BUILD_GITIGNORE_ENTRY = 'build/ReactNativeSource/';
 const SPM_GITIGNORE_HEADER =
   '# SPM – auto-generated at build time (do not commit)';
 
@@ -270,14 +272,18 @@ const SPM_GITIGNORE_HEADER =
 /**
  * @type {(
  *   appRoot: string,
+ *   core?: import('./spm/spm-types').CoreMode,
  * ) => import('./spm/spm-types').GitignoreRecord | null | undefined}
  */
-function missingGitignoreSpmEntries(appRoot) {
+function missingGitignoreSpmEntries(appRoot, core = 'prebuilt') {
   const gitignorePath = path.join(appRoot, '.gitignore');
   const exists = fs.existsSync(gitignorePath);
   const content = exists ? fs.readFileSync(gitignorePath, 'utf8') : '';
   const existingEntries = new Set(content.split('\n').map(l => l.trim()));
-  const missing = SPM_GITIGNORE_ENTRIES.filter(e => !existingEntries.has(e));
+  const missing = [
+    ...SPM_GITIGNORE_ENTRIES,
+    ...(core === 'source' ? [SOURCE_BUILD_GITIGNORE_ENTRY] : []),
+  ].filter(e => !existingEntries.has(e));
   return missing.length === 0
     ? null
     : {created: !exists, lines: [SPM_GITIGNORE_HEADER, ...missing]};
@@ -660,9 +666,16 @@ async function runScaffold(
  *   rawVersion: string,
  *   slotVersion: string,
  *   flavor: 'debug' | 'release',
+ *   core: import('./spm/spm-types').CoreMode,
  * ) => Promise<string>}
  */
-async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
+async function ensureArtifactFlavor(
+  args,
+  rawVersion,
+  slotVersion,
+  flavor,
+  core,
+) {
   if (args.artifacts != null && args.artifacts.endsWith('.xcframework')) {
     throw new Error(
       '--artifacts must be a directory containing debug/ and release/ slots; ' +
@@ -674,13 +687,18 @@ async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
       ? path.resolve(args.artifacts, flavor)
       : defaultCacheDir(slotVersion, flavor);
 
+  let downloadCore = core;
   if (args.downloadPolicy === 'force' && resolvedArtifactsDir != null) {
+    // Apps share the slot, and some may link the React it holds.
+    if (validateArtifactsCache(resolvedArtifactsDir) == null) {
+      downloadCore = 'prebuilt';
+    }
     log('Clearing cached artifacts (--download force)...');
     fs.rmSync(resolvedArtifactsDir, {recursive: true, force: true});
   }
 
   if (args.downloadPolicy === 'skip') {
-    const error = validateArtifactsCache(resolvedArtifactsDir);
+    const error = validateArtifactsCache(resolvedArtifactsDir, core);
     if (error != null) {
       throw new Error(
         `--download skip requires a complete ${flavor} slot: ${error}`,
@@ -696,7 +714,7 @@ async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
   // the gap into the xcodeproj, surfacing only as "Missing package product"
   // in Xcode. validateArtifactsCache reads the JSON and confirms every
   // REQUIRED_ARTIFACT has a present xcframework on disk.
-  const cacheError = validateArtifactsCache(resolvedArtifactsDir);
+  const cacheError = validateArtifactsCache(resolvedArtifactsDir, core);
   if (cacheError == null) {
     log(
       `${flavor} artifacts already present in ${displayPath(resolvedArtifactsDir)}`,
@@ -710,10 +728,12 @@ async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
     rawVersion,
     '--flavor',
     flavor,
+    '--core',
+    downloadCore,
     '--output',
     resolvedArtifactsDir,
   ]);
-  const downloadedError = validateArtifactsCache(resolvedArtifactsDir);
+  const downloadedError = validateArtifactsCache(resolvedArtifactsDir, core);
   if (downloadedError != null) {
     throw new Error(
       `downloaded ${flavor} slot is incomplete: ${downloadedError}`,
@@ -726,9 +746,10 @@ async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
  * @type {(
  *   args: import('./spm/spm-types').SetupArgs,
  *   version: string,
+ *   core?: import('./spm/spm-types').CoreMode,
  * ) => Promise<{debug: string, release: string}>}
  */
-async function ensureBothArtifactFlavors(args, version) {
+async function ensureBothArtifactFlavors(args, version, core = 'prebuilt') {
   // Resolve aliases/nightly labels exactly once so both flavors are guaranteed
   // to come from the same selected artifact version.
   const rawVersion = args.version ?? version;
@@ -738,12 +759,14 @@ async function ensureBothArtifactFlavors(args, version) {
     rawVersion,
     slotVersion,
     'debug',
+    core,
   );
   const release = await ensureArtifactFlavor(
     args,
     rawVersion,
     slotVersion,
     'release',
+    core,
   );
   return {debug, release};
 }
@@ -754,6 +777,7 @@ function generateXcframeworksPackage(
   /** @type {string} */ reactNativeRoot,
   /** @type {string} */ version,
   /** @type {{debug: string, release: string}} */ artifactDirs,
+  /** @type {import('./spm/spm-types').CoreMode} */ core,
 ) {
   log('Generating xcframeworks sub-package...');
   const packageArgs = [
@@ -766,6 +790,7 @@ function generateXcframeworksPackage(
   ];
   packageArgs.push('--debug-artifacts-dir', artifactDirs.debug);
   packageArgs.push('--release-artifacts-dir', artifactDirs.release);
+  packageArgs.push('--core', core);
   generatePackage(packageArgs);
 }
 
@@ -950,6 +975,7 @@ function resolveAppIosDeploymentTarget(args, appRoot) {
  *     | import('./spm/spm-types').GitignoreRecord
  *     | null
  *     | undefined,
+ *   core: import('./spm/spm-types').CoreMode,
  * ) => Promise<void>}
  */
 async function setupXcodeproj(
@@ -959,6 +985,7 @@ async function setupXcodeproj(
   action,
   cxxApiDefines,
   gitignoreAppended,
+  core,
 ) {
   const target = resolveInjectionTarget(args, appRoot);
   if (target.error != null) {
@@ -1020,6 +1047,7 @@ async function setupXcodeproj(
     artifactsVersionOverride: args.version ?? null,
     configCommand: resolveConfigCommandToPin(args),
     cxxApiDefines,
+    core,
     gitignoreAppended,
   });
   if (result.status !== 'injected') {
@@ -1185,8 +1213,16 @@ function generateAutolinkingConfigOrFailClosed(opts) {
   }
 }
 
-/** @type {(argv?: Array<string>) => Promise<void>} */
-async function main(argv) {
+/**
+ * `options.core` turns building React Native from source on or off. It has no
+ * command-line flag yet. The injection marker records it, so later runs keep it.
+ *
+ * @type {(
+ *   argv?: Array<string>,
+ *   options?: {core?: import('./spm/spm-types').CoreMode},
+ * ) => Promise<void>}
+ */
+async function main(argv, options = {}) {
   let appRoot = process.cwd();
   const projectRoot = findProjectRoot(appRoot);
   const args = parseArgs(argv ?? process.argv.slice(2));
@@ -1303,6 +1339,11 @@ async function main(argv) {
   const version = determineVersion(args, reactNativeRoot, appRoot);
   log(`React Native version: ${version}`);
 
+  const core = options.core ?? readCoreMode(appRoot);
+  if (core === 'source') {
+    log('Building React Native from source');
+  }
+
   const cxxApiDefines = resolveCxxApiDefines(action, appRoot);
   if (cxxApiDefines.length > 0) {
     log(
@@ -1324,7 +1365,12 @@ async function main(argv) {
   // turns it into a hard build error while staying lenient on transient sync
   // failures. No-op in local mode (returns null).
   try {
-    remotePackageConfig(appRoot);
+    if (remotePackageConfig(appRoot) != null && core === 'source') {
+      throw new RemoteVersionError(
+        'React Native cannot be built from source while the app uses the ' +
+          'remote React Native package.',
+      );
+    }
   } catch (e) {
     if (e instanceof RemoteVersionError) {
       logError(e.message);
@@ -1375,7 +1421,7 @@ async function main(argv) {
 
   if (action === 'download') {
     try {
-      await ensureBothArtifactFlavors(args, version);
+      await ensureBothArtifactFlavors(args, version, core);
     } catch (e) {
       logError(`Artifact setup failed: ${e.message}`);
       process.exitCode = 1;
@@ -1455,7 +1501,7 @@ async function main(argv) {
   }
   let artifactDirs;
   try {
-    artifactDirs = await ensureBothArtifactFlavors(args, version);
+    artifactDirs = await ensureBothArtifactFlavors(args, version, core);
   } catch (e) {
     logError(`Artifact setup failed: ${e.message}`);
     process.exitCode = 1;
@@ -1468,6 +1514,7 @@ async function main(argv) {
       reactNativeRoot,
       version,
       artifactDirs,
+      core,
     );
   } catch (e) {
     logError(`generate-spm-package.js failed: ${e.message}`);
@@ -1485,10 +1532,14 @@ async function main(argv) {
   // so no path-locator JSON is written.
   buildPerAppHeaderTree(appRoot, {log});
 
-  // Only `add` adds the .gitignore entries. setupXcodeproj writes them once the
-  // injector has recorded them in the marker, so `spm deinit` removes them.
+  // Only `add`, and an `update` that turns the source build on, add .gitignore
+  // entries. setupXcodeproj writes them once the injector has recorded them in
+  // the marker, so `spm deinit` removes them.
   const gitignoreAppended =
-    action === 'add' ? missingGitignoreSpmEntries(appRoot) : null;
+    action === 'add' ||
+    (core === 'source' && readCoreMode(appRoot) !== 'source')
+      ? missingGitignoreSpmEntries(appRoot, core)
+      : null;
 
   // Xcodeproj setup: in-place injection into the existing project (the only
   // strategy — no rename, no from-scratch; git is the safety net).
@@ -1500,6 +1551,7 @@ async function main(argv) {
       action,
       cxxApiDefines,
       gitignoreAppended,
+      core,
     );
   } catch (e) {
     logError(`xcodeproj setup failed: ${e.message}`);

@@ -160,6 +160,21 @@ const SPM_PRODUCT_PACKAGES = [
   })),
 ];
 
+// A source build adds the package that source-package.js generates. Only the app
+// links it: libraries depend on the same header products in both modes.
+const SOURCE_PRODUCT_PACKAGE = {
+  product: 'ReactNativeSource',
+  packagePath: 'build/ReactNativeSource',
+  packageName: 'ReactNativeSource',
+};
+
+/** @type {(core: import('./spm-types').CoreMode) => typeof SPM_PRODUCT_PACKAGES} */
+function spmProductPackages(core) {
+  return core === 'source'
+    ? [...SPM_PRODUCT_PACKAGES, SOURCE_PRODUCT_PACKAGE]
+    : SPM_PRODUCT_PACKAGES;
+}
+
 /**
  * Resolve the SPM dependency graph (package references + product
  * dependencies + their frameworks build files) from SPM_PRODUCT_PACKAGES.
@@ -170,11 +185,12 @@ const SPM_PRODUCT_PACKAGES = [
  * @type {(
  *   mkUuid: (section: string, id: string) => string,
  *   remote: {url: string, version: string, identity: string} | null | undefined,
+ *   core?: import('./spm-types').CoreMode,
  * ) => import('./spm-types').SpmGraph}
  */
-function buildSpmDependencyGraph(mkUuid, remote) {
+function buildSpmDependencyGraph(mkUuid, remote, core = 'prebuilt') {
   // Remote mode: ReactNative-family products move to the remote package.
-  const productPackages = SPM_PRODUCT_PACKAGES.map(e =>
+  const productPackages = spmProductPackages(core).map(e =>
     remote != null && e.packagePath === 'build/xcframeworks'
       ? {...e, packagePath: 'REMOTE', packageName: remote.identity}
       : e,
@@ -226,6 +242,17 @@ function buildSpmDependencyGraph(mkUuid, remote) {
     };
   });
   return {uniquePackages, localPkgRefs, remotePkgRef, products};
+}
+
+// The project objects only a source build has.
+/** @type {(rootUuid: string) => Array<string>} */
+function sourcePackageUuids(rootUuid) {
+  const {product, packagePath} = SOURCE_PRODUCT_PACKAGE;
+  return [
+    ['XCLocalSwiftPackageReference', packagePath],
+    ['XCSwiftPackageProductDependency', product],
+    ['PBXBuildFile', `spm:${product}`],
+  ].map(([section, id]) => namespacedUUID(rootUuid, section, id));
 }
 
 /**
@@ -503,14 +530,48 @@ function pbxPathList(paths) {
     .join('')}\t\t\t)`;
 }
 
+// React linked statically has no React.framework to carry its resources, so a
+// source build copies them into the app: the strings where RCTLocalizedString
+// falls back to, and the privacy manifest in a bundle of its own, next to the
+// app's, for Xcode's privacy report to find.
+const SOURCE_RESOURCES = [
+  {from: 'RCTI18nStrings.bundle', to: 'RCTI18nStrings.bundle'},
+  {
+    from: 'PrivacyInfo.xcprivacy',
+    to: 'ReactPrivacy.bundle/PrivacyInfo.xcprivacy',
+  },
+].map(({from, to}) => ({
+  source: `$(SRCROOT)/build/ReactNativeSource/resources/${from}`,
+  destination: `$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/${to}`,
+}));
+
+/** @type {() => string} */
+function sourceResourcesScript() {
+  // $(NAME) in a build phase's paths is $NAME in its script.
+  const shellPath = (/** @type {string} */ value) =>
+    `"${value.replace(/\$\((\w+)\)/g, '$$$1')}"`;
+  return `
+# React is built from source and linked statically: remove what an earlier
+# build with the prebuilt React embedded.
+rm -rf "$destination/React.framework"
+${SOURCE_RESOURCES.map(
+  ({source, destination}) =>
+    `mkdir -p "$(dirname ${shellPath(destination)})"
+rm -rf ${shellPath(destination)}
+cp -R ${shellPath(source)} ${shellPath(destination)}
+`,
+).join('')}`;
+}
+
 /**
  * @type {(
  *   frameworks: ReadonlyArray<
  *     import('./spm-types').FlavoredFrameworkManifestEntry,
  *   >,
+ *   core?: import('./spm-types').CoreMode,
  * ) => string}
  */
-function buildEmbedFrameworksScript(frameworks) {
+function buildEmbedFrameworksScript(frameworks, core = 'prebuilt') {
   const validations = frameworks
     .map(framework => {
       const variable = `${frameworkSettingPrefix(framework.id)}_FRAMEWORK`;
@@ -558,7 +619,7 @@ copy_and_sign() {
 
 ${validations}
 ${copies}
-`;
+${core === 'source' ? sourceResourcesScript() : ''}`;
 }
 
 /**
@@ -1146,12 +1207,17 @@ ${productLines}
  * so Xcode can resolve packages before any build phase runs.
  * Skips directories that already contain a Package.swift (from a previous build).
  */
-/** @type {(appRoot: string) => void} */
-function ensureStubPackages(appRoot) {
-  // Derive stub definitions from SPM_PRODUCT_PACKAGES
+/**
+ * @type {(
+ *   appRoot: string,
+ *   core?: import('./spm-types').CoreMode,
+ * ) => void}
+ */
+function ensureStubPackages(appRoot, core = 'prebuilt') {
+  // Derive stub definitions from the packages the project references
   /** @type {Map<string, {packageName: string, products: Array<string>}>} */
   const byPath = new Map();
-  for (const entry of SPM_PRODUCT_PACKAGES) {
+  for (const entry of spmProductPackages(core)) {
     const existing = byPath.get(entry.packagePath);
     if (existing != null) {
       existing.products.push(entry.product);
@@ -1706,6 +1772,7 @@ function planInjection(text, opts) {
  *   >,
  *   scriptPhases?: ReadonlyArray<import('./spm-types').PluginScriptPhase>,
  *   cxxApiDefines?: ReadonlyArray<string>,
+ *   core?: import('./spm-types').CoreMode,
  * ) => {
  *   text: string,
  *   injectedUuids: Array<string>,
@@ -1725,11 +1792,12 @@ function injectSpmIntoPbxproj(
   flavoredFrameworks = [],
   scriptPhases = [],
   cxxApiDefines = [],
+  core = 'prebuilt',
 ) {
   let text = input;
   const mkUuid = (/** @type {string} */ section, /** @type {string} */ id) =>
     namespacedUUID(plan.rootUuid, section, id);
-  const graph = buildSpmDependencyGraph(mkUuid, remote);
+  const graph = buildSpmDependencyGraph(mkUuid, remote, core);
   const entries = spmGraphToEntries(graph);
   /** @type {Array<string>} */
   const injectedUuids = [];
@@ -1887,7 +1955,7 @@ function injectSpmIntoPbxproj(
       buildSyncAutolinkingScript(reactNativePaths.fromAppRoot),
     ),
     [EMBED_FRAMEWORKS_SCRIPT_PATH]: generatedScript(
-      buildEmbedFrameworksScript(flavoredFrameworks),
+      buildEmbedFrameworksScript(flavoredFrameworks, core),
     ),
   };
 
@@ -1948,6 +2016,10 @@ function injectSpmIntoPbxproj(
     framework =>
       `$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/${framework.frameworkName}.framework`,
   );
+  if (core === 'source') {
+    embedInputs.push(...SOURCE_RESOURCES.map(({source}) => source));
+    embedOutputs.push(...SOURCE_RESOURCES.map(({destination}) => destination));
+  }
   const embedEntry = shellScriptPhase(
     embedPhaseUuid,
     'Embed React Native Flavored Frameworks',
@@ -2636,6 +2708,7 @@ function readScriptPhasesManifest(appRoot) {
  *   artifactsVersionOverride?: string | null | undefined,
  *   configCommand?: Array<string> | null | undefined,
  *   cxxApiDefines?: unknown,
+ *   core?: unknown,
  *   buildSettingChanges?: Array<import('./spm-types').BuildSettingChange>,
  *   xcconfig?: import('./spm-types').XcconfigRecord,
  *   createdArrayFields?: Array<import('./spm-types').CreatedArrayField>,
@@ -2881,6 +2954,20 @@ function readArtifactsVersionOverride(appRoot) {
 }
 
 /**
+ * Whether the injected project builds React Native from source. Like the pins
+ * around it, this sticks: `update` keeps the mode the project was set up with.
+ * A project without the record links the prebuilt React Native.
+ *
+ * @type {(appRoot: string) => import('./spm-types').CoreMode}
+ */
+function readCoreMode(appRoot) {
+  const xcodeprojPath = findInjectedXcodeproj(appRoot);
+  return xcodeprojPath != null && readMarker(xcodeprojPath)?.core === 'source'
+    ? 'source'
+    : 'prebuilt';
+}
+
+/**
  * Read the autolinking config command a previous `spm add`/`update` pinned into
  * the injected xcodeproj's `.spm-injected.json` marker, or null when nothing
  * usable is pinned. Pure fs reads, like readArtifactsVersionOverride above, but
@@ -3001,6 +3088,7 @@ function linkedReactNativeRoot(appRoot, reactNativeRoot) {
  *   artifactsVersionOverride?: string | null | undefined,
  *   configCommand?: Array<string> | null | undefined,
  *   cxxApiDefines?: ReadonlyArray<string>,
+ *   core?: import('./spm-types').CoreMode,
  *   gitignoreAppended?:
  *     | import('./spm-types').GitignoreRecord
  *     | null
@@ -3010,7 +3098,7 @@ function linkedReactNativeRoot(appRoot, reactNativeRoot) {
  *   | {status: 'refused', reason: string}}
  */
 function injectSpmIntoExistingXcodeproj(opts) {
-  const {appRoot, reactNativeRoot, xcodeprojPath} = opts;
+  const {appRoot, reactNativeRoot, xcodeprojPath, core = 'prebuilt'} = opts;
   const pbxprojPath = path.join(xcodeprojPath, 'project.pbxproj');
   if (!fs.existsSync(pbxprojPath)) {
     return {
@@ -3082,6 +3170,10 @@ function injectSpmIntoExistingXcodeproj(opts) {
       staleUuids.push(prevScriptPhases[id]);
     }
   }
+  // Back to the prebuilt React: the app would otherwise link React twice.
+  if (core !== 'source' && prevMarker?.core === 'source') {
+    staleUuids.push(...sourcePackageUuids(plan.rootUuid));
+  }
   let base = withoutRecordedSettings;
   if (staleUuids.length > 0) {
     base = removeArrayMembersByUuid(base, staleUuids);
@@ -3114,6 +3206,7 @@ function injectSpmIntoExistingXcodeproj(opts) {
     flavoredFrameworks,
     scriptPhases,
     opts.cxxApiDefines ?? [],
+    core,
   );
 
   // Before the project, so an open Xcode that reloads it finds them in place.
@@ -3215,6 +3308,8 @@ function injectSpmIntoExistingXcodeproj(opts) {
         // set-or-preserve like the pins above: every `add`/`update` re-reads
         // the env vars, so unsetting one turns its macro off.
         cxxApiDefines: opts.cxxApiDefines ?? [],
+        // Read back by readCoreMode. Only a source build is recorded.
+        ...(core === 'source' ? {core} : {}),
         scheme: {
           file: schemeResult.file,
           // Sticky — see mergeCreatedArrayFields for why a later sync cannot
@@ -3230,7 +3325,7 @@ function injectSpmIntoExistingXcodeproj(opts) {
     ) + '\n',
   );
 
-  ensureStubPackages(appRoot);
+  ensureStubPackages(appRoot, core);
   return {status: 'injected', target: plan.target.name};
 }
 
@@ -3601,6 +3696,7 @@ module.exports = {
   readArtifactsVersionOverride,
   readPinnedConfigCommand,
   readCxxApiDefines,
+  readCoreMode,
   readScriptPhasesManifest,
   assertPluginFrameworksLinked,
   PluginFrameworkMismatchError,

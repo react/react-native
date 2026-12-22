@@ -1198,6 +1198,25 @@ describe('validateArtifactsCache', () => {
     expect(validateArtifactsCache(tempDir)).toBeNull();
   });
 
+  it('needs no prebuilt React for a source build', () => {
+    seedCache({
+      ReactNativeDependencies: true,
+      ReactNativeDependenciesHeaders: true,
+      'hermes-engine': true,
+    });
+    seedHermesHeaders();
+    expect(validateArtifactsCache(tempDir, 'source')).toBeNull();
+    expect(validateArtifactsCache(tempDir)).toMatch(/"React"/);
+  });
+
+  it('still needs the other artifacts for a source build', () => {
+    seedCache({ReactNativeDependencies: true, 'hermes-engine': true});
+    seedHermesHeaders();
+    expect(validateArtifactsCache(tempDir, 'source')).toMatch(
+      /"ReactNativeDependenciesHeaders"/,
+    );
+  });
+
   it('reports unstaged Hermes public headers', () => {
     seedCache({
       React: true,

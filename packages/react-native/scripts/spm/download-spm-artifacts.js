@@ -33,6 +33,8 @@
  *   --version <ver>    RN version. Defaults to version in package.json.
  *                      Use "nightly" to resolve the latest nightly.
  *   --flavor  <f>      debug (default) or release.
+ *   --core    <mode>   prebuilt (default), or source to leave out React and
+ *                      ReactNativeHeaders, which a source build does not use.
  *   --output  <dir>    Where to write xcframeworks.
  *                      Default: ~/Library/Caches/ReactNative/spm-artifacts/{version}/{flavor}/
  *                      (downloaded tarballs are shared with CocoaPods in
@@ -60,6 +62,7 @@
  *   <output>/artifacts.json        ← maps target names to xcframework paths
  */
 
+const {BUILT_FROM_SOURCE} = require('./flavored-frameworks');
 const {
   defaultCacheDir,
   displayPath,
@@ -88,6 +91,12 @@ function parseArgs(argv) {
       type: 'string',
       default: 'debug',
       describe: 'debug or release',
+    })
+    .option('core', {
+      type: 'string',
+      choices: ['prebuilt', 'source'],
+      default: 'prebuilt',
+      describe: 'source leaves out the artifacts a source build does not use',
     })
     .option('output', {
       alias: 'o',
@@ -124,6 +133,7 @@ function parseArgs(argv) {
   return {
     version: parsed.version ?? null,
     flavor: parsed.flavor.toLowerCase(),
+    core: parsed.core === 'source' ? 'source' : 'prebuilt',
     output: parsed.output ?? null,
     coreTarball:
       parsed['core-tarball'] ?? process.env.RN_CORE_TARBALL_PATH ?? null,
@@ -1337,7 +1347,7 @@ async function main(argv) {
   log(`Output     : ${displayPath(outputDir)}`);
   log('');
 
-  // Download all three artifacts in parallel for faster setup
+  // Download the artifacts in parallel for faster setup
   log('Downloading artifacts in parallel...');
 
   // `sharedName` builds the flat shared-cache filename in the canonical
@@ -1346,6 +1356,9 @@ async function main(argv) {
   // prebuilt tarball name) so SPM and `pod install` reuse the same downloads.
   // `v` is each artifact's resolved version (RN version for core/deps, the
   // hermes-ios version for hermes).
+  /** @type {(name: string) => boolean} */
+  const isNeeded = name =>
+    args.core !== 'source' || !BUILT_FROM_SOURCE.includes(name);
   const artifactSpecs = [
     {
       label: 'react-core',
@@ -1381,7 +1394,7 @@ async function main(argv) {
       sharedName: (/** @type {string} */ v) =>
         `hermes-ios-${v}-${flavor}.tar.gz`,
     },
-  ];
+  ].filter(spec => isNeeded(spec.name));
 
   // ReactNativeHeaders is normally staged straight out of the ReactCore
   // tarball (it ships beside React.xcframework). The override exists for
@@ -1389,7 +1402,11 @@ async function main(argv) {
   // .build/output/xcframeworks/<flavor>/ReactNativeHeaders.xcframework.tar.gz,
   // published on Maven under classifier reactnative-headers-<flavor>).
   const headersTarball = args.headersTarball;
-  if (headersTarball != null && headersTarball !== '') {
+  if (
+    headersTarball != null &&
+    headersTarball !== '' &&
+    isNeeded('ReactNativeHeaders')
+  ) {
     if (!fs.existsSync(headersTarball)) {
       die(
         `headers tarball override is set to ${headersTarball} but the file does not exist`,
@@ -1561,7 +1578,7 @@ async function main(argv) {
     },
   ];
   for (const {name, parent, advice} of companions) {
-    if (artifactsJson[name] != null) {
+    if (artifactsJson[name] != null || !isNeeded(name)) {
       continue;
     }
     const companionPath = path.join(outputDir, `${name}.xcframework`);
@@ -1603,10 +1620,16 @@ const REQUIRED_ARTIFACTS = [
  * in REQUIRED_ARTIFACTS), and each entry's xcframework dir exists on disk.
  * Otherwise returns a string describing what's wrong — caller treats that as
  * "needs re-download". Catches stale partial-write states from older runs
- * that didn't fail loudly on download errors.
+ * that didn't fail loudly on download errors. A source build needs neither
+ * React nor ReactNativeHeaders, so a slot may lack them for it.
  */
-/** @type {(artifactsDir: string) => string | null} */
-function validateArtifactsCache(artifactsDir) {
+/**
+ * @type {(
+ *   artifactsDir: string,
+ *   core?: import('./spm-types').CoreMode,
+ * ) => string | null}
+ */
+function validateArtifactsCache(artifactsDir, core = 'prebuilt') {
   const artifactsJsonPath = path.join(artifactsDir, 'artifacts.json');
   if (!fs.existsSync(artifactsJsonPath)) {
     return `artifacts.json missing in ${artifactsDir}`;
@@ -1622,6 +1645,9 @@ function validateArtifactsCache(artifactsDir) {
     return `artifacts.json is unreadable: ${e.message}`;
   }
   for (const name of REQUIRED_ARTIFACTS) {
+    if (core === 'source' && BUILT_FROM_SOURCE.includes(name)) {
+      continue;
+    }
     const entry = json[name];
     if (entry == null) {
       return `artifacts.json missing entry for "${name}"`;

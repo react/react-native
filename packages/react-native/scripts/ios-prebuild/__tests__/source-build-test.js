@@ -30,7 +30,10 @@ const RN_PATH = path.resolve(__dirname, '..', '..', '..');
 
 // Modules an app that installed react-native from npm loads to prepare a
 // source build.
-const SOURCE_BUILD_ENTRY_POINTS = ['scripts/ios-prebuild/source-build.js'];
+const SOURCE_BUILD_ENTRY_POINTS = [
+  'scripts/ios-prebuild/source-build.js',
+  'scripts/spm/source-package.js',
+];
 
 const packageJson: {
   files: Array<string>,
