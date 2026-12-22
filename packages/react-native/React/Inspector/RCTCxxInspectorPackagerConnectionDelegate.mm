@@ -9,6 +9,7 @@
 
 #if RCT_DEV || RCT_REMOTE_PROFILE
 
+#import <React/RCTUtils.h>
 #import <dispatch/dispatch.h>
 
 namespace facebook::react::jsinspector_modern {
@@ -42,7 +43,7 @@ void RCTCxxInspectorPackagerConnectionDelegate::scheduleCallback(
     std::function<void(void)> callback,
     std::chrono::milliseconds delayMs)
 {
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayMs.count() * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayMs.count() * NSEC_PER_MSEC), RCTGetInspectorOrMainQueue(), ^{
     callback();
   });
 }
